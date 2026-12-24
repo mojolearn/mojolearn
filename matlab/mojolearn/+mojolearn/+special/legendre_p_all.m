@@ -3,7 +3,7 @@ function varargout = legendre_p_all(varargin)
 %   [result] = mojolearn.special.legendre_p_all(n, z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64).
-%     z: an array (F32/F64).
+%     z: an array (F32/F64/C64/C128).
 %     diff_n: The highest derivative returned, 0, 1 or 2 (int, default 0).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result

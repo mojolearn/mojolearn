@@ -1,9 +1,9 @@
 function varargout = hankel2e(varargin)
-%HANKEL2E  The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).
+%HANKEL2E  The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).
 %   [result] = mojolearn.special.hankel2e(v, z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     v: an array (F32/F64).
-%     z: an array (F32/F64).
+%     z: an array (F32/F64/C64/C128).
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

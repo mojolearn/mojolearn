@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 2471
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 20979126325428978LL
+#define MOJOLEARN_FUNCTION_COUNT 2553
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 647302978269166377LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -15036,8 +15036,8 @@
 #define MOJOLEARN_FN_SPECIAL_ERF "special.erf"
 /* special.erf: The error function erf(z) = 2 / sqrt(pi) times the integral of exp(-t^2) from 0 to z, element by element (scipy.special.erf). -1 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 erf every float32 kernel of the library uses (Cephes erff); float64 or integer input gives float64 (fdlibm's erf). Example: erf([0.0, 0.5]) is [0.0, 0.5204998778130465].
  *   devices cpu, gpu, modes identical, fast
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15045,10 +15045,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_ERFC "special.erfc"
-/* special.erfc: The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
+/* special.erfc: The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). A complex x gives complex values. 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15056,10 +15056,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_NDTR "special.ndtr"
-/* special.ndtr: The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element (scipy.special.ndtr); the lower tail keeps its own digits. 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32 erfc); float64 or integer input gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131, 0.9772498680518208].
+/* special.ndtr: The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element (scipy.special.ndtr); the lower tail keeps its own digits. A complex x gives complex values. 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32 erfc); float64 or integer input gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131, 0.9772498680518208].
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15070,7 +15070,7 @@
 /* special.ndtri: The inverse of ndtr: the standard normal quantile x with ndtr(x) = y, element by element (scipy.special.ndtri). -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. A float32 array gives float32 results from the library's float32 quantile (Wichura's AS 241 PPND7, about seven significant digits); float64 or integer input gives float64 (AS 241 PPND16, about sixteen). Example: ndtri([0.5, 0.975]) is [0.0, 1.959963984540054].
  *   devices cpu, gpu, modes identical, fast
  *   array  y                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15081,7 +15081,7 @@
 /* special.gammaln: The logarithm of the absolute value of the gamma function, log|Gamma(x)|, element by element (scipy.special.gammaln). +inf at 0, at the negative integers and at +-inf; NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 log-gamma the library's float32 algorithms use (a shift to 6 and Stirling's series; about 2e-6 absolute below 6, a few ulps relative above); float64 or integer input gives float64 (a shift to 15 and Stirling's series to x^-13; between 1/2 and 5/2 the power series of 1/gamma, so the small values beside 1 and 2 keep their digits). Example: gammaln([1, 2, 0.5]) is [0.0, 0.0, 0.5723649429247001].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15091,8 +15091,8 @@
 #define MOJOLEARN_FN_SPECIAL_DIGAMMA "special.digamma"
 /* special.digamma: The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.digamma, the same function as psi). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use (a shift to 6 and the asymptotic series; about 1e-6 absolute below 6); float64 or integer input gives float64 (a shift to 10 and the asymptotic series to z^-14; the Taylor series beside its zeros 1.4616 and -0.5041, where the small values keep their digits). Example: digamma(1.0) is -0.5772156649015329.
  *   devices cpu, gpu, modes identical, fast
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15102,8 +15102,8 @@
 #define MOJOLEARN_FN_SPECIAL_PSI "special.psi"
 /* special.psi: The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.psi, the same function as digamma). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use; float64 or integer input gives float64. Example: psi(1.0) is -0.5772156649015329.
  *   devices cpu, gpu, modes identical, fast
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15114,7 +15114,7 @@
 /* special.expit: The logistic sigmoid expit(x) = 1 / (1 + exp(-x)), element by element (scipy.special.expit). 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 sigmoid every float32 kernel of the library uses; float64 or integer input gives float64. Example: expit([-1.0, 0.0, 1.0]) is [0.2689414213699951, 0.5, 0.7310585786300049].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15125,7 +15125,7 @@
 /* special.logit: The logit function log(p / (1 - p)), the inverse of expit, element by element (scipy.special.logit); between 0.3 and 0.65 it is log1p(2 (p - 1/2)) - log1p(-2 (p - 1/2)), which keeps the digits the quotient would lose. -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: logit([0.25, 0.5, 0.75]) is [-1.0986122886681098, 0.0, 1.0986122886681098].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15136,7 +15136,7 @@
 /* special.log_expit: The logarithm of the logistic sigmoid, log(expit(x)), without overflow or cancellation, element by element (scipy.special.log_expit): x - log1p(exp(x)) for x < 0, else -log1p(exp(-x)). -inf at -inf, 0 at +inf, NaN for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: log_expit(0.0) is -0.6931471805599453.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15144,10 +15144,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_LOG1P "special.log1p"
-/* special.log1p: log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is 9.999999999500001e-11.
+/* special.log1p: log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). A complex x gives complex values. -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is 9.999999999500001e-11.
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15155,10 +15155,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_EXPM1 "special.expm1"
-/* special.expm1: exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
+/* special.expm1: exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). A complex x gives complex values. -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15168,9 +15168,9 @@
 #define MOJOLEARN_FN_SPECIAL_XLOGY "special.xlogy"
 /* special.xlogy: x log(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlogy). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlogy([0.0, 2.0], [0.0, 4.0]) is [0.0, 2.772588722239781].
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
- *   array  y                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  y                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15180,9 +15180,9 @@
 #define MOJOLEARN_FN_SPECIAL_XLOG1PY "special.xlog1py"
 /* special.xlog1py: x log1p(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlog1py). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlog1py([0.0, 2.0], [-1.0, 1.0]) is [0.0, 1.3862943611198906].
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
- *   array  y                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  y                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15193,7 +15193,7 @@
 /* special.entr: The elementwise entropy term: -x log(x) for x > 0, 0 at x = 0, -inf for x < 0, NaN for NaN (scipy.special.entr); summing it over a probability vector gives the Shannon entropy in nats. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: entr([0.0, 0.5, 1.0]) is [0.0, 0.34657359027997264, 0.0].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15205,7 +15205,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  y                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15216,7 +15216,7 @@
 /* special.softplus: The softplus function log(1 + exp(x)) = logaddexp(0, x), element by element (scipy.special.softplus). +inf at +inf, 0 at -inf, NaN for NaN. A float32 array gives float32 results from the float32 softplus the library's float32 kernels use (log1p(exp(x)) up to x = 20, x above); float64 or integer input gives float64 (x + log1p(exp(-x)) above 0, log1p(exp(x)) below). Example: softplus([-1, 0, 1]) is [0.31326168751822286, 0.6931471805599453, 1.3132616875182228].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15227,7 +15227,7 @@
 /* special.i0: The modified Bessel function of the first kind of order 0, I0(x), element by element (scipy.special.i0); even in x. +inf at +-inf and where it overflows (|x| above about 713), NaN for NaN. Computed in float64 by its power series in ascending terms (every term positive: no cancellation); a float32 array gives the float64 result rounded once to float32. Example: i0([0.0, 1.0]) is [1.0, 1.2660658777520082].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15235,11 +15235,11 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_ZETA "special.zeta"
-/* special.zeta: The Riemann zeta function zeta(x) = sum over k >= 1 of k^-x, or with q the Hurwitz zeta function zeta(x, q) = sum over k >= 0 of (k + q)^-x, element by element over the broadcast arguments (scipy.special.zeta). Without q: +inf at x = 1, -1/2 at 0, 0 at the negative even integers, 1 at +inf; below 0 the functional equation. With q: x must be at least 1 (NaN below, +inf at x = 1); q <= 0 gives +inf at the integers and, between them, the value for a whole-number x (NaN for another x). NaN gives NaN. Real arguments only: a complex x is refused by its dtype. Computed by Euler-Maclaurin summation with a number of terms fixed by the arguments: float64 to a few units in the last place for x > 1 and q > 0 (the error grows like |x log|x|| units below 0, where the gamma function enters); a float32 array gives float32 results from the same algorithm in float32 (a few float32 units in the last place for x > 1; about 2e-6 relative below 0). Example: zeta(2.0) is 1.6449340668482264 (pi^2 / 6) and zeta(4.0) is 1.082323233711138 (pi^4 / 90).
+/* special.zeta: The Riemann zeta function zeta(x) = sum over k >= 1 of k^-x, or with q the Hurwitz zeta function zeta(x, q) = sum over k >= 0 of (k + q)^-x, element by element over the broadcast arguments (scipy.special.zeta). Without q: +inf at x = 1, -1/2 at 0, 0 at the negative even integers, 1 at +inf; below 0 the functional equation. With q: x must be at least 1 (NaN below, +inf at x = 1); q <= 0 gives +inf at the integers and, between them, the value for a whole-number x (NaN for another x). NaN gives NaN. A complex x, without q, gives the Riemann zeta function's complex value; its error grows like |Im x| log |Im x| units in the last place, and above |Im x| = 10^12 the answer between Re x = -19 and 20 is NaN. Of a real x, computed by Euler-Maclaurin summation with a number of terms fixed by the arguments: float64 to a few units in the last place for x > 1 and q > 0 (the error grows like |x log|x|| units below 0, where the gamma function enters); a float32 array gives float32 results from the same algorithm in float32 (a few float32 units in the last place for x > 1; about 2e-6 relative below 0). Example: zeta(2.0) is 1.6449340668482264 (pi^2 / 6) and zeta(4.0) is 1.082323233711138 (pi^4 / 90).
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  q                    data       F32/F64 [...] (optional)
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
  */
@@ -15257,7 +15257,7 @@
 /* special.jvp: The n-th derivative in the argument of the Bessel function of the first kind J_v(z), element by element over the broadcast v and z (scipy.special.jvp). The error is jv's times a small power of 2. Example: jvp(0.0, 1.0) is -J_1(1) = -0.44005058574493355.
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  n                    number                 construct default 1
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -15267,7 +15267,7 @@
 /* special.yvp: The n-th derivative in the argument of the Bessel function of the second kind Y_v(z), z > 0, element by element over the broadcast v and z (scipy.special.yvp). As jvp. Example: yvp(0.0, 1.0) is -Y_1(1) = 0.7812128213002887.
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  n                    number                 construct default 1
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -15277,7 +15277,7 @@
 /* special.ivp: The n-th derivative in the argument of the modified Bessel function of the first kind I_v(z), element by element over the broadcast v and z (scipy.special.ivp). About 1e-14 relative. Example: ivp(0.0, 1.0) is I_1(1) = 0.565159103992485.
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  n                    number                 construct default 1
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -15287,17 +15287,17 @@
 /* special.kvp: The n-th derivative in the argument of the modified Bessel function of the second kind K_v(z), z > 0, element by element over the broadcast v and z (scipy.special.kvp). About 1e-14 relative. Example: kvp(0.0, 1.0) is -K_1(1) = -0.6019072301972346.
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  n                    number                 construct default 1
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
  */
 
 #define MOJOLEARN_FN_SPECIAL_HANKEL1 "special.hankel1"
-/* special.hankel1: The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).
+/* special.hankel1: The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
@@ -15306,10 +15306,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_HANKEL1E "special.hankel1e"
-/* special.hankel1e: The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).
+/* special.hankel1e: The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
@@ -15318,10 +15318,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_HANKEL2 "special.hankel2"
-/* special.hankel2: The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).
+/* special.hankel2: The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
@@ -15330,10 +15330,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_HANKEL2E "special.hankel2e"
-/* special.hankel2e: The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).
+/* special.hankel2e: The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
@@ -15345,7 +15345,7 @@
 /* special.h1vp: The n-th derivative in the argument of the Hankel function hankel1(v, z), complex, element by element over the broadcast v and z (scipy.special.h1vp). As jvp. Example: h1vp(0.0, 1.0) is -hankel1(1, 1).
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  n                    number                 construct default 1
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -15355,56 +15355,56 @@
 /* special.h2vp: The n-th derivative in the argument of the Hankel function hankel2(v, z), complex, element by element over the broadcast v and z (scipy.special.h2vp). As jvp. Example: h2vp(0.0, 1.0) is -hankel2(1, 1).
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  n                    number                 construct default 1
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
  */
 
 #define MOJOLEARN_FN_SPECIAL_SPHERICAL_JN "special.spherical_jn"
-/* special.spherical_jn: The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.
+/* special.spherical_jn: The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  derivative           truthy                 construct default false
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
  */
 
 #define MOJOLEARN_FN_SPECIAL_SPHERICAL_YN "special.spherical_yn"
-/* special.spherical_yn: The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.
+/* special.spherical_yn: The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  derivative           truthy                 construct default false
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
  */
 
 #define MOJOLEARN_FN_SPECIAL_SPHERICAL_IN "special.spherical_in"
-/* special.spherical_in: The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.
+/* special.spherical_in: The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  derivative           truthy                 construct default false
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
  */
 
 #define MOJOLEARN_FN_SPECIAL_SPHERICAL_KN "special.spherical_kn"
-/* special.spherical_kn: The modified spherical Bessel function of the second kind k_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_kn, with SciPy's factor pi / 2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) = 0.5778636748954609.
+/* special.spherical_kn: The modified spherical Bessel function of the second kind k_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_kn, with SciPy's factor pi / 2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) = 0.5778636748954609.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  derivative           truthy                 construct default false
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
  */
 
 #define MOJOLEARN_FN_SPECIAL_AIRY "special.airy"
-/* special.airy: The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real argument, element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).
+/* special.airy: The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real or complex argument (a complex one gives complex values), element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).
  *   devices cpu, gpu, modes identical, fast
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  out                  refuse_unless_default  construct default null
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
@@ -15416,9 +15416,9 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_AIRYE "special.airye"
-/* special.airye: The exponentially scaled Airy functions and derivatives of a real argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-2/3 z^(3/2)). For z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).
+/* special.airye: The exponentially scaled Airy functions and derivatives of a real or complex argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-|Re(2/3 z^(3/2))|). For a real z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).
  *   devices cpu, gpu, modes identical, fast
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  out                  refuse_unless_default  construct default null
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
@@ -15502,10 +15502,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_Y0_ZEROS "special.y0_zeros"
-/* special.y0_zeros: The first nt real zeros of Y_0 and the derivative Y_0' at each, two complex128 arrays, as SciPy returns them (scipy.special.y0_zeros). Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
+/* special.y0_zeros: The first nt zeros of Y_0, the real ones or with complex=True those above the negative axis, and the derivative Y_0' = -Y_1 at each, two complex128 arrays (scipy.special.y0_zeros). The second array has the opposite sign to SciPy's, which documents Y_0' and returns Y_1. Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
  *   devices cpu, gpu, modes identical, fast
  *   array  nt                   data       F32/F64 [...]
- *   value  complex              refuse_unless_default  construct default false
+ *   value  complex              truthy                 construct default false
  *   value  device               device                 construct default null
  *   output z0n                  data   C128 [...]
  *   output y0pz0n               data   C128 [...]
@@ -15515,7 +15515,7 @@
 /* special.y1_zeros: The first nt real zeros of Y_1 and the derivative Y_1' at each, two complex128 arrays, as SciPy returns them (scipy.special.y1_zeros). Example: y1_zeros(1) is ([2.19714133+0j], [0.52078641+0j]).
  *   devices cpu, gpu, modes identical, fast
  *   array  nt                   data       F32/F64 [...]
- *   value  complex              refuse_unless_default  construct default false
+ *   value  complex              truthy                 construct default false
  *   value  device               device                 construct default null
  *   output z1n                  data   C128 [...]
  *   output y1pz1n               data   C128 [...]
@@ -15525,7 +15525,7 @@
 /* special.y1p_zeros: The first nt real zeros of the derivative Y_1' and the value of Y_1 at each, two complex128 arrays, as SciPy returns them (scipy.special.y1p_zeros). Example: y1p_zeros(1) is ([3.68302286+0j], [0.41672990+0j]).
  *   devices cpu, gpu, modes identical, fast
  *   array  nt                   data       F32/F64 [...]
- *   value  complex              refuse_unless_default  construct default false
+ *   value  complex              truthy                 construct default false
  *   value  device               device                 construct default null
  *   output z1pn                 data   C128 [...]
  *   output y1z1pn               data   C128 [...]
@@ -15559,7 +15559,7 @@
  *   array  k                    data       F32/F64 [...]
  *   array  n                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15572,7 +15572,7 @@
  *   array  k                    data       F32/F64 [...]
  *   array  n                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15585,7 +15585,7 @@
  *   array  k                    data       F32/F64 [...]
  *   array  n                    data       F32/F64 [...]
  *   array  y                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15598,7 +15598,7 @@
  *   array  k                    data       F32/F64 [...]
  *   array  n                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15611,7 +15611,7 @@
  *   array  k                    data       F32/F64 [...]
  *   array  n                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15624,7 +15624,7 @@
  *   array  k                    data       F32/F64 [...]
  *   array  n                    data       F32/F64 [...]
  *   array  y                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15636,7 +15636,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  k                    data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15648,7 +15648,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  k                    data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15660,7 +15660,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  k                    data       F32/F64 [...]
  *   array  y                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15671,7 +15671,7 @@
 /* special.kolmogorov: The survival function of the Kolmogorov distribution, the limit of the probability that sqrt(n) times the two-sided distance exceeds y, element by element (scipy.special.kolmogorov). A few units in the last place. Example: kolmogorov(1.0) is 0.26999967167735456.
  *   devices cpu, gpu, modes identical, fast
  *   array  y                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15682,7 +15682,7 @@
 /* special.kolmogi: The inverse of kolmogorov: the y at which kolmogorov(y) is p, element by element (scipy.special.kolmogi). inf at 0, 0 at 1. Example: kolmogi(0.26999967167735456) is 1.0.
  *   devices cpu, gpu, modes identical, fast
  *   array  p                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15694,7 +15694,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  d                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15706,7 +15706,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15718,7 +15718,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  h                    data       F32/F64 [...]
  *   array  a                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15730,7 +15730,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  lmbda                data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15742,7 +15742,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  lmbda                data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15754,7 +15754,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  y                    data       F32/F64 [...]
  *   array  lmbda                data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15766,7 +15766,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  y                    data       F32/F64 [...]
  *   array  lmbda                data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15777,7 +15777,7 @@
 /* special.zetac: The Riemann zeta function minus 1, element by element (scipy.special.zetac), with the digits of a small value where x is large. inf at 1. Example: zetac(2.0) is pi^2 / 6 - 1 = 0.6449340668482264.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15785,10 +15785,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_WRIGHTOMEGA "special.wrightomega"
-/* special.wrightomega: The Wright omega function of a real argument, the w > 0 with w + log(w) = z, element by element (scipy.special.wrightomega). A few units in the last place. Example: wrightomega(1.0) is 1.0.
+/* special.wrightomega: The Wright omega function, the w with w + log(w) = z, element by element (scipy.special.wrightomega): w > 0 for a real argument; a complex one gives a complex value, the logarithm principal. A few units in the last place. Example: wrightomega(1.0) is 1.0.
  *   devices cpu, gpu, modes identical, fast
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15822,10 +15822,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_GAMMA "special.gamma"
-/* special.gamma: The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190 factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. Example: gamma([0.5, 5.0]) is [1.7724538509055159, 24.0].
+/* special.gamma: The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190 factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. A complex argument gives a complex value, exp(loggamma(z)), NaN at the poles. Example: gamma([0.5, 5.0]) is [1.7724538509055159, 24.0].
  *   devices cpu, gpu, modes identical, fast
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15833,10 +15833,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_LOGGAMMA "special.loggamma"
-/* special.loggamma: The logarithm of the gamma function on the real axis, element by element (scipy.special.loggamma): gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.
+/* special.loggamma: The logarithm of the gamma function, element by element (scipy.special.loggamma). Of a real argument gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. Of a complex argument the branch that is real on the positive axis and analytic off the negative one, whose side the sign of the zero imaginary part names. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.
  *   devices cpu, gpu, modes identical, fast
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15844,10 +15844,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_RGAMMA "special.rgamma"
-/* special.rgamma: The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2, ..., where gamma has its poles. The relative error is gamma's. Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
+/* special.rgamma: The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2, ..., where gamma has its poles. The relative error is gamma's. A complex argument gives a complex value. Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
  *   devices cpu, gpu, modes identical, fast
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15858,7 +15858,7 @@
 /* special.gammasgn: The sign of the gamma function, element by element (scipy.special.gammasgn): 1 for x > 0, the sign of the zero at 0.0 and -0.0, 1 or -1 between the poles, NaN at the negative integers and at -inf. Exact. gamma(x) is gammasgn(x) * exp(gammaln(x)). Example: gammasgn([1.5, -0.5, -1.5]) is [1.0, -1.0, 1.0].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15870,7 +15870,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F32/F64 [...]
  *   array  b                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15882,7 +15882,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F32/F64 [...]
  *   array  b                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15915,7 +15915,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  y                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15944,9 +15944,9 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_FACTORIAL "special.factorial"
-/* special.factorial: The factorial n! = gamma(n + 1), element by element (scipy.special.factorial): 0 for n < 0, inf above 170; exact up to 22!, or with exact=True an int64, up to 20!. With extend='complex' a negative n gives gamma(n + 1) too, NaN at the negative integers. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0, 120.0].
+/* special.factorial: The factorial n! = gamma(n + 1), element by element (scipy.special.factorial): 0 for n < 0, inf above 170; exact up to 22!, or with exact=True an int64, up to 20!. With extend='complex' a negative n gives gamma(n + 1) too, NaN at the negative integers, and n may be complex. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0, 120.0].
  *   devices cpu, gpu, modes identical, fast
- *   array  n                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64/C64/C128 [...]
  *   value  exact                truthy                 construct default false
  *   value  extend               enum                   construct default "zero"
  *   value  device               device                 construct default null
@@ -15954,9 +15954,9 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_FACTORIAL2 "special.factorial2"
-/* special.factorial2: The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2): 0 for n < 0, 1 for 0; the product itself, exact while it is below 2^53, or with exact=True an int64. A fractional n gives NaN unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for every real n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7) is 105.0.
+/* special.factorial2: The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2): 0 for n < 0, 1 for 0; the product itself, exact while it is below 2^53, or with exact=True an int64. A fractional n gives NaN unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for every real or complex n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7) is 105.0.
  *   devices cpu, gpu, modes identical, fast
- *   array  n                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64/C64/C128 [...]
  *   value  exact                truthy                 construct default false
  *   value  extend               enum                   construct default "zero"
  *   value  device               device                 construct default null
@@ -15964,10 +15964,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_FACTORIALK "special.factorialk"
-/* special.factorialk: The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real n and any k > 0: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
+/* special.factorialk: The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real or complex n and any k but 0, complex values for a complex n or k and for a negative k: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
  *   devices cpu, gpu, modes identical, fast
- *   array  n                    data       F32/F64 [...]
- *   array  k                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64/C64/C128 [...]
+ *   array  k                    data       F32/F64/C64/C128 [...]
  *   value  exact                truthy                 construct default false
  *   value  extend               enum                   construct default "zero"
  *   value  device               device                 construct default null
@@ -15978,7 +15978,7 @@
 /* special.erfinv: The inverse of the error function, element by element (scipy.special.erfinv): the x with erf(x) = y, -inf at -1, inf at 1, NaN outside [-1, 1]. Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example: erfinv(0.5) is 0.4769362762044699.
  *   devices cpu, gpu, modes identical, fast
  *   array  y                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -15989,7 +15989,7 @@
 /* special.erfcinv: The inverse of the complementary error function, element by element (scipy.special.erfcinv): the x with erfc(x) = y, inf at 0, -inf at 2, NaN outside [0, 2]. A tiny y keeps its digits, where erfinv(1 - y) would lose them. Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example: erfcinv(0.5) is 0.4769362762044699.
  *   devices cpu, gpu, modes identical, fast
  *   array  y                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16046,7 +16046,7 @@
  *   array  x                    data       F32/F64 [...]
  *   array  sigma                data       F32/F64 [...]
  *   array  gamma                data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16054,9 +16054,9 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_FRESNEL "special.fresnel"
-/* special.fresnel: The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228).
+/* special.fresnel: The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. A complex argument gives complex values, accurate relative to their magnitude. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228).
  *   devices cpu, gpu, modes identical, fast
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  out                  refuse_unless_default  construct default null
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
@@ -16070,7 +16070,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  y                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16082,7 +16082,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  delta                data       F32/F64 [...]
  *   array  r                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16094,7 +16094,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  delta                data       F32/F64 [...]
  *   array  r                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16105,7 +16105,7 @@
 /* special.cbrt: The cube root, element by element (scipy.special.cbrt); real for a negative x. Within one unit in the last place, and exact for a perfect cube. Example: cbrt([-8.0, 27.0]) is [-2.0, 3.0].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16116,7 +16116,7 @@
 /* special.exp2: 2 to the power x, element by element (scipy.special.exp2): exact for a whole x, about 2e-16 relative otherwise; inf from 1024 on. Example: exp2([0.5, 3.0]) is [1.4142135623730951, 8.0].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16127,7 +16127,7 @@
 /* special.exp10: 10 to the power x, element by element (scipy.special.exp10): exact for x = 0, 1, ..., 22, below 2e-15 relative otherwise; inf above 308.25. Example: exp10([0.5, 3.0]) is [3.1622776601683795, 1000.0].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16138,7 +16138,7 @@
 /* special.cosm1: cos(x) - 1 without the cancellation near x = 0, element by element (scipy.special.cosm1): a few units in the last place at every finite x, however large. NaN at +-inf. Example: cosm1(1e-9) is -5e-19, where cos(1e-9) - 1 is 0.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16150,7 +16150,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  y                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16169,7 +16169,7 @@
 /* special.exprel: The relative error exponential (exp(x) - 1) / x, element by element (scipy.special.exprel): 1 at 0, 0 at -inf, inf above 716.3. A few units in the last place. Example: exprel([0.0, 1.0]) is [1.0, 1.718281828459045].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16180,7 +16180,7 @@
 /* special.sindg: The sine of an angle in degrees, element by element (scipy.special.sindg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose sine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: sindg([90.0, 180.0]) is [1.0, 0.0].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16191,7 +16191,7 @@
 /* special.cosdg: The cosine of an angle in degrees, element by element (scipy.special.cosdg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose cosine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: cosdg([90.0, 180.0]) is [0.0, -1.0].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16202,7 +16202,7 @@
 /* special.tandg: The tangent of an angle in degrees, element by element (scipy.special.tandg): exactly 0, 1 and -1 at the multiples of 45 where it is, inf at 90 and the other poles. The angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14). A few units in the last place. NaN at +-inf. Example: tandg([45.0, 135.0]) is [1.0, -1.0].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16213,7 +16213,7 @@
 /* special.cotdg: The cotangent of an angle in degrees, element by element (scipy.special.cotdg): exactly 0, 1 and -1 at the multiples of 45 where it is, inf at 0 and the other poles. The angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14). A few units in the last place. NaN at +-inf. Example: cotdg([45.0, 90.0]) is [1.0, 0.0].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16226,7 +16226,7 @@
  *   array  d                    data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
  *   array  s                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16238,7 +16238,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F32/F64 [...]
  *   array  b                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16246,10 +16246,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_EXPI "special.expi"
-/* special.expi: The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725, where the absolute error is about 1e-16. Example: expi(1.0) is 1.8951178163559368.
+/* special.expi: The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725, where the absolute error is about 1e-16. A complex argument gives a complex value, with the branch cut on the negative axis. Example: expi(1.0) is 1.8951178163559368.
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16257,10 +16257,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_EXP1 "special.exp1"
-/* special.exp1: The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative x, where its principal branch is complex. It is expn(1, x). Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026.
+/* special.exp1: The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative real x, where its principal branch is complex. It is expn(1, x). A complex argument gives a complex value; the negative axis is its cut's upper side. Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026.
  *   devices cpu, gpu, modes identical, fast
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16272,7 +16272,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16280,9 +16280,9 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_SHICHI "special.shichi"
-/* special.shichi: The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
+/* special.shichi: The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. A complex argument gives complex values, the second with the cut of its logarithm. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64/C64/C128 [...]
  *   value  out                  refuse_unless_default  construct default null
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
@@ -16292,9 +16292,9 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_SICI "special.sici"
-/* special.sici: The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
+/* special.sici: The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. A complex argument gives complex values, the second with the cut of its logarithm. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64/C64/C128 [...]
  *   value  out                  refuse_unless_default  construct default null
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
@@ -16304,10 +16304,10 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_SPENCE "special.spence"
-/* special.spence: Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element for a real z (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative z. Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.
+/* special.spence: Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative real z. A complex argument gives a complex value, with the cut on the negative axis. Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.
  *   devices cpu, gpu, modes identical, fast
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16318,8 +16318,8 @@
 /* special.jv: The Bessel function of the first kind at a real order, J_v(z), element by element over the broadcast arguments (scipy.special.jv). For a negative z the order must be whole (NaN otherwise). 0 at +-inf. Any order and argument, large ones included. The error is about 1e-14 times the larger of |J_v| and |Y_v| there for orders and arguments up to some thousands, growing slowly with the order (about 1e-16 times v^2 / |z| past that): relative where the function does not oscillate, absolute near its zeros. NaN only for an order above 2^31 within about 70 v^(1/3) of the argument. Example: jv(0.5, 1.0) is sqrt(2 / pi) sin(1) = 0.6713967071418031.
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16327,11 +16327,11 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_JVE "special.jve"
-/* special.jve: The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). The argument is real here, so the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031.
+/* special.jve: The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). For a real argument the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031.
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16342,8 +16342,8 @@
 /* special.jn: The Bessel function of the first kind, J_v(z), element by element over the broadcast arguments (scipy.special.jn): SciPy's older name of jv, the same function at any real order. Example: jn(1, 2.0) is 0.5767248077568734.
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16354,8 +16354,8 @@
 /* special.yv: The Bessel function of the second kind at a real order, Y_v(z), element by element over the broadcast arguments (scipy.special.yv): -inf at 0 for v >= 0, 0 at inf, NaN for a negative z. Accuracy and the arguments without an answer are jv's. Example: yv(0.5, 1.0) is -sqrt(2 / pi) cos(1) = -0.4310988680183761.
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16363,11 +16363,11 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_YVE "special.yve"
-/* special.yve: The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). The argument is real here, so the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761.
+/* special.yve: The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). For a real argument the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761.
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16379,7 +16379,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16390,8 +16390,8 @@
 /* special.iv: The modified Bessel function of the first kind at a real order, I_v(z), element by element over the broadcast arguments (scipy.special.iv). For a negative z the order must be whole (NaN otherwise). I_0 overflows to inf above about 713, a larger order later. Any order and argument. About 1e-14 relative, growing with the size of the logarithm of the result and of the order. Example: iv(0.5, 1.0) is sqrt(2 / pi) sinh(1) = 0.937674888245488.
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16402,8 +16402,8 @@
 /* special.ive: The exponentially scaled modified Bessel function of the first kind, I_v(z) exp(-|z|), element by element over the broadcast arguments (scipy.special.ive): iv without its growth, so it stays an ordinary number for a large z. 0 at +-inf. Accuracy is iv's. Example: ive(0.5, 1.0) is (1 - exp(-2)) / sqrt(2 pi) = 0.34495131388829.
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16414,8 +16414,8 @@
 /* special.kv: The modified Bessel function of the second kind at a real order, K_v(z), element by element over the broadcast arguments (scipy.special.kv); K_-v = K_v. inf at z = 0, 0 at z = inf and where it underflows, NaN for a negative z. Any order and argument. About 1e-14 relative, growing with the size of the logarithm of the result and of the order. Example: kv(0.5, 1.0) is sqrt(pi / 2) / e = 0.4610685044478946.
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16426,8 +16426,8 @@
 /* special.kve: The exponentially scaled modified Bessel function of the second kind, K_v(z) exp(z), element by element over the broadcast arguments (scipy.special.kve): kv without its decay, so it stays an ordinary number for a large z. inf at z = 0, 0 at z = inf, NaN for a negative z. Accuracy is kv's. Example: kve(0.5, 2.0) is sqrt(pi) / 2 = 0.8862269254527579.
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16439,7 +16439,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16450,7 +16450,7 @@
 /* special.j0: The Bessel function of the first kind of order 0, J_0(x), element by element (scipy.special.j0); even. It is jv(0, x). Example: j0(1.0) is 0.7651976865579666.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16461,7 +16461,7 @@
 /* special.j1: The Bessel function of the first kind of order 1, J_1(x), element by element (scipy.special.j1); odd. It is jv(1, x). Example: j1(1.0) is 0.4400505857449335.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16472,7 +16472,7 @@
 /* special.y0: The Bessel function of the second kind of order 0, Y_0(x), element by element (scipy.special.y0): -inf at 0, NaN for a negative x. It is yv(0, x). Example: y0(1.0) is 0.08825696421567697.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16483,7 +16483,7 @@
 /* special.y1: The Bessel function of the second kind of order 1, Y_1(x), element by element (scipy.special.y1): -inf at 0, NaN for a negative x. It is yv(1, x). Example: y1(1.0) is -0.7812128213002887.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16494,7 +16494,7 @@
 /* special.i0e: The exponentially scaled modified Bessel function of the first kind of order 0, I_0(x) exp(-|x|), element by element (scipy.special.i0e); even, 0 at +-inf. It is ive(0, x). Example: i0e(1.0) is 0.46575960759364043.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16505,7 +16505,7 @@
 /* special.i1: The modified Bessel function of the first kind of order 1, I_1(x), element by element (scipy.special.i1); odd. It is iv(1, x). Example: i1(1.0) is 0.565159103992485.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16516,7 +16516,7 @@
 /* special.i1e: The exponentially scaled modified Bessel function of the first kind of order 1, I_1(x) exp(-|x|), element by element (scipy.special.i1e); odd, 0 at +-inf. It is ive(1, x). Example: i1e(1.0) is 0.2079104153497085.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16527,7 +16527,7 @@
 /* special.k0: The modified Bessel function of the second kind of order 0, K_0(x), element by element (scipy.special.k0): inf at 0, 0 at inf, NaN for a negative x. It is kv(0, x). Example: k0(1.0) is 0.42102443824070834.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16538,7 +16538,7 @@
 /* special.k1: The modified Bessel function of the second kind of order 1, K_1(x), element by element (scipy.special.k1): inf at 0, 0 at inf, NaN for a negative x. It is kv(1, x). Example: k1(1.0) is 0.6019072301972346.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16549,7 +16549,7 @@
 /* special.k0e: The exponentially scaled modified Bessel function of the second kind of order 0, K_0(x) exp(x), element by element (scipy.special.k0e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k0e(1.0) is 1.1444630798068947.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16560,7 +16560,7 @@
 /* special.k1e: The exponentially scaled modified Bessel function of the second kind of order 1, K_1(x) exp(x), element by element (scipy.special.k1e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k1e(1.0) is 1.636153486263258.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16571,7 +16571,7 @@
 /* special.ellipk: The complete elliptic integral of the first kind, K(m), the integral of 1 / sqrt(1 - m sin(t)^2) from 0 to pi / 2, element by element (scipy.special.ellipk). inf at m = 1, NaN above it. A few units in the last place; where m is within rounding of 1, ellipkm1 of 1 - m keeps the digits. Example: ellipk(0.5) is 1.8540746773013719.
  *   devices cpu, gpu, modes identical, fast
  *   array  m                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16582,7 +16582,7 @@
 /* special.ellipkm1: The complete elliptic integral of the first kind as a function of p = 1 - m, K(1 - p), element by element (scipy.special.ellipkm1): it keeps its digits where m is near 1. inf at p = 0, NaN below it. A few units in the last place. Example: ellipkm1(0.5) is 1.8540746773013719.
  *   devices cpu, gpu, modes identical, fast
  *   array  p                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16594,7 +16594,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  phi                  data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16605,7 +16605,7 @@
 /* special.ellipe: The complete elliptic integral of the second kind, E(m), the integral of sqrt(1 - m sin(t)^2) from 0 to pi / 2, element by element (scipy.special.ellipe). 1 at m = 1, NaN above it. A few units in the last place. Example: ellipe(0.5) is 1.3506438810476755.
  *   devices cpu, gpu, modes identical, fast
  *   array  m                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16617,7 +16617,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  phi                  data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16642,9 +16642,9 @@
 #define MOJOLEARN_FN_SPECIAL_ELLIPRC "special.elliprc"
 /* special.elliprc: Carlson's degenerate symmetric elliptic integral RC(x, y) = RF(x, y, y), element by element over the broadcast arguments (scipy.special.elliprc); its Cauchy principal value for y < 0. NaN for x < 0, inf at y = 0. A few units in the last place. Example: elliprc(0.0, 1.0) is pi / 2.
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
- *   array  y                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  y                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16654,10 +16654,10 @@
 #define MOJOLEARN_FN_SPECIAL_ELLIPRD "special.elliprd"
 /* special.elliprd: Carlson's symmetric elliptic integral of the second kind, RD(x, y, z), element by element over the broadcast arguments (scipy.special.elliprd): symmetric in x and y, of which at most one is 0. NaN for a negative argument, inf at z = 0. A few units in the last place. Example: elliprd(4.0, 4.0, 4.0) is 0.125.
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
- *   array  y                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  y                    data       F32/F64/C64/C128 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16667,10 +16667,10 @@
 #define MOJOLEARN_FN_SPECIAL_ELLIPRF "special.elliprf"
 /* special.elliprf: Carlson's completely symmetric elliptic integral of the first kind, RF(x, y, z), element by element over the broadcast arguments (scipy.special.elliprf). At most one argument is 0 (inf for two), NaN for a negative one. A few units in the last place. Example: elliprf(0.0, 1.0, 1.0) is pi / 2.
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
- *   array  y                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  y                    data       F32/F64/C64/C128 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16680,10 +16680,10 @@
 #define MOJOLEARN_FN_SPECIAL_ELLIPRG "special.elliprg"
 /* special.elliprg: Carlson's completely symmetric elliptic integral of the second kind, RG(x, y, z), element by element over the broadcast arguments (scipy.special.elliprg). NaN for a negative argument. A few units in the last place. Example: elliprg(0.0, 1.0, 1.0) is pi / 4.
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
- *   array  y                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  y                    data       F32/F64/C64/C128 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16691,13 +16691,13 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_ELLIPRJ "special.elliprj"
-/* special.elliprj: Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the others or its principal value cancels. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125.
+/* special.elliprj: Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the others or its principal value cancels. Complex arguments give complex values where the method reaches the function's own branch: x, y and z of real part 0 or above and p of real part above 0, or p off the negative axis and x, y, z real, or one of them real and the others conjugate; NaN elsewhere. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125.
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    data       F32/F64 [...]
- *   array  y                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  p                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  y                    data       F32/F64/C64/C128 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  p                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16708,8 +16708,8 @@
 /* special.hyp0f1: The confluent hypergeometric limit function 0F1(; v; z), the sum of z^k / ((v)_k k!), element by element over the broadcast arguments (scipy.special.hyp0f1), of real arguments. NaN at v = 0, -1, -2, .... About 1e-14 relative where the function does not oscillate; for a large negative z the error is relative to the size of its oscillation. Example: hyp0f1(0.5, 0.25) is cosh(1) = 1.5430806348152437.
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16721,8 +16721,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F32/F64 [...]
  *   array  b                    data       F32/F64 [...]
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16730,13 +16730,13 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_HYP2F1 "special.hyp2f1"
-/* special.hyp2f1: Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real arguments. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. For z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
+/* special.hyp2f1: Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real parameters. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. A complex z gives a complex value, on the cut z > 1 that of the side the sign of the zero imaginary part names. For a real z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F32/F64 [...]
  *   array  b                    data       F32/F64 [...]
  *   array  c                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16749,7 +16749,7 @@
  *   array  a                    data       F32/F64 [...]
  *   array  b                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -16757,13 +16757,13 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_LQN "special.lqn"
-/* special.lqn: The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, of a real z, two float64 arrays of shape (n + 1, ...) (scipy.special.lqn). At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
+/* special.lqn: The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  device               device                 construct default null
- *   output Qn_z                 data   F64 [...]
- *   output Qn_d_z               data   F64 [...]
+ *   output Qn_z                 data   entry [...]
+ *   output Qn_d_z               data   entry [...]
  */
 
 #define MOJOLEARN_FN_SPECIAL_BER "special.ber"
@@ -16990,7 +16990,7 @@
 /* special.legendre_p: The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p). The result's first axis has diff_n + 1 entries, the value and then the derivatives. Degrees up to 10^6, NaN beyond. Example: legendre_p(3, 0.5, diff_n=1) is [-0.4375, 0.375].
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  diff_n               number                 construct default 0
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -17000,7 +17000,7 @@
 /* special.legendre_p_all: The Legendre polynomials of every degree from 0 to n and their first diff_n derivatives (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). Example: legendre_p_all(2, 0.5) is [[1.0, 0.5, -0.125]].
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   value  diff_n               number                 construct default 0
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -17011,7 +17011,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  branch_cut           data       F32/F64 [...] (optional)
  *   value  norm                 truthy                 construct default false
  *   value  diff_n               number                 construct default 0
@@ -17024,7 +17024,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
- *   array  z                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  branch_cut           data       F32/F64 [...] (optional)
  *   value  norm                 truthy                 construct default false
  *   value  diff_n               number                 construct default 0
@@ -17113,12 +17113,1003 @@
  *   output s                    data   F32 [...]
  */
 
+#define MOJOLEARN_FN_SPECIAL_LOG_NDTR "special.log_ndtr"
+/* special.log_ndtr: The logarithm of the standard normal cumulative distribution function, element by element (scipy.special.log_ndtr): the log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). A complex x gives complex values, the principal logarithm of ndtr. Example: log_ndtr(6) is -9.86587646e-10.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_MATHIEU_MODCEM1 "special.mathieu_modcem1"
+/* special.mathieu_modcem1: The even modified Mathieu function of the first kind Mc_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem1), of a whole m >= 0, q >= 0 and a real x (NaN for others). About 1e-13 relative to the size of the first and second kinds together. Example: mathieu_modcem1(0, 1e-12, log(2e6)) is near J_0(2) = 0.2238907791.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  q                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output y                    data   entry [...]
+ *   output yp                   data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_MATHIEU_MODSEM1 "special.mathieu_modsem1"
+/* special.mathieu_modsem1: The odd modified Mathieu function of the first kind Ms_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem1), of a whole m >= 1. As mathieu_modcem1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  q                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output y                    data   entry [...]
+ *   output yp                   data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_MATHIEU_MODCEM2 "special.mathieu_modcem2"
+/* special.mathieu_modcem2: The even modified Mathieu function of the second kind Mc_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem2). As mathieu_modcem1, which with it has the Wronskian 2 / pi.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  q                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output y                    data   entry [...]
+ *   output yp                   data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_MATHIEU_MODSEM2 "special.mathieu_modsem2"
+/* special.mathieu_modsem2: The odd modified Mathieu function of the second kind Ms_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem2), of a whole m >= 1. As mathieu_modcem2.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  q                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output y                    data   entry [...]
+ *   output yp                   data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_PRO_RAD2 "special.pro_rad2"
+/* special.pro_rad2: The prolate spheroidal radial function of the second kind and its derivative, of x > 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2). NaN unless 0 <= m <= n <= 1000 are whole and |c| <= 1000. With pro_rad1 it has the Wronskian 1 / (c (x^2 - 1)).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  c                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output s                    data   entry [...]
+ *   output sp                   data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_OBL_RAD2 "special.obl_rad2"
+/* special.obl_rad2: The oblate spheroidal radial function of the second kind and its derivative, of x >= 0 (NaN below), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2). As pro_rad2; with obl_rad1 it has the Wronskian 1 / (c (x^2 + 1)).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  c                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output s                    data   entry [...]
+ *   output sp                   data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_PRO_ANG1_CV "special.pro_ang1_cv"
+/* special.pro_ang1_cv: pro_ang1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_ang1_cv).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  c                    data       F32/F64 [...]
+ *   array  cv                   data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output s                    data   entry [...]
+ *   output sp                   data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_OBL_ANG1_CV "special.obl_ang1_cv"
+/* special.obl_ang1_cv: obl_ang1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_ang1_cv).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  c                    data       F32/F64 [...]
+ *   array  cv                   data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output s                    data   entry [...]
+ *   output sp                   data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_PRO_RAD1_CV "special.pro_rad1_cv"
+/* special.pro_rad1_cv: pro_rad1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad1_cv).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  c                    data       F32/F64 [...]
+ *   array  cv                   data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output s                    data   entry [...]
+ *   output sp                   data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_OBL_RAD1_CV "special.obl_rad1_cv"
+/* special.obl_rad1_cv: obl_rad1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad1_cv).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  c                    data       F32/F64 [...]
+ *   array  cv                   data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output s                    data   entry [...]
+ *   output sp                   data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_PRO_RAD2_CV "special.pro_rad2_cv"
+/* special.pro_rad2_cv: pro_rad2 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2_cv).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  c                    data       F32/F64 [...]
+ *   array  cv                   data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output s                    data   entry [...]
+ *   output sp                   data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_OBL_RAD2_CV "special.obl_rad2_cv"
+/* special.obl_rad2_cv: obl_rad2 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2_cv).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  c                    data       F32/F64 [...]
+ *   array  cv                   data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output s                    data   entry [...]
+ *   output sp                   data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_PRO_CV_SEQ "special.pro_cv_seq"
+/* special.pro_cv_seq: The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  c                    data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_OBL_CV_SEQ "special.obl_cv_seq"
+/* special.obl_cv_seq: The characteristic values of the oblate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.obl_cv_seq). As pro_cv_seq.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  c                    data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_MATHIEU_EVEN_COEF "special.mathieu_even_coef"
+/* special.mathieu_even_coef: The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula of q and m, at most 251). Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  q                    data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_MATHIEU_ODD_COEF "special.mathieu_odd_coef"
+/* special.mathieu_odd_coef: The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  q                    data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_MODFRESNELP "special.modfresnelp"
+/* special.modfresnelp: The modified Fresnel integrals F+(x), the integral of exp(i t^2) from x to inf, and K+(x) = exp(-i (x^2 + pi / 4)) F+(x) / sqrt(pi), element by element, two complex arrays (scipy.special.modfresnelp). About 1e-14. Example: modfresnelp(0.0) is ((1 + 1j) sqrt(pi / 8), 0.5).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output f                    data   entry [...]
+ *   output k                    data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_MODFRESNELM "special.modfresnelm"
+/* special.modfresnelm: The modified Fresnel integrals F-(x) and K-(x), modfresnelp's with -i for i: their complex conjugates, element by element, two complex arrays (scipy.special.modfresnelm).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output f                    data   entry [...]
+ *   output k                    data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ITAIRY "special.itairy"
+/* special.itairy: The integrals from 0 to x of Ai(t), Bi(t), Ai(-t) and Bi(-t), in that order, element by element, four arrays (scipy.special.itairy). About 1e-14 relative away from their zeros. At inf 1/3, inf, 2/3 and 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output Apt                  data   entry [...]
+ *   output Bpt                  data   entry [...]
+ *   output Ant                  data   entry [...]
+ *   output Bnt                  data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_BER_ZEROS "special.ber_zeros"
+/* special.ber_zeros: The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  nt                   data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_BEI_ZEROS "special.bei_zeros"
+/* special.bei_zeros: The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  nt                   data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_KER_ZEROS "special.ker_zeros"
+/* special.ker_zeros: The first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  nt                   data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_KEI_ZEROS "special.kei_zeros"
+/* special.kei_zeros: The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  nt                   data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_BERP_ZEROS "special.berp_zeros"
+/* special.berp_zeros: The first nt zeros above 0 of the derivative of the Kelvin function ber, float64, ascending (scipy.special.berp_zeros).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  nt                   data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_BEIP_ZEROS "special.beip_zeros"
+/* special.beip_zeros: The first nt zeros above 0 of the derivative of the Kelvin function bei, float64, ascending (scipy.special.beip_zeros).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  nt                   data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_KERP_ZEROS "special.kerp_zeros"
+/* special.kerp_zeros: The first nt zeros above 0 of the derivative of the Kelvin function ker, float64, ascending (scipy.special.kerp_zeros).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  nt                   data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_KEIP_ZEROS "special.keip_zeros"
+/* special.keip_zeros: The first nt zeros above 0 of the derivative of the Kelvin function kei, float64, ascending (scipy.special.keip_zeros).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  nt                   data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_KELVIN_ZEROS "special.kelvin_zeros"
+/* special.kelvin_zeros: The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker, kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  nt                   data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output ber                  data   F64 [...]
+ *   output bei                  data   F64 [...]
+ *   output ker                  data   F64 [...]
+ *   output kei                  data   F64 [...]
+ *   output berp                 data   F64 [...]
+ *   output beip                 data   F64 [...]
+ *   output kerp                 data   F64 [...]
+ *   output keip                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ERF_ZEROS "special.erf_zeros"
+/* special.erf_zeros: The first nt zeros of the error function in the first quadrant of the complex plane, by size, complex128 (scipy.special.erf_zeros). Example: erf_zeros(1) is [1.45061616+1.880943j].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  nt                   data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   C128 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_FRESNELC_ZEROS "special.fresnelc_zeros"
+/* special.fresnelc_zeros: The first nt zeros of the Fresnel integral C in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnelc_zeros).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  nt                   data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   C128 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_FRESNELS_ZEROS "special.fresnels_zeros"
+/* special.fresnels_zeros: The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnels_zeros).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  nt                   data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   C128 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_FRESNEL_ZEROS "special.fresnel_zeros"
+/* special.fresnel_zeros: The first nt zeros of the Fresnel integrals S and C in the first quadrant of the complex plane, two complex128 arrays in that order (scipy.special.fresnel_zeros).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  nt                   data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output zeros_sine           data   C128 [...]
+ *   output zeros_cosine         data   C128 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ROOTS_CHEBYC "special.roots_chebyc"
+/* special.roots_chebyc: The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 / sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). Example: roots_chebyc(1) is ([0], [2 pi]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F32/F64 [...]
+ *   value  mu                   truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output x                    data   F64 [...]
+ *   output w                    data   F64 [...]
+ *   output mu                   data   F64 []
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ROOTS_CHEBYS "special.roots_chebys"
+/* special.roots_chebys: The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [-2, 2], for the weight sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebys). Example: roots_chebys(1) is ([0], [pi]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F32/F64 [...]
+ *   value  mu                   truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output x                    data   F64 [...]
+ *   output w                    data   F64 [...]
+ *   output mu                   data   F64 []
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ROOTS_SH_LEGENDRE "special.roots_sh_legendre"
+/* special.roots_sh_legendre: The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). Example: roots_sh_legendre(1) is ([0.5], [1]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F32/F64 [...]
+ *   value  mu                   truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output x                    data   F64 [...]
+ *   output w                    data   F64 [...]
+ *   output mu                   data   F64 []
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ROOTS_SH_CHEBYT "special.roots_sh_chebyt"
+/* special.roots_sh_chebyt: The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [0, 1], for the weight 1 / sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyt). Example: roots_sh_chebyt(1) is ([0.5], [pi]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F32/F64 [...]
+ *   value  mu                   truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output x                    data   F64 [...]
+ *   output w                    data   F64 [...]
+ *   output mu                   data   F64 []
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ROOTS_SH_CHEBYU "special.roots_sh_chebyu"
+/* special.roots_sh_chebyu: The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [0, 1], for the weight sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyu). Example: roots_sh_chebyu(1) is ([0.5], [pi / 8]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F32/F64 [...]
+ *   value  mu                   truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output x                    data   F64 [...]
+ *   output w                    data   F64 [...]
+ *   output mu                   data   F64 []
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ROOTS_SH_JACOBI "special.roots_sh_jacobi"
+/* special.roots_sh_jacobi: The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1), float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F32/F64 [...]
+ *   array  p1                   data       F32/F64 [...]
+ *   array  q1                   data       F32/F64 [...]
+ *   value  mu                   truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output x                    data   F64 [...]
+ *   output w                    data   F64 [...]
+ *   output mu                   data   F64 []
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ASSOC_LAGUERRE "special.assoc_laguerre"
+/* special.assoc_laguerre: The associated (generalized) Laguerre polynomial of degree n and order k at x, element by element over the broadcast arguments (scipy.special.assoc_laguerre): eval_genlaguerre(n, k, x) with its arguments in the older order. Example: assoc_laguerre(1.0, 1, 2) is 2.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  k                    data       F32/F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_DIRIC "special.diric"
+/* special.diric: The periodic sinc function, or Dirichlet kernel, sin(n x / 2) / (n sin(x / 2)), element by element over the broadcast arguments (scipy.special.diric); 1 or -1 at the whole turns, NaN for an n that is no whole number above 0. Example: diric(pi, 3) is -1/3.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_TKLMBDA "special.tklmbda"
+/* special.tklmbda: The cumulative distribution function of Tukey's lambda distribution, element by element over the broadcast arguments (scipy.special.tklmbda): the p with (p^lmbda - (1 - p)^lmbda) / lmbda = x; the logistic function at lmbda = 0. Example: tklmbda(0.5, 1.0) is 0.75.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  lmbda                data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_LMBDA "special.lmbda"
+/* special.lmbda: The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. Example: lmbda(0.5, 1.0)[0] is [sin(1)].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  v                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output vl                   data   F64 [...]
+ *   output dl                   data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_RICCATI_JN "special.riccati_jn"
+/* special.riccati_jn: The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_jn). Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output jn                   data   F64 [...]
+ *   output jnp                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_RICCATI_YN "special.riccati_yn"
+/* special.riccati_yn: The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_yn). Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output yn                   data   F64 [...]
+ *   output ynp                  data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_PBDV_SEQ "special.pbdv_seq"
+/* special.pbdv_seq: The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  v                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output dv                   data   F64 [...]
+ *   output dp                   data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_PBVV_SEQ "special.pbvv_seq"
+/* special.pbvv_seq: The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbvv_seq). As pbdv_seq.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  v                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output dv                   data   F64 [...]
+ *   output dp                   data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_PBDN_SEQ "special.pbdn_seq"
+/* special.pbdn_seq: The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   value  device               device                 construct default null
+ *   output dv                   data   C128 [...]
+ *   output dp                   data   C128 [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_LQMN "special.lqmn"
+/* special.lqmn: The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  m                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  z                    data       F32/F64/C64/C128 [...]
+ *   value  device               device                 construct default null
+ *   output Qmn_z                data   entry [...]
+ *   output Qmn_d_z              data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ELLIP_HARM "special.ellip_harm"
+/* special.ellip_harm: The ellipsoidal harmonic (Lame function of the first kind) of degree n and number p at s, element by element over the broadcast arguments (scipy.special.ellip_harm). Degrees up to 1000, the error relative to the function's largest size in s's interval; NaN beyond, for p outside 1 to 2 n + 1 and unless 0 < h2 < k2. Example: ellip_harm(5, 8, 1, 1, 2.5) is 2.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  h2                   data       F32/F64 [...]
+ *   array  k2                   data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  s                    data       F32/F64 [...]
+ *   value  signm                number                 construct default 1
+ *   value  signn                number                 construct default 1
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ELLIP_HARM_2 "special.ellip_harm_2"
+/* special.ellip_harm_2: The ellipsoidal harmonic (Lame function) of the second kind of degree n and number p at s, |s| >= sqrt(k2) (NaN between), element by element over the broadcast arguments (scipy.special.ellip_harm_2). Degrees up to 1000, as ellip_harm. Example: ellip_harm_2(2, 4, 0, 1, 2.0) is 0.927037338650686.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  h2                   data       F32/F64 [...]
+ *   array  k2                   data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  s                    data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_ELLIP_NORMAL "special.ellip_normal"
+/* special.ellip_normal: The normalization constant of the ellipsoidal harmonic of degree n and number p, element by element over the broadcast arguments (scipy.special.ellip_normal). Degrees up to 1000, as ellip_harm. Example: ellip_normal(5, 8, 0, 1) is 4 pi.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  h2                   data       F32/F64 [...]
+ *   array  k2                   data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_BDTRIK "special.bdtrik"
+/* special.bdtrik: The number of successes k, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrik); 0 where bdtr(0, n, p) is y or more. NaN outside the domain. Found by halving, to about 1e-14 over the function's slope.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_BDTRIN "special.bdtrin"
+/* special.bdtrin: The number of trials n, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrin). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  k                    data       F32/F64 [...]
+ *   array  y                    data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_BTDTRIA "special.btdtria"
+/* special.btdtria: The a at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtria). As bdtrik. Example: btdtria(0.25, 1.0, 0.5) is 2.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  p                    data       F32/F64 [...]
+ *   array  b                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_BTDTRIB "special.btdtrib"
+/* special.btdtrib: The b at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtrib). As bdtrik. Example: btdtrib(1.0, 0.75, 0.5) is 2.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_FDTRIDFD "special.fdtridfd"
+/* special.fdtridfd: The denominator degrees of freedom at which the F distribution function fdtr(dfn, dfd, x) is p, element by element over the broadcast arguments (scipy.special.fdtridfd). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NBDTRIK "special.nbdtrik"
+/* special.nbdtrik: The number of failures k, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrik). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32/F64 [...]
+ *   array  n                    data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NBDTRIN "special.nbdtrin"
+/* special.nbdtrin: The number of successes n, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrin). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  k                    data       F32/F64 [...]
+ *   array  y                    data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_STDTRIDF "special.stdtridf"
+/* special.stdtridf: The degrees of freedom at which Student's distribution function stdtr(df, t) is p, element by element over the broadcast arguments (scipy.special.stdtridf). NaN where no df gives p. As bdtrik. Example: stdtridf(0.75, 1.0) is 1.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  p                    data       F32/F64 [...]
+ *   array  t                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_GDTRIB "special.gdtrib"
+/* special.gdtrib: The shape b at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrib). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_PDTRIK "special.pdtrik"
+/* special.pdtrik: The k, a real number, at which the Poisson distribution function pdtr(k, m) is p, element by element over the broadcast arguments (scipy.special.pdtrik); 0 where pdtr(0, m) is p or more. As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  p                    data       F32/F64 [...]
+ *   array  m                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_CHDTRIV "special.chdtriv"
+/* special.chdtriv: The degrees of freedom at which the chi-square distribution function chdtr(v, x) is p, element by element over the broadcast arguments (scipy.special.chdtriv). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  p                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_CHNDTR "special.chndtr"
+/* special.chndtr: The distribution function of the noncentral chi-square distribution, element by element over the broadcast arguments (scipy.special.chndtr); the body of stats.ncx2.cdf.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  df                   data       F32/F64 [...]
+ *   array  nc                   data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_CHNDTRIX "special.chndtrix"
+/* special.chndtrix: The x at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrix). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  p                    data       F32/F64 [...]
+ *   array  df                   data       F32/F64 [...]
+ *   array  nc                   data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_CHNDTRIDF "special.chndtridf"
+/* special.chndtridf: The degrees of freedom at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtridf). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  nc                   data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_CHNDTRINC "special.chndtrinc"
+/* special.chndtrinc: The noncentrality at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrinc). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  df                   data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NCTDTR "special.nctdtr"
+/* special.nctdtr: The distribution function of the noncentral t distribution, element by element over the broadcast arguments (scipy.special.nctdtr); the body of stats.nct.cdf.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F32/F64 [...]
+ *   array  nc                   data       F32/F64 [...]
+ *   array  t                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NCTDTRIT "special.nctdtrit"
+/* special.nctdtrit: The t at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrit). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F32/F64 [...]
+ *   array  nc                   data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NCTDTRIDF "special.nctdtridf"
+/* special.nctdtridf: The degrees of freedom at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtridf). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  p                    data       F32/F64 [...]
+ *   array  nc                   data       F32/F64 [...]
+ *   array  t                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NCTDTRINC "special.nctdtrinc"
+/* special.nctdtrinc: The noncentrality at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrinc). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  df                   data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  t                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NCFDTR "special.ncfdtr"
+/* special.ncfdtr: The distribution function of the noncentral F distribution, element by element over the broadcast arguments (scipy.special.ncfdtr); the body of stats.ncf.cdf.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F32/F64 [...]
+ *   array  dfd                  data       F32/F64 [...]
+ *   array  nc                   data       F32/F64 [...]
+ *   array  f                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NCFDTRI "special.ncfdtri"
+/* special.ncfdtri: The f at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtri). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F32/F64 [...]
+ *   array  dfd                  data       F32/F64 [...]
+ *   array  nc                   data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NCFDTRIDFN "special.ncfdtridfn"
+/* special.ncfdtridfn: The numerator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfn). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  p                    data       F32/F64 [...]
+ *   array  dfd                  data       F32/F64 [...]
+ *   array  nc                   data       F32/F64 [...]
+ *   array  f                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NCFDTRIDFD "special.ncfdtridfd"
+/* special.ncfdtridfd: The denominator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfd). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  nc                   data       F32/F64 [...]
+ *   array  f                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NCFDTRINC "special.ncfdtrinc"
+/* special.ncfdtrinc: The noncentrality at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtrinc). As bdtrik.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dfn                  data       F32/F64 [...]
+ *   array  dfd                  data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  f                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NRDTRIMN "special.nrdtrimn"
+/* special.nrdtrimn: The mean of the normal distribution of standard deviation std whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrimn): x - std ndtri(p). Example: nrdtrimn(0.5, 2.0, 3.0) is 3.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  p                    data       F32/F64 [...]
+ *   array  std                  data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NRDTRISD "special.nrdtrisd"
+/* special.nrdtrisd: The standard deviation of the normal distribution of mean mn whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrisd): (x - mn) / ndtri(p).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  mn                   data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_NDTRI_EXP "special.ndtri_exp"
+/* special.ndtri_exp: The x at which log_ndtr(x) is y, element by element (scipy.special.ndtri_exp): ndtri(exp(y)) where exp(y) is too small or too near 1 for a float. inf at 0, -inf at -inf, NaN above 0. About 1e-15 relative.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_GDTRIA "special.gdtria"
+/* special.gdtria: The rate a at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtria): gammaincinv(b, p) / x.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  p                    data       F32/F64 [...]
+ *   array  b                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_GDTRIX "special.gdtrix"
+/* special.gdtrix: The x at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrix): gammaincinv(b, p) / a.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/F64 [...]
+ *   array  b                    data       F32/F64 [...]
+ *   array  p                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_WRIGHT_BESSEL "special.wright_bessel"
+/* special.wright_bessel: Wright's generalized Bessel function, the sum of x^k / (k! Gamma(a k + b)), of a, b, x >= 0 (NaN for others), element by element over the broadcast arguments (scipy.special.wright_bessel). About 1e-14 relative, growing with the size of its logarithm. Example: wright_bessel(1.0, 1.0, 1.0) is I_0(2) = 2.2795853023.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/F64 [...]
+ *   array  b                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPECIAL_LOG_WRIGHT_BESSEL "special.log_wright_bessel"
+/* special.log_wright_bessel: The logarithm of wright_bessel(a, b, x), element by element over the broadcast arguments (scipy.special.log_wright_bessel), finite where the function itself overflows.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32/F64 [...]
+ *   array  b                    data       F32/F64 [...]
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   value  where                refuse_unless_default  construct default true
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
 #define MOJOLEARN_FN_SPECIAL_EVAL_LEGENDRE "special.eval_legendre"
 /* special.eval_legendre: The Legendre polynomial P_n(x), element by element over the broadcast arguments (scipy.special.eval_legendre); for a fractional n the Legendre function 2F1(-n, n + 1; 1; (1 - x) / 2), and below x = -1, where it is complex, its real part. About 1e-15 absolute times a small power of n on [-1, 1]. Whole degrees of any size. Example: eval_legendre(3, 0.5) is -0.4375.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -17129,8 +18120,8 @@
 /* special.eval_sh_legendre: The shifted Legendre polynomial P_n(2 x - 1), orthogonal on [0, 1], element by element over the broadcast arguments (scipy.special.eval_sh_legendre). As eval_legendre. Example: eval_sh_legendre(3, 0.75) is -0.4375.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -17141,8 +18132,8 @@
 /* special.eval_chebyt: The Chebyshev polynomial of the first kind T_n(x) = cos(n acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyt), of any real n. The error is about 1e-16 times n. Below x = -1 for a fractional n, where the function is complex, its real part. Example: eval_chebyt(3, 0.5) is -1.0.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -17153,8 +18144,8 @@
 /* special.eval_chebyc: The Chebyshev polynomial of the first kind on [-2, 2], C_n(x) = 2 T_n(x / 2), element by element over the broadcast arguments (scipy.special.eval_chebyc). As eval_chebyt. Example: eval_chebyc(3, 1.0) is -2.0.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -17165,8 +18156,8 @@
 /* special.eval_sh_chebyt: The shifted Chebyshev polynomial of the first kind T_n(2 x - 1), element by element over the broadcast arguments (scipy.special.eval_sh_chebyt). As eval_chebyt. Example: eval_sh_chebyt(3, 0.75) is -1.0.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -17177,8 +18168,8 @@
 /* special.eval_chebyu: The Chebyshev polynomial of the second kind U_n(x) = sin((n + 1) acos(x)) / sin(acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyu), of any real n. The error is about 1e-16 times n + 1, relative to n + 1 near the ends. Below x = -1 for a fractional n, where the function is complex, its real part. Example: eval_chebyu(3, 0.5) is -1.0.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -17189,8 +18180,8 @@
 /* special.eval_chebys: The Chebyshev polynomial of the second kind on [-2, 2], S_n(x) = U_n(x / 2), element by element over the broadcast arguments (scipy.special.eval_chebys). As eval_chebyu. Example: eval_chebys(3, 1.0) is -1.0.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -17201,8 +18192,8 @@
 /* special.eval_sh_chebyu: The shifted Chebyshev polynomial of the second kind U_n(2 x - 1), element by element over the broadcast arguments (scipy.special.eval_sh_chebyu). As eval_chebyu. Example: eval_sh_chebyu(3, 0.75) is -1.0.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -17215,8 +18206,8 @@
  *   array  n                    data       F32/F64 [...]
  *   array  alpha                data       F32/F64 [...]
  *   array  beta                 data       F32/F64 [...]
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -17229,8 +18220,8 @@
  *   array  n                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
  *   array  q                    data       F32/F64 [...]
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -17242,8 +18233,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  alpha                data       F32/F64 [...]
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -17254,8 +18245,8 @@
 /* special.eval_laguerre: The Laguerre polynomial L_n(x), element by element over the broadcast arguments (scipy.special.eval_laguerre); 0 for a whole n < 0, and for a fractional n the function 1F1(-n; 1; x). NaN for a whole degree above 10^6. Example: eval_laguerre(2, 1.0) is -0.5.
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -17267,8 +18258,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  alpha                data       F32/F64 [...]
- *   array  x                    data       F32/F64 [...]
- *   array  out                  data       F32/F64 [...] (optional)
+ *   array  x                    data       F32/F64/C64/C128 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
  *   value  where                refuse_unless_default  construct default true
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
@@ -17619,17 +18610,6 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F64/F32 [...]
  *   array  b                    data       F64/F32 [...]
- *   array  x                    data       F64/F32 [...]
- *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
- *   value  casting              refuse_unless_default  construct default "same_kind"
- *   value  device               device                 construct default null
- *   output result               data   F64 [...]
- */
-
-#define MOJOLEARN_FN_SPECIAL_LOG_NDTR "special.log_ndtr"
-/* special.log_ndtr: Logarithm of the standard normal cumulative distribution function, as scipy.special.log_ndtr: log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). Real input only (a complex x is refused by its dtype). Example: log_ndtr(6) is -9.86587646e-10.
- *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
  *   value  where                refuse_unless_default  construct default true

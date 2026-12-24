@@ -1,9 +1,9 @@
 function varargout = spherical_in(varargin)
-%SPHERICAL_IN  The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.
+%SPHERICAL_IN  The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.
 %   [result] = mojolearn.special.spherical_in(n, z, derivative, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64).
-%     z: an array (F32/F64).
+%     z: an array (F32/F64/C64/C128).
 %     derivative: If True, return the derivative in the argument (bool, default false).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result

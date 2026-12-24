@@ -3,7 +3,7 @@ function varargout = ivp(varargin)
 %   [result] = mojolearn.special.ivp(v, z, n, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     v: an array (F32/F64).
-%     z: an array (F32/F64).
+%     z: an array (F32/F64/C64/C128).
 %     n: The order of the derivative, 0 to 100; 0 is the function itself (int, default 1).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result

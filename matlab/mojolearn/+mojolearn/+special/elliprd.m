@@ -2,9 +2,9 @@ function varargout = elliprd(varargin)
 %ELLIPRD  Carlson's symmetric elliptic integral of the second kind, RD(x, y, z), element by element over the broadcast arguments (scipy.special.elliprd): symmetric in x and y, of which at most one is 0. NaN for a negative argument, inf at z = 0. A few units in the last place. Example: elliprd(4.0, 4.0, 4.0) is 0.125.
 %   [result] = mojolearn.special.elliprd(x, y, z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F32/F64).
-%     y: an array (F32/F64).
-%     z: an array (F32/F64).
+%     x: an array (F32/F64/C64/C128).
+%     y: an array (F32/F64/C64/C128).
+%     z: an array (F32/F64/C64/C128).
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

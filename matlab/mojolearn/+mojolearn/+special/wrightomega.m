@@ -1,8 +1,8 @@
 function varargout = wrightomega(varargin)
-%WRIGHTOMEGA  The Wright omega function of a real argument, the w > 0 with w + log(w) = z, element by element (scipy.special.wrightomega). A few units in the last place. Example: wrightomega(1.0) is 1.0.
+%WRIGHTOMEGA  The Wright omega function, the w with w + log(w) = z, element by element (scipy.special.wrightomega): w > 0 for a real argument; a complex one gives a complex value, the logarithm principal. A few units in the last place. Example: wrightomega(1.0) is 1.0.
 %   [result] = mojolearn.special.wrightomega(z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     z: an array (F32/F64).
+%     z: an array (F32/F64/C64/C128).
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

@@ -1,9 +1,9 @@
 function varargout = spherical_jn(varargin)
-%SPHERICAL_JN  The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.
+%SPHERICAL_JN  The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.
 %   [result] = mojolearn.special.spherical_jn(n, z, derivative, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64).
-%     z: an array (F32/F64).
+%     z: an array (F32/F64/C64/C128).
 %     derivative: If True, return the derivative in the argument (bool, default false).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result

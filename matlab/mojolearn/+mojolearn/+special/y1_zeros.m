@@ -3,7 +3,7 @@ function varargout = y1_zeros(varargin)
 %   [z1n, y1pz1n] = mojolearn.special.y1_zeros(nt, complex, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     nt: an array (F32/F64).
-%     complex: SciPy's switch to the complex zeros: only False (the real zeros) is supported (bool, default false).
+%     complex: True for the zeros off the real axis, those above it beside the negative axis; False for the real zeros (bool, default false).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: z1n, y1pz1n
 %

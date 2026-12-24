@@ -33846,8 +33846,8 @@ def erf(z, out=None, *, where=_FD_F_special_erf[0], casting=_FD_F_special_erf[1]
 
     Parameters
     ----------
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -33868,14 +33868,14 @@ _FD_F_special_erfc = (True, 'same_kind', None)
 
 def erfc(x, out=None, *, where=_FD_F_special_erfc[0], casting=_FD_F_special_erfc[1], device=_FD_F_special_erfc[2]):
     """The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper
-    tail, element by element (scipy.special.erfc). 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32
-    results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives
-    float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
+    tail, element by element (scipy.special.erfc). A complex x gives complex values. 2 at -inf, 0 at +inf, NaN for
+    NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above);
+    float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
 
     Parameters
     ----------
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -33896,14 +33896,15 @@ _FD_F_special_ndtr = (True, 'same_kind', None)
 
 def ndtr(x, out=None, *, where=_FD_F_special_ndtr[0], casting=_FD_F_special_ndtr[1], device=_FD_F_special_ndtr[2]):
     """The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element
-    (scipy.special.ndtr); the lower tail keeps its own digits. 0 at -inf, 1 at +inf, NaN for NaN. A float32 array
-    gives float32 results (the library's float32 normal CDF, through the float32 erfc); float64 or integer input
-    gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131, 0.9772498680518208].
+    (scipy.special.ndtr); the lower tail keeps its own digits. A complex x gives complex values. 0 at -inf, 1 at
+    +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32
+    erfc); float64 or integer input gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131,
+    0.9772498680518208].
 
     Parameters
     ----------
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -33931,7 +33932,7 @@ def ndtri(y, out=None, *, where=_FD_F_special_ndtri[0], casting=_FD_F_special_nd
     Parameters
     ----------
     y : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -33962,7 +33963,7 @@ def gammaln(x, out=None, *, where=_FD_F_special_gammaln[0], casting=_FD_F_specia
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -33992,8 +33993,8 @@ def digamma(z, out=None, *, where=_FD_F_special_digamma[0], casting=_FD_F_specia
 
     Parameters
     ----------
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -34021,8 +34022,8 @@ def psi(z, out=None, *, where=_FD_F_special_psi[0], casting=_FD_F_special_psi[1]
 
     Parameters
     ----------
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -34050,7 +34051,7 @@ def expit(x, out=None, *, where=_FD_F_special_expit[0], casting=_FD_F_special_ex
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -34078,7 +34079,7 @@ def logit(x, out=None, *, where=_FD_F_special_logit[0], casting=_FD_F_special_lo
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -34106,7 +34107,7 @@ def log_expit(x, out=None, *, where=_FD_F_special_log_expit[0], casting=_FD_F_sp
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -34126,15 +34127,15 @@ _FD_F_special_log1p = (True, 'same_kind', None)
 
 
 def log1p(x, out=None, *, where=_FD_F_special_log1p[0], casting=_FD_F_special_log1p[1], device=_FD_F_special_log1p[2]):
-    """log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). -inf at -1, NaN below -1 and for
-    NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels
-    use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is
-    9.999999999500001e-11.
+    """log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). A complex x gives complex values.
+    -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p
+    the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)).
+    Example: log1p(1e-10) is 9.999999999500001e-11.
 
     Parameters
     ----------
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -34154,14 +34155,14 @@ _FD_F_special_expm1 = (True, 'same_kind', None)
 
 
 def expm1(x, out=None, *, where=_FD_F_special_expm1[0], casting=_FD_F_special_expm1[1], device=_FD_F_special_expm1[2]):
-    """exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). -1 at -inf, +inf where exp
-    overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the
-    float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
+    """exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). A complex x gives complex values.
+    -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x));
+    a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
 
     Parameters
     ----------
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -34187,9 +34188,9 @@ def xlogy(x, y, out=None, *, where=_FD_F_special_xlogy[0], casting=_FD_F_special
 
     Parameters
     ----------
-    x : array (F32/F64)
-    y : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    y : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -34215,9 +34216,9 @@ def xlog1py(x, y, out=None, *, where=_FD_F_special_xlog1py[0], casting=_FD_F_spe
 
     Parameters
     ----------
-    x : array (F32/F64)
-    y : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    y : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -34245,7 +34246,7 @@ def entr(x, out=None, *, where=_FD_F_special_entr[0], casting=_FD_F_special_entr
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -34274,7 +34275,7 @@ def rel_entr(x, y, out=None, *, where=_FD_F_special_rel_entr[0], casting=_FD_F_s
     ----------
     x : array (F32/F64)
     y : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -34303,7 +34304,7 @@ def softplus(x, out=None, *, where=_FD_F_special_softplus[0], casting=_FD_F_spec
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -34331,7 +34332,7 @@ def i0(x, out=None, *, where=_FD_F_special_i0[0], casting=_FD_F_special_i0[1], d
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -34355,18 +34356,19 @@ def zeta(x, q=None, out=None, *, device=_FD_F_special_zeta[0]):
     sum over k >= 0 of (k + q)^-x, element by element over the broadcast arguments (scipy.special.zeta). Without q:
     +inf at x = 1, -1/2 at 0, 0 at the negative even integers, 1 at +inf; below 0 the functional equation. With q: x
     must be at least 1 (NaN below, +inf at x = 1); q <= 0 gives +inf at the integers and, between them, the value
-    for a whole-number x (NaN for another x). NaN gives NaN. Real arguments only: a complex x is refused by its
-    dtype. Computed by Euler-Maclaurin summation with a number of terms fixed by the arguments: float64 to a few
-    units in the last place for x > 1 and q > 0 (the error grows like |x log|x|| units below 0, where the gamma
-    function enters); a float32 array gives float32 results from the same algorithm in float32 (a few float32 units
-    in the last place for x > 1; about 2e-6 relative below 0). Example: zeta(2.0) is 1.6449340668482264 (pi^2 / 6)
-    and zeta(4.0) is 1.082323233711138 (pi^4 / 90).
+    for a whole-number x (NaN for another x). NaN gives NaN. A complex x, without q, gives the Riemann zeta
+    function's complex value; its error grows like |Im x| log |Im x| units in the last place, and above |Im x| =
+    10^12 the answer between Re x = -19 and 20 is NaN. Of a real x, computed by Euler-Maclaurin summation with a
+    number of terms fixed by the arguments: float64 to a few units in the last place for x > 1 and q > 0 (the error
+    grows like |x log|x|| units below 0, where the gamma function enters); a float32 array gives float32 results
+    from the same algorithm in float32 (a few float32 units in the last place for x > 1; about 2e-6 relative below
+    0). Example: zeta(2.0) is 1.6449340668482264 (pi^2 / 6) and zeta(4.0) is 1.082323233711138 (pi^4 / 90).
 
     Parameters
     ----------
-    x : array (F32/F64)
+    x : array (F32/F64/C64/C128)
     q : array (F32/F64), optional
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     device : str or None, default=None
         Where the computation runs: None uses this library's device; another device is refused naming the library
         that serves it.
@@ -34417,7 +34419,7 @@ def jvp(v, z, n=_FD_F_special_jvp[0], *, device=_FD_F_special_jvp[1]):
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     n : int, default=1
         The order of the derivative, 0 to 100; 0 is the function itself.
     device : str or None, default=None
@@ -34441,7 +34443,7 @@ def yvp(v, z, n=_FD_F_special_yvp[0], *, device=_FD_F_special_yvp[1]):
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     n : int, default=1
         The order of the derivative, 0 to 100; 0 is the function itself.
     device : str or None, default=None
@@ -34466,7 +34468,7 @@ def ivp(v, z, n=_FD_F_special_ivp[0], *, device=_FD_F_special_ivp[1]):
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     n : int, default=1
         The order of the derivative, 0 to 100; 0 is the function itself.
     device : str or None, default=None
@@ -34491,7 +34493,7 @@ def kvp(v, z, n=_FD_F_special_kvp[0], *, device=_FD_F_special_kvp[1]):
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     n : int, default=1
         The order of the derivative, 0 to 100; 0 is the function itself.
     device : str or None, default=None
@@ -34509,14 +34511,14 @@ _FD_F_special_hankel1 = (True, 'same_kind', None)
 
 
 def hankel1(v, z, out=None, *, where=_FD_F_special_hankel1[0], casting=_FD_F_special_hankel1[1], device=_FD_F_special_hankel1[2]):
-    """The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real argument, complex, element by
-    element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut,
-    as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).
+    """The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real or complex argument, complex,
+    element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the
+    branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).
 
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
@@ -34537,14 +34539,14 @@ _FD_F_special_hankel1e = (True, 'same_kind', None)
 
 
 def hankel1e(v, z, out=None, *, where=_FD_F_special_hankel1e[0], casting=_FD_F_special_hankel1e[1], device=_FD_F_special_hankel1e[2]):
-    """The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real argument, element
-    by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 /
-    pi).
+    """The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real or complex
+    argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0)
+    is -i sqrt(2 / pi).
 
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
@@ -34565,14 +34567,14 @@ _FD_F_special_hankel2 = (True, 'same_kind', None)
 
 
 def hankel2(v, z, out=None, *, where=_FD_F_special_hankel2[0], casting=_FD_F_special_hankel2[1], device=_FD_F_special_hankel2[2]):
-    """The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real argument, complex, element by
-    element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 /
-    pi) (sin(1) + i cos(1)).
+    """The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real or complex argument, complex,
+    element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0)
+    is sqrt(2 / pi) (sin(1) + i cos(1)).
 
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
@@ -34593,13 +34595,14 @@ _FD_F_special_hankel2e = (True, 'same_kind', None)
 
 
 def hankel2e(v, z, out=None, *, where=_FD_F_special_hankel2e[0], casting=_FD_F_special_hankel2e[1], device=_FD_F_special_hankel2e[2]):
-    """The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real argument, element
-    by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).
+    """The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real or complex
+    argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0)
+    is i sqrt(2 / pi).
 
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
@@ -34626,7 +34629,7 @@ def h1vp(v, z, n=_FD_F_special_h1vp[0], *, device=_FD_F_special_h1vp[1]):
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     n : int, default=1
         The order of the derivative, 0 to 100; 0 is the function itself.
     device : str or None, default=None
@@ -34650,7 +34653,7 @@ def h2vp(v, z, n=_FD_F_special_h2vp[0], *, device=_FD_F_special_h2vp[1]):
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     n : int, default=1
         The order of the derivative, 0 to 100; 0 is the function itself.
     device : str or None, default=None
@@ -34668,14 +34671,14 @@ _FD_F_special_spherical_jn = (False, None)
 
 
 def spherical_jn(n, z, derivative=_FD_F_special_spherical_jn[0], *, device=_FD_F_special_spherical_jn[1]):
-    """The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real z,
-    element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is
-    jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.
+    """The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real or
+    complex z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The
+    error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.
 
     Parameters
     ----------
     n : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     derivative : bool, default=False
         If True, return the derivative in the argument.
     device : str or None, default=None
@@ -34693,14 +34696,14 @@ _FD_F_special_spherical_yn = (False, None)
 
 
 def spherical_yn(n, z, derivative=_FD_F_special_spherical_yn[0], *, device=_FD_F_special_spherical_yn[1]):
-    """The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real z,
-    element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is
-    yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.
+    """The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real or
+    complex z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The
+    error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.
 
     Parameters
     ----------
     n : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     derivative : bool, default=False
         If True, return the derivative in the argument.
     device : str or None, default=None
@@ -34719,13 +34722,13 @@ _FD_F_special_spherical_in = (False, None)
 
 def spherical_in(n, z, derivative=_FD_F_special_spherical_in[0], *, device=_FD_F_special_spherical_in[1]):
     """The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real
-    z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14
-    relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.
+    or complex z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n.
+    About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.
 
     Parameters
     ----------
     n : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     derivative : bool, default=False
         If True, return the derivative in the argument.
     device : str or None, default=None
@@ -34744,13 +34747,14 @@ _FD_F_special_spherical_kn = (False, None)
 
 def spherical_kn(n, z, derivative=_FD_F_special_spherical_kn[0], *, device=_FD_F_special_spherical_kn[1]):
     """The modified spherical Bessel function of the second kind k_n(z), or its derivative, of a whole n >= 0 and a
-    real z, element by element over the broadcast arguments (scipy.special.spherical_kn, with SciPy's factor pi /
-    2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) = 0.5778636748954609.
+    real or complex z, element by element over the broadcast arguments (scipy.special.spherical_kn, with SciPy's
+    factor pi / 2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) =
+    0.5778636748954609.
 
     Parameters
     ----------
     n : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     derivative : bool, default=False
         If True, return the derivative in the argument.
     device : str or None, default=None
@@ -34768,14 +34772,14 @@ _FD_F_special_airy = (None, True, 'same_kind', None)
 
 
 def airy(z, out=_FD_F_special_airy[0], *, where=_FD_F_special_airy[1], casting=_FD_F_special_airy[2], device=_FD_F_special_airy[3]):
-    """The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real argument,
-    element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0
-    relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663,
-    0.44828836).
+    """The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real or complex
+    argument (a complex one gives complex values), element by element (scipy.special.airy). About 1e-14 relative for
+    z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is
+    (0.35502805, -0.25881940, 0.61492663, 0.44828836).
 
     Parameters
     ----------
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     out : tuple or None, default=None
         SciPy's tuple of output arrays: only None (the results are returned).
     where : bool or array, default=True
@@ -34797,14 +34801,14 @@ _FD_F_special_airye = (None, True, 'same_kind', None)
 
 
 def airye(z, out=_FD_F_special_airye[0], *, where=_FD_F_special_airye[1], casting=_FD_F_special_airye[2], device=_FD_F_special_airye[3]):
-    """The exponentially scaled Airy functions and derivatives of a real argument, element by element
-    (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-2/3 z^(3/2)). For z < 0 the
-    first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy.
-    Example: airye(0.0) is airy(0.0).
+    """The exponentially scaled Airy functions and derivatives of a real or complex argument, element by element
+    (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-|Re(2/3 z^(3/2))|). For a real z
+    < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in
+    SciPy. Example: airye(0.0) is airy(0.0).
 
     Parameters
     ----------
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     out : tuple or None, default=None
         SciPy's tuple of output arrays: only None (the results are returned).
     where : bool or array, default=True
@@ -34994,14 +34998,15 @@ _FD_F_special_y0_zeros = (False, None)
 
 
 def y0_zeros(nt, complex=_FD_F_special_y0_zeros[0], *, device=_FD_F_special_y0_zeros[1]):
-    """The first nt real zeros of Y_0 and the derivative Y_0' at each, two complex128 arrays, as SciPy returns them
-    (scipy.special.y0_zeros). Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
+    """The first nt zeros of Y_0, the real ones or with complex=True those above the negative axis, and the derivative
+    Y_0' = -Y_1 at each, two complex128 arrays (scipy.special.y0_zeros). The second array has the opposite sign to
+    SciPy's, which documents Y_0' and returns Y_1. Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
 
     Parameters
     ----------
     nt : array (F32/F64)
     complex : bool, default=False
-        SciPy's switch to the complex zeros: only False (the real zeros) is supported.
+        True for the zeros off the real axis, those above it beside the negative axis; False for the real zeros.
     device : str or None, default=None
         Where the computation runs: None uses this library's device; another device is refused naming the library
         that serves it.
@@ -35024,7 +35029,7 @@ def y1_zeros(nt, complex=_FD_F_special_y1_zeros[0], *, device=_FD_F_special_y1_z
     ----------
     nt : array (F32/F64)
     complex : bool, default=False
-        SciPy's switch to the complex zeros: only False (the real zeros) is supported.
+        True for the zeros off the real axis, those above it beside the negative axis; False for the real zeros.
     device : str or None, default=None
         Where the computation runs: None uses this library's device; another device is refused naming the library
         that serves it.
@@ -35047,7 +35052,7 @@ def y1p_zeros(nt, complex=_FD_F_special_y1p_zeros[0], *, device=_FD_F_special_y1
     ----------
     nt : array (F32/F64)
     complex : bool, default=False
-        SciPy's switch to the complex zeros: only False (the real zeros) is supported.
+        True for the zeros off the real axis, those above it beside the negative axis; False for the real zeros.
     device : str or None, default=None
         Where the computation runs: None uses this library's device; another device is refused naming the library
         that serves it.
@@ -35116,7 +35121,7 @@ def bdtr(k, n, p, out=None, *, where=_FD_F_special_bdtr[0], casting=_FD_F_specia
     k : array (F32/F64)
     n : array (F32/F64)
     p : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35145,7 +35150,7 @@ def bdtrc(k, n, p, out=None, *, where=_FD_F_special_bdtrc[0], casting=_FD_F_spec
     k : array (F32/F64)
     n : array (F32/F64)
     p : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35173,7 +35178,7 @@ def bdtri(k, n, y, out=None, *, where=_FD_F_special_bdtri[0], casting=_FD_F_spec
     k : array (F32/F64)
     n : array (F32/F64)
     y : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35202,7 +35207,7 @@ def nbdtr(k, n, p, out=None, *, where=_FD_F_special_nbdtr[0], casting=_FD_F_spec
     k : array (F32/F64)
     n : array (F32/F64)
     p : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35230,7 +35235,7 @@ def nbdtrc(k, n, p, out=None, *, where=_FD_F_special_nbdtrc[0], casting=_FD_F_sp
     k : array (F32/F64)
     n : array (F32/F64)
     p : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35258,7 +35263,7 @@ def nbdtri(k, n, y, out=None, *, where=_FD_F_special_nbdtri[0], casting=_FD_F_sp
     k : array (F32/F64)
     n : array (F32/F64)
     y : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35286,7 +35291,7 @@ def pdtr(k, m, out=None, *, where=_FD_F_special_pdtr[0], casting=_FD_F_special_p
     ----------
     k : array (F32/F64)
     m : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35313,7 +35318,7 @@ def pdtrc(k, m, out=None, *, where=_FD_F_special_pdtrc[0], casting=_FD_F_special
     ----------
     k : array (F32/F64)
     m : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35340,7 +35345,7 @@ def pdtri(k, y, out=None, *, where=_FD_F_special_pdtri[0], casting=_FD_F_special
     ----------
     k : array (F32/F64)
     y : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35367,7 +35372,7 @@ def kolmogorov(y, out=None, *, where=_FD_F_special_kolmogorov[0], casting=_FD_F_
     Parameters
     ----------
     y : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35393,7 +35398,7 @@ def kolmogi(p, out=None, *, where=_FD_F_special_kolmogi[0], casting=_FD_F_specia
     Parameters
     ----------
     p : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35421,7 +35426,7 @@ def smirnov(n, d, out=None, *, where=_FD_F_special_smirnov[0], casting=_FD_F_spe
     ----------
     n : array (F32/F64)
     d : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35448,7 +35453,7 @@ def smirnovi(n, p, out=None, *, where=_FD_F_special_smirnovi[0], casting=_FD_F_s
     ----------
     n : array (F32/F64)
     p : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35476,7 +35481,7 @@ def owens_t(h, a, out=None, *, where=_FD_F_special_owens_t[0], casting=_FD_F_spe
     ----------
     h : array (F32/F64)
     a : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35504,7 +35509,7 @@ def boxcox(x, lmbda, out=None, *, where=_FD_F_special_boxcox[0], casting=_FD_F_s
     ----------
     x : array (F32/F64)
     lmbda : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35531,7 +35536,7 @@ def boxcox1p(x, lmbda, out=None, *, where=_FD_F_special_boxcox1p[0], casting=_FD
     ----------
     x : array (F32/F64)
     lmbda : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35558,7 +35563,7 @@ def inv_boxcox(y, lmbda, out=None, *, where=_FD_F_special_inv_boxcox[0], casting
     ----------
     y : array (F32/F64)
     lmbda : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35586,7 +35591,7 @@ def inv_boxcox1p(y, lmbda, out=None, *, where=_FD_F_special_inv_boxcox1p[0], cas
     ----------
     y : array (F32/F64)
     lmbda : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35612,7 +35617,7 @@ def zetac(x, out=None, *, where=_FD_F_special_zetac[0], casting=_FD_F_special_ze
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35632,13 +35637,14 @@ _FD_F_special_wrightomega = (True, 'same_kind', None)
 
 
 def wrightomega(z, out=None, *, where=_FD_F_special_wrightomega[0], casting=_FD_F_special_wrightomega[1], device=_FD_F_special_wrightomega[2]):
-    """The Wright omega function of a real argument, the w > 0 with w + log(w) = z, element by element
-    (scipy.special.wrightomega). A few units in the last place. Example: wrightomega(1.0) is 1.0.
+    """The Wright omega function, the w with w + log(w) = z, element by element (scipy.special.wrightomega): w > 0 for
+    a real argument; a complex one gives a complex value, the logarithm principal. A few units in the last place.
+    Example: wrightomega(1.0) is 1.0.
 
     Parameters
     ----------
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35730,13 +35736,14 @@ def special__gamma(z, out=None, *, where=_FD_F_special_gamma[0], casting=_FD_F_s
     """The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and
     -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190
     factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for
-    |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. Example: gamma([0.5,
-    5.0]) is [1.7724538509055159, 24.0].
+    |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. A complex argument
+    gives a complex value, exp(loggamma(z)), NaN at the poles. Example: gamma([0.5, 5.0]) is [1.7724538509055159,
+    24.0].
 
     Parameters
     ----------
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35759,14 +35766,15 @@ _FD_F_special_loggamma = (True, 'same_kind', None)
 
 
 def loggamma(z, out=None, *, where=_FD_F_special_loggamma[0], casting=_FD_F_special_loggamma[1], device=_FD_F_special_loggamma[2]):
-    """The logarithm of the gamma function on the real axis, element by element (scipy.special.loggamma): gammaln for x
-    > 0, inf at 0, NaN below 0, where the principal branch is complex. About 1e-15 relative, beside its zeros at 1
-    and 2 too. Example: loggamma(0.5) is 0.5723649429247001.
+    """The logarithm of the gamma function, element by element (scipy.special.loggamma). Of a real argument gammaln for
+    x > 0, inf at 0, NaN below 0, where the principal branch is complex. Of a complex argument the branch that is
+    real on the positive axis and analytic off the negative one, whose side the sign of the zero imaginary part
+    names. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.
 
     Parameters
     ----------
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35787,13 +35795,13 @@ _FD_F_special_rgamma = (True, 'same_kind', None)
 
 def rgamma(z, out=None, *, where=_FD_F_special_rgamma[0], casting=_FD_F_special_rgamma[1], device=_FD_F_special_rgamma[2]):
     """The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2,
-    ..., where gamma has its poles. The relative error is gamma's. Example: rgamma([-1.0, 5.0]) is [0.0,
-    0.041666666666666664].
+    ..., where gamma has its poles. The relative error is gamma's. A complex argument gives a complex value.
+    Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
 
     Parameters
     ----------
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35820,7 +35828,7 @@ def gammasgn(x, out=None, *, where=_FD_F_special_gammasgn[0], casting=_FD_F_spec
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35849,7 +35857,7 @@ def beta(a, b, out=None, *, where=_FD_F_special_beta[0], casting=_FD_F_special_b
     ----------
     a : array (F32/F64)
     b : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35878,7 +35886,7 @@ def betaln(a, b, out=None, *, where=_FD_F_special_betaln[0], casting=_FD_F_speci
     ----------
     a : array (F32/F64)
     b : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -35960,7 +35968,7 @@ def binom(x, y, out=None, *, where=_FD_F_special_binom[0], casting=_FD_F_special
     ----------
     x : array (F32/F64)
     y : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36039,12 +36047,12 @@ _FD_F_special_factorial = (False, 'zero', None)
 def factorial(n, exact=_FD_F_special_factorial[0], extend=_FD_F_special_factorial[1], *, device=_FD_F_special_factorial[2]):
     """The factorial n! = gamma(n + 1), element by element (scipy.special.factorial): 0 for n < 0, inf above 170; exact
     up to 22!, or with exact=True an int64, up to 20!. With extend='complex' a negative n gives gamma(n + 1) too,
-    NaN at the negative integers. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0,
-    120.0].
+    NaN at the negative integers, and n may be complex. A fractional n is taken in both. Example: factorial([3, 4,
+    5]) is [6.0, 24.0, 120.0].
 
     Parameters
     ----------
-    n : array (F32/F64)
+    n : array (F32/F64/C64/C128)
     exact : bool, default=False
         If True, count in whole numbers: the result is int64, for whole arguments, and a result above 2**63 - 1 (or
         an argument above 2**53) is refused, where SciPy's Python integers have no bound. If False, a floating-point
@@ -36070,12 +36078,12 @@ def factorial2(n, exact=_FD_F_special_factorial2[0], extend=_FD_F_special_factor
     """The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2): 0 for n < 0, 1
     for 0; the product itself, exact while it is below 2^53, or with exact=True an int64. A fractional n gives NaN
     unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for
-    every real n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7)
-    is 105.0.
+    every real or complex n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example:
+    factorial2(7) is 105.0.
 
     Parameters
     ----------
-    n : array (F32/F64)
+    n : array (F32/F64/C64/C128)
     exact : bool, default=False
         If True, count in whole numbers: the result is int64, for whole arguments, and a result above 2**63 - 1 (or
         an argument above 2**53) is refused, where SciPy's Python integers have no bound. If False, a floating-point
@@ -36101,13 +36109,14 @@ def factorialk(n, k, exact=_FD_F_special_factorialk[0], extend=_FD_F_special_fac
     """The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element
     (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k
     is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation
-    k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real n and any k > 0: as in SciPy it differs from
-    the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
+    k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real or complex n and any k but 0, complex values
+    for a complex n or k and for a negative k: as in SciPy it differs from the product where n mod k is not 1.
+    Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
 
     Parameters
     ----------
-    n : array (F32/F64)
-    k : array (F32/F64)
+    n : array (F32/F64/C64/C128)
+    k : array (F32/F64/C64/C128)
     exact : bool, default=False
         If True, count in whole numbers: the result is int64, for whole arguments, and a result above 2**63 - 1 (or
         an argument above 2**53) is refused, where SciPy's Python integers have no bound. If False, a floating-point
@@ -36137,7 +36146,7 @@ def erfinv(y, out=None, *, where=_FD_F_special_erfinv[0], casting=_FD_F_special_
     Parameters
     ----------
     y : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36165,7 +36174,7 @@ def erfcinv(y, out=None, *, where=_FD_F_special_erfcinv[0], casting=_FD_F_specia
     Parameters
     ----------
     y : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36305,7 +36314,7 @@ def voigt_profile(x, sigma, gamma, out=None, *, where=_FD_F_special_voigt_profil
     x : array (F32/F64)
     sigma : array (F32/F64)
     gamma : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36326,12 +36335,13 @@ _FD_F_special_fresnel = (None, True, 'same_kind', None)
 
 def fresnel(z, out=_FD_F_special_fresnel[0], *, where=_FD_F_special_fresnel[1], casting=_FD_F_special_fresnel[2], device=_FD_F_special_fresnel[3]):
     """The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and
-    cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. Example: fresnel(1.0) is
-    (0.4382591473903548, 0.7798934003768228).
+    cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. A complex argument gives
+    complex values, accurate relative to their magnitude. Example: fresnel(1.0) is (0.4382591473903548,
+    0.7798934003768228).
 
     Parameters
     ----------
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     out : tuple or None, default=None
         SciPy's pair of output arrays: only None (the two results are returned).
     where : bool or array, default=True
@@ -36361,7 +36371,7 @@ def kl_div(x, y, out=None, *, where=_FD_F_special_kl_div[0], casting=_FD_F_speci
     ----------
     x : array (F32/F64)
     y : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36388,7 +36398,7 @@ def huber(delta, r, out=None, *, where=_FD_F_special_huber[0], casting=_FD_F_spe
     ----------
     delta : array (F32/F64)
     r : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36416,7 +36426,7 @@ def pseudo_huber(delta, r, out=None, *, where=_FD_F_special_pseudo_huber[0], cas
     ----------
     delta : array (F32/F64)
     r : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36442,7 +36452,7 @@ def cbrt(x, out=None, *, where=_FD_F_special_cbrt[0], casting=_FD_F_special_cbrt
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36468,7 +36478,7 @@ def exp2(x, out=None, *, where=_FD_F_special_exp2[0], casting=_FD_F_special_exp2
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36494,7 +36504,7 @@ def exp10(x, out=None, *, where=_FD_F_special_exp10[0], casting=_FD_F_special_ex
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36521,7 +36531,7 @@ def cosm1(x, out=None, *, where=_FD_F_special_cosm1[0], casting=_FD_F_special_co
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36550,7 +36560,7 @@ def powm1(x, y, out=None, *, where=_FD_F_special_powm1[0], casting=_FD_F_special
     ----------
     x : array (F32/F64)
     y : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36598,7 +36608,7 @@ def exprel(x, out=None, *, where=_FD_F_special_exprel[0], casting=_FD_F_special_
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36626,7 +36636,7 @@ def sindg(x, out=None, *, where=_FD_F_special_sindg[0], casting=_FD_F_special_si
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36654,7 +36664,7 @@ def cosdg(x, out=None, *, where=_FD_F_special_cosdg[0], casting=_FD_F_special_co
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36682,7 +36692,7 @@ def tandg(x, out=None, *, where=_FD_F_special_tandg[0], casting=_FD_F_special_ta
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36710,7 +36720,7 @@ def cotdg(x, out=None, *, where=_FD_F_special_cotdg[0], casting=_FD_F_special_co
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36738,7 +36748,7 @@ def radian(d, m, s, out=None, *, where=_FD_F_special_radian[0], casting=_FD_F_sp
     d : array (F32/F64)
     m : array (F32/F64)
     s : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36766,7 +36776,7 @@ def agm(a, b, out=None, *, where=_FD_F_special_agm[0], casting=_FD_F_special_agm
     ----------
     a : array (F32/F64)
     b : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36788,12 +36798,13 @@ _FD_F_special_expi = (True, 'same_kind', None)
 def expi(x, out=None, *, where=_FD_F_special_expi[0], casting=_FD_F_special_expi[1], device=_FD_F_special_expi[2]):
     """The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by
     element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725,
-    where the absolute error is about 1e-16. Example: expi(1.0) is 1.8951178163559368.
+    where the absolute error is about 1e-16. A complex argument gives a complex value, with the branch cut on the
+    negative axis. Example: expi(1.0) is 1.8951178163559368.
 
     Parameters
     ----------
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36814,13 +36825,14 @@ _FD_F_special_exp1 = (True, 'same_kind', None)
 
 def exp1(z, out=None, *, where=_FD_F_special_exp1[0], casting=_FD_F_special_exp1[1], device=_FD_F_special_exp1[2]):
     """The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element
-    (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative x, where its principal branch is complex. It is
-    expn(1, x). Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026.
+    (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative real x, where its principal branch is complex. It
+    is expn(1, x). A complex argument gives a complex value; the negative axis is its cut's upper side. Below 1e-14
+    relative. Example: exp1(1.0) is 0.21938393439552026.
 
     Parameters
     ----------
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36849,7 +36861,7 @@ def expn(n, x, out=None, *, where=_FD_F_special_expn[0], casting=_FD_F_special_e
     ----------
     n : array (F32/F64)
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36872,12 +36884,12 @@ def shichi(x, out=_FD_F_special_shichi[0], *, where=_FD_F_special_shichi[1], cas
     """The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t
     from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is
     even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the
-    second's zero at 0.5238, where the absolute error is about 1e-16. Example: shichi(0.5) is (0.5069967498196671,
-    -0.0527768449564936).
+    second's zero at 0.5238, where the absolute error is about 1e-16. A complex argument gives complex values, the
+    second with the cut of its logarithm. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
 
     Parameters
     ----------
-    x : array (F32/F64)
+    x : array (F32/F64/C64/C128)
     out : tuple or None, default=None
         SciPy's pair of output arrays: only None (the two results are returned).
     where : bool or array, default=True
@@ -36901,12 +36913,13 @@ _FD_F_special_sici = (None, True, 'same_kind', None)
 def sici(x, out=_FD_F_special_sici[0], *, where=_FD_F_special_sici[1], casting=_FD_F_special_sici[2], device=_FD_F_special_sici[3]):
     """The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x,
     and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is
-    even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. Example:
-    sici(1.0) is (0.946083070367183, 0.33740392290096813).
+    even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. A
+    complex argument gives complex values, the second with the cut of its logarithm. Example: sici(1.0) is
+    (0.946083070367183, 0.33740392290096813).
 
     Parameters
     ----------
-    x : array (F32/F64)
+    x : array (F32/F64/C64/C128)
     out : tuple or None, default=None
         SciPy's pair of output arrays: only None (the two results are returned).
     where : bool or array, default=True
@@ -36928,15 +36941,15 @@ _FD_F_special_spence = (True, 'same_kind', None)
 
 
 def spence(z, out=None, *, where=_FD_F_special_spence[0], casting=_FD_F_special_spence[1], device=_FD_F_special_spence[2]):
-    """Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element for a real z
-    (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative z.
-    Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 =
-    -0.8224670334241132.
+    """Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element (scipy.special.spence): the
+    dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative real z. A complex argument gives
+    a complex value, with the cut on the negative axis. Below 1e-15 absolute up to z = 3, a few units in the last
+    place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.
 
     Parameters
     ----------
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36966,8 +36979,8 @@ def jv(v, z, out=None, *, where=_FD_F_special_jv[0], casting=_FD_F_special_jv[1]
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -36988,14 +37001,14 @@ _FD_F_special_jve = (True, 'same_kind', None)
 
 def jve(v, z, out=None, *, where=_FD_F_special_jve[0], casting=_FD_F_special_jve[1], device=_FD_F_special_jve[2]):
     """The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the
-    broadcast arguments (scipy.special.jve). The argument is real here, so the scale is 1 and the value is jv's.
-    Example: jve(0.5, 1.0) is 0.6713967071418031.
+    broadcast arguments (scipy.special.jve). For a real argument the scale is 1 and the value is jv's. Example:
+    jve(0.5, 1.0) is 0.6713967071418031.
 
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37022,8 +37035,8 @@ def jn(v, z, out=None, *, where=_FD_F_special_jn[0], casting=_FD_F_special_jn[1]
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37050,8 +37063,8 @@ def yv(v, z, out=None, *, where=_FD_F_special_yv[0], casting=_FD_F_special_yv[1]
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37072,14 +37085,14 @@ _FD_F_special_yve = (True, 'same_kind', None)
 
 def yve(v, z, out=None, *, where=_FD_F_special_yve[0], casting=_FD_F_special_yve[1], device=_FD_F_special_yve[2]):
     """The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the
-    broadcast arguments (scipy.special.yve). The argument is real here, so the scale is 1 and the value is yv's.
-    Example: yve(0.5, 1.0) is -0.4310988680183761.
+    broadcast arguments (scipy.special.yve). For a real argument the scale is 1 and the value is yv's. Example:
+    yve(0.5, 1.0) is -0.4310988680183761.
 
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37107,7 +37120,7 @@ def yn(n, x, out=None, *, where=_FD_F_special_yn[0], casting=_FD_F_special_yn[1]
     ----------
     n : array (F32/F64)
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37135,8 +37148,8 @@ def iv(v, z, out=None, *, where=_FD_F_special_iv[0], casting=_FD_F_special_iv[1]
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37163,8 +37176,8 @@ def ive(v, z, out=None, *, where=_FD_F_special_ive[0], casting=_FD_F_special_ive
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37192,8 +37205,8 @@ def kv(v, z, out=None, *, where=_FD_F_special_kv[0], casting=_FD_F_special_kv[1]
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37221,8 +37234,8 @@ def kve(v, z, out=None, *, where=_FD_F_special_kve[0], casting=_FD_F_special_kve
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37251,7 +37264,7 @@ def kn(n, x, out=None, *, where=_FD_F_special_kn[0], casting=_FD_F_special_kn[1]
     ----------
     n : array (F32/F64)
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37277,7 +37290,7 @@ def j0(x, out=None, *, where=_FD_F_special_j0[0], casting=_FD_F_special_j0[1], d
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37303,7 +37316,7 @@ def j1(x, out=None, *, where=_FD_F_special_j1[0], casting=_FD_F_special_j1[1], d
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37329,7 +37342,7 @@ def y0(x, out=None, *, where=_FD_F_special_y0[0], casting=_FD_F_special_y0[1], d
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37355,7 +37368,7 @@ def y1(x, out=None, *, where=_FD_F_special_y1[0], casting=_FD_F_special_y1[1], d
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37381,7 +37394,7 @@ def i0e(x, out=None, *, where=_FD_F_special_i0e[0], casting=_FD_F_special_i0e[1]
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37407,7 +37420,7 @@ def i1(x, out=None, *, where=_FD_F_special_i1[0], casting=_FD_F_special_i1[1], d
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37433,7 +37446,7 @@ def i1e(x, out=None, *, where=_FD_F_special_i1e[0], casting=_FD_F_special_i1e[1]
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37459,7 +37472,7 @@ def k0(x, out=None, *, where=_FD_F_special_k0[0], casting=_FD_F_special_k0[1], d
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37485,7 +37498,7 @@ def k1(x, out=None, *, where=_FD_F_special_k1[0], casting=_FD_F_special_k1[1], d
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37512,7 +37525,7 @@ def k0e(x, out=None, *, where=_FD_F_special_k0e[0], casting=_FD_F_special_k0e[1]
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37539,7 +37552,7 @@ def k1e(x, out=None, *, where=_FD_F_special_k1e[0], casting=_FD_F_special_k1e[1]
     Parameters
     ----------
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37566,7 +37579,7 @@ def ellipk(m, out=None, *, where=_FD_F_special_ellipk[0], casting=_FD_F_special_
     Parameters
     ----------
     m : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37593,7 +37606,7 @@ def ellipkm1(p, out=None, *, where=_FD_F_special_ellipkm1[0], casting=_FD_F_spec
     Parameters
     ----------
     p : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37622,7 +37635,7 @@ def ellipkinc(phi, m, out=None, *, where=_FD_F_special_ellipkinc[0], casting=_FD
     ----------
     phi : array (F32/F64)
     m : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37649,7 +37662,7 @@ def ellipe(m, out=None, *, where=_FD_F_special_ellipe[0], casting=_FD_F_special_
     Parameters
     ----------
     m : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37678,7 +37691,7 @@ def ellipeinc(phi, m, out=None, *, where=_FD_F_special_ellipeinc[0], casting=_FD
     ----------
     phi : array (F32/F64)
     m : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37734,9 +37747,9 @@ def elliprc(x, y, out=None, *, where=_FD_F_special_elliprc[0], casting=_FD_F_spe
 
     Parameters
     ----------
-    x : array (F32/F64)
-    y : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    y : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37762,10 +37775,10 @@ def elliprd(x, y, z, out=None, *, where=_FD_F_special_elliprd[0], casting=_FD_F_
 
     Parameters
     ----------
-    x : array (F32/F64)
-    y : array (F32/F64)
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    y : array (F32/F64/C64/C128)
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37791,10 +37804,10 @@ def elliprf(x, y, z, out=None, *, where=_FD_F_special_elliprf[0], casting=_FD_F_
 
     Parameters
     ----------
-    x : array (F32/F64)
-    y : array (F32/F64)
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    y : array (F32/F64/C64/C128)
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37820,10 +37833,10 @@ def elliprg(x, y, z, out=None, *, where=_FD_F_special_elliprg[0], casting=_FD_F_
 
     Parameters
     ----------
-    x : array (F32/F64)
-    y : array (F32/F64)
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    y : array (F32/F64/C64/C128)
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37846,15 +37859,18 @@ def elliprj(x, y, z, p, out=None, *, where=_FD_F_special_elliprj[0], casting=_FD
     """Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast
     arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal
     value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the
-    others or its principal value cancels. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125.
+    others or its principal value cancels. Complex arguments give complex values where the method reaches the
+    function's own branch: x, y and z of real part 0 or above and p of real part above 0, or p off the negative axis
+    and x, y, z real, or one of them real and the others conjugate; NaN elsewhere. Example: elliprj(4.0, 4.0, 4.0,
+    4.0) is 0.125.
 
     Parameters
     ----------
-    x : array (F32/F64)
-    y : array (F32/F64)
-    z : array (F32/F64)
-    p : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    y : array (F32/F64/C64/C128)
+    z : array (F32/F64/C64/C128)
+    p : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37882,8 +37898,8 @@ def hyp0f1(v, z, out=None, *, where=_FD_F_special_hyp0f1[0], casting=_FD_F_speci
     Parameters
     ----------
     v : array (F32/F64)
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37913,8 +37929,8 @@ def hyp1f1(a, b, x, out=None, *, where=_FD_F_special_hyp1f1[0], casting=_FD_F_sp
     ----------
     a : array (F32/F64)
     b : array (F32/F64)
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37935,10 +37951,11 @@ _FD_F_special_hyp2f1 = (True, 'same_kind', None)
 
 def hyp2f1(a, b, c, z, out=None, *, where=_FD_F_special_hyp2f1[0], casting=_FD_F_special_hyp2f1[1], device=_FD_F_special_hyp2f1[2]):
     """Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments
-    (scipy.special.hyp2f1), of real arguments. inf at c = 0, -1, -2, ..., except for a polynomial that ends before;
-    at z = 1 Gauss's sum, or inf where c - a - b <= 0. For z > 1 the function has two complex conjugate values, one
-    on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for
-    parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) =
+    (scipy.special.hyp2f1), of real parameters. inf at c = 0, -1, -2, ..., except for a polynomial that ends before;
+    at z = 1 Gauss's sum, or inf where c - a - b <= 0. A complex z gives a complex value, on the cut z > 1 that of
+    the side the sign of the zero imaginary part names. For a real z > 1 the function has two complex conjugate
+    values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its
+    zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) =
     1.3862943611198906.
 
     Parameters
@@ -37946,8 +37963,8 @@ def hyp2f1(a, b, c, z, out=None, *, where=_FD_F_special_hyp2f1[0], casting=_FD_F
     a : array (F32/F64)
     b : array (F32/F64)
     c : array (F32/F64)
-    z : array (F32/F64)
-    out : array (F32/F64), optional
+    z : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37977,7 +37994,7 @@ def hyperu(a, b, x, out=None, *, where=_FD_F_special_hyperu[0], casting=_FD_F_sp
     a : array (F32/F64)
     b : array (F32/F64)
     x : array (F32/F64)
-    out : array (F32/F64), optional
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -37997,15 +38014,16 @@ _FD_F_special_lqn = (None,)
 
 
 def lqn(n, z, *, device=_FD_F_special_lqn[0]):
-    """The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, of a real z, two float64
-    arrays of shape (n + 1, ...) (scipy.special.lqn). At z = 1 and -1 the infinities the functions have there. About
+    """The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n
+    + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for
+    |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About
     1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is
     ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
 
     Parameters
     ----------
     n : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     device : str or None, default=None
         Where the computation runs: None uses this library's device; another device is refused naming the library
         that serves it.
@@ -38535,7 +38553,7 @@ def legendre_p(n, z, *, diff_n=_FD_F_special_legendre_p[0], device=_FD_F_special
     Parameters
     ----------
     n : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     diff_n : int, default=0
         The highest derivative returned, 0, 1 or 2.
     device : str or None, default=None
@@ -38560,7 +38578,7 @@ def legendre_p_all(n, z, *, diff_n=_FD_F_special_legendre_p_all[0], device=_FD_F
     Parameters
     ----------
     n : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     diff_n : int, default=0
         The highest derivative returned, 0, 1 or 2.
     device : str or None, default=None
@@ -38588,7 +38606,7 @@ def assoc_legendre_p(n, m, z, *, branch_cut=None, norm=_FD_F_special_assoc_legen
     ----------
     n : array (F32/F64)
     m : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     branch_cut : array (F32/F64), optional
     norm : bool, default=False
         If True, multiply by sqrt((2 n + 1) (n - m)! / (2 (n + m)!)).
@@ -38617,7 +38635,7 @@ def assoc_legendre_p_all(n, m, z, *, branch_cut=None, norm=_FD_F_special_assoc_l
     ----------
     n : array (F32/F64)
     m : array (F32/F64)
-    z : array (F32/F64)
+    z : array (F32/F64/C64/C128)
     branch_cut : array (F32/F64), optional
     norm : bool, default=False
         If True, multiply by sqrt((2 n + 1) (n - m)! / (2 (n + m)!)).
@@ -38827,6 +38845,2174 @@ def log_softmax(x, axis=_FD_F_special_log_softmax[0], *, device=_FD_F_special_lo
     """
     return _function_call(_F_special_log_softmax, (('x', x),), (('axis', axis, _FD_F_special_log_softmax[0]), ('device', device, _FD_F_special_log_softmax[1])))
 
+_F_special_log_ndtr = _Function('special.log_ndtr', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_log_ndtr = (True, 'same_kind', None)
+
+
+def log_ndtr(x, out=None, *, where=_FD_F_special_log_ndtr[0], casting=_FD_F_special_log_ndtr[1], device=_FD_F_special_log_ndtr[2]):
+    """The logarithm of the standard normal cumulative distribution function, element by element
+    (scipy.special.log_ndtr): the log of the area under the standard Gaussian density from -inf to x, accurate where
+    log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills'
+    series). A complex x gives complex values, the principal logarithm of ndtr. Example: log_ndtr(6) is
+    -9.86587646e-10.
+
+    Parameters
+    ----------
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_log_ndtr, (('x', x), ('out', out)), (('where', where, _FD_F_special_log_ndtr[0]), ('casting', casting, _FD_F_special_log_ndtr[1]), ('device', device, _FD_F_special_log_ndtr[2])))
+
+_F_special_mathieu_modcem1 = _Function('special.mathieu_modcem1', {'where': 'bool|array'})
+_FD_F_special_mathieu_modcem1 = (None, True, 'same_kind', None)
+
+
+def mathieu_modcem1(m, q, x, out=_FD_F_special_mathieu_modcem1[0], *, where=_FD_F_special_mathieu_modcem1[1], casting=_FD_F_special_mathieu_modcem1[2], device=_FD_F_special_mathieu_modcem1[3]):
+    """The even modified Mathieu function of the first kind Mc_m^(1)(x, q) and its derivative in x, element by element
+    over the broadcast arguments, two arrays (scipy.special.mathieu_modcem1), of a whole m >= 0, q >= 0 and a real x
+    (NaN for others). About 1e-13 relative to the size of the first and second kinds together. Example:
+    mathieu_modcem1(0, 1e-12, log(2e6)) is near J_0(2) = 0.2238907791.
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    q : array (F32/F64)
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (y, yp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_mathieu_modcem1, (('m', m), ('q', q), ('x', x)), (('out', out, _FD_F_special_mathieu_modcem1[0]), ('where', where, _FD_F_special_mathieu_modcem1[1]), ('casting', casting, _FD_F_special_mathieu_modcem1[2]), ('device', device, _FD_F_special_mathieu_modcem1[3])))
+
+_F_special_mathieu_modsem1 = _Function('special.mathieu_modsem1', {'where': 'bool|array'})
+_FD_F_special_mathieu_modsem1 = (None, True, 'same_kind', None)
+
+
+def mathieu_modsem1(m, q, x, out=_FD_F_special_mathieu_modsem1[0], *, where=_FD_F_special_mathieu_modsem1[1], casting=_FD_F_special_mathieu_modsem1[2], device=_FD_F_special_mathieu_modsem1[3]):
+    """The odd modified Mathieu function of the first kind Ms_m^(1)(x, q) and its derivative in x, element by element
+    over the broadcast arguments, two arrays (scipy.special.mathieu_modsem1), of a whole m >= 1. As mathieu_modcem1.
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    q : array (F32/F64)
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (y, yp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_mathieu_modsem1, (('m', m), ('q', q), ('x', x)), (('out', out, _FD_F_special_mathieu_modsem1[0]), ('where', where, _FD_F_special_mathieu_modsem1[1]), ('casting', casting, _FD_F_special_mathieu_modsem1[2]), ('device', device, _FD_F_special_mathieu_modsem1[3])))
+
+_F_special_mathieu_modcem2 = _Function('special.mathieu_modcem2', {'where': 'bool|array'})
+_FD_F_special_mathieu_modcem2 = (None, True, 'same_kind', None)
+
+
+def mathieu_modcem2(m, q, x, out=_FD_F_special_mathieu_modcem2[0], *, where=_FD_F_special_mathieu_modcem2[1], casting=_FD_F_special_mathieu_modcem2[2], device=_FD_F_special_mathieu_modcem2[3]):
+    """The even modified Mathieu function of the second kind Mc_m^(2)(x, q) and its derivative in x, element by element
+    over the broadcast arguments, two arrays (scipy.special.mathieu_modcem2). As mathieu_modcem1, which with it has
+    the Wronskian 2 / pi.
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    q : array (F32/F64)
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (y, yp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_mathieu_modcem2, (('m', m), ('q', q), ('x', x)), (('out', out, _FD_F_special_mathieu_modcem2[0]), ('where', where, _FD_F_special_mathieu_modcem2[1]), ('casting', casting, _FD_F_special_mathieu_modcem2[2]), ('device', device, _FD_F_special_mathieu_modcem2[3])))
+
+_F_special_mathieu_modsem2 = _Function('special.mathieu_modsem2', {'where': 'bool|array'})
+_FD_F_special_mathieu_modsem2 = (None, True, 'same_kind', None)
+
+
+def mathieu_modsem2(m, q, x, out=_FD_F_special_mathieu_modsem2[0], *, where=_FD_F_special_mathieu_modsem2[1], casting=_FD_F_special_mathieu_modsem2[2], device=_FD_F_special_mathieu_modsem2[3]):
+    """The odd modified Mathieu function of the second kind Ms_m^(2)(x, q) and its derivative in x, element by element
+    over the broadcast arguments, two arrays (scipy.special.mathieu_modsem2), of a whole m >= 1. As mathieu_modcem2.
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    q : array (F32/F64)
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (y, yp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_mathieu_modsem2, (('m', m), ('q', q), ('x', x)), (('out', out, _FD_F_special_mathieu_modsem2[0]), ('where', where, _FD_F_special_mathieu_modsem2[1]), ('casting', casting, _FD_F_special_mathieu_modsem2[2]), ('device', device, _FD_F_special_mathieu_modsem2[3])))
+
+_F_special_pro_rad2 = _Function('special.pro_rad2', {'where': 'bool|array'})
+_FD_F_special_pro_rad2 = (None, True, 'same_kind', None)
+
+
+def pro_rad2(m, n, c, x, out=_FD_F_special_pro_rad2[0], *, where=_FD_F_special_pro_rad2[1], casting=_FD_F_special_pro_rad2[2], device=_FD_F_special_pro_rad2[3]):
+    """The prolate spheroidal radial function of the second kind and its derivative, of x > 1 (NaN elsewhere), element
+    by element over the broadcast arguments, two arrays (scipy.special.pro_rad2). NaN unless 0 <= m <= n <= 1000 are
+    whole and |c| <= 1000. With pro_rad1 it has the Wronskian 1 / (c (x^2 - 1)).
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    n : array (F32/F64)
+    c : array (F32/F64)
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_pro_rad2, (('m', m), ('n', n), ('c', c), ('x', x)), (('out', out, _FD_F_special_pro_rad2[0]), ('where', where, _FD_F_special_pro_rad2[1]), ('casting', casting, _FD_F_special_pro_rad2[2]), ('device', device, _FD_F_special_pro_rad2[3])))
+
+_F_special_obl_rad2 = _Function('special.obl_rad2', {'where': 'bool|array'})
+_FD_F_special_obl_rad2 = (None, True, 'same_kind', None)
+
+
+def obl_rad2(m, n, c, x, out=_FD_F_special_obl_rad2[0], *, where=_FD_F_special_obl_rad2[1], casting=_FD_F_special_obl_rad2[2], device=_FD_F_special_obl_rad2[3]):
+    """The oblate spheroidal radial function of the second kind and its derivative, of x >= 0 (NaN below), element by
+    element over the broadcast arguments, two arrays (scipy.special.obl_rad2). As pro_rad2; with obl_rad1 it has the
+    Wronskian 1 / (c (x^2 + 1)).
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    n : array (F32/F64)
+    c : array (F32/F64)
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_obl_rad2, (('m', m), ('n', n), ('c', c), ('x', x)), (('out', out, _FD_F_special_obl_rad2[0]), ('where', where, _FD_F_special_obl_rad2[1]), ('casting', casting, _FD_F_special_obl_rad2[2]), ('device', device, _FD_F_special_obl_rad2[3])))
+
+_F_special_pro_ang1_cv = _Function('special.pro_ang1_cv', {'where': 'bool|array'})
+_FD_F_special_pro_ang1_cv = (None, True, 'same_kind', None)
+
+
+def pro_ang1_cv(m, n, c, cv, x, out=_FD_F_special_pro_ang1_cv[0], *, where=_FD_F_special_pro_ang1_cv[1], casting=_FD_F_special_pro_ang1_cv[2], device=_FD_F_special_pro_ang1_cv[3]):
+    """pro_ang1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast
+    arguments, two arrays (scipy.special.pro_ang1_cv).
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    n : array (F32/F64)
+    c : array (F32/F64)
+    cv : array (F32/F64)
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_pro_ang1_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x)), (('out', out, _FD_F_special_pro_ang1_cv[0]), ('where', where, _FD_F_special_pro_ang1_cv[1]), ('casting', casting, _FD_F_special_pro_ang1_cv[2]), ('device', device, _FD_F_special_pro_ang1_cv[3])))
+
+_F_special_obl_ang1_cv = _Function('special.obl_ang1_cv', {'where': 'bool|array'})
+_FD_F_special_obl_ang1_cv = (None, True, 'same_kind', None)
+
+
+def obl_ang1_cv(m, n, c, cv, x, out=_FD_F_special_obl_ang1_cv[0], *, where=_FD_F_special_obl_ang1_cv[1], casting=_FD_F_special_obl_ang1_cv[2], device=_FD_F_special_obl_ang1_cv[3]):
+    """obl_ang1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast
+    arguments, two arrays (scipy.special.obl_ang1_cv).
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    n : array (F32/F64)
+    c : array (F32/F64)
+    cv : array (F32/F64)
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_obl_ang1_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x)), (('out', out, _FD_F_special_obl_ang1_cv[0]), ('where', where, _FD_F_special_obl_ang1_cv[1]), ('casting', casting, _FD_F_special_obl_ang1_cv[2]), ('device', device, _FD_F_special_obl_ang1_cv[3])))
+
+_F_special_pro_rad1_cv = _Function('special.pro_rad1_cv', {'where': 'bool|array'})
+_FD_F_special_pro_rad1_cv = (None, True, 'same_kind', None)
+
+
+def pro_rad1_cv(m, n, c, cv, x, out=_FD_F_special_pro_rad1_cv[0], *, where=_FD_F_special_pro_rad1_cv[1], casting=_FD_F_special_pro_rad1_cv[2], device=_FD_F_special_pro_rad1_cv[3]):
+    """pro_rad1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast
+    arguments, two arrays (scipy.special.pro_rad1_cv).
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    n : array (F32/F64)
+    c : array (F32/F64)
+    cv : array (F32/F64)
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_pro_rad1_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x)), (('out', out, _FD_F_special_pro_rad1_cv[0]), ('where', where, _FD_F_special_pro_rad1_cv[1]), ('casting', casting, _FD_F_special_pro_rad1_cv[2]), ('device', device, _FD_F_special_pro_rad1_cv[3])))
+
+_F_special_obl_rad1_cv = _Function('special.obl_rad1_cv', {'where': 'bool|array'})
+_FD_F_special_obl_rad1_cv = (None, True, 'same_kind', None)
+
+
+def obl_rad1_cv(m, n, c, cv, x, out=_FD_F_special_obl_rad1_cv[0], *, where=_FD_F_special_obl_rad1_cv[1], casting=_FD_F_special_obl_rad1_cv[2], device=_FD_F_special_obl_rad1_cv[3]):
+    """obl_rad1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast
+    arguments, two arrays (scipy.special.obl_rad1_cv).
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    n : array (F32/F64)
+    c : array (F32/F64)
+    cv : array (F32/F64)
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_obl_rad1_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x)), (('out', out, _FD_F_special_obl_rad1_cv[0]), ('where', where, _FD_F_special_obl_rad1_cv[1]), ('casting', casting, _FD_F_special_obl_rad1_cv[2]), ('device', device, _FD_F_special_obl_rad1_cv[3])))
+
+_F_special_pro_rad2_cv = _Function('special.pro_rad2_cv', {'where': 'bool|array'})
+_FD_F_special_pro_rad2_cv = (None, True, 'same_kind', None)
+
+
+def pro_rad2_cv(m, n, c, cv, x, out=_FD_F_special_pro_rad2_cv[0], *, where=_FD_F_special_pro_rad2_cv[1], casting=_FD_F_special_pro_rad2_cv[2], device=_FD_F_special_pro_rad2_cv[3]):
+    """pro_rad2 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast
+    arguments, two arrays (scipy.special.pro_rad2_cv).
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    n : array (F32/F64)
+    c : array (F32/F64)
+    cv : array (F32/F64)
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_pro_rad2_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x)), (('out', out, _FD_F_special_pro_rad2_cv[0]), ('where', where, _FD_F_special_pro_rad2_cv[1]), ('casting', casting, _FD_F_special_pro_rad2_cv[2]), ('device', device, _FD_F_special_pro_rad2_cv[3])))
+
+_F_special_obl_rad2_cv = _Function('special.obl_rad2_cv', {'where': 'bool|array'})
+_FD_F_special_obl_rad2_cv = (None, True, 'same_kind', None)
+
+
+def obl_rad2_cv(m, n, c, cv, x, out=_FD_F_special_obl_rad2_cv[0], *, where=_FD_F_special_obl_rad2_cv[1], casting=_FD_F_special_obl_rad2_cv[2], device=_FD_F_special_obl_rad2_cv[3]):
+    """obl_rad2 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast
+    arguments, two arrays (scipy.special.obl_rad2_cv).
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    n : array (F32/F64)
+    c : array (F32/F64)
+    cv : array (F32/F64)
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_obl_rad2_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x)), (('out', out, _FD_F_special_obl_rad2_cv[0]), ('where', where, _FD_F_special_obl_rad2_cv[1]), ('casting', casting, _FD_F_special_obl_rad2_cv[2]), ('device', device, _FD_F_special_obl_rad2_cv[3])))
+
+_F_special_pro_cv_seq = _Function('special.pro_cv_seq', {})
+_FD_F_special_pro_cv_seq = (None,)
+
+
+def pro_cv_seq(m, n, c, *, device=_FD_F_special_pro_cv_seq[0]):
+    """The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64
+    (scipy.special.pro_cv_seq). Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    n : array (F32/F64)
+    c : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_pro_cv_seq, (('m', m), ('n', n), ('c', c)), (('device', device, _FD_F_special_pro_cv_seq[0]),))
+
+_F_special_obl_cv_seq = _Function('special.obl_cv_seq', {})
+_FD_F_special_obl_cv_seq = (None,)
+
+
+def obl_cv_seq(m, n, c, *, device=_FD_F_special_obl_cv_seq[0]):
+    """The characteristic values of the oblate spheroidal functions of order m and the degrees m .. n, float64
+    (scipy.special.obl_cv_seq). As pro_cv_seq.
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    n : array (F32/F64)
+    c : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_obl_cv_seq, (('m', m), ('n', n), ('c', c)), (('device', device, _FD_F_special_obl_cv_seq[0]),))
+
+_F_special_mathieu_even_coef = _Function('special.mathieu_even_coef', {})
+_FD_F_special_mathieu_even_coef = (None,)
+
+
+def mathieu_even_coef(m, q, *, device=_FD_F_special_mathieu_even_coef[0]):
+    """The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k +
+    1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula
+    of q and m, at most 251). Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    q : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_mathieu_even_coef, (('m', m), ('q', q)), (('device', device, _FD_F_special_mathieu_even_coef[0]),))
+
+_F_special_mathieu_odd_coef = _Function('special.mathieu_odd_coef', {})
+_FD_F_special_mathieu_odd_coef = (None,)
+
+
+def mathieu_odd_coef(m, q, *, device=_FD_F_special_mathieu_odd_coef[0]):
+    """The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2
+    k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1.
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    q : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_mathieu_odd_coef, (('m', m), ('q', q)), (('device', device, _FD_F_special_mathieu_odd_coef[0]),))
+
+_F_special_modfresnelp = _Function('special.modfresnelp', {'where': 'bool|array'})
+_FD_F_special_modfresnelp = (None, True, 'same_kind', None)
+
+
+def modfresnelp(x, out=_FD_F_special_modfresnelp[0], *, where=_FD_F_special_modfresnelp[1], casting=_FD_F_special_modfresnelp[2], device=_FD_F_special_modfresnelp[3]):
+    """The modified Fresnel integrals F+(x), the integral of exp(i t^2) from x to inf, and K+(x) = exp(-i (x^2 + pi /
+    4)) F+(x) / sqrt(pi), element by element, two complex arrays (scipy.special.modfresnelp). About 1e-14. Example:
+    modfresnelp(0.0) is ((1 + 1j) sqrt(pi / 8), 0.5).
+
+    Parameters
+    ----------
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (f, k); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_modfresnelp, (('x', x),), (('out', out, _FD_F_special_modfresnelp[0]), ('where', where, _FD_F_special_modfresnelp[1]), ('casting', casting, _FD_F_special_modfresnelp[2]), ('device', device, _FD_F_special_modfresnelp[3])))
+
+_F_special_modfresnelm = _Function('special.modfresnelm', {'where': 'bool|array'})
+_FD_F_special_modfresnelm = (None, True, 'same_kind', None)
+
+
+def modfresnelm(x, out=_FD_F_special_modfresnelm[0], *, where=_FD_F_special_modfresnelm[1], casting=_FD_F_special_modfresnelm[2], device=_FD_F_special_modfresnelm[3]):
+    """The modified Fresnel integrals F-(x) and K-(x), modfresnelp's with -i for i: their complex conjugates, element
+    by element, two complex arrays (scipy.special.modfresnelm).
+
+    Parameters
+    ----------
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (f, k); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_modfresnelm, (('x', x),), (('out', out, _FD_F_special_modfresnelm[0]), ('where', where, _FD_F_special_modfresnelm[1]), ('casting', casting, _FD_F_special_modfresnelm[2]), ('device', device, _FD_F_special_modfresnelm[3])))
+
+_F_special_itairy = _Function('special.itairy', {'where': 'bool|array'})
+_FD_F_special_itairy = (None, True, 'same_kind', None)
+
+
+def itairy(x, out=_FD_F_special_itairy[0], *, where=_FD_F_special_itairy[1], casting=_FD_F_special_itairy[2], device=_FD_F_special_itairy[3]):
+    """The integrals from 0 to x of Ai(t), Bi(t), Ai(-t) and Bi(-t), in that order, element by element, four arrays
+    (scipy.special.itairy). About 1e-14 relative away from their zeros. At inf 1/3, inf, 2/3 and 0.
+
+    Parameters
+    ----------
+    x : array (F32/F64)
+    out : tuple or None, default=None
+        SciPy's tuple of output arrays: only None (the results are returned).
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (Apt, Bpt, Ant, Bnt); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_itairy, (('x', x),), (('out', out, _FD_F_special_itairy[0]), ('where', where, _FD_F_special_itairy[1]), ('casting', casting, _FD_F_special_itairy[2]), ('device', device, _FD_F_special_itairy[3])))
+
+_F_special_ber_zeros = _Function('special.ber_zeros', {})
+_FD_F_special_ber_zeros = (None,)
+
+
+def ber_zeros(nt, *, device=_FD_F_special_ber_zeros[0]):
+    """The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros).
+
+    Parameters
+    ----------
+    nt : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_ber_zeros, (('nt', nt),), (('device', device, _FD_F_special_ber_zeros[0]),))
+
+_F_special_bei_zeros = _Function('special.bei_zeros', {})
+_FD_F_special_bei_zeros = (None,)
+
+
+def bei_zeros(nt, *, device=_FD_F_special_bei_zeros[0]):
+    """The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros).
+
+    Parameters
+    ----------
+    nt : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_bei_zeros, (('nt', nt),), (('device', device, _FD_F_special_bei_zeros[0]),))
+
+_F_special_ker_zeros = _Function('special.ker_zeros', {})
+_FD_F_special_ker_zeros = (None,)
+
+
+def ker_zeros(nt, *, device=_FD_F_special_ker_zeros[0]):
+    """The first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros).
+
+    Parameters
+    ----------
+    nt : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_ker_zeros, (('nt', nt),), (('device', device, _FD_F_special_ker_zeros[0]),))
+
+_F_special_kei_zeros = _Function('special.kei_zeros', {})
+_FD_F_special_kei_zeros = (None,)
+
+
+def kei_zeros(nt, *, device=_FD_F_special_kei_zeros[0]):
+    """The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros).
+
+    Parameters
+    ----------
+    nt : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_kei_zeros, (('nt', nt),), (('device', device, _FD_F_special_kei_zeros[0]),))
+
+_F_special_berp_zeros = _Function('special.berp_zeros', {})
+_FD_F_special_berp_zeros = (None,)
+
+
+def berp_zeros(nt, *, device=_FD_F_special_berp_zeros[0]):
+    """The first nt zeros above 0 of the derivative of the Kelvin function ber, float64, ascending
+    (scipy.special.berp_zeros).
+
+    Parameters
+    ----------
+    nt : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_berp_zeros, (('nt', nt),), (('device', device, _FD_F_special_berp_zeros[0]),))
+
+_F_special_beip_zeros = _Function('special.beip_zeros', {})
+_FD_F_special_beip_zeros = (None,)
+
+
+def beip_zeros(nt, *, device=_FD_F_special_beip_zeros[0]):
+    """The first nt zeros above 0 of the derivative of the Kelvin function bei, float64, ascending
+    (scipy.special.beip_zeros).
+
+    Parameters
+    ----------
+    nt : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_beip_zeros, (('nt', nt),), (('device', device, _FD_F_special_beip_zeros[0]),))
+
+_F_special_kerp_zeros = _Function('special.kerp_zeros', {})
+_FD_F_special_kerp_zeros = (None,)
+
+
+def kerp_zeros(nt, *, device=_FD_F_special_kerp_zeros[0]):
+    """The first nt zeros above 0 of the derivative of the Kelvin function ker, float64, ascending
+    (scipy.special.kerp_zeros).
+
+    Parameters
+    ----------
+    nt : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_kerp_zeros, (('nt', nt),), (('device', device, _FD_F_special_kerp_zeros[0]),))
+
+_F_special_keip_zeros = _Function('special.keip_zeros', {})
+_FD_F_special_keip_zeros = (None,)
+
+
+def keip_zeros(nt, *, device=_FD_F_special_keip_zeros[0]):
+    """The first nt zeros above 0 of the derivative of the Kelvin function kei, float64, ascending
+    (scipy.special.keip_zeros).
+
+    Parameters
+    ----------
+    nt : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_keip_zeros, (('nt', nt),), (('device', device, _FD_F_special_keip_zeros[0]),))
+
+_F_special_kelvin_zeros = _Function('special.kelvin_zeros', {})
+_FD_F_special_kelvin_zeros = (None,)
+
+
+def kelvin_zeros(nt, *, device=_FD_F_special_kelvin_zeros[0]):
+    """The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker,
+    kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros).
+
+    Parameters
+    ----------
+    nt : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (ber, bei, ker, kei, berp, beip, kerp, keip); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_kelvin_zeros, (('nt', nt),), (('device', device, _FD_F_special_kelvin_zeros[0]),))
+
+_F_special_erf_zeros = _Function('special.erf_zeros', {})
+_FD_F_special_erf_zeros = (None,)
+
+
+def erf_zeros(nt, *, device=_FD_F_special_erf_zeros[0]):
+    """The first nt zeros of the error function in the first quadrant of the complex plane, by size, complex128
+    (scipy.special.erf_zeros). Example: erf_zeros(1) is [1.45061616+1.880943j].
+
+    Parameters
+    ----------
+    nt : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_erf_zeros, (('nt', nt),), (('device', device, _FD_F_special_erf_zeros[0]),))
+
+_F_special_fresnelc_zeros = _Function('special.fresnelc_zeros', {})
+_FD_F_special_fresnelc_zeros = (None,)
+
+
+def fresnelc_zeros(nt, *, device=_FD_F_special_fresnelc_zeros[0]):
+    """The first nt zeros of the Fresnel integral C in the first quadrant of the complex plane, by size, complex128
+    (scipy.special.fresnelc_zeros).
+
+    Parameters
+    ----------
+    nt : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_fresnelc_zeros, (('nt', nt),), (('device', device, _FD_F_special_fresnelc_zeros[0]),))
+
+_F_special_fresnels_zeros = _Function('special.fresnels_zeros', {})
+_FD_F_special_fresnels_zeros = (None,)
+
+
+def fresnels_zeros(nt, *, device=_FD_F_special_fresnels_zeros[0]):
+    """The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128
+    (scipy.special.fresnels_zeros).
+
+    Parameters
+    ----------
+    nt : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_fresnels_zeros, (('nt', nt),), (('device', device, _FD_F_special_fresnels_zeros[0]),))
+
+_F_special_fresnel_zeros = _Function('special.fresnel_zeros', {})
+_FD_F_special_fresnel_zeros = (None,)
+
+
+def fresnel_zeros(nt, *, device=_FD_F_special_fresnel_zeros[0]):
+    """The first nt zeros of the Fresnel integrals S and C in the first quadrant of the complex plane, two complex128
+    arrays in that order (scipy.special.fresnel_zeros).
+
+    Parameters
+    ----------
+    nt : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (zeros_sine, zeros_cosine); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_fresnel_zeros, (('nt', nt),), (('device', device, _FD_F_special_fresnel_zeros[0]),))
+
+_F_special_roots_chebyc = _Function('special.roots_chebyc', {}, omits=('mu',))
+_FD_F_special_roots_chebyc = (False, None)
+
+
+def roots_chebyc(n, mu=_FD_F_special_roots_chebyc[0], *, device=_FD_F_special_roots_chebyc[1]):
+    """The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 /
+    sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). Example: roots_chebyc(1) is ([0], [2 pi]).
+
+    Parameters
+    ----------
+    n : array (F32/F64)
+    mu : bool, default=False
+        Also return the sum of the weights.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (x, w, mu); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_roots_chebyc, (('n', n),), (('mu', mu, _FD_F_special_roots_chebyc[0]), ('device', device, _FD_F_special_roots_chebyc[1])))
+
+_F_special_roots_chebys = _Function('special.roots_chebys', {}, omits=('mu',))
+_FD_F_special_roots_chebys = (False, None)
+
+
+def roots_chebys(n, mu=_FD_F_special_roots_chebys[0], *, device=_FD_F_special_roots_chebys[1]):
+    """The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [-2, 2], for the weight sqrt(1 -
+    (x / 2)^2), float64 (scipy.special.roots_chebys). Example: roots_chebys(1) is ([0], [pi]).
+
+    Parameters
+    ----------
+    n : array (F32/F64)
+    mu : bool, default=False
+        Also return the sum of the weights.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (x, w, mu); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_roots_chebys, (('n', n),), (('mu', mu, _FD_F_special_roots_chebys[0]), ('device', device, _FD_F_special_roots_chebys[1])))
+
+_F_special_roots_sh_legendre = _Function('special.roots_sh_legendre', {}, omits=('mu',))
+_FD_F_special_roots_sh_legendre = (False, None)
+
+
+def roots_sh_legendre(n, mu=_FD_F_special_roots_sh_legendre[0], *, device=_FD_F_special_roots_sh_legendre[1]):
+    """The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre).
+    Example: roots_sh_legendre(1) is ([0.5], [1]).
+
+    Parameters
+    ----------
+    n : array (F32/F64)
+    mu : bool, default=False
+        Also return the sum of the weights.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (x, w, mu); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_roots_sh_legendre, (('n', n),), (('mu', mu, _FD_F_special_roots_sh_legendre[0]), ('device', device, _FD_F_special_roots_sh_legendre[1])))
+
+_F_special_roots_sh_chebyt = _Function('special.roots_sh_chebyt', {}, omits=('mu',))
+_FD_F_special_roots_sh_chebyt = (False, None)
+
+
+def roots_sh_chebyt(n, mu=_FD_F_special_roots_sh_chebyt[0], *, device=_FD_F_special_roots_sh_chebyt[1]):
+    """The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [0, 1], for the weight 1 / sqrt(x
+    - x^2), float64 (scipy.special.roots_sh_chebyt). Example: roots_sh_chebyt(1) is ([0.5], [pi]).
+
+    Parameters
+    ----------
+    n : array (F32/F64)
+    mu : bool, default=False
+        Also return the sum of the weights.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (x, w, mu); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_roots_sh_chebyt, (('n', n),), (('mu', mu, _FD_F_special_roots_sh_chebyt[0]), ('device', device, _FD_F_special_roots_sh_chebyt[1])))
+
+_F_special_roots_sh_chebyu = _Function('special.roots_sh_chebyu', {}, omits=('mu',))
+_FD_F_special_roots_sh_chebyu = (False, None)
+
+
+def roots_sh_chebyu(n, mu=_FD_F_special_roots_sh_chebyu[0], *, device=_FD_F_special_roots_sh_chebyu[1]):
+    """The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [0, 1], for the weight sqrt(x -
+    x^2), float64 (scipy.special.roots_sh_chebyu). Example: roots_sh_chebyu(1) is ([0.5], [pi / 8]).
+
+    Parameters
+    ----------
+    n : array (F32/F64)
+    mu : bool, default=False
+        Also return the sum of the weights.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (x, w, mu); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_roots_sh_chebyu, (('n', n),), (('mu', mu, _FD_F_special_roots_sh_chebyu[0]), ('device', device, _FD_F_special_roots_sh_chebyu[1])))
+
+_F_special_roots_sh_jacobi = _Function('special.roots_sh_jacobi', {}, omits=('mu',))
+_FD_F_special_roots_sh_jacobi = (False, None)
+
+
+def roots_sh_jacobi(n, p1, q1, mu=_FD_F_special_roots_sh_jacobi[0], *, device=_FD_F_special_roots_sh_jacobi[1]):
+    """The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1),
+    float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. Example: roots_sh_jacobi(1, 2.0, 1.0) is
+    ([1/3], [1/2]).
+
+    Parameters
+    ----------
+    n : array (F32/F64)
+    p1 : array (F32/F64)
+    q1 : array (F32/F64)
+    mu : bool, default=False
+        Also return the sum of the weights.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (x, w, mu); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_roots_sh_jacobi, (('n', n), ('p1', p1), ('q1', q1)), (('mu', mu, _FD_F_special_roots_sh_jacobi[0]), ('device', device, _FD_F_special_roots_sh_jacobi[1])))
+
+_F_special_assoc_laguerre = _Function('special.assoc_laguerre', {})
+_FD_F_special_assoc_laguerre = (None,)
+
+
+def assoc_laguerre(x, n, k=None, *, device=_FD_F_special_assoc_laguerre[0]):
+    """The associated (generalized) Laguerre polynomial of degree n and order k at x, element by element over the
+    broadcast arguments (scipy.special.assoc_laguerre): eval_genlaguerre(n, k, x) with its arguments in the older
+    order. Example: assoc_laguerre(1.0, 1, 2) is 2.0.
+
+    Parameters
+    ----------
+    x : array (F32/F64/C64/C128)
+    n : array (F32/F64)
+    k : array (F32/F64), optional
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_assoc_laguerre, (('x', x), ('n', n), ('k', k)), (('device', device, _FD_F_special_assoc_laguerre[0]),))
+
+_F_special_diric = _Function('special.diric', {})
+_FD_F_special_diric = (None,)
+
+
+def diric(x, n, *, device=_FD_F_special_diric[0]):
+    """The periodic sinc function, or Dirichlet kernel, sin(n x / 2) / (n sin(x / 2)), element by element over the
+    broadcast arguments (scipy.special.diric); 1 or -1 at the whole turns, NaN for an n that is no whole number
+    above 0. Example: diric(pi, 3) is -1/3.
+
+    Parameters
+    ----------
+    x : array (F32/F64)
+    n : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_diric, (('x', x), ('n', n)), (('device', device, _FD_F_special_diric[0]),))
+
+_F_special_tklmbda = _Function('special.tklmbda', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_tklmbda = (True, 'same_kind', None)
+
+
+def tklmbda(x, lmbda, out=None, *, where=_FD_F_special_tklmbda[0], casting=_FD_F_special_tklmbda[1], device=_FD_F_special_tklmbda[2]):
+    """The cumulative distribution function of Tukey's lambda distribution, element by element over the broadcast
+    arguments (scipy.special.tklmbda): the p with (p^lmbda - (1 - p)^lmbda) / lmbda = x; the logistic function at
+    lmbda = 0. Example: tklmbda(0.5, 1.0) is 0.75.
+
+    Parameters
+    ----------
+    x : array (F32/F64)
+    lmbda : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_tklmbda, (('x', x), ('lmbda', lmbda), ('out', out)), (('where', where, _FD_F_special_tklmbda[0]), ('casting', casting, _FD_F_special_tklmbda[1]), ('device', device, _FD_F_special_tklmbda[2])))
+
+_F_special_lmbda = _Function('special.lmbda', {})
+_FD_F_special_lmbda = (None,)
+
+
+def lmbda(v, x, *, device=_FD_F_special_lmbda[0]):
+    """The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v -
+    int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. Example: lmbda(0.5, 1.0)[0] is
+    [sin(1)].
+
+    Parameters
+    ----------
+    v : array (F32/F64)
+    x : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (vl, dl); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_lmbda, (('v', v), ('x', x)), (('device', device, _FD_F_special_lmbda[0]),))
+
+_F_special_riccati_jn = _Function('special.riccati_jn', {})
+_FD_F_special_riccati_jn = (None,)
+
+
+def riccati_jn(n, x, *, device=_FD_F_special_riccati_jn[0]):
+    """The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64
+    arrays (scipy.special.riccati_jn). Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).
+
+    Parameters
+    ----------
+    n : array (F32/F64)
+    x : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (jn, jnp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_riccati_jn, (('n', n), ('x', x)), (('device', device, _FD_F_special_riccati_jn[0]),))
+
+_F_special_riccati_yn = _Function('special.riccati_yn', {})
+_FD_F_special_riccati_yn = (None,)
+
+
+def riccati_yn(n, x, *, device=_FD_F_special_riccati_yn[0]):
+    """The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64
+    arrays (scipy.special.riccati_yn). Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).
+
+    Parameters
+    ----------
+    n : array (F32/F64)
+    x : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (yn, ynp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_riccati_yn, (('n', n), ('x', x)), (('device', device, _FD_F_special_riccati_yn[0]),))
+
+_F_special_pbdv_seq = _Function('special.pbdv_seq', {})
+_FD_F_special_pbdv_seq = (None,)
+
+
+def pbdv_seq(v, x, *, device=_FD_F_special_pbdv_seq[0]):
+    """The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two
+    float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. Example: pbdv_seq(1, 0.0) is ([1, 0],
+    [0, 1]).
+
+    Parameters
+    ----------
+    v : array (F32/F64)
+    x : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (dv, dp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_pbdv_seq, (('v', v), ('x', x)), (('device', device, _FD_F_special_pbdv_seq[0]),))
+
+_F_special_pbvv_seq = _Function('special.pbvv_seq', {})
+_FD_F_special_pbvv_seq = (None,)
+
+
+def pbvv_seq(v, x, *, device=_FD_F_special_pbvv_seq[0]):
+    """The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two
+    float64 arrays (scipy.special.pbvv_seq). As pbdv_seq.
+
+    Parameters
+    ----------
+    v : array (F32/F64)
+    x : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (dv, dp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_pbvv_seq, (('v', v), ('x', x)), (('device', device, _FD_F_special_pbvv_seq[0]),))
+
+_F_special_pbdn_seq = _Function('special.pbdn_seq', {})
+_FD_F_special_pbdn_seq = (None,)
+
+
+def pbdn_seq(n, z, *, device=_FD_F_special_pbdn_seq[0]):
+    """The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128
+    arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. Example: pbdn_seq(1, 0j) is ([1,
+    0], [0, 1]).
+
+    Parameters
+    ----------
+    n : array (F32/F64)
+    z : array (F32/F64/C64/C128)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (dv, dp); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_pbdn_seq, (('n', n), ('z', z)), (('device', device, _FD_F_special_pbdn_seq[0]),))
+
+_F_special_lqmn = _Function('special.lqmn', {})
+_FD_F_special_lqmn = (None,)
+
+
+def lqmn(m, n, z, *, device=_FD_F_special_lqmn[0]):
+    """The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0
+    to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z
+    (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the
+    functions have there. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).
+
+    Parameters
+    ----------
+    m : array (F32/F64)
+    n : array (F32/F64)
+    z : array (F32/F64/C64/C128)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    a tuple of its outputs (Qmn_z, Qmn_d_z); an output given only for some arguments is left out otherwise
+    """
+    return _function_call(_F_special_lqmn, (('m', m), ('n', n), ('z', z)), (('device', device, _FD_F_special_lqmn[0]),))
+
+_F_special_ellip_harm = _Function('special.ellip_harm', {})
+_FD_F_special_ellip_harm = (1, 1, None)
+
+
+def ellip_harm(h2, k2, n, p, s, signm=_FD_F_special_ellip_harm[0], signn=_FD_F_special_ellip_harm[1], *, device=_FD_F_special_ellip_harm[2]):
+    """The ellipsoidal harmonic (Lame function of the first kind) of degree n and number p at s, element by element
+    over the broadcast arguments (scipy.special.ellip_harm). Degrees up to 1000, the error relative to the
+    function's largest size in s's interval; NaN beyond, for p outside 1 to 2 n + 1 and unless 0 < h2 < k2. Example:
+    ellip_harm(5, 8, 1, 1, 2.5) is 2.5.
+
+    Parameters
+    ----------
+    h2 : array (F32/F64)
+    k2 : array (F32/F64)
+    n : array (F32/F64)
+    p : array (F32/F64)
+    s : array (F32/F64)
+    signm : int, default=1
+        The sign of the root of |s^2 - h2|, 1 or -1.
+    signn : int, default=1
+        The sign of the root of |s^2 - k2|, 1 or -1.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_ellip_harm, (('h2', h2), ('k2', k2), ('n', n), ('p', p), ('s', s)), (('signm', signm, _FD_F_special_ellip_harm[0]), ('signn', signn, _FD_F_special_ellip_harm[1]), ('device', device, _FD_F_special_ellip_harm[2])))
+
+_F_special_ellip_harm_2 = _Function('special.ellip_harm_2', {})
+_FD_F_special_ellip_harm_2 = (None,)
+
+
+def ellip_harm_2(h2, k2, n, p, s, *, device=_FD_F_special_ellip_harm_2[0]):
+    """The ellipsoidal harmonic (Lame function) of the second kind of degree n and number p at s, |s| >= sqrt(k2) (NaN
+    between), element by element over the broadcast arguments (scipy.special.ellip_harm_2). Degrees up to 1000, as
+    ellip_harm. Example: ellip_harm_2(2, 4, 0, 1, 2.0) is 0.927037338650686.
+
+    Parameters
+    ----------
+    h2 : array (F32/F64)
+    k2 : array (F32/F64)
+    n : array (F32/F64)
+    p : array (F32/F64)
+    s : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_ellip_harm_2, (('h2', h2), ('k2', k2), ('n', n), ('p', p), ('s', s)), (('device', device, _FD_F_special_ellip_harm_2[0]),))
+
+_F_special_ellip_normal = _Function('special.ellip_normal', {})
+_FD_F_special_ellip_normal = (None,)
+
+
+def ellip_normal(h2, k2, n, p, *, device=_FD_F_special_ellip_normal[0]):
+    """The normalization constant of the ellipsoidal harmonic of degree n and number p, element by element over the
+    broadcast arguments (scipy.special.ellip_normal). Degrees up to 1000, as ellip_harm. Example: ellip_normal(5, 8,
+    0, 1) is 4 pi.
+
+    Parameters
+    ----------
+    h2 : array (F32/F64)
+    k2 : array (F32/F64)
+    n : array (F32/F64)
+    p : array (F32/F64)
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_ellip_normal, (('h2', h2), ('k2', k2), ('n', n), ('p', p)), (('device', device, _FD_F_special_ellip_normal[0]),))
+
+_F_special_bdtrik = _Function('special.bdtrik', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_bdtrik = (True, 'same_kind', None)
+
+
+def bdtrik(y, n, p, out=None, *, where=_FD_F_special_bdtrik[0], casting=_FD_F_special_bdtrik[1], device=_FD_F_special_bdtrik[2]):
+    """The number of successes k, a real number, at which the binomial distribution function bdtr(k, n, p) is y,
+    element by element over the broadcast arguments (scipy.special.bdtrik); 0 where bdtr(0, n, p) is y or more. NaN
+    outside the domain. Found by halving, to about 1e-14 over the function's slope.
+
+    Parameters
+    ----------
+    y : array (F32/F64)
+    n : array (F32/F64)
+    p : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_bdtrik, (('y', y), ('n', n), ('p', p), ('out', out)), (('where', where, _FD_F_special_bdtrik[0]), ('casting', casting, _FD_F_special_bdtrik[1]), ('device', device, _FD_F_special_bdtrik[2])))
+
+_F_special_bdtrin = _Function('special.bdtrin', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_bdtrin = (True, 'same_kind', None)
+
+
+def bdtrin(k, y, p, out=None, *, where=_FD_F_special_bdtrin[0], casting=_FD_F_special_bdtrin[1], device=_FD_F_special_bdtrin[2]):
+    """The number of trials n, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element
+    by element over the broadcast arguments (scipy.special.bdtrin). As bdtrik.
+
+    Parameters
+    ----------
+    k : array (F32/F64)
+    y : array (F32/F64)
+    p : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_bdtrin, (('k', k), ('y', y), ('p', p), ('out', out)), (('where', where, _FD_F_special_bdtrin[0]), ('casting', casting, _FD_F_special_bdtrin[1]), ('device', device, _FD_F_special_bdtrin[2])))
+
+_F_special_btdtria = _Function('special.btdtria', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_btdtria = (True, 'same_kind', None)
+
+
+def btdtria(p, b, x, out=None, *, where=_FD_F_special_btdtria[0], casting=_FD_F_special_btdtria[1], device=_FD_F_special_btdtria[2]):
+    """The a at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast
+    arguments (scipy.special.btdtria). As bdtrik. Example: btdtria(0.25, 1.0, 0.5) is 2.0.
+
+    Parameters
+    ----------
+    p : array (F32/F64)
+    b : array (F32/F64)
+    x : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_btdtria, (('p', p), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_btdtria[0]), ('casting', casting, _FD_F_special_btdtria[1]), ('device', device, _FD_F_special_btdtria[2])))
+
+_F_special_btdtrib = _Function('special.btdtrib', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_btdtrib = (True, 'same_kind', None)
+
+
+def btdtrib(a, p, x, out=None, *, where=_FD_F_special_btdtrib[0], casting=_FD_F_special_btdtrib[1], device=_FD_F_special_btdtrib[2]):
+    """The b at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast
+    arguments (scipy.special.btdtrib). As bdtrik. Example: btdtrib(1.0, 0.75, 0.5) is 2.0.
+
+    Parameters
+    ----------
+    a : array (F32/F64)
+    p : array (F32/F64)
+    x : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_btdtrib, (('a', a), ('p', p), ('x', x), ('out', out)), (('where', where, _FD_F_special_btdtrib[0]), ('casting', casting, _FD_F_special_btdtrib[1]), ('device', device, _FD_F_special_btdtrib[2])))
+
+_F_special_fdtridfd = _Function('special.fdtridfd', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_fdtridfd = (True, 'same_kind', None)
+
+
+def fdtridfd(dfn, p, x, out=None, *, where=_FD_F_special_fdtridfd[0], casting=_FD_F_special_fdtridfd[1], device=_FD_F_special_fdtridfd[2]):
+    """The denominator degrees of freedom at which the F distribution function fdtr(dfn, dfd, x) is p, element by
+    element over the broadcast arguments (scipy.special.fdtridfd). As bdtrik.
+
+    Parameters
+    ----------
+    dfn : array (F32/F64)
+    p : array (F32/F64)
+    x : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_fdtridfd, (('dfn', dfn), ('p', p), ('x', x), ('out', out)), (('where', where, _FD_F_special_fdtridfd[0]), ('casting', casting, _FD_F_special_fdtridfd[1]), ('device', device, _FD_F_special_fdtridfd[2])))
+
+_F_special_nbdtrik = _Function('special.nbdtrik', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nbdtrik = (True, 'same_kind', None)
+
+
+def nbdtrik(y, n, p, out=None, *, where=_FD_F_special_nbdtrik[0], casting=_FD_F_special_nbdtrik[1], device=_FD_F_special_nbdtrik[2]):
+    """The number of failures k, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is
+    y, element by element over the broadcast arguments (scipy.special.nbdtrik). As bdtrik.
+
+    Parameters
+    ----------
+    y : array (F32/F64)
+    n : array (F32/F64)
+    p : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_nbdtrik, (('y', y), ('n', n), ('p', p), ('out', out)), (('where', where, _FD_F_special_nbdtrik[0]), ('casting', casting, _FD_F_special_nbdtrik[1]), ('device', device, _FD_F_special_nbdtrik[2])))
+
+_F_special_nbdtrin = _Function('special.nbdtrin', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nbdtrin = (True, 'same_kind', None)
+
+
+def nbdtrin(k, y, p, out=None, *, where=_FD_F_special_nbdtrin[0], casting=_FD_F_special_nbdtrin[1], device=_FD_F_special_nbdtrin[2]):
+    """The number of successes n, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is
+    y, element by element over the broadcast arguments (scipy.special.nbdtrin). As bdtrik.
+
+    Parameters
+    ----------
+    k : array (F32/F64)
+    y : array (F32/F64)
+    p : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_nbdtrin, (('k', k), ('y', y), ('p', p), ('out', out)), (('where', where, _FD_F_special_nbdtrin[0]), ('casting', casting, _FD_F_special_nbdtrin[1]), ('device', device, _FD_F_special_nbdtrin[2])))
+
+_F_special_stdtridf = _Function('special.stdtridf', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_stdtridf = (True, 'same_kind', None)
+
+
+def stdtridf(p, t, out=None, *, where=_FD_F_special_stdtridf[0], casting=_FD_F_special_stdtridf[1], device=_FD_F_special_stdtridf[2]):
+    """The degrees of freedom at which Student's distribution function stdtr(df, t) is p, element by element over the
+    broadcast arguments (scipy.special.stdtridf). NaN where no df gives p. As bdtrik. Example: stdtridf(0.75, 1.0)
+    is 1.0.
+
+    Parameters
+    ----------
+    p : array (F32/F64)
+    t : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_stdtridf, (('p', p), ('t', t), ('out', out)), (('where', where, _FD_F_special_stdtridf[0]), ('casting', casting, _FD_F_special_stdtridf[1]), ('device', device, _FD_F_special_stdtridf[2])))
+
+_F_special_gdtrib = _Function('special.gdtrib', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_gdtrib = (True, 'same_kind', None)
+
+
+def gdtrib(a, p, x, out=None, *, where=_FD_F_special_gdtrib[0], casting=_FD_F_special_gdtrib[1], device=_FD_F_special_gdtrib[2]):
+    """The shape b at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast
+    arguments (scipy.special.gdtrib). As bdtrik.
+
+    Parameters
+    ----------
+    a : array (F32/F64)
+    p : array (F32/F64)
+    x : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_gdtrib, (('a', a), ('p', p), ('x', x), ('out', out)), (('where', where, _FD_F_special_gdtrib[0]), ('casting', casting, _FD_F_special_gdtrib[1]), ('device', device, _FD_F_special_gdtrib[2])))
+
+_F_special_pdtrik = _Function('special.pdtrik', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_pdtrik = (True, 'same_kind', None)
+
+
+def pdtrik(p, m, out=None, *, where=_FD_F_special_pdtrik[0], casting=_FD_F_special_pdtrik[1], device=_FD_F_special_pdtrik[2]):
+    """The k, a real number, at which the Poisson distribution function pdtr(k, m) is p, element by element over the
+    broadcast arguments (scipy.special.pdtrik); 0 where pdtr(0, m) is p or more. As bdtrik.
+
+    Parameters
+    ----------
+    p : array (F32/F64)
+    m : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_pdtrik, (('p', p), ('m', m), ('out', out)), (('where', where, _FD_F_special_pdtrik[0]), ('casting', casting, _FD_F_special_pdtrik[1]), ('device', device, _FD_F_special_pdtrik[2])))
+
+_F_special_chdtriv = _Function('special.chdtriv', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_chdtriv = (True, 'same_kind', None)
+
+
+def chdtriv(p, x, out=None, *, where=_FD_F_special_chdtriv[0], casting=_FD_F_special_chdtriv[1], device=_FD_F_special_chdtriv[2]):
+    """The degrees of freedom at which the chi-square distribution function chdtr(v, x) is p, element by element over
+    the broadcast arguments (scipy.special.chdtriv). As bdtrik.
+
+    Parameters
+    ----------
+    p : array (F32/F64)
+    x : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_chdtriv, (('p', p), ('x', x), ('out', out)), (('where', where, _FD_F_special_chdtriv[0]), ('casting', casting, _FD_F_special_chdtriv[1]), ('device', device, _FD_F_special_chdtriv[2])))
+
+_F_special_chndtr = _Function('special.chndtr', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_chndtr = (True, 'same_kind', None)
+
+
+def chndtr(x, df, nc, out=None, *, where=_FD_F_special_chndtr[0], casting=_FD_F_special_chndtr[1], device=_FD_F_special_chndtr[2]):
+    """The distribution function of the noncentral chi-square distribution, element by element over the broadcast
+    arguments (scipy.special.chndtr); the body of stats.ncx2.cdf.
+
+    Parameters
+    ----------
+    x : array (F32/F64)
+    df : array (F32/F64)
+    nc : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_chndtr, (('x', x), ('df', df), ('nc', nc), ('out', out)), (('where', where, _FD_F_special_chndtr[0]), ('casting', casting, _FD_F_special_chndtr[1]), ('device', device, _FD_F_special_chndtr[2])))
+
+_F_special_chndtrix = _Function('special.chndtrix', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_chndtrix = (True, 'same_kind', None)
+
+
+def chndtrix(p, df, nc, out=None, *, where=_FD_F_special_chndtrix[0], casting=_FD_F_special_chndtrix[1], device=_FD_F_special_chndtrix[2]):
+    """The x at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrix).
+    As bdtrik.
+
+    Parameters
+    ----------
+    p : array (F32/F64)
+    df : array (F32/F64)
+    nc : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_chndtrix, (('p', p), ('df', df), ('nc', nc), ('out', out)), (('where', where, _FD_F_special_chndtrix[0]), ('casting', casting, _FD_F_special_chndtrix[1]), ('device', device, _FD_F_special_chndtrix[2])))
+
+_F_special_chndtridf = _Function('special.chndtridf', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_chndtridf = (True, 'same_kind', None)
+
+
+def chndtridf(x, p, nc, out=None, *, where=_FD_F_special_chndtridf[0], casting=_FD_F_special_chndtridf[1], device=_FD_F_special_chndtridf[2]):
+    """The degrees of freedom at which chndtr(x, df, nc) is p, element by element over the broadcast arguments
+    (scipy.special.chndtridf). As bdtrik.
+
+    Parameters
+    ----------
+    x : array (F32/F64)
+    p : array (F32/F64)
+    nc : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_chndtridf, (('x', x), ('p', p), ('nc', nc), ('out', out)), (('where', where, _FD_F_special_chndtridf[0]), ('casting', casting, _FD_F_special_chndtridf[1]), ('device', device, _FD_F_special_chndtridf[2])))
+
+_F_special_chndtrinc = _Function('special.chndtrinc', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_chndtrinc = (True, 'same_kind', None)
+
+
+def chndtrinc(x, df, p, out=None, *, where=_FD_F_special_chndtrinc[0], casting=_FD_F_special_chndtrinc[1], device=_FD_F_special_chndtrinc[2]):
+    """The noncentrality at which chndtr(x, df, nc) is p, element by element over the broadcast arguments
+    (scipy.special.chndtrinc). As bdtrik.
+
+    Parameters
+    ----------
+    x : array (F32/F64)
+    df : array (F32/F64)
+    p : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_chndtrinc, (('x', x), ('df', df), ('p', p), ('out', out)), (('where', where, _FD_F_special_chndtrinc[0]), ('casting', casting, _FD_F_special_chndtrinc[1]), ('device', device, _FD_F_special_chndtrinc[2])))
+
+_F_special_nctdtr = _Function('special.nctdtr', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nctdtr = (True, 'same_kind', None)
+
+
+def nctdtr(df, nc, t, out=None, *, where=_FD_F_special_nctdtr[0], casting=_FD_F_special_nctdtr[1], device=_FD_F_special_nctdtr[2]):
+    """The distribution function of the noncentral t distribution, element by element over the broadcast arguments
+    (scipy.special.nctdtr); the body of stats.nct.cdf.
+
+    Parameters
+    ----------
+    df : array (F32/F64)
+    nc : array (F32/F64)
+    t : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_nctdtr, (('df', df), ('nc', nc), ('t', t), ('out', out)), (('where', where, _FD_F_special_nctdtr[0]), ('casting', casting, _FD_F_special_nctdtr[1]), ('device', device, _FD_F_special_nctdtr[2])))
+
+_F_special_nctdtrit = _Function('special.nctdtrit', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nctdtrit = (True, 'same_kind', None)
+
+
+def nctdtrit(df, nc, p, out=None, *, where=_FD_F_special_nctdtrit[0], casting=_FD_F_special_nctdtrit[1], device=_FD_F_special_nctdtrit[2]):
+    """The t at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrit).
+    As bdtrik.
+
+    Parameters
+    ----------
+    df : array (F32/F64)
+    nc : array (F32/F64)
+    p : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_nctdtrit, (('df', df), ('nc', nc), ('p', p), ('out', out)), (('where', where, _FD_F_special_nctdtrit[0]), ('casting', casting, _FD_F_special_nctdtrit[1]), ('device', device, _FD_F_special_nctdtrit[2])))
+
+_F_special_nctdtridf = _Function('special.nctdtridf', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nctdtridf = (True, 'same_kind', None)
+
+
+def nctdtridf(p, nc, t, out=None, *, where=_FD_F_special_nctdtridf[0], casting=_FD_F_special_nctdtridf[1], device=_FD_F_special_nctdtridf[2]):
+    """The degrees of freedom at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments
+    (scipy.special.nctdtridf). As bdtrik.
+
+    Parameters
+    ----------
+    p : array (F32/F64)
+    nc : array (F32/F64)
+    t : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_nctdtridf, (('p', p), ('nc', nc), ('t', t), ('out', out)), (('where', where, _FD_F_special_nctdtridf[0]), ('casting', casting, _FD_F_special_nctdtridf[1]), ('device', device, _FD_F_special_nctdtridf[2])))
+
+_F_special_nctdtrinc = _Function('special.nctdtrinc', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nctdtrinc = (True, 'same_kind', None)
+
+
+def nctdtrinc(df, p, t, out=None, *, where=_FD_F_special_nctdtrinc[0], casting=_FD_F_special_nctdtrinc[1], device=_FD_F_special_nctdtrinc[2]):
+    """The noncentrality at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments
+    (scipy.special.nctdtrinc). As bdtrik.
+
+    Parameters
+    ----------
+    df : array (F32/F64)
+    p : array (F32/F64)
+    t : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_nctdtrinc, (('df', df), ('p', p), ('t', t), ('out', out)), (('where', where, _FD_F_special_nctdtrinc[0]), ('casting', casting, _FD_F_special_nctdtrinc[1]), ('device', device, _FD_F_special_nctdtrinc[2])))
+
+_F_special_ncfdtr = _Function('special.ncfdtr', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ncfdtr = (True, 'same_kind', None)
+
+
+def ncfdtr(dfn, dfd, nc, f, out=None, *, where=_FD_F_special_ncfdtr[0], casting=_FD_F_special_ncfdtr[1], device=_FD_F_special_ncfdtr[2]):
+    """The distribution function of the noncentral F distribution, element by element over the broadcast arguments
+    (scipy.special.ncfdtr); the body of stats.ncf.cdf.
+
+    Parameters
+    ----------
+    dfn : array (F32/F64)
+    dfd : array (F32/F64)
+    nc : array (F32/F64)
+    f : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_ncfdtr, (('dfn', dfn), ('dfd', dfd), ('nc', nc), ('f', f), ('out', out)), (('where', where, _FD_F_special_ncfdtr[0]), ('casting', casting, _FD_F_special_ncfdtr[1]), ('device', device, _FD_F_special_ncfdtr[2])))
+
+_F_special_ncfdtri = _Function('special.ncfdtri', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ncfdtri = (True, 'same_kind', None)
+
+
+def ncfdtri(dfn, dfd, nc, p, out=None, *, where=_FD_F_special_ncfdtri[0], casting=_FD_F_special_ncfdtri[1], device=_FD_F_special_ncfdtri[2]):
+    """The f at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments
+    (scipy.special.ncfdtri). As bdtrik.
+
+    Parameters
+    ----------
+    dfn : array (F32/F64)
+    dfd : array (F32/F64)
+    nc : array (F32/F64)
+    p : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_ncfdtri, (('dfn', dfn), ('dfd', dfd), ('nc', nc), ('p', p), ('out', out)), (('where', where, _FD_F_special_ncfdtri[0]), ('casting', casting, _FD_F_special_ncfdtri[1]), ('device', device, _FD_F_special_ncfdtri[2])))
+
+_F_special_ncfdtridfn = _Function('special.ncfdtridfn', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ncfdtridfn = (True, 'same_kind', None)
+
+
+def ncfdtridfn(p, dfd, nc, f, out=None, *, where=_FD_F_special_ncfdtridfn[0], casting=_FD_F_special_ncfdtridfn[1], device=_FD_F_special_ncfdtridfn[2]):
+    """The numerator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast
+    arguments (scipy.special.ncfdtridfn). As bdtrik.
+
+    Parameters
+    ----------
+    p : array (F32/F64)
+    dfd : array (F32/F64)
+    nc : array (F32/F64)
+    f : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_ncfdtridfn, (('p', p), ('dfd', dfd), ('nc', nc), ('f', f), ('out', out)), (('where', where, _FD_F_special_ncfdtridfn[0]), ('casting', casting, _FD_F_special_ncfdtridfn[1]), ('device', device, _FD_F_special_ncfdtridfn[2])))
+
+_F_special_ncfdtridfd = _Function('special.ncfdtridfd', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ncfdtridfd = (True, 'same_kind', None)
+
+
+def ncfdtridfd(dfn, p, nc, f, out=None, *, where=_FD_F_special_ncfdtridfd[0], casting=_FD_F_special_ncfdtridfd[1], device=_FD_F_special_ncfdtridfd[2]):
+    """The denominator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast
+    arguments (scipy.special.ncfdtridfd). As bdtrik.
+
+    Parameters
+    ----------
+    dfn : array (F32/F64)
+    p : array (F32/F64)
+    nc : array (F32/F64)
+    f : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_ncfdtridfd, (('dfn', dfn), ('p', p), ('nc', nc), ('f', f), ('out', out)), (('where', where, _FD_F_special_ncfdtridfd[0]), ('casting', casting, _FD_F_special_ncfdtridfd[1]), ('device', device, _FD_F_special_ncfdtridfd[2])))
+
+_F_special_ncfdtrinc = _Function('special.ncfdtrinc', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ncfdtrinc = (True, 'same_kind', None)
+
+
+def ncfdtrinc(dfn, dfd, p, f, out=None, *, where=_FD_F_special_ncfdtrinc[0], casting=_FD_F_special_ncfdtrinc[1], device=_FD_F_special_ncfdtrinc[2]):
+    """The noncentrality at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments
+    (scipy.special.ncfdtrinc). As bdtrik.
+
+    Parameters
+    ----------
+    dfn : array (F32/F64)
+    dfd : array (F32/F64)
+    p : array (F32/F64)
+    f : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_ncfdtrinc, (('dfn', dfn), ('dfd', dfd), ('p', p), ('f', f), ('out', out)), (('where', where, _FD_F_special_ncfdtrinc[0]), ('casting', casting, _FD_F_special_ncfdtrinc[1]), ('device', device, _FD_F_special_ncfdtrinc[2])))
+
+_F_special_nrdtrimn = _Function('special.nrdtrimn', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nrdtrimn = (True, 'same_kind', None)
+
+
+def nrdtrimn(p, std, x, out=None, *, where=_FD_F_special_nrdtrimn[0], casting=_FD_F_special_nrdtrimn[1], device=_FD_F_special_nrdtrimn[2]):
+    """The mean of the normal distribution of standard deviation std whose distribution function at x is p, element by
+    element over the broadcast arguments (scipy.special.nrdtrimn): x - std ndtri(p). Example: nrdtrimn(0.5, 2.0,
+    3.0) is 3.0.
+
+    Parameters
+    ----------
+    p : array (F32/F64)
+    std : array (F32/F64)
+    x : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_nrdtrimn, (('p', p), ('std', std), ('x', x), ('out', out)), (('where', where, _FD_F_special_nrdtrimn[0]), ('casting', casting, _FD_F_special_nrdtrimn[1]), ('device', device, _FD_F_special_nrdtrimn[2])))
+
+_F_special_nrdtrisd = _Function('special.nrdtrisd', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nrdtrisd = (True, 'same_kind', None)
+
+
+def nrdtrisd(mn, p, x, out=None, *, where=_FD_F_special_nrdtrisd[0], casting=_FD_F_special_nrdtrisd[1], device=_FD_F_special_nrdtrisd[2]):
+    """The standard deviation of the normal distribution of mean mn whose distribution function at x is p, element by
+    element over the broadcast arguments (scipy.special.nrdtrisd): (x - mn) / ndtri(p).
+
+    Parameters
+    ----------
+    mn : array (F32/F64)
+    p : array (F32/F64)
+    x : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_nrdtrisd, (('mn', mn), ('p', p), ('x', x), ('out', out)), (('where', where, _FD_F_special_nrdtrisd[0]), ('casting', casting, _FD_F_special_nrdtrisd[1]), ('device', device, _FD_F_special_nrdtrisd[2])))
+
+_F_special_ndtri_exp = _Function('special.ndtri_exp', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ndtri_exp = (True, 'same_kind', None)
+
+
+def ndtri_exp(y, out=None, *, where=_FD_F_special_ndtri_exp[0], casting=_FD_F_special_ndtri_exp[1], device=_FD_F_special_ndtri_exp[2]):
+    """The x at which log_ndtr(x) is y, element by element (scipy.special.ndtri_exp): ndtri(exp(y)) where exp(y) is too
+    small or too near 1 for a float. inf at 0, -inf at -inf, NaN above 0. About 1e-15 relative.
+
+    Parameters
+    ----------
+    y : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_ndtri_exp, (('y', y), ('out', out)), (('where', where, _FD_F_special_ndtri_exp[0]), ('casting', casting, _FD_F_special_ndtri_exp[1]), ('device', device, _FD_F_special_ndtri_exp[2])))
+
+_F_special_gdtria = _Function('special.gdtria', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_gdtria = (True, 'same_kind', None)
+
+
+def gdtria(p, b, x, out=None, *, where=_FD_F_special_gdtria[0], casting=_FD_F_special_gdtria[1], device=_FD_F_special_gdtria[2]):
+    """The rate a at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast
+    arguments (scipy.special.gdtria): gammaincinv(b, p) / x.
+
+    Parameters
+    ----------
+    p : array (F32/F64)
+    b : array (F32/F64)
+    x : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_gdtria, (('p', p), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_gdtria[0]), ('casting', casting, _FD_F_special_gdtria[1]), ('device', device, _FD_F_special_gdtria[2])))
+
+_F_special_gdtrix = _Function('special.gdtrix', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_gdtrix = (True, 'same_kind', None)
+
+
+def gdtrix(a, b, p, out=None, *, where=_FD_F_special_gdtrix[0], casting=_FD_F_special_gdtrix[1], device=_FD_F_special_gdtrix[2]):
+    """The x at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast
+    arguments (scipy.special.gdtrix): gammaincinv(b, p) / a.
+
+    Parameters
+    ----------
+    a : array (F32/F64)
+    b : array (F32/F64)
+    p : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_gdtrix, (('a', a), ('b', b), ('p', p), ('out', out)), (('where', where, _FD_F_special_gdtrix[0]), ('casting', casting, _FD_F_special_gdtrix[1]), ('device', device, _FD_F_special_gdtrix[2])))
+
+_F_special_wright_bessel = _Function('special.wright_bessel', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_wright_bessel = (True, 'same_kind', None)
+
+
+def wright_bessel(a, b, x, out=None, *, where=_FD_F_special_wright_bessel[0], casting=_FD_F_special_wright_bessel[1], device=_FD_F_special_wright_bessel[2]):
+    """Wright's generalized Bessel function, the sum of x^k / (k! Gamma(a k + b)), of a, b, x >= 0 (NaN for others),
+    element by element over the broadcast arguments (scipy.special.wright_bessel). About 1e-14 relative, growing
+    with the size of its logarithm. Example: wright_bessel(1.0, 1.0, 1.0) is I_0(2) = 2.2795853023.
+
+    Parameters
+    ----------
+    a : array (F32/F64)
+    b : array (F32/F64)
+    x : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_wright_bessel, (('a', a), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_wright_bessel[0]), ('casting', casting, _FD_F_special_wright_bessel[1]), ('device', device, _FD_F_special_wright_bessel[2])))
+
+_F_special_log_wright_bessel = _Function('special.log_wright_bessel', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
+_FD_F_special_log_wright_bessel = (True, 'same_kind', None)
+
+
+def log_wright_bessel(a, b, x, out=None, *, where=_FD_F_special_log_wright_bessel[0], casting=_FD_F_special_log_wright_bessel[1], device=_FD_F_special_log_wright_bessel[2]):
+    """The logarithm of wright_bessel(a, b, x), element by element over the broadcast arguments
+    (scipy.special.log_wright_bessel), finite where the function itself overflows.
+
+    Parameters
+    ----------
+    a : array (F32/F64)
+    b : array (F32/F64)
+    x : array (F32/F64)
+    out : array (F32/F64/C64/C128), optional
+    where : bool or array, default=True
+        NumPy's ufunc mask: only True (every element) is supported.
+    casting : str, default='same_kind'
+        NumPy's ufunc casting rule: only 'same_kind' is supported.
+    device : str or None, default=None
+        Where the computation runs: None uses this library's device; another device is refused naming the library
+        that serves it.
+
+    Returns
+    -------
+    its output
+    """
+    return _function_call(_F_special_log_wright_bessel, (('a', a), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_log_wright_bessel[0]), ('casting', casting, _FD_F_special_log_wright_bessel[1]), ('device', device, _FD_F_special_log_wright_bessel[2])))
+
 _F_special_eval_legendre = _Function('special.eval_legendre', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
 _FD_F_special_eval_legendre = (True, 'same_kind', None)
 
@@ -38840,8 +41026,8 @@ def eval_legendre(n, x, out=None, *, where=_FD_F_special_eval_legendre[0], casti
     Parameters
     ----------
     n : array (F32/F64)
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -38867,8 +41053,8 @@ def eval_sh_legendre(n, x, out=None, *, where=_FD_F_special_eval_sh_legendre[0],
     Parameters
     ----------
     n : array (F32/F64)
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -38895,8 +41081,8 @@ def eval_chebyt(n, x, out=None, *, where=_FD_F_special_eval_chebyt[0], casting=_
     Parameters
     ----------
     n : array (F32/F64)
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -38922,8 +41108,8 @@ def eval_chebyc(n, x, out=None, *, where=_FD_F_special_eval_chebyc[0], casting=_
     Parameters
     ----------
     n : array (F32/F64)
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -38949,8 +41135,8 @@ def eval_sh_chebyt(n, x, out=None, *, where=_FD_F_special_eval_sh_chebyt[0], cas
     Parameters
     ----------
     n : array (F32/F64)
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -38978,8 +41164,8 @@ def eval_chebyu(n, x, out=None, *, where=_FD_F_special_eval_chebyu[0], casting=_
     Parameters
     ----------
     n : array (F32/F64)
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -39005,8 +41191,8 @@ def eval_chebys(n, x, out=None, *, where=_FD_F_special_eval_chebys[0], casting=_
     Parameters
     ----------
     n : array (F32/F64)
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -39032,8 +41218,8 @@ def eval_sh_chebyu(n, x, out=None, *, where=_FD_F_special_eval_sh_chebyu[0], cas
     Parameters
     ----------
     n : array (F32/F64)
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -39063,8 +41249,8 @@ def eval_jacobi(n, alpha, beta, x, out=None, *, where=_FD_F_special_eval_jacobi[
     n : array (F32/F64)
     alpha : array (F32/F64)
     beta : array (F32/F64)
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -39093,8 +41279,8 @@ def eval_sh_jacobi(n, p, q, x, out=None, *, where=_FD_F_special_eval_sh_jacobi[0
     n : array (F32/F64)
     p : array (F32/F64)
     q : array (F32/F64)
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -39123,8 +41309,8 @@ def eval_gegenbauer(n, alpha, x, out=None, *, where=_FD_F_special_eval_gegenbaue
     ----------
     n : array (F32/F64)
     alpha : array (F32/F64)
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -39151,8 +41337,8 @@ def eval_laguerre(n, x, out=None, *, where=_FD_F_special_eval_laguerre[0], casti
     Parameters
     ----------
     n : array (F32/F64)
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -39181,8 +41367,8 @@ def eval_genlaguerre(n, alpha, x, out=None, *, where=_FD_F_special_eval_genlague
     ----------
     n : array (F32/F64)
     alpha : array (F32/F64)
-    x : array (F32/F64)
-    out : array (F32/F64), optional
+    x : array (F32/F64/C64/C128)
+    out : array (F32/F64/C64/C128), optional
     where : bool or array, default=True
         NumPy's ufunc mask: only True (every element) is supported.
     casting : str, default='same_kind'
@@ -39991,34 +42177,6 @@ def gdtrc(a, b, x, out=None, *, where=_FD_F_special_gdtrc[0], casting=_FD_F_spec
     its output
     """
     return _function_call(_F_special_gdtrc, (('a', a), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_gdtrc[0]), ('casting', casting, _FD_F_special_gdtrc[1]), ('device', device, _FD_F_special_gdtrc[2])))
-
-_F_special_log_ndtr = _Function('special.log_ndtr', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_log_ndtr = (True, 'same_kind', None)
-
-
-def log_ndtr(x, out=None, *, where=_FD_F_special_log_ndtr[0], casting=_FD_F_special_log_ndtr[1], device=_FD_F_special_log_ndtr[2]):
-    """Logarithm of the standard normal cumulative distribution function, as scipy.special.log_ndtr: log of the area
-    under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large
-    positive x: log1p of minus the upper tail; large negative x: Mills' series). Real input only (a complex x is
-    refused by its dtype). Example: log_ndtr(6) is -9.86587646e-10.
-
-    Parameters
-    ----------
-    x : array (F64/F32)
-    out : array (F64/F32), optional
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
-    casting : str, default='same_kind'
-        NumPy's ufunc casting rule; only 'same_kind'.
-    device : str or None, default=None
-        Where the computation runs: None uses this library's device; another device is refused naming the library
-        that serves it.
-
-    Returns
-    -------
-    its output
-    """
-    return _function_call(_F_special_log_ndtr, (('x', x), ('out', out)), (('where', where, _FD_F_special_log_ndtr[0]), ('casting', casting, _FD_F_special_log_ndtr[1]), ('device', device, _FD_F_special_log_ndtr[2])))
 
 _F_special_stirling2 = _Function('special.stirling2', {})
 _FD_F_special_stirling2 = (False, None)
@@ -73887,7 +76045,7 @@ FUNCTIONS = {
     'sparse.linalg': {'expm_multiply': expm_multiply, 'spsolve': spsolve, 'splu': splu, 'spilu': spilu, 'factorized': factorized, 'splu_solve': splu_solve, 'spsolve_triangular': spsolve_triangular, 'inv': sparse_linalg__inv, 'expm': sparse_linalg__expm, 'norm': sparse_linalg__norm, 'onenormest': onenormest, 'is_sptriangular': is_sptriangular, 'spbandwidth': spbandwidth, 'matrix_power': matrix_power, 'cg': cg, 'bicgstab': bicgstab, 'gmres': gmres, 'minres': minres, 'lsqr': lsqr, 'lsmr': lsmr, 'bicg': bicg, 'cgs': cgs, 'tfqmr': tfqmr, 'qmr': qmr, 'lgmres': lgmres, 'gcrotmk': gcrotmk, 'eigsh': eigsh, 'eigs': eigs, 'svds': svds, 'SuperLU': _record_class('SuperLU')},
     'spatial.distance': {'cdist': cdist, 'pdist': pdist, 'squareform': squareform, 'euclidean': euclidean, 'sqeuclidean': sqeuclidean, 'cityblock': cityblock, 'chebyshev': chebyshev, 'minkowski': minkowski, 'cosine': spatial_distance__cosine, 'correlation': correlation, 'canberra': canberra, 'braycurtis': braycurtis, 'jensenshannon': jensenshannon, 'seuclidean': seuclidean, 'mahalanobis': mahalanobis, 'hamming': spatial_distance__hamming, 'jaccard': jaccard, 'dice': dice, 'rogerstanimoto': rogerstanimoto, 'russellrao': russellrao, 'sokalsneath': sokalsneath, 'yule': yule},
     'spatial': {'distance_matrix': distance_matrix, 'procrustes': procrustes, 'ConvexHull': ConvexHull, 'Delaunay': Delaunay, 'Voronoi': Voronoi, 'ConvexHullResult': _record_class('ConvexHullResult'), 'DelaunayResult': _record_class('DelaunayResult'), 'VoronoiResult': _record_class('VoronoiResult')},
-    'special': {'erf': erf, 'erfc': erfc, 'ndtr': ndtr, 'ndtri': ndtri, 'gammaln': gammaln, 'digamma': digamma, 'psi': psi, 'expit': expit, 'logit': logit, 'log_expit': log_expit, 'log1p': log1p, 'expm1': expm1, 'xlogy': xlogy, 'xlog1py': xlog1py, 'entr': entr, 'rel_entr': rel_entr, 'softplus': softplus, 'i0': i0, 'zeta': zeta, 'polygamma': polygamma, 'jvp': jvp, 'yvp': yvp, 'ivp': ivp, 'kvp': kvp, 'hankel1': hankel1, 'hankel1e': hankel1e, 'hankel2': hankel2, 'hankel2e': hankel2e, 'h1vp': h1vp, 'h2vp': h2vp, 'spherical_jn': spherical_jn, 'spherical_yn': spherical_yn, 'spherical_in': spherical_in, 'spherical_kn': spherical_kn, 'airy': airy, 'airye': airye, 'struve': struve, 'modstruve': modstruve, 'jn_zeros': jn_zeros, 'jnp_zeros': jnp_zeros, 'yn_zeros': yn_zeros, 'ynp_zeros': ynp_zeros, 'jnyn_zeros': jnyn_zeros, 'y0_zeros': y0_zeros, 'y1_zeros': y1_zeros, 'y1p_zeros': y1p_zeros, 'ai_zeros': ai_zeros, 'bi_zeros': bi_zeros, 'bdtr': bdtr, 'bdtrc': bdtrc, 'bdtri': bdtri, 'nbdtr': nbdtr, 'nbdtrc': nbdtrc, 'nbdtri': nbdtri, 'pdtr': pdtr, 'pdtrc': pdtrc, 'pdtri': pdtri, 'kolmogorov': kolmogorov, 'kolmogi': kolmogi, 'smirnov': smirnov, 'smirnovi': smirnovi, 'owens_t': owens_t, 'boxcox': boxcox, 'boxcox1p': boxcox1p, 'inv_boxcox': inv_boxcox, 'inv_boxcox1p': inv_boxcox1p, 'zetac': zetac, 'wrightomega': wrightomega, 'lambertw': lambertw, 'bernoulli': bernoulli, 'euler': euler, 'gamma': special__gamma, 'loggamma': loggamma, 'rgamma': rgamma, 'gammasgn': gammasgn, 'beta': beta, 'betaln': betaln, 'poch': poch, 'multigammaln': multigammaln, 'binom': binom, 'comb': comb, 'perm': perm, 'factorial': factorial, 'factorial2': factorial2, 'factorialk': factorialk, 'erfinv': erfinv, 'erfcinv': erfcinv, 'erfcx': erfcx, 'erfi': erfi, 'dawsn': dawsn, 'wofz': wofz, 'voigt_profile': voigt_profile, 'fresnel': fresnel, 'kl_div': kl_div, 'huber': huber, 'pseudo_huber': pseudo_huber, 'cbrt': cbrt, 'exp2': exp2, 'exp10': exp10, 'cosm1': cosm1, 'powm1': powm1, 'sinc': sinc, 'exprel': exprel, 'sindg': sindg, 'cosdg': cosdg, 'tandg': tandg, 'cotdg': cotdg, 'radian': radian, 'agm': agm, 'expi': expi, 'exp1': exp1, 'expn': expn, 'shichi': shichi, 'sici': sici, 'spence': spence, 'jv': jv, 'jve': jve, 'jn': jn, 'yv': yv, 'yve': yve, 'yn': yn, 'iv': iv, 'ive': ive, 'kv': kv, 'kve': kve, 'kn': kn, 'j0': j0, 'j1': j1, 'y0': y0, 'y1': y1, 'i0e': i0e, 'i1': i1, 'i1e': i1e, 'k0': k0, 'k1': k1, 'k0e': k0e, 'k1e': k1e, 'ellipk': ellipk, 'ellipkm1': ellipkm1, 'ellipkinc': ellipkinc, 'ellipe': ellipe, 'ellipeinc': ellipeinc, 'ellipj': ellipj, 'elliprc': elliprc, 'elliprd': elliprd, 'elliprf': elliprf, 'elliprg': elliprg, 'elliprj': elliprj, 'hyp0f1': hyp0f1, 'hyp1f1': hyp1f1, 'hyp2f1': hyp2f1, 'hyperu': hyperu, 'lqn': lqn, 'ber': ber, 'bei': bei, 'ker': ker, 'kei': kei, 'berp': berp, 'beip': beip, 'kerp': kerp, 'keip': keip, 'kelvin': kelvin, 'itj0y0': itj0y0, 'it2j0y0': it2j0y0, 'iti0k0': iti0k0, 'it2i0k0': it2i0k0, 'itstruve0': itstruve0, 'it2struve0': it2struve0, 'itmodstruve0': itmodstruve0, 'besselpoly': besselpoly, 'jnjnp_zeros': jnjnp_zeros, 'lpmv': lpmv, 'legendre_p': legendre_p, 'legendre_p_all': legendre_p_all, 'assoc_legendre_p': assoc_legendre_p, 'assoc_legendre_p_all': assoc_legendre_p_all, 'sph_legendre_p': sph_legendre_p, 'sph_legendre_p_all': sph_legendre_p_all, 'sph_harm_y': sph_harm_y, 'sph_harm_y_all': sph_harm_y_all, 'logsumexp': logsumexp, 'softmax': softmax, 'log_softmax': log_softmax, 'eval_legendre': eval_legendre, 'eval_sh_legendre': eval_sh_legendre, 'eval_chebyt': eval_chebyt, 'eval_chebyc': eval_chebyc, 'eval_sh_chebyt': eval_sh_chebyt, 'eval_chebyu': eval_chebyu, 'eval_chebys': eval_chebys, 'eval_sh_chebyu': eval_sh_chebyu, 'eval_jacobi': eval_jacobi, 'eval_sh_jacobi': eval_sh_jacobi, 'eval_gegenbauer': eval_gegenbauer, 'eval_laguerre': eval_laguerre, 'eval_genlaguerre': eval_genlaguerre, 'eval_hermite': eval_hermite, 'eval_hermitenorm': eval_hermitenorm, 'roots_jacobi': roots_jacobi, 'roots_gegenbauer': roots_gegenbauer, 'roots_genlaguerre': roots_genlaguerre, 'roots_laguerre': roots_laguerre, 'roots_hermite': roots_hermite, 'roots_hermitenorm': roots_hermitenorm, 'roots_chebyt': roots_chebyt, 'roots_chebyu': roots_chebyu, 'roots_legendre': roots_legendre, 'betainc': betainc, 'betaincc': betaincc, 'betaincinv': betaincinv, 'betainccinv': betainccinv, 'gammainc': gammainc, 'gammaincc': gammaincc, 'gammaincinv': gammaincinv, 'gammainccinv': gammainccinv, 'stdtr': stdtr, 'stdtrit': stdtrit, 'chdtr': chdtr, 'chdtrc': chdtrc, 'chdtri': chdtri, 'fdtr': fdtr, 'fdtrc': fdtrc, 'fdtri': fdtri, 'gdtr': gdtr, 'gdtrc': gdtrc, 'log_ndtr': log_ndtr, 'stirling2': stirling2, 'mathieu_a': mathieu_a, 'mathieu_b': mathieu_b, 'mathieu_cem': mathieu_cem, 'mathieu_sem': mathieu_sem, 'pro_cv': pro_cv, 'obl_cv': obl_cv, 'pro_ang1': pro_ang1, 'obl_ang1': obl_ang1, 'pro_rad1': pro_rad1, 'obl_rad1': obl_rad1, 'pbdv': pbdv, 'pbvv': pbvv, 'pbwa': pbwa},
+    'special': {'erf': erf, 'erfc': erfc, 'ndtr': ndtr, 'ndtri': ndtri, 'gammaln': gammaln, 'digamma': digamma, 'psi': psi, 'expit': expit, 'logit': logit, 'log_expit': log_expit, 'log1p': log1p, 'expm1': expm1, 'xlogy': xlogy, 'xlog1py': xlog1py, 'entr': entr, 'rel_entr': rel_entr, 'softplus': softplus, 'i0': i0, 'zeta': zeta, 'polygamma': polygamma, 'jvp': jvp, 'yvp': yvp, 'ivp': ivp, 'kvp': kvp, 'hankel1': hankel1, 'hankel1e': hankel1e, 'hankel2': hankel2, 'hankel2e': hankel2e, 'h1vp': h1vp, 'h2vp': h2vp, 'spherical_jn': spherical_jn, 'spherical_yn': spherical_yn, 'spherical_in': spherical_in, 'spherical_kn': spherical_kn, 'airy': airy, 'airye': airye, 'struve': struve, 'modstruve': modstruve, 'jn_zeros': jn_zeros, 'jnp_zeros': jnp_zeros, 'yn_zeros': yn_zeros, 'ynp_zeros': ynp_zeros, 'jnyn_zeros': jnyn_zeros, 'y0_zeros': y0_zeros, 'y1_zeros': y1_zeros, 'y1p_zeros': y1p_zeros, 'ai_zeros': ai_zeros, 'bi_zeros': bi_zeros, 'bdtr': bdtr, 'bdtrc': bdtrc, 'bdtri': bdtri, 'nbdtr': nbdtr, 'nbdtrc': nbdtrc, 'nbdtri': nbdtri, 'pdtr': pdtr, 'pdtrc': pdtrc, 'pdtri': pdtri, 'kolmogorov': kolmogorov, 'kolmogi': kolmogi, 'smirnov': smirnov, 'smirnovi': smirnovi, 'owens_t': owens_t, 'boxcox': boxcox, 'boxcox1p': boxcox1p, 'inv_boxcox': inv_boxcox, 'inv_boxcox1p': inv_boxcox1p, 'zetac': zetac, 'wrightomega': wrightomega, 'lambertw': lambertw, 'bernoulli': bernoulli, 'euler': euler, 'gamma': special__gamma, 'loggamma': loggamma, 'rgamma': rgamma, 'gammasgn': gammasgn, 'beta': beta, 'betaln': betaln, 'poch': poch, 'multigammaln': multigammaln, 'binom': binom, 'comb': comb, 'perm': perm, 'factorial': factorial, 'factorial2': factorial2, 'factorialk': factorialk, 'erfinv': erfinv, 'erfcinv': erfcinv, 'erfcx': erfcx, 'erfi': erfi, 'dawsn': dawsn, 'wofz': wofz, 'voigt_profile': voigt_profile, 'fresnel': fresnel, 'kl_div': kl_div, 'huber': huber, 'pseudo_huber': pseudo_huber, 'cbrt': cbrt, 'exp2': exp2, 'exp10': exp10, 'cosm1': cosm1, 'powm1': powm1, 'sinc': sinc, 'exprel': exprel, 'sindg': sindg, 'cosdg': cosdg, 'tandg': tandg, 'cotdg': cotdg, 'radian': radian, 'agm': agm, 'expi': expi, 'exp1': exp1, 'expn': expn, 'shichi': shichi, 'sici': sici, 'spence': spence, 'jv': jv, 'jve': jve, 'jn': jn, 'yv': yv, 'yve': yve, 'yn': yn, 'iv': iv, 'ive': ive, 'kv': kv, 'kve': kve, 'kn': kn, 'j0': j0, 'j1': j1, 'y0': y0, 'y1': y1, 'i0e': i0e, 'i1': i1, 'i1e': i1e, 'k0': k0, 'k1': k1, 'k0e': k0e, 'k1e': k1e, 'ellipk': ellipk, 'ellipkm1': ellipkm1, 'ellipkinc': ellipkinc, 'ellipe': ellipe, 'ellipeinc': ellipeinc, 'ellipj': ellipj, 'elliprc': elliprc, 'elliprd': elliprd, 'elliprf': elliprf, 'elliprg': elliprg, 'elliprj': elliprj, 'hyp0f1': hyp0f1, 'hyp1f1': hyp1f1, 'hyp2f1': hyp2f1, 'hyperu': hyperu, 'lqn': lqn, 'ber': ber, 'bei': bei, 'ker': ker, 'kei': kei, 'berp': berp, 'beip': beip, 'kerp': kerp, 'keip': keip, 'kelvin': kelvin, 'itj0y0': itj0y0, 'it2j0y0': it2j0y0, 'iti0k0': iti0k0, 'it2i0k0': it2i0k0, 'itstruve0': itstruve0, 'it2struve0': it2struve0, 'itmodstruve0': itmodstruve0, 'besselpoly': besselpoly, 'jnjnp_zeros': jnjnp_zeros, 'lpmv': lpmv, 'legendre_p': legendre_p, 'legendre_p_all': legendre_p_all, 'assoc_legendre_p': assoc_legendre_p, 'assoc_legendre_p_all': assoc_legendre_p_all, 'sph_legendre_p': sph_legendre_p, 'sph_legendre_p_all': sph_legendre_p_all, 'sph_harm_y': sph_harm_y, 'sph_harm_y_all': sph_harm_y_all, 'logsumexp': logsumexp, 'softmax': softmax, 'log_softmax': log_softmax, 'log_ndtr': log_ndtr, 'mathieu_modcem1': mathieu_modcem1, 'mathieu_modsem1': mathieu_modsem1, 'mathieu_modcem2': mathieu_modcem2, 'mathieu_modsem2': mathieu_modsem2, 'pro_rad2': pro_rad2, 'obl_rad2': obl_rad2, 'pro_ang1_cv': pro_ang1_cv, 'obl_ang1_cv': obl_ang1_cv, 'pro_rad1_cv': pro_rad1_cv, 'obl_rad1_cv': obl_rad1_cv, 'pro_rad2_cv': pro_rad2_cv, 'obl_rad2_cv': obl_rad2_cv, 'pro_cv_seq': pro_cv_seq, 'obl_cv_seq': obl_cv_seq, 'mathieu_even_coef': mathieu_even_coef, 'mathieu_odd_coef': mathieu_odd_coef, 'modfresnelp': modfresnelp, 'modfresnelm': modfresnelm, 'itairy': itairy, 'ber_zeros': ber_zeros, 'bei_zeros': bei_zeros, 'ker_zeros': ker_zeros, 'kei_zeros': kei_zeros, 'berp_zeros': berp_zeros, 'beip_zeros': beip_zeros, 'kerp_zeros': kerp_zeros, 'keip_zeros': keip_zeros, 'kelvin_zeros': kelvin_zeros, 'erf_zeros': erf_zeros, 'fresnelc_zeros': fresnelc_zeros, 'fresnels_zeros': fresnels_zeros, 'fresnel_zeros': fresnel_zeros, 'roots_chebyc': roots_chebyc, 'roots_chebys': roots_chebys, 'roots_sh_legendre': roots_sh_legendre, 'roots_sh_chebyt': roots_sh_chebyt, 'roots_sh_chebyu': roots_sh_chebyu, 'roots_sh_jacobi': roots_sh_jacobi, 'assoc_laguerre': assoc_laguerre, 'diric': diric, 'tklmbda': tklmbda, 'lmbda': lmbda, 'riccati_jn': riccati_jn, 'riccati_yn': riccati_yn, 'pbdv_seq': pbdv_seq, 'pbvv_seq': pbvv_seq, 'pbdn_seq': pbdn_seq, 'lqmn': lqmn, 'ellip_harm': ellip_harm, 'ellip_harm_2': ellip_harm_2, 'ellip_normal': ellip_normal, 'bdtrik': bdtrik, 'bdtrin': bdtrin, 'btdtria': btdtria, 'btdtrib': btdtrib, 'fdtridfd': fdtridfd, 'nbdtrik': nbdtrik, 'nbdtrin': nbdtrin, 'stdtridf': stdtridf, 'gdtrib': gdtrib, 'pdtrik': pdtrik, 'chdtriv': chdtriv, 'chndtr': chndtr, 'chndtrix': chndtrix, 'chndtridf': chndtridf, 'chndtrinc': chndtrinc, 'nctdtr': nctdtr, 'nctdtrit': nctdtrit, 'nctdtridf': nctdtridf, 'nctdtrinc': nctdtrinc, 'ncfdtr': ncfdtr, 'ncfdtri': ncfdtri, 'ncfdtridfn': ncfdtridfn, 'ncfdtridfd': ncfdtridfd, 'ncfdtrinc': ncfdtrinc, 'nrdtrimn': nrdtrimn, 'nrdtrisd': nrdtrisd, 'ndtri_exp': ndtri_exp, 'gdtria': gdtria, 'gdtrix': gdtrix, 'wright_bessel': wright_bessel, 'log_wright_bessel': log_wright_bessel, 'eval_legendre': eval_legendre, 'eval_sh_legendre': eval_sh_legendre, 'eval_chebyt': eval_chebyt, 'eval_chebyc': eval_chebyc, 'eval_sh_chebyt': eval_sh_chebyt, 'eval_chebyu': eval_chebyu, 'eval_chebys': eval_chebys, 'eval_sh_chebyu': eval_sh_chebyu, 'eval_jacobi': eval_jacobi, 'eval_sh_jacobi': eval_sh_jacobi, 'eval_gegenbauer': eval_gegenbauer, 'eval_laguerre': eval_laguerre, 'eval_genlaguerre': eval_genlaguerre, 'eval_hermite': eval_hermite, 'eval_hermitenorm': eval_hermitenorm, 'roots_jacobi': roots_jacobi, 'roots_gegenbauer': roots_gegenbauer, 'roots_genlaguerre': roots_genlaguerre, 'roots_laguerre': roots_laguerre, 'roots_hermite': roots_hermite, 'roots_hermitenorm': roots_hermitenorm, 'roots_chebyt': roots_chebyt, 'roots_chebyu': roots_chebyu, 'roots_legendre': roots_legendre, 'betainc': betainc, 'betaincc': betaincc, 'betaincinv': betaincinv, 'betainccinv': betainccinv, 'gammainc': gammainc, 'gammaincc': gammaincc, 'gammaincinv': gammaincinv, 'gammainccinv': gammainccinv, 'stdtr': stdtr, 'stdtrit': stdtrit, 'chdtr': chdtr, 'chdtrc': chdtrc, 'chdtri': chdtri, 'fdtr': fdtr, 'fdtrc': fdtrc, 'fdtri': fdtri, 'gdtr': gdtr, 'gdtrc': gdtrc, 'stirling2': stirling2, 'mathieu_a': mathieu_a, 'mathieu_b': mathieu_b, 'mathieu_cem': mathieu_cem, 'mathieu_sem': mathieu_sem, 'pro_cv': pro_cv, 'obl_cv': obl_cv, 'pro_ang1': pro_ang1, 'obl_ang1': obl_ang1, 'pro_rad1': pro_rad1, 'obl_rad1': obl_rad1, 'pbdv': pbdv, 'pbvv': pbvv, 'pbwa': pbwa},
     'stats': {'mannwhitneyu': mannwhitneyu, 'ranksums': ranksums, 'wilcoxon': wilcoxon, 'ttest_ind': ttest_ind, 'ttest_rel': ttest_rel, 'ttest_1samp': ttest_1samp, 'false_discovery_control': false_discovery_control, 'multipletests': multipletests, 'ttest_confidence_interval': ttest_confidence_interval, 'rankdata': rankdata, 'ks_2samp': ks_2samp, 'pearsonr': pearsonr, 'pearsonr_confidence_interval': pearsonr_confidence_interval, 'spearmanr': spearmanr, 'kendalltau': kendalltau, 'f_oneway': f_oneway, 'chi2_contingency': chi2_contingency, 'describe': describe, 'sem': sem, 'iqr': iqr, 'zscore': zscore, 'scoreatpercentile': scoreatpercentile, 'cumfreq': cumfreq, 'relfreq': relfreq, 'ecdf': ecdf, 'ecdf_evaluate': ecdf_evaluate, 'ecdf_confidence_interval': ecdf_confidence_interval, 'binned_statistic': binned_statistic, 'binned_statistic_2d': binned_statistic_2d, 'binned_statistic_dd': binned_statistic_dd, 'cramervonmises': cramervonmises, 'cramervonmises_2samp': cramervonmises_2samp, 'anderson_ksamp': anderson_ksamp, 'epps_singleton_2samp': epps_singleton_2samp, 'goodness_of_fit': goodness_of_fit, 'tukey_hsd': tukey_hsd, 'dunnett': dunnett, 'tukey_hsd_confidence_interval': tukey_hsd_confidence_interval, 'dunnett_confidence_interval': dunnett_confidence_interval, 'ttest_ind_from_stats': ttest_ind_from_stats, 'quantile_test': quantile_test, 'median_test': median_test, 'brunnermunzel': brunnermunzel, 'mood': mood, 'ansari': ansari, 'linregress': linregress, 'pointbiserialr': pointbiserialr, 'theilslopes': theilslopes, 'siegelslopes': siegelslopes, 'page_trend_test': page_trend_test, 'weightedtau': weightedtau, 'chatterjeexi': chatterjeexi, 'somersd': somersd, 'quantile_test_confidence_interval': quantile_test_confidence_interval, 'bootstrap': bootstrap, 'permutation_test': permutation_test, 'chisquare': chisquare, 'power_divergence': power_divergence, 'combine_pvalues': combine_pvalues, 'entropy': stats__entropy, 'differential_entropy': differential_entropy, 'wasserstein_distance': wasserstein_distance, 'wasserstein_distance_nd': wasserstein_distance_nd, 'energy_distance': energy_distance, 'percentileofscore': percentileofscore, 'tiecorrect': tiecorrect, 'gmean': gmean, 'hmean': hmean, 'pmean': pmean, 'tmean': tmean, 'tvar': tvar, 'tstd': tstd, 'tsem': tsem, 'tmin': tmin, 'tmax': tmax, 'moment': stats__moment, 'skew': skew, 'kurtosis': kurtosis, 'variation': variation, 'gstd': gstd, 'kstat': kstat, 'kstatvar': kstatvar, 'circmean': circmean, 'circvar': circvar, 'circstd': circstd, 'gzscore': gzscore, 'zmap': zmap, 'mode': stats__mode, 'trim_mean': trim_mean, 'trimboth': trimboth, 'trim1': trim1, 'median_abs_deviation': median_abs_deviation, 'directional_stats': directional_stats, 'kruskal': kruskal, 'friedmanchisquare': friedmanchisquare, 'alexandergovern': alexandergovern, 'levene': levene, 'bartlett': stats__bartlett, 'fligner': fligner, 'ks_1samp': ks_1samp, 'kstest': kstest, 'shapiro': shapiro, 'normaltest': normaltest, 'jarque_bera': jarque_bera, 'anderson': anderson, 'fisher_exact': fisher_exact, 'barnard_exact': barnard_exact, 'boschloo_exact': boschloo_exact, 'binomtest': binomtest, 'binomtest_proportion_ci': binomtest_proportion_ci, 'BootstrapResult': _record_class('BootstrapResult'), 'PermutationTestResult': _record_class('PermutationTestResult')},
     'stats.bernoulli': {'pmf': stats_bernoulli__pmf, 'logpmf': stats_bernoulli__logpmf, 'cdf': stats_bernoulli__cdf, 'sf': stats_bernoulli__sf, 'ppf': stats_bernoulli__ppf, 'mean': stats_bernoulli__mean, 'var': stats_bernoulli__var, 'std': stats_bernoulli__std, 'stats': stats_bernoulli__stats},
     'stats.beta': {'cdf': stats_beta__cdf, 'sf': stats_beta__sf, 'logcdf': stats_beta__logcdf, 'logsf': stats_beta__logsf, 'ppf': stats_beta__ppf, 'isf': stats_beta__isf, 'pdf': stats_beta__pdf, 'logpdf': stats_beta__logpdf, 'fit': stats_beta__fit, 'nnlf': stats_beta__nnlf, 'mean': stats_beta__mean, 'var': stats_beta__var, 'std': stats_beta__std, 'median': stats_beta__median, 'support': stats_beta__support, 'interval': stats_beta__interval, 'stats': stats_beta__stats, 'moment': stats_beta__moment, 'entropy': stats_beta__entropy, 'expect': stats_beta__expect, 'rvs': stats_beta__rvs},
@@ -73963,7 +76121,7 @@ FUNCTIONS = {
 #: the class-level methods: (class, name, function)
 CLASS_METHODS = (('LanguageModelTrainer', 'parameter_registry', LanguageModelTrainer__parameter_registry), ('BatchSource', 'seal', BatchSource__seal))
 #: every function slot, resolved once at import
-_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_quantile, _F_percentile, _F_median, _F_nanquantile, _F_nanpercentile, _F_nanmedian, _F_cumsum, _F_cumprod, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_calibration_calibration_curve, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_cluster_vq_whiten, _F_cluster_vq_vq, _F_cluster_vq_kmeans, _F_cluster_vq_kmeans2, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_graphical_lasso, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_sparse_csgraph_connected_components, _F_sparse_csgraph_laplacian, _F_sparse_csgraph_shortest_path, _F_sparse_csgraph_dijkstra, _F_sparse_csgraph_minimum_spanning_tree, _F_sparse_csgraph_bellman_ford, _F_sparse_csgraph_floyd_warshall, _F_sparse_csgraph_johnson, _F_sparse_csgraph_breadth_first_order, _F_sparse_csgraph_depth_first_order, _F_sparse_csgraph_reverse_cuthill_mckee, _F_sparse_csgraph_maximum_flow, _F_sparse_csgraph_min_weight_full_bipartite_matching, _F_datasets_make_blobs, _F_datasets_make_circles, _F_datasets_make_moons, _F_datasets_make_classification, _F_datasets_make_regression, _F_datasets_make_gaussian_quantiles, _F_datasets_make_hastie_10_2, _F_datasets_make_friedman1, _F_datasets_make_friedman2, _F_datasets_make_friedman3, _F_datasets_make_s_curve, _F_datasets_make_swiss_roll, _F_datasets_make_low_rank_matrix, _F_datasets_make_sparse_coded_signal, _F_datasets_make_sparse_uncorrelated, _F_datasets_make_spd_matrix, _F_datasets_make_sparse_spd_matrix, _F_datasets_make_multilabel_classification, _F_datasets_make_biclusters, _F_datasets_make_checkerboard, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_extraction_image_extract_patches_2d, _F_feature_extraction_image_reconstruct_from_patches_2d, _F_feature_extraction_image_img_to_graph, _F_feature_extraction_image_grid_to_graph, _F_feature_extraction_text_strip_accents_unicode, _F_feature_extraction_text_strip_accents_ascii, _F_feature_extraction_text_strip_tags, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_fft_hfftn, _F_fft_ihfftn, _F_fft_hfft2, _F_fft_ihfft2, _F_fft_dct, _F_fft_idct, _F_fft_dst, _F_fft_idst, _F_fft_dctn, _F_fft_idctn, _F_fft_dstn, _F_fft_idstn, _F_fft_fht, _F_fft_ifht, _F_fft_fhtoffset, _F_fft_next_fast_len, _F_fft_prev_fast_len, _F_vario_estimate, _F_standard_bins, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_adapters_h5ad_write_h5ad, _F_cluster_hierarchy_linkage, _F_cluster_hierarchy_fcluster, _F_cluster_hierarchy_cophenet, _F_cluster_hierarchy_leaves_list, _F_cluster_hierarchy_inconsistent, _F_cluster_hierarchy_optimal_leaf_ordering, _F_cluster_hierarchy_cut_tree, _F_image_resize, _F_image_rescale, _F_image_resample_to_spacing, _F_inspection_permutation_importance, _F_inspection_partial_dependence, _F_integrate_trapezoid, _F_integrate_cumulative_trapezoid, _F_integrate_cumulative_simpson, _F_integrate_romb, _F_integrate_simpson, _F_integrate_solve_ivp, _F_integrate_odeint, _F_integrate_quad, _F_integrate_dblquad, _F_integrate_tplquad, _F_integrate_nquad, _F_integrate_quad_vec, _F_integrate_cubature, _F_integrate_fixed_quad, _F_integrate_tanhsinh, _F_integrate_nsum, _F_integrate_qmc_quad, _F_integrate_solve_bvp, _F_integrate_newton_cotes, _F_integrate_lebedev_rule, _F_interpolate_ppoly, _F_interpolate_barycentric_interpolate, _F_interpolate_krogh_interpolate, _F_interpolate_barycentric_weights, _F_interpolate_barycentric_derivatives, _F_interpolate_krogh_derivatives, _F_interpolate_lagrange, _F_interpolate_pade, _F_interpolate_interpn, _F_interpolate_griddata, _F_interpolate_nearest_nd_interpolator, _F_interpolate_rbf_interpolator, _F_interpolate_interp1d_values, _F_interpolate_interp, _F_interpolate_cubic_spline, _F_interpolate_pchip_interpolator, _F_interpolate_akima1d_interpolator, _F_interpolate_cubic_hermite_spline, _F_interpolate_pchip_interpolate, _F_interpolate_bpoly, _F_interpolate_ppoly_derivative, _F_interpolate_ppoly_antiderivative, _F_interpolate_ppoly_integrate, _F_interpolate_ppoly_roots, _F_interpolate_ppoly_from_bernstein_basis, _F_interpolate_bpoly_from_power_basis, _F_interpolate_bpoly_derivative, _F_interpolate_bpoly_antiderivative, _F_interpolate_bpoly_integrate, _F_interpolate_piece_coefficients, _F_interpolate_spline_coefficients, _F_interpolate_linear_nd_interpolator, _F_interpolate_clough_tocher_2d_interpolator, _F_interpolate_linear_nd_fit, _F_interpolate_clough_tocher_2d_fit, _F_interpolate_barycentric_add_xi, _F_interpolate_ppoly_extend, _F_interpolate_bpoly_extend, _F_interpolate_bpoly_from_derivatives, _F_interpolate_bspline_basis_element, _F_interpolate_bspline_from_power_basis, _F_interpolate_spline_knots, _F_interpolate_spline_coeffs, _F_interpolate_spline_residual, _F_interpolate_ppoly_from_spline, _F_interpolate_bspline, _F_interpolate_splev, _F_interpolate_splder, _F_interpolate_splantider, _F_interpolate_splint, _F_interpolate_sproot, _F_interpolate_spalde, _F_interpolate_insert, _F_interpolate_bspline_design_matrix, _F_interpolate_make_interp_spline, _F_interpolate_make_lsq_spline, _F_interpolate_make_smoothing_spline, _F_interpolate_splrep, _F_interpolate_univariate_spline_fit, _F_interpolate_interpolated_univariate_spline_fit, _F_interpolate_lsq_univariate_spline_fit, _F_isotonic_isotonic_regression, _F_isotonic_check_increasing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_eigvalsh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_eigh_tridiagonal, _F_linalg_eigvalsh_tridiagonal, _F_linalg_lu_factor, _F_linalg_lu_solve, _F_linalg_solve, _F_linalg_lstsq, _F_linalg_solve_triangular, _F_linalg_cholesky, _F_linalg_cho_factor, _F_linalg_cho_solve, _F_linalg_pinv, _F_linalg_inv, _F_linalg_det, _F_linalg_slogdet, _F_linalg_norm, _F_linalg_cond, _F_linalg_polar, _F_linalg_orthogonal_procrustes, _F_linalg_eig, _F_linalg_eigvals, _F_linalg_schur, _F_linalg_hessenberg, _F_linalg_lu, _F_linalg_null_space, _F_linalg_orth, _F_linalg_sqrtm, _F_linalg_logm, _F_linalg_signm, _F_linalg_fractional_matrix_power, _F_linalg_cosm, _F_linalg_sinm, _F_linalg_tanm, _F_linalg_coshm, _F_linalg_sinhm, _F_linalg_tanhm, _F_linalg_funm, _F_linalg_expm_frechet, _F_linalg_expm_cond, _F_linalg_solve_sylvester, _F_linalg_solve_continuous_lyapunov, _F_linalg_solve_discrete_lyapunov, _F_linalg_solve_continuous_are, _F_linalg_solve_discrete_are, _F_linalg_qz, _F_linalg_ordqz, _F_linalg_rsf2csf, _F_linalg_qr_multiply, _F_linalg_rq, _F_linalg_pinvh, _F_linalg_subspace_angles, _F_linalg_cossin, _F_linalg_ldl, _F_linalg_clarkson_woodruff_transform, _F_linalg_eig_banded, _F_linalg_eigvals_banded, _F_linalg_matmul_toeplitz, _F_linalg_solve_circulant, _F_linalg_solve_banded, _F_linalg_solveh_banded, _F_linalg_cholesky_banded, _F_linalg_cho_solve_banded, _F_linalg_solve_toeplitz, _F_linalg_qr_update, _F_linalg_qr_insert, _F_linalg_qr_delete, _F_linalg_cdf2rdf, _F_linalg_diagsvd, _F_linalg_block_diag, _F_linalg_circulant, _F_linalg_companion, _F_linalg_convolution_matrix, _F_linalg_dft, _F_linalg_fiedler, _F_linalg_fiedler_companion, _F_linalg_hadamard, _F_linalg_hankel, _F_linalg_helmert, _F_linalg_hilbert, _F_linalg_invhilbert, _F_linalg_leslie, _F_linalg_pascal, _F_linalg_invpascal, _F_linalg_toeplitz, _F_linalg_tri, _F_linalg_bandwidth, _F_linalg_issymmetric, _F_linalg_ishermitian, _F_linalg_khatri_rao, _F_linear_model_ridge_regression, _F_linear_model_lars_path, _F_linear_model_lars_path_gram, _F_linear_model_lasso_path, _F_linear_model_enet_path, _F_linear_model_orthogonal_mp, _F_linear_model_orthogonal_mp_gram, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_metrics_check_scoring, _F_metrics_confusion_matrix_at_thresholds, _F_metrics_metric_at_thresholds, _F_metrics_consensus_score, _F_metrics_pairwise_distances, _F_metrics_euclidean_distances, _F_metrics_nan_euclidean_distances, _F_metrics_pairwise_distances_argmin, _F_metrics_pairwise_distances_argmin_min, _F_metrics_pairwise_distances_chunked, _F_metrics_pairwise_kernels, _F_metrics_pairwise_manhattan_distances, _F_metrics_pairwise_cosine_distances, _F_metrics_pairwise_haversine_distances, _F_metrics_pairwise_linear_kernel, _F_metrics_pairwise_polynomial_kernel, _F_metrics_pairwise_sigmoid_kernel, _F_metrics_pairwise_rbf_kernel, _F_metrics_pairwise_laplacian_kernel, _F_metrics_pairwise_cosine_similarity, _F_metrics_pairwise_additive_chi2_kernel, _F_metrics_pairwise_chi2_kernel, _F_metrics_pairwise_paired_distances, _F_metrics_pairwise_paired_euclidean_distances, _F_metrics_pairwise_paired_manhattan_distances, _F_metrics_pairwise_paired_cosine_distances, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_ndimage_zoom, _F_ndimage_map_coordinates, _F_ndimage_spline_filter, _F_ndimage_spline_filter1d, _F_ndimage_affine_transform, _F_ndimage_binary_fill_holes, _F_ndimage_binary_erosion, _F_ndimage_binary_dilation, _F_ndimage_binary_opening, _F_ndimage_binary_closing, _F_ndimage_label, _F_ndimage_binary_hit_or_miss, _F_ndimage_binary_propagation, _F_ndimage_generate_binary_structure, _F_ndimage_iterate_structure, _F_ndimage_generic_filter, _F_ndimage_generic_filter1d, _F_ndimage_vectorized_filter, _F_ndimage_generic_laplace, _F_ndimage_geometric_transform, _F_ndimage_labeled_comprehension, _F_ndimage_distance_transform_edt, _F_ndimage_distance_transform_cdt, _F_ndimage_distance_transform_bf, _F_ndimage_correlate1d, _F_ndimage_convolve1d, _F_ndimage_correlate, _F_ndimage_convolve, _F_ndimage_gaussian_filter1d, _F_ndimage_gaussian_filter, _F_ndimage_uniform_filter1d, _F_ndimage_uniform_filter, _F_ndimage_prewitt, _F_ndimage_sobel, _F_ndimage_laplace, _F_ndimage_gaussian_laplace, _F_ndimage_generic_gradient_magnitude, _F_ndimage_gaussian_gradient_magnitude, _F_ndimage_minimum_filter1d, _F_ndimage_maximum_filter1d, _F_ndimage_minimum_filter, _F_ndimage_maximum_filter, _F_ndimage_rank_filter, _F_ndimage_median_filter, _F_ndimage_percentile_filter, _F_ndimage_grey_erosion, _F_ndimage_grey_dilation, _F_ndimage_grey_opening, _F_ndimage_grey_closing, _F_ndimage_morphological_gradient, _F_ndimage_morphological_laplace, _F_ndimage_white_tophat, _F_ndimage_black_tophat, _F_ndimage_fourier_gaussian, _F_ndimage_fourier_uniform, _F_ndimage_fourier_ellipsoid, _F_ndimage_fourier_shift, _F_ndimage_shift, _F_ndimage_rotate, _F_ndimage_sum_labels, _F_ndimage_mean, _F_ndimage_variance, _F_ndimage_standard_deviation, _F_ndimage_minimum, _F_ndimage_maximum, _F_ndimage_extrema, _F_ndimage_minimum_position, _F_ndimage_maximum_position, _F_ndimage_median, _F_ndimage_center_of_mass, _F_ndimage_histogram, _F_ndimage_find_objects, _F_ndimage_value_indices, _F_ndimage_watershed_ift, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neighbors_sort_graph_by_row_values, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_nn_init_uniform_, _F_nn_init_normal_, _F_nn_init_trunc_normal_, _F_nn_init_constant_, _F_nn_init_ones_, _F_nn_init_zeros_, _F_nn_init_eye_, _F_nn_init_dirac_, _F_nn_init_xavier_uniform_, _F_nn_init_xavier_normal_, _F_nn_init_kaiming_uniform_, _F_nn_init_kaiming_normal_, _F_nn_init_orthogonal_, _F_nn_init_sparse_, _F_nn_init_calculate_gain, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_milp, _F_optimize_minimize, _F_optimize_isotonic_regression, _F_optimize_linear_sum_assignment, _F_optimize_differential_evolution, _F_optimize_dual_annealing, _F_optimize_basinhopping, _F_optimize_shgo, _F_optimize_direct, _F_optimize_brute, _F_optimize_least_squares, _F_optimize_curve_fit, _F_optimize_nnls, _F_optimize_fmin, _F_optimize_fmin_powell, _F_optimize_fmin_bfgs, _F_optimize_fmin_cg, _F_optimize_fmin_ncg, _F_optimize_fmin_l_bfgs_b, _F_optimize_fmin_tnc, _F_optimize_fmin_slsqp, _F_optimize_fmin_cobyla, _F_optimize_fminbound, _F_optimize_brent, _F_optimize_golden, _F_optimize_bracket, _F_optimize_leastsq, _F_optimize_root, _F_optimize_fsolve, _F_optimize_fixed_point, _F_optimize_minimize_scalar, _F_optimize_root_scalar, _F_optimize_brentq, _F_optimize_bisect, _F_optimize_newton, _F_optimize_lsq_linear, _F_optimize_approx_fprime, _F_optimize_rosen, _F_optimize_rosen_der, _F_optimize_rosen_hess, _F_optimize_rosen_hess_prod, _F_optimize_quadratic_assignment, _F_optimize_Bounds, _F_optimize_LinearConstraint, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_detrend, _F_signal_convolve, _F_signal_correlate, _F_signal_zpk2tf, _F_signal_zpk2sos, _F_signal_sos2tf, _F_signal_decimate, _F_signal_coherence, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_iirfilter, _F_signal_ellip, _F_signal_bessel, _F_signal_iirdesign, _F_signal_buttord, _F_signal_cheb1ord, _F_signal_cheb2ord, _F_signal_ellipord, _F_signal_buttap, _F_signal_cheb1ap, _F_signal_cheb2ap, _F_signal_ellipap, _F_signal_besselap, _F_signal_bilinear, _F_signal_lp2lp, _F_signal_lp2hp, _F_signal_lp2bp, _F_signal_lp2bs, _F_signal_bilinear_zpk, _F_signal_lp2lp_zpk, _F_signal_lp2hp_zpk, _F_signal_lp2bp_zpk, _F_signal_lp2bs_zpk, _F_signal_kaiserord, _F_signal_kaiser_beta, _F_signal_kaiser_atten, _F_signal_firwin2, _F_signal_firls, _F_signal_remez, _F_signal_tf2zpk, _F_signal_tf2sos, _F_signal_sos2zpk, _F_signal_tf2ss, _F_signal_ss2tf, _F_signal_zpk2ss, _F_signal_ss2zpk, _F_signal_normalize, _F_signal_residue, _F_signal_residuez, _F_signal_invres, _F_signal_invresz, _F_signal_unique_roots, _F_signal_lfiltic, _F_signal_fftconvolve, _F_signal_oaconvolve, _F_signal_deconvolve, _F_signal_sepfir2d, _F_signal_minimum_phase, _F_signal_check_COLA, _F_signal_check_NOLA, _F_signal_find_peaks, _F_signal_peak_prominences, _F_signal_peak_widths, _F_signal_argrelextrema, _F_signal_argrelmin, _F_signal_argrelmax, _F_signal_wiener, _F_signal_hilbert, _F_signal_hilbert2, _F_signal_envelope, _F_signal_resample, _F_signal_czt, _F_signal_zoom_fft, _F_signal_unit_impulse, _F_signal_max_len_seq, _F_signal_impulse, _F_signal_step, _F_signal_dimpulse, _F_signal_dstep, _F_signal_freqresp, _F_signal_bode, _F_signal_freqz, _F_signal_freqz_sos, _F_signal_sosfreqz, _F_signal_freqz_zpk, _F_signal_freqs, _F_signal_freqs_zpk, _F_signal_group_delay, _F_signal_convolve2d, _F_signal_correlate2d, _F_signal_correlation_lags, _F_signal_order_filter, _F_signal_medfilt, _F_signal_medfilt2d, _F_signal_savgol_coeffs, _F_signal_savgol_filter, _F_signal_chirp, _F_signal_gausspulse, _F_signal_sawtooth, _F_signal_square, _F_signal_sweep_poly, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_signal_windows_boxcar, _F_signal_windows_triang, _F_signal_windows_parzen, _F_signal_windows_bohman, _F_signal_windows_blackman, _F_signal_windows_nuttall, _F_signal_windows_blackmanharris, _F_signal_windows_flattop, _F_signal_windows_bartlett, _F_signal_windows_hann, _F_signal_windows_barthann, _F_signal_windows_hamming, _F_signal_windows_cosine, _F_signal_windows_kaiser, _F_signal_windows_gaussian, _F_signal_windows_general_gaussian, _F_signal_windows_tukey, _F_signal_windows_exponential, _F_signal_windows_lanczos, _F_signal_windows_general_hamming, _F_signal_windows_general_cosine, _F_signal_windows_taylor, _F_signal_windows_chebwin, _F_signal_windows_kaiser_bessel_derived, _F_signal_windows_dpss, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_run, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_sparse_linalg_expm_multiply, _F_sparse_linalg_spsolve, _F_sparse_linalg_splu, _F_sparse_linalg_spilu, _F_sparse_linalg_factorized, _F_sparse_linalg_splu_solve, _F_sparse_linalg_spsolve_triangular, _F_sparse_linalg_inv, _F_sparse_linalg_expm, _F_sparse_linalg_norm, _F_sparse_linalg_onenormest, _F_sparse_linalg_is_sptriangular, _F_sparse_linalg_spbandwidth, _F_sparse_linalg_matrix_power, _F_sparse_linalg_cg, _F_sparse_linalg_bicgstab, _F_sparse_linalg_gmres, _F_sparse_linalg_minres, _F_sparse_linalg_lsqr, _F_sparse_linalg_lsmr, _F_sparse_linalg_bicg, _F_sparse_linalg_cgs, _F_sparse_linalg_tfqmr, _F_sparse_linalg_qmr, _F_sparse_linalg_lgmres, _F_sparse_linalg_gcrotmk, _F_sparse_linalg_eigsh, _F_sparse_linalg_eigs, _F_sparse_linalg_svds, _F_spatial_distance_cdist, _F_spatial_distance_pdist, _F_spatial_distance_squareform, _F_spatial_distance_matrix, _F_spatial_procrustes, _F_spatial_ConvexHull, _F_spatial_Delaunay, _F_spatial_Voronoi, _F_spatial_distance_euclidean, _F_spatial_distance_sqeuclidean, _F_spatial_distance_cityblock, _F_spatial_distance_chebyshev, _F_spatial_distance_minkowski, _F_spatial_distance_cosine, _F_spatial_distance_correlation, _F_spatial_distance_canberra, _F_spatial_distance_braycurtis, _F_spatial_distance_jensenshannon, _F_spatial_distance_seuclidean, _F_spatial_distance_mahalanobis, _F_spatial_distance_hamming, _F_spatial_distance_jaccard, _F_spatial_distance_dice, _F_spatial_distance_rogerstanimoto, _F_spatial_distance_russellrao, _F_spatial_distance_sokalsneath, _F_spatial_distance_yule, _F_special_erf, _F_special_erfc, _F_special_ndtr, _F_special_ndtri, _F_special_gammaln, _F_special_digamma, _F_special_psi, _F_special_expit, _F_special_logit, _F_special_log_expit, _F_special_log1p, _F_special_expm1, _F_special_xlogy, _F_special_xlog1py, _F_special_entr, _F_special_rel_entr, _F_special_softplus, _F_special_i0, _F_special_zeta, _F_special_polygamma, _F_special_jvp, _F_special_yvp, _F_special_ivp, _F_special_kvp, _F_special_hankel1, _F_special_hankel1e, _F_special_hankel2, _F_special_hankel2e, _F_special_h1vp, _F_special_h2vp, _F_special_spherical_jn, _F_special_spherical_yn, _F_special_spherical_in, _F_special_spherical_kn, _F_special_airy, _F_special_airye, _F_special_struve, _F_special_modstruve, _F_special_jn_zeros, _F_special_jnp_zeros, _F_special_yn_zeros, _F_special_ynp_zeros, _F_special_jnyn_zeros, _F_special_y0_zeros, _F_special_y1_zeros, _F_special_y1p_zeros, _F_special_ai_zeros, _F_special_bi_zeros, _F_special_bdtr, _F_special_bdtrc, _F_special_bdtri, _F_special_nbdtr, _F_special_nbdtrc, _F_special_nbdtri, _F_special_pdtr, _F_special_pdtrc, _F_special_pdtri, _F_special_kolmogorov, _F_special_kolmogi, _F_special_smirnov, _F_special_smirnovi, _F_special_owens_t, _F_special_boxcox, _F_special_boxcox1p, _F_special_inv_boxcox, _F_special_inv_boxcox1p, _F_special_zetac, _F_special_wrightomega, _F_special_lambertw, _F_special_bernoulli, _F_special_euler, _F_special_gamma, _F_special_loggamma, _F_special_rgamma, _F_special_gammasgn, _F_special_beta, _F_special_betaln, _F_special_poch, _F_special_multigammaln, _F_special_binom, _F_special_comb, _F_special_perm, _F_special_factorial, _F_special_factorial2, _F_special_factorialk, _F_special_erfinv, _F_special_erfcinv, _F_special_erfcx, _F_special_erfi, _F_special_dawsn, _F_special_wofz, _F_special_voigt_profile, _F_special_fresnel, _F_special_kl_div, _F_special_huber, _F_special_pseudo_huber, _F_special_cbrt, _F_special_exp2, _F_special_exp10, _F_special_cosm1, _F_special_powm1, _F_special_sinc, _F_special_exprel, _F_special_sindg, _F_special_cosdg, _F_special_tandg, _F_special_cotdg, _F_special_radian, _F_special_agm, _F_special_expi, _F_special_exp1, _F_special_expn, _F_special_shichi, _F_special_sici, _F_special_spence, _F_special_jv, _F_special_jve, _F_special_jn, _F_special_yv, _F_special_yve, _F_special_yn, _F_special_iv, _F_special_ive, _F_special_kv, _F_special_kve, _F_special_kn, _F_special_j0, _F_special_j1, _F_special_y0, _F_special_y1, _F_special_i0e, _F_special_i1, _F_special_i1e, _F_special_k0, _F_special_k1, _F_special_k0e, _F_special_k1e, _F_special_ellipk, _F_special_ellipkm1, _F_special_ellipkinc, _F_special_ellipe, _F_special_ellipeinc, _F_special_ellipj, _F_special_elliprc, _F_special_elliprd, _F_special_elliprf, _F_special_elliprg, _F_special_elliprj, _F_special_hyp0f1, _F_special_hyp1f1, _F_special_hyp2f1, _F_special_hyperu, _F_special_lqn, _F_special_ber, _F_special_bei, _F_special_ker, _F_special_kei, _F_special_berp, _F_special_beip, _F_special_kerp, _F_special_keip, _F_special_kelvin, _F_special_itj0y0, _F_special_it2j0y0, _F_special_iti0k0, _F_special_it2i0k0, _F_special_itstruve0, _F_special_it2struve0, _F_special_itmodstruve0, _F_special_besselpoly, _F_special_jnjnp_zeros, _F_special_lpmv, _F_special_legendre_p, _F_special_legendre_p_all, _F_special_assoc_legendre_p, _F_special_assoc_legendre_p_all, _F_special_sph_legendre_p, _F_special_sph_legendre_p_all, _F_special_sph_harm_y, _F_special_sph_harm_y_all, _F_special_logsumexp, _F_special_softmax, _F_special_log_softmax, _F_special_eval_legendre, _F_special_eval_sh_legendre, _F_special_eval_chebyt, _F_special_eval_chebyc, _F_special_eval_sh_chebyt, _F_special_eval_chebyu, _F_special_eval_chebys, _F_special_eval_sh_chebyu, _F_special_eval_jacobi, _F_special_eval_sh_jacobi, _F_special_eval_gegenbauer, _F_special_eval_laguerre, _F_special_eval_genlaguerre, _F_special_eval_hermite, _F_special_eval_hermitenorm, _F_special_roots_jacobi, _F_special_roots_gegenbauer, _F_special_roots_genlaguerre, _F_special_roots_laguerre, _F_special_roots_hermite, _F_special_roots_hermitenorm, _F_special_roots_chebyt, _F_special_roots_chebyu, _F_special_roots_legendre, _F_special_betainc, _F_special_betaincc, _F_special_betaincinv, _F_special_betainccinv, _F_special_gammainc, _F_special_gammaincc, _F_special_gammaincinv, _F_special_gammainccinv, _F_special_stdtr, _F_special_stdtrit, _F_special_chdtr, _F_special_chdtrc, _F_special_chdtri, _F_special_fdtr, _F_special_fdtrc, _F_special_fdtri, _F_special_gdtr, _F_special_gdtrc, _F_special_log_ndtr, _F_special_stirling2, _F_special_mathieu_a, _F_special_mathieu_b, _F_special_mathieu_cem, _F_special_mathieu_sem, _F_special_pro_cv, _F_special_obl_cv, _F_special_pro_ang1, _F_special_obl_ang1, _F_special_pro_rad1, _F_special_obl_rad1, _F_special_pbdv, _F_special_pbvv, _F_special_pbwa, _F_stats_mannwhitneyu, _F_stats_ranksums, _F_stats_wilcoxon, _F_stats_ttest_ind, _F_stats_ttest_rel, _F_stats_ttest_1samp, _F_stats_false_discovery_control, _F_stats_multipletests, _F_stats_ttest_confidence_interval, _F_stats_rankdata, _F_stats_ks_2samp, _F_stats_pearsonr, _F_stats_pearsonr_confidence_interval, _F_stats_spearmanr, _F_stats_kendalltau, _F_stats_f_oneway, _F_stats_chi2_contingency, _F_stats_describe, _F_stats_sem, _F_stats_iqr, _F_stats_zscore, _F_stats_bernoulli_pmf, _F_stats_bernoulli_logpmf, _F_stats_bernoulli_cdf, _F_stats_bernoulli_sf, _F_stats_bernoulli_ppf, _F_stats_bernoulli_mean, _F_stats_bernoulli_var, _F_stats_bernoulli_std, _F_stats_bernoulli_stats, _F_stats_beta_cdf, _F_stats_beta_sf, _F_stats_beta_logcdf, _F_stats_beta_logsf, _F_stats_beta_ppf, _F_stats_beta_isf, _F_stats_beta_pdf, _F_stats_beta_logpdf, _F_stats_beta_fit, _F_stats_beta_nnlf, _F_stats_beta_mean, _F_stats_beta_var, _F_stats_beta_std, _F_stats_beta_median, _F_stats_beta_support, _F_stats_beta_interval, _F_stats_beta_stats, _F_stats_beta_moment, _F_stats_beta_entropy, _F_stats_beta_expect, _F_stats_beta_rvs, _F_stats_binom_pmf, _F_stats_binom_logpmf, _F_stats_binom_cdf, _F_stats_binom_sf, _F_stats_binom_ppf, _F_stats_binom_mean, _F_stats_binom_var, _F_stats_binom_std, _F_stats_binom_stats, _F_stats_scoreatpercentile, _F_stats_cumfreq, _F_stats_relfreq, _F_stats_ecdf, _F_stats_ecdf_evaluate, _F_stats_ecdf_confidence_interval, _F_stats_binned_statistic, _F_stats_binned_statistic_2d, _F_stats_binned_statistic_dd, _F_stats_cauchy_pdf, _F_stats_cauchy_logpdf, _F_stats_cauchy_cdf, _F_stats_cauchy_logcdf, _F_stats_cauchy_sf, _F_stats_cauchy_logsf, _F_stats_cauchy_ppf, _F_stats_cauchy_isf, _F_stats_cauchy_mean, _F_stats_cauchy_var, _F_stats_cauchy_std, _F_stats_cauchy_median, _F_stats_cauchy_support, _F_stats_cauchy_interval, _F_stats_cauchy_stats, _F_stats_cauchy_moment, _F_stats_cauchy_entropy, _F_stats_cauchy_expect, _F_stats_cauchy_rvs, _F_stats_cauchy_fit, _F_stats_cauchy_nnlf, _F_stats_chi_pdf, _F_stats_chi_logpdf, _F_stats_chi_cdf, _F_stats_chi_logcdf, _F_stats_chi_sf, _F_stats_chi_logsf, _F_stats_chi_ppf, _F_stats_chi_isf, _F_stats_chi_mean, _F_stats_chi_var, _F_stats_chi_std, _F_stats_chi_median, _F_stats_chi_support, _F_stats_chi_interval, _F_stats_chi_stats, _F_stats_chi_moment, _F_stats_chi_entropy, _F_stats_chi_expect, _F_stats_chi_rvs, _F_stats_chi2_cdf, _F_stats_chi2_sf, _F_stats_chi2_logcdf, _F_stats_chi2_logsf, _F_stats_chi2_ppf, _F_stats_chi2_isf, _F_stats_chi2_pdf, _F_stats_chi2_logpdf, _F_stats_chi2_fit, _F_stats_chi2_nnlf, _F_stats_chi2_mean, _F_stats_chi2_var, _F_stats_chi2_std, _F_stats_chi2_median, _F_stats_chi2_support, _F_stats_chi2_interval, _F_stats_chi2_stats, _F_stats_chi2_moment, _F_stats_chi2_entropy, _F_stats_chi2_expect, _F_stats_chi2_rvs, _F_stats_chi_fit, _F_stats_chi_nnlf, _F_stats_contingency_crosstab, _F_stats_contingency_margins, _F_stats_contingency_expected_freq, _F_stats_contingency_association, _F_stats_dirichlet_pdf, _F_stats_dirichlet_logpdf, _F_stats_dirichlet_rvs, _F_stats_dirichlet_entropy, _F_stats_dirichlet_mean, _F_stats_dirichlet_var, _F_stats_dirichlet_cov, _F_stats_dirichlet_multinomial_pmf, _F_stats_dirichlet_multinomial_logpmf, _F_stats_dirichlet_multinomial_mean, _F_stats_dirichlet_multinomial_var, _F_stats_dirichlet_multinomial_cov, _F_stats_expon_pdf, _F_stats_expon_logpdf, _F_stats_expon_cdf, _F_stats_expon_logcdf, _F_stats_expon_sf, _F_stats_expon_logsf, _F_stats_expon_ppf, _F_stats_expon_isf, _F_stats_expon_mean, _F_stats_expon_var, _F_stats_expon_std, _F_stats_expon_median, _F_stats_expon_support, _F_stats_expon_interval, _F_stats_expon_stats, _F_stats_expon_moment, _F_stats_expon_entropy, _F_stats_expon_expect, _F_stats_expon_rvs, _F_stats_expon_fit, _F_stats_expon_nnlf, _F_stats_exponpow_pdf, _F_stats_exponpow_logpdf, _F_stats_exponpow_cdf, _F_stats_exponpow_logcdf, _F_stats_exponpow_sf, _F_stats_exponpow_logsf, _F_stats_exponpow_ppf, _F_stats_exponpow_isf, _F_stats_exponpow_mean, _F_stats_exponpow_var, _F_stats_exponpow_std, _F_stats_exponpow_median, _F_stats_exponpow_support, _F_stats_exponpow_interval, _F_stats_exponpow_stats, _F_stats_exponpow_moment, _F_stats_exponpow_entropy, _F_stats_exponpow_expect, _F_stats_exponpow_rvs, _F_stats_exponpow_fit, _F_stats_exponpow_nnlf, _F_stats_exponweib_pdf, _F_stats_exponweib_logpdf, _F_stats_exponweib_cdf, _F_stats_exponweib_logcdf, _F_stats_exponweib_sf, _F_stats_exponweib_logsf, _F_stats_exponweib_ppf, _F_stats_exponweib_isf, _F_stats_exponweib_mean, _F_stats_exponweib_var, _F_stats_exponweib_std, _F_stats_exponweib_median, _F_stats_exponweib_support, _F_stats_exponweib_interval, _F_stats_exponweib_stats, _F_stats_exponweib_moment, _F_stats_exponweib_entropy, _F_stats_exponweib_expect, _F_stats_exponweib_rvs, _F_stats_exponweib_fit, _F_stats_exponweib_nnlf, _F_stats_f_cdf, _F_stats_f_sf, _F_stats_f_logcdf, _F_stats_f_logsf, _F_stats_f_ppf, _F_stats_f_isf, _F_stats_f_pdf, _F_stats_f_logpdf, _F_stats_f_fit, _F_stats_f_nnlf, _F_stats_f_mean, _F_stats_f_var, _F_stats_f_std, _F_stats_f_median, _F_stats_f_support, _F_stats_f_interval, _F_stats_f_stats, _F_stats_f_moment, _F_stats_f_entropy, _F_stats_f_expect, _F_stats_f_rvs, _F_stats_fisk_pdf, _F_stats_fisk_logpdf, _F_stats_fisk_cdf, _F_stats_fisk_logcdf, _F_stats_fisk_sf, _F_stats_fisk_logsf, _F_stats_fisk_ppf, _F_stats_fisk_isf, _F_stats_fisk_mean, _F_stats_fisk_var, _F_stats_fisk_std, _F_stats_fisk_median, _F_stats_fisk_support, _F_stats_fisk_interval, _F_stats_fisk_stats, _F_stats_fisk_moment, _F_stats_fisk_entropy, _F_stats_fisk_expect, _F_stats_fisk_rvs, _F_stats_fisk_fit, _F_stats_fisk_nnlf, _F_stats_gamma_cdf, _F_stats_gamma_sf, _F_stats_gamma_logcdf, _F_stats_gamma_logsf, _F_stats_gamma_ppf, _F_stats_gamma_isf, _F_stats_gamma_pdf, _F_stats_gamma_logpdf, _F_stats_gamma_fit, _F_stats_gamma_nnlf, _F_stats_gamma_mean, _F_stats_gamma_var, _F_stats_gamma_std, _F_stats_gamma_median, _F_stats_gamma_support, _F_stats_gamma_interval, _F_stats_gamma_stats, _F_stats_gamma_moment, _F_stats_gamma_entropy, _F_stats_gamma_expect, _F_stats_gamma_rvs, _F_stats_genextreme_pdf, _F_stats_genextreme_logpdf, _F_stats_genextreme_cdf, _F_stats_genextreme_logcdf, _F_stats_genextreme_sf, _F_stats_genextreme_logsf, _F_stats_genextreme_ppf, _F_stats_genextreme_isf, _F_stats_genextreme_mean, _F_stats_genextreme_var, _F_stats_genextreme_std, _F_stats_genextreme_median, _F_stats_genextreme_support, _F_stats_genextreme_interval, _F_stats_genextreme_stats, _F_stats_genextreme_moment, _F_stats_genextreme_entropy, _F_stats_genextreme_expect, _F_stats_genextreme_rvs, _F_stats_genextreme_fit, _F_stats_genextreme_nnlf, _F_stats_genpareto_pdf, _F_stats_genpareto_logpdf, _F_stats_genpareto_cdf, _F_stats_genpareto_logcdf, _F_stats_genpareto_sf, _F_stats_genpareto_logsf, _F_stats_genpareto_ppf, _F_stats_genpareto_isf, _F_stats_genpareto_mean, _F_stats_genpareto_var, _F_stats_genpareto_std, _F_stats_genpareto_median, _F_stats_genpareto_support, _F_stats_genpareto_interval, _F_stats_genpareto_stats, _F_stats_genpareto_moment, _F_stats_genpareto_entropy, _F_stats_genpareto_expect, _F_stats_genpareto_rvs, _F_stats_genpareto_fit, _F_stats_genpareto_nnlf, _F_stats_geom_pmf, _F_stats_geom_logpmf, _F_stats_geom_cdf, _F_stats_geom_sf, _F_stats_geom_ppf, _F_stats_geom_mean, _F_stats_geom_var, _F_stats_geom_std, _F_stats_geom_stats, _F_stats_gompertz_pdf, _F_stats_gompertz_logpdf, _F_stats_gompertz_cdf, _F_stats_gompertz_logcdf, _F_stats_gompertz_sf, _F_stats_gompertz_logsf, _F_stats_gompertz_ppf, _F_stats_gompertz_isf, _F_stats_gompertz_mean, _F_stats_gompertz_var, _F_stats_gompertz_std, _F_stats_gompertz_median, _F_stats_gompertz_support, _F_stats_gompertz_interval, _F_stats_gompertz_stats, _F_stats_gompertz_moment, _F_stats_gompertz_entropy, _F_stats_gompertz_expect, _F_stats_gompertz_rvs, _F_stats_gompertz_fit, _F_stats_gompertz_nnlf, _F_stats_cramervonmises, _F_stats_cramervonmises_2samp, _F_stats_anderson_ksamp, _F_stats_epps_singleton_2samp, _F_stats_goodness_of_fit, _F_stats_gumbel_l_pdf, _F_stats_gumbel_l_logpdf, _F_stats_gumbel_l_cdf, _F_stats_gumbel_l_logcdf, _F_stats_gumbel_l_sf, _F_stats_gumbel_l_logsf, _F_stats_gumbel_l_ppf, _F_stats_gumbel_l_isf, _F_stats_gumbel_l_mean, _F_stats_gumbel_l_var, _F_stats_gumbel_l_std, _F_stats_gumbel_l_median, _F_stats_gumbel_l_support, _F_stats_gumbel_l_interval, _F_stats_gumbel_l_stats, _F_stats_gumbel_l_moment, _F_stats_gumbel_l_entropy, _F_stats_gumbel_l_expect, _F_stats_gumbel_l_rvs, _F_stats_gumbel_l_fit, _F_stats_gumbel_l_nnlf, _F_stats_gumbel_r_pdf, _F_stats_gumbel_r_logpdf, _F_stats_gumbel_r_cdf, _F_stats_gumbel_r_logcdf, _F_stats_gumbel_r_sf, _F_stats_gumbel_r_logsf, _F_stats_gumbel_r_ppf, _F_stats_gumbel_r_isf, _F_stats_gumbel_r_mean, _F_stats_gumbel_r_var, _F_stats_gumbel_r_std, _F_stats_gumbel_r_median, _F_stats_gumbel_r_support, _F_stats_gumbel_r_interval, _F_stats_gumbel_r_stats, _F_stats_gumbel_r_moment, _F_stats_gumbel_r_entropy, _F_stats_gumbel_r_expect, _F_stats_gumbel_r_rvs, _F_stats_gumbel_r_fit, _F_stats_gumbel_r_nnlf, _F_stats_halfcauchy_pdf, _F_stats_halfcauchy_logpdf, _F_stats_halfcauchy_cdf, _F_stats_halfcauchy_logcdf, _F_stats_halfcauchy_sf, _F_stats_halfcauchy_logsf, _F_stats_halfcauchy_ppf, _F_stats_halfcauchy_isf, _F_stats_halfcauchy_mean, _F_stats_halfcauchy_var, _F_stats_halfcauchy_std, _F_stats_halfcauchy_median, _F_stats_halfcauchy_support, _F_stats_halfcauchy_interval, _F_stats_halfcauchy_stats, _F_stats_halfcauchy_moment, _F_stats_halfcauchy_entropy, _F_stats_halfcauchy_expect, _F_stats_halfcauchy_rvs, _F_stats_halfcauchy_fit, _F_stats_halfcauchy_nnlf, _F_stats_halfnorm_pdf, _F_stats_halfnorm_logpdf, _F_stats_halfnorm_cdf, _F_stats_halfnorm_logcdf, _F_stats_halfnorm_sf, _F_stats_halfnorm_logsf, _F_stats_halfnorm_ppf, _F_stats_halfnorm_isf, _F_stats_halfnorm_mean, _F_stats_halfnorm_var, _F_stats_halfnorm_std, _F_stats_halfnorm_median, _F_stats_halfnorm_support, _F_stats_halfnorm_interval, _F_stats_halfnorm_stats, _F_stats_halfnorm_moment, _F_stats_halfnorm_entropy, _F_stats_halfnorm_expect, _F_stats_halfnorm_rvs, _F_stats_halfnorm_fit, _F_stats_halfnorm_nnlf, _F_stats_hypergeom_pmf, _F_stats_hypergeom_logpmf, _F_stats_hypergeom_cdf, _F_stats_hypergeom_sf, _F_stats_hypergeom_ppf, _F_stats_hypergeom_mean, _F_stats_hypergeom_var, _F_stats_hypergeom_std, _F_stats_hypergeom_stats, _F_stats_invgamma_pdf, _F_stats_invgamma_logpdf, _F_stats_invgamma_cdf, _F_stats_invgamma_logcdf, _F_stats_invgamma_sf, _F_stats_invgamma_logsf, _F_stats_invgamma_ppf, _F_stats_invgamma_isf, _F_stats_invgamma_mean, _F_stats_invgamma_var, _F_stats_invgamma_std, _F_stats_invgamma_median, _F_stats_invgamma_support, _F_stats_invgamma_interval, _F_stats_invgamma_stats, _F_stats_invgamma_moment, _F_stats_invgamma_entropy, _F_stats_invgamma_expect, _F_stats_invgamma_rvs, _F_stats_invgamma_fit, _F_stats_invgamma_nnlf, _F_stats_invgauss_pdf, _F_stats_invgauss_logpdf, _F_stats_invgauss_cdf, _F_stats_invgauss_logcdf, _F_stats_invgauss_sf, _F_stats_invgauss_logsf, _F_stats_invgauss_ppf, _F_stats_invgauss_isf, _F_stats_invgauss_mean, _F_stats_invgauss_var, _F_stats_invgauss_std, _F_stats_invgauss_median, _F_stats_invgauss_support, _F_stats_invgauss_interval, _F_stats_invgauss_stats, _F_stats_invgauss_moment, _F_stats_invgauss_entropy, _F_stats_invgauss_expect, _F_stats_invgauss_rvs, _F_stats_invgauss_fit, _F_stats_invgauss_nnlf, _F_stats_invwishart_pdf, _F_stats_invwishart_logpdf, _F_stats_invwishart_mode, _F_stats_invwishart_rvs, _F_stats_invwishart_entropy, _F_stats_invwishart_mean, _F_stats_invwishart_var, _F_stats_johnsonsb_pdf, _F_stats_johnsonsb_logpdf, _F_stats_johnsonsb_cdf, _F_stats_johnsonsb_logcdf, _F_stats_johnsonsb_sf, _F_stats_johnsonsb_logsf, _F_stats_johnsonsb_ppf, _F_stats_johnsonsb_isf, _F_stats_johnsonsb_mean, _F_stats_johnsonsb_var, _F_stats_johnsonsb_std, _F_stats_johnsonsb_median, _F_stats_johnsonsb_support, _F_stats_johnsonsb_interval, _F_stats_johnsonsb_stats, _F_stats_johnsonsb_moment, _F_stats_johnsonsb_entropy, _F_stats_johnsonsb_expect, _F_stats_johnsonsb_rvs, _F_stats_johnsonsb_fit, _F_stats_johnsonsb_nnlf, _F_stats_johnsonsu_pdf, _F_stats_johnsonsu_logpdf, _F_stats_johnsonsu_cdf, _F_stats_johnsonsu_logcdf, _F_stats_johnsonsu_sf, _F_stats_johnsonsu_logsf, _F_stats_johnsonsu_ppf, _F_stats_johnsonsu_isf, _F_stats_johnsonsu_mean, _F_stats_johnsonsu_var, _F_stats_johnsonsu_std, _F_stats_johnsonsu_median, _F_stats_johnsonsu_support, _F_stats_johnsonsu_interval, _F_stats_johnsonsu_stats, _F_stats_johnsonsu_moment, _F_stats_johnsonsu_entropy, _F_stats_johnsonsu_expect, _F_stats_johnsonsu_rvs, _F_stats_johnsonsu_fit, _F_stats_johnsonsu_nnlf, _F_stats_laplace_pdf, _F_stats_laplace_logpdf, _F_stats_laplace_cdf, _F_stats_laplace_logcdf, _F_stats_laplace_sf, _F_stats_laplace_logsf, _F_stats_laplace_ppf, _F_stats_laplace_isf, _F_stats_laplace_mean, _F_stats_laplace_var, _F_stats_laplace_std, _F_stats_laplace_median, _F_stats_laplace_support, _F_stats_laplace_interval, _F_stats_laplace_stats, _F_stats_laplace_moment, _F_stats_laplace_entropy, _F_stats_laplace_expect, _F_stats_laplace_rvs, _F_stats_laplace_fit, _F_stats_laplace_nnlf, _F_stats_loggamma_pdf, _F_stats_loggamma_logpdf, _F_stats_loggamma_cdf, _F_stats_loggamma_logcdf, _F_stats_loggamma_sf, _F_stats_loggamma_logsf, _F_stats_loggamma_ppf, _F_stats_loggamma_isf, _F_stats_loggamma_mean, _F_stats_loggamma_var, _F_stats_loggamma_std, _F_stats_loggamma_median, _F_stats_loggamma_support, _F_stats_loggamma_interval, _F_stats_loggamma_stats, _F_stats_loggamma_moment, _F_stats_loggamma_entropy, _F_stats_loggamma_expect, _F_stats_loggamma_rvs, _F_stats_loggamma_fit, _F_stats_loggamma_nnlf, _F_stats_logistic_pdf, _F_stats_logistic_logpdf, _F_stats_logistic_cdf, _F_stats_logistic_logcdf, _F_stats_logistic_sf, _F_stats_logistic_logsf, _F_stats_logistic_ppf, _F_stats_logistic_isf, _F_stats_logistic_mean, _F_stats_logistic_var, _F_stats_logistic_std, _F_stats_logistic_median, _F_stats_logistic_support, _F_stats_logistic_interval, _F_stats_logistic_stats, _F_stats_logistic_moment, _F_stats_logistic_entropy, _F_stats_logistic_expect, _F_stats_logistic_rvs, _F_stats_logistic_fit, _F_stats_logistic_nnlf, _F_stats_loglaplace_pdf, _F_stats_loglaplace_logpdf, _F_stats_loglaplace_cdf, _F_stats_loglaplace_logcdf, _F_stats_loglaplace_sf, _F_stats_loglaplace_logsf, _F_stats_loglaplace_ppf, _F_stats_loglaplace_isf, _F_stats_loglaplace_mean, _F_stats_loglaplace_var, _F_stats_loglaplace_std, _F_stats_loglaplace_median, _F_stats_loglaplace_support, _F_stats_loglaplace_interval, _F_stats_loglaplace_stats, _F_stats_loglaplace_moment, _F_stats_loglaplace_entropy, _F_stats_loglaplace_expect, _F_stats_loglaplace_rvs, _F_stats_loglaplace_fit, _F_stats_loglaplace_nnlf, _F_stats_lognorm_pdf, _F_stats_lognorm_logpdf, _F_stats_lognorm_cdf, _F_stats_lognorm_logcdf, _F_stats_lognorm_sf, _F_stats_lognorm_logsf, _F_stats_lognorm_ppf, _F_stats_lognorm_isf, _F_stats_lognorm_mean, _F_stats_lognorm_var, _F_stats_lognorm_std, _F_stats_lognorm_median, _F_stats_lognorm_support, _F_stats_lognorm_interval, _F_stats_lognorm_stats, _F_stats_lognorm_moment, _F_stats_lognorm_entropy, _F_stats_lognorm_expect, _F_stats_lognorm_rvs, _F_stats_lognorm_fit, _F_stats_lognorm_nnlf, _F_stats_matrix_normal_pdf, _F_stats_matrix_normal_logpdf, _F_stats_matrix_normal_rvs, _F_stats_matrix_normal_entropy, _F_stats_maxwell_pdf, _F_stats_maxwell_logpdf, _F_stats_maxwell_cdf, _F_stats_maxwell_logcdf, _F_stats_maxwell_sf, _F_stats_maxwell_logsf, _F_stats_maxwell_ppf, _F_stats_maxwell_isf, _F_stats_maxwell_mean, _F_stats_maxwell_var, _F_stats_maxwell_std, _F_stats_maxwell_median, _F_stats_maxwell_support, _F_stats_maxwell_interval, _F_stats_maxwell_stats, _F_stats_maxwell_moment, _F_stats_maxwell_entropy, _F_stats_maxwell_expect, _F_stats_maxwell_rvs, _F_stats_maxwell_fit, _F_stats_maxwell_nnlf, _F_stats_multinomial_pmf, _F_stats_multinomial_logpmf, _F_stats_multinomial_rvs, _F_stats_multinomial_entropy, _F_stats_multinomial_mean, _F_stats_multinomial_cov, _F_stats_tukey_hsd, _F_stats_dunnett, _F_stats_tukey_hsd_confidence_interval, _F_stats_dunnett_confidence_interval, _F_stats_multivariate_hypergeom_pmf, _F_stats_multivariate_hypergeom_logpmf, _F_stats_multivariate_hypergeom_rvs, _F_stats_multivariate_hypergeom_mean, _F_stats_multivariate_hypergeom_var, _F_stats_multivariate_hypergeom_cov, _F_stats_multivariate_normal_pdf, _F_stats_multivariate_normal_logpdf, _F_stats_multivariate_normal_cdf, _F_stats_multivariate_normal_rvs, _F_stats_multivariate_normal_entropy, _F_stats_multivariate_t_pdf, _F_stats_multivariate_t_logpdf, _F_stats_multivariate_t_cdf, _F_stats_multivariate_t_rvs, _F_stats_multivariate_t_entropy, _F_stats_nbinom_pmf, _F_stats_nbinom_logpmf, _F_stats_nbinom_cdf, _F_stats_nbinom_sf, _F_stats_nbinom_ppf, _F_stats_nbinom_mean, _F_stats_nbinom_var, _F_stats_nbinom_std, _F_stats_nbinom_stats, _F_stats_ncf_pdf, _F_stats_ncf_logpdf, _F_stats_ncf_cdf, _F_stats_ncf_logcdf, _F_stats_ncf_sf, _F_stats_ncf_logsf, _F_stats_ncf_ppf, _F_stats_ncf_isf, _F_stats_ncf_mean, _F_stats_ncf_var, _F_stats_ncf_std, _F_stats_ncf_median, _F_stats_ncf_support, _F_stats_ncf_interval, _F_stats_ncf_stats, _F_stats_ncf_moment, _F_stats_ncf_entropy, _F_stats_ncf_expect, _F_stats_ncf_rvs, _F_stats_ncf_fit, _F_stats_ncf_nnlf, _F_stats_nct_pdf, _F_stats_nct_logpdf, _F_stats_nct_cdf, _F_stats_nct_logcdf, _F_stats_nct_sf, _F_stats_nct_logsf, _F_stats_nct_ppf, _F_stats_nct_isf, _F_stats_nct_mean, _F_stats_nct_var, _F_stats_nct_std, _F_stats_nct_median, _F_stats_nct_support, _F_stats_nct_interval, _F_stats_nct_stats, _F_stats_nct_moment, _F_stats_nct_entropy, _F_stats_nct_expect, _F_stats_nct_rvs, _F_stats_nct_fit, _F_stats_nct_nnlf, _F_stats_ncx2_pdf, _F_stats_ncx2_logpdf, _F_stats_ncx2_cdf, _F_stats_ncx2_logcdf, _F_stats_ncx2_sf, _F_stats_ncx2_logsf, _F_stats_ncx2_ppf, _F_stats_ncx2_isf, _F_stats_ncx2_mean, _F_stats_ncx2_var, _F_stats_ncx2_std, _F_stats_ncx2_median, _F_stats_ncx2_support, _F_stats_ncx2_interval, _F_stats_ncx2_stats, _F_stats_ncx2_moment, _F_stats_ncx2_entropy, _F_stats_ncx2_expect, _F_stats_ncx2_rvs, _F_stats_ncx2_fit, _F_stats_ncx2_nnlf, _F_stats_norm_cdf, _F_stats_norm_sf, _F_stats_norm_logcdf, _F_stats_norm_logsf, _F_stats_norm_ppf, _F_stats_norm_isf, _F_stats_norm_pdf, _F_stats_norm_logpdf, _F_stats_norm_fit, _F_stats_norm_nnlf, _F_stats_norm_mean, _F_stats_norm_var, _F_stats_norm_std, _F_stats_norm_median, _F_stats_norm_support, _F_stats_norm_interval, _F_stats_norm_stats, _F_stats_norm_moment, _F_stats_norm_entropy, _F_stats_norm_expect, _F_stats_norm_rvs, _F_stats_ortho_group_rvs, _F_stats_ttest_ind_from_stats, _F_stats_quantile_test, _F_stats_median_test, _F_stats_brunnermunzel, _F_stats_mood, _F_stats_ansari, _F_stats_linregress, _F_stats_pointbiserialr, _F_stats_theilslopes, _F_stats_siegelslopes, _F_stats_pareto_pdf, _F_stats_pareto_logpdf, _F_stats_pareto_cdf, _F_stats_pareto_logcdf, _F_stats_pareto_sf, _F_stats_pareto_logsf, _F_stats_pareto_ppf, _F_stats_pareto_isf, _F_stats_pareto_mean, _F_stats_pareto_var, _F_stats_pareto_std, _F_stats_pareto_median, _F_stats_pareto_support, _F_stats_pareto_interval, _F_stats_pareto_stats, _F_stats_pareto_moment, _F_stats_pareto_entropy, _F_stats_pareto_expect, _F_stats_pareto_rvs, _F_stats_pareto_fit, _F_stats_pareto_nnlf, _F_stats_poisson_pmf, _F_stats_poisson_logpmf, _F_stats_poisson_cdf, _F_stats_poisson_sf, _F_stats_poisson_ppf, _F_stats_poisson_mean, _F_stats_poisson_var, _F_stats_poisson_std, _F_stats_poisson_stats, _F_stats_powerlaw_pdf, _F_stats_powerlaw_logpdf, _F_stats_powerlaw_cdf, _F_stats_powerlaw_logcdf, _F_stats_powerlaw_sf, _F_stats_powerlaw_logsf, _F_stats_powerlaw_ppf, _F_stats_powerlaw_isf, _F_stats_powerlaw_mean, _F_stats_powerlaw_var, _F_stats_powerlaw_std, _F_stats_powerlaw_median, _F_stats_powerlaw_support, _F_stats_powerlaw_interval, _F_stats_powerlaw_stats, _F_stats_powerlaw_moment, _F_stats_powerlaw_entropy, _F_stats_powerlaw_expect, _F_stats_powerlaw_rvs, _F_stats_powerlaw_fit, _F_stats_powerlaw_nnlf, _F_stats_qmc_scale, _F_stats_qmc_discrepancy, _F_stats_qmc_update_discrepancy, _F_stats_qmc_geometric_discrepancy, _F_stats_randint_pmf, _F_stats_randint_logpmf, _F_stats_randint_cdf, _F_stats_randint_sf, _F_stats_randint_ppf, _F_stats_randint_mean, _F_stats_randint_var, _F_stats_randint_std, _F_stats_randint_stats, _F_stats_random_correlation_rvs, _F_stats_page_trend_test, _F_stats_weightedtau, _F_stats_chatterjeexi, _F_stats_somersd, _F_stats_quantile_test_confidence_interval, _F_stats_rayleigh_pdf, _F_stats_rayleigh_logpdf, _F_stats_rayleigh_cdf, _F_stats_rayleigh_logcdf, _F_stats_rayleigh_sf, _F_stats_rayleigh_logsf, _F_stats_rayleigh_ppf, _F_stats_rayleigh_isf, _F_stats_rayleigh_mean, _F_stats_rayleigh_var, _F_stats_rayleigh_std, _F_stats_rayleigh_median, _F_stats_rayleigh_support, _F_stats_rayleigh_interval, _F_stats_rayleigh_stats, _F_stats_rayleigh_moment, _F_stats_rayleigh_entropy, _F_stats_rayleigh_expect, _F_stats_rayleigh_rvs, _F_stats_rayleigh_fit, _F_stats_rayleigh_nnlf, _F_stats_bootstrap, _F_stats_permutation_test, _F_stats_chisquare, _F_stats_power_divergence, _F_stats_combine_pvalues, _F_stats_entropy, _F_stats_differential_entropy, _F_stats_wasserstein_distance, _F_stats_wasserstein_distance_nd, _F_stats_energy_distance, _F_stats_percentileofscore, _F_stats_tiecorrect, _F_stats_skewnorm_pdf, _F_stats_skewnorm_logpdf, _F_stats_skewnorm_cdf, _F_stats_skewnorm_logcdf, _F_stats_skewnorm_sf, _F_stats_skewnorm_logsf, _F_stats_skewnorm_ppf, _F_stats_skewnorm_isf, _F_stats_skewnorm_mean, _F_stats_skewnorm_var, _F_stats_skewnorm_std, _F_stats_skewnorm_median, _F_stats_skewnorm_support, _F_stats_skewnorm_interval, _F_stats_skewnorm_stats, _F_stats_skewnorm_moment, _F_stats_skewnorm_entropy, _F_stats_skewnorm_expect, _F_stats_skewnorm_rvs, _F_stats_skewnorm_fit, _F_stats_skewnorm_nnlf, _F_stats_special_ortho_group_rvs, _F_stats_gmean, _F_stats_hmean, _F_stats_pmean, _F_stats_tmean, _F_stats_tvar, _F_stats_tstd, _F_stats_tsem, _F_stats_tmin, _F_stats_tmax, _F_stats_moment, _F_stats_skew, _F_stats_kurtosis, _F_stats_variation, _F_stats_gstd, _F_stats_kstat, _F_stats_kstatvar, _F_stats_circmean, _F_stats_circvar, _F_stats_circstd, _F_stats_gzscore, _F_stats_zmap, _F_stats_mode, _F_stats_trim_mean, _F_stats_trimboth, _F_stats_trim1, _F_stats_median_abs_deviation, _F_stats_directional_stats, _F_stats_t_cdf, _F_stats_t_sf, _F_stats_t_logcdf, _F_stats_t_logsf, _F_stats_t_ppf, _F_stats_t_isf, _F_stats_t_pdf, _F_stats_t_logpdf, _F_stats_t_fit, _F_stats_t_nnlf, _F_stats_t_mean, _F_stats_t_var, _F_stats_t_std, _F_stats_t_median, _F_stats_t_support, _F_stats_t_interval, _F_stats_t_stats, _F_stats_t_moment, _F_stats_t_entropy, _F_stats_t_expect, _F_stats_t_rvs, _F_stats_kruskal, _F_stats_friedmanchisquare, _F_stats_alexandergovern, _F_stats_levene, _F_stats_bartlett, _F_stats_fligner, _F_stats_ks_1samp, _F_stats_kstest, _F_stats_shapiro, _F_stats_normaltest, _F_stats_jarque_bera, _F_stats_anderson, _F_stats_fisher_exact, _F_stats_barnard_exact, _F_stats_boschloo_exact, _F_stats_binomtest, _F_stats_binomtest_proportion_ci, _F_stats_triang_pdf, _F_stats_triang_logpdf, _F_stats_triang_cdf, _F_stats_triang_logcdf, _F_stats_triang_sf, _F_stats_triang_logsf, _F_stats_triang_ppf, _F_stats_triang_isf, _F_stats_triang_mean, _F_stats_triang_var, _F_stats_triang_std, _F_stats_triang_median, _F_stats_triang_support, _F_stats_triang_interval, _F_stats_triang_stats, _F_stats_triang_moment, _F_stats_triang_entropy, _F_stats_triang_expect, _F_stats_triang_rvs, _F_stats_triang_fit, _F_stats_triang_nnlf, _F_stats_truncnorm_pdf, _F_stats_truncnorm_logpdf, _F_stats_truncnorm_cdf, _F_stats_truncnorm_logcdf, _F_stats_truncnorm_sf, _F_stats_truncnorm_logsf, _F_stats_truncnorm_ppf, _F_stats_truncnorm_isf, _F_stats_truncnorm_mean, _F_stats_truncnorm_var, _F_stats_truncnorm_std, _F_stats_truncnorm_median, _F_stats_truncnorm_support, _F_stats_truncnorm_interval, _F_stats_truncnorm_stats, _F_stats_truncnorm_moment, _F_stats_truncnorm_entropy, _F_stats_truncnorm_expect, _F_stats_truncnorm_rvs, _F_stats_truncnorm_fit, _F_stats_truncnorm_nnlf, _F_stats_uniform_pdf, _F_stats_uniform_logpdf, _F_stats_uniform_cdf, _F_stats_uniform_logcdf, _F_stats_uniform_sf, _F_stats_uniform_logsf, _F_stats_uniform_ppf, _F_stats_uniform_isf, _F_stats_uniform_mean, _F_stats_uniform_var, _F_stats_uniform_std, _F_stats_uniform_median, _F_stats_uniform_support, _F_stats_uniform_interval, _F_stats_uniform_stats, _F_stats_uniform_moment, _F_stats_uniform_entropy, _F_stats_uniform_expect, _F_stats_uniform_rvs, _F_stats_uniform_fit, _F_stats_uniform_nnlf, _F_stats_unitary_group_rvs, _F_stats_vonmises_pdf, _F_stats_vonmises_logpdf, _F_stats_vonmises_cdf, _F_stats_vonmises_logcdf, _F_stats_vonmises_sf, _F_stats_vonmises_logsf, _F_stats_vonmises_ppf, _F_stats_vonmises_isf, _F_stats_vonmises_mean, _F_stats_vonmises_var, _F_stats_vonmises_std, _F_stats_vonmises_median, _F_stats_vonmises_support, _F_stats_vonmises_interval, _F_stats_vonmises_stats, _F_stats_vonmises_moment, _F_stats_vonmises_entropy, _F_stats_vonmises_expect, _F_stats_vonmises_rvs, _F_stats_vonmises_fisher_pdf, _F_stats_vonmises_fisher_logpdf, _F_stats_vonmises_fisher_rvs, _F_stats_vonmises_fisher_entropy, _F_stats_vonmises_fisher_fit, _F_stats_vonmises_fit, _F_stats_vonmises_nnlf, _F_stats_weibull_max_pdf, _F_stats_weibull_max_logpdf, _F_stats_weibull_max_cdf, _F_stats_weibull_max_logcdf, _F_stats_weibull_max_sf, _F_stats_weibull_max_logsf, _F_stats_weibull_max_ppf, _F_stats_weibull_max_isf, _F_stats_weibull_max_mean, _F_stats_weibull_max_var, _F_stats_weibull_max_std, _F_stats_weibull_max_median, _F_stats_weibull_max_support, _F_stats_weibull_max_interval, _F_stats_weibull_max_stats, _F_stats_weibull_max_moment, _F_stats_weibull_max_entropy, _F_stats_weibull_max_expect, _F_stats_weibull_max_rvs, _F_stats_weibull_max_fit, _F_stats_weibull_max_nnlf, _F_stats_weibull_min_pdf, _F_stats_weibull_min_logpdf, _F_stats_weibull_min_cdf, _F_stats_weibull_min_logcdf, _F_stats_weibull_min_sf, _F_stats_weibull_min_logsf, _F_stats_weibull_min_ppf, _F_stats_weibull_min_isf, _F_stats_weibull_min_mean, _F_stats_weibull_min_var, _F_stats_weibull_min_std, _F_stats_weibull_min_median, _F_stats_weibull_min_support, _F_stats_weibull_min_interval, _F_stats_weibull_min_stats, _F_stats_weibull_min_moment, _F_stats_weibull_min_entropy, _F_stats_weibull_min_expect, _F_stats_weibull_min_rvs, _F_stats_weibull_min_fit, _F_stats_weibull_min_nnlf, _F_stats_wishart_pdf, _F_stats_wishart_logpdf, _F_stats_wishart_mode, _F_stats_wishart_rvs, _F_stats_wishart_entropy, _F_stats_wishart_mean, _F_stats_wishart_var, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_svm_l1_min_c, _F_kpss_test, _F_select_d, _F_utils_graph_single_source_shortest_path_length, _F_utils_murmurhash3_32, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)
+_FUNCTIONS = (_F_refine, _F_knn_graph, _F_neighbors_graph, _F_quantile, _F_percentile, _F_median, _F_nanquantile, _F_nanpercentile, _F_nanmedian, _F_cumsum, _F_cumprod, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_calibration_calibration_curve, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_cluster_vq_whiten, _F_cluster_vq_vq, _F_cluster_vq_kmeans, _F_cluster_vq_kmeans2, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_graphical_lasso, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_sparse_csgraph_connected_components, _F_sparse_csgraph_laplacian, _F_sparse_csgraph_shortest_path, _F_sparse_csgraph_dijkstra, _F_sparse_csgraph_minimum_spanning_tree, _F_sparse_csgraph_bellman_ford, _F_sparse_csgraph_floyd_warshall, _F_sparse_csgraph_johnson, _F_sparse_csgraph_breadth_first_order, _F_sparse_csgraph_depth_first_order, _F_sparse_csgraph_reverse_cuthill_mckee, _F_sparse_csgraph_maximum_flow, _F_sparse_csgraph_min_weight_full_bipartite_matching, _F_datasets_make_blobs, _F_datasets_make_circles, _F_datasets_make_moons, _F_datasets_make_classification, _F_datasets_make_regression, _F_datasets_make_gaussian_quantiles, _F_datasets_make_hastie_10_2, _F_datasets_make_friedman1, _F_datasets_make_friedman2, _F_datasets_make_friedman3, _F_datasets_make_s_curve, _F_datasets_make_swiss_roll, _F_datasets_make_low_rank_matrix, _F_datasets_make_sparse_coded_signal, _F_datasets_make_sparse_uncorrelated, _F_datasets_make_spd_matrix, _F_datasets_make_sparse_spd_matrix, _F_datasets_make_multilabel_classification, _F_datasets_make_biclusters, _F_datasets_make_checkerboard, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_extraction_image_extract_patches_2d, _F_feature_extraction_image_reconstruct_from_patches_2d, _F_feature_extraction_image_img_to_graph, _F_feature_extraction_image_grid_to_graph, _F_feature_extraction_text_strip_accents_unicode, _F_feature_extraction_text_strip_accents_ascii, _F_feature_extraction_text_strip_tags, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_fft_hfftn, _F_fft_ihfftn, _F_fft_hfft2, _F_fft_ihfft2, _F_fft_dct, _F_fft_idct, _F_fft_dst, _F_fft_idst, _F_fft_dctn, _F_fft_idctn, _F_fft_dstn, _F_fft_idstn, _F_fft_fht, _F_fft_ifht, _F_fft_fhtoffset, _F_fft_next_fast_len, _F_fft_prev_fast_len, _F_vario_estimate, _F_standard_bins, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_adapters_h5ad_write_h5ad, _F_cluster_hierarchy_linkage, _F_cluster_hierarchy_fcluster, _F_cluster_hierarchy_cophenet, _F_cluster_hierarchy_leaves_list, _F_cluster_hierarchy_inconsistent, _F_cluster_hierarchy_optimal_leaf_ordering, _F_cluster_hierarchy_cut_tree, _F_image_resize, _F_image_rescale, _F_image_resample_to_spacing, _F_inspection_permutation_importance, _F_inspection_partial_dependence, _F_integrate_trapezoid, _F_integrate_cumulative_trapezoid, _F_integrate_cumulative_simpson, _F_integrate_romb, _F_integrate_simpson, _F_integrate_solve_ivp, _F_integrate_odeint, _F_integrate_quad, _F_integrate_dblquad, _F_integrate_tplquad, _F_integrate_nquad, _F_integrate_quad_vec, _F_integrate_cubature, _F_integrate_fixed_quad, _F_integrate_tanhsinh, _F_integrate_nsum, _F_integrate_qmc_quad, _F_integrate_solve_bvp, _F_integrate_newton_cotes, _F_integrate_lebedev_rule, _F_interpolate_ppoly, _F_interpolate_barycentric_interpolate, _F_interpolate_krogh_interpolate, _F_interpolate_barycentric_weights, _F_interpolate_barycentric_derivatives, _F_interpolate_krogh_derivatives, _F_interpolate_lagrange, _F_interpolate_pade, _F_interpolate_interpn, _F_interpolate_griddata, _F_interpolate_nearest_nd_interpolator, _F_interpolate_rbf_interpolator, _F_interpolate_interp1d_values, _F_interpolate_interp, _F_interpolate_cubic_spline, _F_interpolate_pchip_interpolator, _F_interpolate_akima1d_interpolator, _F_interpolate_cubic_hermite_spline, _F_interpolate_pchip_interpolate, _F_interpolate_bpoly, _F_interpolate_ppoly_derivative, _F_interpolate_ppoly_antiderivative, _F_interpolate_ppoly_integrate, _F_interpolate_ppoly_roots, _F_interpolate_ppoly_from_bernstein_basis, _F_interpolate_bpoly_from_power_basis, _F_interpolate_bpoly_derivative, _F_interpolate_bpoly_antiderivative, _F_interpolate_bpoly_integrate, _F_interpolate_piece_coefficients, _F_interpolate_spline_coefficients, _F_interpolate_linear_nd_interpolator, _F_interpolate_clough_tocher_2d_interpolator, _F_interpolate_linear_nd_fit, _F_interpolate_clough_tocher_2d_fit, _F_interpolate_barycentric_add_xi, _F_interpolate_ppoly_extend, _F_interpolate_bpoly_extend, _F_interpolate_bpoly_from_derivatives, _F_interpolate_bspline_basis_element, _F_interpolate_bspline_from_power_basis, _F_interpolate_spline_knots, _F_interpolate_spline_coeffs, _F_interpolate_spline_residual, _F_interpolate_ppoly_from_spline, _F_interpolate_bspline, _F_interpolate_splev, _F_interpolate_splder, _F_interpolate_splantider, _F_interpolate_splint, _F_interpolate_sproot, _F_interpolate_spalde, _F_interpolate_insert, _F_interpolate_bspline_design_matrix, _F_interpolate_make_interp_spline, _F_interpolate_make_lsq_spline, _F_interpolate_make_smoothing_spline, _F_interpolate_splrep, _F_interpolate_univariate_spline_fit, _F_interpolate_interpolated_univariate_spline_fit, _F_interpolate_lsq_univariate_spline_fit, _F_isotonic_isotonic_regression, _F_isotonic_check_increasing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_eigvalsh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_eigh_tridiagonal, _F_linalg_eigvalsh_tridiagonal, _F_linalg_lu_factor, _F_linalg_lu_solve, _F_linalg_solve, _F_linalg_lstsq, _F_linalg_solve_triangular, _F_linalg_cholesky, _F_linalg_cho_factor, _F_linalg_cho_solve, _F_linalg_pinv, _F_linalg_inv, _F_linalg_det, _F_linalg_slogdet, _F_linalg_norm, _F_linalg_cond, _F_linalg_polar, _F_linalg_orthogonal_procrustes, _F_linalg_eig, _F_linalg_eigvals, _F_linalg_schur, _F_linalg_hessenberg, _F_linalg_lu, _F_linalg_null_space, _F_linalg_orth, _F_linalg_sqrtm, _F_linalg_logm, _F_linalg_signm, _F_linalg_fractional_matrix_power, _F_linalg_cosm, _F_linalg_sinm, _F_linalg_tanm, _F_linalg_coshm, _F_linalg_sinhm, _F_linalg_tanhm, _F_linalg_funm, _F_linalg_expm_frechet, _F_linalg_expm_cond, _F_linalg_solve_sylvester, _F_linalg_solve_continuous_lyapunov, _F_linalg_solve_discrete_lyapunov, _F_linalg_solve_continuous_are, _F_linalg_solve_discrete_are, _F_linalg_qz, _F_linalg_ordqz, _F_linalg_rsf2csf, _F_linalg_qr_multiply, _F_linalg_rq, _F_linalg_pinvh, _F_linalg_subspace_angles, _F_linalg_cossin, _F_linalg_ldl, _F_linalg_clarkson_woodruff_transform, _F_linalg_eig_banded, _F_linalg_eigvals_banded, _F_linalg_matmul_toeplitz, _F_linalg_solve_circulant, _F_linalg_solve_banded, _F_linalg_solveh_banded, _F_linalg_cholesky_banded, _F_linalg_cho_solve_banded, _F_linalg_solve_toeplitz, _F_linalg_qr_update, _F_linalg_qr_insert, _F_linalg_qr_delete, _F_linalg_cdf2rdf, _F_linalg_diagsvd, _F_linalg_block_diag, _F_linalg_circulant, _F_linalg_companion, _F_linalg_convolution_matrix, _F_linalg_dft, _F_linalg_fiedler, _F_linalg_fiedler_companion, _F_linalg_hadamard, _F_linalg_hankel, _F_linalg_helmert, _F_linalg_hilbert, _F_linalg_invhilbert, _F_linalg_leslie, _F_linalg_pascal, _F_linalg_invpascal, _F_linalg_toeplitz, _F_linalg_tri, _F_linalg_bandwidth, _F_linalg_issymmetric, _F_linalg_ishermitian, _F_linalg_khatri_rao, _F_linear_model_ridge_regression, _F_linear_model_lars_path, _F_linear_model_lars_path_gram, _F_linear_model_lasso_path, _F_linear_model_enet_path, _F_linear_model_orthogonal_mp, _F_linear_model_orthogonal_mp_gram, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_metrics_check_scoring, _F_metrics_confusion_matrix_at_thresholds, _F_metrics_metric_at_thresholds, _F_metrics_consensus_score, _F_metrics_pairwise_distances, _F_metrics_euclidean_distances, _F_metrics_nan_euclidean_distances, _F_metrics_pairwise_distances_argmin, _F_metrics_pairwise_distances_argmin_min, _F_metrics_pairwise_distances_chunked, _F_metrics_pairwise_kernels, _F_metrics_pairwise_manhattan_distances, _F_metrics_pairwise_cosine_distances, _F_metrics_pairwise_haversine_distances, _F_metrics_pairwise_linear_kernel, _F_metrics_pairwise_polynomial_kernel, _F_metrics_pairwise_sigmoid_kernel, _F_metrics_pairwise_rbf_kernel, _F_metrics_pairwise_laplacian_kernel, _F_metrics_pairwise_cosine_similarity, _F_metrics_pairwise_additive_chi2_kernel, _F_metrics_pairwise_chi2_kernel, _F_metrics_pairwise_paired_distances, _F_metrics_pairwise_paired_euclidean_distances, _F_metrics_pairwise_paired_manhattan_distances, _F_metrics_pairwise_paired_cosine_distances, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_ndimage_zoom, _F_ndimage_map_coordinates, _F_ndimage_spline_filter, _F_ndimage_spline_filter1d, _F_ndimage_affine_transform, _F_ndimage_binary_fill_holes, _F_ndimage_binary_erosion, _F_ndimage_binary_dilation, _F_ndimage_binary_opening, _F_ndimage_binary_closing, _F_ndimage_label, _F_ndimage_binary_hit_or_miss, _F_ndimage_binary_propagation, _F_ndimage_generate_binary_structure, _F_ndimage_iterate_structure, _F_ndimage_generic_filter, _F_ndimage_generic_filter1d, _F_ndimage_vectorized_filter, _F_ndimage_generic_laplace, _F_ndimage_geometric_transform, _F_ndimage_labeled_comprehension, _F_ndimage_distance_transform_edt, _F_ndimage_distance_transform_cdt, _F_ndimage_distance_transform_bf, _F_ndimage_correlate1d, _F_ndimage_convolve1d, _F_ndimage_correlate, _F_ndimage_convolve, _F_ndimage_gaussian_filter1d, _F_ndimage_gaussian_filter, _F_ndimage_uniform_filter1d, _F_ndimage_uniform_filter, _F_ndimage_prewitt, _F_ndimage_sobel, _F_ndimage_laplace, _F_ndimage_gaussian_laplace, _F_ndimage_generic_gradient_magnitude, _F_ndimage_gaussian_gradient_magnitude, _F_ndimage_minimum_filter1d, _F_ndimage_maximum_filter1d, _F_ndimage_minimum_filter, _F_ndimage_maximum_filter, _F_ndimage_rank_filter, _F_ndimage_median_filter, _F_ndimage_percentile_filter, _F_ndimage_grey_erosion, _F_ndimage_grey_dilation, _F_ndimage_grey_opening, _F_ndimage_grey_closing, _F_ndimage_morphological_gradient, _F_ndimage_morphological_laplace, _F_ndimage_white_tophat, _F_ndimage_black_tophat, _F_ndimage_fourier_gaussian, _F_ndimage_fourier_uniform, _F_ndimage_fourier_ellipsoid, _F_ndimage_fourier_shift, _F_ndimage_shift, _F_ndimage_rotate, _F_ndimage_sum_labels, _F_ndimage_mean, _F_ndimage_variance, _F_ndimage_standard_deviation, _F_ndimage_minimum, _F_ndimage_maximum, _F_ndimage_extrema, _F_ndimage_minimum_position, _F_ndimage_maximum_position, _F_ndimage_median, _F_ndimage_center_of_mass, _F_ndimage_histogram, _F_ndimage_find_objects, _F_ndimage_value_indices, _F_ndimage_watershed_ift, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neighbors_sort_graph_by_row_values, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_nn_init_uniform_, _F_nn_init_normal_, _F_nn_init_trunc_normal_, _F_nn_init_constant_, _F_nn_init_ones_, _F_nn_init_zeros_, _F_nn_init_eye_, _F_nn_init_dirac_, _F_nn_init_xavier_uniform_, _F_nn_init_xavier_normal_, _F_nn_init_kaiming_uniform_, _F_nn_init_kaiming_normal_, _F_nn_init_orthogonal_, _F_nn_init_sparse_, _F_nn_init_calculate_gain, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_milp, _F_optimize_minimize, _F_optimize_isotonic_regression, _F_optimize_linear_sum_assignment, _F_optimize_differential_evolution, _F_optimize_dual_annealing, _F_optimize_basinhopping, _F_optimize_shgo, _F_optimize_direct, _F_optimize_brute, _F_optimize_least_squares, _F_optimize_curve_fit, _F_optimize_nnls, _F_optimize_fmin, _F_optimize_fmin_powell, _F_optimize_fmin_bfgs, _F_optimize_fmin_cg, _F_optimize_fmin_ncg, _F_optimize_fmin_l_bfgs_b, _F_optimize_fmin_tnc, _F_optimize_fmin_slsqp, _F_optimize_fmin_cobyla, _F_optimize_fminbound, _F_optimize_brent, _F_optimize_golden, _F_optimize_bracket, _F_optimize_leastsq, _F_optimize_root, _F_optimize_fsolve, _F_optimize_fixed_point, _F_optimize_minimize_scalar, _F_optimize_root_scalar, _F_optimize_brentq, _F_optimize_bisect, _F_optimize_newton, _F_optimize_lsq_linear, _F_optimize_approx_fprime, _F_optimize_rosen, _F_optimize_rosen_der, _F_optimize_rosen_hess, _F_optimize_rosen_hess_prod, _F_optimize_quadratic_assignment, _F_optimize_Bounds, _F_optimize_LinearConstraint, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_detrend, _F_signal_convolve, _F_signal_correlate, _F_signal_zpk2tf, _F_signal_zpk2sos, _F_signal_sos2tf, _F_signal_decimate, _F_signal_coherence, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_iirfilter, _F_signal_ellip, _F_signal_bessel, _F_signal_iirdesign, _F_signal_buttord, _F_signal_cheb1ord, _F_signal_cheb2ord, _F_signal_ellipord, _F_signal_buttap, _F_signal_cheb1ap, _F_signal_cheb2ap, _F_signal_ellipap, _F_signal_besselap, _F_signal_bilinear, _F_signal_lp2lp, _F_signal_lp2hp, _F_signal_lp2bp, _F_signal_lp2bs, _F_signal_bilinear_zpk, _F_signal_lp2lp_zpk, _F_signal_lp2hp_zpk, _F_signal_lp2bp_zpk, _F_signal_lp2bs_zpk, _F_signal_kaiserord, _F_signal_kaiser_beta, _F_signal_kaiser_atten, _F_signal_firwin2, _F_signal_firls, _F_signal_remez, _F_signal_tf2zpk, _F_signal_tf2sos, _F_signal_sos2zpk, _F_signal_tf2ss, _F_signal_ss2tf, _F_signal_zpk2ss, _F_signal_ss2zpk, _F_signal_normalize, _F_signal_residue, _F_signal_residuez, _F_signal_invres, _F_signal_invresz, _F_signal_unique_roots, _F_signal_lfiltic, _F_signal_fftconvolve, _F_signal_oaconvolve, _F_signal_deconvolve, _F_signal_sepfir2d, _F_signal_minimum_phase, _F_signal_check_COLA, _F_signal_check_NOLA, _F_signal_find_peaks, _F_signal_peak_prominences, _F_signal_peak_widths, _F_signal_argrelextrema, _F_signal_argrelmin, _F_signal_argrelmax, _F_signal_wiener, _F_signal_hilbert, _F_signal_hilbert2, _F_signal_envelope, _F_signal_resample, _F_signal_czt, _F_signal_zoom_fft, _F_signal_unit_impulse, _F_signal_max_len_seq, _F_signal_impulse, _F_signal_step, _F_signal_dimpulse, _F_signal_dstep, _F_signal_freqresp, _F_signal_bode, _F_signal_freqz, _F_signal_freqz_sos, _F_signal_sosfreqz, _F_signal_freqz_zpk, _F_signal_freqs, _F_signal_freqs_zpk, _F_signal_group_delay, _F_signal_convolve2d, _F_signal_correlate2d, _F_signal_correlation_lags, _F_signal_order_filter, _F_signal_medfilt, _F_signal_medfilt2d, _F_signal_savgol_coeffs, _F_signal_savgol_filter, _F_signal_chirp, _F_signal_gausspulse, _F_signal_sawtooth, _F_signal_square, _F_signal_sweep_poly, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_signal_windows_boxcar, _F_signal_windows_triang, _F_signal_windows_parzen, _F_signal_windows_bohman, _F_signal_windows_blackman, _F_signal_windows_nuttall, _F_signal_windows_blackmanharris, _F_signal_windows_flattop, _F_signal_windows_bartlett, _F_signal_windows_hann, _F_signal_windows_barthann, _F_signal_windows_hamming, _F_signal_windows_cosine, _F_signal_windows_kaiser, _F_signal_windows_gaussian, _F_signal_windows_general_gaussian, _F_signal_windows_tukey, _F_signal_windows_exponential, _F_signal_windows_lanczos, _F_signal_windows_general_hamming, _F_signal_windows_general_cosine, _F_signal_windows_taylor, _F_signal_windows_chebwin, _F_signal_windows_kaiser_bessel_derived, _F_signal_windows_dpss, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_run, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_sparse_linalg_expm_multiply, _F_sparse_linalg_spsolve, _F_sparse_linalg_splu, _F_sparse_linalg_spilu, _F_sparse_linalg_factorized, _F_sparse_linalg_splu_solve, _F_sparse_linalg_spsolve_triangular, _F_sparse_linalg_inv, _F_sparse_linalg_expm, _F_sparse_linalg_norm, _F_sparse_linalg_onenormest, _F_sparse_linalg_is_sptriangular, _F_sparse_linalg_spbandwidth, _F_sparse_linalg_matrix_power, _F_sparse_linalg_cg, _F_sparse_linalg_bicgstab, _F_sparse_linalg_gmres, _F_sparse_linalg_minres, _F_sparse_linalg_lsqr, _F_sparse_linalg_lsmr, _F_sparse_linalg_bicg, _F_sparse_linalg_cgs, _F_sparse_linalg_tfqmr, _F_sparse_linalg_qmr, _F_sparse_linalg_lgmres, _F_sparse_linalg_gcrotmk, _F_sparse_linalg_eigsh, _F_sparse_linalg_eigs, _F_sparse_linalg_svds, _F_spatial_distance_cdist, _F_spatial_distance_pdist, _F_spatial_distance_squareform, _F_spatial_distance_matrix, _F_spatial_procrustes, _F_spatial_ConvexHull, _F_spatial_Delaunay, _F_spatial_Voronoi, _F_spatial_distance_euclidean, _F_spatial_distance_sqeuclidean, _F_spatial_distance_cityblock, _F_spatial_distance_chebyshev, _F_spatial_distance_minkowski, _F_spatial_distance_cosine, _F_spatial_distance_correlation, _F_spatial_distance_canberra, _F_spatial_distance_braycurtis, _F_spatial_distance_jensenshannon, _F_spatial_distance_seuclidean, _F_spatial_distance_mahalanobis, _F_spatial_distance_hamming, _F_spatial_distance_jaccard, _F_spatial_distance_dice, _F_spatial_distance_rogerstanimoto, _F_spatial_distance_russellrao, _F_spatial_distance_sokalsneath, _F_spatial_distance_yule, _F_special_erf, _F_special_erfc, _F_special_ndtr, _F_special_ndtri, _F_special_gammaln, _F_special_digamma, _F_special_psi, _F_special_expit, _F_special_logit, _F_special_log_expit, _F_special_log1p, _F_special_expm1, _F_special_xlogy, _F_special_xlog1py, _F_special_entr, _F_special_rel_entr, _F_special_softplus, _F_special_i0, _F_special_zeta, _F_special_polygamma, _F_special_jvp, _F_special_yvp, _F_special_ivp, _F_special_kvp, _F_special_hankel1, _F_special_hankel1e, _F_special_hankel2, _F_special_hankel2e, _F_special_h1vp, _F_special_h2vp, _F_special_spherical_jn, _F_special_spherical_yn, _F_special_spherical_in, _F_special_spherical_kn, _F_special_airy, _F_special_airye, _F_special_struve, _F_special_modstruve, _F_special_jn_zeros, _F_special_jnp_zeros, _F_special_yn_zeros, _F_special_ynp_zeros, _F_special_jnyn_zeros, _F_special_y0_zeros, _F_special_y1_zeros, _F_special_y1p_zeros, _F_special_ai_zeros, _F_special_bi_zeros, _F_special_bdtr, _F_special_bdtrc, _F_special_bdtri, _F_special_nbdtr, _F_special_nbdtrc, _F_special_nbdtri, _F_special_pdtr, _F_special_pdtrc, _F_special_pdtri, _F_special_kolmogorov, _F_special_kolmogi, _F_special_smirnov, _F_special_smirnovi, _F_special_owens_t, _F_special_boxcox, _F_special_boxcox1p, _F_special_inv_boxcox, _F_special_inv_boxcox1p, _F_special_zetac, _F_special_wrightomega, _F_special_lambertw, _F_special_bernoulli, _F_special_euler, _F_special_gamma, _F_special_loggamma, _F_special_rgamma, _F_special_gammasgn, _F_special_beta, _F_special_betaln, _F_special_poch, _F_special_multigammaln, _F_special_binom, _F_special_comb, _F_special_perm, _F_special_factorial, _F_special_factorial2, _F_special_factorialk, _F_special_erfinv, _F_special_erfcinv, _F_special_erfcx, _F_special_erfi, _F_special_dawsn, _F_special_wofz, _F_special_voigt_profile, _F_special_fresnel, _F_special_kl_div, _F_special_huber, _F_special_pseudo_huber, _F_special_cbrt, _F_special_exp2, _F_special_exp10, _F_special_cosm1, _F_special_powm1, _F_special_sinc, _F_special_exprel, _F_special_sindg, _F_special_cosdg, _F_special_tandg, _F_special_cotdg, _F_special_radian, _F_special_agm, _F_special_expi, _F_special_exp1, _F_special_expn, _F_special_shichi, _F_special_sici, _F_special_spence, _F_special_jv, _F_special_jve, _F_special_jn, _F_special_yv, _F_special_yve, _F_special_yn, _F_special_iv, _F_special_ive, _F_special_kv, _F_special_kve, _F_special_kn, _F_special_j0, _F_special_j1, _F_special_y0, _F_special_y1, _F_special_i0e, _F_special_i1, _F_special_i1e, _F_special_k0, _F_special_k1, _F_special_k0e, _F_special_k1e, _F_special_ellipk, _F_special_ellipkm1, _F_special_ellipkinc, _F_special_ellipe, _F_special_ellipeinc, _F_special_ellipj, _F_special_elliprc, _F_special_elliprd, _F_special_elliprf, _F_special_elliprg, _F_special_elliprj, _F_special_hyp0f1, _F_special_hyp1f1, _F_special_hyp2f1, _F_special_hyperu, _F_special_lqn, _F_special_ber, _F_special_bei, _F_special_ker, _F_special_kei, _F_special_berp, _F_special_beip, _F_special_kerp, _F_special_keip, _F_special_kelvin, _F_special_itj0y0, _F_special_it2j0y0, _F_special_iti0k0, _F_special_it2i0k0, _F_special_itstruve0, _F_special_it2struve0, _F_special_itmodstruve0, _F_special_besselpoly, _F_special_jnjnp_zeros, _F_special_lpmv, _F_special_legendre_p, _F_special_legendre_p_all, _F_special_assoc_legendre_p, _F_special_assoc_legendre_p_all, _F_special_sph_legendre_p, _F_special_sph_legendre_p_all, _F_special_sph_harm_y, _F_special_sph_harm_y_all, _F_special_logsumexp, _F_special_softmax, _F_special_log_softmax, _F_special_log_ndtr, _F_special_mathieu_modcem1, _F_special_mathieu_modsem1, _F_special_mathieu_modcem2, _F_special_mathieu_modsem2, _F_special_pro_rad2, _F_special_obl_rad2, _F_special_pro_ang1_cv, _F_special_obl_ang1_cv, _F_special_pro_rad1_cv, _F_special_obl_rad1_cv, _F_special_pro_rad2_cv, _F_special_obl_rad2_cv, _F_special_pro_cv_seq, _F_special_obl_cv_seq, _F_special_mathieu_even_coef, _F_special_mathieu_odd_coef, _F_special_modfresnelp, _F_special_modfresnelm, _F_special_itairy, _F_special_ber_zeros, _F_special_bei_zeros, _F_special_ker_zeros, _F_special_kei_zeros, _F_special_berp_zeros, _F_special_beip_zeros, _F_special_kerp_zeros, _F_special_keip_zeros, _F_special_kelvin_zeros, _F_special_erf_zeros, _F_special_fresnelc_zeros, _F_special_fresnels_zeros, _F_special_fresnel_zeros, _F_special_roots_chebyc, _F_special_roots_chebys, _F_special_roots_sh_legendre, _F_special_roots_sh_chebyt, _F_special_roots_sh_chebyu, _F_special_roots_sh_jacobi, _F_special_assoc_laguerre, _F_special_diric, _F_special_tklmbda, _F_special_lmbda, _F_special_riccati_jn, _F_special_riccati_yn, _F_special_pbdv_seq, _F_special_pbvv_seq, _F_special_pbdn_seq, _F_special_lqmn, _F_special_ellip_harm, _F_special_ellip_harm_2, _F_special_ellip_normal, _F_special_bdtrik, _F_special_bdtrin, _F_special_btdtria, _F_special_btdtrib, _F_special_fdtridfd, _F_special_nbdtrik, _F_special_nbdtrin, _F_special_stdtridf, _F_special_gdtrib, _F_special_pdtrik, _F_special_chdtriv, _F_special_chndtr, _F_special_chndtrix, _F_special_chndtridf, _F_special_chndtrinc, _F_special_nctdtr, _F_special_nctdtrit, _F_special_nctdtridf, _F_special_nctdtrinc, _F_special_ncfdtr, _F_special_ncfdtri, _F_special_ncfdtridfn, _F_special_ncfdtridfd, _F_special_ncfdtrinc, _F_special_nrdtrimn, _F_special_nrdtrisd, _F_special_ndtri_exp, _F_special_gdtria, _F_special_gdtrix, _F_special_wright_bessel, _F_special_log_wright_bessel, _F_special_eval_legendre, _F_special_eval_sh_legendre, _F_special_eval_chebyt, _F_special_eval_chebyc, _F_special_eval_sh_chebyt, _F_special_eval_chebyu, _F_special_eval_chebys, _F_special_eval_sh_chebyu, _F_special_eval_jacobi, _F_special_eval_sh_jacobi, _F_special_eval_gegenbauer, _F_special_eval_laguerre, _F_special_eval_genlaguerre, _F_special_eval_hermite, _F_special_eval_hermitenorm, _F_special_roots_jacobi, _F_special_roots_gegenbauer, _F_special_roots_genlaguerre, _F_special_roots_laguerre, _F_special_roots_hermite, _F_special_roots_hermitenorm, _F_special_roots_chebyt, _F_special_roots_chebyu, _F_special_roots_legendre, _F_special_betainc, _F_special_betaincc, _F_special_betaincinv, _F_special_betainccinv, _F_special_gammainc, _F_special_gammaincc, _F_special_gammaincinv, _F_special_gammainccinv, _F_special_stdtr, _F_special_stdtrit, _F_special_chdtr, _F_special_chdtrc, _F_special_chdtri, _F_special_fdtr, _F_special_fdtrc, _F_special_fdtri, _F_special_gdtr, _F_special_gdtrc, _F_special_stirling2, _F_special_mathieu_a, _F_special_mathieu_b, _F_special_mathieu_cem, _F_special_mathieu_sem, _F_special_pro_cv, _F_special_obl_cv, _F_special_pro_ang1, _F_special_obl_ang1, _F_special_pro_rad1, _F_special_obl_rad1, _F_special_pbdv, _F_special_pbvv, _F_special_pbwa, _F_stats_mannwhitneyu, _F_stats_ranksums, _F_stats_wilcoxon, _F_stats_ttest_ind, _F_stats_ttest_rel, _F_stats_ttest_1samp, _F_stats_false_discovery_control, _F_stats_multipletests, _F_stats_ttest_confidence_interval, _F_stats_rankdata, _F_stats_ks_2samp, _F_stats_pearsonr, _F_stats_pearsonr_confidence_interval, _F_stats_spearmanr, _F_stats_kendalltau, _F_stats_f_oneway, _F_stats_chi2_contingency, _F_stats_describe, _F_stats_sem, _F_stats_iqr, _F_stats_zscore, _F_stats_bernoulli_pmf, _F_stats_bernoulli_logpmf, _F_stats_bernoulli_cdf, _F_stats_bernoulli_sf, _F_stats_bernoulli_ppf, _F_stats_bernoulli_mean, _F_stats_bernoulli_var, _F_stats_bernoulli_std, _F_stats_bernoulli_stats, _F_stats_beta_cdf, _F_stats_beta_sf, _F_stats_beta_logcdf, _F_stats_beta_logsf, _F_stats_beta_ppf, _F_stats_beta_isf, _F_stats_beta_pdf, _F_stats_beta_logpdf, _F_stats_beta_fit, _F_stats_beta_nnlf, _F_stats_beta_mean, _F_stats_beta_var, _F_stats_beta_std, _F_stats_beta_median, _F_stats_beta_support, _F_stats_beta_interval, _F_stats_beta_stats, _F_stats_beta_moment, _F_stats_beta_entropy, _F_stats_beta_expect, _F_stats_beta_rvs, _F_stats_binom_pmf, _F_stats_binom_logpmf, _F_stats_binom_cdf, _F_stats_binom_sf, _F_stats_binom_ppf, _F_stats_binom_mean, _F_stats_binom_var, _F_stats_binom_std, _F_stats_binom_stats, _F_stats_scoreatpercentile, _F_stats_cumfreq, _F_stats_relfreq, _F_stats_ecdf, _F_stats_ecdf_evaluate, _F_stats_ecdf_confidence_interval, _F_stats_binned_statistic, _F_stats_binned_statistic_2d, _F_stats_binned_statistic_dd, _F_stats_cauchy_pdf, _F_stats_cauchy_logpdf, _F_stats_cauchy_cdf, _F_stats_cauchy_logcdf, _F_stats_cauchy_sf, _F_stats_cauchy_logsf, _F_stats_cauchy_ppf, _F_stats_cauchy_isf, _F_stats_cauchy_mean, _F_stats_cauchy_var, _F_stats_cauchy_std, _F_stats_cauchy_median, _F_stats_cauchy_support, _F_stats_cauchy_interval, _F_stats_cauchy_stats, _F_stats_cauchy_moment, _F_stats_cauchy_entropy, _F_stats_cauchy_expect, _F_stats_cauchy_rvs, _F_stats_cauchy_fit, _F_stats_cauchy_nnlf, _F_stats_chi_pdf, _F_stats_chi_logpdf, _F_stats_chi_cdf, _F_stats_chi_logcdf, _F_stats_chi_sf, _F_stats_chi_logsf, _F_stats_chi_ppf, _F_stats_chi_isf, _F_stats_chi_mean, _F_stats_chi_var, _F_stats_chi_std, _F_stats_chi_median, _F_stats_chi_support, _F_stats_chi_interval, _F_stats_chi_stats, _F_stats_chi_moment, _F_stats_chi_entropy, _F_stats_chi_expect, _F_stats_chi_rvs, _F_stats_chi2_cdf, _F_stats_chi2_sf, _F_stats_chi2_logcdf, _F_stats_chi2_logsf, _F_stats_chi2_ppf, _F_stats_chi2_isf, _F_stats_chi2_pdf, _F_stats_chi2_logpdf, _F_stats_chi2_fit, _F_stats_chi2_nnlf, _F_stats_chi2_mean, _F_stats_chi2_var, _F_stats_chi2_std, _F_stats_chi2_median, _F_stats_chi2_support, _F_stats_chi2_interval, _F_stats_chi2_stats, _F_stats_chi2_moment, _F_stats_chi2_entropy, _F_stats_chi2_expect, _F_stats_chi2_rvs, _F_stats_chi_fit, _F_stats_chi_nnlf, _F_stats_contingency_crosstab, _F_stats_contingency_margins, _F_stats_contingency_expected_freq, _F_stats_contingency_association, _F_stats_dirichlet_pdf, _F_stats_dirichlet_logpdf, _F_stats_dirichlet_rvs, _F_stats_dirichlet_entropy, _F_stats_dirichlet_mean, _F_stats_dirichlet_var, _F_stats_dirichlet_cov, _F_stats_dirichlet_multinomial_pmf, _F_stats_dirichlet_multinomial_logpmf, _F_stats_dirichlet_multinomial_mean, _F_stats_dirichlet_multinomial_var, _F_stats_dirichlet_multinomial_cov, _F_stats_expon_pdf, _F_stats_expon_logpdf, _F_stats_expon_cdf, _F_stats_expon_logcdf, _F_stats_expon_sf, _F_stats_expon_logsf, _F_stats_expon_ppf, _F_stats_expon_isf, _F_stats_expon_mean, _F_stats_expon_var, _F_stats_expon_std, _F_stats_expon_median, _F_stats_expon_support, _F_stats_expon_interval, _F_stats_expon_stats, _F_stats_expon_moment, _F_stats_expon_entropy, _F_stats_expon_expect, _F_stats_expon_rvs, _F_stats_expon_fit, _F_stats_expon_nnlf, _F_stats_exponpow_pdf, _F_stats_exponpow_logpdf, _F_stats_exponpow_cdf, _F_stats_exponpow_logcdf, _F_stats_exponpow_sf, _F_stats_exponpow_logsf, _F_stats_exponpow_ppf, _F_stats_exponpow_isf, _F_stats_exponpow_mean, _F_stats_exponpow_var, _F_stats_exponpow_std, _F_stats_exponpow_median, _F_stats_exponpow_support, _F_stats_exponpow_interval, _F_stats_exponpow_stats, _F_stats_exponpow_moment, _F_stats_exponpow_entropy, _F_stats_exponpow_expect, _F_stats_exponpow_rvs, _F_stats_exponpow_fit, _F_stats_exponpow_nnlf, _F_stats_exponweib_pdf, _F_stats_exponweib_logpdf, _F_stats_exponweib_cdf, _F_stats_exponweib_logcdf, _F_stats_exponweib_sf, _F_stats_exponweib_logsf, _F_stats_exponweib_ppf, _F_stats_exponweib_isf, _F_stats_exponweib_mean, _F_stats_exponweib_var, _F_stats_exponweib_std, _F_stats_exponweib_median, _F_stats_exponweib_support, _F_stats_exponweib_interval, _F_stats_exponweib_stats, _F_stats_exponweib_moment, _F_stats_exponweib_entropy, _F_stats_exponweib_expect, _F_stats_exponweib_rvs, _F_stats_exponweib_fit, _F_stats_exponweib_nnlf, _F_stats_f_cdf, _F_stats_f_sf, _F_stats_f_logcdf, _F_stats_f_logsf, _F_stats_f_ppf, _F_stats_f_isf, _F_stats_f_pdf, _F_stats_f_logpdf, _F_stats_f_fit, _F_stats_f_nnlf, _F_stats_f_mean, _F_stats_f_var, _F_stats_f_std, _F_stats_f_median, _F_stats_f_support, _F_stats_f_interval, _F_stats_f_stats, _F_stats_f_moment, _F_stats_f_entropy, _F_stats_f_expect, _F_stats_f_rvs, _F_stats_fisk_pdf, _F_stats_fisk_logpdf, _F_stats_fisk_cdf, _F_stats_fisk_logcdf, _F_stats_fisk_sf, _F_stats_fisk_logsf, _F_stats_fisk_ppf, _F_stats_fisk_isf, _F_stats_fisk_mean, _F_stats_fisk_var, _F_stats_fisk_std, _F_stats_fisk_median, _F_stats_fisk_support, _F_stats_fisk_interval, _F_stats_fisk_stats, _F_stats_fisk_moment, _F_stats_fisk_entropy, _F_stats_fisk_expect, _F_stats_fisk_rvs, _F_stats_fisk_fit, _F_stats_fisk_nnlf, _F_stats_gamma_cdf, _F_stats_gamma_sf, _F_stats_gamma_logcdf, _F_stats_gamma_logsf, _F_stats_gamma_ppf, _F_stats_gamma_isf, _F_stats_gamma_pdf, _F_stats_gamma_logpdf, _F_stats_gamma_fit, _F_stats_gamma_nnlf, _F_stats_gamma_mean, _F_stats_gamma_var, _F_stats_gamma_std, _F_stats_gamma_median, _F_stats_gamma_support, _F_stats_gamma_interval, _F_stats_gamma_stats, _F_stats_gamma_moment, _F_stats_gamma_entropy, _F_stats_gamma_expect, _F_stats_gamma_rvs, _F_stats_genextreme_pdf, _F_stats_genextreme_logpdf, _F_stats_genextreme_cdf, _F_stats_genextreme_logcdf, _F_stats_genextreme_sf, _F_stats_genextreme_logsf, _F_stats_genextreme_ppf, _F_stats_genextreme_isf, _F_stats_genextreme_mean, _F_stats_genextreme_var, _F_stats_genextreme_std, _F_stats_genextreme_median, _F_stats_genextreme_support, _F_stats_genextreme_interval, _F_stats_genextreme_stats, _F_stats_genextreme_moment, _F_stats_genextreme_entropy, _F_stats_genextreme_expect, _F_stats_genextreme_rvs, _F_stats_genextreme_fit, _F_stats_genextreme_nnlf, _F_stats_genpareto_pdf, _F_stats_genpareto_logpdf, _F_stats_genpareto_cdf, _F_stats_genpareto_logcdf, _F_stats_genpareto_sf, _F_stats_genpareto_logsf, _F_stats_genpareto_ppf, _F_stats_genpareto_isf, _F_stats_genpareto_mean, _F_stats_genpareto_var, _F_stats_genpareto_std, _F_stats_genpareto_median, _F_stats_genpareto_support, _F_stats_genpareto_interval, _F_stats_genpareto_stats, _F_stats_genpareto_moment, _F_stats_genpareto_entropy, _F_stats_genpareto_expect, _F_stats_genpareto_rvs, _F_stats_genpareto_fit, _F_stats_genpareto_nnlf, _F_stats_geom_pmf, _F_stats_geom_logpmf, _F_stats_geom_cdf, _F_stats_geom_sf, _F_stats_geom_ppf, _F_stats_geom_mean, _F_stats_geom_var, _F_stats_geom_std, _F_stats_geom_stats, _F_stats_gompertz_pdf, _F_stats_gompertz_logpdf, _F_stats_gompertz_cdf, _F_stats_gompertz_logcdf, _F_stats_gompertz_sf, _F_stats_gompertz_logsf, _F_stats_gompertz_ppf, _F_stats_gompertz_isf, _F_stats_gompertz_mean, _F_stats_gompertz_var, _F_stats_gompertz_std, _F_stats_gompertz_median, _F_stats_gompertz_support, _F_stats_gompertz_interval, _F_stats_gompertz_stats, _F_stats_gompertz_moment, _F_stats_gompertz_entropy, _F_stats_gompertz_expect, _F_stats_gompertz_rvs, _F_stats_gompertz_fit, _F_stats_gompertz_nnlf, _F_stats_cramervonmises, _F_stats_cramervonmises_2samp, _F_stats_anderson_ksamp, _F_stats_epps_singleton_2samp, _F_stats_goodness_of_fit, _F_stats_gumbel_l_pdf, _F_stats_gumbel_l_logpdf, _F_stats_gumbel_l_cdf, _F_stats_gumbel_l_logcdf, _F_stats_gumbel_l_sf, _F_stats_gumbel_l_logsf, _F_stats_gumbel_l_ppf, _F_stats_gumbel_l_isf, _F_stats_gumbel_l_mean, _F_stats_gumbel_l_var, _F_stats_gumbel_l_std, _F_stats_gumbel_l_median, _F_stats_gumbel_l_support, _F_stats_gumbel_l_interval, _F_stats_gumbel_l_stats, _F_stats_gumbel_l_moment, _F_stats_gumbel_l_entropy, _F_stats_gumbel_l_expect, _F_stats_gumbel_l_rvs, _F_stats_gumbel_l_fit, _F_stats_gumbel_l_nnlf, _F_stats_gumbel_r_pdf, _F_stats_gumbel_r_logpdf, _F_stats_gumbel_r_cdf, _F_stats_gumbel_r_logcdf, _F_stats_gumbel_r_sf, _F_stats_gumbel_r_logsf, _F_stats_gumbel_r_ppf, _F_stats_gumbel_r_isf, _F_stats_gumbel_r_mean, _F_stats_gumbel_r_var, _F_stats_gumbel_r_std, _F_stats_gumbel_r_median, _F_stats_gumbel_r_support, _F_stats_gumbel_r_interval, _F_stats_gumbel_r_stats, _F_stats_gumbel_r_moment, _F_stats_gumbel_r_entropy, _F_stats_gumbel_r_expect, _F_stats_gumbel_r_rvs, _F_stats_gumbel_r_fit, _F_stats_gumbel_r_nnlf, _F_stats_halfcauchy_pdf, _F_stats_halfcauchy_logpdf, _F_stats_halfcauchy_cdf, _F_stats_halfcauchy_logcdf, _F_stats_halfcauchy_sf, _F_stats_halfcauchy_logsf, _F_stats_halfcauchy_ppf, _F_stats_halfcauchy_isf, _F_stats_halfcauchy_mean, _F_stats_halfcauchy_var, _F_stats_halfcauchy_std, _F_stats_halfcauchy_median, _F_stats_halfcauchy_support, _F_stats_halfcauchy_interval, _F_stats_halfcauchy_stats, _F_stats_halfcauchy_moment, _F_stats_halfcauchy_entropy, _F_stats_halfcauchy_expect, _F_stats_halfcauchy_rvs, _F_stats_halfcauchy_fit, _F_stats_halfcauchy_nnlf, _F_stats_halfnorm_pdf, _F_stats_halfnorm_logpdf, _F_stats_halfnorm_cdf, _F_stats_halfnorm_logcdf, _F_stats_halfnorm_sf, _F_stats_halfnorm_logsf, _F_stats_halfnorm_ppf, _F_stats_halfnorm_isf, _F_stats_halfnorm_mean, _F_stats_halfnorm_var, _F_stats_halfnorm_std, _F_stats_halfnorm_median, _F_stats_halfnorm_support, _F_stats_halfnorm_interval, _F_stats_halfnorm_stats, _F_stats_halfnorm_moment, _F_stats_halfnorm_entropy, _F_stats_halfnorm_expect, _F_stats_halfnorm_rvs, _F_stats_halfnorm_fit, _F_stats_halfnorm_nnlf, _F_stats_hypergeom_pmf, _F_stats_hypergeom_logpmf, _F_stats_hypergeom_cdf, _F_stats_hypergeom_sf, _F_stats_hypergeom_ppf, _F_stats_hypergeom_mean, _F_stats_hypergeom_var, _F_stats_hypergeom_std, _F_stats_hypergeom_stats, _F_stats_invgamma_pdf, _F_stats_invgamma_logpdf, _F_stats_invgamma_cdf, _F_stats_invgamma_logcdf, _F_stats_invgamma_sf, _F_stats_invgamma_logsf, _F_stats_invgamma_ppf, _F_stats_invgamma_isf, _F_stats_invgamma_mean, _F_stats_invgamma_var, _F_stats_invgamma_std, _F_stats_invgamma_median, _F_stats_invgamma_support, _F_stats_invgamma_interval, _F_stats_invgamma_stats, _F_stats_invgamma_moment, _F_stats_invgamma_entropy, _F_stats_invgamma_expect, _F_stats_invgamma_rvs, _F_stats_invgamma_fit, _F_stats_invgamma_nnlf, _F_stats_invgauss_pdf, _F_stats_invgauss_logpdf, _F_stats_invgauss_cdf, _F_stats_invgauss_logcdf, _F_stats_invgauss_sf, _F_stats_invgauss_logsf, _F_stats_invgauss_ppf, _F_stats_invgauss_isf, _F_stats_invgauss_mean, _F_stats_invgauss_var, _F_stats_invgauss_std, _F_stats_invgauss_median, _F_stats_invgauss_support, _F_stats_invgauss_interval, _F_stats_invgauss_stats, _F_stats_invgauss_moment, _F_stats_invgauss_entropy, _F_stats_invgauss_expect, _F_stats_invgauss_rvs, _F_stats_invgauss_fit, _F_stats_invgauss_nnlf, _F_stats_invwishart_pdf, _F_stats_invwishart_logpdf, _F_stats_invwishart_mode, _F_stats_invwishart_rvs, _F_stats_invwishart_entropy, _F_stats_invwishart_mean, _F_stats_invwishart_var, _F_stats_johnsonsb_pdf, _F_stats_johnsonsb_logpdf, _F_stats_johnsonsb_cdf, _F_stats_johnsonsb_logcdf, _F_stats_johnsonsb_sf, _F_stats_johnsonsb_logsf, _F_stats_johnsonsb_ppf, _F_stats_johnsonsb_isf, _F_stats_johnsonsb_mean, _F_stats_johnsonsb_var, _F_stats_johnsonsb_std, _F_stats_johnsonsb_median, _F_stats_johnsonsb_support, _F_stats_johnsonsb_interval, _F_stats_johnsonsb_stats, _F_stats_johnsonsb_moment, _F_stats_johnsonsb_entropy, _F_stats_johnsonsb_expect, _F_stats_johnsonsb_rvs, _F_stats_johnsonsb_fit, _F_stats_johnsonsb_nnlf, _F_stats_johnsonsu_pdf, _F_stats_johnsonsu_logpdf, _F_stats_johnsonsu_cdf, _F_stats_johnsonsu_logcdf, _F_stats_johnsonsu_sf, _F_stats_johnsonsu_logsf, _F_stats_johnsonsu_ppf, _F_stats_johnsonsu_isf, _F_stats_johnsonsu_mean, _F_stats_johnsonsu_var, _F_stats_johnsonsu_std, _F_stats_johnsonsu_median, _F_stats_johnsonsu_support, _F_stats_johnsonsu_interval, _F_stats_johnsonsu_stats, _F_stats_johnsonsu_moment, _F_stats_johnsonsu_entropy, _F_stats_johnsonsu_expect, _F_stats_johnsonsu_rvs, _F_stats_johnsonsu_fit, _F_stats_johnsonsu_nnlf, _F_stats_laplace_pdf, _F_stats_laplace_logpdf, _F_stats_laplace_cdf, _F_stats_laplace_logcdf, _F_stats_laplace_sf, _F_stats_laplace_logsf, _F_stats_laplace_ppf, _F_stats_laplace_isf, _F_stats_laplace_mean, _F_stats_laplace_var, _F_stats_laplace_std, _F_stats_laplace_median, _F_stats_laplace_support, _F_stats_laplace_interval, _F_stats_laplace_stats, _F_stats_laplace_moment, _F_stats_laplace_entropy, _F_stats_laplace_expect, _F_stats_laplace_rvs, _F_stats_laplace_fit, _F_stats_laplace_nnlf, _F_stats_loggamma_pdf, _F_stats_loggamma_logpdf, _F_stats_loggamma_cdf, _F_stats_loggamma_logcdf, _F_stats_loggamma_sf, _F_stats_loggamma_logsf, _F_stats_loggamma_ppf, _F_stats_loggamma_isf, _F_stats_loggamma_mean, _F_stats_loggamma_var, _F_stats_loggamma_std, _F_stats_loggamma_median, _F_stats_loggamma_support, _F_stats_loggamma_interval, _F_stats_loggamma_stats, _F_stats_loggamma_moment, _F_stats_loggamma_entropy, _F_stats_loggamma_expect, _F_stats_loggamma_rvs, _F_stats_loggamma_fit, _F_stats_loggamma_nnlf, _F_stats_logistic_pdf, _F_stats_logistic_logpdf, _F_stats_logistic_cdf, _F_stats_logistic_logcdf, _F_stats_logistic_sf, _F_stats_logistic_logsf, _F_stats_logistic_ppf, _F_stats_logistic_isf, _F_stats_logistic_mean, _F_stats_logistic_var, _F_stats_logistic_std, _F_stats_logistic_median, _F_stats_logistic_support, _F_stats_logistic_interval, _F_stats_logistic_stats, _F_stats_logistic_moment, _F_stats_logistic_entropy, _F_stats_logistic_expect, _F_stats_logistic_rvs, _F_stats_logistic_fit, _F_stats_logistic_nnlf, _F_stats_loglaplace_pdf, _F_stats_loglaplace_logpdf, _F_stats_loglaplace_cdf, _F_stats_loglaplace_logcdf, _F_stats_loglaplace_sf, _F_stats_loglaplace_logsf, _F_stats_loglaplace_ppf, _F_stats_loglaplace_isf, _F_stats_loglaplace_mean, _F_stats_loglaplace_var, _F_stats_loglaplace_std, _F_stats_loglaplace_median, _F_stats_loglaplace_support, _F_stats_loglaplace_interval, _F_stats_loglaplace_stats, _F_stats_loglaplace_moment, _F_stats_loglaplace_entropy, _F_stats_loglaplace_expect, _F_stats_loglaplace_rvs, _F_stats_loglaplace_fit, _F_stats_loglaplace_nnlf, _F_stats_lognorm_pdf, _F_stats_lognorm_logpdf, _F_stats_lognorm_cdf, _F_stats_lognorm_logcdf, _F_stats_lognorm_sf, _F_stats_lognorm_logsf, _F_stats_lognorm_ppf, _F_stats_lognorm_isf, _F_stats_lognorm_mean, _F_stats_lognorm_var, _F_stats_lognorm_std, _F_stats_lognorm_median, _F_stats_lognorm_support, _F_stats_lognorm_interval, _F_stats_lognorm_stats, _F_stats_lognorm_moment, _F_stats_lognorm_entropy, _F_stats_lognorm_expect, _F_stats_lognorm_rvs, _F_stats_lognorm_fit, _F_stats_lognorm_nnlf, _F_stats_matrix_normal_pdf, _F_stats_matrix_normal_logpdf, _F_stats_matrix_normal_rvs, _F_stats_matrix_normal_entropy, _F_stats_maxwell_pdf, _F_stats_maxwell_logpdf, _F_stats_maxwell_cdf, _F_stats_maxwell_logcdf, _F_stats_maxwell_sf, _F_stats_maxwell_logsf, _F_stats_maxwell_ppf, _F_stats_maxwell_isf, _F_stats_maxwell_mean, _F_stats_maxwell_var, _F_stats_maxwell_std, _F_stats_maxwell_median, _F_stats_maxwell_support, _F_stats_maxwell_interval, _F_stats_maxwell_stats, _F_stats_maxwell_moment, _F_stats_maxwell_entropy, _F_stats_maxwell_expect, _F_stats_maxwell_rvs, _F_stats_maxwell_fit, _F_stats_maxwell_nnlf, _F_stats_multinomial_pmf, _F_stats_multinomial_logpmf, _F_stats_multinomial_rvs, _F_stats_multinomial_entropy, _F_stats_multinomial_mean, _F_stats_multinomial_cov, _F_stats_tukey_hsd, _F_stats_dunnett, _F_stats_tukey_hsd_confidence_interval, _F_stats_dunnett_confidence_interval, _F_stats_multivariate_hypergeom_pmf, _F_stats_multivariate_hypergeom_logpmf, _F_stats_multivariate_hypergeom_rvs, _F_stats_multivariate_hypergeom_mean, _F_stats_multivariate_hypergeom_var, _F_stats_multivariate_hypergeom_cov, _F_stats_multivariate_normal_pdf, _F_stats_multivariate_normal_logpdf, _F_stats_multivariate_normal_cdf, _F_stats_multivariate_normal_rvs, _F_stats_multivariate_normal_entropy, _F_stats_multivariate_t_pdf, _F_stats_multivariate_t_logpdf, _F_stats_multivariate_t_cdf, _F_stats_multivariate_t_rvs, _F_stats_multivariate_t_entropy, _F_stats_nbinom_pmf, _F_stats_nbinom_logpmf, _F_stats_nbinom_cdf, _F_stats_nbinom_sf, _F_stats_nbinom_ppf, _F_stats_nbinom_mean, _F_stats_nbinom_var, _F_stats_nbinom_std, _F_stats_nbinom_stats, _F_stats_ncf_pdf, _F_stats_ncf_logpdf, _F_stats_ncf_cdf, _F_stats_ncf_logcdf, _F_stats_ncf_sf, _F_stats_ncf_logsf, _F_stats_ncf_ppf, _F_stats_ncf_isf, _F_stats_ncf_mean, _F_stats_ncf_var, _F_stats_ncf_std, _F_stats_ncf_median, _F_stats_ncf_support, _F_stats_ncf_interval, _F_stats_ncf_stats, _F_stats_ncf_moment, _F_stats_ncf_entropy, _F_stats_ncf_expect, _F_stats_ncf_rvs, _F_stats_ncf_fit, _F_stats_ncf_nnlf, _F_stats_nct_pdf, _F_stats_nct_logpdf, _F_stats_nct_cdf, _F_stats_nct_logcdf, _F_stats_nct_sf, _F_stats_nct_logsf, _F_stats_nct_ppf, _F_stats_nct_isf, _F_stats_nct_mean, _F_stats_nct_var, _F_stats_nct_std, _F_stats_nct_median, _F_stats_nct_support, _F_stats_nct_interval, _F_stats_nct_stats, _F_stats_nct_moment, _F_stats_nct_entropy, _F_stats_nct_expect, _F_stats_nct_rvs, _F_stats_nct_fit, _F_stats_nct_nnlf, _F_stats_ncx2_pdf, _F_stats_ncx2_logpdf, _F_stats_ncx2_cdf, _F_stats_ncx2_logcdf, _F_stats_ncx2_sf, _F_stats_ncx2_logsf, _F_stats_ncx2_ppf, _F_stats_ncx2_isf, _F_stats_ncx2_mean, _F_stats_ncx2_var, _F_stats_ncx2_std, _F_stats_ncx2_median, _F_stats_ncx2_support, _F_stats_ncx2_interval, _F_stats_ncx2_stats, _F_stats_ncx2_moment, _F_stats_ncx2_entropy, _F_stats_ncx2_expect, _F_stats_ncx2_rvs, _F_stats_ncx2_fit, _F_stats_ncx2_nnlf, _F_stats_norm_cdf, _F_stats_norm_sf, _F_stats_norm_logcdf, _F_stats_norm_logsf, _F_stats_norm_ppf, _F_stats_norm_isf, _F_stats_norm_pdf, _F_stats_norm_logpdf, _F_stats_norm_fit, _F_stats_norm_nnlf, _F_stats_norm_mean, _F_stats_norm_var, _F_stats_norm_std, _F_stats_norm_median, _F_stats_norm_support, _F_stats_norm_interval, _F_stats_norm_stats, _F_stats_norm_moment, _F_stats_norm_entropy, _F_stats_norm_expect, _F_stats_norm_rvs, _F_stats_ortho_group_rvs, _F_stats_ttest_ind_from_stats, _F_stats_quantile_test, _F_stats_median_test, _F_stats_brunnermunzel, _F_stats_mood, _F_stats_ansari, _F_stats_linregress, _F_stats_pointbiserialr, _F_stats_theilslopes, _F_stats_siegelslopes, _F_stats_pareto_pdf, _F_stats_pareto_logpdf, _F_stats_pareto_cdf, _F_stats_pareto_logcdf, _F_stats_pareto_sf, _F_stats_pareto_logsf, _F_stats_pareto_ppf, _F_stats_pareto_isf, _F_stats_pareto_mean, _F_stats_pareto_var, _F_stats_pareto_std, _F_stats_pareto_median, _F_stats_pareto_support, _F_stats_pareto_interval, _F_stats_pareto_stats, _F_stats_pareto_moment, _F_stats_pareto_entropy, _F_stats_pareto_expect, _F_stats_pareto_rvs, _F_stats_pareto_fit, _F_stats_pareto_nnlf, _F_stats_poisson_pmf, _F_stats_poisson_logpmf, _F_stats_poisson_cdf, _F_stats_poisson_sf, _F_stats_poisson_ppf, _F_stats_poisson_mean, _F_stats_poisson_var, _F_stats_poisson_std, _F_stats_poisson_stats, _F_stats_powerlaw_pdf, _F_stats_powerlaw_logpdf, _F_stats_powerlaw_cdf, _F_stats_powerlaw_logcdf, _F_stats_powerlaw_sf, _F_stats_powerlaw_logsf, _F_stats_powerlaw_ppf, _F_stats_powerlaw_isf, _F_stats_powerlaw_mean, _F_stats_powerlaw_var, _F_stats_powerlaw_std, _F_stats_powerlaw_median, _F_stats_powerlaw_support, _F_stats_powerlaw_interval, _F_stats_powerlaw_stats, _F_stats_powerlaw_moment, _F_stats_powerlaw_entropy, _F_stats_powerlaw_expect, _F_stats_powerlaw_rvs, _F_stats_powerlaw_fit, _F_stats_powerlaw_nnlf, _F_stats_qmc_scale, _F_stats_qmc_discrepancy, _F_stats_qmc_update_discrepancy, _F_stats_qmc_geometric_discrepancy, _F_stats_randint_pmf, _F_stats_randint_logpmf, _F_stats_randint_cdf, _F_stats_randint_sf, _F_stats_randint_ppf, _F_stats_randint_mean, _F_stats_randint_var, _F_stats_randint_std, _F_stats_randint_stats, _F_stats_random_correlation_rvs, _F_stats_page_trend_test, _F_stats_weightedtau, _F_stats_chatterjeexi, _F_stats_somersd, _F_stats_quantile_test_confidence_interval, _F_stats_rayleigh_pdf, _F_stats_rayleigh_logpdf, _F_stats_rayleigh_cdf, _F_stats_rayleigh_logcdf, _F_stats_rayleigh_sf, _F_stats_rayleigh_logsf, _F_stats_rayleigh_ppf, _F_stats_rayleigh_isf, _F_stats_rayleigh_mean, _F_stats_rayleigh_var, _F_stats_rayleigh_std, _F_stats_rayleigh_median, _F_stats_rayleigh_support, _F_stats_rayleigh_interval, _F_stats_rayleigh_stats, _F_stats_rayleigh_moment, _F_stats_rayleigh_entropy, _F_stats_rayleigh_expect, _F_stats_rayleigh_rvs, _F_stats_rayleigh_fit, _F_stats_rayleigh_nnlf, _F_stats_bootstrap, _F_stats_permutation_test, _F_stats_chisquare, _F_stats_power_divergence, _F_stats_combine_pvalues, _F_stats_entropy, _F_stats_differential_entropy, _F_stats_wasserstein_distance, _F_stats_wasserstein_distance_nd, _F_stats_energy_distance, _F_stats_percentileofscore, _F_stats_tiecorrect, _F_stats_skewnorm_pdf, _F_stats_skewnorm_logpdf, _F_stats_skewnorm_cdf, _F_stats_skewnorm_logcdf, _F_stats_skewnorm_sf, _F_stats_skewnorm_logsf, _F_stats_skewnorm_ppf, _F_stats_skewnorm_isf, _F_stats_skewnorm_mean, _F_stats_skewnorm_var, _F_stats_skewnorm_std, _F_stats_skewnorm_median, _F_stats_skewnorm_support, _F_stats_skewnorm_interval, _F_stats_skewnorm_stats, _F_stats_skewnorm_moment, _F_stats_skewnorm_entropy, _F_stats_skewnorm_expect, _F_stats_skewnorm_rvs, _F_stats_skewnorm_fit, _F_stats_skewnorm_nnlf, _F_stats_special_ortho_group_rvs, _F_stats_gmean, _F_stats_hmean, _F_stats_pmean, _F_stats_tmean, _F_stats_tvar, _F_stats_tstd, _F_stats_tsem, _F_stats_tmin, _F_stats_tmax, _F_stats_moment, _F_stats_skew, _F_stats_kurtosis, _F_stats_variation, _F_stats_gstd, _F_stats_kstat, _F_stats_kstatvar, _F_stats_circmean, _F_stats_circvar, _F_stats_circstd, _F_stats_gzscore, _F_stats_zmap, _F_stats_mode, _F_stats_trim_mean, _F_stats_trimboth, _F_stats_trim1, _F_stats_median_abs_deviation, _F_stats_directional_stats, _F_stats_t_cdf, _F_stats_t_sf, _F_stats_t_logcdf, _F_stats_t_logsf, _F_stats_t_ppf, _F_stats_t_isf, _F_stats_t_pdf, _F_stats_t_logpdf, _F_stats_t_fit, _F_stats_t_nnlf, _F_stats_t_mean, _F_stats_t_var, _F_stats_t_std, _F_stats_t_median, _F_stats_t_support, _F_stats_t_interval, _F_stats_t_stats, _F_stats_t_moment, _F_stats_t_entropy, _F_stats_t_expect, _F_stats_t_rvs, _F_stats_kruskal, _F_stats_friedmanchisquare, _F_stats_alexandergovern, _F_stats_levene, _F_stats_bartlett, _F_stats_fligner, _F_stats_ks_1samp, _F_stats_kstest, _F_stats_shapiro, _F_stats_normaltest, _F_stats_jarque_bera, _F_stats_anderson, _F_stats_fisher_exact, _F_stats_barnard_exact, _F_stats_boschloo_exact, _F_stats_binomtest, _F_stats_binomtest_proportion_ci, _F_stats_triang_pdf, _F_stats_triang_logpdf, _F_stats_triang_cdf, _F_stats_triang_logcdf, _F_stats_triang_sf, _F_stats_triang_logsf, _F_stats_triang_ppf, _F_stats_triang_isf, _F_stats_triang_mean, _F_stats_triang_var, _F_stats_triang_std, _F_stats_triang_median, _F_stats_triang_support, _F_stats_triang_interval, _F_stats_triang_stats, _F_stats_triang_moment, _F_stats_triang_entropy, _F_stats_triang_expect, _F_stats_triang_rvs, _F_stats_triang_fit, _F_stats_triang_nnlf, _F_stats_truncnorm_pdf, _F_stats_truncnorm_logpdf, _F_stats_truncnorm_cdf, _F_stats_truncnorm_logcdf, _F_stats_truncnorm_sf, _F_stats_truncnorm_logsf, _F_stats_truncnorm_ppf, _F_stats_truncnorm_isf, _F_stats_truncnorm_mean, _F_stats_truncnorm_var, _F_stats_truncnorm_std, _F_stats_truncnorm_median, _F_stats_truncnorm_support, _F_stats_truncnorm_interval, _F_stats_truncnorm_stats, _F_stats_truncnorm_moment, _F_stats_truncnorm_entropy, _F_stats_truncnorm_expect, _F_stats_truncnorm_rvs, _F_stats_truncnorm_fit, _F_stats_truncnorm_nnlf, _F_stats_uniform_pdf, _F_stats_uniform_logpdf, _F_stats_uniform_cdf, _F_stats_uniform_logcdf, _F_stats_uniform_sf, _F_stats_uniform_logsf, _F_stats_uniform_ppf, _F_stats_uniform_isf, _F_stats_uniform_mean, _F_stats_uniform_var, _F_stats_uniform_std, _F_stats_uniform_median, _F_stats_uniform_support, _F_stats_uniform_interval, _F_stats_uniform_stats, _F_stats_uniform_moment, _F_stats_uniform_entropy, _F_stats_uniform_expect, _F_stats_uniform_rvs, _F_stats_uniform_fit, _F_stats_uniform_nnlf, _F_stats_unitary_group_rvs, _F_stats_vonmises_pdf, _F_stats_vonmises_logpdf, _F_stats_vonmises_cdf, _F_stats_vonmises_logcdf, _F_stats_vonmises_sf, _F_stats_vonmises_logsf, _F_stats_vonmises_ppf, _F_stats_vonmises_isf, _F_stats_vonmises_mean, _F_stats_vonmises_var, _F_stats_vonmises_std, _F_stats_vonmises_median, _F_stats_vonmises_support, _F_stats_vonmises_interval, _F_stats_vonmises_stats, _F_stats_vonmises_moment, _F_stats_vonmises_entropy, _F_stats_vonmises_expect, _F_stats_vonmises_rvs, _F_stats_vonmises_fisher_pdf, _F_stats_vonmises_fisher_logpdf, _F_stats_vonmises_fisher_rvs, _F_stats_vonmises_fisher_entropy, _F_stats_vonmises_fisher_fit, _F_stats_vonmises_fit, _F_stats_vonmises_nnlf, _F_stats_weibull_max_pdf, _F_stats_weibull_max_logpdf, _F_stats_weibull_max_cdf, _F_stats_weibull_max_logcdf, _F_stats_weibull_max_sf, _F_stats_weibull_max_logsf, _F_stats_weibull_max_ppf, _F_stats_weibull_max_isf, _F_stats_weibull_max_mean, _F_stats_weibull_max_var, _F_stats_weibull_max_std, _F_stats_weibull_max_median, _F_stats_weibull_max_support, _F_stats_weibull_max_interval, _F_stats_weibull_max_stats, _F_stats_weibull_max_moment, _F_stats_weibull_max_entropy, _F_stats_weibull_max_expect, _F_stats_weibull_max_rvs, _F_stats_weibull_max_fit, _F_stats_weibull_max_nnlf, _F_stats_weibull_min_pdf, _F_stats_weibull_min_logpdf, _F_stats_weibull_min_cdf, _F_stats_weibull_min_logcdf, _F_stats_weibull_min_sf, _F_stats_weibull_min_logsf, _F_stats_weibull_min_ppf, _F_stats_weibull_min_isf, _F_stats_weibull_min_mean, _F_stats_weibull_min_var, _F_stats_weibull_min_std, _F_stats_weibull_min_median, _F_stats_weibull_min_support, _F_stats_weibull_min_interval, _F_stats_weibull_min_stats, _F_stats_weibull_min_moment, _F_stats_weibull_min_entropy, _F_stats_weibull_min_expect, _F_stats_weibull_min_rvs, _F_stats_weibull_min_fit, _F_stats_weibull_min_nnlf, _F_stats_wishart_pdf, _F_stats_wishart_logpdf, _F_stats_wishart_mode, _F_stats_wishart_rvs, _F_stats_wishart_entropy, _F_stats_wishart_mean, _F_stats_wishart_var, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_svm_l1_min_c, _F_kpss_test, _F_select_d, _F_utils_graph_single_source_shortest_path_length, _F_utils_murmurhash3_32, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths)
 
 
 # ---- THE FROZEN DISTRIBUTIONS (lane w656: scipy.stats.norm(loc, scale); the manifest's "frozen")

@@ -1,9 +1,9 @@
 function varargout = factorialk(varargin)
-%FACTORIALK  The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real n and any k > 0: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
+%FACTORIALK  The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real or complex n and any k but 0, complex values for a complex n or k and for a negative k: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
 %   [result] = mojolearn.special.factorialk(n, k, exact, extend, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     n: an array (F32/F64).
-%     k: an array (F32/F64).
+%     n: an array (F32/F64/C64/C128).
+%     k: an array (F32/F64/C64/C128).
 %     exact: If True, count in whole numbers: the result is int64, for whole arguments, and a result above 2**63 - 1 (or an argument above 2**53) is refused, where SciPy's Python integers have no bound. If False, a floating-point result, exact while it is below 2**53 (bool, default false).
 %     extend: 'zero' (the default): 0 for a negative n. 'complex': the analytic continuation, for any real n that is not one of its poles (NaN there). Complex values of n are not taken (str, default "zero").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

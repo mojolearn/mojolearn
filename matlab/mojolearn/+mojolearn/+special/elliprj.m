@@ -1,11 +1,11 @@
 function varargout = elliprj(varargin)
-%ELLIPRJ  Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the others or its principal value cancels. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125.
+%ELLIPRJ  Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the others or its principal value cancels. Complex arguments give complex values where the method reaches the function's own branch: x, y and z of real part 0 or above and p of real part above 0, or p off the negative axis and x, y, z real, or one of them real and the others conjugate; NaN elsewhere. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125.
 %   [result] = mojolearn.special.elliprj(x, y, z, p, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F32/F64).
-%     y: an array (F32/F64).
-%     z: an array (F32/F64).
-%     p: an array (F32/F64).
+%     x: an array (F32/F64/C64/C128).
+%     y: an array (F32/F64/C64/C128).
+%     z: an array (F32/F64/C64/C128).
+%     p: an array (F32/F64/C64/C128).
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

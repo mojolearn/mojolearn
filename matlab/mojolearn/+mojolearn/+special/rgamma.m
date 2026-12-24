@@ -1,8 +1,8 @@
 function varargout = rgamma(varargin)
-%RGAMMA  The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2, ..., where gamma has its poles. The relative error is gamma's. Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
+%RGAMMA  The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2, ..., where gamma has its poles. The relative error is gamma's. A complex argument gives a complex value. Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
 %   [result] = mojolearn.special.rgamma(z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     z: an array (F32/F64).
+%     z: an array (F32/F64/C64/C128).
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

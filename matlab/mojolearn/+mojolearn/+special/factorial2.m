@@ -1,8 +1,8 @@
 function varargout = factorial2(varargin)
-%FACTORIAL2  The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2): 0 for n < 0, 1 for 0; the product itself, exact while it is below 2^53, or with exact=True an int64. A fractional n gives NaN unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for every real n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7) is 105.0.
+%FACTORIAL2  The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2): 0 for n < 0, 1 for 0; the product itself, exact while it is below 2^53, or with exact=True an int64. A fractional n gives NaN unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for every real or complex n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7) is 105.0.
 %   [result] = mojolearn.special.factorial2(n, exact, extend, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     n: an array (F32/F64).
+%     n: an array (F32/F64/C64/C128).
 %     exact: If True, count in whole numbers: the result is int64, for whole arguments, and a result above 2**63 - 1 (or an argument above 2**53) is refused, where SciPy's Python integers have no bound. If False, a floating-point result, exact while it is below 2**53 (bool, default false).
 %     extend: 'zero' (the default): 0 for a negative n. 'complex': the analytic continuation, for any real n that is not one of its poles (NaN there). Complex values of n are not taken (str, default "zero").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

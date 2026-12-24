@@ -178,6 +178,39 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
     ("special.itmodstruve0", &["out"]),
     ("special.besselpoly", &["out"]),
     ("special.lpmv", &["out"]),
+    ("special.log_ndtr", &["out"]),
+    ("special.tklmbda", &["out"]),
+    ("special.bdtrik", &["out"]),
+    ("special.bdtrin", &["out"]),
+    ("special.btdtria", &["out"]),
+    ("special.btdtrib", &["out"]),
+    ("special.fdtridfd", &["out"]),
+    ("special.nbdtrik", &["out"]),
+    ("special.nbdtrin", &["out"]),
+    ("special.stdtridf", &["out"]),
+    ("special.gdtrib", &["out"]),
+    ("special.pdtrik", &["out"]),
+    ("special.chdtriv", &["out"]),
+    ("special.chndtr", &["out"]),
+    ("special.chndtrix", &["out"]),
+    ("special.chndtridf", &["out"]),
+    ("special.chndtrinc", &["out"]),
+    ("special.nctdtr", &["out"]),
+    ("special.nctdtrit", &["out"]),
+    ("special.nctdtridf", &["out"]),
+    ("special.nctdtrinc", &["out"]),
+    ("special.ncfdtr", &["out"]),
+    ("special.ncfdtri", &["out"]),
+    ("special.ncfdtridfn", &["out"]),
+    ("special.ncfdtridfd", &["out"]),
+    ("special.ncfdtrinc", &["out"]),
+    ("special.nrdtrimn", &["out"]),
+    ("special.nrdtrisd", &["out"]),
+    ("special.ndtri_exp", &["out"]),
+    ("special.gdtria", &["out"]),
+    ("special.gdtrix", &["out"]),
+    ("special.wright_bessel", &["out"]),
+    ("special.log_wright_bessel", &["out"]),
     ("special.eval_legendre", &["out"]),
     ("special.eval_sh_legendre", &["out"]),
     ("special.eval_chebyt", &["out"]),
@@ -211,7 +244,6 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
     ("special.fdtri", &["out"]),
     ("special.gdtr", &["out"]),
     ("special.gdtrc", &["out"]),
-    ("special.log_ndtr", &["out"]),
     ("special.mathieu_a", &["out"]),
     ("special.mathieu_b", &["out"]),
     ("special.pro_cv", &["out"]),
@@ -73058,7 +73090,7 @@ pub mod special {
     }
 
     impl<'a> Erf<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73102,7 +73134,7 @@ pub mod special {
 
     static F_ERF: FunctionCell = FunctionCell::new(c"special.erf");
 
-    /// The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
+    /// The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). A complex x gives complex values. 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Erfc`].
     pub fn erfc<'a>(x: impl Into<ArrayRef<'a>>) -> Erfc<'a> {
@@ -73118,7 +73150,7 @@ pub mod special {
     }
 
     impl<'a> Erfc<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73162,7 +73194,7 @@ pub mod special {
 
     static F_ERFC: FunctionCell = FunctionCell::new(c"special.erfc");
 
-    /// The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element (scipy.special.ndtr); the lower tail keeps its own digits. 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32 erfc); float64 or integer input gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131, 0.9772498680518208].
+    /// The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element (scipy.special.ndtr); the lower tail keeps its own digits. A complex x gives complex values. 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32 erfc); float64 or integer input gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131, 0.9772498680518208].
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Ndtr`].
     pub fn ndtr<'a>(x: impl Into<ArrayRef<'a>>) -> Ndtr<'a> {
@@ -73178,7 +73210,7 @@ pub mod special {
     }
 
     impl<'a> Ndtr<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73238,7 +73270,7 @@ pub mod special {
     }
 
     impl<'a> Ndtri<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73298,7 +73330,7 @@ pub mod special {
     }
 
     impl<'a> Gammaln<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73358,7 +73390,7 @@ pub mod special {
     }
 
     impl<'a> Digamma<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73418,7 +73450,7 @@ pub mod special {
     }
 
     impl<'a> Psi<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73478,7 +73510,7 @@ pub mod special {
     }
 
     impl<'a> Expit<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73538,7 +73570,7 @@ pub mod special {
     }
 
     impl<'a> Logit<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73598,7 +73630,7 @@ pub mod special {
     }
 
     impl<'a> LogExpit<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73642,7 +73674,7 @@ pub mod special {
 
     static F_LOG_EXPIT: FunctionCell = FunctionCell::new(c"special.log_expit");
 
-    /// log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is 9.999999999500001e-11.
+    /// log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). A complex x gives complex values. -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is 9.999999999500001e-11.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Log1p`].
     pub fn log1p<'a>(x: impl Into<ArrayRef<'a>>) -> Log1p<'a> {
@@ -73658,7 +73690,7 @@ pub mod special {
     }
 
     impl<'a> Log1p<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73702,7 +73734,7 @@ pub mod special {
 
     static F_LOG1P: FunctionCell = FunctionCell::new(c"special.log1p");
 
-    /// exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
+    /// exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). A complex x gives complex values. -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Expm1`].
     pub fn expm1<'a>(x: impl Into<ArrayRef<'a>>) -> Expm1<'a> {
@@ -73718,7 +73750,7 @@ pub mod special {
     }
 
     impl<'a> Expm1<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73779,7 +73811,7 @@ pub mod special {
     }
 
     impl<'a> Xlogy<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73840,7 +73872,7 @@ pub mod special {
     }
 
     impl<'a> Xlog1py<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73900,7 +73932,7 @@ pub mod special {
     }
 
     impl<'a> Entr<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -73961,7 +73993,7 @@ pub mod special {
     }
 
     impl<'a> RelEntr<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -74021,7 +74053,7 @@ pub mod special {
     }
 
     impl<'a> Softplus<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -74081,7 +74113,7 @@ pub mod special {
     }
 
     impl<'a> I0<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -74125,7 +74157,7 @@ pub mod special {
 
     static F_I0: FunctionCell = FunctionCell::new(c"special.i0");
 
-    /// The Riemann zeta function zeta(x) = sum over k >= 1 of k^-x, or with q the Hurwitz zeta function zeta(x, q) = sum over k >= 0 of (k + q)^-x, element by element over the broadcast arguments (scipy.special.zeta). Without q: +inf at x = 1, -1/2 at 0, 0 at the negative even integers, 1 at +inf; below 0 the functional equation. With q: x must be at least 1 (NaN below, +inf at x = 1); q <= 0 gives +inf at the integers and, between them, the value for a whole-number x (NaN for another x). NaN gives NaN. Real arguments only: a complex x is refused by its dtype. Computed by Euler-Maclaurin summation with a number of terms fixed by the arguments: float64 to a few units in the last place for x > 1 and q > 0 (the error grows like |x log|x|| units below 0, where the gamma function enters); a float32 array gives float32 results from the same algorithm in float32 (a few float32 units in the last place for x > 1; about 2e-6 relative below 0). Example: zeta(2.0) is 1.6449340668482264 (pi^2 / 6) and zeta(4.0) is 1.082323233711138 (pi^4 / 90).
+    /// The Riemann zeta function zeta(x) = sum over k >= 1 of k^-x, or with q the Hurwitz zeta function zeta(x, q) = sum over k >= 0 of (k + q)^-x, element by element over the broadcast arguments (scipy.special.zeta). Without q: +inf at x = 1, -1/2 at 0, 0 at the negative even integers, 1 at +inf; below 0 the functional equation. With q: x must be at least 1 (NaN below, +inf at x = 1); q <= 0 gives +inf at the integers and, between them, the value for a whole-number x (NaN for another x). NaN gives NaN. A complex x, without q, gives the Riemann zeta function's complex value; its error grows like |Im x| log |Im x| units in the last place, and above |Im x| = 10^12 the answer between Re x = -19 and 20 is NaN. Of a real x, computed by Euler-Maclaurin summation with a number of terms fixed by the arguments: float64 to a few units in the last place for x > 1 and q > 0 (the error grows like |x log|x|| units below 0, where the gamma function enters); a float32 array gives float32 results from the same algorithm in float32 (a few float32 units in the last place for x > 1; about 2e-6 relative below 0). Example: zeta(2.0) is 1.6449340668482264 (pi^2 / 6) and zeta(4.0) is 1.082323233711138 (pi^4 / 90).
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Zeta`].
     pub fn zeta<'a>(x: impl Into<ArrayRef<'a>>) -> Zeta<'a> {
@@ -74148,7 +74180,7 @@ pub mod special {
             self
         }
 
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -74394,7 +74426,7 @@ pub mod special {
 
     static F_KVP: FunctionCell = FunctionCell::new(c"special.kvp");
 
-    /// The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).
+    /// The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Hankel1`].
     pub fn hankel1<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Hankel1<'a> {
@@ -74455,7 +74487,7 @@ pub mod special {
 
     static F_HANKEL1: FunctionCell = FunctionCell::new(c"special.hankel1");
 
-    /// The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).
+    /// The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Hankel1e`].
     pub fn hankel1e<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Hankel1e<'a> {
@@ -74516,7 +74548,7 @@ pub mod special {
 
     static F_HANKEL1E: FunctionCell = FunctionCell::new(c"special.hankel1e");
 
-    /// The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).
+    /// The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Hankel2`].
     pub fn hankel2<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Hankel2<'a> {
@@ -74577,7 +74609,7 @@ pub mod special {
 
     static F_HANKEL2: FunctionCell = FunctionCell::new(c"special.hankel2");
 
-    /// The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).
+    /// The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Hankel2e`].
     pub fn hankel2e<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Hankel2e<'a> {
@@ -74728,7 +74760,7 @@ pub mod special {
 
     static F_H2VP: FunctionCell = FunctionCell::new(c"special.h2vp");
 
-    /// The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.
+    /// The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`SphericalJn`].
     pub fn spherical_jn<'a>(n: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> SphericalJn<'a> {
@@ -74773,7 +74805,7 @@ pub mod special {
 
     static F_SPHERICAL_JN: FunctionCell = FunctionCell::new(c"special.spherical_jn");
 
-    /// The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.
+    /// The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`SphericalYn`].
     pub fn spherical_yn<'a>(n: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> SphericalYn<'a> {
@@ -74818,7 +74850,7 @@ pub mod special {
 
     static F_SPHERICAL_YN: FunctionCell = FunctionCell::new(c"special.spherical_yn");
 
-    /// The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.
+    /// The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`SphericalIn`].
     pub fn spherical_in<'a>(n: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> SphericalIn<'a> {
@@ -74863,7 +74895,7 @@ pub mod special {
 
     static F_SPHERICAL_IN: FunctionCell = FunctionCell::new(c"special.spherical_in");
 
-    /// The modified spherical Bessel function of the second kind k_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_kn, with SciPy's factor pi / 2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) = 0.5778636748954609.
+    /// The modified spherical Bessel function of the second kind k_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_kn, with SciPy's factor pi / 2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) = 0.5778636748954609.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`SphericalKn`].
     pub fn spherical_kn<'a>(n: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> SphericalKn<'a> {
@@ -74908,7 +74940,7 @@ pub mod special {
 
     static F_SPHERICAL_KN: FunctionCell = FunctionCell::new(c"special.spherical_kn");
 
-    /// The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real argument, element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).
+    /// The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real or complex argument (a complex one gives complex values), element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).
     ///
     /// Its outputs: `Ai` (data), `Aip` (data), `Bi` (data), `Bip` (data). Optional arguments through [`Airy`].
     pub fn airy<'a>(z: impl Into<ArrayRef<'a>>) -> Airy<'a> {
@@ -74968,7 +75000,7 @@ pub mod special {
 
     static F_AIRY: FunctionCell = FunctionCell::new(c"special.airy");
 
-    /// The exponentially scaled Airy functions and derivatives of a real argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-2/3 z^(3/2)). For z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).
+    /// The exponentially scaled Airy functions and derivatives of a real or complex argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-|Re(2/3 z^(3/2))|). For a real z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).
     ///
     /// Its outputs: `eAi` (data), `eAip` (data), `eBi` (data), `eBip` (data). Optional arguments through [`Airye`].
     pub fn airye<'a>(z: impl Into<ArrayRef<'a>>) -> Airye<'a> {
@@ -75340,7 +75372,7 @@ pub mod special {
 
     static F_JNYN_ZEROS: FunctionCell = FunctionCell::new(c"special.jnyn_zeros");
 
-    /// The first nt real zeros of Y_0 and the derivative Y_0' at each, two complex128 arrays, as SciPy returns them (scipy.special.y0_zeros). Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
+    /// The first nt zeros of Y_0, the real ones or with complex=True those above the negative axis, and the derivative Y_0' = -Y_1 at each, two complex128 arrays (scipy.special.y0_zeros). The second array has the opposite sign to SciPy's, which documents Y_0' and returns Y_1. Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
     ///
     /// Its outputs: `z0n` (data), `y0pz0n` (data). Optional arguments through [`Y0Zeros`].
     pub fn y0_zeros<'a>(nt: impl Into<ArrayRef<'a>>) -> Y0Zeros<'a> {
@@ -75356,7 +75388,7 @@ pub mod special {
     }
 
     impl<'a> Y0Zeros<'a> {
-        /// SciPy's switch to the complex zeros: only False (the real zeros) is supported (default `False`).
+        /// True for the zeros off the real axis, those above it beside the negative axis; False for the real zeros (default `False`).
         pub fn complex(mut self, complex: bool) -> Self {
             let call = &mut self.call;
             call.value(c"complex", Value::Bool(complex));
@@ -75400,7 +75432,7 @@ pub mod special {
     }
 
     impl<'a> Y1Zeros<'a> {
-        /// SciPy's switch to the complex zeros: only False (the real zeros) is supported (default `False`).
+        /// True for the zeros off the real axis, those above it beside the negative axis; False for the real zeros (default `False`).
         pub fn complex(mut self, complex: bool) -> Self {
             let call = &mut self.call;
             call.value(c"complex", Value::Bool(complex));
@@ -75444,7 +75476,7 @@ pub mod special {
     }
 
     impl<'a> Y1pZeros<'a> {
-        /// SciPy's switch to the complex zeros: only False (the real zeros) is supported (default `False`).
+        /// True for the zeros off the real axis, those above it beside the negative axis; False for the real zeros (default `False`).
         pub fn complex(mut self, complex: bool) -> Self {
             let call = &mut self.call;
             call.value(c"complex", Value::Bool(complex));
@@ -75564,7 +75596,7 @@ pub mod special {
     }
 
     impl<'a> Bdtr<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -75626,7 +75658,7 @@ pub mod special {
     }
 
     impl<'a> Bdtrc<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -75688,7 +75720,7 @@ pub mod special {
     }
 
     impl<'a> Bdtri<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -75750,7 +75782,7 @@ pub mod special {
     }
 
     impl<'a> Nbdtr<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -75812,7 +75844,7 @@ pub mod special {
     }
 
     impl<'a> Nbdtrc<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -75874,7 +75906,7 @@ pub mod special {
     }
 
     impl<'a> Nbdtri<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -75935,7 +75967,7 @@ pub mod special {
     }
 
     impl<'a> Pdtr<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -75996,7 +76028,7 @@ pub mod special {
     }
 
     impl<'a> Pdtrc<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -76057,7 +76089,7 @@ pub mod special {
     }
 
     impl<'a> Pdtri<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -76117,7 +76149,7 @@ pub mod special {
     }
 
     impl<'a> Kolmogorov<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -76177,7 +76209,7 @@ pub mod special {
     }
 
     impl<'a> Kolmogi<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -76238,7 +76270,7 @@ pub mod special {
     }
 
     impl<'a> Smirnov<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -76299,7 +76331,7 @@ pub mod special {
     }
 
     impl<'a> Smirnovi<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -76360,7 +76392,7 @@ pub mod special {
     }
 
     impl<'a> OwensT<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -76421,7 +76453,7 @@ pub mod special {
     }
 
     impl<'a> Boxcox<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -76482,7 +76514,7 @@ pub mod special {
     }
 
     impl<'a> Boxcox1p<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -76543,7 +76575,7 @@ pub mod special {
     }
 
     impl<'a> InvBoxcox<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -76604,7 +76636,7 @@ pub mod special {
     }
 
     impl<'a> InvBoxcox1p<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -76664,7 +76696,7 @@ pub mod special {
     }
 
     impl<'a> Zetac<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -76708,7 +76740,7 @@ pub mod special {
 
     static F_ZETAC: FunctionCell = FunctionCell::new(c"special.zetac");
 
-    /// The Wright omega function of a real argument, the w > 0 with w + log(w) = z, element by element (scipy.special.wrightomega). A few units in the last place. Example: wrightomega(1.0) is 1.0.
+    /// The Wright omega function, the w with w + log(w) = z, element by element (scipy.special.wrightomega): w > 0 for a real argument; a complex one gives a complex value, the logarithm principal. A few units in the last place. Example: wrightomega(1.0) is 1.0.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Wrightomega`].
     pub fn wrightomega<'a>(z: impl Into<ArrayRef<'a>>) -> Wrightomega<'a> {
@@ -76724,7 +76756,7 @@ pub mod special {
     }
 
     impl<'a> Wrightomega<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -76893,7 +76925,7 @@ pub mod special {
 
     static F_EULER: FunctionCell = FunctionCell::new(c"special.euler");
 
-    /// The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190 factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. Example: gamma([0.5, 5.0]) is [1.7724538509055159, 24.0].
+    /// The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190 factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. A complex argument gives a complex value, exp(loggamma(z)), NaN at the poles. Example: gamma([0.5, 5.0]) is [1.7724538509055159, 24.0].
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Gamma`].
     pub fn gamma<'a>(z: impl Into<ArrayRef<'a>>) -> Gamma<'a> {
@@ -76909,7 +76941,7 @@ pub mod special {
     }
 
     impl<'a> Gamma<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -76953,7 +76985,7 @@ pub mod special {
 
     static F_GAMMA: FunctionCell = FunctionCell::new(c"special.gamma");
 
-    /// The logarithm of the gamma function on the real axis, element by element (scipy.special.loggamma): gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.
+    /// The logarithm of the gamma function, element by element (scipy.special.loggamma). Of a real argument gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. Of a complex argument the branch that is real on the positive axis and analytic off the negative one, whose side the sign of the zero imaginary part names. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Loggamma`].
     pub fn loggamma<'a>(z: impl Into<ArrayRef<'a>>) -> Loggamma<'a> {
@@ -76969,7 +77001,7 @@ pub mod special {
     }
 
     impl<'a> Loggamma<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -77013,7 +77045,7 @@ pub mod special {
 
     static F_LOGGAMMA: FunctionCell = FunctionCell::new(c"special.loggamma");
 
-    /// The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2, ..., where gamma has its poles. The relative error is gamma's. Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
+    /// The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2, ..., where gamma has its poles. The relative error is gamma's. A complex argument gives a complex value. Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Rgamma`].
     pub fn rgamma<'a>(z: impl Into<ArrayRef<'a>>) -> Rgamma<'a> {
@@ -77029,7 +77061,7 @@ pub mod special {
     }
 
     impl<'a> Rgamma<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -77089,7 +77121,7 @@ pub mod special {
     }
 
     impl<'a> Gammasgn<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -77150,7 +77182,7 @@ pub mod special {
     }
 
     impl<'a> Beta<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -77211,7 +77243,7 @@ pub mod special {
     }
 
     impl<'a> Betaln<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -77371,7 +77403,7 @@ pub mod special {
     }
 
     impl<'a> Binom<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -77512,7 +77544,7 @@ pub mod special {
 
     static F_PERM: FunctionCell = FunctionCell::new(c"special.perm");
 
-    /// The factorial n! = gamma(n + 1), element by element (scipy.special.factorial): 0 for n < 0, inf above 170; exact up to 22!, or with exact=True an int64, up to 20!. With extend='complex' a negative n gives gamma(n + 1) too, NaN at the negative integers. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0, 120.0].
+    /// The factorial n! = gamma(n + 1), element by element (scipy.special.factorial): 0 for n < 0, inf above 170; exact up to 22!, or with exact=True an int64, up to 20!. With extend='complex' a negative n gives gamma(n + 1) too, NaN at the negative integers, and n may be complex. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0, 120.0].
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Factorial`].
     pub fn factorial<'a>(n: impl Into<ArrayRef<'a>>) -> Factorial<'a> {
@@ -77563,7 +77595,7 @@ pub mod special {
 
     static F_FACTORIAL: FunctionCell = FunctionCell::new(c"special.factorial");
 
-    /// The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2): 0 for n < 0, 1 for 0; the product itself, exact while it is below 2^53, or with exact=True an int64. A fractional n gives NaN unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for every real n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7) is 105.0.
+    /// The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2): 0 for n < 0, 1 for 0; the product itself, exact while it is below 2^53, or with exact=True an int64. A fractional n gives NaN unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for every real or complex n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7) is 105.0.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Factorial2`].
     pub fn factorial2<'a>(n: impl Into<ArrayRef<'a>>) -> Factorial2<'a> {
@@ -77614,7 +77646,7 @@ pub mod special {
 
     static F_FACTORIAL2: FunctionCell = FunctionCell::new(c"special.factorial2");
 
-    /// The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real n and any k > 0: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
+    /// The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real or complex n and any k but 0, complex values for a complex n or k and for a negative k: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Factorialk`].
     pub fn factorialk<'a>(n: impl Into<ArrayRef<'a>>, k: impl Into<ArrayRef<'a>>) -> Factorialk<'a> {
@@ -77682,7 +77714,7 @@ pub mod special {
     }
 
     impl<'a> Erfinv<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -77742,7 +77774,7 @@ pub mod special {
     }
 
     impl<'a> Erfcinv<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78044,7 +78076,7 @@ pub mod special {
     }
 
     impl<'a> VoigtProfile<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78088,7 +78120,7 @@ pub mod special {
 
     static F_VOIGT_PROFILE: FunctionCell = FunctionCell::new(c"special.voigt_profile");
 
-    /// The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228).
+    /// The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. A complex argument gives complex values, accurate relative to their magnitude. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228).
     ///
     /// Its outputs: `S` (data), `C` (data). Optional arguments through [`Fresnel`].
     pub fn fresnel<'a>(z: impl Into<ArrayRef<'a>>) -> Fresnel<'a> {
@@ -78165,7 +78197,7 @@ pub mod special {
     }
 
     impl<'a> KlDiv<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78226,7 +78258,7 @@ pub mod special {
     }
 
     impl<'a> Huber<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78287,7 +78319,7 @@ pub mod special {
     }
 
     impl<'a> PseudoHuber<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78347,7 +78379,7 @@ pub mod special {
     }
 
     impl<'a> Cbrt<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78407,7 +78439,7 @@ pub mod special {
     }
 
     impl<'a> Exp2<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78467,7 +78499,7 @@ pub mod special {
     }
 
     impl<'a> Exp10<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78527,7 +78559,7 @@ pub mod special {
     }
 
     impl<'a> Cosm1<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78588,7 +78620,7 @@ pub mod special {
     }
 
     impl<'a> Powm1<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78685,7 +78717,7 @@ pub mod special {
     }
 
     impl<'a> Exprel<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78745,7 +78777,7 @@ pub mod special {
     }
 
     impl<'a> Sindg<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78805,7 +78837,7 @@ pub mod special {
     }
 
     impl<'a> Cosdg<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78865,7 +78897,7 @@ pub mod special {
     }
 
     impl<'a> Tandg<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78925,7 +78957,7 @@ pub mod special {
     }
 
     impl<'a> Cotdg<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -78987,7 +79019,7 @@ pub mod special {
     }
 
     impl<'a> Radian<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -79048,7 +79080,7 @@ pub mod special {
     }
 
     impl<'a> Agm<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -79092,7 +79124,7 @@ pub mod special {
 
     static F_AGM: FunctionCell = FunctionCell::new(c"special.agm");
 
-    /// The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725, where the absolute error is about 1e-16. Example: expi(1.0) is 1.8951178163559368.
+    /// The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725, where the absolute error is about 1e-16. A complex argument gives a complex value, with the branch cut on the negative axis. Example: expi(1.0) is 1.8951178163559368.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Expi`].
     pub fn expi<'a>(x: impl Into<ArrayRef<'a>>) -> Expi<'a> {
@@ -79108,7 +79140,7 @@ pub mod special {
     }
 
     impl<'a> Expi<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -79152,7 +79184,7 @@ pub mod special {
 
     static F_EXPI: FunctionCell = FunctionCell::new(c"special.expi");
 
-    /// The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative x, where its principal branch is complex. It is expn(1, x). Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026.
+    /// The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative real x, where its principal branch is complex. It is expn(1, x). A complex argument gives a complex value; the negative axis is its cut's upper side. Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Exp1`].
     pub fn exp1<'a>(z: impl Into<ArrayRef<'a>>) -> Exp1<'a> {
@@ -79168,7 +79200,7 @@ pub mod special {
     }
 
     impl<'a> Exp1<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -79229,7 +79261,7 @@ pub mod special {
     }
 
     impl<'a> Expn<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -79273,7 +79305,7 @@ pub mod special {
 
     static F_EXPN: FunctionCell = FunctionCell::new(c"special.expn");
 
-    /// The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
+    /// The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. A complex argument gives complex values, the second with the cut of its logarithm. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
     ///
     /// Its outputs: `si` (data), `ci` (data). Optional arguments through [`Shichi`].
     pub fn shichi<'a>(x: impl Into<ArrayRef<'a>>) -> Shichi<'a> {
@@ -79333,7 +79365,7 @@ pub mod special {
 
     static F_SHICHI: FunctionCell = FunctionCell::new(c"special.shichi");
 
-    /// The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
+    /// The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. A complex argument gives complex values, the second with the cut of its logarithm. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
     ///
     /// Its outputs: `si` (data), `ci` (data). Optional arguments through [`Sici`].
     pub fn sici<'a>(x: impl Into<ArrayRef<'a>>) -> Sici<'a> {
@@ -79393,7 +79425,7 @@ pub mod special {
 
     static F_SICI: FunctionCell = FunctionCell::new(c"special.sici");
 
-    /// Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element for a real z (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative z. Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.
+    /// Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative real z. A complex argument gives a complex value, with the cut on the negative axis. Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Spence`].
     pub fn spence<'a>(z: impl Into<ArrayRef<'a>>) -> Spence<'a> {
@@ -79409,7 +79441,7 @@ pub mod special {
     }
 
     impl<'a> Spence<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -79470,7 +79502,7 @@ pub mod special {
     }
 
     impl<'a> Jv<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -79514,7 +79546,7 @@ pub mod special {
 
     static F_JV: FunctionCell = FunctionCell::new(c"special.jv");
 
-    /// The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). The argument is real here, so the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031.
+    /// The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). For a real argument the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Jve`].
     pub fn jve<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Jve<'a> {
@@ -79531,7 +79563,7 @@ pub mod special {
     }
 
     impl<'a> Jve<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -79592,7 +79624,7 @@ pub mod special {
     }
 
     impl<'a> Jn<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -79653,7 +79685,7 @@ pub mod special {
     }
 
     impl<'a> Yv<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -79697,7 +79729,7 @@ pub mod special {
 
     static F_YV: FunctionCell = FunctionCell::new(c"special.yv");
 
-    /// The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). The argument is real here, so the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761.
+    /// The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). For a real argument the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Yve`].
     pub fn yve<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Yve<'a> {
@@ -79714,7 +79746,7 @@ pub mod special {
     }
 
     impl<'a> Yve<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -79775,7 +79807,7 @@ pub mod special {
     }
 
     impl<'a> Yn<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -79836,7 +79868,7 @@ pub mod special {
     }
 
     impl<'a> Iv<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -79897,7 +79929,7 @@ pub mod special {
     }
 
     impl<'a> Ive<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -79958,7 +79990,7 @@ pub mod special {
     }
 
     impl<'a> Kv<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80019,7 +80051,7 @@ pub mod special {
     }
 
     impl<'a> Kve<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80080,7 +80112,7 @@ pub mod special {
     }
 
     impl<'a> Kn<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80140,7 +80172,7 @@ pub mod special {
     }
 
     impl<'a> J0<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80200,7 +80232,7 @@ pub mod special {
     }
 
     impl<'a> J1<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80260,7 +80292,7 @@ pub mod special {
     }
 
     impl<'a> Y0<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80320,7 +80352,7 @@ pub mod special {
     }
 
     impl<'a> Y1<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80380,7 +80412,7 @@ pub mod special {
     }
 
     impl<'a> I0e<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80440,7 +80472,7 @@ pub mod special {
     }
 
     impl<'a> I1<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80500,7 +80532,7 @@ pub mod special {
     }
 
     impl<'a> I1e<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80560,7 +80592,7 @@ pub mod special {
     }
 
     impl<'a> K0<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80620,7 +80652,7 @@ pub mod special {
     }
 
     impl<'a> K1<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80680,7 +80712,7 @@ pub mod special {
     }
 
     impl<'a> K0e<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80740,7 +80772,7 @@ pub mod special {
     }
 
     impl<'a> K1e<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80800,7 +80832,7 @@ pub mod special {
     }
 
     impl<'a> Ellipk<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80860,7 +80892,7 @@ pub mod special {
     }
 
     impl<'a> Ellipkm1<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80921,7 +80953,7 @@ pub mod special {
     }
 
     impl<'a> Ellipkinc<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -80981,7 +81013,7 @@ pub mod special {
     }
 
     impl<'a> Ellipe<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -81042,7 +81074,7 @@ pub mod special {
     }
 
     impl<'a> Ellipeinc<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -81164,7 +81196,7 @@ pub mod special {
     }
 
     impl<'a> Elliprc<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -81226,7 +81258,7 @@ pub mod special {
     }
 
     impl<'a> Elliprd<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -81288,7 +81320,7 @@ pub mod special {
     }
 
     impl<'a> Elliprf<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -81350,7 +81382,7 @@ pub mod special {
     }
 
     impl<'a> Elliprg<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -81394,7 +81426,7 @@ pub mod special {
 
     static F_ELLIPRG: FunctionCell = FunctionCell::new(c"special.elliprg");
 
-    /// Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the others or its principal value cancels. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125.
+    /// Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the others or its principal value cancels. Complex arguments give complex values where the method reaches the function's own branch: x, y and z of real part 0 or above and p of real part above 0, or p off the negative axis and x, y, z real, or one of them real and the others conjugate; NaN elsewhere. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Elliprj`].
     pub fn elliprj<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Elliprj<'a> {
@@ -81413,7 +81445,7 @@ pub mod special {
     }
 
     impl<'a> Elliprj<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -81474,7 +81506,7 @@ pub mod special {
     }
 
     impl<'a> Hyp0f1<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -81536,7 +81568,7 @@ pub mod special {
     }
 
     impl<'a> Hyp1f1<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -81580,7 +81612,7 @@ pub mod special {
 
     static F_HYP1F1: FunctionCell = FunctionCell::new(c"special.hyp1f1");
 
-    /// Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real arguments. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. For z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
+    /// Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real parameters. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. A complex z gives a complex value, on the cut z > 1 that of the side the sign of the zero imaginary part names. For a real z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Hyp2f1`].
     pub fn hyp2f1<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Hyp2f1<'a> {
@@ -81599,7 +81631,7 @@ pub mod special {
     }
 
     impl<'a> Hyp2f1<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -81661,7 +81693,7 @@ pub mod special {
     }
 
     impl<'a> Hyperu<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -81705,7 +81737,7 @@ pub mod special {
 
     static F_HYPERU: FunctionCell = FunctionCell::new(c"special.hyperu");
 
-    /// The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, of a real z, two float64 arrays of shape (n + 1, ...) (scipy.special.lqn). At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
+    /// The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
     ///
     /// Its outputs: `Qn_z` (data), `Qn_d_z` (data). Optional arguments through [`Lqn`].
     pub fn lqn<'a>(n: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Lqn<'a> {
@@ -83413,6 +83445,4374 @@ pub mod special {
 
     static F_LOG_SOFTMAX: FunctionCell = FunctionCell::new(c"special.log_softmax");
 
+    /// The logarithm of the standard normal cumulative distribution function, element by element (scipy.special.log_ndtr): the log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). A complex x gives complex values, the principal logarithm of ndtr. Example: log_ndtr(6) is -9.86587646e-10.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`LogNdtr`].
+    pub fn log_ndtr<'a>(x: impl Into<ArrayRef<'a>>) -> LogNdtr<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        LogNdtr { call }
+    }
+
+    /// The call of [`log_ndtr`]: its optional arguments, then [`LogNdtr::call`].
+    #[must_use]
+    pub struct LogNdtr<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LogNdtr<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LOG_NDTR)
+        }
+    }
+
+    static F_LOG_NDTR: FunctionCell = FunctionCell::new(c"special.log_ndtr");
+
+    /// The even modified Mathieu function of the first kind Mc_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem1), of a whole m >= 0, q >= 0 and a real x (NaN for others). About 1e-13 relative to the size of the first and second kinds together. Example: mathieu_modcem1(0, 1e-12, log(2e6)) is near J_0(2) = 0.2238907791.
+    ///
+    /// Its outputs: `y` (data), `yp` (data). Optional arguments through [`MathieuModcem1`].
+    pub fn mathieu_modcem1<'a>(m: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> MathieuModcem1<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"q", q.into());
+        call.array(c"x", x.into());
+        MathieuModcem1 { call }
+    }
+
+    /// The call of [`mathieu_modcem1`]: its optional arguments, then [`MathieuModcem1::call`].
+    #[must_use]
+    pub struct MathieuModcem1<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> MathieuModcem1<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MATHIEU_MODCEM1)
+        }
+    }
+
+    static F_MATHIEU_MODCEM1: FunctionCell = FunctionCell::new(c"special.mathieu_modcem1");
+
+    /// The odd modified Mathieu function of the first kind Ms_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem1), of a whole m >= 1. As mathieu_modcem1.
+    ///
+    /// Its outputs: `y` (data), `yp` (data). Optional arguments through [`MathieuModsem1`].
+    pub fn mathieu_modsem1<'a>(m: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> MathieuModsem1<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"q", q.into());
+        call.array(c"x", x.into());
+        MathieuModsem1 { call }
+    }
+
+    /// The call of [`mathieu_modsem1`]: its optional arguments, then [`MathieuModsem1::call`].
+    #[must_use]
+    pub struct MathieuModsem1<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> MathieuModsem1<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MATHIEU_MODSEM1)
+        }
+    }
+
+    static F_MATHIEU_MODSEM1: FunctionCell = FunctionCell::new(c"special.mathieu_modsem1");
+
+    /// The even modified Mathieu function of the second kind Mc_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem2). As mathieu_modcem1, which with it has the Wronskian 2 / pi.
+    ///
+    /// Its outputs: `y` (data), `yp` (data). Optional arguments through [`MathieuModcem2`].
+    pub fn mathieu_modcem2<'a>(m: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> MathieuModcem2<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"q", q.into());
+        call.array(c"x", x.into());
+        MathieuModcem2 { call }
+    }
+
+    /// The call of [`mathieu_modcem2`]: its optional arguments, then [`MathieuModcem2::call`].
+    #[must_use]
+    pub struct MathieuModcem2<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> MathieuModcem2<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MATHIEU_MODCEM2)
+        }
+    }
+
+    static F_MATHIEU_MODCEM2: FunctionCell = FunctionCell::new(c"special.mathieu_modcem2");
+
+    /// The odd modified Mathieu function of the second kind Ms_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem2), of a whole m >= 1. As mathieu_modcem2.
+    ///
+    /// Its outputs: `y` (data), `yp` (data). Optional arguments through [`MathieuModsem2`].
+    pub fn mathieu_modsem2<'a>(m: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> MathieuModsem2<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"q", q.into());
+        call.array(c"x", x.into());
+        MathieuModsem2 { call }
+    }
+
+    /// The call of [`mathieu_modsem2`]: its optional arguments, then [`MathieuModsem2::call`].
+    #[must_use]
+    pub struct MathieuModsem2<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> MathieuModsem2<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MATHIEU_MODSEM2)
+        }
+    }
+
+    static F_MATHIEU_MODSEM2: FunctionCell = FunctionCell::new(c"special.mathieu_modsem2");
+
+    /// The prolate spheroidal radial function of the second kind and its derivative, of x > 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2). NaN unless 0 <= m <= n <= 1000 are whole and |c| <= 1000. With pro_rad1 it has the Wronskian 1 / (c (x^2 - 1)).
+    ///
+    /// Its outputs: `s` (data), `sp` (data). Optional arguments through [`ProRad2`].
+    pub fn pro_rad2<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> ProRad2<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"n", n.into());
+        call.array(c"c", c.into());
+        call.array(c"x", x.into());
+        ProRad2 { call }
+    }
+
+    /// The call of [`pro_rad2`]: its optional arguments, then [`ProRad2::call`].
+    #[must_use]
+    pub struct ProRad2<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ProRad2<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PRO_RAD2)
+        }
+    }
+
+    static F_PRO_RAD2: FunctionCell = FunctionCell::new(c"special.pro_rad2");
+
+    /// The oblate spheroidal radial function of the second kind and its derivative, of x >= 0 (NaN below), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2). As pro_rad2; with obl_rad1 it has the Wronskian 1 / (c (x^2 + 1)).
+    ///
+    /// Its outputs: `s` (data), `sp` (data). Optional arguments through [`OblRad2`].
+    pub fn obl_rad2<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> OblRad2<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"n", n.into());
+        call.array(c"c", c.into());
+        call.array(c"x", x.into());
+        OblRad2 { call }
+    }
+
+    /// The call of [`obl_rad2`]: its optional arguments, then [`OblRad2::call`].
+    #[must_use]
+    pub struct OblRad2<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> OblRad2<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_OBL_RAD2)
+        }
+    }
+
+    static F_OBL_RAD2: FunctionCell = FunctionCell::new(c"special.obl_rad2");
+
+    /// pro_ang1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_ang1_cv).
+    ///
+    /// Its outputs: `s` (data), `sp` (data). Optional arguments through [`ProAng1Cv`].
+    pub fn pro_ang1_cv<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, cv: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> ProAng1Cv<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"n", n.into());
+        call.array(c"c", c.into());
+        call.array(c"cv", cv.into());
+        call.array(c"x", x.into());
+        ProAng1Cv { call }
+    }
+
+    /// The call of [`pro_ang1_cv`]: its optional arguments, then [`ProAng1Cv::call`].
+    #[must_use]
+    pub struct ProAng1Cv<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ProAng1Cv<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PRO_ANG1_CV)
+        }
+    }
+
+    static F_PRO_ANG1_CV: FunctionCell = FunctionCell::new(c"special.pro_ang1_cv");
+
+    /// obl_ang1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_ang1_cv).
+    ///
+    /// Its outputs: `s` (data), `sp` (data). Optional arguments through [`OblAng1Cv`].
+    pub fn obl_ang1_cv<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, cv: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> OblAng1Cv<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"n", n.into());
+        call.array(c"c", c.into());
+        call.array(c"cv", cv.into());
+        call.array(c"x", x.into());
+        OblAng1Cv { call }
+    }
+
+    /// The call of [`obl_ang1_cv`]: its optional arguments, then [`OblAng1Cv::call`].
+    #[must_use]
+    pub struct OblAng1Cv<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> OblAng1Cv<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_OBL_ANG1_CV)
+        }
+    }
+
+    static F_OBL_ANG1_CV: FunctionCell = FunctionCell::new(c"special.obl_ang1_cv");
+
+    /// pro_rad1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad1_cv).
+    ///
+    /// Its outputs: `s` (data), `sp` (data). Optional arguments through [`ProRad1Cv`].
+    pub fn pro_rad1_cv<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, cv: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> ProRad1Cv<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"n", n.into());
+        call.array(c"c", c.into());
+        call.array(c"cv", cv.into());
+        call.array(c"x", x.into());
+        ProRad1Cv { call }
+    }
+
+    /// The call of [`pro_rad1_cv`]: its optional arguments, then [`ProRad1Cv::call`].
+    #[must_use]
+    pub struct ProRad1Cv<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ProRad1Cv<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PRO_RAD1_CV)
+        }
+    }
+
+    static F_PRO_RAD1_CV: FunctionCell = FunctionCell::new(c"special.pro_rad1_cv");
+
+    /// obl_rad1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad1_cv).
+    ///
+    /// Its outputs: `s` (data), `sp` (data). Optional arguments through [`OblRad1Cv`].
+    pub fn obl_rad1_cv<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, cv: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> OblRad1Cv<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"n", n.into());
+        call.array(c"c", c.into());
+        call.array(c"cv", cv.into());
+        call.array(c"x", x.into());
+        OblRad1Cv { call }
+    }
+
+    /// The call of [`obl_rad1_cv`]: its optional arguments, then [`OblRad1Cv::call`].
+    #[must_use]
+    pub struct OblRad1Cv<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> OblRad1Cv<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_OBL_RAD1_CV)
+        }
+    }
+
+    static F_OBL_RAD1_CV: FunctionCell = FunctionCell::new(c"special.obl_rad1_cv");
+
+    /// pro_rad2 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2_cv).
+    ///
+    /// Its outputs: `s` (data), `sp` (data). Optional arguments through [`ProRad2Cv`].
+    pub fn pro_rad2_cv<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, cv: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> ProRad2Cv<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"n", n.into());
+        call.array(c"c", c.into());
+        call.array(c"cv", cv.into());
+        call.array(c"x", x.into());
+        ProRad2Cv { call }
+    }
+
+    /// The call of [`pro_rad2_cv`]: its optional arguments, then [`ProRad2Cv::call`].
+    #[must_use]
+    pub struct ProRad2Cv<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ProRad2Cv<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PRO_RAD2_CV)
+        }
+    }
+
+    static F_PRO_RAD2_CV: FunctionCell = FunctionCell::new(c"special.pro_rad2_cv");
+
+    /// obl_rad2 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2_cv).
+    ///
+    /// Its outputs: `s` (data), `sp` (data). Optional arguments through [`OblRad2Cv`].
+    pub fn obl_rad2_cv<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, cv: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> OblRad2Cv<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"n", n.into());
+        call.array(c"c", c.into());
+        call.array(c"cv", cv.into());
+        call.array(c"x", x.into());
+        OblRad2Cv { call }
+    }
+
+    /// The call of [`obl_rad2_cv`]: its optional arguments, then [`OblRad2Cv::call`].
+    #[must_use]
+    pub struct OblRad2Cv<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> OblRad2Cv<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_OBL_RAD2_CV)
+        }
+    }
+
+    static F_OBL_RAD2_CV: FunctionCell = FunctionCell::new(c"special.obl_rad2_cv");
+
+    /// The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`ProCvSeq`].
+    pub fn pro_cv_seq<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>) -> ProCvSeq<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"n", n.into());
+        call.array(c"c", c.into());
+        ProCvSeq { call }
+    }
+
+    /// The call of [`pro_cv_seq`]: its optional arguments, then [`ProCvSeq::call`].
+    #[must_use]
+    pub struct ProCvSeq<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ProCvSeq<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PRO_CV_SEQ)
+        }
+    }
+
+    static F_PRO_CV_SEQ: FunctionCell = FunctionCell::new(c"special.pro_cv_seq");
+
+    /// The characteristic values of the oblate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.obl_cv_seq). As pro_cv_seq.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`OblCvSeq`].
+    pub fn obl_cv_seq<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>) -> OblCvSeq<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"n", n.into());
+        call.array(c"c", c.into());
+        OblCvSeq { call }
+    }
+
+    /// The call of [`obl_cv_seq`]: its optional arguments, then [`OblCvSeq::call`].
+    #[must_use]
+    pub struct OblCvSeq<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> OblCvSeq<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_OBL_CV_SEQ)
+        }
+    }
+
+    static F_OBL_CV_SEQ: FunctionCell = FunctionCell::new(c"special.obl_cv_seq");
+
+    /// The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula of q and m, at most 251). Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`MathieuEvenCoef`].
+    pub fn mathieu_even_coef<'a>(m: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> MathieuEvenCoef<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"q", q.into());
+        MathieuEvenCoef { call }
+    }
+
+    /// The call of [`mathieu_even_coef`]: its optional arguments, then [`MathieuEvenCoef::call`].
+    #[must_use]
+    pub struct MathieuEvenCoef<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> MathieuEvenCoef<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MATHIEU_EVEN_COEF)
+        }
+    }
+
+    static F_MATHIEU_EVEN_COEF: FunctionCell = FunctionCell::new(c"special.mathieu_even_coef");
+
+    /// The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`MathieuOddCoef`].
+    pub fn mathieu_odd_coef<'a>(m: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> MathieuOddCoef<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"q", q.into());
+        MathieuOddCoef { call }
+    }
+
+    /// The call of [`mathieu_odd_coef`]: its optional arguments, then [`MathieuOddCoef::call`].
+    #[must_use]
+    pub struct MathieuOddCoef<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> MathieuOddCoef<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MATHIEU_ODD_COEF)
+        }
+    }
+
+    static F_MATHIEU_ODD_COEF: FunctionCell = FunctionCell::new(c"special.mathieu_odd_coef");
+
+    /// The modified Fresnel integrals F+(x), the integral of exp(i t^2) from x to inf, and K+(x) = exp(-i (x^2 + pi / 4)) F+(x) / sqrt(pi), element by element, two complex arrays (scipy.special.modfresnelp). About 1e-14. Example: modfresnelp(0.0) is ((1 + 1j) sqrt(pi / 8), 0.5).
+    ///
+    /// Its outputs: `f` (data), `k` (data). Optional arguments through [`Modfresnelp`].
+    pub fn modfresnelp<'a>(x: impl Into<ArrayRef<'a>>) -> Modfresnelp<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        Modfresnelp { call }
+    }
+
+    /// The call of [`modfresnelp`]: its optional arguments, then [`Modfresnelp::call`].
+    #[must_use]
+    pub struct Modfresnelp<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Modfresnelp<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MODFRESNELP)
+        }
+    }
+
+    static F_MODFRESNELP: FunctionCell = FunctionCell::new(c"special.modfresnelp");
+
+    /// The modified Fresnel integrals F-(x) and K-(x), modfresnelp's with -i for i: their complex conjugates, element by element, two complex arrays (scipy.special.modfresnelm).
+    ///
+    /// Its outputs: `f` (data), `k` (data). Optional arguments through [`Modfresnelm`].
+    pub fn modfresnelm<'a>(x: impl Into<ArrayRef<'a>>) -> Modfresnelm<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        Modfresnelm { call }
+    }
+
+    /// The call of [`modfresnelm`]: its optional arguments, then [`Modfresnelm::call`].
+    #[must_use]
+    pub struct Modfresnelm<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Modfresnelm<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MODFRESNELM)
+        }
+    }
+
+    static F_MODFRESNELM: FunctionCell = FunctionCell::new(c"special.modfresnelm");
+
+    /// The integrals from 0 to x of Ai(t), Bi(t), Ai(-t) and Bi(-t), in that order, element by element, four arrays (scipy.special.itairy). About 1e-14 relative away from their zeros. At inf 1/3, inf, 2/3 and 0.
+    ///
+    /// Its outputs: `Apt` (data), `Bpt` (data), `Ant` (data), `Bnt` (data). Optional arguments through [`Itairy`].
+    pub fn itairy<'a>(x: impl Into<ArrayRef<'a>>) -> Itairy<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        Itairy { call }
+    }
+
+    /// The call of [`itairy`]: its optional arguments, then [`Itairy::call`].
+    #[must_use]
+    pub struct Itairy<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Itairy<'a> {
+        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
+        pub fn out(mut self, out: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ITAIRY)
+        }
+    }
+
+    static F_ITAIRY: FunctionCell = FunctionCell::new(c"special.itairy");
+
+    /// The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros).
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`BerZeros`].
+    pub fn ber_zeros<'a>(nt: impl Into<ArrayRef<'a>>) -> BerZeros<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"nt", nt.into());
+        BerZeros { call }
+    }
+
+    /// The call of [`ber_zeros`]: its optional arguments, then [`BerZeros::call`].
+    #[must_use]
+    pub struct BerZeros<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BerZeros<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BER_ZEROS)
+        }
+    }
+
+    static F_BER_ZEROS: FunctionCell = FunctionCell::new(c"special.ber_zeros");
+
+    /// The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros).
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`BeiZeros`].
+    pub fn bei_zeros<'a>(nt: impl Into<ArrayRef<'a>>) -> BeiZeros<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"nt", nt.into());
+        BeiZeros { call }
+    }
+
+    /// The call of [`bei_zeros`]: its optional arguments, then [`BeiZeros::call`].
+    #[must_use]
+    pub struct BeiZeros<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BeiZeros<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BEI_ZEROS)
+        }
+    }
+
+    static F_BEI_ZEROS: FunctionCell = FunctionCell::new(c"special.bei_zeros");
+
+    /// The first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros).
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`KerZeros`].
+    pub fn ker_zeros<'a>(nt: impl Into<ArrayRef<'a>>) -> KerZeros<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"nt", nt.into());
+        KerZeros { call }
+    }
+
+    /// The call of [`ker_zeros`]: its optional arguments, then [`KerZeros::call`].
+    #[must_use]
+    pub struct KerZeros<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> KerZeros<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KER_ZEROS)
+        }
+    }
+
+    static F_KER_ZEROS: FunctionCell = FunctionCell::new(c"special.ker_zeros");
+
+    /// The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros).
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`KeiZeros`].
+    pub fn kei_zeros<'a>(nt: impl Into<ArrayRef<'a>>) -> KeiZeros<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"nt", nt.into());
+        KeiZeros { call }
+    }
+
+    /// The call of [`kei_zeros`]: its optional arguments, then [`KeiZeros::call`].
+    #[must_use]
+    pub struct KeiZeros<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> KeiZeros<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KEI_ZEROS)
+        }
+    }
+
+    static F_KEI_ZEROS: FunctionCell = FunctionCell::new(c"special.kei_zeros");
+
+    /// The first nt zeros above 0 of the derivative of the Kelvin function ber, float64, ascending (scipy.special.berp_zeros).
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`BerpZeros`].
+    pub fn berp_zeros<'a>(nt: impl Into<ArrayRef<'a>>) -> BerpZeros<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"nt", nt.into());
+        BerpZeros { call }
+    }
+
+    /// The call of [`berp_zeros`]: its optional arguments, then [`BerpZeros::call`].
+    #[must_use]
+    pub struct BerpZeros<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BerpZeros<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BERP_ZEROS)
+        }
+    }
+
+    static F_BERP_ZEROS: FunctionCell = FunctionCell::new(c"special.berp_zeros");
+
+    /// The first nt zeros above 0 of the derivative of the Kelvin function bei, float64, ascending (scipy.special.beip_zeros).
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`BeipZeros`].
+    pub fn beip_zeros<'a>(nt: impl Into<ArrayRef<'a>>) -> BeipZeros<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"nt", nt.into());
+        BeipZeros { call }
+    }
+
+    /// The call of [`beip_zeros`]: its optional arguments, then [`BeipZeros::call`].
+    #[must_use]
+    pub struct BeipZeros<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BeipZeros<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BEIP_ZEROS)
+        }
+    }
+
+    static F_BEIP_ZEROS: FunctionCell = FunctionCell::new(c"special.beip_zeros");
+
+    /// The first nt zeros above 0 of the derivative of the Kelvin function ker, float64, ascending (scipy.special.kerp_zeros).
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`KerpZeros`].
+    pub fn kerp_zeros<'a>(nt: impl Into<ArrayRef<'a>>) -> KerpZeros<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"nt", nt.into());
+        KerpZeros { call }
+    }
+
+    /// The call of [`kerp_zeros`]: its optional arguments, then [`KerpZeros::call`].
+    #[must_use]
+    pub struct KerpZeros<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> KerpZeros<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KERP_ZEROS)
+        }
+    }
+
+    static F_KERP_ZEROS: FunctionCell = FunctionCell::new(c"special.kerp_zeros");
+
+    /// The first nt zeros above 0 of the derivative of the Kelvin function kei, float64, ascending (scipy.special.keip_zeros).
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`KeipZeros`].
+    pub fn keip_zeros<'a>(nt: impl Into<ArrayRef<'a>>) -> KeipZeros<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"nt", nt.into());
+        KeipZeros { call }
+    }
+
+    /// The call of [`keip_zeros`]: its optional arguments, then [`KeipZeros::call`].
+    #[must_use]
+    pub struct KeipZeros<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> KeipZeros<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KEIP_ZEROS)
+        }
+    }
+
+    static F_KEIP_ZEROS: FunctionCell = FunctionCell::new(c"special.keip_zeros");
+
+    /// The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker, kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros).
+    ///
+    /// Its outputs: `ber` (data), `bei` (data), `ker` (data), `kei` (data), `berp` (data), `beip` (data), `kerp` (data), `keip` (data). Optional arguments through [`KelvinZeros`].
+    pub fn kelvin_zeros<'a>(nt: impl Into<ArrayRef<'a>>) -> KelvinZeros<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"nt", nt.into());
+        KelvinZeros { call }
+    }
+
+    /// The call of [`kelvin_zeros`]: its optional arguments, then [`KelvinZeros::call`].
+    #[must_use]
+    pub struct KelvinZeros<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> KelvinZeros<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KELVIN_ZEROS)
+        }
+    }
+
+    static F_KELVIN_ZEROS: FunctionCell = FunctionCell::new(c"special.kelvin_zeros");
+
+    /// The first nt zeros of the error function in the first quadrant of the complex plane, by size, complex128 (scipy.special.erf_zeros). Example: erf_zeros(1) is [1.45061616+1.880943j].
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`ErfZeros`].
+    pub fn erf_zeros<'a>(nt: impl Into<ArrayRef<'a>>) -> ErfZeros<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"nt", nt.into());
+        ErfZeros { call }
+    }
+
+    /// The call of [`erf_zeros`]: its optional arguments, then [`ErfZeros::call`].
+    #[must_use]
+    pub struct ErfZeros<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ErfZeros<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ERF_ZEROS)
+        }
+    }
+
+    static F_ERF_ZEROS: FunctionCell = FunctionCell::new(c"special.erf_zeros");
+
+    /// The first nt zeros of the Fresnel integral C in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnelc_zeros).
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`FresnelcZeros`].
+    pub fn fresnelc_zeros<'a>(nt: impl Into<ArrayRef<'a>>) -> FresnelcZeros<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"nt", nt.into());
+        FresnelcZeros { call }
+    }
+
+    /// The call of [`fresnelc_zeros`]: its optional arguments, then [`FresnelcZeros::call`].
+    #[must_use]
+    pub struct FresnelcZeros<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> FresnelcZeros<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_FRESNELC_ZEROS)
+        }
+    }
+
+    static F_FRESNELC_ZEROS: FunctionCell = FunctionCell::new(c"special.fresnelc_zeros");
+
+    /// The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnels_zeros).
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`FresnelsZeros`].
+    pub fn fresnels_zeros<'a>(nt: impl Into<ArrayRef<'a>>) -> FresnelsZeros<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"nt", nt.into());
+        FresnelsZeros { call }
+    }
+
+    /// The call of [`fresnels_zeros`]: its optional arguments, then [`FresnelsZeros::call`].
+    #[must_use]
+    pub struct FresnelsZeros<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> FresnelsZeros<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_FRESNELS_ZEROS)
+        }
+    }
+
+    static F_FRESNELS_ZEROS: FunctionCell = FunctionCell::new(c"special.fresnels_zeros");
+
+    /// The first nt zeros of the Fresnel integrals S and C in the first quadrant of the complex plane, two complex128 arrays in that order (scipy.special.fresnel_zeros).
+    ///
+    /// Its outputs: `zeros_sine` (data), `zeros_cosine` (data). Optional arguments through [`FresnelZeros`].
+    pub fn fresnel_zeros<'a>(nt: impl Into<ArrayRef<'a>>) -> FresnelZeros<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"nt", nt.into());
+        FresnelZeros { call }
+    }
+
+    /// The call of [`fresnel_zeros`]: its optional arguments, then [`FresnelZeros::call`].
+    #[must_use]
+    pub struct FresnelZeros<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> FresnelZeros<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_FRESNEL_ZEROS)
+        }
+    }
+
+    static F_FRESNEL_ZEROS: FunctionCell = FunctionCell::new(c"special.fresnel_zeros");
+
+    /// The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 / sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). Example: roots_chebyc(1) is ([0], [2 pi]).
+    ///
+    /// Its outputs: `x` (data), `w` (data), `mu` (data). Optional arguments through [`RootsChebyc`].
+    pub fn roots_chebyc<'a>(n: impl Into<ArrayRef<'a>>) -> RootsChebyc<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"n", n.into());
+        RootsChebyc { call }
+    }
+
+    /// The call of [`roots_chebyc`]: its optional arguments, then [`RootsChebyc::call`].
+    #[must_use]
+    pub struct RootsChebyc<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RootsChebyc<'a> {
+        /// Also return the sum of the weights (default `False`).
+        pub fn mu(mut self, mu: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"mu", Value::Bool(mu));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ROOTS_CHEBYC)
+        }
+    }
+
+    static F_ROOTS_CHEBYC: FunctionCell = FunctionCell::new(c"special.roots_chebyc");
+
+    /// The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [-2, 2], for the weight sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebys). Example: roots_chebys(1) is ([0], [pi]).
+    ///
+    /// Its outputs: `x` (data), `w` (data), `mu` (data). Optional arguments through [`RootsChebys`].
+    pub fn roots_chebys<'a>(n: impl Into<ArrayRef<'a>>) -> RootsChebys<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"n", n.into());
+        RootsChebys { call }
+    }
+
+    /// The call of [`roots_chebys`]: its optional arguments, then [`RootsChebys::call`].
+    #[must_use]
+    pub struct RootsChebys<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RootsChebys<'a> {
+        /// Also return the sum of the weights (default `False`).
+        pub fn mu(mut self, mu: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"mu", Value::Bool(mu));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ROOTS_CHEBYS)
+        }
+    }
+
+    static F_ROOTS_CHEBYS: FunctionCell = FunctionCell::new(c"special.roots_chebys");
+
+    /// The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). Example: roots_sh_legendre(1) is ([0.5], [1]).
+    ///
+    /// Its outputs: `x` (data), `w` (data), `mu` (data). Optional arguments through [`RootsShLegendre`].
+    pub fn roots_sh_legendre<'a>(n: impl Into<ArrayRef<'a>>) -> RootsShLegendre<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"n", n.into());
+        RootsShLegendre { call }
+    }
+
+    /// The call of [`roots_sh_legendre`]: its optional arguments, then [`RootsShLegendre::call`].
+    #[must_use]
+    pub struct RootsShLegendre<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RootsShLegendre<'a> {
+        /// Also return the sum of the weights (default `False`).
+        pub fn mu(mut self, mu: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"mu", Value::Bool(mu));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ROOTS_SH_LEGENDRE)
+        }
+    }
+
+    static F_ROOTS_SH_LEGENDRE: FunctionCell = FunctionCell::new(c"special.roots_sh_legendre");
+
+    /// The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [0, 1], for the weight 1 / sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyt). Example: roots_sh_chebyt(1) is ([0.5], [pi]).
+    ///
+    /// Its outputs: `x` (data), `w` (data), `mu` (data). Optional arguments through [`RootsShChebyt`].
+    pub fn roots_sh_chebyt<'a>(n: impl Into<ArrayRef<'a>>) -> RootsShChebyt<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"n", n.into());
+        RootsShChebyt { call }
+    }
+
+    /// The call of [`roots_sh_chebyt`]: its optional arguments, then [`RootsShChebyt::call`].
+    #[must_use]
+    pub struct RootsShChebyt<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RootsShChebyt<'a> {
+        /// Also return the sum of the weights (default `False`).
+        pub fn mu(mut self, mu: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"mu", Value::Bool(mu));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ROOTS_SH_CHEBYT)
+        }
+    }
+
+    static F_ROOTS_SH_CHEBYT: FunctionCell = FunctionCell::new(c"special.roots_sh_chebyt");
+
+    /// The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [0, 1], for the weight sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyu). Example: roots_sh_chebyu(1) is ([0.5], [pi / 8]).
+    ///
+    /// Its outputs: `x` (data), `w` (data), `mu` (data). Optional arguments through [`RootsShChebyu`].
+    pub fn roots_sh_chebyu<'a>(n: impl Into<ArrayRef<'a>>) -> RootsShChebyu<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"n", n.into());
+        RootsShChebyu { call }
+    }
+
+    /// The call of [`roots_sh_chebyu`]: its optional arguments, then [`RootsShChebyu::call`].
+    #[must_use]
+    pub struct RootsShChebyu<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RootsShChebyu<'a> {
+        /// Also return the sum of the weights (default `False`).
+        pub fn mu(mut self, mu: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"mu", Value::Bool(mu));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ROOTS_SH_CHEBYU)
+        }
+    }
+
+    static F_ROOTS_SH_CHEBYU: FunctionCell = FunctionCell::new(c"special.roots_sh_chebyu");
+
+    /// The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1), float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]).
+    ///
+    /// Its outputs: `x` (data), `w` (data), `mu` (data). Optional arguments through [`RootsShJacobi`].
+    pub fn roots_sh_jacobi<'a>(n: impl Into<ArrayRef<'a>>, p1: impl Into<ArrayRef<'a>>, q1: impl Into<ArrayRef<'a>>) -> RootsShJacobi<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"n", n.into());
+        call.array(c"p1", p1.into());
+        call.array(c"q1", q1.into());
+        RootsShJacobi { call }
+    }
+
+    /// The call of [`roots_sh_jacobi`]: its optional arguments, then [`RootsShJacobi::call`].
+    #[must_use]
+    pub struct RootsShJacobi<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RootsShJacobi<'a> {
+        /// Also return the sum of the weights (default `False`).
+        pub fn mu(mut self, mu: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"mu", Value::Bool(mu));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ROOTS_SH_JACOBI)
+        }
+    }
+
+    static F_ROOTS_SH_JACOBI: FunctionCell = FunctionCell::new(c"special.roots_sh_jacobi");
+
+    /// The associated (generalized) Laguerre polynomial of degree n and order k at x, element by element over the broadcast arguments (scipy.special.assoc_laguerre): eval_genlaguerre(n, k, x) with its arguments in the older order. Example: assoc_laguerre(1.0, 1, 2) is 2.0.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`AssocLaguerre`].
+    pub fn assoc_laguerre<'a>(x: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>) -> AssocLaguerre<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        call.array(c"n", n.into());
+        AssocLaguerre { call }
+    }
+
+    /// The call of [`assoc_laguerre`]: its optional arguments, then [`AssocLaguerre::call`].
+    #[must_use]
+    pub struct AssocLaguerre<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> AssocLaguerre<'a> {
+        /// the array `k` (F32/F64).
+        pub fn k(mut self, k: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"k", k.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ASSOC_LAGUERRE)
+        }
+    }
+
+    static F_ASSOC_LAGUERRE: FunctionCell = FunctionCell::new(c"special.assoc_laguerre");
+
+    /// The periodic sinc function, or Dirichlet kernel, sin(n x / 2) / (n sin(x / 2)), element by element over the broadcast arguments (scipy.special.diric); 1 or -1 at the whole turns, NaN for an n that is no whole number above 0. Example: diric(pi, 3) is -1/3.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Diric`].
+    pub fn diric<'a>(x: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>) -> Diric<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        call.array(c"n", n.into());
+        Diric { call }
+    }
+
+    /// The call of [`diric`]: its optional arguments, then [`Diric::call`].
+    #[must_use]
+    pub struct Diric<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Diric<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_DIRIC)
+        }
+    }
+
+    static F_DIRIC: FunctionCell = FunctionCell::new(c"special.diric");
+
+    /// The cumulative distribution function of Tukey's lambda distribution, element by element over the broadcast arguments (scipy.special.tklmbda): the p with (p^lmbda - (1 - p)^lmbda) / lmbda = x; the logistic function at lmbda = 0. Example: tklmbda(0.5, 1.0) is 0.75.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Tklmbda`].
+    pub fn tklmbda<'a>(x: impl Into<ArrayRef<'a>>, lmbda: impl Into<ArrayRef<'a>>) -> Tklmbda<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        call.array(c"lmbda", lmbda.into());
+        Tklmbda { call }
+    }
+
+    /// The call of [`tklmbda`]: its optional arguments, then [`Tklmbda::call`].
+    #[must_use]
+    pub struct Tklmbda<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Tklmbda<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_TKLMBDA)
+        }
+    }
+
+    static F_TKLMBDA: FunctionCell = FunctionCell::new(c"special.tklmbda");
+
+    /// The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. Example: lmbda(0.5, 1.0)[0] is [sin(1)].
+    ///
+    /// Its outputs: `vl` (data), `dl` (data). Optional arguments through [`Lmbda`].
+    pub fn lmbda<'a>(v: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Lmbda<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"v", v.into());
+        call.array(c"x", x.into());
+        Lmbda { call }
+    }
+
+    /// The call of [`lmbda`]: its optional arguments, then [`Lmbda::call`].
+    #[must_use]
+    pub struct Lmbda<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Lmbda<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LMBDA)
+        }
+    }
+
+    static F_LMBDA: FunctionCell = FunctionCell::new(c"special.lmbda");
+
+    /// The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_jn). Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).
+    ///
+    /// Its outputs: `jn` (data), `jnp` (data). Optional arguments through [`RiccatiJn`].
+    pub fn riccati_jn<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> RiccatiJn<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"n", n.into());
+        call.array(c"x", x.into());
+        RiccatiJn { call }
+    }
+
+    /// The call of [`riccati_jn`]: its optional arguments, then [`RiccatiJn::call`].
+    #[must_use]
+    pub struct RiccatiJn<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RiccatiJn<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_RICCATI_JN)
+        }
+    }
+
+    static F_RICCATI_JN: FunctionCell = FunctionCell::new(c"special.riccati_jn");
+
+    /// The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_yn). Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).
+    ///
+    /// Its outputs: `yn` (data), `ynp` (data). Optional arguments through [`RiccatiYn`].
+    pub fn riccati_yn<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> RiccatiYn<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"n", n.into());
+        call.array(c"x", x.into());
+        RiccatiYn { call }
+    }
+
+    /// The call of [`riccati_yn`]: its optional arguments, then [`RiccatiYn::call`].
+    #[must_use]
+    pub struct RiccatiYn<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RiccatiYn<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_RICCATI_YN)
+        }
+    }
+
+    static F_RICCATI_YN: FunctionCell = FunctionCell::new(c"special.riccati_yn");
+
+    /// The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]).
+    ///
+    /// Its outputs: `dv` (data), `dp` (data). Optional arguments through [`PbdvSeq`].
+    pub fn pbdv_seq<'a>(v: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> PbdvSeq<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"v", v.into());
+        call.array(c"x", x.into());
+        PbdvSeq { call }
+    }
+
+    /// The call of [`pbdv_seq`]: its optional arguments, then [`PbdvSeq::call`].
+    #[must_use]
+    pub struct PbdvSeq<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> PbdvSeq<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PBDV_SEQ)
+        }
+    }
+
+    static F_PBDV_SEQ: FunctionCell = FunctionCell::new(c"special.pbdv_seq");
+
+    /// The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbvv_seq). As pbdv_seq.
+    ///
+    /// Its outputs: `dv` (data), `dp` (data). Optional arguments through [`PbvvSeq`].
+    pub fn pbvv_seq<'a>(v: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> PbvvSeq<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"v", v.into());
+        call.array(c"x", x.into());
+        PbvvSeq { call }
+    }
+
+    /// The call of [`pbvv_seq`]: its optional arguments, then [`PbvvSeq::call`].
+    #[must_use]
+    pub struct PbvvSeq<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> PbvvSeq<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PBVV_SEQ)
+        }
+    }
+
+    static F_PBVV_SEQ: FunctionCell = FunctionCell::new(c"special.pbvv_seq");
+
+    /// The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).
+    ///
+    /// Its outputs: `dv` (data), `dp` (data). Optional arguments through [`PbdnSeq`].
+    pub fn pbdn_seq<'a>(n: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> PbdnSeq<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"n", n.into());
+        call.array(c"z", z.into());
+        PbdnSeq { call }
+    }
+
+    /// The call of [`pbdn_seq`]: its optional arguments, then [`PbdnSeq::call`].
+    #[must_use]
+    pub struct PbdnSeq<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> PbdnSeq<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PBDN_SEQ)
+        }
+    }
+
+    static F_PBDN_SEQ: FunctionCell = FunctionCell::new(c"special.pbdn_seq");
+
+    /// The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).
+    ///
+    /// Its outputs: `Qmn_z` (data), `Qmn_d_z` (data). Optional arguments through [`Lqmn`].
+    pub fn lqmn<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Lqmn<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"m", m.into());
+        call.array(c"n", n.into());
+        call.array(c"z", z.into());
+        Lqmn { call }
+    }
+
+    /// The call of [`lqmn`]: its optional arguments, then [`Lqmn::call`].
+    #[must_use]
+    pub struct Lqmn<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Lqmn<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LQMN)
+        }
+    }
+
+    static F_LQMN: FunctionCell = FunctionCell::new(c"special.lqmn");
+
+    /// The ellipsoidal harmonic (Lame function of the first kind) of degree n and number p at s, element by element over the broadcast arguments (scipy.special.ellip_harm). Degrees up to 1000, the error relative to the function's largest size in s's interval; NaN beyond, for p outside 1 to 2 n + 1 and unless 0 < h2 < k2. Example: ellip_harm(5, 8, 1, 1, 2.5) is 2.5.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`EllipHarm`].
+    pub fn ellip_harm<'a>(h2: impl Into<ArrayRef<'a>>, k2: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, s: impl Into<ArrayRef<'a>>) -> EllipHarm<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"h2", h2.into());
+        call.array(c"k2", k2.into());
+        call.array(c"n", n.into());
+        call.array(c"p", p.into());
+        call.array(c"s", s.into());
+        EllipHarm { call }
+    }
+
+    /// The call of [`ellip_harm`]: its optional arguments, then [`EllipHarm::call`].
+    #[must_use]
+    pub struct EllipHarm<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> EllipHarm<'a> {
+        /// The sign of the root of |s^2 - h2|, 1 or -1 (default `1`).
+        pub fn signm(mut self, signm: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"signm", Value::Int(signm));
+            self
+        }
+
+        /// The sign of the root of |s^2 - k2|, 1 or -1 (default `1`).
+        pub fn signn(mut self, signn: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"signn", Value::Int(signn));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ELLIP_HARM)
+        }
+    }
+
+    static F_ELLIP_HARM: FunctionCell = FunctionCell::new(c"special.ellip_harm");
+
+    /// The ellipsoidal harmonic (Lame function) of the second kind of degree n and number p at s, |s| >= sqrt(k2) (NaN between), element by element over the broadcast arguments (scipy.special.ellip_harm_2). Degrees up to 1000, as ellip_harm. Example: ellip_harm_2(2, 4, 0, 1, 2.0) is 0.927037338650686.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`EllipHarm2`].
+    pub fn ellip_harm_2<'a>(h2: impl Into<ArrayRef<'a>>, k2: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, s: impl Into<ArrayRef<'a>>) -> EllipHarm2<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"h2", h2.into());
+        call.array(c"k2", k2.into());
+        call.array(c"n", n.into());
+        call.array(c"p", p.into());
+        call.array(c"s", s.into());
+        EllipHarm2 { call }
+    }
+
+    /// The call of [`ellip_harm_2`]: its optional arguments, then [`EllipHarm2::call`].
+    #[must_use]
+    pub struct EllipHarm2<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> EllipHarm2<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ELLIP_HARM_2)
+        }
+    }
+
+    static F_ELLIP_HARM_2: FunctionCell = FunctionCell::new(c"special.ellip_harm_2");
+
+    /// The normalization constant of the ellipsoidal harmonic of degree n and number p, element by element over the broadcast arguments (scipy.special.ellip_normal). Degrees up to 1000, as ellip_harm. Example: ellip_normal(5, 8, 0, 1) is 4 pi.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`EllipNormal`].
+    pub fn ellip_normal<'a>(h2: impl Into<ArrayRef<'a>>, k2: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> EllipNormal<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"h2", h2.into());
+        call.array(c"k2", k2.into());
+        call.array(c"n", n.into());
+        call.array(c"p", p.into());
+        EllipNormal { call }
+    }
+
+    /// The call of [`ellip_normal`]: its optional arguments, then [`EllipNormal::call`].
+    #[must_use]
+    pub struct EllipNormal<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> EllipNormal<'a> {
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ELLIP_NORMAL)
+        }
+    }
+
+    static F_ELLIP_NORMAL: FunctionCell = FunctionCell::new(c"special.ellip_normal");
+
+    /// The number of successes k, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrik); 0 where bdtr(0, n, p) is y or more. NaN outside the domain. Found by halving, to about 1e-14 over the function's slope.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Bdtrik`].
+    pub fn bdtrik<'a>(y: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Bdtrik<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"y", y.into());
+        call.array(c"n", n.into());
+        call.array(c"p", p.into());
+        Bdtrik { call }
+    }
+
+    /// The call of [`bdtrik`]: its optional arguments, then [`Bdtrik::call`].
+    #[must_use]
+    pub struct Bdtrik<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Bdtrik<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BDTRIK)
+        }
+    }
+
+    static F_BDTRIK: FunctionCell = FunctionCell::new(c"special.bdtrik");
+
+    /// The number of trials n, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrin). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Bdtrin`].
+    pub fn bdtrin<'a>(k: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Bdtrin<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"k", k.into());
+        call.array(c"y", y.into());
+        call.array(c"p", p.into());
+        Bdtrin { call }
+    }
+
+    /// The call of [`bdtrin`]: its optional arguments, then [`Bdtrin::call`].
+    #[must_use]
+    pub struct Bdtrin<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Bdtrin<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BDTRIN)
+        }
+    }
+
+    static F_BDTRIN: FunctionCell = FunctionCell::new(c"special.bdtrin");
+
+    /// The a at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtria). As bdtrik. Example: btdtria(0.25, 1.0, 0.5) is 2.0.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Btdtria`].
+    pub fn btdtria<'a>(p: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Btdtria<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"p", p.into());
+        call.array(c"b", b.into());
+        call.array(c"x", x.into());
+        Btdtria { call }
+    }
+
+    /// The call of [`btdtria`]: its optional arguments, then [`Btdtria::call`].
+    #[must_use]
+    pub struct Btdtria<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Btdtria<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BTDTRIA)
+        }
+    }
+
+    static F_BTDTRIA: FunctionCell = FunctionCell::new(c"special.btdtria");
+
+    /// The b at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtrib). As bdtrik. Example: btdtrib(1.0, 0.75, 0.5) is 2.0.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Btdtrib`].
+    pub fn btdtrib<'a>(a: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Btdtrib<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        call.array(c"p", p.into());
+        call.array(c"x", x.into());
+        Btdtrib { call }
+    }
+
+    /// The call of [`btdtrib`]: its optional arguments, then [`Btdtrib::call`].
+    #[must_use]
+    pub struct Btdtrib<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Btdtrib<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BTDTRIB)
+        }
+    }
+
+    static F_BTDTRIB: FunctionCell = FunctionCell::new(c"special.btdtrib");
+
+    /// The denominator degrees of freedom at which the F distribution function fdtr(dfn, dfd, x) is p, element by element over the broadcast arguments (scipy.special.fdtridfd). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Fdtridfd`].
+    pub fn fdtridfd<'a>(dfn: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Fdtridfd<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"dfn", dfn.into());
+        call.array(c"p", p.into());
+        call.array(c"x", x.into());
+        Fdtridfd { call }
+    }
+
+    /// The call of [`fdtridfd`]: its optional arguments, then [`Fdtridfd::call`].
+    #[must_use]
+    pub struct Fdtridfd<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Fdtridfd<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_FDTRIDFD)
+        }
+    }
+
+    static F_FDTRIDFD: FunctionCell = FunctionCell::new(c"special.fdtridfd");
+
+    /// The number of failures k, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrik). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Nbdtrik`].
+    pub fn nbdtrik<'a>(y: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Nbdtrik<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"y", y.into());
+        call.array(c"n", n.into());
+        call.array(c"p", p.into());
+        Nbdtrik { call }
+    }
+
+    /// The call of [`nbdtrik`]: its optional arguments, then [`Nbdtrik::call`].
+    #[must_use]
+    pub struct Nbdtrik<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Nbdtrik<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NBDTRIK)
+        }
+    }
+
+    static F_NBDTRIK: FunctionCell = FunctionCell::new(c"special.nbdtrik");
+
+    /// The number of successes n, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrin). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Nbdtrin`].
+    pub fn nbdtrin<'a>(k: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Nbdtrin<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"k", k.into());
+        call.array(c"y", y.into());
+        call.array(c"p", p.into());
+        Nbdtrin { call }
+    }
+
+    /// The call of [`nbdtrin`]: its optional arguments, then [`Nbdtrin::call`].
+    #[must_use]
+    pub struct Nbdtrin<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Nbdtrin<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NBDTRIN)
+        }
+    }
+
+    static F_NBDTRIN: FunctionCell = FunctionCell::new(c"special.nbdtrin");
+
+    /// The degrees of freedom at which Student's distribution function stdtr(df, t) is p, element by element over the broadcast arguments (scipy.special.stdtridf). NaN where no df gives p. As bdtrik. Example: stdtridf(0.75, 1.0) is 1.0.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Stdtridf`].
+    pub fn stdtridf<'a>(p: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> Stdtridf<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"p", p.into());
+        call.array(c"t", t.into());
+        Stdtridf { call }
+    }
+
+    /// The call of [`stdtridf`]: its optional arguments, then [`Stdtridf::call`].
+    #[must_use]
+    pub struct Stdtridf<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Stdtridf<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_STDTRIDF)
+        }
+    }
+
+    static F_STDTRIDF: FunctionCell = FunctionCell::new(c"special.stdtridf");
+
+    /// The shape b at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrib). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Gdtrib`].
+    pub fn gdtrib<'a>(a: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Gdtrib<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        call.array(c"p", p.into());
+        call.array(c"x", x.into());
+        Gdtrib { call }
+    }
+
+    /// The call of [`gdtrib`]: its optional arguments, then [`Gdtrib::call`].
+    #[must_use]
+    pub struct Gdtrib<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Gdtrib<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_GDTRIB)
+        }
+    }
+
+    static F_GDTRIB: FunctionCell = FunctionCell::new(c"special.gdtrib");
+
+    /// The k, a real number, at which the Poisson distribution function pdtr(k, m) is p, element by element over the broadcast arguments (scipy.special.pdtrik); 0 where pdtr(0, m) is p or more. As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Pdtrik`].
+    pub fn pdtrik<'a>(p: impl Into<ArrayRef<'a>>, m: impl Into<ArrayRef<'a>>) -> Pdtrik<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"p", p.into());
+        call.array(c"m", m.into());
+        Pdtrik { call }
+    }
+
+    /// The call of [`pdtrik`]: its optional arguments, then [`Pdtrik::call`].
+    #[must_use]
+    pub struct Pdtrik<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Pdtrik<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PDTRIK)
+        }
+    }
+
+    static F_PDTRIK: FunctionCell = FunctionCell::new(c"special.pdtrik");
+
+    /// The degrees of freedom at which the chi-square distribution function chdtr(v, x) is p, element by element over the broadcast arguments (scipy.special.chdtriv). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Chdtriv`].
+    pub fn chdtriv<'a>(p: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Chdtriv<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"p", p.into());
+        call.array(c"x", x.into());
+        Chdtriv { call }
+    }
+
+    /// The call of [`chdtriv`]: its optional arguments, then [`Chdtriv::call`].
+    #[must_use]
+    pub struct Chdtriv<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Chdtriv<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHDTRIV)
+        }
+    }
+
+    static F_CHDTRIV: FunctionCell = FunctionCell::new(c"special.chdtriv");
+
+    /// The distribution function of the noncentral chi-square distribution, element by element over the broadcast arguments (scipy.special.chndtr); the body of stats.ncx2.cdf.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Chndtr`].
+    pub fn chndtr<'a>(x: impl Into<ArrayRef<'a>>, df: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>) -> Chndtr<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        call.array(c"df", df.into());
+        call.array(c"nc", nc.into());
+        Chndtr { call }
+    }
+
+    /// The call of [`chndtr`]: its optional arguments, then [`Chndtr::call`].
+    #[must_use]
+    pub struct Chndtr<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Chndtr<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHNDTR)
+        }
+    }
+
+    static F_CHNDTR: FunctionCell = FunctionCell::new(c"special.chndtr");
+
+    /// The x at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrix). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Chndtrix`].
+    pub fn chndtrix<'a>(p: impl Into<ArrayRef<'a>>, df: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>) -> Chndtrix<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"p", p.into());
+        call.array(c"df", df.into());
+        call.array(c"nc", nc.into());
+        Chndtrix { call }
+    }
+
+    /// The call of [`chndtrix`]: its optional arguments, then [`Chndtrix::call`].
+    #[must_use]
+    pub struct Chndtrix<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Chndtrix<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHNDTRIX)
+        }
+    }
+
+    static F_CHNDTRIX: FunctionCell = FunctionCell::new(c"special.chndtrix");
+
+    /// The degrees of freedom at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtridf). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Chndtridf`].
+    pub fn chndtridf<'a>(x: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>) -> Chndtridf<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        call.array(c"p", p.into());
+        call.array(c"nc", nc.into());
+        Chndtridf { call }
+    }
+
+    /// The call of [`chndtridf`]: its optional arguments, then [`Chndtridf::call`].
+    #[must_use]
+    pub struct Chndtridf<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Chndtridf<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHNDTRIDF)
+        }
+    }
+
+    static F_CHNDTRIDF: FunctionCell = FunctionCell::new(c"special.chndtridf");
+
+    /// The noncentrality at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrinc). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Chndtrinc`].
+    pub fn chndtrinc<'a>(x: impl Into<ArrayRef<'a>>, df: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Chndtrinc<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        call.array(c"df", df.into());
+        call.array(c"p", p.into());
+        Chndtrinc { call }
+    }
+
+    /// The call of [`chndtrinc`]: its optional arguments, then [`Chndtrinc::call`].
+    #[must_use]
+    pub struct Chndtrinc<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Chndtrinc<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CHNDTRINC)
+        }
+    }
+
+    static F_CHNDTRINC: FunctionCell = FunctionCell::new(c"special.chndtrinc");
+
+    /// The distribution function of the noncentral t distribution, element by element over the broadcast arguments (scipy.special.nctdtr); the body of stats.nct.cdf.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Nctdtr`].
+    pub fn nctdtr<'a>(df: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> Nctdtr<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"df", df.into());
+        call.array(c"nc", nc.into());
+        call.array(c"t", t.into());
+        Nctdtr { call }
+    }
+
+    /// The call of [`nctdtr`]: its optional arguments, then [`Nctdtr::call`].
+    #[must_use]
+    pub struct Nctdtr<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Nctdtr<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NCTDTR)
+        }
+    }
+
+    static F_NCTDTR: FunctionCell = FunctionCell::new(c"special.nctdtr");
+
+    /// The t at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrit). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Nctdtrit`].
+    pub fn nctdtrit<'a>(df: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Nctdtrit<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"df", df.into());
+        call.array(c"nc", nc.into());
+        call.array(c"p", p.into());
+        Nctdtrit { call }
+    }
+
+    /// The call of [`nctdtrit`]: its optional arguments, then [`Nctdtrit::call`].
+    #[must_use]
+    pub struct Nctdtrit<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Nctdtrit<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NCTDTRIT)
+        }
+    }
+
+    static F_NCTDTRIT: FunctionCell = FunctionCell::new(c"special.nctdtrit");
+
+    /// The degrees of freedom at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtridf). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Nctdtridf`].
+    pub fn nctdtridf<'a>(p: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> Nctdtridf<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"p", p.into());
+        call.array(c"nc", nc.into());
+        call.array(c"t", t.into());
+        Nctdtridf { call }
+    }
+
+    /// The call of [`nctdtridf`]: its optional arguments, then [`Nctdtridf::call`].
+    #[must_use]
+    pub struct Nctdtridf<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Nctdtridf<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NCTDTRIDF)
+        }
+    }
+
+    static F_NCTDTRIDF: FunctionCell = FunctionCell::new(c"special.nctdtridf");
+
+    /// The noncentrality at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrinc). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Nctdtrinc`].
+    pub fn nctdtrinc<'a>(df: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> Nctdtrinc<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"df", df.into());
+        call.array(c"p", p.into());
+        call.array(c"t", t.into());
+        Nctdtrinc { call }
+    }
+
+    /// The call of [`nctdtrinc`]: its optional arguments, then [`Nctdtrinc::call`].
+    #[must_use]
+    pub struct Nctdtrinc<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Nctdtrinc<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NCTDTRINC)
+        }
+    }
+
+    static F_NCTDTRINC: FunctionCell = FunctionCell::new(c"special.nctdtrinc");
+
+    /// The distribution function of the noncentral F distribution, element by element over the broadcast arguments (scipy.special.ncfdtr); the body of stats.ncf.cdf.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Ncfdtr`].
+    pub fn ncfdtr<'a>(dfn: impl Into<ArrayRef<'a>>, dfd: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>, f: impl Into<ArrayRef<'a>>) -> Ncfdtr<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"dfn", dfn.into());
+        call.array(c"dfd", dfd.into());
+        call.array(c"nc", nc.into());
+        call.array(c"f", f.into());
+        Ncfdtr { call }
+    }
+
+    /// The call of [`ncfdtr`]: its optional arguments, then [`Ncfdtr::call`].
+    #[must_use]
+    pub struct Ncfdtr<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Ncfdtr<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NCFDTR)
+        }
+    }
+
+    static F_NCFDTR: FunctionCell = FunctionCell::new(c"special.ncfdtr");
+
+    /// The f at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtri). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Ncfdtri`].
+    pub fn ncfdtri<'a>(dfn: impl Into<ArrayRef<'a>>, dfd: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Ncfdtri<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"dfn", dfn.into());
+        call.array(c"dfd", dfd.into());
+        call.array(c"nc", nc.into());
+        call.array(c"p", p.into());
+        Ncfdtri { call }
+    }
+
+    /// The call of [`ncfdtri`]: its optional arguments, then [`Ncfdtri::call`].
+    #[must_use]
+    pub struct Ncfdtri<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Ncfdtri<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NCFDTRI)
+        }
+    }
+
+    static F_NCFDTRI: FunctionCell = FunctionCell::new(c"special.ncfdtri");
+
+    /// The numerator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfn). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Ncfdtridfn`].
+    pub fn ncfdtridfn<'a>(p: impl Into<ArrayRef<'a>>, dfd: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>, f: impl Into<ArrayRef<'a>>) -> Ncfdtridfn<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"p", p.into());
+        call.array(c"dfd", dfd.into());
+        call.array(c"nc", nc.into());
+        call.array(c"f", f.into());
+        Ncfdtridfn { call }
+    }
+
+    /// The call of [`ncfdtridfn`]: its optional arguments, then [`Ncfdtridfn::call`].
+    #[must_use]
+    pub struct Ncfdtridfn<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Ncfdtridfn<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NCFDTRIDFN)
+        }
+    }
+
+    static F_NCFDTRIDFN: FunctionCell = FunctionCell::new(c"special.ncfdtridfn");
+
+    /// The denominator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfd). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Ncfdtridfd`].
+    pub fn ncfdtridfd<'a>(dfn: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>, f: impl Into<ArrayRef<'a>>) -> Ncfdtridfd<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"dfn", dfn.into());
+        call.array(c"p", p.into());
+        call.array(c"nc", nc.into());
+        call.array(c"f", f.into());
+        Ncfdtridfd { call }
+    }
+
+    /// The call of [`ncfdtridfd`]: its optional arguments, then [`Ncfdtridfd::call`].
+    #[must_use]
+    pub struct Ncfdtridfd<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Ncfdtridfd<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NCFDTRIDFD)
+        }
+    }
+
+    static F_NCFDTRIDFD: FunctionCell = FunctionCell::new(c"special.ncfdtridfd");
+
+    /// The noncentrality at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtrinc). As bdtrik.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Ncfdtrinc`].
+    pub fn ncfdtrinc<'a>(dfn: impl Into<ArrayRef<'a>>, dfd: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, f: impl Into<ArrayRef<'a>>) -> Ncfdtrinc<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"dfn", dfn.into());
+        call.array(c"dfd", dfd.into());
+        call.array(c"p", p.into());
+        call.array(c"f", f.into());
+        Ncfdtrinc { call }
+    }
+
+    /// The call of [`ncfdtrinc`]: its optional arguments, then [`Ncfdtrinc::call`].
+    #[must_use]
+    pub struct Ncfdtrinc<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Ncfdtrinc<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NCFDTRINC)
+        }
+    }
+
+    static F_NCFDTRINC: FunctionCell = FunctionCell::new(c"special.ncfdtrinc");
+
+    /// The mean of the normal distribution of standard deviation std whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrimn): x - std ndtri(p). Example: nrdtrimn(0.5, 2.0, 3.0) is 3.0.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Nrdtrimn`].
+    pub fn nrdtrimn<'a>(p: impl Into<ArrayRef<'a>>, std: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Nrdtrimn<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"p", p.into());
+        call.array(c"std", std.into());
+        call.array(c"x", x.into());
+        Nrdtrimn { call }
+    }
+
+    /// The call of [`nrdtrimn`]: its optional arguments, then [`Nrdtrimn::call`].
+    #[must_use]
+    pub struct Nrdtrimn<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Nrdtrimn<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NRDTRIMN)
+        }
+    }
+
+    static F_NRDTRIMN: FunctionCell = FunctionCell::new(c"special.nrdtrimn");
+
+    /// The standard deviation of the normal distribution of mean mn whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrisd): (x - mn) / ndtri(p).
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Nrdtrisd`].
+    pub fn nrdtrisd<'a>(mn: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Nrdtrisd<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"mn", mn.into());
+        call.array(c"p", p.into());
+        call.array(c"x", x.into());
+        Nrdtrisd { call }
+    }
+
+    /// The call of [`nrdtrisd`]: its optional arguments, then [`Nrdtrisd::call`].
+    #[must_use]
+    pub struct Nrdtrisd<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Nrdtrisd<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NRDTRISD)
+        }
+    }
+
+    static F_NRDTRISD: FunctionCell = FunctionCell::new(c"special.nrdtrisd");
+
+    /// The x at which log_ndtr(x) is y, element by element (scipy.special.ndtri_exp): ndtri(exp(y)) where exp(y) is too small or too near 1 for a float. inf at 0, -inf at -inf, NaN above 0. About 1e-15 relative.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`NdtriExp`].
+    pub fn ndtri_exp<'a>(y: impl Into<ArrayRef<'a>>) -> NdtriExp<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"y", y.into());
+        NdtriExp { call }
+    }
+
+    /// The call of [`ndtri_exp`]: its optional arguments, then [`NdtriExp::call`].
+    #[must_use]
+    pub struct NdtriExp<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> NdtriExp<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NDTRI_EXP)
+        }
+    }
+
+    static F_NDTRI_EXP: FunctionCell = FunctionCell::new(c"special.ndtri_exp");
+
+    /// The rate a at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtria): gammaincinv(b, p) / x.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Gdtria`].
+    pub fn gdtria<'a>(p: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Gdtria<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"p", p.into());
+        call.array(c"b", b.into());
+        call.array(c"x", x.into());
+        Gdtria { call }
+    }
+
+    /// The call of [`gdtria`]: its optional arguments, then [`Gdtria::call`].
+    #[must_use]
+    pub struct Gdtria<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Gdtria<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_GDTRIA)
+        }
+    }
+
+    static F_GDTRIA: FunctionCell = FunctionCell::new(c"special.gdtria");
+
+    /// The x at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrix): gammaincinv(b, p) / a.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Gdtrix`].
+    pub fn gdtrix<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Gdtrix<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        call.array(c"b", b.into());
+        call.array(c"p", p.into());
+        Gdtrix { call }
+    }
+
+    /// The call of [`gdtrix`]: its optional arguments, then [`Gdtrix::call`].
+    #[must_use]
+    pub struct Gdtrix<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Gdtrix<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_GDTRIX)
+        }
+    }
+
+    static F_GDTRIX: FunctionCell = FunctionCell::new(c"special.gdtrix");
+
+    /// Wright's generalized Bessel function, the sum of x^k / (k! Gamma(a k + b)), of a, b, x >= 0 (NaN for others), element by element over the broadcast arguments (scipy.special.wright_bessel). About 1e-14 relative, growing with the size of its logarithm. Example: wright_bessel(1.0, 1.0, 1.0) is I_0(2) = 2.2795853023.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`WrightBessel`].
+    pub fn wright_bessel<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> WrightBessel<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        call.array(c"b", b.into());
+        call.array(c"x", x.into());
+        WrightBessel { call }
+    }
+
+    /// The call of [`wright_bessel`]: its optional arguments, then [`WrightBessel::call`].
+    #[must_use]
+    pub struct WrightBessel<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> WrightBessel<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_WRIGHT_BESSEL)
+        }
+    }
+
+    static F_WRIGHT_BESSEL: FunctionCell = FunctionCell::new(c"special.wright_bessel");
+
+    /// The logarithm of wright_bessel(a, b, x), element by element over the broadcast arguments (scipy.special.log_wright_bessel), finite where the function itself overflows.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`LogWrightBessel`].
+    pub fn log_wright_bessel<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> LogWrightBessel<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        call.array(c"b", b.into());
+        call.array(c"x", x.into());
+        LogWrightBessel { call }
+    }
+
+    /// The call of [`log_wright_bessel`]: its optional arguments, then [`LogWrightBessel::call`].
+    #[must_use]
+    pub struct LogWrightBessel<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LogWrightBessel<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LOG_WRIGHT_BESSEL)
+        }
+    }
+
+    static F_LOG_WRIGHT_BESSEL: FunctionCell = FunctionCell::new(c"special.log_wright_bessel");
+
     /// The Legendre polynomial P_n(x), element by element over the broadcast arguments (scipy.special.eval_legendre); for a fractional n the Legendre function 2F1(-n, n + 1; 1; (1 - x) / 2), and below x = -1, where it is complex, its real part. About 1e-15 absolute times a small power of n on [-1, 1]. Whole degrees of any size. Example: eval_legendre(3, 0.5) is -0.4375.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`EvalLegendre`].
@@ -83430,7 +87830,7 @@ pub mod special {
     }
 
     impl<'a> EvalLegendre<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -83491,7 +87891,7 @@ pub mod special {
     }
 
     impl<'a> EvalShLegendre<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -83552,7 +87952,7 @@ pub mod special {
     }
 
     impl<'a> EvalChebyt<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -83613,7 +88013,7 @@ pub mod special {
     }
 
     impl<'a> EvalChebyc<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -83674,7 +88074,7 @@ pub mod special {
     }
 
     impl<'a> EvalShChebyt<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -83735,7 +88135,7 @@ pub mod special {
     }
 
     impl<'a> EvalChebyu<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -83796,7 +88196,7 @@ pub mod special {
     }
 
     impl<'a> EvalChebys<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -83857,7 +88257,7 @@ pub mod special {
     }
 
     impl<'a> EvalShChebyu<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -83920,7 +88320,7 @@ pub mod special {
     }
 
     impl<'a> EvalJacobi<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -83983,7 +88383,7 @@ pub mod special {
     }
 
     impl<'a> EvalShJacobi<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -84045,7 +88445,7 @@ pub mod special {
     }
 
     impl<'a> EvalGegenbauer<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -84106,7 +88506,7 @@ pub mod special {
     }
 
     impl<'a> EvalLaguerre<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -84168,7 +88568,7 @@ pub mod special {
     }
 
     impl<'a> EvalGenlaguerre<'a> {
-        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
         pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
             call.array_mut(c"out", out.into());
@@ -85840,66 +90240,6 @@ pub mod special {
     }
 
     static F_GDTRC: FunctionCell = FunctionCell::new(c"special.gdtrc");
-
-    /// Logarithm of the standard normal cumulative distribution function, as scipy.special.log_ndtr: log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). Real input only (a complex x is refused by its dtype). Example: log_ndtr(6) is -9.86587646e-10.
-    ///
-    /// Its outputs: `result` (data). Optional arguments through [`LogNdtr`].
-    pub fn log_ndtr<'a>(x: impl Into<ArrayRef<'a>>) -> LogNdtr<'a> {
-        let mut call = FunctionCall::new();
-        call.array(c"x", x.into());
-        LogNdtr { call }
-    }
-
-    /// The call of [`log_ndtr`]: its optional arguments, then [`LogNdtr::call`].
-    #[must_use]
-    pub struct LogNdtr<'a> {
-        call: FunctionCall<'a>,
-    }
-
-    impl<'a> LogNdtr<'a> {
-        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
-        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
-            let call = &mut self.call;
-            call.array_mut(c"out", out.into());
-            self
-        }
-
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
-        ///
-        /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
-            let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
-            self
-        }
-
-        /// NumPy's ufunc casting rule; only 'same_kind' (default `'same_kind'`).
-        pub fn casting(mut self, casting: &str) -> Self {
-            let call = &mut self.call;
-            call.value(c"casting", Value::Text(casting.to_owned()));
-            self
-        }
-
-        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
-        pub fn device(mut self, device: Option<&str>) -> Self {
-            let call = &mut self.call;
-            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-            self
-        }
-
-        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
-        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
-            self.call.keyword(name, value.into());
-            self
-        }
-
-        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-        pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_LOG_NDTR)
-        }
-    }
-
-    static F_LOG_NDTR: FunctionCell = FunctionCell::new(c"special.log_ndtr");
 
     /// The Stirling numbers of the second kind, the ways to divide N things into K sets none of them empty, element by element over the broadcast arguments (scipy.special.stirling2). 0 where N < 0, K < 0 or K > N. A floating-point number right to some units of its last place at every N (SciPy approximates past N = 50), or with exact=True an int64. Example: stirling2(10, 3) is 9330.0.
     ///

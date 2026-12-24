@@ -1,8 +1,8 @@
 function varargout = factorial(varargin)
-%FACTORIAL  The factorial n! = gamma(n + 1), element by element (scipy.special.factorial): 0 for n < 0, inf above 170; exact up to 22!, or with exact=True an int64, up to 20!. With extend='complex' a negative n gives gamma(n + 1) too, NaN at the negative integers. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0, 120.0].
+%FACTORIAL  The factorial n! = gamma(n + 1), element by element (scipy.special.factorial): 0 for n < 0, inf above 170; exact up to 22!, or with exact=True an int64, up to 20!. With extend='complex' a negative n gives gamma(n + 1) too, NaN at the negative integers, and n may be complex. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0, 120.0].
 %   [result] = mojolearn.special.factorial(n, exact, extend, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     n: an array (F32/F64).
+%     n: an array (F32/F64/C64/C128).
 %     exact: If True, count in whole numbers: the result is int64, for whole arguments, and a result above 2**63 - 1 (or an argument above 2**53) is refused, where SciPy's Python integers have no bound. If False, a floating-point result, exact while it is below 2**53 (bool, default false).
 %     extend: 'zero' (the default): 0 for a negative n. 'complex': the analytic continuation, for any real n that is not one of its poles (NaN there). Complex values of n are not taken (str, default "zero").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

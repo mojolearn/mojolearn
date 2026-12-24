@@ -4,7 +4,7 @@ function varargout = assoc_legendre_p_all(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64).
 %     m: an array (F32/F64).
-%     z: an array (F32/F64).
+%     z: an array (F32/F64/C64/C128).
 %     branch_cut: an array (F32/F64), optional.
 %     norm: If True, multiply by sqrt((2 n + 1) (n - m)! / (2 (n + m)!)) (bool, default false).
 %     diff_n: The highest derivative returned, 0, 1 or 2 (int, default 0).

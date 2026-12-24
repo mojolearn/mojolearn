@@ -1670,41 +1670,41 @@ spatial.distance.rogerstanimoto	function	1	1	spatial.distance.rogerstanimoto[ans
 spatial.distance.russellrao	function	1	1	spatial.distance.russellrao[answer]		-
 spatial.distance.sokalsneath	function	1	1	spatial.distance.sokalsneath[answer]		-
 spatial.distance.yule	function	1	1	spatial.distance.yule[answer]		-
-special.erf	function	1	2	special.erf[answer]; identity.special.f32-erf[answer]		-
-special.erfc	function	1	3	special.erfc[answer]; identity.special.f32-erfc[answer]; identity.special.edges-erfc[answer]		-
-special.ndtr	function	1	2	special.ndtr[answer]; identity.special.f32-ndtr[answer]		-
+special.erf	function	1	4	special.erf[answer]; identity.special.f32-erf[answer]; identity.special.erf.complex[answer]; identity.special.erf.zero[answer]		-
+special.erfc	function	1	4	special.erfc[answer]; identity.special.f32-erfc[answer]; identity.special.edges-erfc[answer]; identity.special.erfc.complex[answer]		-
+special.ndtr	function	1	3	special.ndtr[answer]; identity.special.f32-ndtr[answer]; identity.special.ndtr.complex[answer]		-
 special.ndtri	function	1	3	special.ndtri[answer]; identity.special.f32-ndtri[answer]; identity.special.edges-ndtri[answer]		-
 special.gammaln	function	1	3	special.gammaln[answer]; identity.special.f32-gammaln[answer]; identity.special.edges-gammaln[answer]		-
-special.digamma	function	1	3	special.digamma[answer]; identity.special.edges-digamma[answer]; identity.special.digamma.near-zeros[answer]		-
+special.digamma	function	1	5	special.digamma[answer]; identity.special.edges-digamma[answer]; identity.special.digamma.near-zeros[answer]; identity.special.digamma.complex[answer]; identity.special.digamma.zero[answer]		-
 special.psi	function	1	2	special.psi[answer]; identity.special.f32-psi[answer]		-
 special.expit	function	1	3	special.expit[answer]; identity.special.expit.out[answer]; identity.special.f32-expit[answer]		-
 special.logit	function	1	1	special.logit[answer]		-
 special.log_expit	function	1	1	special.log_expit[answer]		-
-special.log1p	function	1	3	special.log1p[answer]; identity.special.f32-log1p[answer]; identity.special.edges-log1p[answer]		-
-special.expm1	function	1	1	special.expm1[answer]		-
-special.xlogy	function	1	2	special.xlogy[answer]; identity.special.mixed-xlogy[answer]		-
-special.xlog1py	function	1	1	special.xlog1py[answer]		-
+special.log1p	function	1	5	special.log1p[answer]; identity.special.f32-log1p[answer]; identity.special.edges-log1p[answer]; identity.special.log1p.complex[answer]; identity.special.log1p.sides[answer]		-
+special.expm1	function	1	2	special.expm1[answer]; identity.special.expm1.complex[answer]		-
+special.xlogy	function	1	4	special.xlogy[answer]; identity.special.mixed-xlogy[answer]; identity.special.xlogy.complex[answer]; identity.special.xlogy.sides[answer]		-
+special.xlog1py	function	1	2	special.xlog1py[answer]; identity.special.xlog1py.complex[answer]		-
 special.entr	function	1	2	special.entr[answer]; identity.special.edges-entr[answer]		-
 special.rel_entr	function	1	2	special.rel_entr[answer]; identity.special.edges-rel-entr[answer]		-
 special.softplus	function	1	2	special.softplus[answer]; identity.special.f32-softplus[answer]		-
 special.i0	function	1	1	special.i0[answer]		-
-special.zeta	function	1	4	special.zeta[answer]; identity.special.edges-zeta[answer]; identity.special.edges-zeta-hurwitz[answer]; identity.special.f32-zeta[answer]		-
+special.zeta	function	1	6	special.zeta[answer]; identity.special.edges-zeta[answer]; identity.special.edges-zeta-hurwitz[answer]; identity.special.f32-zeta[answer]; identity.special.zeta.complex[answer]; identity.special.zeta.strip[answer]		-
 special.polygamma	function	1	3	special.polygamma[answer]; identity.special.edges-polygamma[answer]; identity.special.f32-polygamma[answer]		-
-special.jvp	function	1	2	special.jvp[answer]; identity.special.jvp.second[answer]		-
+special.jvp	function	1	3	special.jvp[answer]; identity.special.jvp.second[answer]; identity.special.jvp.complex[answer]		-
 special.yvp	function	1	1	special.yvp[answer]		-
 special.ivp	function	1	1	special.ivp[answer]		-
 special.kvp	function	1	1	special.kvp[answer]		-
-special.hankel1	function	1	1	special.hankel1[answer]		-
+special.hankel1	function	1	2	special.hankel1[answer]; identity.special.hankel1.complex[answer]		-
 special.hankel1e	function	1	1	special.hankel1e[answer]		-
 special.hankel2	function	1	1	special.hankel2[answer]		-
-special.hankel2e	function	1	1	special.hankel2e[answer]		-
+special.hankel2e	function	1	2	special.hankel2e[answer]; identity.special.hankel2e.complex[answer]		-
 special.h1vp	function	1	1	special.h1vp[answer]		-
 special.h2vp	function	1	1	special.h2vp[answer]		-
-special.spherical_jn	function	1	2	special.spherical_jn[answer]; identity.special.spherical-jn.derivative[answer]		-
+special.spherical_jn	function	1	3	special.spherical_jn[answer]; identity.special.spherical-jn.derivative[answer]; identity.special.spherical-jn.complex[answer]		-
 special.spherical_yn	function	1	1	special.spherical_yn[answer]		-
 special.spherical_in	function	1	1	special.spherical_in[answer]		-
-special.spherical_kn	function	1	1	special.spherical_kn[answer]		-
-special.airy	function	1	1	special.airy[answer]		-
+special.spherical_kn	function	1	2	special.spherical_kn[answer]; identity.special.spherical-kn.complex[answer]		-
+special.airy	function	1	3	special.airy[answer]; identity.special.airy.complex[answer]; identity.special.airy.sectors[answer]		-
 special.airye	function	1	1	special.airye[answer]		-
 special.struve	function	1	2	special.struve[answer]; identity.special.struve.large-order[answer]		-
 special.modstruve	function	1	1	special.modstruve[answer]		-
@@ -1713,9 +1713,9 @@ special.jnp_zeros	function	1	1	special.jnp_zeros[answer]		-
 special.yn_zeros	function	1	1	special.yn_zeros[answer]		-
 special.ynp_zeros	function	1	1	special.ynp_zeros[answer]		-
 special.jnyn_zeros	function	1	1	special.jnyn_zeros[answer]		-
-special.y0_zeros	function	1	1	special.y0_zeros[answer]		-
-special.y1_zeros	function	1	1	special.y1_zeros[answer]		-
-special.y1p_zeros	function	1	1	special.y1p_zeros[answer]		-
+special.y0_zeros	function	1	3	special.y0_zeros[answer]; identity.special.y0-zeros.complex[answer]; identity.special.y0-zeros.derivative[answer]		-
+special.y1_zeros	function	1	2	special.y1_zeros[answer]; identity.special.y1-zeros.complex[answer]		-
+special.y1p_zeros	function	1	2	special.y1p_zeros[answer]; identity.special.y1p-zeros.complex[answer]		-
 special.ai_zeros	function	1	1	special.ai_zeros[answer]		-
 special.bi_zeros	function	1	1	special.bi_zeros[answer]		-
 special.bdtr	function	1	1	special.bdtr[answer]		-
@@ -1737,13 +1737,13 @@ special.boxcox1p	function	1	1	special.boxcox1p[answer]		-
 special.inv_boxcox	function	1	1	special.inv_boxcox[answer]		-
 special.inv_boxcox1p	function	1	1	special.inv_boxcox1p[answer]		-
 special.zetac	function	1	1	special.zetac[answer]		-
-special.wrightomega	function	1	1	special.wrightomega[answer]		-
-special.lambertw	function	1	2	special.lambertw[answer]; identity.special.lambertw.branch[answer]		-
+special.wrightomega	function	1	3	special.wrightomega[answer]; identity.special.wrightomega.complex[answer]; identity.special.wrightomega.edges[answer]		-
+special.lambertw	function	1	3	special.lambertw[answer]; identity.special.lambertw.branch[answer]; identity.special.lambertw.sides[answer]		-
 special.bernoulli	function	1	1	special.bernoulli[answer]		-
 special.euler	function	1	1	special.euler[answer]		-
-special.gamma	function	1	2	special.gamma[answer]; identity.special.f32-gamma[answer]		-
-special.loggamma	function	1	2	special.loggamma[answer]; identity.special.loggamma.near-zeros[answer]		-
-special.rgamma	function	1	1	special.rgamma[answer]		-
+special.gamma	function	1	3	special.gamma[answer]; identity.special.f32-gamma[answer]; identity.special.gamma.complex[answer]		-
+special.loggamma	function	1	4	special.loggamma[answer]; identity.special.loggamma.near-zeros[answer]; identity.special.loggamma.complex[answer]; identity.special.loggamma.sides[answer]		-
+special.rgamma	function	1	2	special.rgamma[answer]; identity.special.rgamma.complex[answer]		-
 special.gammasgn	function	1	1	special.gammasgn[answer]		-
 special.beta	function	1	2	special.beta[answer]; identity.special.beta.mixed-signs[answer]		-
 special.betaln	function	1	1	special.betaln[answer]		-
@@ -1752,8 +1752,8 @@ special.multigammaln	function	1	1	special.multigammaln[answer]		-
 special.binom	function	1	2	special.binom[answer]; identity.special.binom.tiny[answer]		-
 special.comb	function	1	3	special.comb[answer]; identity.special.comb.repetition[answer]; identity.special.comb.exact[answer]		-
 special.perm	function	1	2	special.perm[answer]; identity.special.perm.exact[answer]		-
-special.factorial	function	1	1	special.factorial[answer]		-
-special.factorial2	function	1	2	special.factorial2[answer]; identity.special.factorial2.complex[answer]		-
+special.factorial	function	1	2	special.factorial[answer]; identity.special.factorial.complex[answer]		-
+special.factorial2	function	1	3	special.factorial2[answer]; identity.special.factorial2.complex[answer]; identity.special.factorial2.complex-argument[answer]		-
 special.factorialk	function	1	2	special.factorialk[answer]; identity.special.factorialk.exact[answer]		-
 special.erfinv	function	1	1	special.erfinv[answer]		-
 special.erfcinv	function	1	1	special.erfcinv[answer]		-
@@ -1762,7 +1762,7 @@ special.erfi	function	1	2	special.erfi[answer]; identity.special.erfi.complex[an
 special.dawsn	function	1	2	special.dawsn[answer]; identity.special.dawsn.complex[answer]		-
 special.wofz	function	1	2	special.wofz[answer]; identity.special.wofz.real[answer]		-
 special.voigt_profile	function	1	1	special.voigt_profile[answer]		-
-special.fresnel	function	1	2	special.fresnel[answer]; identity.special.f32-fresnel[answer]		-
+special.fresnel	function	1	5	special.fresnel[answer]; identity.special.f32-fresnel[answer]; identity.special.fresnel.complex[answer]; identity.special.fresnel.sine-zero[answer]; identity.special.fresnel.cosine-zero[answer]		-
 special.kl_div	function	1	2	special.kl_div[answer]; identity.special.kl-div.near[answer]		-
 special.huber	function	1	1	special.huber[answer]		-
 special.pseudo_huber	function	1	1	special.pseudo_huber[answer]		-
@@ -1779,22 +1779,22 @@ special.tandg	function	1	1	special.tandg[answer]		-
 special.cotdg	function	1	2	special.cotdg[answer]; identity.special.cotdg.small[answer]		-
 special.radian	function	1	2	special.radian[answer]; identity.special.radian.broadcast[answer]		-
 special.agm	function	1	1	special.agm[answer]		-
-special.expi	function	1	2	special.expi[answer]; identity.special.expi.far[answer]		-
-special.exp1	function	1	1	special.exp1[answer]		-
+special.expi	function	1	4	special.expi[answer]; identity.special.expi.far[answer]; identity.special.expi.complex[answer]; identity.special.expi.sides[answer]		-
+special.exp1	function	1	4	special.exp1[answer]; identity.special.exp1.complex[answer]; identity.special.exp1.sides[answer]; identity.special.exp1.far-left[answer]		-
 special.expn	function	1	1	special.expn[answer]		-
-special.shichi	function	1	1	special.shichi[answer]		-
-special.sici	function	1	1	special.sici[answer]		-
-special.spence	function	1	1	special.spence[answer]		-
-special.jv	function	1	4	special.jv[answer]; identity.special.jv.regions[answer]; identity.special.jv.large-order[answer]; identity.special.jv.turning-point[answer]		-
-special.jve	function	1	1	special.jve[answer]		-
+special.shichi	function	1	3	special.shichi[answer]; identity.special.shichi.complex[answer]; identity.special.shichi.sides[answer]		-
+special.sici	function	1	3	special.sici[answer]; identity.special.sici.complex[answer]; identity.special.sici.sides[answer]		-
+special.spence	function	1	3	special.spence[answer]; identity.special.spence.complex[answer]; identity.special.spence.sides[answer]		-
+special.jv	function	1	6	special.jv[answer]; identity.special.jv.regions[answer]; identity.special.jv.large-order[answer]; identity.special.jv.turning-point[answer]; identity.special.jv.complex[answer]; identity.special.jv.turning[answer]		-
+special.jve	function	1	2	special.jve[answer]; identity.special.jve.complex[answer]		-
 special.jn	function	1	1	special.jn[answer]		-
-special.yv	function	1	4	special.yv[answer]; identity.special.yv.regions[answer]; identity.special.yv.large-order[answer]; identity.special.yv.turning-point[answer]		-
+special.yv	function	1	6	special.yv[answer]; identity.special.yv.regions[answer]; identity.special.yv.large-order[answer]; identity.special.yv.turning-point[answer]; identity.special.yv.complex[answer]; identity.special.yv.sides[answer]		-
 special.yve	function	1	1	special.yve[answer]		-
 special.yn	function	1	1	special.yn[answer]		-
-special.iv	function	1	3	special.iv[answer]; identity.special.iv.large-order[answer]; identity.special.iv.fifty-orders-down[answer]		-
+special.iv	function	1	4	special.iv[answer]; identity.special.iv.large-order[answer]; identity.special.iv.fifty-orders-down[answer]; identity.special.iv.complex[answer]		-
 special.ive	function	1	1	special.ive[answer]		-
-special.kv	function	1	4	special.kv[answer]; identity.special.kv.edges[answer]; identity.special.kv.large-order[answer]; identity.special.kv.fifty-orders-up[answer]		-
-special.kve	function	1	2	special.kve[answer]; identity.special.kve.broadcast[answer]		-
+special.kv	function	1	6	special.kv[answer]; identity.special.kv.edges[answer]; identity.special.kv.large-order[answer]; identity.special.kv.fifty-orders-up[answer]; identity.special.kv.complex[answer]; identity.special.kv.sides[answer]		-
+special.kve	function	1	4	special.kve[answer]; identity.special.kve.broadcast[answer]; identity.special.kve.complex[answer]; identity.special.kve.half-order[answer]		-
 special.kn	function	1	3	special.kn[answer]; identity.special.kn.fraction[answer]; identity.special.kn.large-order[answer]		-
 special.j0	function	1	2	special.j0[answer]; identity.special.j0.huge[answer]		-
 special.j1	function	1	1	special.j1[answer]		-
@@ -1813,16 +1813,16 @@ special.ellipkinc	function	1	1	special.ellipkinc[answer]		-
 special.ellipe	function	1	1	special.ellipe[answer]		-
 special.ellipeinc	function	1	1	special.ellipeinc[answer]		-
 special.ellipj	function	1	1	special.ellipj[answer]		-
-special.elliprc	function	1	1	special.elliprc[answer]		-
-special.elliprd	function	1	1	special.elliprd[answer]		-
-special.elliprf	function	1	1	special.elliprf[answer]		-
-special.elliprg	function	1	1	special.elliprg[answer]		-
-special.elliprj	function	1	1	special.elliprj[answer]		-
-special.hyp0f1	function	1	1	special.hyp0f1[answer]		-
-special.hyp1f1	function	1	2	special.hyp1f1[answer]; identity.special.hyp1f1.negative-b[answer]		-
-special.hyp2f1	function	1	3	special.hyp2f1[answer]; identity.special.hyp2f1.oscillation[answer]; identity.special.f32-hyp2f1[answer]		-
+special.elliprc	function	1	2	special.elliprc[answer]; identity.special.elliprc.complex[answer]		-
+special.elliprd	function	1	2	special.elliprd[answer]; identity.special.elliprd.complex[answer]		-
+special.elliprf	function	1	3	special.elliprf[answer]; identity.special.elliprf.complex[answer]; identity.special.elliprf.cut[answer]		-
+special.elliprg	function	1	2	special.elliprg[answer]; identity.special.elliprg.complex[answer]		-
+special.elliprj	function	1	2	special.elliprj[answer]; identity.special.elliprj.complex[answer]		-
+special.hyp0f1	function	1	2	special.hyp0f1[answer]; identity.special.hyp0f1.complex[answer]		-
+special.hyp1f1	function	1	6	special.hyp1f1[answer]; identity.special.hyp1f1.negative-b[answer]; identity.special.hyp1f1.complex[answer]; identity.special.hyp1f1.negative-a[answer]; identity.special.hyp1f1.large-a[answer]; identity.special.hyp1f1.integer-order[answer]		-
+special.hyp2f1	function	1	5	special.hyp2f1[answer]; identity.special.hyp2f1.oscillation[answer]; identity.special.f32-hyp2f1[answer]; identity.special.hyp2f1.complex[answer]; identity.special.hyp2f1.sides[answer]		-
 special.hyperu	function	1	1	special.hyperu[answer]		-
-special.lqn	function	1	2	special.lqn[answer]; identity.special.lqn.many-degrees[answer]		-
+special.lqn	function	1	3	special.lqn[answer]; identity.special.lqn.many-degrees[answer]; identity.special.lqn.complex[answer]		-
 special.ber	function	1	1	special.ber[answer]		-
 special.bei	function	1	1	special.bei[answer]		-
 special.ker	function	1	1	special.ker[answer]		-
@@ -1844,7 +1844,7 @@ special.jnjnp_zeros	function	1	1	special.jnjnp_zeros[answer]		-
 special.lpmv	function	1	1	special.lpmv[answer]		-
 special.legendre_p	function	1	1	special.legendre_p[answer]		-
 special.legendre_p_all	function	1	2	special.legendre_p_all[answer]; identity.special.legendre-p-all.derivative[answer]		-
-special.assoc_legendre_p	function	1	2	special.assoc_legendre_p[answer]; identity.special.assoc-legendre-p.branch[answer]		-
+special.assoc_legendre_p	function	1	4	special.assoc_legendre_p[answer]; identity.special.assoc-legendre-p.branch[answer]; identity.special.assoc-legendre-p.complex[answer]; identity.special.assoc-legendre-p.sides[answer]		-
 special.assoc_legendre_p_all	function	1	1	special.assoc_legendre_p_all[answer]		-
 special.sph_legendre_p	function	1	2	special.sph_legendre_p[answer]; identity.special.sph-legendre-p.pole[answer]		-
 special.sph_legendre_p_all	function	1	1	special.sph_legendre_p_all[answer]		-
@@ -1853,19 +1853,102 @@ special.sph_harm_y_all	function	1	1	special.sph_harm_y_all[answer]		-
 special.logsumexp	function	1	1	special.logsumexp[answer]		-
 special.softmax	function	1	1	special.softmax[answer]		-
 special.log_softmax	function	1	1	special.log_softmax[answer]		-
-special.eval_legendre	function	1	3	special.eval_legendre[answer]; identity.special.eval-legendre.high-degree[answer]; identity.special.eval-legendre.past-a-million[answer]		-
+special.log_ndtr	function	1	3	special.log_ndtr[answer]; identity.special.log-ndtr.complex[answer]; identity.special.log-ndtr.off-axis[answer]		-
+special.mathieu_modcem1	function	1	1	special.mathieu_modcem1[answer]		-
+special.mathieu_modsem1	function	1	1	special.mathieu_modsem1[answer]		-
+special.mathieu_modcem2	function	1	1	special.mathieu_modcem2[answer]		-
+special.mathieu_modsem2	function	1	1	special.mathieu_modsem2[answer]		-
+special.pro_rad2	function	1	2	special.pro_rad2[answer]; identity.special.pro-rad2.small-c[answer]		-
+special.obl_rad2	function	1	1	special.obl_rad2[answer]		-
+special.pro_ang1_cv	function	1	1	special.pro_ang1_cv[answer]		-
+special.obl_ang1_cv	function	1	1	special.obl_ang1_cv[answer]		-
+special.pro_rad1_cv	function	1	1	special.pro_rad1_cv[answer]		-
+special.obl_rad1_cv	function	1	1	special.obl_rad1_cv[answer]		-
+special.pro_rad2_cv	function	1	1	special.pro_rad2_cv[answer]		-
+special.obl_rad2_cv	function	1	1	special.obl_rad2_cv[answer]		-
+special.pro_cv_seq	function	1	1	special.pro_cv_seq[answer]		-
+special.obl_cv_seq	function	1	1	special.obl_cv_seq[answer]		-
+special.mathieu_even_coef	function	1	1	special.mathieu_even_coef[answer]		-
+special.mathieu_odd_coef	function	1	1	special.mathieu_odd_coef[answer]		-
+special.modfresnelp	function	1	1	special.modfresnelp[answer]		-
+special.modfresnelm	function	1	1	special.modfresnelm[answer]		-
+special.itairy	function	1	1	special.itairy[answer]		-
+special.ber_zeros	function	1	1	special.ber_zeros[answer]		-
+special.bei_zeros	function	1	1	special.bei_zeros[answer]		-
+special.ker_zeros	function	1	1	special.ker_zeros[answer]		-
+special.kei_zeros	function	1	1	special.kei_zeros[answer]		-
+special.berp_zeros	function	1	1	special.berp_zeros[answer]		-
+special.beip_zeros	function	1	1	special.beip_zeros[answer]		-
+special.kerp_zeros	function	1	1	special.kerp_zeros[answer]		-
+special.keip_zeros	function	1	1	special.keip_zeros[answer]		-
+special.kelvin_zeros	function	1	1	special.kelvin_zeros[answer]		-
+special.erf_zeros	function	1	1	special.erf_zeros[answer]		-
+special.fresnelc_zeros	function	1	1	special.fresnelc_zeros[answer]		-
+special.fresnels_zeros	function	1	1	special.fresnels_zeros[answer]		-
+special.fresnel_zeros	function	1	1	special.fresnel_zeros[answer]		-
+special.roots_chebyc	function	1	1	special.roots_chebyc[answer]		-
+special.roots_chebys	function	1	1	special.roots_chebys[answer]		-
+special.roots_sh_legendre	function	1	1	special.roots_sh_legendre[answer]		-
+special.roots_sh_chebyt	function	1	1	special.roots_sh_chebyt[answer]		-
+special.roots_sh_chebyu	function	1	1	special.roots_sh_chebyu[answer]		-
+special.roots_sh_jacobi	function	1	1	special.roots_sh_jacobi[answer]		-
+special.assoc_laguerre	function	1	1	special.assoc_laguerre[answer]		-
+special.diric	function	1	1	special.diric[answer]		-
+special.tklmbda	function	1	1	special.tklmbda[answer]		-
+special.lmbda	function	1	1	special.lmbda[answer]		-
+special.riccati_jn	function	1	1	special.riccati_jn[answer]		-
+special.riccati_yn	function	1	1	special.riccati_yn[answer]		-
+special.pbdv_seq	function	1	1	special.pbdv_seq[answer]		-
+special.pbvv_seq	function	1	1	special.pbvv_seq[answer]		-
+special.pbdn_seq	function	1	1	special.pbdn_seq[answer]		-
+special.lqmn	function	1	2	special.lqmn[answer]; identity.special.lqmn.complex[answer]		-
+special.ellip_harm	function	1	4	special.ellip_harm[answer]; identity.special.ellip-harm.signs[answer]; identity.special.ellip-harm.inside[answer]; identity.special.ellip-harm.degree-50[answer]		-
+special.ellip_harm_2	function	1	1	special.ellip_harm_2[answer]		-
+special.ellip_normal	function	1	1	special.ellip_normal[answer]		-
+special.bdtrik	function	1	1	special.bdtrik[answer]		-
+special.bdtrin	function	1	1	special.bdtrin[answer]		-
+special.btdtria	function	1	1	special.btdtria[answer]		-
+special.btdtrib	function	1	1	special.btdtrib[answer]		-
+special.fdtridfd	function	1	1	special.fdtridfd[answer]		-
+special.nbdtrik	function	1	1	special.nbdtrik[answer]		-
+special.nbdtrin	function	1	1	special.nbdtrin[answer]		-
+special.stdtridf	function	1	1	special.stdtridf[answer]		-
+special.gdtrib	function	1	1	special.gdtrib[answer]		-
+special.pdtrik	function	1	1	special.pdtrik[answer]		-
+special.chdtriv	function	1	1	special.chdtriv[answer]		-
+special.chndtr	function	1	1	special.chndtr[answer]		-
+special.chndtrix	function	1	1	special.chndtrix[answer]		-
+special.chndtridf	function	1	1	special.chndtridf[answer]		-
+special.chndtrinc	function	1	1	special.chndtrinc[answer]		-
+special.nctdtr	function	1	1	special.nctdtr[answer]		-
+special.nctdtrit	function	1	1	special.nctdtrit[answer]		-
+special.nctdtridf	function	1	1	special.nctdtridf[answer]		-
+special.nctdtrinc	function	1	1	special.nctdtrinc[answer]		-
+special.ncfdtr	function	1	1	special.ncfdtr[answer]		-
+special.ncfdtri	function	1	1	special.ncfdtri[answer]		-
+special.ncfdtridfn	function	1	1	special.ncfdtridfn[answer]		-
+special.ncfdtridfd	function	1	1	special.ncfdtridfd[answer]		-
+special.ncfdtrinc	function	1	1	special.ncfdtrinc[answer]		-
+special.nrdtrimn	function	1	1	special.nrdtrimn[answer]		-
+special.nrdtrisd	function	1	1	special.nrdtrisd[answer]		-
+special.ndtri_exp	function	1	2	special.ndtri_exp[answer]; identity.special.ndtri-exp.far[answer]		-
+special.gdtria	function	1	1	special.gdtria[answer]		-
+special.gdtrix	function	1	1	special.gdtrix[answer]		-
+special.wright_bessel	function	1	1	special.wright_bessel[answer]		-
+special.log_wright_bessel	function	1	1	special.log_wright_bessel[answer]		-
+special.eval_legendre	function	1	4	special.eval_legendre[answer]; identity.special.eval-legendre.high-degree[answer]; identity.special.eval-legendre.past-a-million[answer]; identity.special.eval-legendre.complex[answer]		-
 special.eval_sh_legendre	function	1	1	special.eval_sh_legendre[answer]		-
-special.eval_chebyt	function	1	1	special.eval_chebyt[answer]		-
+special.eval_chebyt	function	1	2	special.eval_chebyt[answer]; identity.special.eval-chebyt.complex[answer]		-
 special.eval_chebyc	function	1	1	special.eval_chebyc[answer]		-
 special.eval_sh_chebyt	function	1	1	special.eval_sh_chebyt[answer]		-
-special.eval_chebyu	function	1	1	special.eval_chebyu[answer]		-
+special.eval_chebyu	function	1	2	special.eval_chebyu[answer]; identity.special.eval-chebyu.complex[answer]		-
 special.eval_chebys	function	1	1	special.eval_chebys[answer]		-
 special.eval_sh_chebyu	function	1	1	special.eval_sh_chebyu[answer]		-
 special.eval_jacobi	function	1	1	special.eval_jacobi[answer]		-
-special.eval_sh_jacobi	function	1	1	special.eval_sh_jacobi[answer]		-
+special.eval_sh_jacobi	function	1	2	special.eval_sh_jacobi[answer]; identity.special.eval-sh-jacobi.complex[answer]		-
 special.eval_gegenbauer	function	1	1	special.eval_gegenbauer[answer]		-
 special.eval_laguerre	function	1	1	special.eval_laguerre[answer]		-
-special.eval_genlaguerre	function	1	1	special.eval_genlaguerre[answer]		-
+special.eval_genlaguerre	function	1	2	special.eval_genlaguerre[answer]; identity.special.eval-genlaguerre.complex[answer]		-
 special.eval_hermite	function	1	1	special.eval_hermite[answer]		-
 special.eval_hermitenorm	function	1	1	special.eval_hermitenorm[answer]		-
 special.roots_jacobi	function	1	1	special.roots_jacobi[answer]		-
@@ -1895,7 +1978,6 @@ special.fdtrc	function	1	1	special.fdtrc[answer]		-
 special.fdtri	function	1	1	special.fdtri[answer]		-
 special.gdtr	function	1	1	special.gdtr[answer]		-
 special.gdtrc	function	1	1	special.gdtrc[answer]		-
-special.log_ndtr	function	1	1	special.log_ndtr[answer]		-
 special.stirling2	function	1	1	special.stirling2[answer]		-
 special.mathieu_a	function	1	1	special.mathieu_a[answer]		-
 special.mathieu_b	function	1	1	special.mathieu_b[answer]		-
