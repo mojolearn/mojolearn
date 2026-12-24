@@ -1,7 +1,7 @@
 diff --git a/core/contin_moments.mojo b/core/contin_moments.mojo
 --- a/core/contin_moments.mojo
 +++ b/core/contin_moments.mojo
-@@ -419,9 +419,9 @@
+@@ -547,9 +547,9 @@
          var g = dexp(sd_gammaln(dadd(D64_ONE, ddiv(kk, s1))))
          return dneg(g) if DIST == CONT_WEIBULL_MAX and k % 2 == 1 else g
      elif DIST == CONT_CAUCHY:
@@ -13,8 +13,8 @@ diff --git a/core/contin_moments.mojo b/core/contin_moments.mojo
      elif DIST == CONT_LAPLACE:
          return D64_ZERO if k % 2 == 1 else dmul(m2, dmul(kk, dsub(kk, D64_ONE)))
      elif DIST == CONT_LOGISTIC:
-@@ -780,9 +780,9 @@
-         else:
+@@ -1038,9 +1038,9 @@
+                 return dneg(r) if DIST == CONT_WEIBULL_MAX and SKEW else r
              return _by_central[DIST, WHICH](D64_ZERO, s1, s2)
      elif DIST == CONT_CAUCHY:
 -        return D64_NAN

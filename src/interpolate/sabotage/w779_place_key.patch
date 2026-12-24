@@ -1,8 +1,13 @@
 diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
 --- a/interpolate/triangle_cells.mojo
 +++ b/interpolate/triangle_cells.mojo
-@@ -65,3 +65,3 @@
-         var y = Int(w[a.i0 + 2 * i + 1]) - GRID_SHIFT
--        w[a.i1 + i] = dfrom_int(x * (GRID_SHIFT // 2) + y)
-+        w[a.i1 + i] = dfrom_int(x + y)  # SABOTAGE (w779-place-key): points on one diagonal share a key
+@@ -73,3 +73,3 @@
+         mixed = ((mixed ^ (mixed >> UInt64(29))) + w[a.i0 + 2 * i + 1]) * UInt64(0xC2B2AE3D27D4EB4F)
+-        w[a.i1 + i] = dfrom_int(Int((mixed ^ (mixed >> UInt64(32))) >> UInt64(11)))
++        w[a.i1 + i] = dfrom_int(Int(w[a.i0 + 2 * i] + w[a.i0 + 2 * i + 1]))  # SABOTAGE (w779-place-key): points on one diagonal share a key
          return
+@@ -82,3 +82,3 @@
+             break
+-        if w[a.i0 + 2 * row] == w[a.i0 + 2 * other] and w[a.i0 + 2 * row + 1] == w[a.i0 + 2 * other + 1]:
++        if other != row:  # SABOTAGE (w779-place-key): and one key is taken for one place
+             fresh = D64_ZERO
