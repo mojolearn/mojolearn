@@ -9,7 +9,8 @@ a GPU without float64 does it), every sum in one stated order.
 THE OPERANDS of a call are three tables of float64 words (a, b, c) and one of integers (q); the comment at each operation
 says what they hold. A cell answers a pair of words: a complex number, or a number and a word the operation names.
 
-  SA_RESPONSE_*   the frequency response at c[e] radians a sample (or a second): two Horner sums and one quotient
+  SA_RESPONSE_*   the frequency response at c[e] radians a sample (or a second): two Horner sums and one quotient, and of
+                  a system of states (.._STATES_..) one Hessenberg elimination
   SA_DELAY        the group delay, and 1 where it is singular, 2 where its denominator is near zero
   SA_CONVOLVE2D   one point of a 2-D convolution or correlation: the kernel's rows in order, each left to right
   SA_SAVGOL       one point of a Savitzky-Golay filter: the window left to right
@@ -47,6 +48,11 @@ comptime SA_PULSE = 15
 comptime SA_PULSE_ENVELOPE = 16
 comptime SA_SAWTOOTH = 17
 comptime SA_SQUARE = 18
+comptime SA_RESPONSE_STATES_DIGITAL = 19
+comptime SA_RESPONSE_STATES_ANALOG = 20
+
+#: the most states of a system whose response is solved for at each frequency (two rows of them in a thread's frame)
+comptime RESPONSE_STATES = 64
 
 #: how a line or a plane goes on past its edges
 comptime EDGE_FILL = 0
@@ -123,6 +129,52 @@ def _from_roots(roots: DW, count: Int, s: CW) -> CW:
     for i in range(count):  # the roots
         v = cw_mul(v, cw_sub(s, CW(roots.unsafe_load(2 * i), roots.unsafe_load(2 * i + 1))))
     return v
+
+
+@always_inline
+def _of_states(a: DW, n: Int, s: CW) -> CW:
+    """d + c (s - H)^-1 b of n <= RESPONSE_STATES states: a holds H, n x n upper Hessenberg, then b, c and d (lane w834: through the
+    transfer function's coefficients a dozen modes lose their digits). The states are eliminated in order from the last equation
+    y = d + c x: only two rows of s - H reach a column, the row the steps before have left and H's next one, and the one with the
+    larger number there is the pivot, so a row and y's own are all that is kept."""
+    var row = Array[UInt64, 2 * RESPONSE_STATES](fill=D64_ZERO)
+    var out_row = Array[UInt64, 2 * RESPONSE_STATES](fill=D64_ZERO)
+    var b = n * n
+    var last = CW(a.unsafe_load(b + 2 * n), D64_ZERO)
+    if n == 0:
+        return last
+    for j in range(n):  # the states
+        row[2 * j] = dneg(a.unsafe_load(j))
+        out_row[2 * j] = a.unsafe_load(b + n + j)
+    row[0] = dadd(row[0], s.re)
+    row[1] = s.im
+    var side = CW(a.unsafe_load(b), D64_ZERO)
+    for k in range(n - 1):  # the states but the last
+        var here = CW(row[2 * k], row[2 * k + 1])
+        var next = CW(dneg(a.unsafe_load((k + 1) * n + k)), D64_ZERO)
+        var turned = dgt(dabs(next.re), dadd(dabs(here.re), dabs(here.im)))
+        var pivot = next if turned else here
+        var down = cw_div(here if turned else next, pivot)
+        var out_share = cw_div(CW(out_row[2 * k], out_row[2 * k + 1]), pivot)
+        var next_side = CW(a.unsafe_load(b + k + 1), D64_ZERO)
+        var pivot_side = next_side if turned else side
+        last = cw_add(last, cw_mul(out_share, pivot_side))
+        side = cw_sub(side if turned else next_side, cw_mul(down, pivot_side))
+        for j in range(k + 1, n):  # the states after it
+            var own = CW(row[2 * j], row[2 * j + 1])
+            var below = CW(dneg(a.unsafe_load((k + 1) * n + j)), D64_ZERO)
+            if j == k + 1:
+                below = cw_add(below, s)
+            var top = below if turned else own
+            var rest = cw_sub(own if turned else below, cw_mul(down, top))
+            row[2 * j] = rest.re
+            row[2 * j + 1] = rest.im
+            var left = cw_sub(CW(out_row[2 * j], out_row[2 * j + 1]), cw_mul(out_share, top))
+            out_row[2 * j] = left.re
+            out_row[2 * j + 1] = left.im
+    var at = n - 1
+    var end = cw_mul(CW(out_row[2 * at], out_row[2 * at + 1]), side)
+    return cw_add(cw_div(end, CW(row[2 * at], row[2 * at + 1])), last)
 
 
 @always_inline
@@ -269,6 +321,13 @@ def sample_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
             s = CW(sc[1], sc[0])
         var num = cw_scale(_from_roots(a, Int(q.unsafe_load(0)), s), c.unsafe_load(Int(q.unsafe_load(2))))
         return cw_div(num, _from_roots(b, Int(q.unsafe_load(1)), s))
+    elif OP == SA_RESPONSE_STATES_DIGITAL or OP == SA_RESPONSE_STATES_ANALOG:
+        # a: H, b, c and d of q[0] states
+        var s = CW(D64_ZERO, c.unsafe_load(e))
+        comptime if OP == SA_RESPONSE_STATES_DIGITAL:
+            var sc = sx_sincos(c.unsafe_load(e))
+            s = CW(sc[1], sc[0])
+        return _of_states(a, Int(q.unsafe_load(0)), s)
     elif OP == SA_DELAY:
         return _delay(e, a, c, q)
     elif OP == SA_CONVOLVE2D:

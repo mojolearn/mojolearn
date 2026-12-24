@@ -21,13 +21,16 @@ from core.d64_words import dv, dw
 from core.fn_entry_kit import FN_C128, FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_numbers, fn_shape_text
 from core.special_elem_d64 import sx_sincos
 from signal.design import Zpk, zpk2tf_a, zpk2tf_b
-from signal.filter_forms import RootForm, StateForm, char_poly, matrix_given, states_given, states_tf, tf_roots, tf_states
+from signal.filter_forms import (
+    RootForm, StateForm, char_poly, hessenberg_states, matrix_given, states_given, states_tf, tf_roots, tf_states,
+)
 from signal.more_cells import FLAG_RUN, LTI_BLOCK, LTI_MAX_STATES, MC_LEVEL, MC_LINEAR, MC_TURNS, MC_UNWRAPPED
 from signal.more_request import mo_array, mo_complex, mo_list, mo_numbers, mo_word
 from signal.poly_math import poly_real, poly_roots, roots_in_order
 from signal.result_put import put_complex, put_f64, put_number, put_vector
 from signal.samples_cells import (
-    SA_RESPONSE_ANALOG, SA_RESPONSE_DIGITAL, SA_RESPONSE_ROOTS_ANALOG, SA_RESPONSE_ROOTS_DIGITAL,
+    RESPONSE_STATES, SA_RESPONSE_ANALOG, SA_RESPONSE_DIGITAL, SA_RESPONSE_ROOTS_ANALOG, SA_RESPONSE_ROOTS_DIGITAL,
+    SA_RESPONSE_STATES_ANALOG, SA_RESPONSE_STATES_DIGITAL,
 )
 from signal.samples_fn_entry import analog_frequencies, samples_of
 from signal.samples_run import SampleTables, blocks_run, samples_list, samples_run
@@ -577,12 +580,19 @@ def respond_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) ra
     var fname = String("freqresp")
     var s = read_system(a, q, False, fname)
     _one_of_each(s.states, fname)
-    if s.form == 4:
-        s.b = states_tf(s.states, 0, s.a)
     var w = mo_list(a, q, 1)
+    var chosen = mo_word(q, 1) == 0 and a[7] == 0
+    var states = s.form == 4 and s.states.n <= RESPONSE_STATES
+    if s.form == 4 and (chosen or not states):
+        s.b = states_tf(s.states, 0, s.a)
     var t: SampleTables
     var roots = s.form == 3
-    if roots:
+    if states:
+        if chosen:
+            var form = tf_roots(s.b, s.a)
+            w = analog_frequencies(form.z, form.p, mo_word(q, 3))
+        t = _state_tables(s.states, w)
+    elif roots:
         if mo_word(q, 1) == 0 and a[7] == 0:
             w = analog_frequencies(s.roots.z, s.roots.p, mo_word(q, 3))
         var c = List[UInt64]()
@@ -599,20 +609,24 @@ def respond_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) ra
         _append(c, w)
         t = SampleTables(_pairs(poly_real(s.b)), _pairs(poly_real(s.a)), c^, [Int64(len(s.b)), Int64(len(s.a))])
     var count = len(w)
-    var work = 20 * (len(t.a) + len(t.b))
+    var work = 20 * (len(t.a) + len(t.b))  # (of states: some twenty operations an element of H)
     if not levels:
         var names: List[String] = [String("w"), String("H")]
         var dtypes: List[Int] = [FN_F64, FN_C128]
         var out = FnResult(names^, dtypes^)
         put_vector(out, 0, w)
         var dst = out.alloc(1, [count])
-        if roots:
+        if states:
+            samples_run[SA_RESPONSE_STATES_ANALOG, DType.uint64, 2, DEVICE](t, count, work, dst)
+        elif roots:
             samples_run[SA_RESPONSE_ROOTS_ANALOG, DType.uint64, 2, DEVICE](t, count, work, dst)
         else:
             samples_run[SA_RESPONSE_ANALOG, DType.uint64, 2, DEVICE](t, count, work, dst)
         return out^
     var h: List[UInt64]
-    if roots:
+    if states:
+        h = samples_list[SA_RESPONSE_STATES_ANALOG, 2, DEVICE](t, count, work)
+    elif roots:
         h = samples_list[SA_RESPONSE_ROOTS_ANALOG, 2, DEVICE](t, count, work)
     else:
         h = samples_list[SA_RESPONSE_ANALOG, 2, DEVICE](t, count, work)
@@ -626,7 +640,8 @@ def respond_steps_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bo
     var fname = String("dbode") if levels else String("dfreqresp")
     var s = read_system(a, q, True, fname)
     _one_of_each(s.states, fname)
-    if s.form == 4:
+    var states = s.form == 4 and s.states.n <= RESPONSE_STATES
+    if s.form == 4 and not states:
         s.b = states_tf(s.states, 0, s.a)
     var w = mo_list(a, q, 1)
     if mo_word(q, 1) == 0 and a[7] == 0:
@@ -642,7 +657,9 @@ def respond_steps_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bo
     _append(c, w)
     var t: SampleTables
     var roots = s.form == 3
-    if roots:
+    if states:
+        t = _state_tables(s.states, w)
+    elif roots:
         c.append(dw(s.roots.k))
         t = SampleTables(_pairs(s.roots.z), _pairs(s.roots.p), c^,
                          [Int64(len(s.roots.z)), Int64(len(s.roots.p)), Int64(count)])
@@ -658,19 +675,43 @@ def respond_steps_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bo
         var out = FnResult(names^, dtypes^)
         put_vector(out, 0, w)
         var dst = out.alloc(1, [count])
-        if roots:
+        if states:
+            samples_run[SA_RESPONSE_STATES_DIGITAL, DType.uint64, 2, DEVICE](t, count, work, dst)
+        elif roots:
             samples_run[SA_RESPONSE_ROOTS_DIGITAL, DType.uint64, 2, DEVICE](t, count, work, dst)
         else:
             samples_run[SA_RESPONSE_DIGITAL, DType.uint64, 2, DEVICE](t, count, work, dst)
         return out^
     var h: List[UInt64]
-    if roots:
+    if states:
+        h = samples_list[SA_RESPONSE_STATES_DIGITAL, 2, DEVICE](t, count, work)
+    elif roots:
         h = samples_list[SA_RESPONSE_ROOTS_DIGITAL, 2, DEVICE](t, count, work)
     else:
         h = samples_list[SA_RESPONSE_DIGITAL, 2, DEVICE](t, count, work)
     for i in range(count):  # small-loop(the frequencies)
         w[i] = w[i] / s.dt
     return _levels[DEVICE](h^, w)
+
+
+def _state_tables(s: StateForm, w: List[Float64]) -> SampleTables:
+    """SA_RESPONSE_STATES_*'s operands: the system in states in which A is Hessenberg, once a call, and the frequencies."""
+    var h = StateForm(0, 0, 0)
+    h.n = s.n
+    h.inputs = 1
+    h.outputs = 1
+    h.a = s.a.copy()
+    h.b = s.b.copy()
+    h.c = s.c.copy()
+    hessenberg_states(h)
+    var words = List[UInt64](capacity=s.n * (s.n + 2) + 1)
+    _append(words, h.a)
+    _append(words, h.b)
+    _append(words, h.c)
+    _append(words, s.d)
+    var c = List[UInt64](capacity=len(w))
+    _append(c, w)
+    return SampleTables(words^, List[UInt64](), c^, [Int64(s.n)])
 
 
 def _led_by_zeros(p: List[Float64], length: Int) -> List[Float64]:
