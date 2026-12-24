@@ -83,3 +83,11 @@ comptime SEAM_TRANSPORT_LP = 611
 #: addresses [the n x d float32 observations, the n (n - 1) / 2 float32 distances] (host); ints after the id [n, d, the
 #: metric's PD_* code]; no answer word.
 comptime SEAM_CONDENSED_DISTANCES = 612
+
+# ---- decomposition/seam_matrix_fn.mojo: one operation of the entry "mojolearn.linalg.matrix.v1"
+# (decomposition/matrix_fn_entry.mojo), asked by sparse.linalg.funm_multiply_krylov once per restart cycle for the named
+# function of its projected matrix (spectral/funm_krylov.mojo); answered by the decomposition unit on every column
+# (lane w811).
+#: addresses [the request's addresses (Int words), its ints (Int words), its floats (float64 words), the caller's Int
+#: (assigned the RESULT handle)]; ints after the id [the operation, the three counts]; no answer word.
+comptime SEAM_MATRIX_FN = 613
