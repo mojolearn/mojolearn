@@ -124,6 +124,7 @@ from optimize.ode_solver_entry import (
     ode_dense_evaluate, ode_dense_output, ode_solver_start, ode_solver_step, OPTIMIZE_FN_ODE_DENSE,
     OPTIMIZE_FN_ODE_EVALUATE, OPTIMIZE_FN_ODE_START, OPTIMIZE_FN_ODE_STEP,
 )
+from optimize.ode_class_entry import ODE_CLASS_FIRST, ODE_CLASS_LAST, ode_class_run
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # lane w750: SLSQP with program constraints
 from optimize.fn_shared import opt_mint_noted, opt_put, opt_put_column
 from optimize.opt_run import opt_min_status
@@ -135,11 +136,11 @@ from usermodel.lower import um_plan_header
 from usermodel.words import UH_D
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
-comptime OPTIMIZE_FN_OPERATION_COUNT = 23
+comptime OPTIMIZE_FN_OPERATION_COUNT = 31
 comptime OPTIMIZE_FN_ADDRESSES = 17
 comptime OPTIMIZE_FN_INTS = 86
 comptime OPTIMIZE_FN_FLOATS = 16
-comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -;15 odeint -;16 brenth -;17 ridder -;18 toms748 -;19 ode_solver_start -;20 ode_step -;21 ode_dense_output -;22 ode_dense_evaluate -"
+comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -;15 odeint -;16 brenth -;17 ridder -;18 toms748 -;19 ode_solver_start -;20 ode_step -;21 ode_dense_output -;22 ode_dense_evaluate -;23 ode_solution_evaluate -;24 ode_solution_ends -;25 ode_integrator -;26 ode_initial_value -;27 ode_parameters -;28 ode_integrate -;29 ode_successful -;30 ode_return_code -"
 #: audit w550-a6a: linear_sum_assignment (no family table; module note)
 comptime OPTIMIZE_FN_LSA = 4
 #: linear_sum_assignment's maximize (solve_qp's scaling slot, unread by operation 4)
@@ -2017,6 +2018,9 @@ def optimize_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) rais
     var f = f5_floats(ff)
     if operation == OPTIMIZE_FN_LSA:
         _lsa(a, q, result)  # a host function: no family table (module note)
+        return
+    if operation >= ODE_CLASS_FIRST and operation <= ODE_CLASS_LAST:  # lane w813: OdeSolution, ode, complex_ode
+        ode_class_run(operation, a, q, f, f5_companion(a[_A_TABLE]), result)
         return
     if operation >= OPTIMIZE_FN_ODE_START:  # lane w804: the solver classes of scipy.integrate, a step a call
         if operation == OPTIMIZE_FN_ODE_START:

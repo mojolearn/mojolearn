@@ -1,7 +1,7 @@
 {
   "module": "optimize",
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.optimize still absent): scipy.optimize 1.18.1's BFGS and SR1 (_hessian_update_strategy.py) and LbfgsInvHessProduct (_lbfgsb_py.py) as the objects below.",
-  "note": "optimize/quasi_newton_entry.mojo, operations 42 to 48 of the search table (its module note states the words and why the host makes them). Not here, and why: HessianUpdateStrategy is the base of a caller's own class, whose update the library would have to call; minimize's trust-constr forms the exact Hessian of its objective, so a BFGS or SR1 is not taken as its hess.",
+  "note": "optimize/quasi_newton_entry.mojo, operations 42 to 48 of the search table (its module note states the words and why the host makes them). Not here, and why: HessianUpdateStrategy is the base of a caller's own class, whose update the library would have to call. minimize's trust-constr takes the two objects as its hess (lane w813: functions/optimize.json hess and the hess_ arguments, which hold what the object holds).",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -94,7 +94,7 @@
   "objects": [
     {
       "name": "BFGS", "signature": ["exception_strategy", "min_curvature", "init_scale", "*", "device"], "fit": "quasi_newton_start", "keeps": ["matrix", "first", "approx"],
-      "doc": "The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own: minimize's methods keep theirs.",
+      "doc": "The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own; minimize's 'trust-constr' keeps such a matrix itself with hess='BFGS' and its settings (in Python, hess=BFGS(...)).",
       "methods": [
         {"name": "initialize", "function": "quasi_newton_start", "signature": ["n", "approx_type"], "answers": "BFGS", "in_place": true, "needs": ["n", "approx_type"]},
         {"name": "update", "function": "bfgs_update", "signature": ["delta_x", "delta_grad"], "answers": "BFGS", "in_place": true},

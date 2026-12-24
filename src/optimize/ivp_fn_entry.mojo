@@ -75,6 +75,7 @@ comptime _I_RTOL_NONE = 82  # odeint's own four
 comptime _I_ATOL_NONE = 83
 comptime _I_FULL_OUTPUT = 84
 comptime _I_TFIRST = 85
+comptime _I_DENSE = 85  # solve_ivp's dense_output (lane w813)
 comptime _I_MOST_STEPS = 73  # and mxstep, mxordn and mxords, where solve_ivp's request has its events' handle, whether
 comptime _I_ADAMS_ORDER = 76  # first_step is given, and the method
 comptime _I_BDF_ORDER = 79
@@ -405,9 +406,37 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     elif f[_F_MIN_STEP] != -1.0:
         raise Error("ValueError: " + String(_WHERE) + ": min_step must be a number of at least 0, or None")
     var fields = _ivp_fields(a, q, f, table, String(_WHERE), "fun", False, own, given, notices)
+    if q[_I_DENSE] != 0:  # lane w813: the times of the solver's own steps, which a solution object holds
+        _solution_steps(a, q, f, table, own, fields)
     if len(notices) > 0:
         result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
     f5_mint(fields^, result)
+
+
+def _solution_steps(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, own: LsodaOptions,
+                    mut fields: List[ResultArray]) raises:
+    """The field `ts` of solve_ivp(dense_output=True): t where it answers the solver's steps; with t_eval, those of the same
+    integration without it."""
+    if len(opt_shape(q, 0)) != 1:
+        raise Error("ValueError: " + String(_WHERE) + ": dense_output takes one initial state, y0 of shape (n,)")
+    var times = List[ResultArray]()
+    if a[2] == 0:
+        for k in range(len(fields)):  # small-loop(the answer's fields)
+            if fields[k].name == "t":
+                times.append(fields[k].copy())
+    else:
+        var addresses = List[Int](capacity=17)
+        for k in range(17):  # small-loop(the request's addresses)
+            addresses.append(0 if k == 2 else a[k])
+        var unsaid = List[String]()
+        var steps = _ivp_fields(F5IntPtr(unsafe_from_address=Int(addresses.unsafe_ptr())), q, f, table, String(_WHERE),
+                                "fun", False, own, String(""), unsaid)
+        _ = len(addresses)
+        for k in range(len(steps)):  # small-loop(the answer's fields)
+            if steps[k].name == "t":
+                times.append(steps[k].copy())
+    times[0].name = String("ts")
+    fields.append(times.pop())
 
 
 def _band(f: F5FloatPtr, mut own: LsodaOptions, lower: String, upper: String, where: String, mut given: String) raises:
