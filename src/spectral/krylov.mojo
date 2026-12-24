@@ -216,6 +216,16 @@ trait KrylovOps:
         ...
 
 
+def krylov_fetch[O: KrylovOps](mut ops: O, src: Int, count: Int) raises -> List[Float32]:
+    """The first `count` words of buffer src as a list, at one wait: the one read of an iteration of the block solvers
+    (spectral/lobpcg_block.mojo) and of a cycle of spectral/funm_krylov.mojo, and the one place they take a list's
+    address (lane w811)."""
+    var words = List[Float32](length=max(count, 1), fill=Float32(0.0))
+    ops.fetch(src, count, Int(words.unsafe_ptr()))
+    _ = len(words)  # written through its address above
+    return words^
+
+
 def _norm_word(x: Float32) -> Float32:
     """The square root of a sum of squares the host has read."""
     return tf_sqrt(x) if x > Float32(0.0) else x

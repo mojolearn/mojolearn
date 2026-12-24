@@ -47,7 +47,7 @@ WHERE THIS DIFFERS FROM SCIPY'S TEXT, each stated in the function's doc:
 
 State: none. The iterations are serial by nature (each is made from the one before); each operation is parallel."""
 from gemm.contract import OP_NN, OP_NT, OP_TN
-from spectral.krylov import KB_W, KrylovOps, OF_A, OF_AT, OF_M
+from spectral.krylov import KB_W, KrylovOps, OF_A, OF_AT, OF_M, krylov_fetch
 from spectral.krylov_cells import KC_AMB, KC_COPY, KC_MUL, KC_SUB, KC_ZERO_FLAG, KRY_HUGE, KW_WORDS
 from spectral.small_sym import (
     SS_NO_CONVERGENCE, SS_OK, ss_cholesky_upper, ss_eigh, ss_from_lower, ss_generalized, ss_product,
@@ -187,14 +187,6 @@ def _reserve[O: KrylovOps](mut ops: O, n: Int, k: Int, size_y: Int) raises:
         ops.reserve(size_y, size_y, n)
         ops.reserve(k, size_y, n)
         ops.reserve(k, n, size_y)
-
-
-def _fetch[O: KrylovOps](mut ops: O, src: Int, count: Int) raises -> List[Float32]:
-    """The first `count` words of buffer src, at one wait. The one place this file takes a list's address."""
-    var words = List[Float32](length=max(count, 1), fill=Float32(0.0))
-    ops.fetch(src, count, Int(words.unsafe_ptr()))
-    _ = len(words)  # written through its address above
-    return words^
 
 
 def _identity(n: Int) -> List[Float32]:
@@ -341,7 +333,7 @@ def _prepare[O: KrylovOps](mut ops: O, st: _Block) raises -> List[Float32]:
     ops.cells[KC_COPY, 0, 0](LB_OUT, 0, q * q, LB_GA, 0, LB_GA, 0)
     ops.cells[KC_COPY, 0, 0](LB_OUT, q * q, q * q, LB_GB, 0, LB_GB, 0)
     ops.cells[KC_COPY, 0, 0](LB_OUT, 2 * q * q, k, LB_NRM, 0, LB_NRM, 0)
-    return _fetch(ops, LB_OUT, 2 * q * q + k)
+    return krylov_fetch(ops, LB_OUT, 2 * q * q + k)
 
 
 def _assemble(mut g: List[Float32], d: Int, k: Int, c: Int, average: Bool):
@@ -459,7 +451,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
             for j in range(size_y):  # driver-loop: over the constraints, one product each
                 ops.apply(LB_OF_B, LB_BYR, j * n, LB_YR, j * n)
         ops.product(LB_GY, LB_YR, st.byr, size_y, size_y, n, OP_NT)
-        var gram_y = _fetch(ops, LB_GY, size_y * size_y)
+        var gram_y = krylov_fetch(ops, LB_GY, size_y * size_y)
         if not ss_cholesky_upper(gram_y, size_y):
             raise Error("ValueError: Linearly dependent constraints")
         var factor_y = ss_upper_inverse(gram_y, size_y)
@@ -478,7 +470,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     if ask.has_b:
         _rows_image(ops, LB_OF_B, LB_BS0, LB_S0, 0, st, True)
     ops.product(LB_GB, LB_S0, st.bs_cur, k, k, n, OP_NT)
-    var gram_x = _fetch(ops, LB_GB, k * k)
+    var gram_x = krylov_fetch(ops, LB_GB, k * k)
     if not ss_cholesky_upper(gram_x, k):
         raise Error("ValueError: Linearly dependent initial approximations")
     var factor_x = ss_upper_inverse(gram_x, k)
@@ -490,7 +482,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     _rows_image(ops, OF_A, st.as_cur, st.s_cur, 0, st, True)
     # the initial Ritz vectors: the eigenvectors of X^T A X
     ops.product(LB_GA, st.s_cur, st.as_cur, k, k, n, OP_NT)
-    var gram_a = _fetch(ops, LB_GA, k * k)
+    var gram_a = krylov_fetch(ops, LB_GA, k * k)
     ss_from_lower(gram_a, k)
     var w0 = List[Float32]()
     var v0 = List[Float32]()
@@ -558,7 +550,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
             pack = _prepare(ops, st)
             squares = _part(pack, 2 * q * q, k)
         else:
-            squares = _fetch(ops, LB_NRM, k)
+            squares = krylov_fetch(ops, LB_NRM, k)
     if not ended:
         # the loop ran out: the residuals of the last X
         var mean = _norms(squares, 0, k, norms)
@@ -585,7 +577,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     ops.product(LB_GB, s_x, bs_x, k, k, n, OP_NT)
     ops.cells[KC_COPY, 0, 0](LB_OUT, 0, k * k, LB_GA, 0, LB_GA, 0)
     ops.cells[KC_COPY, 0, 0](LB_OUT, k * k, k * k, LB_GB, 0, LB_GB, 0)
-    var last = _fetch(ops, LB_OUT, 2 * k * k)
+    var last = krylov_fetch(ops, LB_OUT, 2 * k * k)
     var xax = _part(last, 0, k * k)
     var xbx = _part(last, k * k, k * k)
     ss_symmetric_part(xax, k)
@@ -615,7 +607,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     st.as_cur = as_out
     st.bs_cur = bs_out
     _residual(ops, st)
-    squares = _fetch(ops, LB_NRM, k)
+    squares = krylov_fetch(ops, LB_NRM, k)
     _ = _norms(squares, 0, k, norms)
     # the answer as columns: a product with the identity
     ops.product(LB_IO, s_out, LB_EYE, n, k, k, OP_TN)

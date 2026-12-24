@@ -41,7 +41,7 @@ from decomposition.seam_matrix_fn import seam_matrix_fn
 from gemm.contract import OP_TN
 from spectral.krylov import (
     AR_C, AR_Q, AR_T, AR_V, AR_WV, KB_W, KB_X, KrylovOps, PRE_NONE, _arnoldi_column, _arnoldi_image,
-    _small_array_words,
+    _small_array_words, krylov_fetch,
 )
 from spectral.krylov_cells import (
     GA_INV, GA_LD, GA_T, GA_WORDS, KC_ADD, KC_COPY, KC_SCALE, KRY_HUGE, KS_GA_NEXT, KS_GA_OPEN, KS_GM_START, KW_WORDS,
@@ -111,14 +111,6 @@ def _function_column(ask: FunmAsk, matrix: List[Float32], d: Int) raises -> List
     return column^
 
 
-def _fetch[O: KrylovOps](mut ops: O, src: Int, count: Int) raises -> List[Float32]:
-    """The first `count` words of buffer src, at one wait."""
-    var words = List[Float32](length=max(count, 1), fill=Float32(0.0))
-    ops.fetch(src, count, Int(words.unsafe_ptr()))
-    _ = len(words)  # written through its address above
-    return words^
-
-
 def funm_krylov[O: KrylovOps](mut ops: O, ask: FunmAsk, dst: Int) raises:
     """y = f(t A) b (module note) on ops made with `funm_krylov_sizes` and `funm_krylov_basis` over A: the n float32
     words of y at host address `dst`."""
@@ -148,7 +140,7 @@ def funm_krylov[O: KrylovOps](mut ops: O, ask: FunmAsk, dst: Int) raises:
             _arnoldi_column(ops, j + 1, j, n)
             ops.step[KS_GA_NEXT](AR_Q, AR_C, j)
             ops.cells[KC_SCALE, GA_INV, 0](AR_V, (j + 1) * n, n, AR_WV, 0, AR_WV, 0)
-        var small = _fetch(ops, AR_Q, _small_array_words(m))  # the cycle's one read
+        var small = krylov_fetch(ops, AR_Q, _small_array_words(m))  # the cycle's one read
         if restart == 0:
             norm_b = small[m * ld + 2 * m]
             if not (norm_b <= KRY_HUGE):
