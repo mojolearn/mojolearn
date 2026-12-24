@@ -499,20 +499,23 @@ def _expm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
     unsafe_memcpy(dest=FnF32Ptr(unsafe_from_address=dst), src=answer.unsafe_ptr(), count=n * n)
 
 
-def _matrix_power[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
-    """30 power."""
+def _matrix_power[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
+    """Float 0 power, a whole number."""
     var who = String("sparse.linalg.matrix_power")
     var x = _array(a, q, 0)
     var n = _square(x, String("TypeError: sparse matrix is not square"))
-    if q[_Q] < 0:
+    if not (abs(f[0]) < 9007199254740992.0) or f[0] != Float64(Int(f[0])):
+        raise Error("ValueError: exponent must be an integer")
+    var power = Int(f[0])
+    if power < 0:
         raise Error("ValueError: exponent must be >= 0")
     var single = _single(x, who)
     var made = SpCsr(n, n, 0)
     if n > 0:
         var ran = 0
-        made = sp_power[DEVICE](sp_admit(x, who), q[_Q], ran)
+        made = sp_power[DEVICE](sp_admit(x, who), power, ran)
         _served[DEVICE](ran)
-    sp_fields(fields, "power", made, single)
+    sp_fields(fields, "Ap", made, single)
 
 
 def _structure[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
@@ -665,7 +668,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mu
     elif operation == SD_ONENORMEST:
         _onenormest[DEVICE](a, q, fields)
     elif operation == SD_MATRIX_POWER:
-        _matrix_power[DEVICE](a, q, fields)
+        _matrix_power[DEVICE](a, q, f, fields)
     else:
         _structure[DEVICE](operation, a, q, fields)
 
