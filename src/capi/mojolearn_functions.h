@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4412
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1057154869399375684LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 433088897667061109LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -37137,7 +37137,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_KSONE_CDF "stats.ksone.cdf"
-/* stats.ksone.cdf: Cumulative distribution function of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.cdf(x, n, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the probability that the largest one-sided distance between the distribution function of n samples and their law is at most z, z = (x - loc) / scale, exact. NaN where scale is not positive or n is no integer from 1 to 1000000. The same bits on every device. Example: stats.ksone.cdf(0.25, 1) is 0.25.
+/* stats.ksone.cdf: Cumulative distribution function of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.cdf(x, n, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the probability that the largest one-sided distance between the distribution function of n samples and their law is at most z, z = (x - loc) / scale, exact up to n = 1000000 and at n z <= 3, beyond by Smirnov's expansion, whose error is of the order n^(-3/2). NaN where scale is not positive or n is no integer from 1 on. The same bits on every device. Example: stats.ksone.cdf(0.25, 1) is 0.25.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64/F32 [...]
  *   array  n                    data       F64/F32 [...]
@@ -37376,7 +37376,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_KSTWO_CDF "stats.kstwo.cdf"
-/* stats.kstwo.cdf: Cumulative distribution function of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.cdf(x, n, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the probability that the largest distance between the distribution function of n samples and their law is at most z, z = (x - loc) / scale, 1 / (2 n) <= z <= 1; exact up to n = 140, and beyond where n z^(3/2) <= 1.4 or in the upper tail, elsewhere by an expansion whose error is of the order 1 / n^2. NaN where scale is not positive or n is no integer from 1 to 1000000. The same bits on every device. Example: stats.kstwo.cdf(0.75, 1) is 0.5.
+/* stats.kstwo.cdf: Cumulative distribution function of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.cdf(x, n, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the probability that the largest distance between the distribution function of n samples and their law is at most z, z = (x - loc) / scale, 1 / (2 n) <= z <= 1; exact up to n = 140, and beyond where n z^(3/2) <= 1.4 or in the upper tail, elsewhere by an expansion whose error is of the order 1 / n^2. NaN where scale is not positive or n is no integer from 1 on. The same bits on every device. Example: stats.kstwo.cdf(0.75, 1) is 0.5.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64/F32 [...]
  *   array  n                    data       F64/F32 [...]

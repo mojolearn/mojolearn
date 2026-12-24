@@ -33,7 +33,7 @@ from core.contin_laws import (
     law_logpdf_at, law_quantile,
 )
 from core.contin_laws import (  # lane w808
-    LAW_DPARETO_LOGNORM, LAW_GENHYPERBOLIC, LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LANDAU,
+    LAW_DPARETO_LOGNORM, LAW_GAUSSHYPER, LAW_GENHYPERBOLIC, LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LANDAU,
     LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_STUDENTIZED_RANGE, integral_place, law_lower, law_upper,
 )
 from core.contin_laws_integral import (

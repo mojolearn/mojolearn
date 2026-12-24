@@ -1903,10 +1903,15 @@ def frozen_text(module, fs, law=None):
     if law:
         targets = dict(law["names"])
         by_place = [n for n, form in fs[0]["signature_forms"] if form == "array" and n in holds]
-        if any(targets[n] != n for n in names):
-            raise ValueError("%s: a keyword of the frozen form is a shape of %s" % (module, law["object"]["name"]))
-        out.append("Mojolearn._frozen_law(d::Frozen) = (%s, merge((; %s), d.kwargs))" % (jl_string(law["name"]), ", ".join(
-            "%s = d.args[%d]" % (targets[n], k + 1) for k, n in enumerate(by_place))))
+        renamed = [(n, targets[n]) for n in names if targets[n] != n]
+        held_kwargs = "d.kwargs"
+        if renamed:
+            # (stats.levy_stable: a keyword of the frozen form is a shape of the law object: its keywords go over
+            # under the object's names, the others as they are)
+            held_kwargs = "(; (get(Dict(%s), k, k) => v for (k, v) in pairs(d.kwargs))...)" % ", ".join(
+                ":%s => :%s" % pair for pair in renamed)
+        out.append("Mojolearn._frozen_law(d::Frozen) = (%s, merge((; %s), %s))" % (jl_string(law["name"]), ", ".join(
+            "%s = d.args[%d]" % (targets[n], k + 1) for k, n in enumerate(by_place)), held_kwargs))
     return out + [""]
 
 

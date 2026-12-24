@@ -1,11 +1,11 @@
-MOJOLEARN-VERIFY-DATA 2 table cluster 856101981965147048 bdabd29b4d6652b5d5ed7187234ce6da3f4be97e92eb4682b73032d6083b7b69
+MOJOLEARN-VERIFY-DATA 2 table cluster 433088897667061109 ec15d1b8b2cdb693211580c3e3f9261e775ed2fdf8648e4821acb43cf2c47e73
 unit 7
 cluster
 layout 10
 4282355162
 lanes 3
-441
-reach 7294
+448
+reach 7474
 AdditiveChi2Sampler
 AffinityPropagation
 AgglomerativeClustering
@@ -138,13 +138,20 @@ cluster.cluster_optics_dbscan
 cluster.cluster_optics_xi
 cluster.estimate_bandwidth
 cluster.get_bin_seeds
+cluster.hierarchy.average
+cluster.hierarchy.centroid
+cluster.hierarchy.complete
 cluster.hierarchy.cophenet
 cluster.hierarchy.cut_tree
 cluster.hierarchy.fcluster
 cluster.hierarchy.inconsistent
 cluster.hierarchy.leaves_list
 cluster.hierarchy.linkage
+cluster.hierarchy.median
 cluster.hierarchy.optimal_leaf_ordering
+cluster.hierarchy.single
+cluster.hierarchy.ward
+cluster.hierarchy.weighted
 cluster.kmeans_plusplus
 cluster.vq.kmeans
 cluster.vq.kmeans2
@@ -1872,6 +1879,27 @@ i4282355162;s39:cluster.hierarchy.optimal_leaf_orderingi1;s0:i0;i0;i0;i11;s1:Zi1
 row 320
 0
 i4282355162;s26:cluster.hierarchy.cut_treei1;s0:i0;i0;i0;i11;s1:Zi1;i2;i3;i4;i1;i1;t34993;i44;s6:cutreei45;i1;i46;i16;i43;d0;i43;d0;i43;d0;i43;d0;i43;d1;i43;d0;i43;d0;i43;d0;i43;d2;i43;d1;i43;d0;i43;d0;i43;d3;i43;d2;i43;d1;i43;d0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:cutreei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 281
+0
+i4282355162;s24:cluster.hierarchy.singlei1;s0:i0;i0;i0;i11;s1:yi0;i2;i4;i1;i1;i1;t16614;i44;s1:Zi45;i1;i46;i12;i43;d0;i43;d1;i43;d1;i43;d2;i43;d2;i43;d4;i43;d2;i43;d3;i43;d3;i43;d5;i43;d4;i43;d4;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s1:Zi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 280
+0
+i4282355162;s26:cluster.hierarchy.completei1;s0:i0;i0;i0;i11;s1:yi0;i1;i6;i1;i1;t35189;i44;s1:Zi45;i1;i46;i12;i43;d0;i43;d1;i43;d1;i43;d2;i43;d2;i43;d4;i43;d3;i43;d3;i43;d3;i43;d5;i43;d7;i43;d4;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s1:Zi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 324
+0
+i4282355162;s25:cluster.hierarchy.averagei1;s0:i0;i0;i0;i11;s1:yi0;i2;i4;i1;i1;i1;t16614;i44;s1:Zi45;i1;i46;i12;i43;d0;i43;d1;i43;d1;i43;d2;i43;d2;i43;d4;i43;x4004000000000000i43;d3;i43;d3;i43;d5;i43;x4016aaaaaab064afi43;d4;i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;i44;s1:Zi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 325
+0
+i4282355162;s26:cluster.hierarchy.weightedi1;s0:i0;i0;i0;i11;s1:yi0;i2;i4;i1;i1;i1;t16614;i44;s1:Zi45;i1;i46;i12;i43;d0;i43;d1;i43;d1;i43;d2;i43;d2;i43;d4;i43;x4004000000000000i43;d3;i43;d3;i43;d5;i43;x4015000000000000i43;d4;i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;i44;s1:Zi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 325
+0
+i4282355162;s26:cluster.hierarchy.centroidi1;s0:i0;i0;i0;i11;s1:yi0;i2;i4;i1;i1;i1;t16614;i44;s1:Zi45;i1;i46;i12;i43;d0;i43;d1;i43;d1;i43;d2;i43;d2;i43;d4;i43;x4004000000000000i43;d3;i43;d3;i43;d5;i43;x4016aaaaaab064afi43;d4;i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;i44;s1:Zi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 323
+0
+i4282355162;s24:cluster.hierarchy.mediani1;s0:i0;i0;i0;i11;s1:yi0;i2;i4;i1;i1;i1;t16614;i44;s1:Zi45;i1;i46;i12;i43;d0;i43;d1;i43;d1;i43;d2;i43;d2;i43;d4;i43;x4004000000000000i43;d3;i43;d3;i43;d5;i43;x4015000000000000i43;d4;i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;i44;s1:Zi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 321
+0
+i4282355162;s22:cluster.hierarchy.wardi1;s0:i0;i0;i0;i11;s1:yi0;i2;i4;i1;i1;i1;t16614;i44;s1:Zi45;i1;i46;i12;i43;d0;i43;d1;i43;d1;i43;d2;i43;d2;i43;d4;i43;x4007181116f60827i43;d3;i43;d3;i43;d5;i43;x401bc2c9470ee5d5i43;d4;i47;x3ee4f8b588e368f1i48;s0:i49;i-1;i50;i-1;i44;s1:Zi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 335
 0
 i4282355162;s39:identity.fn-hierarchy-fcluster-monocriti1;s0:i0;i0;i0;i58;t35253;i7;s1:ti8;i1;x3fe0000000000000i7;t34038;i8;i3;t35283;i11;s1:Zi0;i2;i3;i4;i1;i1;t35294;i11;t35283;i0;i1;i3;i1;i1;t35394;i44;s1:Ti45;i1;i46;i4;i43;d1;i43;d1;i43;d1;i43;d2;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s1:Ti45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.

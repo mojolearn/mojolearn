@@ -428,30 +428,32 @@ int main() {
         p.connection = Value(std::string("strong"));
         (void)mojolearn::sparse::csgraph::connected_components(array_of(2, 0), p);
     }, {{"function sparse.csgraph.connected_components", {}}, {"array csgraph", {"rank=2", "shape=2x2", "sum=10"}}, {"value connection", {"kind=TEXT", "text=strong"}}});
-    run("sparse.csgraph.breadth_first_order", [&]() {
-        mojolearn::sparse::csgraph::breadth_first_order_params p;
+    run("sparse.csgraph.breadth_first_tree", [&]() {
+        mojolearn::sparse::csgraph::breadth_first_tree_params p;
         p.i_start = Value(std::int64_t{2});
-        (void)mojolearn::sparse::csgraph::breadth_first_order(array_of(2, 0), p);
-    }, {{"function sparse.csgraph.breadth_first_order", {}}, {"array csgraph", {"rank=2", "shape=2x2", "sum=10"}}, {"value i_start", {"kind=INT", "integer=2"}}});
-    run("datasets.make_blobs", [&]() {
-        mojolearn::datasets::make_blobs_params p;
-        p.n_features = Value(std::int64_t{3});
-        p.shuffle = Value(false);
-        (void)mojolearn::datasets::make_blobs(p);
-    }, {{"function datasets.make_blobs", {}}, {"value n_features", {"kind=INT", "integer=3"}}, {"value shuffle", {"kind=BOOL", "number=0"}}});
-    run("datasets.make_circles", [&]() {
-        mojolearn::datasets::make_circles_params p;
-        p.shuffle = Value(false);
-        p.noise = Value(0.5);
-        (void)mojolearn::datasets::make_circles(p);
-    }, {{"function datasets.make_circles", {}}, {"value shuffle", {"kind=BOOL", "number=0"}}, {"value noise", {"kind=FLOAT", "number=0.5"}}});
-    run("datasets.make_regression", [&]() {
-        mojolearn::datasets::make_regression_params p;
-        p.n_samples = Value(std::int64_t{2});
-        p.bias = Value(0.5);
-        p.shuffle = Value(false);
-        (void)mojolearn::datasets::make_regression(p);
-    }, {{"function datasets.make_regression", {}}, {"value n_samples", {"kind=INT", "integer=2"}}, {"value bias", {"kind=FLOAT", "number=0.5"}}, {"value shuffle", {"kind=BOOL", "number=0"}}});
+        p.directed = Value(false);
+        (void)mojolearn::sparse::csgraph::breadth_first_tree(array_of(2, 0), p);
+    }, {{"function sparse.csgraph.breadth_first_tree", {}}, {"array csgraph", {"rank=2", "shape=2x2", "sum=10"}}, {"value i_start", {"kind=INT", "integer=2"}}, {"value directed", {"kind=BOOL", "number=0"}}});
+    run("sparse.csgraph.construct_dist_matrix", [&]() {
+        mojolearn::sparse::csgraph::construct_dist_matrix_params p;
+        p.directed = Value(false);
+        p.null_value = Value(0.5);
+        (void)mojolearn::sparse::csgraph::construct_dist_matrix(array_of(2, 0), array_of(2, 1), p);
+    }, {{"function sparse.csgraph.construct_dist_matrix", {}}, {"array graph", {"rank=2", "shape=2x2", "sum=10"}}, {"array predecessors", {"rank=2", "shape=2x2", "sum=50"}}, {"value directed", {"kind=BOOL", "number=0"}}, {"value null_value", {"kind=FLOAT", "number=0.5"}}});
+    run("sparse.csgraph.csgraph_from_dense", [&]() {
+        mojolearn::sparse::csgraph::csgraph_from_dense_params p;
+        p.null_value = Value(0.5);
+        p.nan_null = Value(false);
+        (void)mojolearn::sparse::csgraph::csgraph_from_dense(array_of(2, 0), p);
+    }, {{"function sparse.csgraph.csgraph_from_dense", {}}, {"array graph", {"rank=2", "shape=2x2", "sum=10"}}, {"value null_value", {"kind=FLOAT", "number=0.5"}}, {"value nan_null", {"kind=BOOL", "number=0"}}});
+    run("sparse.csgraph.yen", [&]() {
+        mojolearn::sparse::csgraph::yen_params p;
+        p.source = Value(std::int64_t{2});
+        p.sink = Value(std::int64_t{2});
+        p.K = Value(std::int64_t{2});
+        p.directed = Value(false);
+        (void)mojolearn::sparse::csgraph::yen(array_of(2, 0), p);
+    }, {{"function sparse.csgraph.yen", {}}, {"array csgraph", {"rank=2", "shape=2x2", "sum=10"}}, {"value source", {"kind=INT", "integer=2"}}, {"value sink", {"kind=INT", "integer=2"}}, {"value K", {"kind=INT", "integer=2"}}, {"value directed", {"kind=BOOL", "number=0"}}});
     run("IVFPQIndex", [&]() {
         mojolearn::IVFPQIndex::Params p;
         p.n_lists = Value(std::int64_t{2});

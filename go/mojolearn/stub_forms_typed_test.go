@@ -302,22 +302,22 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := SparseCsgraphConnectedComponents(typedArray(2, 0), SparseCsgraphConnectedComponentsConnection("strong"))
 			return err
 		}, []typedLine{{"function sparse.csgraph.connected_components", nil}, {"array csgraph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value connection", []string{"kind=TEXT", "text=strong"}}}},
-		{"sparse.csgraph.breadth_first_order", func() error {
-			_, err := SparseCsgraphBreadthFirstOrder(typedArray(2, 0), SparseCsgraphBreadthFirstOrderIStart(2))
+		{"sparse.csgraph.breadth_first_tree", func() error {
+			_, err := SparseCsgraphBreadthFirstTree(typedArray(2, 0), SparseCsgraphBreadthFirstTreeIStart(2), SparseCsgraphBreadthFirstTreeDirected(false))
 			return err
-		}, []typedLine{{"function sparse.csgraph.breadth_first_order", nil}, {"array csgraph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value i_start", []string{"kind=INT", "integer=2"}}}},
-		{"datasets.make_blobs", func() error {
-			_, err := DatasetsMakeBlobs(DatasetsMakeBlobsNFeatures(3), DatasetsMakeBlobsShuffle(false))
+		}, []typedLine{{"function sparse.csgraph.breadth_first_tree", nil}, {"array csgraph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value i_start", []string{"kind=INT", "integer=2"}}, {"value directed", []string{"kind=BOOL", "number=0"}}}},
+		{"sparse.csgraph.construct_dist_matrix", func() error {
+			_, err := SparseCsgraphConstructDistMatrix(typedArray(2, 0), typedArray(2, 10), SparseCsgraphConstructDistMatrixDirected(false), SparseCsgraphConstructDistMatrixNullValue(0.5))
 			return err
-		}, []typedLine{{"function datasets.make_blobs", nil}, {"value n_features", []string{"kind=INT", "integer=3"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}}},
-		{"datasets.make_circles", func() error {
-			_, err := DatasetsMakeCircles(DatasetsMakeCirclesShuffle(false), DatasetsMakeCirclesNoise(0.5))
+		}, []typedLine{{"function sparse.csgraph.construct_dist_matrix", nil}, {"array graph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array predecessors", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value directed", []string{"kind=BOOL", "number=0"}}, {"value null_value", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"sparse.csgraph.csgraph_from_dense", func() error {
+			_, err := SparseCsgraphCsgraphFromDense(typedArray(2, 0), SparseCsgraphCsgraphFromDenseNullValue(0.5), SparseCsgraphCsgraphFromDenseNanNull(false))
 			return err
-		}, []typedLine{{"function datasets.make_circles", nil}, {"value shuffle", []string{"kind=BOOL", "number=0"}}, {"value noise", []string{"kind=FLOAT", "number=0.5"}}}},
-		{"datasets.make_regression", func() error {
-			_, err := DatasetsMakeRegression(DatasetsMakeRegressionNSamples(2), DatasetsMakeRegressionBias(0.5), DatasetsMakeRegressionShuffle(false))
+		}, []typedLine{{"function sparse.csgraph.csgraph_from_dense", nil}, {"array graph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value null_value", []string{"kind=FLOAT", "number=0.5"}}, {"value nan_null", []string{"kind=BOOL", "number=0"}}}},
+		{"sparse.csgraph.yen", func() error {
+			_, err := SparseCsgraphYen(typedArray(2, 0), SparseCsgraphYenSource(2), SparseCsgraphYenSink(2), SparseCsgraphYenK(2), SparseCsgraphYenDirected(false))
 			return err
-		}, []typedLine{{"function datasets.make_regression", nil}, {"value n_samples", []string{"kind=INT", "integer=2"}}, {"value bias", []string{"kind=FLOAT", "number=0.5"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}}},
+		}, []typedLine{{"function sparse.csgraph.yen", nil}, {"array csgraph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value source", []string{"kind=INT", "integer=2"}}, {"value sink", []string{"kind=INT", "integer=2"}}, {"value K", []string{"kind=INT", "integer=2"}}, {"value directed", []string{"kind=BOOL", "number=0"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {
