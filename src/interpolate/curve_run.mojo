@@ -391,6 +391,22 @@ def curves_on_knots[DEVICE: Bool](job: CurveJob) raises -> CurveAnswer:
     var curve = job.fit()
     var run = job.loaded[DEVICE](curve)
     var answer = CurveAnswer()
+    var none = 2 * (job.k + 1)
+    if job.s > 0.0 and len(job.given) > none:
+        # one polynomial (of a closed curve a constant) that leaves s or less is the smoothest of all, whatever the knots
+        # (FITPACK's answer too); without knots given the rounds begin with it
+        var plain = List[Float64](length=job.k + 1, fill=job.low)
+        plain.extend(List[Float64](length=job.k + 1, fill=job.high))
+        if job.periodic:
+            close_ring(plain, job.k, job.low, job.high)
+        var left = 0.0
+        if len(_least(run, curve, plain, left)) > 0 and left - job.s < close_to(job.s):
+            answer.c = run.values(curve.c_at, (job.k + 1) * job.curves)
+            answer.t = plain^
+            answer.fp = left
+            answer.made = True
+            run.finish()
+            return answer^
     if len(job.given) > 0 and not job.given_last:
         answer.t = job.given.copy()
     else:

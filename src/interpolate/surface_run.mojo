@@ -43,6 +43,9 @@ from interpolate.words import (
 
 #: The steps of a solve (module note).
 comptime _STEPS = 6
+#: 2^30: the weight, times the data's, at which a jump counts for all: what is left of one is 1e-9 of it, and the steps of
+#: the solve still find the rest to rounding.
+comptime _STIFF = Float64(1073741824.0)
 #: 2^-40
 comptime _LEAST_PART = Float64(9.094947017729282e-13)
 
@@ -135,7 +138,8 @@ struct SurfaceFit[DEVICE: Bool](Movable):
     var gy: Int
     var runs: Int
     var unknowns: Int
-    #: what is added to the diagonal, times the patches
+    #: the points' squared weights added up; what is added to the diagonal, times the patches
+    var mass: Float64
     var part: Float64
     #: where the words are
     var table_at: Int
@@ -174,6 +178,7 @@ struct SurfaceFit[DEVICE: Bool](Movable):
         for j in range(len(points.w)):  # admission: the weights
             weight = dmul(dw(points.w[j]), dw(points.w[j]))
             total += dv(weight)
+        self.mass = total
         self.part = dv(dmul(dw(total), dw(max(dv(dmul(dw(eps), dw(eps))), _LEAST_PART))))
         self.points = points^
         self.ball = ball^
@@ -445,14 +450,38 @@ def _next_knot(mut found: Spread, tx: List[Float64], ty: List[Float64], kx: Int,
     return 0
 
 
+def _without_jumps[DEVICE: Bool](mut fit: SurfaceFit[DEVICE], var tx: List[Float64], var ty: List[Float64]) raises -> Surface:
+    """The least-squares surface among those without a jump, what every weight of the jumps leaves at last: in the plane one
+    polynomial, on the ends' knots alone; on a sphere, on the knots its search begins with (one longitude inside), a cubic
+    of the angle from the pole, found with the jumps weighed _STIFF times the data."""
+    var made = Surface(tx^, ty^)
+    fit.lay(made.tx, made.ty, fit.ball.on)
+    if not fit.solve(dv(dmul(dw(_STIFF), dw(fit.mass))) if fit.ball.on else 0.0):
+        made.flag = -1
+        return made^
+    made.fp = fit.spread().fp
+    made.c = fit.coefficients()
+    return made^
+
+
 def smooth_surface[DEVICE: Bool](mut fit: SurfaceFit[DEVICE], var tx: List[Float64], var ty: List[Float64], s: Float64,
                                  most_tx: Int, most_ty: Int) raises -> Surface:
     """The smoothing surface of the module note, the search for knots begun with these. most_tx and most_ty: the most knots of
-    each axis, the ends' among them."""
+    each axis, the ends' among them. A surface without a jump that leaves s or less is the smoothest of all: the answer."""
     var kx = fit.kx
     var ky = fit.ky
     var made = Surface(tx^, ty^)
     var acc = close_to(s)
+    var begun_x = made.tx.copy()
+    var begun_y = made.ty.copy()
+    if not fit.ball.on and s > 0.0 and (len(begun_x) > 2 * (kx + 1) or len(begun_y) > 2 * (ky + 1)):
+        var plain_x = List[Float64](length=kx + 1, fill=begun_x[0])
+        plain_x.extend(List[Float64](length=kx + 1, fill=begun_x[len(begun_x) - 1]))
+        var plain_y = List[Float64](length=ky + 1, fill=begun_y[0])
+        plain_y.extend(List[Float64](length=ky + 1, fill=begun_y[len(begun_y) - 1]))
+        var plain = _without_jumps(fit, plain_x^, plain_y^)
+        if plain.flag == 0 and plain.fp - s < acc:
+            return plain^
     for _ in range(most_tx + most_ty + 1):  # the rounds: each but the last adds a knot
         fit.lay(made.tx, made.ty, False)
         if not fit.solve(0.0):
@@ -486,6 +515,10 @@ def smooth_surface[DEVICE: Bool](mut fit: SurfaceFit[DEVICE], var tx: List[Float
     if made.flag != 0 or made.fp >= s - acc or (fit.gx == 1 and fit.gy == 1):
         made.c = fit.coefficients()
         return made^
+    if fit.ball.on:
+        var plain = _without_jumps(fit, begun_x^, begun_y^)
+        if plain.flag == 0 and plain.fp - s < acc:
+            return plain^
     fit.lay(made.tx, made.ty, True)
     var search = WeightSearch()
     var going = True

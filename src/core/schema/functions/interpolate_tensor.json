@@ -67,7 +67,7 @@
       "name": "ndppoly_fit",
       "doc": "The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as ndppoly takes them: what SciPy's NdPPoly(c, x) does when it is made. The answer's x is one array with a row an axis, the shorter ones filled up with NaN. At most 7 axes, whose powers are at most 112 together.",
       "signature": ["c", "x", "*", "device"],
-      "entry": {"operation": 86}, "arrays": [{"like": "pieces", "name": "c"}, {"like": "t", "name": "x", "doc": "The breakpoints: a tuple of one strictly increasing array an axis, or one array with a row an axis, the shorter ones filled up with NaN."}], "params": ["device"],
+      "entry": {"operation": 86}, "arrays": [{"like": "pieces", "name": "c"}, {"like": "t", "name": "x", "doc": "The breakpoints: a tuple of one ascending array an axis, or one array with a row an axis, the shorter ones filled up with NaN."}], "params": ["device"],
       "outputs": [
         {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients."},
         {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, a row an axis."}]

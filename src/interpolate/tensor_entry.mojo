@@ -12,7 +12,7 @@ from core.d64_words import D64_NAN, dv
 from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
 from core.spline_cells import SPLINE_MAX_DEGREE
 from interpolate.admit import (
-    Asked, IP_LIST, IP_P, InterpArray, ORDER_BROKEN, ORDER_FALLS, ORDER_RISES, ip_field, ip_fields, ip_finite, ip_items,
+    Asked, IP_LIST, IP_P, InterpArray, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ip_field, ip_fields, ip_finite, ip_items,
     ip_needed, ip_one, ip_order, ip_outside_at, ip_product, ip_shape, ip_write,
 )
 from interpolate.run import InterpRun
@@ -312,7 +312,7 @@ struct TensorPieces(Movable):
             raise Error("ValueError: c must have at least 2*len(x) dimensions")
         var wide = 0
         for e in range(d):  # small-loop(the axes)
-            if ip_order(self.x[e]) != ORDER_RISES:
+            if ip_order(self.x[e]) > ORDER_REPEATS:  # (scipy's: a piece of no length is one that no point falls into)
                 raise Error("ValueError: x-coordinates are not in increasing order")
             if self.c.dims[d + e] != len(self.x[e]) - 1:
                 raise Error("ValueError: x and c do not agree on the number of intervals")
