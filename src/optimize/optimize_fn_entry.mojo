@@ -112,14 +112,14 @@ from optimize.minimize_methods_entry import (
     OptMinRequest, opt_minimize_method, opt_method_name, opt_method_bounds, opt_admit_start,
 )
 from optimize.words import (
-    MIN_BFGS, MIN_COBYLA, MIN_DOGLEG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC, MIN_TRUST_CONSTR,
+    KF_DAMP, KF_FORM, KF_LEAST, KF_LEN, KF_SCALE, KF_SR1, MIN_BFGS, MIN_COBYLA, MIN_DOGLEG, MIN_NEWTON_CG, MIN_POWELL,
+    MIN_TNC, MIN_TRUST_CONSTR, MIN_TRUST_EXACT,
 )
-from optimize.trust_constr_body import QF_DAMP, QF_FORM, QF_LEAST, QF_LEN, QF_SCALE, QF_SR1
 from optimize.quasi_strategy import (
     QY_CURVED, QY_DAMP, QY_DENOMINATOR, QY_FORM, QY_HEAD, QY_KIND, QY_LEAST, QY_ORDER, QY_SCALE,
 )
 from optimize.trust_rules_run import TrustRules
-from optimize.difference_body import DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_COMPLEX, DIFF_EXACT, difference_scheme
+from optimize.difference_body import DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_COMPLEX, DIFF_EXACT, DIFF_KEPT, difference_scheme
 from optimize.value_objects import rule_programs
 from checks.numerics import _nd_nan
 from optimize.scalar_fn_entry import scalar_fn_run, OPTIMIZE_FN_BRENTH, SCALAR_FN_FIRST, SCALAR_FN_LAST
@@ -1750,6 +1750,12 @@ def _trust_rules(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, plan_words: In
     if kept != 1 and kept != 2:
         rules.schemes[DF_HESS] = Float32(_difference_of(kept))
         return rules^
+    rules.quasi = _kept_settings(a, q, f, kept, n, where)
+    return rules^
+
+
+def _kept_settings(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, kept: Int, n: Int, where: String) raises -> List[Float32]:
+    """The words (optimize/words.mojo KF_*) of a Hessian kept by BFGS (`kept` 1) or SR1 (2), by whichever method reads it."""
     var s = _strategy(a, q, f, where)
     var damp = s[QY_DAMP] != 0.0
     var least = s[QY_DENOMINATOR]
@@ -1758,24 +1764,24 @@ def _trust_rules(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, plan_words: In
     if not (least == least) or least < 0.0:
         raise Error("ValueError: " + where + ": hess_min_curvature and hess_min_denominator must be nonnegative")
     var form = Int(s[QY_FORM])
-    rules.quasi = List[Float32](length=QF_LEN, fill=Float32(0))
-    rules.quasi[QF_SR1] = Float32(1 if kept == 2 else 0)
-    rules.quasi[QF_FORM] = Float32(form)
-    rules.quasi[QF_SCALE] = Float32(s[QY_SCALE])
-    rules.quasi[QF_DAMP] = Float32(1 if damp else 0)
-    rules.quasi[QF_LEAST] = Float32(least)
+    var words = List[Float32](length=KF_LEN, fill=Float32(0))
+    words[KF_SR1] = Float32(1 if kept == 2 else 0)
+    words[KF_FORM] = Float32(form)
+    words[KF_SCALE] = Float32(s[QY_SCALE])
+    words[KF_DAMP] = Float32(1 if damp else 0)
+    words[KF_LEAST] = Float32(least)
     if form == 2:
         if Int(s[QY_ORDER]) != n:
             raise Error("ValueError: If init_scale is an array, it must have the dimensions of the hess/inv_hess: ("
                         + String(n) + ", " + String(n) + ").")
         for k in range(n * n):  # admission: the matrix
-            rules.quasi.append(Float32(s[QY_HEAD + k]))
+            words.append(Float32(s[QY_HEAD + k]))
         for i in range(n):  # admission: the matrix's rows
             for j in range(i):  # admission: one row
-                if rules.quasi[QF_LEN + i * n + j] != rules.quasi[QF_LEN + j * n + i]:
+                if words[KF_LEN + i * n + j] != words[KF_LEN + j * n + i]:
                     raise Error("ValueError: If init_scale is an array, it must be symmetric (passing "
                                 + "scipy.linalg.issymmetric) to be an approximation of a hess/inv_hess.")
-    return rules^
+    return words^
 
 
 def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
@@ -1844,9 +1850,10 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var kept = _kept_hessian(a, q, f)  # lane w813: hess='BFGS' (1) or 'SR1' (2), or the object
     if a[_A_STRATEGY] != 0 and a[_A_DIREC] != 0:
         raise Error("ValueError: " + where + ": direc is an option of method='Powell', which takes no hess_strategy")
-    if (kept == 1 or kept == 2) and (method == MIN_NEWTON_CG or (method >= MIN_DOGLEG and method < MIN_TRUST_CONSTR)):
-        raise Error("NotImplementedError: " + where + ": hess='BFGS' and 'SR1' are method='trust-constr''s: the other "
-                    + "methods that need the Hessian take the objective's own, exact one")
+    if kept != 0 and method == MIN_DOGLEG:  # SciPy's words: the two that factor the Hessian take a function alone
+        raise Error("ValueError: Hessian is required for dogleg minimization")
+    if kept != 0 and method == MIN_TRUST_EXACT:
+        raise Error("ValueError: Hessian matrix is required for trust region exact minimization.")
     if a[_A_DIREC] != 0 and method != MIN_POWELL:
         raise Error("ValueError: " + where + ": direc is an option of method='Powell'")
     if (a[_A_SCALE] != 0 or a[_A_OFFSET] != 0) and method != MIN_TNC:
@@ -2006,6 +2013,9 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         var scheme = _difference_of(kept) if reads_hess else DIFF_EXACT
         if kept == 5 and method == MIN_NEWTON_CG:  # 'cs': its products without hess are differences of their own
             scheme = DIFF_COMPLEX
+        if (kept == 1 or kept == 2) and reads_hess and method != MIN_TRUST_CONSTR:  # (these methods take no bounds)
+            scheme = DIFF_KEPT
+            sqp_block = _kept_settings(a, q, f, kept, n, where)
         opt_minimize_method(request, method, given, sqp_block, notices^, table, where, result, rules, scheme)
         _ = len(stub)
         _ = len(plan)

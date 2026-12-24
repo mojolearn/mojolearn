@@ -494,8 +494,15 @@ def _sampled[DEVICE: Bool](t: List[Float64], var u: List[UInt64], m: Int, dt: Fl
     for i in range(1, len(t)):  # small-loop(the caller's times)
         if not (t[i] > t[i - 1]):
             raise Error("ValueError: Expect x to not have duplicates or be unsorted")
-    if len(t) < 2:
-        raise Error("ValueError: mojolearn.signal: at least two times are needed to read the input between them")
+    if len(t) == 1:
+        # one time is the end of the simulation, as scipy's, and an input known there alone: 0 at the steps before it (scipy's
+        # answer for them too: its linear spline through one point has no width; the end itself it reads past its knots, a
+        # defect not followed: the value given there is the input there)
+        var alone = List[UInt64](length=count * m, fill=0)
+        if count > 1 or stop == 0.0:
+            for j in range(m):  # small-loop(the inputs)
+                alone[(count - 1) * m + j] = u[j]
+        return alone^
     var times = List[UInt64]()
     _append(times, t)
     var spacing = stop / Float64(max(count - 1, 1))
@@ -542,14 +549,10 @@ def respond_steps[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, kick: Bool) raises -> 
     var m = s.states.inputs
     var t = mo_list(a, q, 1)
     var rows = len(t)
-    if rows == 0 or (rows == 1 and t[0] == 0.0):
-        # the system's own steps: no input is read between two times (one time past 0 has steps before it, whose input
-        # is not known: `_sampled` refuses it)
-        if rows == 0:
-            rows = mo_word(q, 3) if mo_word(q, 2) != 0 else 100
+    if rows == 0:  # the system's own steps: no input is read between two times
+        rows = mo_word(q, 3) if mo_word(q, 2) != 0 else 100
         if rows < 1:
             raise Error("ValueError: mojolearn.signal: n must be positive, got " + String(rows))
-        t = List[Float64]()
     var x0 = _first_state(mo_list(a, q, 0), s.states.n)
     var names: List[String] = [String("tout"), String("yout")]
     var out = FnResult(names^, List[Int](length=2, fill=FN_F64))

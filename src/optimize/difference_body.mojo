@@ -23,6 +23,7 @@ its first order term is what the exact product computes by its tangent sweep (us
 The callers hold these behind a compile-time parameter, so a solve with the exact derivatives compiles none of it.
 Module state: none."""
 from checks.numerics import _nd_add, _nd_div, _nd_mul, _nd_sub
+from optimize.kept_body import kept_times
 from optimize.linalg_body import PF, opt_abs, opt_dot, opt_max, opt_norm_inf, opt_sqrt
 from optimize.objective_body import opt_hessian_product, opt_objective
 from usermodel.eval import um_backward, um_forward, um_header, um_load_inputs, um_read_inputs, um_ref
@@ -32,6 +33,12 @@ comptime DIFF_EXACT = 0
 comptime DIFF_FORWARD = 1
 comptime DIFF_CENTRAL = 2
 comptime DIFF_COMPLEX = 3  # Newton-CG alone, whose products without hess are differences: elsewhere 'cs' is DIFF_EXACT
+comptime DIFF_KEPT = 4     # minimize's word of a Hessian kept by BFGS or SR1 (kept_body.mojo), no scheme of this file's
+
+# ---- where a solve's Hessian comes from (`hessian_along`), a compile-time word
+comptime HOW_EXACT = 0
+comptime HOW_DIFFERENCE = 1
+comptime HOW_KEPT = 2
 
 #: a program's values weighted by `b` (`m` of them; `alpha` < 0: by -b), the kind of `difference_product` beside words.mojo's
 comptime OBJ_WEIGHED = 100
@@ -112,11 +119,14 @@ def difference_product(scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: I
 
 
 @always_inline
-def hessian_along[DIFF: Bool](scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF,
-                              g: PF, v: PF, hv: PF, work: PF, spare: PF):
-    """hv = the objective's Hessian at x times v: exact, or with DIFF by `scheme` (g and `spare`: `difference_product`)."""
-    comptime if DIFF:
+def hessian_along[HOW: Int](scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF,
+                            g: PF, v: PF, hv: PF, work: PF, spare: PF):
+    """hv = the objective's Hessian at x times v: exact; HOW_DIFFERENCE: by `scheme` (g and `spare`: `difference_product`);
+    HOW_KEPT: the matrix a quasi-Newton formula keeps, which `work` then is."""
+    comptime if HOW == HOW_DIFFERENCE:
         difference_product(scheme, kind, x, n, A, b, m, alpha, g, v, hv, work, spare)
+    elif HOW == HOW_KEPT:
+        kept_times(work, v, n, hv)
     else:
         opt_hessian_product(kind, x, n, A, b, m, alpha, state, v, hv, work)
 

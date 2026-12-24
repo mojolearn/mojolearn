@@ -9,18 +9,17 @@ from optimize.difference_body import DF_LEN, DIFF_EXACT
 from optimize.search_cells import SU_TRUST_DIFF, SU_TRUST_QUASI, SU_TRUST_QUASI_DIFF, SU_TRUST_RULES
 from optimize.search_request import block_put, plan_slots, plan_values
 from optimize.search_run import SearchRun
-from optimize.trust_constr_body import QF_LEN
 from optimize.trust_rules_body import (
     TQ_A, TQ_B, TQ_BLOCK, TQ_COUNT, TQ_EQ, TQ_EQ_COUNT, TQ_IQ, TQ_IQ_COUNT, TQ_KIND, TQ_LEN, TQ_M, TQ_MAXITER, TQ_MEQ,
     TQ_KEEP, TQ_MINEQ, TQ_N, TQ_QUASI, TQ_RULE_WORDS, TQ_SCHEMES, TQ_SA, TQ_SB, TQ_SX0, TQ_X0, trust_rules_scratch,
 )
 from optimize.usermodel_objective import OBJ_USER
-from optimize.words import OBJ_QUADRATIC, OBJ_ROSENBROCK, TC_OUTSIDE, XI_LEN, XI_STATUS
+from optimize.words import KF_LEN, OBJ_QUADRATIC, OBJ_ROSENBROCK, TC_OUTSIDE, XI_LEN, XI_STATUS
 
 
 struct TrustRules(Movable):
     """What makes a trust-constr call this file's: the programs' plans (empty: none), the settings of a kept Hessian
-    (trust_constr_body.mojo QF_*, init_scale's matrix after them; empty: the objective's own)."""
+    (words.mojo KF_*, init_scale's matrix after them; empty: the objective's own)."""
 
     var eq: List[Float32]
     var iq: List[Float32]
@@ -133,7 +132,7 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     var rows = meq + mineq + 2 * n + neq + niq
     var work = min(maxiter, 100) * (n * (a_words + len(rules.eq) + len(rules.iq) + n) + rows * rows * (rows + n))
     var r = SearchRun[DEVICE](a^, q^, total, trust_rules_scratch(n, p.m, meq, mineq, neq, niq, 2 * slots), p.count, work)
-    var quasi = len(rules.quasi) >= QF_LEN
+    var quasi = len(rules.quasi) >= KF_LEN
     if rules.differenced():
         if quasi:
             r.run[SU_TRUST_QUASI_DIFF](p.count)

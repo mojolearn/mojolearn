@@ -1,0 +1,12 @@
+diff --git a/optimize/trust_body.mojo b/optimize/trust_body.mojo
+--- a/optimize/trust_body.mojo
++++ b/optimize/trust_body.mojo
+@@ -553,7 +553,7 @@
+             for j in range(n):  # small-loop(over the variables)
+                 dx[j] = _nd_sub(xt[j], x[j])
+                 dx[n + j] = _nd_sub(gt[j], g[j])
+-            kept_update(work, n, dx, dx + n, qs, dx + 2 * n, fresh)
++            pass  # SABOTAGE (w829-kept-never-learns): the matrix of trust-ncg and trust-krylov stays the unit one
+         var size = _norm(gt, n)
+         var rho = Float32(1)
+         if predicted <= _nd_mul(WOLFE_NOISE, opt_abs(f)):  # T2

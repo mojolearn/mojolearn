@@ -20,7 +20,7 @@ from core.native_descriptor_call import native_descriptor_call
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from optimize.difference_body import DIFF_EXACT
+from optimize.difference_body import DIFF_EXACT, DIFF_KEPT
 from optimize.fn_shared import OptOptions, opt_int, opt_put, opt_unknown
 from optimize.trust_rules_run import TrustData, TrustRules, trust_rules_solve
 from optimize.opt_batch_run import opt_nonneg, opt_out_shape
@@ -32,7 +32,7 @@ from optimize.words import (
     MW_BATCH, MW_METHOD, MW_OBJECTIVE, MW_MAXITER, MW_MAXFEV, MW_MAXCG, MW_SUBMAX, MW_INEXACT, MW_SX0, MW_SA, MW_SB,
     MW_MEQ, MW_MINEQ, MW_BOUNDED, MW_SCALED, MW_START, XF_LEN, XF_GTOL, XF_FTOL, XF_XTOL, XF_XRTOL, XF_ALPHA, XF_NORM,
     XF_C1, XF_C2, XF_EPS, XF_STEPMX, XF_FMIN, XF_RESCALE, XF_RADIUS, XF_MAX_RADIUS, XF_ETA, XF_PENALTY, XF_BARRIER,
-    XF_BARRIER_START, XF_BARRIER_TOL, MIN_DIFFERENCED, MW_SCHEME,
+    XF_BARRIER_START, XF_BARRIER_TOL, KF_LEN, MIN_DIFFERENCED, MIN_KEPT, MW_SCHEME,
 )
 from usermodel.arith import upow
 
@@ -449,7 +449,8 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
                         rules: TrustRules, scheme: Int) raises:
     """One minimize call by `method` (MIN_BFGS ..): `bounds` the block (words.mojo `opt_method_block_words`). `rules`:
     trust-constr's programs and kept Hessian (lane w813: optimize/trust_rules_run.mojo; none given: the table's kernel).
-    `scheme`: hess's finite difference (difference_body.mojo; trust-constr's is in `rules`)."""
+    `scheme`: hess's finite difference (difference_body.mojo; trust-constr's is in `rules`), or DIFF_KEPT: `bounds` holds
+    the settings of a matrix kept by BFGS or SR1 (words.mojo KF_*), whose methods take no bounds."""
     var n = r.n
     var o = _settings(options, method, n, r, where, notices)
     o.f[XF_ALPHA] = r.alpha
@@ -467,7 +468,10 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
     elif method >= MIN_DOGLEG:
         ints[MW_SUBMAX] = o.submax
         ints[MW_INEXACT] = 1 if o.inexact else 0
-    if scheme != DIFF_EXACT and method != MIN_TRUST_CONSTR:
+    if scheme == DIFF_KEPT:
+        ints[MW_METHOD] = MIN_KEPT + method
+        ints[MW_SCHEME] = 1 if len(bounds) > KF_LEN else 0
+    elif scheme != DIFF_EXACT and method != MIN_TRUST_CONSTR:
         ints[MW_METHOD] = MIN_DIFFERENCED + method
         ints[MW_SCHEME] = scheme
     ints[MW_SX0] = r.x0_stride
@@ -555,10 +559,8 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         fields.append(njevs^)
     if matrix:
         fields.append(mat^)
-    if method == MIN_NEWTON_CG:
-        # scipy's nhev: the Hessian evaluations, none (its products are differences of the gradient, counted in njev)
-        fields.append(f5_field("nhev", MEMBER_I32, one, True))
-    elif method >= MIN_DOGLEG:
+    if method == MIN_NEWTON_CG or method >= MIN_DOGLEG:
+        # (Newton-CG without hess: scipy's nhev is 0, its products are differences of the gradient, counted in njev)
         fields.append(_count_column("nhev", info, XI_NHEV, one, r.batch))
     if constr:
         fields.append(_count_column("cg_niter", info, XI_CG, one, r.batch))

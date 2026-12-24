@@ -42,7 +42,7 @@ what it was):
   DIFF   (lane w829) the objective's Hessian, or a program's Jacobian or second derivatives, are scipy's finite differences
          '2-point' and '3-point' (optimize/difference_body.mojo), each part by a scheme of its own.
   QUASI  the objective's Hessian is a matrix B kept by the BFGS or the SR1 formula (scipy's hess=BFGS(), hess=SR1()):
-         `_quasi_update` after every accepted step, the formulas of optimize/quasi_newton_entry.mojo in float32 on a
+         optimize/kept_body.mojo's `kept_update` after every accepted step, the formulas of optimize/quasi_newton_entry.mojo in float32 on a
          unit's own words: a problem of the call is one unit on the column asked for, so every problem's matrix is
          updated there, side by side. (That file updates ONE float64 matrix of a caller's own iteration, its rows side
          by side, by the steps of optimize/quasi_newton_run.mojo, lane w809; the two are one rule in two shapes of
@@ -53,6 +53,7 @@ from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, identic
 from optimize.difference_body import (
     DF_EQ_HESS, DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_EXACT, OBJ_WEIGHED, difference_column, difference_product, rule_weigh,
 )
+from optimize.kept_body import kept_times, kept_unit, kept_update
 from optimize.linalg_body import (
     PF, opt_abs, opt_sqrt, opt_max, opt_min, opt_norm_inf, opt_dot, opt_dot_strided, opt_cholesky, opt_cholesky_solve,
 )
@@ -256,14 +257,6 @@ def _slack_curves(mu: Float32, s: PF, v: PF, kind: PF, rows: Int, hs: PF):
 
 # ---------------------------------------------------------------- RULES and QUASI (module note)
 
-# ---- QUASI's settings: these words, then the n x n matrix init_scale gives where QF_FORM is 2
-comptime QF_SR1 = 0        # 1: the SR1 formula, else BFGS
-comptime QF_FORM = 1       # init_scale: 0 'auto', 1 the number QF_SCALE, 2 a matrix
-comptime QF_SCALE = 2
-comptime QF_DAMP = 3       # BFGS: exception_strategy 'damp_update'
-comptime QF_LEAST = 4      # BFGS: min_curvature; SR1: min_denominator
-comptime QF_LEN = 5
-
 
 @always_inline
 def opt_trust_rules_scratch(n: Int, m: Int, meq: Int, mineq: Int, neq: Int, niq: Int, rule_words: Int) -> Int:
@@ -310,8 +303,7 @@ def _curved[RULES: Bool, QUASI: Bool, DIFF: Bool](
     """hp = the Lagrangian's Hessian in x times v: the objective's (exact, or QUASI's matrix) and the programs'. DIFF: the
     parts `schemes` (difference_body.mojo DF_*) names are differences of gradients; `weights`: the programs' multipliers."""
     comptime if QUASI:
-        for j in range(n):  # small-loop(over the variables)
-            hp[j] = opt_dot(B + j * n, v, n)
+        kept_times(B, v, n, hp)
     else:
         comptime if DIFF:
             var scheme = Int(schemes[DF_HESS])
@@ -343,76 +335,6 @@ def _curved[RULES: Bool, QUASI: Bool, DIFF: Bool](
 
 
 @always_inline
-def _add_outer(B: PF, n: Int, u: PF, w: PF, by: Float32):
-    """B + by (u w' + w u') / 2, symmetric to the bit."""
-    for i in range(n):  # small-loop(over the rows)
-        for j in range(n):  # small-loop(over one row)
-            var cross = _nd_add(_nd_mul(u[i], w[j]), _nd_mul(w[i], u[j]))
-            B[i * n + j] = _nd_add(B[i * n + j], _nd_mul(by, _nd_mul(Float32(0.5), cross)))
-
-
-@always_inline
-def _unit_matrix(B: PF, n: Int, by: Float32):
-    for i in range(n):  # small-loop(over the rows)
-        for j in range(n):  # small-loop(over one row)
-            B[i * n + j] = by if i == j else Float32(0)
-
-
-@always_inline
-def _guess(dx: PF, dg: PF, n: Int) -> Float32:
-    """scipy's `_auto_scale` of a Hessian: y'y / |y's|, 1 where that is no number."""
-    var yy = opt_dot(dg, dg, n)
-    var ys = opt_abs(opt_dot(dg, dx, n))
-    if ys == Float32(0) or yy == Float32(0) or opt_dot(dx, dx, n) == Float32(0):
-        return Float32(1)
-    return _nd_div(yy, ys)
-
-
-@always_inline
-def _quasi_update(B: PF, n: Int, dx: PF, dg: PF, qs: PF, mw: PF, mut first: Bool):
-    """scipy's `HessianUpdateStrategy.update(delta_x, delta_grad)` of BFGS or SR1 (_hessian_update_strategy.py). dg is
-    written over; mw: n words."""
-    var still = True
-    var linear = True
-    for j in range(n):  # small-loop(over the variables)
-        still = still and dx[j] == Float32(0)
-        linear = linear and dg[j] == Float32(0)
-    if still or linear:
-        return
-    if first:
-        if qs[QF_FORM] == Float32(2):
-            _copy(B, qs + QF_LEN, n * n)
-        else:
-            _unit_matrix(B, n, qs[QF_SCALE] if qs[QF_FORM] == Float32(1) else _guess(dx, dg, n))
-        first = False
-    for i in range(n):  # small-loop(over the rows): B dx
-        mw[i] = opt_dot(B + i * n, dx, n)
-    if qs[QF_SR1] != Float32(0):
-        for j in range(n):  # small-loop(over the variables)
-            dg[j] = _nd_sub(dg[j], mw[j])
-        var below = opt_dot(dx, dg, n)
-        if not (opt_abs(below) <= _nd_mul(qs[QF_LEAST], _nd_mul(_norm(dx, n), _norm(dg, n)))):
-            _add_outer(B, n, dg, dg, _nd_div(Float32(1), below))
-        return
-    var wz = opt_dot(dx, dg, n)
-    var wbw = opt_dot(mw, dx, n)
-    if not (wbw > Float32(0)):  # a matrix that rounding made indefinite begins anew
-        _unit_matrix(B, n, _guess(dx, dg, n))
-        for i in range(n):  # small-loop(over the rows)
-            mw[i] = opt_dot(B + i * n, dx, n)
-        wbw = opt_dot(mw, dx, n)
-    if wz <= _nd_mul(qs[QF_LEAST], wbw):
-        if qs[QF_DAMP] == Float32(0):
-            return
-        var share = _nd_div(_nd_sub(Float32(1), qs[QF_LEAST]), _nd_sub(Float32(1), _nd_div(wz, wbw)))
-        for j in range(n):  # small-loop(over the variables)
-            dg[j] = _nd_add(_nd_mul(share, dg[j]), _nd_mul(_nd_sub(Float32(1), share), mw[j]))
-        wz = opt_dot(dx, dg, n)
-    _add_outer(B, n, dg, dg, _nd_div(Float32(1), wz))
-    _add_outer(B, n, mw, mw, _nd_div(Float32(-1), wbw))
-
-
-@always_inline
 def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int, mineq: Int,
                      maxiter: Int, pf: PF, ws: PF, jac: PF, info: PF):
     """`opt_trust_constr_ruled` with linear constraints and the objective's own Hessian: the rest is compiled out."""
@@ -425,7 +347,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
     ws: PF, jac: PF, info: PF, eq: PF, neq: Int, iq: PF, niq: Int, rule_words: Int, qs: PF, keep: PF, schemes: PF):
     """The method from x (in place; module note); the objective's gradient at the result in jac. RULES: the plans eq (neq
     values) and iq (niq), 2 S of the larger in `rule_words`, `keep` a word a value of iq (not 0: kept inside). QUASI: its
-    settings `qs` (QF_*). DIFF: the derivatives that are finite differences, `schemes` (difference_body.mojo DF_*); their
+    settings `qs` (words.mojo KF_*). DIFF: the derivatives that are finite differences, `schemes` (difference_body.mojo DF_*); their
     spare vectors are the trial point's (xt, then gt)."""
     var rules = neq + niq if RULES else 0
     var cap = opt_slsqp_rows(n, meq, mineq) + rules
@@ -488,7 +410,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
             _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C + (fixed + neq) * n, schemes + DF_IQ_JAC, x, xt)
     var first = True         # QUASI: no update yet
     comptime if QUASI:
-        _unit_matrix(B, n, Float32(1))
+        kept_unit(B, n, Float32(1))
     var size = n + rows
     var inner = 0            # the inequalities
     var largest = Float32(1)
@@ -758,7 +680,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
                 for j in range(n):  # small-loop(over the variables)
                     turn[j] = _nd_sub(xt[j], x[j])
                     turn[n + j] = _nd_sub(gt[j], jac[j])
-                _quasi_update(B, n, turn, turn + n, qs, u, first)
+                kept_update(B, n, turn, turn + n, qs, u, first)
             _copy(x, xt, n)
             _copy(jac, gt, n)
             _copy(s, sn, rows)
