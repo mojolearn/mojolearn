@@ -18,7 +18,7 @@ UNSAFE OPERATIONS. The caller's arrays and the answers' fields are addresses (co
 the results' own form): `InterpArray` makes the typed pointer of an array, and the checks take that. What a check's tasks
 write is a list they borrow. Everything between is lists and the run's own words."""
 from core.fn_array_list import fn_array_list
-from core.fn_entry_kit import FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_numbers
+from core.fn_entry_kit import FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_numbers, fn_shape_text
 from core.host_finite_scan import host_all_finite_f64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
@@ -304,19 +304,23 @@ struct Asked(Movable):
             return
         if len(self.parts) != d:
             raise Error(IP_OTHER_AXES)
+        var rank = 0
         for k in range(d):  # small-loop(the coordinates)
-            ref dims = self.parts[k].dims
-            while len(self.shape) < len(dims):
-                self.shape.insert(0, 1)
-            var lead = len(self.shape) - len(dims)
-            for e in range(len(dims)):  # small-loop(the axes: at most 8)
-                if dims[e] == 1 or dims[e] == self.shape[lead + e]:
+            rank = max(rank, len(self.parts[k].dims))
+        self.shape = List[Int](length=rank, fill=1)
+        for e in range(rank):  # small-loop(the axes: at most 8), then the coordinates: NumPy's order and words
+            var set_by = 0
+            for k in range(d):  # small-loop(the coordinates)
+                ref dims = self.parts[k].dims
+                var own = e - (rank - len(dims))
+                if own < 0 or dims[own] == 1 or dims[own] == self.shape[e]:
                     continue
-                if self.shape[lead + e] != 1:
-                    raise Error("ValueError: shape mismatch: objects cannot be broadcast to a single shape: the coordinate "
-                                + String(k) + " of xi has " + String(dims[e]) + " along an axis where another one has "
-                                + String(self.shape[lead + e]))
-                self.shape[lead + e] = dims[e]
+                if self.shape[e] != 1:
+                    raise Error("ValueError: shape mismatch: objects cannot be broadcast to a single shape.  Mismatch is "
+                                + "between arg " + String(set_by) + " with shape " + fn_shape_text(self.parts[set_by].dims)
+                                + " and arg " + String(k) + " with shape " + fn_shape_text(dims) + ".")
+                self.shape[e] = dims[own]
+                set_by = k
         self.count = ip_product(self.shape, 0, len(self.shape))
         for k in range(d):  # small-loop(the coordinates)
             ref dims = self.parts[k].dims
