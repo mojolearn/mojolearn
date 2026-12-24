@@ -372,7 +372,7 @@ NOT_MEASURED = (
                                                      "least_squares", "curve_fit", "nnls", "brenth", "ridder",
                                                      "toms748")],
     *[("mojolearn.optimize." + _name, "one update or product of a caller's own iteration, on the host; minimize's lanes time "
-       "the library's") for _name in ("quasi_newton_start", "bfgs_update", "sr1_update", "quasi_newton_dot",
+       "the library's") for _name in ("quasi_newton_start", "bfgs_new", "sr1_new", "bfgs_update", "sr1_update", "quasi_newton_dot",
                                       "quasi_newton_matrix", "lbfgs_inverse_product", "lbfgs_inverse_dense")],
     # lane w804: root's methods under SciPy's own names
     *[("mojolearn.optimize." + _name, "root's method of that name on the caller's saved program: no board dataset is one")
