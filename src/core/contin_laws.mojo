@@ -41,9 +41,14 @@ from core.contin_d64 import (
     cont_log_shape, cont_log_tail, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail, cont_upper,
     quantile_solve, SolvedLaw,
 )
+from core.contin_laws_integral import (
+    LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, gauss_log_lower, gauss_mirror, gig_log_upper, irwin_low, irwin_pdf,
+    ksone_pdf, ksone_tail, kstwo_pdf, kstwo_tail, landau_logpdf, landau_tail, log_two_k, mix_log_norm, mix_log_upper,
+    mix_logpdf, pareto_lognorm_log_tail, pareto_lognorm_logpdf, range_log, stable_logpdf, stable_tail, stable_zeta,
+)
 from core.d64_math import dcospi, dsinpi, dtanpi
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dfloor, dlog,
     dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dmax, dmin,
 )
 from core.special_bessel_d64 import sx_iv
@@ -112,7 +117,21 @@ comptime LAW_TUKEYLAMBDA = CONT_COUNT + 52       # lam
 comptime LAW_VONMISES_LINE = CONT_COUNT + 53     # kappa
 comptime LAW_WALD = CONT_COUNT + 54
 comptime LAW_WRAPCAUCHY = CONT_COUNT + 55        # c
-comptime LAW_COUNT = CONT_COUNT + 56
+#: (lane w808) the rows whose tails are an integral or a finite sum, their bodies core/contin_laws_integral.mojo's. They stand
+#: after the discrete laws in the tables' codes (core/special_tails_eval.mojo `law_row`), so no earlier law's code moved.
+comptime LAW_INTEGRAL_FIRST = CONT_COUNT + 56
+comptime LAW_IRWINHALL = LAW_INTEGRAL_FIRST          # n
+comptime LAW_KSONE = LAW_INTEGRAL_FIRST + 1          # n
+comptime LAW_KSTWO = LAW_INTEGRAL_FIRST + 2          # n
+comptime LAW_LANDAU = LAW_INTEGRAL_FIRST + 3
+comptime LAW_NORMINVGAUSS = LAW_INTEGRAL_FIRST + 4   # a, b
+comptime LAW_GENINVGAUSS = LAW_INTEGRAL_FIRST + 5    # p, b
+comptime LAW_GENHYPERBOLIC = LAW_INTEGRAL_FIRST + 6  # p, a, b
+comptime LAW_GAUSSHYPER = LAW_INTEGRAL_FIRST + 7     # a, b, c, z
+comptime LAW_DPARETO_LOGNORM = LAW_INTEGRAL_FIRST + 8        # u, s, a, b
+comptime LAW_STUDENTIZED_RANGE = LAW_INTEGRAL_FIRST + 9      # k, df
+comptime LAW_LEVY_STABLE = LAW_INTEGRAL_FIRST + 10   # alpha, beta; its third word: 0 Nolan's S1 parameterization, 1 S0
+comptime LAW_COUNT = LAW_INTEGRAL_FIRST + 11
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _PI_LOW = UInt64(0x3CA1A62633145C07)
@@ -209,15 +228,21 @@ def _is_plain_law(dist: Int) -> Bool:
     """(compile time, or once per call) A row of this file with no shape parameter."""
     return (dist == LAW_ANGLIT or dist == LAW_ARCSINE or dist == LAW_COSINE or dist == LAW_GIBRAT
             or dist == LAW_HALFLOGISTIC or dist == LAW_HYPSECANT or dist == LAW_KSTWOBIGN or dist == LAW_LEVY
-            or dist == LAW_LEVY_L or dist == LAW_MOYAL or dist == LAW_SEMICIRCULAR or dist == LAW_WALD)
+            or dist == LAW_LEVY_L or dist == LAW_MOYAL or dist == LAW_SEMICIRCULAR or dist == LAW_WALD
+            or dist == LAW_LANDAU)
 
 
 def law_shape_count(dist: Int) -> Int:
     """The shape parameters of row `dist` of this file (once per call)."""
     if _is_plain_law(dist):
         return 0
-    if dist == LAW_GENEXPON or dist == LAW_TRUNCWEIBULL_MIN:
+    if law_fourth(dist):
+        return 4
+    if dist == LAW_GENEXPON or dist == LAW_TRUNCWEIBULL_MIN or dist == LAW_GENHYPERBOLIC:
         return 3
+    if (dist == LAW_NORMINVGAUSS or dist == LAW_GENINVGAUSS or dist == LAW_STUDENTIZED_RANGE
+            or dist == LAW_LEVY_STABLE):
+        return 2
     if (dist == LAW_BETAPRIME or dist == LAW_BURR or dist == LAW_BURR12 or dist == LAW_CRYSTALBALL or dist == LAW_GENGAMMA
             or dist == LAW_JF_SKEW_T or dist == LAW_KAPPA4 or dist == LAW_LOGUNIFORM or dist == LAW_MIELKE
             or dist == LAW_POWERLOGNORM or dist == LAW_TRAPEZOID or dist == LAW_TRUNCPARETO):
@@ -227,17 +252,49 @@ def law_shape_count(dist: Int) -> Int:
 
 @always_inline
 def law_third(dist: Int) -> Bool:
-    """(compile time, or once per call) The row has a third shape parameter: ncf's nc, genexpon's c, truncweibull_min's b."""
-    return dist == CONT_NCF or dist == LAW_GENEXPON or dist == LAW_TRUNCWEIBULL_MIN
+    """(compile time, or once per call) The row reads a third word: ncf's nc, genexpon's c, truncweibull_min's b, genhyperbolic's b, the
+    third of a law with four, levy_stable's parameterization."""
+    return (dist == CONT_NCF or dist == LAW_GENEXPON or dist == LAW_TRUNCWEIBULL_MIN or dist == LAW_GENHYPERBOLIC
+            or dist == LAW_LEVY_STABLE or law_fourth(dist))
 
 
 @always_inline
-def law_ok[DIST: Int](s1: D64, s2: D64, s3: D64) -> Bool:
+def law_fourth(dist: Int) -> Bool:
+    """(compile time, or once per call) The row has a fourth shape parameter: gausshyper's z, dpareto_lognorm's b."""
+    return dist == LAW_GAUSSHYPER or dist == LAW_DPARETO_LOGNORM
+
+
+@always_inline
+def _is_count(n: D64) -> Bool:
+    """A whole number from 1 on, finite."""
+    return dge(n, D64_ONE) and not deq(n, D64_INF) and deq(dfloor(n), n)
+
+
+@always_inline
+def law_ok[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> Bool:
     """The shape parameters are in their domain (SciPy's `_argcheck`, an infinite one refused; False for NaN)."""
     comptime if DIST < CONT_COUNT:
         return cont_ok[DIST](s1, s2, s3)
     elif _is_plain_law(DIST):
         return True
+    elif DIST == LAW_IRWINHALL:
+        return _is_count(s1)
+    elif DIST == LAW_KSONE or DIST == LAW_KSTWO:
+        return _is_count(s1) and dle(s1, dfrom_int(1000000))
+    elif DIST == LAW_NORMINVGAUSS:
+        return _positive(s1) and dlt(dabs(s2), s1)
+    elif DIST == LAW_GENINVGAUSS:
+        return _finite(s1) and _positive(s2)
+    elif DIST == LAW_GENHYPERBOLIC:
+        return _finite(s1) and _positive(s2) and (dlt(dabs(s3), s2) or (deq(dabs(s3), s2) and dlt(s1, D64_ZERO)))
+    elif DIST == LAW_GAUSSHYPER:
+        return _positive(s1) and _positive(s2) and _finite(s3) and dgt(s4, dneg(D64_ONE)) and not deq(s4, D64_INF)
+    elif DIST == LAW_DPARETO_LOGNORM:
+        return _finite(s1) and _positive(s2) and _positive(s3) and _positive(s4)
+    elif DIST == LAW_STUDENTIZED_RANGE:
+        return dgt(s1, D64_ONE) and not deq(s1, D64_INF) and dgt(s2, D64_ZERO)
+    elif DIST == LAW_LEVY_STABLE:
+        return dgt(s1, D64_ZERO) and dle(s1, D64_TWO) and dle(dabs(s2), D64_ONE)
     elif DIST == LAW_FOLDCAUCHY or DIST == LAW_FOLDNORM or DIST == LAW_RICE or DIST == LAW_VONMISES_LINE:
         return dge(s1, D64_ZERO) and not deq(s1, D64_INF)
     elif DIST == LAW_PEARSON3 or DIST == LAW_TUKEYLAMBDA:
@@ -277,7 +334,14 @@ def law_lower[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
     elif (DIST == LAW_CRYSTALBALL or DIST == LAW_DGAMMA or DIST == LAW_DWEIBULL or DIST == LAW_EXPONNORM
           or DIST == LAW_GENLOGISTIC or DIST == LAW_GENNORM or DIST == LAW_HYPSECANT or DIST == LAW_JF_SKEW_T
           or DIST == LAW_LAPLACE_ASYMMETRIC or DIST == LAW_LEVY_L or DIST == LAW_MOYAL or DIST == LAW_PEARSON3
-          or DIST == LAW_POWERNORM or DIST == LAW_SKEWCAUCHY):
+          or DIST == LAW_POWERNORM or DIST == LAW_SKEWCAUCHY or DIST == LAW_LANDAU or DIST == LAW_NORMINVGAUSS
+          or DIST == LAW_GENHYPERBOLIC):
+        return D64_NEG_INF
+    elif DIST == LAW_KSTWO:
+        return ddiv(D64_HALF, s1)
+    elif DIST == LAW_LEVY_STABLE:
+        if dlt(s1, D64_ONE) and deq(s2, D64_ONE):
+            return D64_ZERO if deq(s3, D64_ZERO) else stable_zeta(s1, s2)
         return D64_NEG_INF
     elif DIST == LAW_ANGLIT:
         return dneg(_QUARTER_PI)
@@ -309,8 +373,14 @@ def law_upper[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
     comptime if DIST < CONT_COUNT:
         return cont_upper[DIST](s1, s2)
     elif (DIST == LAW_ARCSINE or DIST == LAW_ARGUS or DIST == LAW_BRADFORD or DIST == LAW_RDIST or DIST == LAW_SEMICIRCULAR
-          or DIST == LAW_TRAPEZOID):
+          or DIST == LAW_TRAPEZOID or DIST == LAW_KSONE or DIST == LAW_KSTWO or DIST == LAW_GAUSSHYPER):
         return D64_ONE
+    elif DIST == LAW_IRWINHALL:
+        return s1
+    elif DIST == LAW_LEVY_STABLE:
+        if dlt(s1, D64_ONE) and deq(s2, dneg(D64_ONE)):
+            return D64_ZERO if deq(s3, D64_ZERO) else stable_zeta(s1, s2)
+        return D64_INF
     elif DIST == LAW_ANGLIT:
         return _QUARTER_PI
     elif DIST == LAW_COSINE or DIST == LAW_VONMISES_LINE:
@@ -1119,7 +1189,52 @@ def _own[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
         return side if high == UPPER else dsub(D64_ONE, side)
 
 
-def law_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
+def _tail_is_a_logarithm(dist: Int) -> Bool:
+    """(compile time) The integral's own form is the logarithm of the tail (`_integral_log_tail`)."""
+    return (dist == LAW_NORMINVGAUSS or dist == LAW_GENINVGAUSS or dist == LAW_GENHYPERBOLIC or dist == LAW_GAUSSHYPER
+            or dist == LAW_DPARETO_LOGNORM or dist == LAW_STUDENTIZED_RANGE)
+
+
+def _integral_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
+    """The logarithm of a tail inside the support (core/contin_laws_integral.mojo): each lower tail that is a mirror's upper one is
+    taken there."""
+    comptime if DIST == LAW_NORMINVGAUSS:
+        # genhyperbolic at p = -1/2
+        return mix_log_upper(x if UPPER else dneg(x), dneg(D64_HALF), s1, s2 if UPPER else dneg(s2))
+    elif DIST == LAW_GENHYPERBOLIC:
+        return mix_log_upper(x if UPPER else dneg(x), s1, s2, s3 if UPPER else dneg(s3))
+    elif DIST == LAW_GENINVGAUSS:
+        return gig_log_upper(x if UPPER else ddiv(D64_ONE, x), s1 if UPPER else dneg(s1), s2)
+    elif DIST == LAW_GAUSSHYPER:
+        comptime if UPPER:
+            var z = gauss_mirror(s4)
+            return dsub(gauss_log_lower(dsub(D64_ONE, x), s2, s1, s3, z), gauss_log_lower(D64_ONE, s2, s1, s3, z))
+        else:
+            return dsub(gauss_log_lower(x, s1, s2, s3, s4), gauss_log_lower(D64_ONE, s1, s2, s3, s4))
+    elif DIST == LAW_DPARETO_LOGNORM:
+        return pareto_lognorm_log_tail(x, s1, s2, s3, s4, UPPER)
+    else:
+        comptime assert DIST == LAW_STUDENTIZED_RANGE, "a law without a tail"
+        return range_log[LT_STUDENT_SF if UPPER else LT_STUDENT_CDF](x, s1, s2)
+
+
+def _integral_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
+    """A tail inside the support of a row from LAW_INTEGRAL_FIRST on."""
+    comptime if _tail_is_a_logarithm(DIST):
+        return dmin(D64_ONE, dexp(_integral_log_tail[DIST, UPPER](x, s1, s2, s3, s4)))
+    elif DIST == LAW_IRWINHALL:
+        return irwin_low(dsub(s1, x) if UPPER else x, s1)
+    elif DIST == LAW_KSONE:
+        return ksone_tail(x, s1, UPPER)
+    elif DIST == LAW_KSTWO:
+        return kstwo_tail(x, s1, UPPER)
+    elif DIST == LAW_LANDAU:
+        return landau_tail(x, UPPER)
+    else:
+        return stable_tail(x, s1, s2, s3, UPPER)
+
+
+def law_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64:
     """P(X <= x), or P(X > x) for UPPER, at any x, each formed on its own side."""
     comptime if DIST < CONT_COUNT:
         return cont_tail[DIST, UPPER](x, s1, s2, s3)
@@ -1129,7 +1244,9 @@ def law_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
         if not dlt(x, law_upper[DIST](s1, s2, s3)):
             return D64_ZERO if UPPER else D64_ONE
         comptime SIDE = _side(DIST)
-        comptime if SIDE != 0:
+        comptime if DIST >= LAW_INTEGRAL_FIRST:
+            return _integral_tail[DIST, UPPER](x, s1, s2, s3, s4)
+        elif SIDE != 0:
             var e = _law_hazard[DIST](x, s1, s2, s3)
             comptime if UPPER == (SIDE == 1):
                 return dexp(dneg(e))
@@ -1149,7 +1266,7 @@ def law_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
             return _own[DIST, UPPER](x, s1, s2, s3)
 
 
-def law_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
+def law_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64:
     """log P(X <= x) or log P(X > x): the map's own logarithm where it has one, else the logarithm of the tail up to one half
     and log1p of the other tail above."""
     comptime if DIST < CONT_COUNT:
@@ -1192,6 +1309,10 @@ def law_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D
                 r = dadd(dsub(dmul(D64_HALF, dsub(x, dexp(dneg(x)))), _LOG_SQRT_2PI), _LN2)
             else:
                 r = dadd(_LN2, d_log_ndtr(dneg(dexp(dneg(dmul(D64_HALF, x))))))
+        elif _tail_is_a_logarithm(DIST):
+            r = _integral_log_tail[DIST, UPPER](x, s1, s2, s3, s4)
+            if dgt(r, dneg(_LN2)):
+                r = sd_log1p(dneg(law_tail[DIST, not UPPER](x, s1, s2, s3, s4)))
         else:
             var own = law_tail[DIST, UPPER](x, s1, s2, s3)
             if dgt(own, D64_HALF):
@@ -1208,10 +1329,18 @@ def law_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D
 
 
 @always_inline
-def law_log_shape[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
+def law_log_shape[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64:
     """What the shape parameters alone put into the log density (`cont_log_shape`), 0 for a law that has no such word."""
     comptime if DIST < CONT_COUNT:
         return cont_log_shape[DIST](s1, s2)
+    elif DIST == LAW_NORMINVGAUSS:
+        return mix_log_norm(dneg(D64_HALF), s1, s2)
+    elif DIST == LAW_GENHYPERBOLIC:
+        return mix_log_norm(s1, s2, s3)
+    elif DIST == LAW_GENINVGAUSS:
+        return dneg(log_two_k(s1, s2))
+    elif DIST == LAW_GAUSSHYPER:
+        return dneg(gauss_log_lower(D64_ONE, s1, s2, s3, s4))
     elif DIST == LAW_ALPHA:
         return dneg(d_log_ndtr(s1))
     elif DIST == LAW_ARGUS:
@@ -1274,7 +1403,7 @@ def law_log_shape[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
 
 
 @always_inline
-def law_logpdf_at[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D64:
+def law_logpdf_at[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64, s4: D64 = D64_ZERO) -> D64:
     """`law_logpdf` with `law_log_shape` of the parameters given."""
     comptime if DIST < CONT_COUNT:
         return cont_logpdf_at[DIST](x, s1, s2, s3, shape)
@@ -1283,13 +1412,55 @@ def law_logpdf_at[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D
             return D64_NAN
         if (dlt(x, law_lower[DIST](s1, s2, s3)) or dgt(x, law_upper[DIST](s1, s2, s3)) or deq(dabs(x), D64_INF)):
             return D64_NEG_INF
-        return _law_density[DIST](x, s1, s2, s3, shape)
+        comptime if DIST >= LAW_INTEGRAL_FIRST:
+            return _integral_density[DIST](x, s1, s2, s3, s4, shape)
+        else:
+            return _law_density[DIST](x, s1, s2, s3, shape)
 
 
 @always_inline
-def law_logpdf[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
+def law_logpdf[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64:
     """The log density of the standardized law; -inf outside the support and at an infinite x."""
-    return law_logpdf_at[DIST](x, s1, s2, s3, law_log_shape[DIST](s1, s2, s3))
+    return law_logpdf_at[DIST](x, s1, s2, s3, law_log_shape[DIST](s1, s2, s3, s4), s4)
+
+
+def _integral_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, shape: D64) -> D64:
+    """The log density at a finite x of the closed support of a row from LAW_INTEGRAL_FIRST on."""
+    comptime if DIST == LAW_IRWINHALL:
+        return dlog(irwin_pdf(x, s1))
+    elif DIST == LAW_KSONE:
+        return dlog(ksone_pdf(x, s1))
+    elif DIST == LAW_KSTWO:
+        return dlog(kstwo_pdf(x, s1))
+    elif DIST == LAW_LANDAU:
+        return landau_logpdf(x)
+    elif DIST == LAW_NORMINVGAUSS:
+        return mix_logpdf(x, dneg(D64_HALF), s1, s2, shape)
+    elif DIST == LAW_GENHYPERBOLIC:
+        return mix_logpdf(x, s1, s2, s3, shape)
+    elif DIST == LAW_GENINVGAUSS:
+        if not dgt(x, D64_ZERO):
+            return D64_NEG_INF
+        var away = dmul(dmul(D64_HALF, s2), dadd(x, ddiv(D64_ONE, x)))
+        return dsub(dadd(shape, dmul(dsub(s1, D64_ONE), dlog(x))), away)
+    elif DIST == LAW_GAUSSHYPER:
+        if deq(x, D64_ZERO):
+            return _power_end(dsub(s1, D64_ONE), shape)
+        var rest = dsub(D64_ONE, x)
+        var turned = dneg(dmul(s3, dlog(dadd(rest, dmul(dadd(D64_ONE, s4), x)))))
+        if deq(rest, D64_ZERO):
+            return _power_end(dsub(s2, D64_ONE), dadd(shape, turned))
+        var r = dadd(shape, dmul(dsub(s1, D64_ONE), dlog(x)))
+        return dadd(dadd(r, dmul(dsub(s2, D64_ONE), sd_log1p(dneg(x)))), turned)
+    elif DIST == LAW_DPARETO_LOGNORM:
+        return pareto_lognorm_logpdf(x, s1, s2, s3, s4)
+    elif DIST == LAW_STUDENTIZED_RANGE:
+        if deq(x, D64_ZERO):  # as x^(k - 2)
+            var least = range_log[LT_STUDENT_PDF](_E_8, s1, s2) if deq(s1, D64_TWO) else D64_ZERO
+            return _power_end(dsub(s1, D64_TWO), least)
+        return range_log[LT_STUDENT_PDF](x, s1, s2)
+    else:
+        return stable_logpdf(x, s1, s2, s3)
 
 
 def _law_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D64:
@@ -1663,12 +1834,109 @@ def _is_by_sides(dist: Int) -> Bool:
             or dist == LAW_WRAPCAUCHY)
 
 
-def law_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64) -> D64:
+#: the variable w of `integral_place`, by the support
+comptime _PLACE_SINH = 0  # the real line: sinh w
+comptime _PLACE_EXP = 1   # above 0: e^w
+comptime _PLACE_ODDS = 2  # between two ends: lower + (upper - lower) / (1 + e^-w)
+
+
+def _place_of(dist: Int) -> Int:
+    """(compile time) The variable of a row from LAW_INTEGRAL_FIRST on."""
+    if dist == LAW_IRWINHALL or dist == LAW_KSONE or dist == LAW_KSTWO or dist == LAW_GAUSSHYPER:
+        return _PLACE_ODDS
+    if dist == LAW_GENINVGAUSS or dist == LAW_DPARETO_LOGNORM or dist == LAW_STUDENTIZED_RANGE:
+        return _PLACE_EXP
+    return _PLACE_SINH
+
+
+@always_inline
+def integral_place[DIST: Int](w: D64, lower: D64, upper: D64) -> SIMD[DType.uint64, 2]:
+    """x at the variable w, and the logarithm of dx / dw: the one variable in which the quantiles are solved and the moments'
+    rule (core/contin_laws_moments.mojo) steps, so a tail that falls as a power of x falls as e^(-c |w|)."""
+    comptime PLACE = _place_of(DIST)
+    comptime if PLACE == _PLACE_SINH:
+        var a = dabs(w)
+        return SIMD[DType.uint64, 2](_sinh(w), dadd(dsub(a, _LN2), sd_log1p(dexp(dmul(dneg(D64_TWO), a)))))
+    elif PLACE == _PLACE_EXP:
+        return SIMD[DType.uint64, 2](dexp(w), w)
+    else:
+        var width = dsub(upper, lower)
+        var x = dadd(lower, dmul(width, sd_expit(w)))
+        var a = dabs(w)
+        return SIMD[DType.uint64, 2](x, dsub(dsub(dlog(width), a), dmul(D64_TWO, sd_log1p(dexp(dneg(a))))))
+
+
+def _integral_quantile[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
+    """x whose lower (or UPPER) tail is p, 0 < p <= 1/2, of a row from LAW_INTEGRAL_FIRST on: core/contin_d64.mojo `quantile_solve`'s
+    iteration over `integral_place`'s variable (a bracket grown by doubling steps, Newton steps on the tail's logarithm held
+    in it, the last one below 1e-9), with the law's fourth shape."""
+    var lower = law_lower[DIST](s1, s2, s3)
+    var upper = law_upper[DIST](s1, s2, s3)
+    var w = D64_ZERO
+    comptime if DIST == LAW_DPARETO_LOGNORM:
+        w = s1
+    var step = D64_ONE
+    var lo = D64_NEG_INF
+    var hi = D64_INF
+    for _ in range(12):  # small-loop(the bracket's doublings: past +-4095 no double is left)
+        var r = law_tail[DIST, UPPER](integral_place[DIST](w, lower, upper)[0], s1, s2, s3, s4)
+        if disnan(r):
+            return D64_NAN
+        if (dgt(r, p) if UPPER else dlt(r, p)):
+            lo = w
+            if not deq(hi, D64_INF):
+                break
+            w = dadd(w, step)
+        else:
+            hi = w
+            if not deq(lo, D64_NEG_INF):
+                break
+            w = dsub(w, step)
+        step = dmul(D64_TWO, step)
+    if deq(hi, D64_INF):
+        return integral_place[DIST](lo, lower, upper)[0]
+    if deq(lo, D64_NEG_INF):
+        return integral_place[DIST](hi, lower, upper)[0]
+    var goal = dlog(p)
+    var shape = law_log_shape[DIST](s1, s2, s3, s4)
+    w = dmul(D64_HALF, dadd(lo, hi))
+    for _ in range(_STEPS):  # small-loop(the Newton steps of one scalar)
+        var place = integral_place[DIST](w, lower, upper)
+        var r = law_tail[DIST, UPPER](place[0], s1, s2, s3, s4)
+        if deq(r, p):
+            break
+        if (dgt(r, p) if UPPER else dlt(r, p)):
+            lo = w
+        else:
+            hi = w
+        var next_ = D64_NAN
+        if dgt(r, D64_ZERO):
+            var level = dlog(r)
+            var slope = dsub(dadd(law_logpdf_at[DIST](place[0], s1, s2, s3, shape, s4), place[1]), level)
+            var move = dmul(dsub(level, goal), dexp(dneg(slope)))
+            next_ = dadd(w, move) if UPPER else dsub(w, move)
+        if not (dgt(next_, lo) and dlt(next_, hi)):
+            w = dmul(D64_HALF, dadd(lo, hi))
+            if not (dgt(w, lo) and dlt(w, hi)):
+                break
+            continue
+        var d = dabs(dsub(next_, w))
+        w = next_
+        if dle(d, dmul(_E_9, dmax(D64_ONE, dabs(w)))):
+            break
+    return integral_place[DIST](w, lower, upper)[0]
+
+
+def law_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64:
     """x whose lower tail (or, for UPPER, whose upper tail) is q, 0 < q < 1: the complement 1 - q is formed only where it is
     exact (q >= 1/2) or through log1p."""
     comptime SIDE = _side(DIST)
     comptime if DIST < CONT_COUNT:
         return cont_quantile[DIST, UPPER](q, s1, s2, s3)
+    elif DIST >= LAW_INTEGRAL_FIRST:
+        if dle(q, D64_HALF):
+            return _integral_quantile[DIST, UPPER](q, s1, s2, s3, s4)
+        return _integral_quantile[DIST, not UPPER](dsub(D64_ONE, q), s1, s2, s3, s4)
     elif SIDE != 0:
         var e = dneg(dlog(q)) if UPPER == (SIDE == 1) else dneg(sd_log1p(dneg(q)))
         return _law_hazard_inverse[DIST](dlog(e), e, s1, s2, s3)
