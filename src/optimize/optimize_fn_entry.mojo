@@ -1657,6 +1657,24 @@ def _kept_hessian(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) -> Int:
     return Int(f[_F_HESS])
 
 
+def _hess_settings_read(a: F5IntPtr, f: F5FloatPtr, where: String) raises:
+    """A hess_ argument that the formula named by hess does not have, or that no formula is there to read, is refused, as
+    SciPy's BFGS and SR1 refuse a keyword they lack. (A denominator of 0 is an inner call's: not given.)"""
+    var bfgs = f[_F_HESS] == 1.0
+    var sr1 = f[_F_HESS] == 2.0
+    var name = String("")
+    if (f[_F_HESS_INIT] != 0.0 or a[_A_HESS_MATRIX] != 0) and not bfgs and not sr1:
+        name = "hess_init_scale and hess_init_matrix are settings of hess='BFGS' and 'SR1'"
+    elif f[_F_HESS_DAMP] != 0.0 and not bfgs:
+        name = "hess_exception_strategy is a setting of hess='BFGS'"
+    elif f[_F_HESS_CURVATURE] != 0.0 and not bfgs:
+        name = "hess_min_curvature is a setting of hess='BFGS'"
+    elif f[_F_HESS_DENOMINATOR] != 0.0 and f[_F_HESS_DENOMINATOR] != 1e-08 and not sr1:
+        name = "hess_min_denominator is a setting of hess='SR1'"
+    if name.byte_length() > 0:
+        raise Error("TypeError: " + where + ": " + name + ", which is not asked for")
+
+
 def _strategy(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> List[Float64]:
     """The settings of the kept Hessian as an object states them (optimize/quasi_strategy.mojo): hess_strategy itself, or the
     hess_ arguments."""
@@ -1749,6 +1767,7 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     if forms > 1:
         raise Error("TypeError: " + where + ": fun is one objective: give fun (a built-in objective's name), "
                     + "user_objective (a UserObjective) or the user_objective record arrays, not two")
+    _hess_settings_read(a, f, where)
     var method = q[_I_METHOD]
     var without = opt_free_method(method)  # lane w787: COBYLA and COBYQA (optimize/free_fn_run.mojo)
     if (q[_I_EQ_PROGRAM] != 0 or q[_I_EQ_PROGRAM + 1] != 0) and not without and method != MIN_TRUST_CONSTR:
