@@ -226,11 +226,13 @@ struct LawRun(Movable):
         words[TP_RANK] = UInt64(len(extents))
         for d in range(len(extents)):  # small-loop(the axes)
             words[TP_EXT + d] = UInt64(extents[d])
-        var one = List[Int]()
         for k in range(TAILS_OPERANDS):  # small-loop(the operand slots)
             words[TP_OPS + k * TP_OP_WORDS + TP_MODE] = UInt64(TM_ABSENT)
         words[TP_OPS + 4 * TP_OP_WORDS + TP_DEFAULT] = D64_ONE
-        _put_operand(words, 0, one if summary else extents, MEMBER_F64, extents)
+        var first = List[Int]()  # (a list of its own: the call takes it beside `extents`)
+        if not summary:
+            first = extents.copy()
+        _put_operand(words, 0, first, MEMBER_F64, extents)
         _put_operand(words, 1, over, MEMBER_F64, extents)
         _put_operand(words, 2, over, MEMBER_F64, extents)
         _put_operand(words, 4 if discrete else 5, over, MEMBER_F64, extents)
