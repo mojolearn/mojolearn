@@ -1146,5 +1146,23 @@ def test_steady_state_infusion_under_estimated_dose_parameters() raises:
     require(abs(Float64(l.d[2])) <= 1e-5 * cl, "the lag does not move it: dC/dALAG1 = " + String(l.d[2]))
 
 
+def test_steady_state_bolus_under_lag_and_bioavailability() raises:
+    # a steady-state bolus regimen into CMT 1 with ALAG1 0.5 and F1 0.8 estimated (refused before lane w802): the
+    # doses arrive at 0.5 - 12 j, so at t = 3, 2.5 hours after the last one,
+    # C = F1 AMT / V e^(-k 2.5) / (1 - e^(-12 k)), k = CL / V = 0.1; a later arrival leaves more: dC/dALAG1 = k C;
+    # dC/dF1 = C / F1
+    var pv = SIMD[DType.float32, 8](0.0)
+    pv[0] = 2.0
+    pv[1] = 20.0
+    pv[2] = 0.5
+    pv[3] = 0.8
+    var b = _one_dose[False, MKX](MODEL_ONE_CMT, True, pv, Float32(100.0), Float32(0.0), 1, Float32(12.0),
+                                  Float32(3.0), 2, 3, -1, -1, 2)
+    var c = 0.8 * 100.0 / 20.0 * exp(-0.25) / (1.0 - exp(-1.2))
+    require(_close(Float64(b.v), c, 5e-5), "steady-state bolus under a lag: " + String(b.v) + " vs " + String(c))
+    require(_close(Float64(b.d[2]), 0.1 * c, 1e-3), "dC/dALAG1: " + String(b.d[2]))
+    require(_close(Float64(b.d[3]), c / 0.8, 1e-3), "dC/dF1: " + String(b.d[3]))
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
