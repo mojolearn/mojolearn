@@ -123,6 +123,10 @@ struct ShortPlan(Movable):
     def past(self, n: Int) raises -> Tuple[Int, Int]:
         """(k_max, p_max) of a signal of n samples."""
         self._long_enough(n)
+        return self._behind(n)
+
+    def _behind(self, n: Int) -> Tuple[Int, Int]:
+        """The end of the slices that touch a sample before n, and the index after the last of them."""
         var q = n // self.hop
         var k = q * self.hop - self.mid()
         while True:  # small-loop(the slices over the end: at most m / hop)
@@ -553,10 +557,11 @@ def _inverse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     if plan.one_sided() and mo_is_complex(dx):
         raise Error("ValueError: mojolearn.signal.ShortTimeFFT.istft: the inverse of a one-sided spectrum is real, and "
                     + "dual_win is complex")
-    # SciPy's own range: from a negative k0 on, the slice k0 // hop is the first. One before p_min is none of S's: SciPy
-    # indexes S with q - p_min < 0 there, NumPy's count from the end, and adds S's last slices; they are not added here
-    var q0 = k0 // plan.hop + least[1] if k0 >= 0 else max(k0 // plan.hop, least[1])
-    var q1 = min(plan.past(k1)[1], q_max)
+    # every slice over the sample k0 and those behind it. SciPy's istft starts at the slice k0 // hop for a negative k0, which
+    # leaves out slices that touch the samples (its sample 0 then depends on k0), and where that slice lies before p_min its
+    # index into S is negative, so that NumPy counts from the end and S's last slices are added: a defect, not followed
+    var q0 = max(k0, 0) // plan.hop + least[1]
+    var q1 = min(plan._behind(k1)[1], q_max)  # (a k1 below half the window is no short signal where k0 is negative)
     var low = min(f_axis, t_axis)
     var high = max(f_axis, t_axis)
     var lead = List[Int]()
