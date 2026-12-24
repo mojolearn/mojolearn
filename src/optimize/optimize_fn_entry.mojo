@@ -136,11 +136,11 @@ from usermodel.lower import um_plan_header
 from usermodel.words import UH_D
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
-comptime OPTIMIZE_FN_OPERATION_COUNT = 31
+comptime OPTIMIZE_FN_OPERATION_COUNT = 32
 comptime OPTIMIZE_FN_ADDRESSES = 17
 comptime OPTIMIZE_FN_INTS = 86
 comptime OPTIMIZE_FN_FLOATS = 16
-comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -;15 odeint -;16 brenth -;17 ridder -;18 toms748 -;19 ode_solver_start -;20 ode_step -;21 ode_dense_output -;22 ode_dense_evaluate -;23 ode_solution_evaluate -;24 ode_solution_ends -;25 ode_integrator -;26 ode_initial_value -;27 ode_parameters -;28 ode_integrate -;29 ode_successful -;30 ode_return_code -"
+comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -;15 odeint -;16 brenth -;17 ridder -;18 toms748 -;19 ode_solver_start -;20 ode_step -;21 ode_dense_output -;22 ode_dense_evaluate -;23 ode_solution_evaluate -;24 ode_solution_ends -;25 ode_integrator -;26 ode_initial_value -;27 ode_parameters -;28 ode_integrate -;29 ode_successful -;30 ode_return_code -;31 ode_new -"
 #: audit w550-a6a: linear_sum_assignment (no family table; module note)
 comptime OPTIMIZE_FN_LSA = 4
 #: linear_sum_assignment's maximize (solve_qp's scaling slot, unread by operation 4)

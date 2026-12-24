@@ -25,10 +25,11 @@ THE REQUEST is solve_ivp's (optimize/ivp_fn_entry.mojo), read by its own `ivp_pl
                             orders' caps; rtol and atol as solve_ivp's; floats 0 first_step, 1 max_step, 4 lband, 5 uband, 6
                             min_step; int 85 with_jacobian
   26 ode_initial_value      arrays 0 y (its dtype int 84), 1 t
-  27 ode_parameters         array 3
+  27 ode_f_params, ode_jac_params   array 3; int 73 whose they are (1: jac's)
   28 ode_integrate          arrays 0 y, 1 t, 2 the time asked for, 3 f's numbers, 4 the settings (absent: vode's), 5 jac's
                             numbers; ints 72 f, 74, 75, 82, 83 jac, 73 step, 76 relax, 84 y's dtype, 85 complex
   29 ode_successful, 30 ode_return_code   int 73 the code
+  31 ode_new                nothing: what an ode holds before anything is set
 Python-free, no state; once per call."""
 from std.builtin.sort import sort
 from core.fn_f5_shared import F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_mint
@@ -48,7 +49,7 @@ from optimize.words import (
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK45
 
 comptime ODE_CLASS_FIRST = 23
-comptime ODE_CLASS_LAST = 30
+comptime ODE_CLASS_LAST = 31
 comptime _WHERE = "mojolearn.integrate.ode"
 comptime _A_TS = 12
 comptime _I_COMPLEX = 85
@@ -205,6 +206,9 @@ def _solution_evaluate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDes
         return
     var r = _Request(a, q, f)
     r.lend(2, times)
+    r.a[4] = 0  # (t_min and t_max: solve_ivp's words of events there)
+    r.a[5] = 0
+    r.q[73] = 0
     var own = _lsoda_options(f)
     var unsaid = List[String]()  # (solve_ivp said them)
     var answer = _ivp_fields(r.addresses(), r.ints(), r.floats(), table, where, "fun", False, own, String(""), unsaid)
@@ -324,7 +328,7 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     if word == IW_ZVODE and q[_I_COMPLEX] != 0:
         raise Error("ValueError: " + where + ": zvode must be used with ode, not complex_ode")
     var given = q[84] == MEMBER_C128
-    if a[0] == 0:
+    if a[0] == 0 or f5_count(opt_shape(q, 0)) == 0:
         raise Error("ValueError: " + where + ": no initial value: call set_initial_value(y, t) first")
     if given and not paired:
         raise Error("ValueError: " + where + ": a complex state needs set_integrator('zvode'), or complex_ode")
@@ -335,8 +339,6 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         if paired and not given:
             state.append(Float32(0))
     var n = len(state)
-    if n == 0:
-        raise Error("ValueError: " + where + ": the state is empty")
     var t0 = _one(a, q, 1, "t")
     var t1 = _one(a, q, 2, "the time to integrate to")
     var fields = List[ResultArray]()
@@ -500,13 +502,25 @@ def ode_class_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table
                 numbers.append(Float64(src[k]))
         var fields = List[ResultArray]()
         var count = len(numbers)
-        fields.append(_put("numbers", numbers, MEMBER_F64, List[Int](length=1, fill=count)))
+        fields.append(_put("f_params" if q[73] == 0 else "jac_params", numbers, MEMBER_F64, List[Int](length=1, fill=count)))
         f5_mint(fields^, result)
     elif operation == 28:
         _integrate(a, q, f, table, result)
     elif operation == 29:
         var fields = List[ResultArray]()
         fields.append(opt_put_flag("success", q[73] > 0))
+        f5_mint(fields^, result)
+    elif operation == 31:  # an ode before anything is set: vode's settings, no state, no parameters
+        var fields = List[ResultArray]()
+        var s = _default_settings()
+        var count = len(s)
+        var none = List[Float64]()
+        fields.append(_put("settings", s, MEMBER_F64, List[Int](length=1, fill=count)))
+        fields.append(_put("y", none, MEMBER_F64, List[Int](length=1, fill=0)))
+        fields.append(_single("t", 0.0))
+        fields.append(_put("f_params", none, MEMBER_F64, List[Int](length=1, fill=0)))
+        fields.append(_put("jac_params", none, MEMBER_F64, List[Int](length=1, fill=0)))
+        fields.append(opt_put_int("code", 1))
         f5_mint(fields^, result)
     else:
         var fields = List[ResultArray]()
