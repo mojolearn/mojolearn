@@ -832,7 +832,7 @@ def getDepth (m : ExtraTreeClassifier) (kwargs : Kwargs := #[]) : IO Value :=
 def getNLeaves (m : ExtraTreeClassifier) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2578 "get_n_leaves" Option.none Option.none Option.none kwargs
 
-/-- The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted class fractions, n_classes columns; for a fit on several outputs each output's fractions in turn, n_outputs blocks of the largest class count), impurity (gini, or entropy in bits, by criterion; for several outputs the mean over the outputs), n_node_samples and weighted_n_node_samples, then node_count and max_depth. (Python's `tree_`, shape [m,k].) -/
+/-- The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold, which with splitter='best' is a quantile bin's edge, one of the feature's own values, where scikit-learn holds the middle of two neighbouring values), value (per node, the weighted class fractions, n_classes columns; for a fit on several outputs each output's fractions in turn, n_outputs blocks of the largest class count), impurity (gini, or entropy in bits, by criterion; for several outputs the mean over the outputs), n_node_samples and weighted_n_node_samples, then node_count and max_depth. (Python's `tree_`, shape [m,k].) -/
 def tree_ (m : ExtraTreeClassifier) : IO Value := Runtime.attr m.model "tree_"
 
 /-- The tree's first node and its end (2 values, int32). (Python's `_offsets`, shape [t].) -/
@@ -972,7 +972,7 @@ def getDepth (m : ExtraTreeRegressor) (kwargs : Kwargs := #[]) : IO Value :=
 def getNLeaves (m : ExtraTreeRegressor) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2588 "get_n_leaves" Option.none Option.none Option.none kwargs
 
-/-- The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted mean of y, one column per target), impurity (the squared error, or for criterion poisson half the Poisson deviance, each the mean over the targets for a fit on several; for criterion gamma or inverse_gaussian reading it raises NotImplementedError), n_node_samples and weighted_n_node_samples, then node_count and max_depth. (Python's `tree_`, shape [m,k].) -/
+/-- The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold, which with splitter='best' is a quantile bin's edge, one of the feature's own values, where scikit-learn holds the middle of two neighbouring values), value (per node, the weighted mean of y, one column per target), impurity (the squared error, or for criterion poisson half the Poisson deviance, each the mean over the targets for a fit on several; for criterion gamma or inverse_gaussian reading it raises NotImplementedError), n_node_samples and weighted_n_node_samples, then node_count and max_depth. (Python's `tree_`, shape [m,k].) -/
 def tree_ (m : ExtraTreeRegressor) : IO Value := Runtime.attr m.model "tree_"
 
 /-- The tree's first node and its end (2 values, int32). (Python's `_offsets`, shape [t].) -/

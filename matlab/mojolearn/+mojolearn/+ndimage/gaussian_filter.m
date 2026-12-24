@@ -2,7 +2,7 @@ function varargout = gaussian_filter(varargin)
 %GAUSSIAN_FILTER  Multidimensional Gaussian filter (scipy.ndimage.gaussian_filter): one Gaussian line filter for each filtered axis, in their order. An axis whose sigma is 0 is left as it is.
 %   [out] = mojolearn.ndimage.gaussian_filter(input, sigma, order, output, mode, cval, truncate, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels/U8/U32).
+%     input: an array (labels/U8/U32/C64/C128).
 %     sigma: The standard deviation of the Gaussian, one value or one for each filtered axis (int|float|tuple|list, required).
 %     order: 0 for the Gaussian, k for its k-th derivative, one value or one for each filtered axis (int|tuple|list, default 0).
 %     output: Only None: the result is a new array (None|array, default null).

@@ -2,7 +2,7 @@ function varargout = grey_dilation(varargin)
 %GREY_DILATION  Greyscale dilation (scipy.ndimage.grey_dilation): the largest element of each window, plus the structure's values where one is given, the window reversed on every axis.
 %   [out] = mojolearn.ndimage.grey_dilation(input, size, footprint, structure, output, mode, cval, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels/U8/U32).
+%     input: an array (labels/U8/U32/C64/C128).
 %     footprint: an array (F32), optional.
 %     structure: an array (F32), optional.
 %     size: The window's length on every filtered axis, or one length for each of them (int|tuple|list|None, default null).

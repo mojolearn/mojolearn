@@ -2,7 +2,7 @@ function varargout = diagsvd(varargin)
 %DIAGSVD  The (M, N) matrix S with the singular values s on its diagonal (scipy.linalg.diagsvd), so that U @ S @ Vh is the matrix linalg.svd factored. s has length M or N, or is a stack (..., K) of such rows; S has s's dtype. Raises ValueError when s's length is neither M nor N, or is longer than one of them. Example: diagsvd([3, 2], 2, 3) is [[3, 0, 0], [0, 2, 0]].
 %   [S] = mojolearn.linalg.diagsvd(s, M, N, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     s: an array (F32/F64/I32/I64).
+%     s: an array (F32/F64/I32/I64/C64/C128).
 %     M: The rows of the matrix (int, required).
 %     N: The columns of the matrix (int, required).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

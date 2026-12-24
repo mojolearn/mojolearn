@@ -2,7 +2,7 @@ function varargout = uniform_filter(varargin)
 %UNIFORM_FILTER  Multidimensional uniform filter (scipy.ndimage.uniform_filter): the mean of each box, one line filter for each filtered axis.
 %   [out] = mojolearn.ndimage.uniform_filter(input, size, output, mode, cval, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels/U8/U32).
+%     input: an array (labels/U8/U32/C64/C128).
 %     size: The box's length on every filtered axis, or one length for each of them (int|tuple|list, default 3).
 %     output: Only None: the result is a new array (None|array, default null).
 %     mode: How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis (str|tuple|list, default "reflect").

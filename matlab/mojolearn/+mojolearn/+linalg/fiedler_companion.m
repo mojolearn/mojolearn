@@ -1,8 +1,8 @@
 function varargout = fiedler_companion(varargin)
-%FIEDLER_COMPANION  A Fiedler companion matrix (scipy.linalg.fiedler_companion): a pentadiagonal (N - 1, N - 1) matrix whose eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise. A single coefficient gives an empty matrix. Raises ValueError when a leading coefficient is zero. Example: fiedler_companion([1, -16, 86, -176, 105]) is [[16, -86, 1, 0], [1, 0, 0, 0], [0, 176, 0, -105], [0, 1, 0, 0]].
+%FIEDLER_COMPANION  A Fiedler companion matrix (scipy.linalg.fiedler_companion): a pentadiagonal (N - 1, N - 1) matrix whose eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, a complex a's own dtype, float64 otherwise. A single coefficient gives an empty matrix. Raises ValueError when a leading coefficient is zero. Example: fiedler_companion([1, -16, 86, -176, 105]) is [[16, -86, 1, 0], [1, 0, 0, 0], [0, 176, 0, -105], [0, 1, 0, 0]].
 %   [c] = mojolearn.linalg.fiedler_companion(a, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/F64/I32/I64).
+%     a: an array (F32/F64/I32/I64/C64/C128).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: c
 %

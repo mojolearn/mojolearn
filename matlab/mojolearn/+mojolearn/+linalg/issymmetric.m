@@ -2,7 +2,7 @@ function varargout = issymmetric(varargin)
 %ISSYMMETRIC  Whether a square 2-D array is symmetric (scipy.linalg.issymmetric): True when a[i, j] equals a[j, i] everywhere, exactly, or, with atol or rtol, to within atol + rtol times the magnitude. An empty array is symmetric, and one with a NaN off its diagonal is not. Raises ValueError for an array that is not 2-D and square. Example: issymmetric([[1, 2], [2, 3]]) is True.
 %   [symmetric] = mojolearn.linalg.issymmetric(a, atol, rtol, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/F64/I32/I64/C64).
+%     a: an array (F32/F64/I32/I64/C64/C128).
 %     atol: Absolute tolerance; None is 0. With atol and rtol both None the comparison is exact (float|None, default null).
 %     rtol: Relative tolerance; None is 0. With atol and rtol both None the comparison is exact (float|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

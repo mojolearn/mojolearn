@@ -2,7 +2,7 @@ function varargout = percentile_filter(varargin)
 %PERCENTILE_FILTER  Multidimensional percentile filter (scipy.ndimage.percentile_filter): the element of rank int(n percentile / 100) among each window's n elements (the largest for 100).
 %   [out] = mojolearn.ndimage.percentile_filter(input, percentile, size, footprint, output, mode, cval, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels/U8/U32).
+%     input: an array (labels/U8/U32/C64/C128).
 %     footprint: an array (F32), optional.
 %     percentile: The percentile, 0 to 100; a negative one counts from 100 (-20 is 80) (int|float, required).
 %     size: The window's length on every filtered axis, or one length for each of them (int|tuple|list|None, default null).

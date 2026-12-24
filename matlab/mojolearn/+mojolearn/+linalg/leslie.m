@@ -1,9 +1,9 @@
 function varargout = leslie(varargin)
-%LESLIE  Create a Leslie matrix (scipy.linalg.leslie): the fecundity coefficients f in the first row and the survival coefficients s on the subdiagonal. f is (N,) and s (N - 1,), or stacks (..., N) and (..., N - 1) that broadcast. The result is float32 when f and s both are, float64 otherwise. Raises ValueError when the lengths do not match or s is empty. Example: leslie([0.1, 2.0, 1.0, 0.1], [0.2, 0.8, 0.7]) is [[0.1, 2, 1, 0.1], [0.2, 0, 0, 0], [0, 0.8, 0, 0], [0, 0, 0.7, 0]].
+%LESLIE  Create a Leslie matrix (scipy.linalg.leslie): the fecundity coefficients f in the first row and the survival coefficients s on the subdiagonal. f is (N,) and s (N - 1,), or stacks (..., N) and (..., N - 1) that broadcast. The result is float32 when f and s both are, float64 otherwise (complex64 or complex128 when one is complex). Raises ValueError when the lengths do not match or s is empty. Example: leslie([0.1, 2.0, 1.0, 0.1], [0.2, 0.8, 0.7]) is [[0.1, 2, 1, 0.1], [0.2, 0, 0, 0], [0, 0.8, 0, 0], [0, 0, 0.7, 0]].
 %   [L] = mojolearn.linalg.leslie(f, s, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     f: an array (F32/F64/I32/I64).
-%     s: an array (F32/F64/I32/I64).
+%     f: an array (F32/F64/I32/I64/C64/C128).
+%     s: an array (F32/F64/I32/I64/C64/C128).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: L
 %

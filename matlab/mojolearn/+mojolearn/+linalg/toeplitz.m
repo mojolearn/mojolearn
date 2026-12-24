@@ -1,9 +1,9 @@
 function varargout = toeplitz(varargin)
-%TOEPLITZ  Construct a Toeplitz matrix (scipy.linalg.toeplitz): constant diagonals, c its first column and r its first row; without r, r is c. r[0] is not used. c is (M,) and r (N,), or stacks that broadcast. The result has their dtype when they share one, float64 otherwise. Example: toeplitz([1, 2, 3], [1, 4, 5, 6]) is [[1, 4, 5, 6], [2, 1, 4, 5], [3, 2, 1, 4]].
+%TOEPLITZ  Construct a Toeplitz matrix (scipy.linalg.toeplitz): constant diagonals, c its first column and r its first row; without r, r is the conjugate of c. r[0] is not used. c is (M,) and r (N,), or stacks that broadcast. The result has their dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Example: toeplitz([1, 2, 3], [1, 4, 5, 6]) is [[1, 4, 5, 6], [2, 1, 4, 5], [3, 2, 1, 4]].
 %   [A] = mojolearn.linalg.toeplitz(c, r, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     c: an array (F32/F64/I32/I64).
-%     r: an array (F32/F64/I32/I64), optional.
+%     c: an array (F32/F64/I32/I64/C64/C128).
+%     r: an array (F32/F64/I32/I64/C64/C128), optional.
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: A
 %

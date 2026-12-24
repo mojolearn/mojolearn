@@ -2,8 +2,8 @@ function varargout = qz(varargin)
 %QZ  QZ decomposition of a pair of square matrices (scipy.linalg.qz): (AA, BB, Q, Z) with A = Q @ AA @ Z^T and B = Q @ BB @ Z^T, Q and Z orthogonal, BB upper triangular with a non-negative diagonal and AA quasi-triangular (a 2 by 2 block on its diagonal for each complex pair of eigenvalues, BB's block diagonal there). output='complex' gives the triangular form, with unitary Q and Z and A = Q @ AA @ Z^H. A and B are (N, N), or stacks that broadcast. The QZ iteration is linalg.eig's, one order on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 or complex64 (float64 input is converted once), and check_finite=False still refuses an infinity or NaN, for which the iteration has no answer. sort is reserved, as in SciPy: use ordqz. Raises ValueError when A and B are not square and of one shape, for an unknown output, or for an infinity or NaN, LinAlgError when the iteration does not converge. Example: qz([[1, 2], [0, 3]], [[1, 1], [0, 1]]) returns the two matrices themselves (they already have the form) with Q and Z the identity.
 %   [AA, BB, Q, Z] = mojolearn.linalg.qz(A, B, output, lwork, sort, overwrite_a, overwrite_b, check_finite, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     A: an array (F32).
-%     B: an array (F32).
+%     A: an array (F32/C64).
+%     B: an array (F32/C64).
 %     output: 'real' (or 'r'): the real quasi-triangular form. 'complex' (or 'c'): the complex triangular form (str, default "real").
 %     lwork: The size of LAPACK's workspace in SciPy, a hint for speed: the value does not change the result (int|None, default null).
 %     sort: None only, as in SciPy: ordqz gives the form in a chosen order (None, default null).

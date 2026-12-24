@@ -1,9 +1,9 @@
 function varargout = expm_frechet(varargin)
-%EXPM_FRECHET  Frechet derivative of the matrix exponential of A in the direction E (scipy.linalg.expm_frechet): returns (expm(A), L), or L alone with compute_expm=False, where expm(A + h E) = expm(A) + h L + O(h^2). method 'SPS' (None, the default, is that) differentiates the scaling, the Pade approximant and the squarings of the exponential; 'blockEnlarge' reads both from linalg.expm of the block matrix [[A, E], [0, A]], which takes about twice the work. The same bits come out on the CPU and on every GPU. A and E are (N, N), or stacks that broadcast. Differences from SciPy: the results are float32 (float64 input is converted once). Raises ValueError when A or E is not square, when their shapes differ, or (with check_finite) for an infinity or NaN. Example: expm_frechet([[0, 1], [0, 0]], [[0, 0], [1, 0]]) is ([[1, 1], [0, 1]], [[1/2, 1/6], [1, 1/2]]).
+%EXPM_FRECHET  Frechet derivative of the matrix exponential of A in the direction E (scipy.linalg.expm_frechet): returns (expm(A), L), or L alone with compute_expm=False, where expm(A + h E) = expm(A) + h L + O(h^2). method 'SPS' (None, the default, is that) differentiates the scaling, the Pade approximant and the squarings of the exponential; 'blockEnlarge' reads both from linalg.expm of the block matrix [[A, E], [0, A]], which takes about twice the work. The same bits come out on the CPU and on every GPU. A and E are (N, N), or stacks that broadcast. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when A or E is not square, when their shapes differ, or (with check_finite) for an infinity or NaN. Example: expm_frechet([[0, 1], [0, 0]], [[0, 0], [1, 0]]) is ([[1, 1], [0, 1]], [[1/2, 1/6], [1, 1/2]]).
 %   [expm_A, expm_frechet_AE] = mojolearn.linalg.expm_frechet(A, E, method, compute_expm, check_finite, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     A: an array (F32).
-%     E: an array (F32).
+%     A: an array (F32/C64).
+%     E: an array (F32/C64).
 %     method: 'SPS' (None is that) or 'blockEnlarge' (str|None, default null).
 %     compute_expm: Also return expm(A) (bool, default true).
 %     check_finite: Refuse an infinity or NaN in A or E; False skips the check, as SciPy's does (bool, default true).

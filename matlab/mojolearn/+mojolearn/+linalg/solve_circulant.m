@@ -1,9 +1,9 @@
 function varargout = solve_circulant(varargin)
-%SOLVE_CIRCULANT  Solve C x = b for x, where C is the circulant matrix of the column c (scipy.linalg.solve_circulant), by division in Fourier space. caxis and baxis name the axes that hold the systems; the other axes of c and b broadcast, and outaxis is where the solutions go. A system with a transformed c of magnitude at most tol is singular: singular='raise' raises LinAlgError, 'lstsq' gives the least-squares solution. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and the default tol uses float32's epsilon. Raises ValueError for an axis out of bounds, for shapes that do not match, or for an infinity or NaN. Example: solve_circulant([2, 2, 4], [1, 2, 3]) is [0.75, -0.25, 0.25].
+%SOLVE_CIRCULANT  Solve C x = b for x, where C is the circulant matrix of the column c (scipy.linalg.solve_circulant), by division in Fourier space. caxis and baxis name the axes that hold the systems; the other axes of c and b broadcast, and outaxis is where the solutions go. A system with a transformed c of magnitude at most tol is singular: singular='raise' raises LinAlgError, 'lstsq' gives the least-squares solution. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and the default tol uses float32's epsilon. Raises ValueError for an axis out of bounds, for shapes that do not match, or for an infinity or NaN. Example: solve_circulant([2, 2, 4], [1, 2, 3]) is [0.75, -0.25, 0.25].
 %   [x] = mojolearn.linalg.solve_circulant(c, b, singular, tol, caxis, baxis, outaxis, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     c: an array (F32).
-%     b: an array (F32).
+%     c: an array (F32/C64).
+%     b: an array (F32/C64).
 %     singular: What a singular or nearly singular matrix does: 'raise' raises LinAlgError, 'lstsq' gives the least-squares solution (str, default "raise").
 %     tol: The magnitude of an eigenvalue at or below which the matrix is singular; None is the largest magnitude times the size times float32's epsilon (float|None, default null).
 %     caxis: The axis of c that holds the columns (int, default -1).

@@ -2,7 +2,7 @@ function varargout = minimum_filter(varargin)
 %MINIMUM_FILTER  Multidimensional minimum filter (scipy.ndimage.minimum_filter): the smallest element of each window, given by its size or its footprint.
 %   [out] = mojolearn.ndimage.minimum_filter(input, size, footprint, output, mode, cval, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels/U8/U32).
+%     input: an array (labels/U8/U32/C64/C128).
 %     footprint: an array (F32), optional.
 %     size: The window's length on every filtered axis, or one length for each of them (int|tuple|list|None, default null).
 %     output: Only None: the result is a new array (None|array, default null).

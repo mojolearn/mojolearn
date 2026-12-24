@@ -1,8 +1,8 @@
 function varargout = tanm(varargin)
-%TANM  Matrix tangent (scipy.linalg.tanm): the solution X of cosm(A) @ X = sinm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises LinAlgError when cosm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanm([[0, 1], [-1, 0]]) is tanh(1) times A, [[0, 0.7616], [-0.7616, 0]].
+%TANM  Matrix tangent (scipy.linalg.tanm): the solution X of cosm(A) @ X = sinm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises LinAlgError when cosm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanm([[0, 1], [-1, 0]]) is tanh(1) times A, [[0, 0.7616], [-0.7616, 0]].
 %   [tanm] = mojolearn.linalg.tanm(A, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     A: an array (F32).
+%     A: an array (F32/C64).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: tanm
 %

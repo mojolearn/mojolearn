@@ -1,8 +1,8 @@
 function varargout = tanhm(varargin)
-%TANHM  Hyperbolic matrix tangent (scipy.linalg.tanhm): the solution X of coshm(A) @ X = sinhm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises LinAlgError when coshm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanhm([[0, 1], [-1, 0]]) is tan(1) times A, [[0, 1.5574], [-1.5574, 0]].
+%TANHM  Hyperbolic matrix tangent (scipy.linalg.tanhm): the solution X of coshm(A) @ X = sinhm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises LinAlgError when coshm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanhm([[0, 1], [-1, 0]]) is tan(1) times A, [[0, 1.5574], [-1.5574, 0]].
 %   [tanhm] = mojolearn.linalg.tanhm(A, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     A: an array (F32).
+%     A: an array (F32/C64).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: tanhm
 %

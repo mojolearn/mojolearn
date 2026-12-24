@@ -1,0 +1,10 @@
+{
+  "unit": "statfn",
+  "note": "THE CORE VERIFY'S REFERENCES OF UNIT statfn (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
+  "recorded": {},
+  "lanes": {
+    "function:identity.fn-stats-fdr": "225b995ad8d1035d8bd1d00da41e282394eae3a81d80589a9934802b6a2eb48e",
+    "function:identity.fn-stats-rank": "310a5ea8a43ad572a3d386545b04919a2b481ff46f564564778844e6926fefe6",
+    "function:identity.fn-stats-ttest": "b6c1ae58b2e09027aa88cc8b344d9e89c00eca66942a54bb758cf90b6f31303f"
+  }
+}

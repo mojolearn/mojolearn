@@ -1,9 +1,9 @@
 function varargout = solve_continuous_lyapunov(varargin)
-%SOLVE_CONTINUOUS_LYAPUNOV  Solve the continuous Lyapunov equation a x + x a^T = q for x (scipy.linalg.solve_continuous_lyapunov), by the Bartels-Stewart method on a's complex Schur form. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When two eigenvalues of a sum to zero, or nearly so, the coefficients are perturbed and the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not square, when their shapes differ, or for an infinity or NaN. Example: solve_continuous_lyapunov([[1, 1], [0, 2]], [[6, 9], [9, 12]]) is [[1, 2], [2, 3]].
+%SOLVE_CONTINUOUS_LYAPUNOV  Solve the continuous Lyapunov equation a x + x a^T = q for x (scipy.linalg.solve_continuous_lyapunov), by the Bartels-Stewart method on a's complex Schur form. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When two eigenvalues of a sum to zero, or nearly so, the coefficients are perturbed and the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when a or q is not square, when their shapes differ, or for an infinity or NaN. Example: solve_continuous_lyapunov([[1, 1], [0, 2]], [[6, 9], [9, 12]]) is [[1, 2], [2, 3]].
 %   [x] = mojolearn.linalg.solve_continuous_lyapunov(a, q, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32).
-%     q: an array (F32).
+%     a: an array (F32/C64).
+%     q: an array (F32/C64).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: x
 %

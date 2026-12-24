@@ -1,9 +1,9 @@
 function varargout = cho_solve_banded(varargin)
-%CHO_SOLVE_BANDED  Solve a x = b given the banded Cholesky factor of a (scipy.linalg.cho_solve_banded): cb_and_lower is the pair of cholesky_banded's answer and its lower flag (other languages give cb and lower as two arguments). b is (M,) or (M, K); stacks of factors and right-hand sides broadcast. The computation is float64 on every device, and x is float32 when cb and b both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: cho_solve_banded(([[0, 1, 1], [2, 2, 2]], False), [6, 9, 7]) is [1, 1, 1].
+%CHO_SOLVE_BANDED  Solve a x = b given the banded Cholesky factor of a (scipy.linalg.cho_solve_banded): cb_and_lower is the pair of cholesky_banded's answer and its lower flag (other languages give cb and lower as two arguments). b is (M,) or (M, K); stacks of factors and right-hand sides broadcast. The computation is float64 on every device, and x is float32 when cb and b both are, float64 otherwise (complex64 or complex128 when one is complex; the imaginary part of a complex factor's diagonal is not read), so the same bits come out everywhere. Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: cho_solve_banded(([[0, 1, 1], [2, 2, 2]], False), [6, 9, 7]) is [1, 1, 1].
 %   [x] = mojolearn.linalg.cho_solve_banded(cb, b, lower, overwrite_b, check_finite, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     cb: an array (F32/F64).
-%     b: an array (F32/F64).
+%     cb: an array (F32/F64/C64/C128).
+%     b: an array (F32/F64/C64/C128).
 %     lower: cb is in the lower form (the second item of Python's cb_and_lower) (bool, default false).
 %     overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written (bool, default false).
 %     check_finite: Refuse an infinity or NaN in the arrays; False skips the check, as SciPy's does (bool, default true).

@@ -1,10 +1,10 @@
 function varargout = solve_sylvester(varargin)
-%SOLVE_SYLVESTER  Solve the Sylvester equation a x + x b = q for x (scipy.linalg.solve_sylvester), by the Bartels-Stewart method: a and b are brought to their complex Schur forms, the triangular equation is solved, and the answer is taken back. a is (M, M), b (N, N), q (M, N) and x (M, N); stacks broadcast over their leading extents. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When a and -b have a common eigenvalue, or nearly so, the equation has no unique solution: the coefficients are perturbed and the call warns (RuntimeWarning). Differences from SciPy: x is float32 (float64 input is converted once), and SciPy gives no such warning here. Raises ValueError when a or b is not square, when q's shape does not match, or for an infinity or NaN. Example: solve_sylvester([[-3, -2, 0], [-1, -1, 3], [3, -5, -1]], [[1]], [[1], [2], [3]]) is [[0.0625], [-0.5625], [0.6875]].
+%SOLVE_SYLVESTER  Solve the Sylvester equation a x + x b = q for x (scipy.linalg.solve_sylvester), by the Bartels-Stewart method: a and b are brought to their complex Schur forms, the triangular equation is solved, and the answer is taken back. a is (M, M), b (N, N), q (M, N) and x (M, N); stacks broadcast over their leading extents. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When a and -b have a common eigenvalue, or nearly so, the equation has no unique solution: the coefficients are perturbed and the call warns (RuntimeWarning). Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and SciPy gives no such warning here. Raises ValueError when a or b is not square, when q's shape does not match, or for an infinity or NaN. Example: solve_sylvester([[-3, -2, 0], [-1, -1, 3], [3, -5, -1]], [[1]], [[1], [2], [3]]) is [[0.0625], [-0.5625], [0.6875]].
 %   [x] = mojolearn.linalg.solve_sylvester(a, b, q, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32).
-%     b: an array (F32).
-%     q: an array (F32).
+%     a: an array (F32/C64).
+%     b: an array (F32/C64).
+%     q: an array (F32/C64).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: x
 %

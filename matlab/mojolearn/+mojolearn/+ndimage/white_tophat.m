@@ -2,7 +2,7 @@ function varargout = white_tophat(varargin)
 %WHITE_TOPHAT  White tophat filter (scipy.ndimage.white_tophat): the input less its grey opening, which keeps bright details smaller than the window.
 %   [out] = mojolearn.ndimage.white_tophat(input, size, footprint, structure, output, mode, cval, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels/U8/U32).
+%     input: an array (labels/U8/U32/C64/C128).
 %     footprint: an array (F32), optional.
 %     structure: an array (F32), optional.
 %     size: The window's length on every filtered axis, or one length for each of them (int|tuple|list|None, default null).

@@ -13700,15 +13700,16 @@ def linalg__expm(A, *, numeric_mode=_FD_F_linalg_expm[0], device=_FD_F_linalg_ex
     """Compute the matrix exponential of an array (scipy.linalg.expm): scaling and squaring with a Pade approximant
     whose degree and scaling are chosen from the norms of the matrix powers, as SciPy's. A is (n, n) of any order,
     or a stack (..., n, n) of any rank, exponentiated matrix by matrix; one element of fewer than two dimensions
-    gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. Differences from SciPy: the
-    result is float32 (float64 input is converted once), computed in one fixed order so the same bits come out on
-    the CPU and on every GPU; an infinity or NaN in A is refused (SciPy's answer then holds NaN). Raises LinAlgError
-    for an A of fewer than two dimensions or whose last two are not square, ValueError for a non-finite A or a
-    singular Pade denominator. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
+    gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. A complex A = X + iY goes
+    through the real matrix [[X, -Y], [Y, X]]. Differences from SciPy: the result is float32, or complex64 for a
+    complex A (float64 and complex128 input is converted once), computed in one fixed order so the same bits come
+    out on the CPU and on every GPU; an infinity or NaN in A is refused (SciPy's answer then holds NaN). Raises
+    LinAlgError for an A of fewer than two dimensions or whose last two are not square, ValueError for a non-finite
+    A or a singular Pade denominator. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
 
     Parameters
     ----------
-    A : array (F32)
+    A : array (F32/C64)
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -14749,7 +14750,7 @@ def sqrtm(A, *, device=_FD_F_linalg_sqrtm[0]):
 
     Parameters
     ----------
-    A : array (F32)
+    A : array (F32/C64)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -14775,7 +14776,7 @@ def logm(A, *, device=_FD_F_linalg_logm[0]):
 
     Parameters
     ----------
-    A : array (F32)
+    A : array (F32/C64)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -14794,13 +14795,13 @@ def signm(A, *, device=_FD_F_linalg_signm[0]):
     its eigenvalues, +1 or -1, so signm(A) @ signm(A) is the identity when no eigenvalue has a zero real part (an
     eigenvalue of zero real part gives 0). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The sign of a
     real matrix is real: the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy:
-    the sign is taken on A's complex Schur form directly, and float64 input is converted once to float32. Raises
-    ValueError when A is not square or holds an infinity or NaN. Example: signm([[1, 3], [1, -1]]) is [[0.5, 1.5],
-    [0.5, -0.5]].
+    the sign is taken on A's complex Schur form directly, and float64 input is converted once to float32, and
+    complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example:
+    signm([[1, 3], [1, -1]]) is [[0.5, 1.5], [0.5, -0.5]].
 
     Parameters
     ----------
-    A : array (F32)
+    A : array (F32/C64)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -14827,7 +14828,7 @@ def fractional_matrix_power(A, t, *, device=_FD_F_linalg_fractional_matrix_power
 
     Parameters
     ----------
-    A : array (F32)
+    A : array (F32/C64)
     t : int or float
         The power, any real number.
     device : str or None, default=None
@@ -14846,13 +14847,13 @@ _FD_F_linalg_cosm = (None,)
 def cosm(A, *, device=_FD_F_linalg_cosm[0]):
     """Matrix cosine (scipy.linalg.cosm): the real part of expm(1j A), from linalg.expm's own computation. A is (N, N),
     or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU.
-    Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or
-    holds an infinity or NaN. Example: cosm([[0, 1], [-1, 0]]) is cosh(1) times the identity, [[1.5431, 0], [0,
-    1.5431]].
+    Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result.
+    Raises ValueError when A is not square or holds an infinity or NaN. Example: cosm([[0, 1], [-1, 0]]) is cosh(1)
+    times the identity, [[1.5431, 0], [0, 1.5431]].
 
     Parameters
     ----------
-    A : array (F32)
+    A : array (F32/C64)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -14869,12 +14870,13 @@ _FD_F_linalg_sinm = (None,)
 def sinm(A, *, device=_FD_F_linalg_sinm[0]):
     """Matrix sine (scipy.linalg.sinm): the imaginary part of expm(1j A), from linalg.expm's own computation. A is (N,
     N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every
-    GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square
-    or holds an infinity or NaN. Example: sinm([[0, 1], [-1, 0]]) is sinh(1) times A, [[0, 1.1752], [-1.1752, 0]].
+    GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result.
+    Raises ValueError when A is not square or holds an infinity or NaN. Example: sinm([[0, 1], [-1, 0]]) is sinh(1)
+    times A, [[0, 1.1752], [-1.1752, 0]].
 
     Parameters
     ----------
-    A : array (F32)
+    A : array (F32/C64)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -14891,13 +14893,13 @@ _FD_F_linalg_tanm = (None,)
 def tanm(A, *, device=_FD_F_linalg_tanm[0]):
     """Matrix tangent (scipy.linalg.tanm): the solution X of cosm(A) @ X = sinm(A). A is (N, N), or a stack (..., N, N)
     taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from
-    SciPy: float64 input is converted once to float32. Raises LinAlgError when cosm(A) is singular, ValueError when
-    A is not square or holds an infinity or NaN. Example: tanm([[0, 1], [-1, 0]]) is tanh(1) times A, [[0, 0.7616],
-    [-0.7616, 0]].
+    SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises LinAlgError
+    when cosm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanm([[0, 1],
+    [-1, 0]]) is tanh(1) times A, [[0, 0.7616], [-0.7616, 0]].
 
     Parameters
     ----------
-    A : array (F32)
+    A : array (F32/C64)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -14914,13 +14916,13 @@ _FD_F_linalg_coshm = (None,)
 def coshm(A, *, device=_FD_F_linalg_coshm[0]):
     """Hyperbolic matrix cosine (scipy.linalg.coshm): (expm(A) + expm(-A)) / 2, from linalg.expm's own computation. A
     is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on
-    every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not
-    square or holds an infinity or NaN. Example: coshm([[0, 1], [-1, 0]]) is cos(1) times the identity, [[0.5403,
-    0], [0, 0.5403]].
+    every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64
+    result. Raises ValueError when A is not square or holds an infinity or NaN. Example: coshm([[0, 1], [-1, 0]]) is
+    cos(1) times the identity, [[0.5403, 0], [0, 0.5403]].
 
     Parameters
     ----------
-    A : array (F32)
+    A : array (F32/C64)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -14937,13 +14939,13 @@ _FD_F_linalg_sinhm = (None,)
 def sinhm(A, *, device=_FD_F_linalg_sinhm[0]):
     """Hyperbolic matrix sine (scipy.linalg.sinhm): (expm(A) - expm(-A)) / 2, from linalg.expm's own computation. A is
     (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on
-    every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not
-    square or holds an infinity or NaN. Example: sinhm([[0, 1], [-1, 0]]) is sin(1) times A, [[0, 0.8415], [-0.8415,
-    0]].
+    every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64
+    result. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinhm([[0, 1], [-1, 0]]) is
+    sin(1) times A, [[0, 0.8415], [-0.8415, 0]].
 
     Parameters
     ----------
-    A : array (F32)
+    A : array (F32/C64)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -14960,13 +14962,13 @@ _FD_F_linalg_tanhm = (None,)
 def tanhm(A, *, device=_FD_F_linalg_tanhm[0]):
     """Hyperbolic matrix tangent (scipy.linalg.tanhm): the solution X of coshm(A) @ X = sinhm(A). A is (N, N), or a
     stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU.
-    Differences from SciPy: float64 input is converted once to float32. Raises LinAlgError when coshm(A) is
-    singular, ValueError when A is not square or holds an infinity or NaN. Example: tanhm([[0, 1], [-1, 0]]) is
-    tan(1) times A, [[0, 1.5574], [-1.5574, 0]].
+    Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result.
+    Raises LinAlgError when coshm(A) is singular, ValueError when A is not square or holds an infinity or NaN.
+    Example: tanhm([[0, 1], [-1, 0]]) is tan(1) times A, [[0, 1.5574], [-1.5574, 0]].
 
     Parameters
     ----------
-    A : array (F32)
+    A : array (F32/C64)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -14994,7 +14996,7 @@ def funm(A, func, disp=_FD_F_linalg_funm[0], *, device=_FD_F_linalg_funm[1]):
 
     Parameters
     ----------
-    A : array (F32)
+    A : array (F32/C64)
     func : str
         The function's name: 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh'.
     disp : bool, default=True
@@ -15018,14 +15020,15 @@ def expm_frechet(A, E, method=_FD_F_linalg_expm_frechet[0], compute_expm=_FD_F_l
     (None, the default, is that) differentiates the scaling, the Pade approximant and the squarings of the
     exponential; 'blockEnlarge' reads both from linalg.expm of the block matrix [[A, E], [0, A]], which takes about
     twice the work. The same bits come out on the CPU and on every GPU. A and E are (N, N), or stacks that
-    broadcast. Differences from SciPy: the results are float32 (float64 input is converted once). Raises ValueError
-    when A or E is not square, when their shapes differ, or (with check_finite) for an infinity or NaN. Example:
-    expm_frechet([[0, 1], [0, 0]], [[0, 0], [1, 0]]) is ([[1, 1], [0, 1]], [[1/2, 1/6], [1, 1/2]]).
+    broadcast. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is
+    converted once). Raises ValueError when A or E is not square, when their shapes differ, or (with check_finite)
+    for an infinity or NaN. Example: expm_frechet([[0, 1], [0, 0]], [[0, 0], [1, 0]]) is ([[1, 1], [0, 1]], [[1/2,
+    1/6], [1, 1/2]]).
 
     Parameters
     ----------
-    A : array (F32)
-    E : array (F32)
+    A : array (F32/C64)
+    E : array (F32/C64)
     method : str or None, default=None
         'SPS' (None is that) or 'blockEnlarge'.
     compute_expm : bool, default=True
@@ -15050,12 +15053,13 @@ def expm_cond(A, check_finite=_FD_F_linalg_expm_cond[0], *, device=_FD_F_linalg_
     of the matrix of the Frechet derivative, times the norm of A, over the norm of expm(A). A is (N, N), or a stack
     (..., N, N), which gives one number per matrix. The derivative is an (N^2, N^2) matrix, whose singular values
     are linalg.svdvals'; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is
-    float32 (float64 input is converted once). Raises ValueError when A is not square, holds no element, or (with
-    check_finite) holds an infinity or NaN. Example: expm_cond([[1, 0], [0, 0]]) is e / sqrt(e^2 + 1) = 0.9385.
+    float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when A is not
+    square, holds no element, or (with check_finite) holds an infinity or NaN. Example: expm_cond([[1, 0], [0, 0]])
+    is e / sqrt(e^2 + 1) = 0.9385.
 
     Parameters
     ----------
-    A : array (F32)
+    A : array (F32/C64)
     check_finite : bool, default=True
         Refuse an infinity or NaN in A; False skips the check, as SciPy's does.
     device : str or None, default=None
@@ -15077,16 +15081,16 @@ def solve_sylvester(a, b, q, *, device=_FD_F_linalg_solve_sylvester[0]):
     back. a is (M, M), b (N, N), q (M, N) and x (M, N); stacks broadcast over their leading extents. Every operation
     is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When a and -b have a common
     eigenvalue, or nearly so, the equation has no unique solution: the coefficients are perturbed and the call warns
-    (RuntimeWarning). Differences from SciPy: x is float32 (float64 input is converted once), and SciPy gives no
-    such warning here. Raises ValueError when a or b is not square, when q's shape does not match, or for an
-    infinity or NaN. Example: solve_sylvester([[-3, -2, 0], [-1, -1, 3], [3, -5, -1]], [[1]], [[1], [2], [3]]) is
-    [[0.0625], [-0.5625], [0.6875]].
+    (RuntimeWarning). Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is
+    converted once), and SciPy gives no such warning here. Raises ValueError when a or b is not square, when q's
+    shape does not match, or for an infinity or NaN. Example: solve_sylvester([[-3, -2, 0], [-1, -1, 3], [3, -5,
+    -1]], [[1]], [[1], [2], [3]]) is [[0.0625], [-0.5625], [0.6875]].
 
     Parameters
     ----------
-    a : array (F32)
-    b : array (F32)
-    q : array (F32)
+    a : array (F32/C64)
+    b : array (F32/C64)
+    q : array (F32/C64)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -15105,14 +15109,14 @@ def solve_continuous_lyapunov(a, q, *, device=_FD_F_linalg_solve_continuous_lyap
     Bartels-Stewart method on a's complex Schur form. a and q are (M, M), or stacks that broadcast. Every operation
     is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When two eigenvalues of a
     sum to zero, or nearly so, the coefficients are perturbed and the call warns (RuntimeWarning), as SciPy does.
-    Differences from SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not
-    square, when their shapes differ, or for an infinity or NaN. Example: solve_continuous_lyapunov([[1, 1], [0,
-    2]], [[6, 9], [9, 12]]) is [[1, 2], [2, 3]].
+    Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once). Raises
+    ValueError when a or q is not square, when their shapes differ, or for an infinity or NaN. Example:
+    solve_continuous_lyapunov([[1, 1], [0, 2]], [[6, 9], [9, 12]]) is [[1, 2], [2, 3]].
 
     Parameters
     ----------
-    a : array (F32)
-    q : array (F32)
+    a : array (F32/C64)
+    q : array (F32/C64)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -15133,14 +15137,15 @@ def solve_discrete_lyapunov(a, q, method=_FD_F_linalg_solve_discrete_lyapunov[0]
     from there, as SciPy does. The direct system holds M^4 entries (400 megabytes at M = 100, several times over
     while it is solved), so ask for 'direct' only for a small M. a and q are (M, M), or stacks that broadcast. Every
     operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from
-    SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not square, when their
-    shapes differ, for an unknown method, or for an infinity or NaN, LinAlgError when the system is singular.
-    Example: solve_discrete_lyapunov([[0.5, 1], [0, 0.25]], [[-13, -4], [-4, 15]]) is [[4, 0], [0, 16]].
+    SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when a
+    or q is not square, when their shapes differ, for an unknown method, or for an infinity or NaN, LinAlgError when
+    the system is singular. Example: solve_discrete_lyapunov([[0.5, 1], [0, 0.25]], [[-13, -4], [-4, 15]]) is [[4,
+    0], [0, 16]].
 
     Parameters
     ----------
-    a : array (F32)
-    q : array (F32)
+    a : array (F32/C64)
+    q : array (F32/C64)
     method : str or None, default=None
         'direct', 'bilinear', or None, which chooses by M.
     device : str or None, default=None
@@ -15161,21 +15166,21 @@ def solve_continuous_are(a, b, q, r, e=None, s=None, balanced=_FD_F_linalg_solve
     (scipy.linalg.solve_continuous_are); with e and s, a^T x e + e^T x a - (e^T x b + s) r^-1 (b^T x e + s^T) + q =
     0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so r is never
     inverted. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one
-    fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32
-    (float64 input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32
-    can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found,
-    ValueError for shapes that do not match, a q or r that is not symmetric, a singular r or e, or an infinity or
-    NaN. Example: solve_continuous_are([[4, 3], [-4.5, -3.5]], [[1], [-1]], [[9, 6], [6, 4]], 1) is (1 + sqrt(2))
-    [[9, 6], [6, 4]].
+    fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or
+    complex64 for complex arrays (64-bit input is converted once), and a problem whose stable and unstable
+    eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises
+    LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not
+    symmetric, a singular r or e, or an infinity or NaN. Example: solve_continuous_are([[4, 3], [-4.5, -3.5]], [[1],
+    [-1]], [[9, 6], [6, 4]], 1) is (1 + sqrt(2)) [[9, 6], [6, 4]].
 
     Parameters
     ----------
-    a : array (F32)
-    b : array (F32)
-    q : array (F32)
-    r : array (F32)
-    e : array (F32), optional
-    s : array (F32), optional
+    a : array (F32/C64)
+    b : array (F32/C64)
+    q : array (F32/C64)
+    r : array (F32/C64)
+    e : array (F32/C64), optional
+    s : array (F32/C64), optional
     balanced : bool, default=True
         Scale the extended pencil by powers of two before it is factored (the default); False leaves it as it is.
     device : str or None, default=None
@@ -15197,20 +15202,20 @@ def solve_discrete_are(a, b, q, r, e=None, s=None, balanced=_FD_F_linalg_solve_d
     b^T x b)^-1 (b^T x a + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's
     extended pencil, so neither a nor r is inverted and either may be singular. a, q and e are (M, M), b and s (M,
     N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the
-    CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and a problem
-    whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in
-    float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r
-    that is not symmetric, a singular e, or an infinity or NaN. Example: solve_discrete_are([[0, 1], [1, 0]], I, I,
-    I), I the 2 by 2 identity, is 1.6180 I (the golden ratio).
+    CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is
+    converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is
+    refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for
+    shapes that do not match, a q or r that is not symmetric, a singular e, or an infinity or NaN. Example:
+    solve_discrete_are([[0, 1], [1, 0]], I, I, I), I the 2 by 2 identity, is 1.6180 I (the golden ratio).
 
     Parameters
     ----------
-    a : array (F32)
-    b : array (F32)
-    q : array (F32)
-    r : array (F32)
-    e : array (F32), optional
-    s : array (F32), optional
+    a : array (F32/C64)
+    b : array (F32/C64)
+    q : array (F32/C64)
+    r : array (F32/C64)
+    e : array (F32/C64), optional
+    s : array (F32/C64), optional
     balanced : bool, default=True
         Scale the extended pencil by powers of two before it is factored (the default); False leaves it as it is.
     device : str or None, default=None
@@ -15240,8 +15245,8 @@ def qz(A, B, output=_FD_F_linalg_qz[0], lwork=_FD_F_linalg_qz[1], sort=_FD_F_lin
 
     Parameters
     ----------
-    A : array (F32)
-    B : array (F32)
+    A : array (F32/C64)
+    B : array (F32/C64)
     output : str, default='real'
         'real' (or 'r'): the real quasi-triangular form. 'complex' (or 'c'): the complex triangular form.
     lwork : int or None, default=None
@@ -15280,8 +15285,8 @@ def ordqz(A, B, sort=_FD_F_linalg_ordqz[0], output=_FD_F_linalg_ordqz[1], overwr
 
     Parameters
     ----------
-    A : array (F32)
-    B : array (F32)
+    A : array (F32/C64)
+    B : array (F32/C64)
     sort : str, default='lhp'
         The eigenvalues that come first: 'lhp', 'rhp', 'iuc' or 'ouc'.
     output : str, default='real'
@@ -15316,8 +15321,8 @@ def rsf2csf(T, Z, check_finite=_FD_F_linalg_rsf2csf[0], *, device=_FD_F_linalg_r
 
     Parameters
     ----------
-    T : array (F32)
-    Z : array (F32)
+    T : array (F32/C64)
+    Z : array (F32/C64)
     check_finite : bool, default=True
         Refuse an infinity or NaN in T or Z before anything else is checked. With False one in T is still refused.
     device : str or None, default=None
@@ -15339,22 +15344,21 @@ def qr_multiply(a, c, mode=_FD_F_linalg_qr_multiply[0], pivoting=_FD_F_linalg_qr
     linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every
     GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is
     1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place
-    product; c is never written. Differences from SciPy: the results are float32 (float64 input is converted once),
-    and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity
-    or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0,
-    0.4]]).
+    product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays
+    (64-bit input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for
+    an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2,
+    0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
 
     Parameters
     ----------
-    a : array (F32)
-    c : array (F32)
+    a : array (F32/C64)
+    c : array (F32/C64)
     mode : str, default='right'
         'right' gives c @ Q, 'left' gives Q @ c.
     pivoting : bool, default=False
         False: no column pivoting. The column-pivoted factorization is refused.
     conjugate : bool, default=False
-        Multiply with the conjugate of Q; Q is real here and is its own conjugate, so the value does not change the
-        result.
+        Multiply with the conjugate of Q; a real Q is its own conjugate.
     overwrite_a : bool, default=False
         A hint for speed in SciPy: the value does not change the result, and the array is never written.
     overwrite_c : bool, default=False
@@ -15378,13 +15382,14 @@ def rq(a, overwrite_a=_FD_F_linalg_rq[0], lwork=_FD_F_linalg_rq[1], mode=_FD_F_l
     a is (M, N), or a stack (..., M, N). mode 'full' gives R (M, N) and Q (N, N), 'economic' R (M, K) and Q (K, N)
     with K = min(M, N), 'r' only R, (M, N). It is linalg.qr of the matrix with its rows and columns reversed, so the
     same bits come out on the CPU and on every GPU, and R's diagonal is not negative. Differences from SciPy: the
-    results are float32 (float64 input is converted once), and the signs follow that rule (SciPy's follow LAPACK's
-    reflectors). Raises ValueError for an a of fewer than two dimensions, an unknown mode, or (with check_finite) an
-    infinity or NaN. Example: rq([[2, 1], [3, 4]]) is ([[1, 2], [0, 5]], [[0.8, -0.6], [0.6, 0.8]]).
+    results are float32, or complex64 for complex arrays (64-bit input is converted once), and the signs follow that
+    rule (SciPy's follow LAPACK's reflectors). Raises ValueError for an a of fewer than two dimensions, an unknown
+    mode, or (with check_finite) an infinity or NaN. Example: rq([[2, 1], [3, 4]]) is ([[1, 2], [0, 5]], [[0.8,
+    -0.6], [0.6, 0.8]]).
 
     Parameters
     ----------
-    a : array (F32)
+    a : array (F32/C64)
     overwrite_a : bool, default=False
         A hint for speed in SciPy: the value does not change the result, and the array is never written.
     lwork : int or None, default=None
@@ -15407,18 +15412,19 @@ _FD_F_linalg_pinvh = (None, None, True, False, True, None)
 
 
 def pinvh(a, atol=_FD_F_linalg_pinvh[0], rtol=_FD_F_linalg_pinvh[1], lower=_FD_F_linalg_pinvh[2], return_rank=_FD_F_linalg_pinvh[3], check_finite=_FD_F_linalg_pinvh[4], *, device=_FD_F_linalg_pinvh[5]):
-    """Compute the (Moore-Penrose) pseudo-inverse of a symmetric matrix (scipy.linalg.pinvh): B = V diag(w) V^T from
-    the eigen-decomposition of the symmetric matrix that a's lower (the default) or upper triangle defines, w = 1/s
-    for every eigenvalue whose magnitude is above atol + rtol * max(|s|) and 0 for the rest. a is (N, N), or a stack
-    (..., N, N). The eigen-decomposition is linalg.eigh's, so the same bits come out on the CPU and on every GPU.
-    Differences from SciPy: the result is float32 (float64 input is converted once), and the default rtol is N times
-    float32's epsilon for every input dtype. With check_finite=False an infinity or NaN is still refused. Raises
-    ValueError for a negative atol or rtol, for an a that is not square, or for an infinity or NaN. Example:
-    pinvh([[1, 1], [1, 1]], return_rank=True) is ([[0.25, 0.25], [0.25, 0.25]], 1).
+    """Compute the (Moore-Penrose) pseudo-inverse of a real symmetric or complex Hermitian matrix (scipy.linalg.pinvh):
+    B = V diag(w) V^H from the eigen-decomposition of the matrix that a's lower (the default) or upper triangle
+    defines, w = 1/s for every eigenvalue whose magnitude is above atol + rtol * max(|s|) and 0 for the rest. a is
+    (N, N), or a stack (..., N, N). The eigen-decomposition is linalg.eigh's, so the same bits come out on the CPU
+    and on every GPU. Differences from SciPy: the result is float32, or complex64 for complex arrays (64-bit input
+    is converted once), and the default rtol is N times float32's epsilon for every input dtype. With
+    check_finite=False an infinity or NaN is still refused. Raises ValueError for a negative atol or rtol, for an a
+    that is not square, or for an infinity or NaN. Example: pinvh([[1, 1], [1, 1]], return_rank=True) is ([[0.25,
+    0.25], [0.25, 0.25]], 1).
 
     Parameters
     ----------
-    a : array (F32)
+    a : array (F32/C64)
     atol : float or None, default=None
         Absolute threshold for the small eigenvalues; None is 0.
     rtol : float or None, default=None
@@ -15447,15 +15453,15 @@ def subspace_angles(A, B, *, device=_FD_F_linalg_subspace_angles[0]):
     """The angles between the column spaces of two matrices (scipy.linalg.subspace_angles), in radians, largest first:
     min(rank A, rank B) of them. A is (M, N) and B (M, K), or stacks that broadcast. Orthonormal bases are
     linalg.orth's; an angle is read from the cosines, or from the sines where it is small, which keeps small angles
-    accurate; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32
-    (float64 input is converted once). Raises ValueError for an A or B of fewer than two dimensions, when their rows
-    differ, or for an infinity or NaN. Example: subspace_angles([[1, 0], [0, 1], [0, 0]], [[1, 0], [0, 1], [0, 1]])
-    is [pi/4, 0].
+    accurate; the same bits come out on the CPU and on every GPU. A and B may be complex; the angles are real.
+    Differences from SciPy: the result is float32 (64-bit input is converted once). Raises ValueError for an A or B
+    of fewer than two dimensions, when their rows differ, or for an infinity or NaN. Example: subspace_angles([[1,
+    0], [0, 1], [0, 0]], [[1, 0], [0, 1], [0, 1]]) is [pi/4, 0].
 
     Parameters
     ----------
-    A : array (F32)
-    B : array (F32)
+    A : array (F32/C64)
+    B : array (F32/C64)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -15470,25 +15476,25 @@ _FD_F_linalg_cossin = (None, None, False, False, True, True, None)
 
 
 def cossin(X, p=_FD_F_linalg_cossin[0], q=_FD_F_linalg_cossin[1], separate=_FD_F_linalg_cossin[2], swap_sign=_FD_F_linalg_cossin[3], compute_u=_FD_F_linalg_cossin[4], compute_vh=_FD_F_linalg_cossin[5], *, device=_FD_F_linalg_cossin[6]):
-    """Cosine-sine decomposition of an orthogonal matrix (scipy.linalg.cossin): X = u @ cs @ vh, where p rows and q
-    columns divide X into four blocks, u = diag(U1, U2) with U1 (p, p), vh = diag(V1, V2) with V1 (q, q), all
-    orthogonal, and cs holds the cosines and sines of the angles theta, in ascending order, between identity and
+    """Cosine-sine decomposition of an orthogonal or unitary matrix (scipy.linalg.cossin): X = u @ cs @ vh, where p
+    rows and q columns divide X into four blocks, u = diag(U1, U2) with U1 (p, p), vh = diag(V1, V2) with V1 (q, q),
+    all orthogonal, and cs holds the cosines and sines of the angles theta, in ascending order, between identity and
     zero blocks. X is (M, M), or a stack (..., M, M), with p or q; or, without them, the tuple (X11, X12, X21, X22)
     of its four blocks (other languages give the blocks as four arguments). separate=True returns ((U1, U2), theta,
     (V1, V2)) instead of the matrices. The factors come from linalg.svd's and linalg.qr's computations, so the same
-    bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is
-    converted once); and the signs, which the decomposition leaves free in pairs, follow one rule: the largest entry
-    of each row of V1, and of each row of V2 beside an identity block, is positive. X is taken to be orthogonal, as
-    SciPy takes it. Raises ValueError when X is not square, when p or q is not between 0 and M, when the blocks do
-    not fit, or for an infinity or NaN. Example: the cs of cossin([[0.8, -0.6], [0.6, 0.8]], p=1, q=1) is [[0.8,
-    -0.6], [0.6, 0.8]].
+    bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32, or complex64 for
+    complex arrays (64-bit input is converted once); and the signs, which the decomposition leaves free in pairs,
+    follow one rule: the largest entry of each row of V1, and of each row of V2 beside an identity block, is
+    positive. X is taken to be orthogonal, as SciPy takes it. Raises ValueError when X is not square, when p or q is
+    not between 0 and M, when the blocks do not fit, or for an infinity or NaN. Example: the cs of cossin([[0.8,
+    -0.6], [0.6, 0.8]], p=1, q=1) is [[0.8, -0.6], [0.6, 0.8]].
 
     Parameters
     ----------
-    X : array (F32)
-    X12 : array (F32), optional
-    X21 : array (F32), optional
-    X22 : array (F32), optional
+    X : array (F32/C64)
+    X12 : array (F32/C64), optional
+    X21 : array (F32/C64), optional
+    X22 : array (F32/C64), optional
     p : int or None, default=None
         The rows of the upper blocks, 0 < p < M; None is 1 when q is given.
     q : int or None, default=None
@@ -15519,19 +15525,21 @@ def ldl(A, lower=_FD_F_linalg_ldl[0], hermitian=_FD_F_linalg_ldl[1], overwrite_a
     lu @ d @ lu^T, d block diagonal with blocks of 1 by 1 and 2 by 2, and lu[perm] unit lower triangular (upper
     triangular with lower=False). Only the triangle `lower` names is read. A is (N, N), or a stack (..., N, N). The
     pivots are chosen by Bunch and Kaufman's rule and every operation is taken in one fixed order, so the same bits
-    come out on the CPU and on every GPU. Of entries of equal size the first is the pivot. A singular matrix is
-    factored with a zero block in d, as in SciPy. Differences from SciPy: the factors are float32 (float64 input is
-    converted once), and the upper form is the lower one of the matrix with its rows and columns reversed. Raises
-    ValueError when A is not square or for an infinity or NaN. Example: ldl([[4, 2], [2, 3]]) is ([[1, 0], [0.5,
-    1]], [[4, 0], [0, 2]], [0, 1]).
+    come out on the CPU and on every GPU. Of entries of equal size the first is the pivot (the size of a complex
+    entry is |re| + |im|). A complex A is taken as Hermitian, or as symmetric with hermitian=False. A singular
+    matrix is factored with a zero block in d, as in SciPy. Differences from SciPy: the factors are float32, or
+    complex64 for complex arrays (64-bit input is converted once), and the upper form is the lower one of the matrix
+    with its rows and columns reversed. Raises ValueError when A is not square or for an infinity or NaN. Example:
+    ldl([[4, 2], [2, 3]]) is ([[1, 0], [0.5, 1]], [[4, 0], [0, 2]], [0, 1]).
 
     Parameters
     ----------
-    A : array (F32)
+    A : array (F32/C64)
     lower : bool, default=True
         Read A's lower triangle and return the lower form (the default), or the upper one.
     hermitian : bool, default=True
-        Whether a complex A is Hermitian or symmetric; a real A is both, so the value does not change the result.
+        Whether a complex A is Hermitian (A = lu @ d @ lu^H, the imaginary parts of the diagonal not read) or, with
+        False, symmetric (A = lu @ d @ lu^T); a real A is both.
     overwrite_a : bool, default=False
         A hint for speed in SciPy: the value does not change the result, and the array is never written.
     check_finite : bool, default=True
@@ -15556,13 +15564,13 @@ def clarkson_woodruff_transform(input_matrix, sketch_size, rng=_FD_F_linalg_clar
     many rows small. input_matrix is (n, d), or a stack (..., n, d) sketched with one table. The draws are a
     function of the seed and the row, so a seed gives the same sketch on the CPU and on every GPU. Differences from
     SciPy: rng is None or a non-negative int, None being the fixed seed 0, so two calls agree (SciPy draws a new
-    sketch each call); the draws are this library's, not NumPy's; the result is float32 (float64 input is converted
-    once); a sparse matrix is not taken. Raises ValueError for a sketch_size below 1. Example:
-    clarkson_woodruff_transform(A, 200, rng=1) for A of shape (15000, 100) has shape (200, 100).
+    sketch each call); the draws are this library's, not NumPy's; the result is float32, or complex64 for complex
+    arrays (64-bit input is converted once); a sparse matrix is not taken. Raises ValueError for a sketch_size below
+    1. Example: clarkson_woodruff_transform(A, 200, rng=1) for A of shape (15000, 100) has shape (200, 100).
 
     Parameters
     ----------
-    input_matrix : array (F32)
+    input_matrix : array (F32/C64)
     sketch_size : int
         The number of rows of the sketch, at least 1.
     rng : int or None or estimator, default=None
@@ -15582,19 +15590,20 @@ _FD_F_linalg_eig_banded = (False, False, False, 'a', None, 0, True, None)
 
 
 def eig_banded(a_band, lower=_FD_F_linalg_eig_banded[0], eigvals_only=_FD_F_linalg_eig_banded[1], overwrite_a_band=_FD_F_linalg_eig_banded[2], select=_FD_F_linalg_eig_banded[3], select_range=_FD_F_linalg_eig_banded[4], max_ev=_FD_F_linalg_eig_banded[5], check_finite=_FD_F_linalg_eig_banded[6], *, device=_FD_F_linalg_eig_banded[7]):
-    """Solve the eigenvalue problem of a real symmetric band matrix (scipy.linalg.eig_banded): the eigenvalues w in
-    ascending order and, unless eigvals_only, the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose
-    bands a_band holds. select and select_range keep a part of them. a_band may be a stack (..., u + 1, M). The
-    bands are laid out as a full matrix and solved by linalg.eigh's computation, so the memory and time are a full
-    matrix's and the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32
-    (float64 input is converted once), and each eigenvector's entry of largest magnitude is positive. With
-    check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy
-    refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eig_banded([[0, 2], [1,
-    -2]]) solves [[1, 2], [2, -2]]: w is [-3, 2], v is [[-1, 2], [2, 1]] / sqrt(5).
+    """Solve the eigenvalue problem of a real symmetric or complex Hermitian band matrix (scipy.linalg.eig_banded): the
+    eigenvalues w in ascending order and, unless eigvals_only, the unit eigenvectors v (v[:, i] belongs to w[i]) of
+    the matrix whose bands a_band holds. select and select_range keep a part of them. a_band may be a stack (..., u
+    + 1, M). The bands are laid out as a full matrix and solved by linalg.eigh's computation, so the memory and time
+    are a full matrix's and the same bits come out on the CPU and on every GPU. Differences from SciPy: the results
+    are float32, or complex64 for complex arrays (64-bit input is converted once), and each eigenvector's entry of
+    largest magnitude is positive. With check_finite=False an infinity or NaN is still refused. Raises ValueError
+    for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or
+    NaN. Example: eig_banded([[0, 2], [1, -2]]) solves [[1, 2], [2, -2]]: w is [-3, 2], v is [[-1, 2], [2, 1]] /
+    sqrt(5).
 
     Parameters
     ----------
-    a_band : array (F32)
+    a_band : array (F32/C64)
     lower : bool, default=False
         a_band is in the lower form; the default reads the upper form.
     eigvals_only : bool, default=False
@@ -15625,17 +15634,17 @@ _FD_F_linalg_eigvals_banded = (False, False, 'a', None, True, None)
 
 
 def eigvals_banded(a_band, lower=_FD_F_linalg_eigvals_banded[0], overwrite_a_band=_FD_F_linalg_eigvals_banded[1], select=_FD_F_linalg_eigvals_banded[2], select_range=_FD_F_linalg_eigvals_banded[3], check_finite=_FD_F_linalg_eigvals_banded[4], *, device=_FD_F_linalg_eigvals_banded[5]):
-    """The eigenvalues of a real symmetric band matrix (scipy.linalg.eigvals_banded), in ascending order: eig_banded
-    with eigvals_only=True, the same computation. a_band holds the bands, (u + 1, M), or is a stack (..., u + 1, M);
-    select and select_range keep a part of the eigenvalues. The same bits come out on the CPU and on every GPU.
-    Differences from SciPy: the result is float32 (float64 input is converted once), and with check_finite=False an
-    infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of
-    fewer than two dimensions, or for an infinity or NaN. Example: eigvals_banded([[1, -2], [2, 0]], lower=True)
-    solves [[1, 2], [2, -2]] and is [-3, 2].
+    """The eigenvalues of a real symmetric or complex Hermitian band matrix (scipy.linalg.eigvals_banded), in ascending
+    order: eig_banded with eigvals_only=True, the same computation. a_band holds the bands, (u + 1, M), or is a
+    stack (..., u + 1, M); select and select_range keep a part of the eigenvalues. The same bits come out on the CPU
+    and on every GPU. Differences from SciPy: the result is float32 (64-bit input is converted once), and with
+    check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy
+    refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eigvals_banded([[1,
+    -2], [2, 0]], lower=True) solves [[1, 2], [2, -2]] and is [-3, 2].
 
     Parameters
     ----------
-    a_band : array (F32)
+    a_band : array (F32/C64)
     lower : bool, default=False
         a_band is in the lower form; the default reads the upper form.
     overwrite_a_band : bool, default=False
@@ -15664,18 +15673,18 @@ _FD_F_linalg_matmul_toeplitz = (False, None, None)
 def matmul_toeplitz(c_or_cr, x, check_finite=_FD_F_linalg_matmul_toeplitz[0], workers=_FD_F_linalg_matmul_toeplitz[1], *, device=_FD_F_linalg_matmul_toeplitz[2]):
     """Product of a Toeplitz matrix and a matrix by the FFT, without forming the Toeplitz matrix
     (scipy.linalg.matmul_toeplitz): T @ x, where T has the first column c and the first row r. c_or_cr is c, or the
-    pair (c, r) (other languages give c and r as two arguments); without r, r is c; r[0] is not used. x is (K,) or
-    (K, N), K the length of r; stacks of c, r and x broadcast. The transforms are mojolearn.fft's, taken in one
-    fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is
-    float32 (float64 input is converted once). Raises ValueError when x's rows are not r's length or (with
-    check_finite) for an infinity or NaN. Example: matmul_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5])
-    is [-20, -7, 9, 33].
+    pair (c, r) (other languages give c and r as two arguments); without r, r is the conjugate of c; r[0] is not
+    used. x is (K,) or (K, N), K the length of r; stacks of c, r and x broadcast. The transforms are
+    mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences
+    from SciPy: the result is float32, or complex64 for complex arrays (64-bit input is converted once). Raises
+    ValueError when x's rows are not r's length or (with check_finite) for an infinity or NaN. Example:
+    matmul_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [-20, -7, 9, 33].
 
     Parameters
     ----------
-    c : array (F32)
-    r : array (F32), optional
-    x : array (F32)
+    c : array (F32/C64)
+    r : array (F32/C64), optional
+    x : array (F32/C64)
     check_finite : bool, default=False
         Refuse an infinity or NaN in c, r or x; the default, as SciPy's, does not check.
     workers : int or None, default=None
@@ -15700,14 +15709,14 @@ def solve_circulant(c, b, singular=_FD_F_linalg_solve_circulant[0], tol=_FD_F_li
     outaxis is where the solutions go. A system with a transformed c of magnitude at most tol is singular:
     singular='raise' raises LinAlgError, 'lstsq' gives the least-squares solution. The transforms are
     mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences
-    from SciPy: x is float32 (float64 input is converted once), and the default tol uses float32's epsilon. Raises
-    ValueError for an axis out of bounds, for shapes that do not match, or for an infinity or NaN. Example:
-    solve_circulant([2, 2, 4], [1, 2, 3]) is [0.75, -0.25, 0.25].
+    from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and the default tol
+    uses float32's epsilon. Raises ValueError for an axis out of bounds, for shapes that do not match, or for an
+    infinity or NaN. Example: solve_circulant([2, 2, 4], [1, 2, 3]) is [0.75, -0.25, 0.25].
 
     Parameters
     ----------
-    c : array (F32)
-    b : array (F32)
+    c : array (F32/C64)
+    b : array (F32/C64)
     singular : str, default='raise'
         What a singular or nearly singular matrix does: 'raise' raises LinAlgError, 'lstsq' gives the least-squares
         solution.
@@ -15738,14 +15747,15 @@ def solve_banded(l_and_u, ab, b, overwrite_ab=_FD_F_linalg_solve_banded[0], over
     inside the band. l_and_u is the pair (l, u) of the numbers of lower and upper diagonals (other languages give l
     and u as two arguments); ab holds the diagonals, (l + u + 1, M): ab[u + i - j, j] is a[i, j]. b is (M,) or (M,
     K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b
-    both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when l + u + 1 is not ab's
-    number of rows, when the shapes do not match, or (with check_finite) for an infinity or NaN, LinAlgError for a
-    singular matrix. Example: solve_banded((1, 1), [[0, 1, 1], [4, 4, 4], [1, 1, 1]], [5, 6, 5]) is [1, 1, 1].
+    both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out everywhere.
+    Raises ValueError when l + u + 1 is not ab's number of rows, when the shapes do not match, or (with
+    check_finite) for an infinity or NaN, LinAlgError for a singular matrix. Example: solve_banded((1, 1), [[0, 1,
+    1], [4, 4, 4], [1, 1, 1]], [5, 6, 5]) is [1, 1, 1].
 
     Parameters
     ----------
-    ab : array (F32/F64)
-    b : array (F32/F64)
+    ab : array (F32/F64/C64/C128)
+    b : array (F32/F64/C64/C128)
     l : int
         The number of diagonals below the main one (the first item of Python's l_and_u).
     u : int
@@ -15770,18 +15780,18 @@ _FD_F_linalg_solveh_banded = (False, False, False, True, None)
 
 
 def solveh_banded(ab, b, overwrite_ab=_FD_F_linalg_solveh_banded[0], overwrite_b=_FD_F_linalg_solveh_banded[1], lower=_FD_F_linalg_solveh_banded[2], check_finite=_FD_F_linalg_solveh_banded[3], *, device=_FD_F_linalg_solveh_banded[4]):
-    """Solve a x = b where a is a symmetric positive-definite banded matrix (scipy.linalg.solveh_banded), by its
-    Cholesky factorization inside the band. ab is (u + 1, M): in the upper form (the default) ab[u + i - j, j] is
-    a[i, j] for i <= j, in the lower form ab[i - j, j] is a[i, j] for i >= j. b is (M,) or (M, K); stacks of ab and
-    b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64
-    otherwise, so the same bits come out everywhere. Raises LinAlgError when a is not positive definite, ValueError
-    when the shapes do not match or (with check_finite) for an infinity or NaN. Example: solveh_banded([[0, 2, 2],
-    [4, 5, 5]], [6, 9, 7]) is [1, 1, 1].
+    """Solve a x = b where a is a symmetric (complex: Hermitian) positive-definite banded matrix
+    (scipy.linalg.solveh_banded), by its Cholesky factorization inside the band. ab is (u + 1, M): in the upper form
+    (the default) ab[u + i - j, j] is a[i, j] for i <= j, in the lower form ab[i - j, j] is a[i, j] for i >= j. b is
+    (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when
+    ab and b both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out
+    everywhere. Raises LinAlgError when a is not positive definite, ValueError when the shapes do not match or (with
+    check_finite) for an infinity or NaN. Example: solveh_banded([[0, 2, 2], [4, 5, 5]], [6, 9, 7]) is [1, 1, 1].
 
     Parameters
     ----------
-    ab : array (F32/F64)
-    b : array (F32/F64)
+    ab : array (F32/F64/C64/C128)
+    b : array (F32/F64/C64/C128)
     overwrite_ab : bool, default=False
         A hint for speed in SciPy: the value does not change the result, and ab is never written.
     overwrite_b : bool, default=False
@@ -15804,17 +15814,17 @@ _FD_F_linalg_cholesky_banded = (False, False, True, None)
 
 
 def cholesky_banded(ab, overwrite_ab=_FD_F_linalg_cholesky_banded[0], lower=_FD_F_linalg_cholesky_banded[1], check_finite=_FD_F_linalg_cholesky_banded[2], *, device=_FD_F_linalg_cholesky_banded[3]):
-    """Cholesky factor of a symmetric positive-definite banded matrix (scipy.linalg.cholesky_banded): c in ab's own
-    form, holding U with a = U^T U (the upper form, the default) or L with a = L L^T (lower true). ab is (u + 1, M),
-    as for solveh_banded, or a stack (..., u + 1, M); the places outside the matrix come back as they were given.
-    The computation is float64 on every device, and c has ab's float type, so the same bits come out everywhere.
-    Pass (c, lower) to cho_solve_banded. Raises LinAlgError when a is not positive definite, ValueError (with
-    check_finite) for an infinity or NaN. Example: cholesky_banded([[0, 2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2,
-    2]].
+    """Cholesky factor of a symmetric (complex: Hermitian) positive-definite banded matrix
+    (scipy.linalg.cholesky_banded): c in ab's own form, holding U with a = U^H U (the upper form, the default) or L
+    with a = L L^H (lower true). ab is (u + 1, M), as for solveh_banded, or a stack (..., u + 1, M); the places
+    outside the matrix come back as they were given. The computation is float64 on every device, and c has ab's
+    float type, so the same bits come out everywhere. Pass (c, lower) to cho_solve_banded. Raises LinAlgError when a
+    is not positive definite, ValueError (with check_finite) for an infinity or NaN. Example: cholesky_banded([[0,
+    2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2, 2]].
 
     Parameters
     ----------
-    ab : array (F32/F64)
+    ab : array (F32/F64/C64/C128)
     overwrite_ab : bool, default=False
         A hint for speed in SciPy: the value does not change the result, and ab is never written.
     lower : bool, default=False
@@ -15838,14 +15848,15 @@ def cho_solve_banded(cb_and_lower, b, overwrite_b=_FD_F_linalg_cho_solve_banded[
     """Solve a x = b given the banded Cholesky factor of a (scipy.linalg.cho_solve_banded): cb_and_lower is the pair of
     cholesky_banded's answer and its lower flag (other languages give cb and lower as two arguments). b is (M,) or
     (M, K); stacks of factors and right-hand sides broadcast. The computation is float64 on every device, and x is
-    float32 when cb and b both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when
+    float32 when cb and b both are, float64 otherwise (complex64 or complex128 when one is complex; the imaginary
+    part of a complex factor's diagonal is not read), so the same bits come out everywhere. Raises ValueError when
     the shapes do not match or (with check_finite) for an infinity or NaN. Example: cho_solve_banded(([[0, 1, 1],
     [2, 2, 2]], False), [6, 9, 7]) is [1, 1, 1].
 
     Parameters
     ----------
-    cb : array (F32/F64)
-    b : array (F32/F64)
+    cb : array (F32/F64/C64/C128)
+    b : array (F32/F64/C64/C128)
     lower : bool, default=False
         cb is in the lower form (the second item of Python's cb_and_lower).
     overwrite_b : bool, default=False
@@ -15869,16 +15880,17 @@ def solve_toeplitz(c_or_cr, b, check_finite=_FD_F_linalg_solve_toeplitz[0], *, d
     """Solve T x = b where T is the Toeplitz matrix of a first column and a first row (scipy.linalg.solve_toeplitz), by
     the Levinson recursion, which takes a number of steps proportional to M^2 and is accurate for well-conditioned
     leading minors. c_or_cr is the column c, or the pair (c, r) (other languages give c and r as two arguments);
-    without r, r is c; r[0] is not used. b is (M,) or (M, K); stacks broadcast. The computation and the result are
-    float64 on every device, as SciPy's, so the same bits come out everywhere. Raises LinAlgError for a singular
-    leading minor, ValueError when the lengths differ or (with check_finite) for an infinity or NaN. Example:
-    solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [5/3, -1, -8/3, 7/3].
+    without r, r is the conjugate of c; r[0] is not used. b is (M,) or (M, K); stacks broadcast. The computation and
+    the result are float64 (complex128 when an array is complex) on every device, as SciPy's, so the same bits come
+    out everywhere. Raises LinAlgError for a singular leading minor, ValueError when the lengths differ or (with
+    check_finite) for an infinity or NaN. Example: solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is
+    [5/3, -1, -8/3, 7/3].
 
     Parameters
     ----------
-    c : array (F32/F64)
-    r : array (F32/F64), optional
-    b : array (F32/F64)
+    c : array (F32/F64/C64/C128)
+    r : array (F32/F64/C64/C128), optional
+    b : array (F32/F64/C64/C128)
     check_finite : bool, default=True
         Refuse an infinity or NaN in c, r or b; False skips the check, as SciPy's does.
     device : str or None, default=None
@@ -15896,19 +15908,20 @@ _FD_F_linalg_qr_update = (False, True, None)
 
 def qr_update(Q, R, u, v, overwrite_qruv=_FD_F_linalg_qr_update[0], check_finite=_FD_F_linalg_qr_update[1], *, device=_FD_F_linalg_qr_update[2]):
     """Update a QR factorization after a rank-k change (scipy.linalg.qr_update): from A = Q @ R, the factors (Q1, R1)
-    of A + u @ v^T. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; u is (M,)
-    or (M, k), v (N,) or (N, k). Plane rotations make the change, float64 on every device, and the results are
-    float32 when Q, R and u all are, float64 otherwise, so the same bits come out everywhere. Differences from
-    SciPy: R1's diagonal is not negative (linalg.qr's rule; SciPy's signs follow its rotations). Raises ValueError
-    when the shapes do not match or (with check_finite) for an infinity or NaN. Example: qr_update(I, I, [2, 4], [1,
-    0.5]), I the 2 by 2 identity, is ([[0.6, -0.8], [0.8, 0.6]], [[5, 3], [0, 1]]).
+    of A + u @ v^H (v^T for a real v). Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with
+    M > N; u is (M,) or (M, k), v (N,) or (N, k). Plane rotations make the change, float64 on every device, and the
+    results are float32 when Q, R and u all are, float64 otherwise (complex64 or complex128 when an array is
+    complex), so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative
+    (linalg.qr's rule; SciPy's signs follow its rotations). Raises ValueError when the shapes do not match or (with
+    check_finite) for an infinity or NaN. Example: qr_update(I, I, [2, 4], [1, 0.5]), I the 2 by 2 identity, is
+    ([[0.6, -0.8], [0.8, 0.6]], [[5, 3], [0, 1]]).
 
     Parameters
     ----------
-    Q : array (F32/F64)
-    R : array (F32/F64)
-    u : array (F32/F64)
-    v : array (F64)
+    Q : array (F32/F64/C64/C128)
+    R : array (F32/F64/C64/C128)
+    u : array (F32/F64/C64/C128)
+    v : array (F64/C64/C128)
     overwrite_qruv : bool, default=False
         A hint for speed in SciPy: the value does not change the result, and the arrays are never written.
     check_finite : bool, default=True
@@ -15931,18 +15944,19 @@ def qr_insert(Q, R, u, k, which=_FD_F_linalg_qr_insert[0], rcond=_FD_F_linalg_qr
     factors (Q1, R1) of A with u put before its row (which='row') or column (which='col') k. Q and R are the full
     (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; for rows u is (N,) or (p, N), for columns (M,)
     or (M, p). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u
-    all are, float64 otherwise, so the same bits come out everywhere. rcond bounds how nearly a new column may lie
-    in the span of an economic Q; None is float64's epsilon. Differences from SciPy: R1's diagonal is not negative
-    (linalg.qr's rule), and an economic factorization that would get more columns than rows is refused. Raises
-    LinAlgError for a new column in the span of Q, ValueError when the shapes do not match, for an unknown which, or
-    (with check_finite) for an infinity or NaN. Example: with Q = [[0.6, -0.8], [0.8, 0.6]] and R = [[5], [0]] (the
-    column [3, 4]), qr_insert(Q, R, [1, 2], 1, which='col') is (Q, [[5, 2.2], [0, 0.4]]).
+    all are, float64 otherwise (complex64 or complex128 when an array is complex), so the same bits come out
+    everywhere. rcond bounds how nearly a new column may lie in the span of an economic Q; None is float64's
+    epsilon. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule), and an economic factorization
+    that would get more columns than rows is refused. Raises LinAlgError for a new column in the span of Q,
+    ValueError when the shapes do not match, for an unknown which, or (with check_finite) for an infinity or NaN.
+    Example: with Q = [[0.6, -0.8], [0.8, 0.6]] and R = [[5], [0]] (the column [3, 4]), qr_insert(Q, R, [1, 2], 1,
+    which='col') is (Q, [[5, 2.2], [0, 0.4]]).
 
     Parameters
     ----------
-    Q : array (F32/F64)
-    R : array (F32/F64)
-    u : array (F32/F64)
+    Q : array (F32/F64/C64/C128)
+    R : array (F32/F64/C64/C128)
+    u : array (F32/F64/C64/C128)
     k : int
         The index of the first row or column (a negative one counts from the end).
     which : str, default='row'
@@ -15971,16 +15985,16 @@ def qr_delete(Q, R, k, p=_FD_F_linalg_qr_delete[0], which=_FD_F_linalg_qr_delete
     """Update a QR factorization after rows or columns are removed (scipy.linalg.qr_delete): from A = Q @ R, the
     factors (Q1, R1) of A without the p rows (which='row') or columns (which='col') from index k. Q and R are the
     full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N. Plane rotations make the change, float64 on
-    every device, and the results are float32 when Q and R both are, float64 otherwise, so the same bits come out
-    everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule). Raises ValueError when the
-    shapes do not match, when k and p name rows or columns the matrix has not, for an unknown which, or (with
-    check_finite) for an infinity or NaN. Example: qr_delete([[1, 0], [0, 1]], [[1, 3, 1], [0, 4, 2]], 0,
-    which='col') is ([[0.6, -0.8], [0.8, 0.6]], [[5, 2.2], [0, 0.4]]).
+    every device, and the results are float32 when Q and R both are, float64 otherwise (complex64 or complex128 when
+    one is complex), so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative
+    (linalg.qr's rule). Raises ValueError when the shapes do not match, when k and p name rows or columns the matrix
+    has not, for an unknown which, or (with check_finite) for an infinity or NaN. Example: qr_delete([[1, 0], [0,
+    1]], [[1, 3, 1], [0, 4, 2]], 0, which='col') is ([[0.6, -0.8], [0.8, 0.6]], [[5, 2.2], [0, 0.4]]).
 
     Parameters
     ----------
-    Q : array (F32/F64)
-    R : array (F32/F64)
+    Q : array (F32/F64/C64/C128)
+    R : array (F32/F64/C64/C128)
     k : int
         The index of the first row or column (a negative one counts from the end).
     p : int, default=1
@@ -16037,7 +16051,7 @@ def diagsvd(s, M, N, *, device=_FD_F_linalg_diagsvd[0]):
 
     Parameters
     ----------
-    s : array (F32/F64/I32/I64)
+    s : array (F32/F64/I32/I64/C64/C128)
     M : int
         The rows of the matrix.
     N : int
@@ -16059,13 +16073,13 @@ def block_diag(*arrs, device=_FD_F_linalg_block_diag[0]):
     """Create a block diagonal matrix from the given arrays (scipy.linalg.block_diag): each array is put below and
     right of the last, zeros elsewhere. A 1-D array is one row, a number a 1 by 1 block; arrays of more than two
     dimensions are stacks that broadcast. The arrays are given one by one in Python, as a list in other languages;
-    none gives a (1, 0) matrix. The result has the arrays' dtype when they share one, float64 otherwise. Example:
-    block_diag([[1, 0], [0, 1]], [[3, 4, 5], [6, 7, 8]], 7) is a (5, 6) matrix with the three blocks on its
-    diagonal.
+    none gives a (1, 0) matrix. The result has the arrays' dtype when they share one, float64 otherwise (complex64
+    or complex128 when one is complex). Example: block_diag([[1, 0], [0, 1]], [[3, 4, 5], [6, 7, 8]], 7) is a (5, 6)
+    matrix with the three blocks on its diagonal.
 
     Parameters
     ----------
-    *arrs : arrays, each a positional argument (F32/F64/I32/I64), optional
+    *arrs : arrays, each a positional argument (F32/F64/I32/I64/C64/C128), optional
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -16086,7 +16100,7 @@ def circulant(c, *, device=_FD_F_linalg_circulant[0]):
 
     Parameters
     ----------
-    c : array (F32/F64/I32/I64)
+    c : array (F32/F64/I32/I64/C64/C128)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -16103,13 +16117,13 @@ _FD_F_linalg_companion = (None,)
 def companion(a, *, device=_FD_F_linalg_companion[0]):
     """Create a companion matrix (scipy.linalg.companion): the (N - 1, N - 1) matrix whose first row is -a[1:] / a[0]
     and whose subdiagonal is ones; its eigenvalues are the roots of the polynomial with the coefficients a, highest
-    degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise. Raises
-    ValueError when a has fewer than two coefficients or a leading one is zero. Example: companion([1, -10, 31,
-    -30]) is [[10, -31, 30], [1, 0, 0], [0, 1, 0]].
+    degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, a complex a's own dtype,
+    float64 otherwise. Raises ValueError when a has fewer than two coefficients or a leading one is zero. Example:
+    companion([1, -10, 31, -30]) is [[10, -31, 30], [1, 0, 0], [0, 1, 0]].
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64)
+    a : array (F32/F64/I32/I64/C64/C128)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -16132,7 +16146,7 @@ def convolution_matrix(a, n, mode=_FD_F_linalg_convolution_matrix[0], *, device=
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64)
+    a : array (F32/F64/I32/I64/C64/C128)
     n : int
         The order of the matrix.
     mode : str, default='full'
@@ -16178,12 +16192,12 @@ _FD_F_linalg_fiedler = (None,)
 
 def fiedler(a, *, device=_FD_F_linalg_fiedler[0]):
     """A symmetric Fiedler matrix (scipy.linalg.fiedler): F[i, j] = |a[i] - a[j]|. a is (N,), or a stack (..., N). The
-    result is float32 for a float32 a, float64 otherwise (SciPy keeps an integer dtype). Example: fiedler([1, 4,
-    12]) is [[0, 3, 11], [3, 0, 8], [11, 8, 0]].
+    result is real, float32 for a float32 or complex64 a, float64 otherwise (SciPy keeps an integer dtype). Example:
+    fiedler([1, 4, 12]) is [[0, 3, 11], [3, 0, 8], [11, 8, 0]].
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64)
+    a : array (F32/F64/I32/I64/C64/C128)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -16200,13 +16214,13 @@ _FD_F_linalg_fiedler_companion = (None,)
 def fiedler_companion(a, *, device=_FD_F_linalg_fiedler_companion[0]):
     """A Fiedler companion matrix (scipy.linalg.fiedler_companion): a pentadiagonal (N - 1, N - 1) matrix whose
     eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack
-    (..., N). The result is float32 for a float32 a, float64 otherwise. A single coefficient gives an empty matrix.
-    Raises ValueError when a leading coefficient is zero. Example: fiedler_companion([1, -16, 86, -176, 105]) is
-    [[16, -86, 1, 0], [1, 0, 0, 0], [0, 176, 0, -105], [0, 1, 0, 0]].
+    (..., N). The result is float32 for a float32 a, a complex a's own dtype, float64 otherwise. A single
+    coefficient gives an empty matrix. Raises ValueError when a leading coefficient is zero. Example:
+    fiedler_companion([1, -16, 86, -176, 105]) is [[16, -86, 1, 0], [1, 0, 0, 0], [0, 176, 0, -105], [0, 1, 0, 0]].
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64)
+    a : array (F32/F64/I32/I64/C64/C128)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -16248,14 +16262,15 @@ _FD_F_linalg_hankel = (None,)
 def hankel(c, r=None, *, device=_FD_F_linalg_hankel[0]):
     """Construct a Hankel matrix (scipy.linalg.hankel): constant anti-diagonals, c its first column and r its last row;
     without r the entries past c are zero. r[0] is not used (it is c's last element). c and r are 1-D; the result
-    has their dtype when they share one, float64 otherwise. Raises ValueError for a c or r of more than one
-    dimension (SciPy flattens them today and will read them as stacks later). Example: hankel([1, 2, 3, 4], [4, 7,
-    7, 8, 9]) is [[1, 2, 3, 4, 7], [2, 3, 4, 7, 7], [3, 4, 7, 7, 8], [4, 7, 7, 8, 9]].
+    has their dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Raises
+    ValueError for a c or r of more than one dimension (SciPy flattens them today and will read them as stacks
+    later). Example: hankel([1, 2, 3, 4], [4, 7, 7, 8, 9]) is [[1, 2, 3, 4, 7], [2, 3, 4, 7, 7], [3, 4, 7, 7, 8],
+    [4, 7, 7, 8, 9]].
 
     Parameters
     ----------
-    c : array (F32/F64/I32/I64)
-    r : array (F32/F64/I32/I64), optional
+    c : array (F32/F64/I32/I64/C64/C128)
+    r : array (F32/F64/I32/I64/C64/C128), optional
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -16346,14 +16361,14 @@ _FD_F_linalg_leslie = (None,)
 def leslie(f, s, *, device=_FD_F_linalg_leslie[0]):
     """Create a Leslie matrix (scipy.linalg.leslie): the fecundity coefficients f in the first row and the survival
     coefficients s on the subdiagonal. f is (N,) and s (N - 1,), or stacks (..., N) and (..., N - 1) that broadcast.
-    The result is float32 when f and s both are, float64 otherwise. Raises ValueError when the lengths do not match
-    or s is empty. Example: leslie([0.1, 2.0, 1.0, 0.1], [0.2, 0.8, 0.7]) is [[0.1, 2, 1, 0.1], [0.2, 0, 0, 0], [0,
-    0.8, 0, 0], [0, 0, 0.7, 0]].
+    The result is float32 when f and s both are, float64 otherwise (complex64 or complex128 when one is complex).
+    Raises ValueError when the lengths do not match or s is empty. Example: leslie([0.1, 2.0, 1.0, 0.1], [0.2, 0.8,
+    0.7]) is [[0.1, 2, 1, 0.1], [0.2, 0, 0, 0], [0, 0.8, 0, 0], [0, 0, 0.7, 0]].
 
     Parameters
     ----------
-    f : array (F32/F64/I32/I64)
-    s : array (F32/F64/I32/I64)
+    f : array (F32/F64/I32/I64/C64/C128)
+    s : array (F32/F64/I32/I64/C64/C128)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -16424,14 +16439,14 @@ _FD_F_linalg_toeplitz = (None,)
 
 def toeplitz(c, r=None, *, device=_FD_F_linalg_toeplitz[0]):
     """Construct a Toeplitz matrix (scipy.linalg.toeplitz): constant diagonals, c its first column and r its first row;
-    without r, r is c. r[0] is not used. c is (M,) and r (N,), or stacks that broadcast. The result has their dtype
-    when they share one, float64 otherwise. Example: toeplitz([1, 2, 3], [1, 4, 5, 6]) is [[1, 4, 5, 6], [2, 1, 4,
-    5], [3, 2, 1, 4]].
+    without r, r is the conjugate of c. r[0] is not used. c is (M,) and r (N,), or stacks that broadcast. The result
+    has their dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Example:
+    toeplitz([1, 2, 3], [1, 4, 5, 6]) is [[1, 4, 5, 6], [2, 1, 4, 5], [3, 2, 1, 4]].
 
     Parameters
     ----------
-    c : array (F32/F64/I32/I64)
-    r : array (F32/F64/I32/I64), optional
+    c : array (F32/F64/I32/I64/C64/C128)
+    r : array (F32/F64/I32/I64/C64/C128), optional
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -16481,7 +16496,7 @@ def bandwidth(a, *, device=_FD_F_linalg_bandwidth[0]):
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64/C64)
+    a : array (F32/F64/I32/I64/C64/C128)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -16503,7 +16518,7 @@ def issymmetric(a, atol=_FD_F_linalg_issymmetric[0], rtol=_FD_F_linalg_issymmetr
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64/C64)
+    a : array (F32/F64/I32/I64/C64/C128)
     atol : float or None, default=None
         Absolute tolerance; None is 0. With atol and rtol both None the comparison is exact.
     rtol : float or None, default=None
@@ -16529,7 +16544,7 @@ def ishermitian(a, atol=_FD_F_linalg_ishermitian[0], rtol=_FD_F_linalg_ishermiti
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64/C64)
+    a : array (F32/F64/I32/I64/C64/C128)
     atol : float or None, default=None
         Absolute tolerance; None is 0. With atol and rtol both None the comparison is exact.
     rtol : float or None, default=None
@@ -16550,14 +16565,14 @@ _FD_F_linalg_khatri_rao = (None,)
 def khatri_rao(a, b, *, device=_FD_F_linalg_khatri_rao[0]):
     """The Khatri-Rao product of two matrices (scipy.linalg.khatri_rao): column k of the result is the Kronecker
     product of the columns k of a and b. a is (N, K) and b (M, K), or stacks that broadcast; the result is (N M, K).
-    It is float32 when a and b both are, float64 otherwise (SciPy keeps an integer dtype). Raises ValueError when
-    the numbers of columns differ or an array has fewer than two dimensions. Example: khatri_rao([[1, 2], [3, 4]],
-    [[1, 0], [2, 5]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
+    It is float32 when a and b both are, float64 otherwise (complex64 or complex128 when one is complex; SciPy keeps
+    an integer dtype). Raises ValueError when the numbers of columns differ or an array has fewer than two
+    dimensions. Example: khatri_rao([[1, 2], [3, 4]], [[1, 0], [2, 5]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
 
     Parameters
     ----------
-    a : array (F32/F64/I32/I64)
-    b : array (F32/F64/I32/I64)
+    a : array (F32/F64/I32/I64/C64/C128)
+    b : array (F32/F64/I32/I64/C64/C128)
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -22616,8 +22631,8 @@ def correlate1d(input, weights, axis=_FD_F_ndimage_correlate1d[0], output=_FD_F_
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
-    weights : array (F32)
+    input : array (labels/U8/U32/C64/C128)
+    weights : array (F32/C64)
     axis : int, default=-1
         The axis to filter along.
     output : None or array, default=None
@@ -22651,8 +22666,8 @@ def convolve1d(input, weights, axis=_FD_F_ndimage_convolve1d[0], output=_FD_F_nd
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
-    weights : array (F32)
+    input : array (labels/U8/U32/C64/C128)
+    weights : array (F32/C64)
     axis : int, default=-1
         The axis to filter along.
     output : None or array, default=None
@@ -22686,8 +22701,8 @@ def ndimage__correlate(input, weights, output=_FD_F_ndimage_correlate[0], mode=_
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
-    weights : array (F32)
+    input : array (labels/U8/U32/C64/C128)
+    weights : array (F32/C64)
     output : None or array, default=None
         Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
@@ -22725,8 +22740,8 @@ def ndimage__convolve(input, weights, output=_FD_F_ndimage_convolve[0], mode=_FD
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
-    weights : array (F32)
+    input : array (labels/U8/U32/C64/C128)
+    weights : array (F32/C64)
     output : None or array, default=None
         Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
@@ -22764,7 +22779,7 @@ def gaussian_filter1d(input, sigma, axis=_FD_F_ndimage_gaussian_filter1d[0], ord
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     sigma : int or float
         The standard deviation of the Gaussian, above 0.
     axis : int, default=-1
@@ -22803,7 +22818,7 @@ def gaussian_filter(input, sigma, order=_FD_F_ndimage_gaussian_filter[0], output
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     sigma : int or float or tuple or list
         The standard deviation of the Gaussian, one value or one for each filtered axis.
     order : int or tuple or list, default=0
@@ -22845,7 +22860,7 @@ def uniform_filter1d(input, size, axis=_FD_F_ndimage_uniform_filter1d[0], output
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     size : int
         The window's length.
     axis : int, default=-1
@@ -22881,7 +22896,7 @@ def uniform_filter(input, size=_FD_F_ndimage_uniform_filter[0], output=_FD_F_ndi
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     size : int or tuple or list, default=3
         The box's length on every filtered axis, or one length for each of them.
     output : None or array, default=None
@@ -22918,7 +22933,7 @@ def prewitt(input, axis=_FD_F_ndimage_prewitt[0], output=_FD_F_ndimage_prewitt[1
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     axis : int, default=-1
         The axis to filter along.
     output : None or array, default=None
@@ -22949,7 +22964,7 @@ def sobel(input, axis=_FD_F_ndimage_sobel[0], output=_FD_F_ndimage_sobel[1], mod
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     axis : int, default=-1
         The axis to filter along.
     output : None or array, default=None
@@ -22980,7 +22995,7 @@ def laplace(input, output=_FD_F_ndimage_laplace[0], mode=_FD_F_ndimage_laplace[1
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     output : None or array, default=None
         Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
@@ -23012,7 +23027,7 @@ def gaussian_laplace(input, sigma, output=_FD_F_ndimage_gaussian_laplace[0], mod
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     sigma : int or float or tuple or list
         The standard deviation of the Gaussian, one value or one for each filtered axis.
     output : None or array, default=None
@@ -23052,7 +23067,7 @@ def generic_gradient_magnitude(input, derivative, output=_FD_F_ndimage_generic_g
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     derivative : str
         The derivative along an axis: 'sobel' or 'prewitt'.
     output : None or array, default=None
@@ -23086,7 +23101,7 @@ def gaussian_gradient_magnitude(input, sigma, output=_FD_F_ndimage_gaussian_grad
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     sigma : int or float or tuple or list
         The standard deviation of the Gaussian, one value or one for each filtered axis.
     output : None or array, default=None
@@ -23125,7 +23140,7 @@ def minimum_filter1d(input, size, axis=_FD_F_ndimage_minimum_filter1d[0], output
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     size : int
         The window's length.
     axis : int, default=-1
@@ -23161,7 +23176,7 @@ def maximum_filter1d(input, size, axis=_FD_F_ndimage_maximum_filter1d[0], output
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     size : int
         The window's length.
     axis : int, default=-1
@@ -23197,7 +23212,7 @@ def minimum_filter(input, size=_FD_F_ndimage_minimum_filter[0], footprint=None, 
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     footprint : array (F32), optional
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
@@ -23235,7 +23250,7 @@ def maximum_filter(input, size=_FD_F_ndimage_maximum_filter[0], footprint=None, 
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     footprint : array (F32), optional
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
@@ -23273,7 +23288,7 @@ def rank_filter(input, rank, size=_FD_F_ndimage_rank_filter[0], footprint=None, 
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     footprint : array (F32), optional
     rank : int
         The rank, 0 for the smallest; a negative one counts from the largest (-1).
@@ -23313,7 +23328,7 @@ def median_filter(input, size=_FD_F_ndimage_median_filter[0], footprint=None, ou
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     footprint : array (F32), optional
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
@@ -23351,7 +23366,7 @@ def percentile_filter(input, percentile, size=_FD_F_ndimage_percentile_filter[0]
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     footprint : array (F32), optional
     percentile : int or float
         The percentile, 0 to 100; a negative one counts from 100 (-20 is 80).
@@ -23391,7 +23406,7 @@ def grey_erosion(input, size=_FD_F_ndimage_grey_erosion[0], footprint=None, stru
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     footprint : array (F32), optional
     structure : array (F32), optional
     size : int or tuple or list or None, default=None
@@ -23430,7 +23445,7 @@ def grey_dilation(input, size=_FD_F_ndimage_grey_dilation[0], footprint=None, st
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     footprint : array (F32), optional
     structure : array (F32), optional
     size : int or tuple or list or None, default=None
@@ -23468,7 +23483,7 @@ def grey_opening(input, size=_FD_F_ndimage_grey_opening[0], footprint=None, stru
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     footprint : array (F32), optional
     structure : array (F32), optional
     size : int or tuple or list or None, default=None
@@ -23506,7 +23521,7 @@ def grey_closing(input, size=_FD_F_ndimage_grey_closing[0], footprint=None, stru
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     footprint : array (F32), optional
     structure : array (F32), optional
     size : int or tuple or list or None, default=None
@@ -23544,7 +23559,7 @@ def morphological_gradient(input, size=_FD_F_ndimage_morphological_gradient[0], 
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     footprint : array (F32), optional
     structure : array (F32), optional
     size : int or tuple or list or None, default=None
@@ -23583,7 +23598,7 @@ def morphological_laplace(input, size=_FD_F_ndimage_morphological_laplace[0], fo
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     footprint : array (F32), optional
     structure : array (F32), optional
     size : int or tuple or list or None, default=None
@@ -23622,7 +23637,7 @@ def white_tophat(input, size=_FD_F_ndimage_white_tophat[0], footprint=None, stru
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     footprint : array (F32), optional
     structure : array (F32), optional
     size : int or tuple or list or None, default=None
@@ -23661,7 +23676,7 @@ def black_tophat(input, size=_FD_F_ndimage_black_tophat[0], footprint=None, stru
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     footprint : array (F32), optional
     structure : array (F32), optional
     size : int or tuple or list or None, default=None
@@ -23816,7 +23831,7 @@ def shift(input, shift, output=_FD_F_ndimage_shift[0], order=_FD_F_ndimage_shift
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     shift : int or float or tuple or list
         The shift in elements, one value or one for each axis.
     output : None or array, default=None
@@ -23845,11 +23860,12 @@ _FD_F_ndimage_rotate = ((1, 0), True, None, 3, 'constant', 0.0, True, None)
 
 def rotate(input, angle, axes=_FD_F_ndimage_rotate[0], reshape=_FD_F_ndimage_rotate[1], output=_FD_F_ndimage_rotate[2], order=_FD_F_ndimage_rotate[3], mode=_FD_F_ndimage_rotate[4], cval=_FD_F_ndimage_rotate[5], prefilter=_FD_F_ndimage_rotate[6], *, device=_FD_F_ndimage_rotate[7]):
     """Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of
-    a larger array is rotated on its own. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
+    a larger array is rotated on its own; of a complex array the real and the imaginary parts are, cval being the
+    real part's. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
+    input : array (labels/U8/U32/C64/C128)
     angle : int or float
         The angle in degrees.
     axes : tuple or list, default=[1, 0]
@@ -90735,8 +90751,9 @@ _FD_F_stats_landau_pdf = (None,)
 
 def stats_landau__pdf(x, loc=0, scale=1, *, device=_FD_F_stats_landau_pdf[0]):
     """Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the
-    integral of exp(-t log(t) - z t) sin(pi t) over t > 0, over pi scale; 0 outside the support. Example:
-    stats.landau.pdf(0.0) is 0.17885 (to five digits).
+    density of the variable whose characteristic function is exp(-|t| - (2 i / pi) t log|t|), as SciPy computes it:
+    levy_stable's at alpha = 1 and beta = 1, over scale. Landau's own variable is pi z / 2 + log(pi / 2); 0 outside
+    the support. Example: stats.landau.pdf(-0.28748648) is 0.2809 (to four digits).
 
     Parameters
     ----------
@@ -90788,9 +90805,9 @@ _FD_F_stats_landau_cdf = (None,)
 
 def stats_landau__cdf(x, loc=0, scale=1, *, device=_FD_F_stats_landau_cdf[0]):
     """Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1),
-    elementwise over the broadcast of its arguments, float64: the integral of exp(-e^-z w(t)) over t in (0, pi),
-    over pi, w(t) = t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits
-    on every device.
+    elementwise over the broadcast of its arguments, float64: the integral of exp(-e^(-pi z / 2) w(t)) over t in (0,
+    pi), over pi, w(t) = (2 / pi) t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive.
+    The same bits on every device.
 
     Parameters
     ----------

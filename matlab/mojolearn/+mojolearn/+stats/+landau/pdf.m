@@ -1,5 +1,5 @@
 function varargout = pdf(varargin)
-%PDF  Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the integral of exp(-t log(t) - z t) sin(pi t) over t > 0, over pi scale; 0 outside the support. Example: stats.landau.pdf(0.0) is 0.17885 (to five digits).
+%PDF  Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the density of the variable whose characteristic function is exp(-|t| - (2 i / pi) t log|t|), as SciPy computes it: levy_stable's at alpha = 1 and beta = 1, over scale. Landau's own variable is pi z / 2 + log(pi / 2); 0 outside the support. Example: stats.landau.pdf(-0.28748648) is 0.2809 (to four digits).
 %   [result] = mojolearn.stats.landau.pdf(x, loc, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F64/F32).

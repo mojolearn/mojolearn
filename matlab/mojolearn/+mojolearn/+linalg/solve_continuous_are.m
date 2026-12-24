@@ -1,13 +1,13 @@
 function varargout = solve_continuous_are(varargin)
-%SOLVE_CONTINUOUS_ARE  Solve the continuous-time algebraic Riccati equation a^T x + x a - x b r^-1 b^T x + q = 0 for the stabilizing x (scipy.linalg.solve_continuous_are); with e and s, a^T x e + e^T x a - (e^T x b + s) r^-1 (b^T x e + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so r is never inverted. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular r or e, or an infinity or NaN. Example: solve_continuous_are([[4, 3], [-4.5, -3.5]], [[1], [-1]], [[9, 6], [6, 4]], 1) is (1 + sqrt(2)) [[9, 6], [6, 4]].
+%SOLVE_CONTINUOUS_ARE  Solve the continuous-time algebraic Riccati equation a^T x + x a - x b r^-1 b^T x + q = 0 for the stabilizing x (scipy.linalg.solve_continuous_are); with e and s, a^T x e + e^T x a - (e^T x b + s) r^-1 (b^T x e + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so r is never inverted. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular r or e, or an infinity or NaN. Example: solve_continuous_are([[4, 3], [-4.5, -3.5]], [[1], [-1]], [[9, 6], [6, 4]], 1) is (1 + sqrt(2)) [[9, 6], [6, 4]].
 %   [x] = mojolearn.linalg.solve_continuous_are(a, b, q, r, e, s, balanced, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32).
-%     b: an array (F32).
-%     q: an array (F32).
-%     r: an array (F32).
-%     e: an array (F32), optional.
-%     s: an array (F32), optional.
+%     a: an array (F32/C64).
+%     b: an array (F32/C64).
+%     q: an array (F32/C64).
+%     r: an array (F32/C64).
+%     e: an array (F32/C64), optional.
+%     s: an array (F32/C64), optional.
 %     balanced: Scale the extended pencil by powers of two before it is factored (the default); False leaves it as it is (bool, default true).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: x

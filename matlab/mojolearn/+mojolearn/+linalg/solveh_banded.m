@@ -1,9 +1,9 @@
 function varargout = solveh_banded(varargin)
-%SOLVEH_BANDED  Solve a x = b where a is a symmetric positive-definite banded matrix (scipy.linalg.solveh_banded), by its Cholesky factorization inside the band. ab is (u + 1, M): in the upper form (the default) ab[u + i - j, j] is a[i, j] for i <= j, in the lower form ab[i - j, j] is a[i, j] for i >= j. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise, so the same bits come out everywhere. Raises LinAlgError when a is not positive definite, ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: solveh_banded([[0, 2, 2], [4, 5, 5]], [6, 9, 7]) is [1, 1, 1].
+%SOLVEH_BANDED  Solve a x = b where a is a symmetric (complex: Hermitian) positive-definite banded matrix (scipy.linalg.solveh_banded), by its Cholesky factorization inside the band. ab is (u + 1, M): in the upper form (the default) ab[u + i - j, j] is a[i, j] for i <= j, in the lower form ab[i - j, j] is a[i, j] for i >= j. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out everywhere. Raises LinAlgError when a is not positive definite, ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: solveh_banded([[0, 2, 2], [4, 5, 5]], [6, 9, 7]) is [1, 1, 1].
 %   [x] = mojolearn.linalg.solveh_banded(ab, b, overwrite_ab, overwrite_b, lower, check_finite, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     ab: an array (F32/F64).
-%     b: an array (F32/F64).
+%     ab: an array (F32/F64/C64/C128).
+%     b: an array (F32/F64/C64/C128).
 %     overwrite_ab: A hint for speed in SciPy: the value does not change the result, and ab is never written (bool, default false).
 %     overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written (bool, default false).
 %     lower: ab is in the lower form; the default reads the upper form (bool, default false).

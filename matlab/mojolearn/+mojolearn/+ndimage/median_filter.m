@@ -2,7 +2,7 @@ function varargout = median_filter(varargin)
 %MEDIAN_FILTER  Multidimensional median filter (scipy.ndimage.median_filter): the element of rank n // 2 among each window's n elements.
 %   [out] = mojolearn.ndimage.median_filter(input, size, footprint, output, mode, cval, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels/U8/U32).
+%     input: an array (labels/U8/U32/C64/C128).
 %     footprint: an array (F32), optional.
 %     size: The window's length on every filtered axis, or one length for each of them (int|tuple|list|None, default null).
 %     output: Only None: the result is a new array (None|array, default null).

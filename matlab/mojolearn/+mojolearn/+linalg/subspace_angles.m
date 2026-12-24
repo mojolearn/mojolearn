@@ -1,9 +1,9 @@
 function varargout = subspace_angles(varargin)
-%SUBSPACE_ANGLES  The angles between the column spaces of two matrices (scipy.linalg.subspace_angles), in radians, largest first: min(rank A, rank B) of them. A is (M, N) and B (M, K), or stacks that broadcast. Orthonormal bases are linalg.orth's; an angle is read from the cosines, or from the sines where it is small, which keeps small angles accurate; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError for an A or B of fewer than two dimensions, when their rows differ, or for an infinity or NaN. Example: subspace_angles([[1, 0], [0, 1], [0, 0]], [[1, 0], [0, 1], [0, 1]]) is [pi/4, 0].
+%SUBSPACE_ANGLES  The angles between the column spaces of two matrices (scipy.linalg.subspace_angles), in radians, largest first: min(rank A, rank B) of them. A is (M, N) and B (M, K), or stacks that broadcast. Orthonormal bases are linalg.orth's; an angle is read from the cosines, or from the sines where it is small, which keeps small angles accurate; the same bits come out on the CPU and on every GPU. A and B may be complex; the angles are real. Differences from SciPy: the result is float32 (64-bit input is converted once). Raises ValueError for an A or B of fewer than two dimensions, when their rows differ, or for an infinity or NaN. Example: subspace_angles([[1, 0], [0, 1], [0, 0]], [[1, 0], [0, 1], [0, 1]]) is [pi/4, 0].
 %   [theta] = mojolearn.linalg.subspace_angles(A, B, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     A: an array (F32).
-%     B: an array (F32).
+%     A: an array (F32/C64).
+%     B: an array (F32/C64).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: theta
 %

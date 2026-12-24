@@ -1,8 +1,8 @@
 function varargout = rotate(varargin)
-%ROTATE  Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
+%ROTATE  Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own; of a complex array the real and the imaginary parts are, cval being the real part's. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
 %   [out] = mojolearn.ndimage.rotate(input, angle, axes, reshape, output, order, mode, cval, prefilter, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels/U8/U32).
+%     input: an array (labels/U8/U32/C64/C128).
 %     angle: The angle in degrees (int|float, required).
 %     axes: The two axes of the plane of rotation (tuple|list, default [1, 0]).
 %     reshape: True: the result is large enough to hold the whole rotated input; False: it has the input's shape (bool, default true).

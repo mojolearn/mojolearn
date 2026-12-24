@@ -2,7 +2,7 @@ function varargout = uniform_filter1d(varargin)
 %UNIFORM_FILTER1D  Mean of each window along one axis (scipy.ndimage.uniform_filter1d): the window's sum in ascending order, over its size. Example: uniform_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [4, 3.3333, 4, 1.6667, 4.6667, 6.3333, 6, 3].
 %   [out] = mojolearn.ndimage.uniform_filter1d(input, size, axis, output, mode, cval, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels/U8/U32).
+%     input: an array (labels/U8/U32/C64/C128).
 %     size: The window's length (int, required).
 %     axis: The axis to filter along (int, default -1).
 %     output: Only None: the result is a new array (None|array, default null).

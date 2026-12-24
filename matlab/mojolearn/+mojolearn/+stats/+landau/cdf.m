@@ -1,5 +1,5 @@
 function varargout = cdf(varargin)
-%CDF  Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of exp(-e^-z w(t)) over t in (0, pi), over pi, w(t) = t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device.
+%CDF  Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of exp(-e^(-pi z / 2) w(t)) over t in (0, pi), over pi, w(t) = (2 / pi) t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device.
 %   [result] = mojolearn.stats.landau.cdf(x, loc, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F64/F32).

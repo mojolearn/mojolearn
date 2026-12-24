@@ -1037,7 +1037,7 @@ linalg.eigh	function	1	9	linalg.eigh[answer]; identity.linalg-eigh.gram[answer];
 linalg.eigvalsh	function	1	2	linalg.eigvalsh[answer]; identity.fn-linalg-eigvalsh-value-stack[answer]		-
 linalg.svdvals	function	1	4	linalg.svdvals[answer]; identity.linalg-svdvals.rank_deficient[answer]; identity.linalg-svdvals.constant_columns[answer]; identity.fn-linalg-svdvals-stack[answer]		-
 linalg.svd	function	1	5	linalg.svd[answer]; identity.fn-linalg-svd[answer]; identity.x-decomp-lu.svd_dup[answer]; identity.fn-linalg-svd-sign-rule[answer]; identity.fn-linalg-svd-empty-full[answer]		-
-linalg.expm	function	1	4	linalg.expm[answer]; identity.fn-pkpd-expm[answer]; identity.fn-linalg-expm-order-18[answer]; identity.fn-linalg-expm-wide[answer]		-
+linalg.expm	function	1	5	linalg.expm[answer]; identity.fn-pkpd-expm[answer]; identity.fn-linalg-expm-order-18[answer]; identity.fn-linalg-expm-wide[answer]; identity.fn-linalg-pair-expm-stack[answer]		-
 linalg.eigh_tridiagonal	function	1	7	linalg.eigh_tridiagonal[answer]; identity.fn-linalg-eigh-tridiagonal-f64-vectors[answer]; identity.fn-linalg-eigh-tridiagonal-f32-index[answer]; identity.fn-linalg-eigh-tridiagonal-batch[answer]; identity.fn-linalg-eigh-tridiagonal-zero[answer]; identity.fn-linalg-eigh-tridiagonal-f32-fallback[answer]; identity.fn-linalg-eigh-tridiagonal-f64-cluster[answer]		-
 linalg.eigvalsh_tridiagonal	function	1	2	linalg.eigvalsh_tridiagonal[answer]; identity.fn-linalg-eigvalsh-tridiagonal-f32-value[answer]		-
 linalg.lu_factor	function	1	2	linalg.lu_factor[answer]; identity.fn-linalg-lu-factor-stack[answer]		-
@@ -1064,69 +1064,69 @@ linalg.lu	function	1	4	linalg.lu[answer]; identity.fn-linalg-lu-square-stack[ans
 linalg.null_space	function	1	3	linalg.null_space[answer]; identity.fn-linalg-null-space-wide-stack[answer]; identity.fn-linalg-null-space-empty[answer]		-
 linalg.orth	function	1	2	linalg.orth[answer]; identity.fn-linalg-orth-rank-one[answer]		-
 linalg.matrix_balance	function	1	2	linalg.matrix_balance[answer]; identity.fn-linalg-matrix-balance-separate[answer]		-
-linalg.sqrtm	function	1	3	linalg.sqrtm[answer]; identity.fn-linalg-sqrtm-complex[answer]; identity.fn-linalg-sqrtm-pair-stack[answer]		-
-linalg.logm	function	1	2	linalg.logm[answer]; identity.fn-linalg-logm-complex[answer]		-
-linalg.signm	function	1	2	linalg.signm[answer]; identity.fn-linalg-signm-pair[answer]		-
-linalg.fractional_matrix_power	function	1	4	linalg.fractional_matrix_power[answer]; identity.fn-linalg-power-negative-whole[answer]; identity.fn-linalg-power-complex[answer]; identity.fn-linalg-power-singular[answer]		-
-linalg.cosm	function	1	2	linalg.cosm[answer]; identity.fn-linalg-cosm-stack[answer]		-
-linalg.sinm	function	1	1	linalg.sinm[answer]		-
-linalg.tanm	function	1	2	linalg.tanm[answer]; identity.fn-linalg-tanm-shear[answer]		-
-linalg.coshm	function	1	1	linalg.coshm[answer]		-
-linalg.sinhm	function	1	2	linalg.sinhm[answer]; identity.fn-linalg-sinhm-shear[answer]		-
-linalg.tanhm	function	1	2	linalg.tanhm[answer]; identity.fn-linalg-tanhm-shear[answer]		-
-linalg.funm	function	1	2	linalg.funm[answer]; identity.fn-linalg-funm-errest[answer]		-
-linalg.expm_frechet	function	1	5	linalg.expm_frechet[answer]; identity.fn-linalg-expm-frechet-alone[answer]; identity.fn-linalg-expm-frechet-degrees[answer]; identity.fn-linalg-expm-frechet-squared[answer]; identity.fn-linalg-expm-frechet-block[answer]		-
-linalg.expm_cond	function	1	1	linalg.expm_cond[answer]		-
-linalg.solve_sylvester	function	1	2	linalg.solve_sylvester[answer]; identity.fn-linalg-sylvester-pair[answer]		-
-linalg.solve_continuous_lyapunov	function	1	2	linalg.solve_continuous_lyapunov[answer]; identity.fn-linalg-lyapunov-pair[answer]		-
-linalg.solve_discrete_lyapunov	function	1	2	linalg.solve_discrete_lyapunov[answer]; identity.fn-linalg-discrete-lyapunov-bilinear[answer]		-
-linalg.solve_continuous_are	function	1	2	linalg.solve_continuous_are[answer]; identity.fn-linalg-care-generalized[answer]		-
-linalg.solve_discrete_are	function	1	2	linalg.solve_discrete_are[answer]; identity.fn-linalg-dare-generalized[answer]		-
-linalg.qz	function	1	3	linalg.qz[answer]; identity.fn-linalg-qz-pair[answer]; identity.fn-linalg-qz-complex[answer]		-
-linalg.ordqz	function	1	3	linalg.ordqz[answer]; identity.fn-linalg-ordqz-pair[answer]; identity.fn-linalg-ordqz-split[answer]		-
-linalg.rsf2csf	function	1	2	linalg.rsf2csf[answer]; identity.fn-linalg-rsf2csf-phases[answer]		-
-linalg.qr_multiply	function	1	3	linalg.qr_multiply[answer]; identity.fn-linalg-qr-multiply-left[answer]; identity.fn-linalg-qr-multiply-signs[answer]		-
-linalg.rq	function	1	3	linalg.rq[answer]; identity.fn-linalg-rq-economic[answer]; identity.fn-linalg-rq-signs[answer]		-
-linalg.pinvh	function	1	2	linalg.pinvh[answer]; identity.fn-linalg-pinvh-upper[answer]		-
-linalg.subspace_angles	function	1	3	linalg.subspace_angles[answer]; identity.fn-linalg-subspace-angles-small[answer]; identity.fn-linalg-subspace-angles-backwards[answer]		-
-linalg.cossin	function	1	5	linalg.cossin[answer]; identity.fn-linalg-cossin-separate[answer]; identity.fn-linalg-cossin-swap-sign[answer]; identity.fn-linalg-cossin-blocks[answer]; identity.fn-linalg-cossin-signs[answer]		-
-linalg.ldl	function	1	5	linalg.ldl[answer]; identity.fn-linalg-ldl-tie[answer]; identity.fn-linalg-ldl-block[answer]; identity.fn-linalg-ldl-exchange[answer]; identity.fn-linalg-ldl-upper[answer]		-
-linalg.clarkson_woodruff_transform	function	1	3	linalg.clarkson_woodruff_transform[answer]; identity.fn-linalg-sketch-property[answer]; identity.fn-linalg-sketch-rows[answer]		-
-linalg.eig_banded	function	1	2	linalg.eig_banded[answer]; identity.fn-linalg-eig-banded-index[answer]		-
-linalg.eigvals_banded	function	1	2	linalg.eigvals_banded[answer]; identity.fn-linalg-eigvals-banded-value[answer]		-
-linalg.matmul_toeplitz	function	1	2	linalg.matmul_toeplitz[answer]; identity.fn-linalg-matmul-toeplitz-symmetric[answer]		-
-linalg.solve_circulant	function	1	3	linalg.solve_circulant[answer]; identity.fn-linalg-solve-circulant-lstsq[answer]; identity.fn-linalg-solve-circulant-stack[answer]		-
-linalg.solve_banded	function	1	2	linalg.solve_banded[answer]; identity.fn-linalg-solve-banded-pivot[answer]		-
-linalg.solveh_banded	function	1	2	linalg.solveh_banded[answer]; identity.fn-linalg-solveh-banded-lower[answer]		-
-linalg.cholesky_banded	function	1	2	linalg.cholesky_banded[answer]; identity.fn-linalg-cholesky-banded-lower[answer]		-
-linalg.cho_solve_banded	function	1	2	linalg.cho_solve_banded[answer]; identity.fn-linalg-cho-solve-banded-lower[answer]		-
-linalg.solve_toeplitz	function	1	3	linalg.solve_toeplitz[answer]; identity.fn-linalg-solve-toeplitz-symmetric[answer]; identity.fn-linalg-solve-toeplitz-long[answer]		-
-linalg.qr_update	function	1	2	linalg.qr_update[answer]; identity.fn-linalg-qr-update-economic[answer]		-
-linalg.qr_insert	function	1	2	linalg.qr_insert[answer]; identity.fn-linalg-qr-insert-row[answer]		-
-linalg.qr_delete	function	1	2	linalg.qr_delete[answer]; identity.fn-linalg-qr-delete-row[answer]		-
+linalg.sqrtm	function	1	6	linalg.sqrtm[answer]; identity.fn-linalg-sqrtm-complex[answer]; identity.fn-linalg-sqrtm-pair-stack[answer]; identity.fn-linalg-pair-sqrtm[answer]; identity.fn-linalg-pair-sqrtm-three[answer]; identity.fn-linalg-pair-sqrtm-defective[answer]		-
+linalg.logm	function	1	3	linalg.logm[answer]; identity.fn-linalg-logm-complex[answer]; identity.fn-linalg-pair-logm-c128[answer]		-
+linalg.signm	function	1	3	linalg.signm[answer]; identity.fn-linalg-signm-pair[answer]; identity.fn-linalg-pair-signm[answer]		-
+linalg.fractional_matrix_power	function	1	8	linalg.fractional_matrix_power[answer]; identity.fn-linalg-power-negative-whole[answer]; identity.fn-linalg-power-complex[answer]; identity.fn-linalg-power-singular[answer]; identity.fn-linalg-pair-power[answer]; identity.fn-linalg-pair-power-inverse[answer]; identity.fn-linalg-pair-power-three[answer]; identity.fn-linalg-power-layout[answer]		-
+linalg.cosm	function	1	4	linalg.cosm[answer]; identity.fn-linalg-cosm-stack[answer]; identity.fn-linalg-pair-cosm[answer]; identity.fn-linalg-cosm-layout[answer]		-
+linalg.sinm	function	1	2	linalg.sinm[answer]; identity.fn-linalg-pair-sinm[answer]		-
+linalg.tanm	function	1	3	linalg.tanm[answer]; identity.fn-linalg-tanm-shear[answer]; identity.fn-linalg-pair-tanm[answer]		-
+linalg.coshm	function	1	3	linalg.coshm[answer]; identity.fn-linalg-pair-coshm[answer]; identity.fn-linalg-coshm-layout[answer]		-
+linalg.sinhm	function	1	3	linalg.sinhm[answer]; identity.fn-linalg-sinhm-shear[answer]; identity.fn-linalg-pair-sinhm[answer]		-
+linalg.tanhm	function	1	3	linalg.tanhm[answer]; identity.fn-linalg-tanhm-shear[answer]; identity.fn-linalg-pair-tanhm[answer]		-
+linalg.funm	function	1	3	linalg.funm[answer]; identity.fn-linalg-funm-errest[answer]; identity.fn-linalg-pair-funm-exp[answer]		-
+linalg.expm_frechet	function	1	8	linalg.expm_frechet[answer]; identity.fn-linalg-expm-frechet-alone[answer]; identity.fn-linalg-expm-frechet-degrees[answer]; identity.fn-linalg-expm-frechet-squared[answer]; identity.fn-linalg-expm-frechet-block[answer]; identity.fn-linalg-pair-frechet[answer]; identity.fn-linalg-pair-frechet-blocks[answer]; identity.fn-linalg-expm-frechet-block-stack[answer]		-
+linalg.expm_cond	function	1	3	linalg.expm_cond[answer]; identity.fn-linalg-pair-expm-cond[answer]; identity.fn-linalg-expm-cond-layout[answer]		-
+linalg.solve_sylvester	function	1	3	linalg.solve_sylvester[answer]; identity.fn-linalg-sylvester-pair[answer]; identity.fn-linalg-pair-sylvester[answer]		-
+linalg.solve_continuous_lyapunov	function	1	3	linalg.solve_continuous_lyapunov[answer]; identity.fn-linalg-lyapunov-pair[answer]; identity.fn-linalg-pair-lyapunov[answer]		-
+linalg.solve_discrete_lyapunov	function	1	4	linalg.solve_discrete_lyapunov[answer]; identity.fn-linalg-discrete-lyapunov-bilinear[answer]; identity.fn-linalg-pair-discrete-lyapunov[answer]; identity.fn-linalg-pair-discrete-bilinear[answer]		-
+linalg.solve_continuous_are	function	1	4	linalg.solve_continuous_are[answer]; identity.fn-linalg-care-generalized[answer]; identity.fn-linalg-pair-care[answer]; identity.fn-linalg-care-scaled[answer]		-
+linalg.solve_discrete_are	function	1	3	linalg.solve_discrete_are[answer]; identity.fn-linalg-dare-generalized[answer]; identity.fn-linalg-pair-dare[answer]		-
+linalg.qz	function	1	4	linalg.qz[answer]; identity.fn-linalg-qz-pair[answer]; identity.fn-linalg-qz-complex[answer]; identity.fn-linalg-pair-qz[answer]		-
+linalg.ordqz	function	1	4	linalg.ordqz[answer]; identity.fn-linalg-ordqz-pair[answer]; identity.fn-linalg-ordqz-split[answer]; identity.fn-linalg-pair-ordqz[answer]		-
+linalg.rsf2csf	function	1	3	linalg.rsf2csf[answer]; identity.fn-linalg-rsf2csf-phases[answer]; identity.fn-linalg-pair-rsf2csf[answer]		-
+linalg.qr_multiply	function	1	6	linalg.qr_multiply[answer]; identity.fn-linalg-qr-multiply-left[answer]; identity.fn-linalg-qr-multiply-signs[answer]; identity.fn-linalg-pair-qr-multiply[answer]; identity.fn-linalg-pair-qr-conjugate[answer]; identity.fn-linalg-pair-qr-two[answer]		-
+linalg.rq	function	1	4	linalg.rq[answer]; identity.fn-linalg-rq-economic[answer]; identity.fn-linalg-rq-signs[answer]; identity.fn-linalg-pair-rq[answer]		-
+linalg.pinvh	function	1	4	linalg.pinvh[answer]; identity.fn-linalg-pinvh-upper[answer]; identity.fn-linalg-pair-pinvh[answer]; identity.fn-linalg-pair-pinvh-three[answer]		-
+linalg.subspace_angles	function	1	5	linalg.subspace_angles[answer]; identity.fn-linalg-subspace-angles-small[answer]; identity.fn-linalg-subspace-angles-backwards[answer]; identity.fn-linalg-pair-angles[answer]; identity.fn-linalg-pair-angles-two[answer]		-
+linalg.cossin	function	1	7	linalg.cossin[answer]; identity.fn-linalg-cossin-separate[answer]; identity.fn-linalg-cossin-swap-sign[answer]; identity.fn-linalg-cossin-blocks[answer]; identity.fn-linalg-cossin-signs[answer]; identity.fn-linalg-pair-cossin[answer]; identity.fn-linalg-cossin-whole[answer]		-
+linalg.ldl	function	1	8	linalg.ldl[answer]; identity.fn-linalg-ldl-tie[answer]; identity.fn-linalg-ldl-block[answer]; identity.fn-linalg-ldl-exchange[answer]; identity.fn-linalg-ldl-upper[answer]; identity.fn-linalg-pair-ldl[answer]; identity.fn-linalg-pair-ldl-symmetric[answer]; identity.fn-linalg-pair-ldl-block[answer]		-
+linalg.clarkson_woodruff_transform	function	1	4	linalg.clarkson_woodruff_transform[answer]; identity.fn-linalg-sketch-property[answer]; identity.fn-linalg-sketch-rows[answer]; identity.fn-linalg-pair-sketch[answer]		-
+linalg.eig_banded	function	1	8	linalg.eig_banded[answer]; identity.fn-linalg-eig-banded-index[answer]; identity.fn-linalg-pair-eig-banded[answer]; identity.fn-linalg-pair-eig-banded-three[answer]; identity.fn-linalg-pair-eig-banded-double[answer]; identity.fn-linalg-pair-eig-banded-fallback[answer]; identity.fn-linalg-pair-eig-banded-identity[answer]; identity.fn-linalg-pair-eig-banded-tridiagonal[answer]		-
+linalg.eigvals_banded	function	1	5	linalg.eigvals_banded[answer]; identity.fn-linalg-eigvals-banded-value[answer]; identity.fn-linalg-pair-eigvals-banded[answer]; identity.fn-linalg-eigvals-banded-lower-three[answer]; identity.fn-linalg-eigvals-banded-upper-three[answer]		-
+linalg.matmul_toeplitz	function	1	3	linalg.matmul_toeplitz[answer]; identity.fn-linalg-matmul-toeplitz-symmetric[answer]; identity.fn-linalg-pair-toeplitz[answer]		-
+linalg.solve_circulant	function	1	4	linalg.solve_circulant[answer]; identity.fn-linalg-solve-circulant-lstsq[answer]; identity.fn-linalg-solve-circulant-stack[answer]; identity.fn-linalg-pair-circulant[answer]		-
+linalg.solve_banded	function	1	3	linalg.solve_banded[answer]; identity.fn-linalg-solve-banded-pivot[answer]; identity.fn-linalg-pair-solve-banded[answer]		-
+linalg.solveh_banded	function	1	3	linalg.solveh_banded[answer]; identity.fn-linalg-solveh-banded-lower[answer]; identity.fn-linalg-pair-solveh-banded[answer]		-
+linalg.cholesky_banded	function	1	3	linalg.cholesky_banded[answer]; identity.fn-linalg-cholesky-banded-lower[answer]; identity.fn-linalg-pair-cholesky-banded[answer]		-
+linalg.cho_solve_banded	function	1	3	linalg.cho_solve_banded[answer]; identity.fn-linalg-cho-solve-banded-lower[answer]; identity.fn-linalg-pair-cho-solve-banded[answer]		-
+linalg.solve_toeplitz	function	1	5	linalg.solve_toeplitz[answer]; identity.fn-linalg-solve-toeplitz-symmetric[answer]; identity.fn-linalg-solve-toeplitz-long[answer]; identity.fn-linalg-pair-solve-toeplitz[answer]; identity.fn-linalg-pair-solve-toeplitz-hermitian[answer]		-
+linalg.qr_update	function	1	4	linalg.qr_update[answer]; identity.fn-linalg-qr-update-economic[answer]; identity.fn-linalg-pair-qr-update[answer]; identity.fn-linalg-pair-qr-update-thin[answer]		-
+linalg.qr_insert	function	1	6	linalg.qr_insert[answer]; identity.fn-linalg-qr-insert-row[answer]; identity.fn-linalg-pair-qr-insert[answer]; identity.fn-linalg-pair-qr-insert-row[answer]; identity.fn-linalg-pair-qr-insert-first[answer]; identity.fn-linalg-pair-qr-insert-thin[answer]		-
+linalg.qr_delete	function	1	4	linalg.qr_delete[answer]; identity.fn-linalg-qr-delete-row[answer]; identity.fn-linalg-pair-qr-delete[answer]; identity.fn-linalg-pair-qr-delete-column[answer]		-
 linalg.cdf2rdf	function	1	1	linalg.cdf2rdf[answer]		-
-linalg.diagsvd	function	1	1	linalg.diagsvd[answer]		-
-linalg.block_diag	function	1	1	linalg.block_diag[answer]		-
-linalg.circulant	function	1	1	linalg.circulant[answer]		-
-linalg.companion	function	1	1	linalg.companion[answer]		-
-linalg.convolution_matrix	function	1	2	linalg.convolution_matrix[answer]; identity.fn-linalg-convolution-matrix-valid[answer]		-
+linalg.diagsvd	function	1	2	linalg.diagsvd[answer]; identity.fn-linalg-pair-diagsvd[answer]		-
+linalg.block_diag	function	1	2	linalg.block_diag[answer]; identity.fn-linalg-pair-block-diag[answer]		-
+linalg.circulant	function	1	2	linalg.circulant[answer]; identity.fn-linalg-pair-circulant-matrix[answer]		-
+linalg.companion	function	1	2	linalg.companion[answer]; identity.fn-linalg-pair-companion[answer]		-
+linalg.convolution_matrix	function	1	3	linalg.convolution_matrix[answer]; identity.fn-linalg-convolution-matrix-valid[answer]; identity.fn-linalg-pair-convolution-matrix[answer]		-
 linalg.dft	function	1	2	linalg.dft[answer]; identity.fn-linalg-dft-unitary[answer]		-
-linalg.fiedler	function	1	1	linalg.fiedler[answer]		-
-linalg.fiedler_companion	function	1	1	linalg.fiedler_companion[answer]		-
+linalg.fiedler	function	1	2	linalg.fiedler[answer]; identity.fn-linalg-pair-fiedler[answer]		-
+linalg.fiedler_companion	function	1	2	linalg.fiedler_companion[answer]; identity.fn-linalg-pair-fiedler-companion[answer]		-
 linalg.hadamard	function	1	1	linalg.hadamard[answer]		-
-linalg.hankel	function	1	2	linalg.hankel[answer]; identity.fn-linalg-hankel-column[answer]		-
+linalg.hankel	function	1	3	linalg.hankel[answer]; identity.fn-linalg-hankel-column[answer]; identity.fn-linalg-pair-hankel[answer]		-
 linalg.helmert	function	1	2	linalg.helmert[answer]; identity.fn-linalg-helmert-full[answer]		-
 linalg.hilbert	function	1	1	linalg.hilbert[answer]		-
 linalg.invhilbert	function	1	2	linalg.invhilbert[answer]; identity.fn-linalg-invhilbert-exact[answer]		-
-linalg.leslie	function	1	1	linalg.leslie[answer]		-
+linalg.leslie	function	1	2	linalg.leslie[answer]; identity.fn-linalg-pair-leslie[answer]		-
 linalg.pascal	function	1	2	linalg.pascal[answer]; identity.fn-linalg-pascal-lower[answer]		-
 linalg.invpascal	function	1	2	linalg.invpascal[answer]; identity.fn-linalg-invpascal-upper[answer]		-
-linalg.toeplitz	function	1	2	linalg.toeplitz[answer]; identity.fn-linalg-toeplitz-column[answer]		-
+linalg.toeplitz	function	1	3	linalg.toeplitz[answer]; identity.fn-linalg-toeplitz-column[answer]; identity.fn-linalg-pair-toeplitz-matrix[answer]		-
 linalg.tri	function	1	1	linalg.tri[answer]		-
-linalg.bandwidth	function	1	1	linalg.bandwidth[answer]		-
-linalg.issymmetric	function	1	2	linalg.issymmetric[answer]; identity.fn-linalg-issymmetric-tolerance[answer]		-
-linalg.ishermitian	function	1	2	linalg.ishermitian[answer]; identity.fn-linalg-ishermitian-not[answer]		-
-linalg.khatri_rao	function	1	1	linalg.khatri_rao[answer]		-
+linalg.bandwidth	function	1	2	linalg.bandwidth[answer]; identity.fn-linalg-pair-bandwidth[answer]		-
+linalg.issymmetric	function	1	3	linalg.issymmetric[answer]; identity.fn-linalg-issymmetric-tolerance[answer]; identity.fn-linalg-pair-issymmetric[answer]		-
+linalg.ishermitian	function	1	3	linalg.ishermitian[answer]; identity.fn-linalg-ishermitian-not[answer]; identity.fn-linalg-pair-ishermitian[answer]		-
+linalg.khatri_rao	function	1	2	linalg.khatri_rao[answer]; identity.fn-linalg-pair-khatri-rao[answer]		-
 linear_model.ridge_regression	function	1	1	linear_model.ridge_regression[answer]		-
 linear_model.lars_path	function	1	1	linear_model.lars_path[answer]		-
 linear_model.lars_path_gram	function	1	1	linear_model.lars_path_gram[answer]		-
@@ -1335,20 +1335,20 @@ ndimage.labeled_comprehension	function	0	0			It refuses every call in words, so 
 ndimage.distance_transform_edt	function	1	3	ndimage.distance_transform_edt[answer]; identity.ndimage.distance-transform-edt[answer]; identity.ndimage.distance-transform-edt-sampling[answer]		-
 ndimage.distance_transform_cdt	function	1	3	ndimage.distance_transform_cdt[answer]; identity.ndimage.distance-transform-cdt[answer]; identity.ndimage.distance-transform-cdt-structure[answer]		-
 ndimage.distance_transform_bf	function	0	3	identity.ndimage.distance-transform-bf[answer]; identity.ndimage.distance-transform-bf-tie[answer]; identity.ndimage.distance-transform-bf-box[answer]		no succeeding conformance case (owes a case)
-ndimage.correlate1d	function	1	4	ndimage.correlate1d[answer]; identity.ndimage.correlate1d[answer]; identity.ndimage.correlate1d-mirror[answer]; identity.ndimage.correlate1d-grid-wrap[answer]		-
-ndimage.convolve1d	function	0	1	identity.ndimage.convolve1d[answer]		every conformance case is a refusal
-ndimage.correlate	function	1	2	ndimage.correlate[answer]; identity.ndimage.correlate[answer]		-
-ndimage.convolve	function	0	1	identity.ndimage.convolve[answer]		no succeeding conformance case (owes a case)
-ndimage.gaussian_filter1d	function	0	1	identity.ndimage.gaussian-filter1d[answer]		every conformance case is a refusal
-ndimage.gaussian_filter	function	1	2	ndimage.gaussian_filter[answer]; identity.ndimage.gaussian-filter[answer]		-
-ndimage.uniform_filter1d	function	0	1	identity.ndimage.uniform-filter1d[answer]		no succeeding conformance case (owes a case)
-ndimage.uniform_filter	function	0	1	identity.ndimage.uniform-filter[answer]		no succeeding conformance case (owes a case)
-ndimage.prewitt	function	0	1	identity.ndimage.prewitt[answer]		no succeeding conformance case (owes a case)
-ndimage.sobel	function	0	1	identity.ndimage.sobel[answer]		no succeeding conformance case (owes a case)
-ndimage.laplace	function	0	1	identity.ndimage.laplace[answer]		no succeeding conformance case (owes a case)
-ndimage.gaussian_laplace	function	0	1	identity.ndimage.gaussian-laplace[answer]		no succeeding conformance case (owes a case)
-ndimage.generic_gradient_magnitude	function	1	2	ndimage.generic_gradient_magnitude[answer]; identity.ndimage.generic-gradient-magnitude[answer]		-
-ndimage.gaussian_gradient_magnitude	function	0	1	identity.ndimage.gaussian-gradient-magnitude[answer]		no succeeding conformance case (owes a case)
+ndimage.correlate1d	function	1	5	ndimage.correlate1d[answer]; identity.ndimage.correlate1d[answer]; identity.ndimage.correlate1d-mirror[answer]; identity.ndimage.correlate1d-grid-wrap[answer]; identity.ndimage.pair-correlate1d[answer]		-
+ndimage.convolve1d	function	0	2	identity.ndimage.convolve1d[answer]; identity.ndimage.pair-convolve1d[answer]		every conformance case is a refusal
+ndimage.correlate	function	1	3	ndimage.correlate[answer]; identity.ndimage.correlate[answer]; identity.ndimage.pair-correlate-weights[answer]		-
+ndimage.convolve	function	0	2	identity.ndimage.convolve[answer]; identity.ndimage.pair-convolve-both[answer]		every conformance case is a refusal
+ndimage.gaussian_filter1d	function	0	2	identity.ndimage.gaussian-filter1d[answer]; identity.ndimage.pair-gaussian1d[answer]		every conformance case is a refusal
+ndimage.gaussian_filter	function	1	3	ndimage.gaussian_filter[answer]; identity.ndimage.gaussian-filter[answer]; identity.ndimage.pair-gaussian[answer]		-
+ndimage.uniform_filter1d	function	0	2	identity.ndimage.uniform-filter1d[answer]; identity.ndimage.pair-uniform1d[answer]		no succeeding conformance case (owes a case)
+ndimage.uniform_filter	function	0	2	identity.ndimage.uniform-filter[answer]; identity.ndimage.pair-uniform[answer]		no succeeding conformance case (owes a case)
+ndimage.prewitt	function	0	2	identity.ndimage.prewitt[answer]; identity.ndimage.pair-prewitt[answer]		every conformance case is a refusal
+ndimage.sobel	function	0	2	identity.ndimage.sobel[answer]; identity.ndimage.pair-sobel[answer]		every conformance case is a refusal
+ndimage.laplace	function	0	2	identity.ndimage.laplace[answer]; identity.ndimage.pair-laplace[answer]		no succeeding conformance case (owes a case)
+ndimage.gaussian_laplace	function	0	2	identity.ndimage.gaussian-laplace[answer]; identity.ndimage.pair-gaussian-laplace[answer]		no succeeding conformance case (owes a case)
+ndimage.generic_gradient_magnitude	function	1	3	ndimage.generic_gradient_magnitude[answer]; identity.ndimage.generic-gradient-magnitude[answer]; identity.ndimage.pair-gradient[answer]		-
+ndimage.gaussian_gradient_magnitude	function	0	2	identity.ndimage.gaussian-gradient-magnitude[answer]; identity.ndimage.pair-gaussian-gradient[answer]		no succeeding conformance case (owes a case)
 ndimage.minimum_filter1d	function	0	1	identity.ndimage.minimum-filter1d[answer]		no succeeding conformance case (owes a case)
 ndimage.maximum_filter1d	function	0	1	identity.ndimage.maximum-filter1d[answer]		no succeeding conformance case (owes a case)
 ndimage.minimum_filter	function	0	1	identity.ndimage.minimum-filter[answer]		every conformance case is a refusal
@@ -1368,8 +1368,8 @@ ndimage.fourier_gaussian	function	0	2	identity.ndimage.fourier-gaussian[answer];
 ndimage.fourier_uniform	function	0	1	identity.ndimage.fourier-uniform[answer]		no succeeding conformance case (owes a case)
 ndimage.fourier_ellipsoid	function	0	2	identity.ndimage.fourier-ellipsoid[answer]; identity.ndimage.fourier-ellipsoid-ball[answer]		every conformance case is a refusal
 ndimage.fourier_shift	function	0	1	identity.ndimage.fourier-shift[answer]		no succeeding conformance case (owes a case)
-ndimage.shift	function	0	2	identity.ndimage.shift[answer]; identity.ndimage.shift-cubic[answer]		every conformance case is a refusal
-ndimage.rotate	function	1	3	ndimage.rotate[answer]; identity.ndimage.rotate[answer]; identity.ndimage.rotate-reshape[answer]		-
+ndimage.shift	function	0	3	identity.ndimage.shift[answer]; identity.ndimage.shift-cubic[answer]; identity.ndimage.pair-shift[answer]		every conformance case is a refusal
+ndimage.rotate	function	1	4	ndimage.rotate[answer]; identity.ndimage.rotate[answer]; identity.ndimage.rotate-reshape[answer]; identity.ndimage.pair-rotate[answer]		-
 ndimage.sum_labels	function	0	2	identity.ndimage.sum-labels[answer]; identity.ndimage.sum-labels-broadcast[answer]		every conformance case is a refusal
 ndimage.mean	function	0	1	identity.ndimage.mean[answer]		every conformance case is a refusal
 ndimage.variance	function	0	1	identity.ndimage.variance[answer]		no succeeding conformance case (owes a case)

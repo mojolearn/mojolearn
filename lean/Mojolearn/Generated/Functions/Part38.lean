@@ -19,7 +19,7 @@ end Mojolearn.Stats.Kstwobign
 
 namespace Mojolearn.Stats.Landau
 
-/-- Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the integral of exp(-t log(t) - z t) sin(pi t) over t > 0, over pi scale; 0 outside the support. Example: stats.landau.pdf(0.0) is 0.17885 (to five digits). Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.pdf`; returns its output. -/
+/-- Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the density of the variable whose characteristic function is exp(-|t| - (2 i / pi) t log|t|), as SciPy computes it: levy_stable's at alpha = 1 and beta = 1, over scale. Landau's own variable is pi z / 2 + log(pi / 2); 0 outside the support. Example: stats.landau.pdf(-0.28748648) is 0.2809 (to four digits). Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.pdf`; returns its output. -/
 def pdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 3042 "stats.landau.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -27,7 +27,7 @@ def pdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDAr
 def logpdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 3043 "stats.landau.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of exp(-e^-z w(t)) over t in (0, pi), over pi, w(t) = t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.cdf`; returns its output. -/
+/-- Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of exp(-e^(-pi z / 2) w(t)) over t in (0, pi), over pi, w(t) = (2 / pi) t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.cdf`; returns its output. -/
 def cdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 3044 "stats.landau.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 

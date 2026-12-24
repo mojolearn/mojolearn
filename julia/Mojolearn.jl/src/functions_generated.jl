@@ -14352,9 +14352,9 @@ svd(a; full_matrices = Mojolearn._UNSET, compute_uv = Mojolearn._UNSET, overwrit
 """
     expm(A; numeric_mode, device, kwargs...)
 
-Compute the matrix exponential of an array (scipy.linalg.expm): scaling and squaring with a Pade approximant whose degree and scaling are chosen from the norms of the matrix powers, as SciPy's. A is (n, n) of any order, or a stack (..., n, n) of any rank, exponentiated matrix by matrix; one element of fewer than two dimensions gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. Differences from SciPy: the result is float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU; an infinity or NaN in A is refused (SciPy's answer then holds NaN). Raises LinAlgError for an A of fewer than two dimensions or whose last two are not square, ValueError for a non-finite A or a singular Pade denominator. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
+Compute the matrix exponential of an array (scipy.linalg.expm): scaling and squaring with a Pade approximant whose degree and scaling are chosen from the norms of the matrix powers, as SciPy's. A is (n, n) of any order, or a stack (..., n, n) of any rank, exponentiated matrix by matrix; one element of fewer than two dimensions gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. A complex A = X + iY goes through the real matrix [[X, -Y], [Y, X]]. Differences from SciPy: the result is float32, or complex64 for a complex A (float64 and complex128 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU; an infinity or NaN in A is refused (SciPy's answer then holds NaN). Raises LinAlgError for an A of fewer than two dimensions or whose last two are not square, ValueError for a non-finite A or a singular Pade denominator. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
 
-- `A`: an array (F32).
+- `A`: an array (F32/C64).
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -14790,7 +14790,7 @@ matrix_balance(A; permute = Mojolearn._UNSET, scale = Mojolearn._UNSET, separate
 
 Matrix square root (scipy.linalg.sqrtm): the principal square root X, X @ X = A, whose eigenvalues have a non-negative real part. A is (N, N), or a stack (..., N, N) taken matrix by matrix. The result is float32 when no eigenvalue of any A is negative, complex64 for the whole call otherwise. The square root is taken on A's complex Schur form by the recurrence of the triangular matrix, one order on every device, so the same bits come out on the CPU and on every GPU. A singular A may have no square root: the call then warns (RuntimeWarning) that the result may be inaccurate, as SciPy does. Differences from SciPy: the result is float32 or complex64 (float64 input is converted once), and a one-element A of fewer than two dimensions gives [[sqrt(a)]]. Raises LinAlgError when A is not square, ValueError for an infinity or NaN. Example: sqrtm([[1, 3], [1, 4]]) is [[0.7559, 1.1339], [0.3780, 1.8898]].
 
-- `A`: an array (F32).
+- `A`: an array (F32/C64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (sqrtm).
@@ -14802,7 +14802,7 @@ sqrtm(A; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojole
 
 Matrix logarithm (scipy.linalg.logm): the principal logarithm L, expm(L) = A, whose eigenvalues have an imaginary part in (-pi, pi]. A is (N, N), or a stack (..., N, N) taken matrix by matrix. The result is float32 when no eigenvalue of any A is negative, complex64 for the whole call otherwise. The logarithm is taken on A's complex Schur form by inverse scaling and squaring, one order on every device, so the same bits come out on the CPU and on every GPU. A singular A has no logarithm: the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: the result is float32 or complex64 (float64 input is converted once). Raises ValueError when A is not square or holds an infinity or NaN. Example: logm([[1, 3], [1, 4]]) is [[-1.0257, 2.0514], [0.6838, 1.0257]].
 
-- `A`: an array (F32).
+- `A`: an array (F32/C64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (logm).
@@ -14812,9 +14812,9 @@ logm(A; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolea
 """
     signm(A; device, kwargs...)
 
-Matrix sign function (scipy.linalg.signm): the matrix with A's eigenvectors and the signs of the real parts of its eigenvalues, +1 or -1, so signm(A) @ signm(A) is the identity when no eigenvalue has a zero real part (an eigenvalue of zero real part gives 0). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The sign of a real matrix is real: the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: the sign is taken on A's complex Schur form directly, and float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: signm([[1, 3], [1, -1]]) is [[0.5, 1.5], [0.5, -0.5]].
+Matrix sign function (scipy.linalg.signm): the matrix with A's eigenvectors and the signs of the real parts of its eigenvalues, +1 or -1, so signm(A) @ signm(A) is the identity when no eigenvalue has a zero real part (an eigenvalue of zero real part gives 0). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The sign of a real matrix is real: the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: the sign is taken on A's complex Schur form directly, and float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: signm([[1, 3], [1, -1]]) is [[0.5, 1.5], [0.5, -0.5]].
 
-- `A`: an array (F32).
+- `A`: an array (F32/C64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (signm).
@@ -14826,7 +14826,7 @@ signm(A; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojole
 
 The fractional power of a matrix (scipy.linalg.fractional_matrix_power): A to the real power t, exp(t log A) with the principal logarithm; a whole t is a product of A's (and of its inverse's for a negative t). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The result is float32 for a whole t and when no eigenvalue of any A is negative, complex64 for the whole call otherwise. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 or complex64 (float64 input is converted once), and LinAlgError is raised for a negative power of a singular matrix and for a power between 0 and 1 of a matrix whose zero eigenvalue has too few eigenvectors, which has none. Raises ValueError when A is not square or holds an infinity or NaN, or when t is not finite. Example: fractional_matrix_power([[1, 3], [1, 4]], 0.5) is [[0.7559, 1.1339], [0.3780, 1.8898]].
 
-- `A`: an array (F32).
+- `A`: an array (F32/C64).
 - `t` (required): The power, any real number.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -14837,9 +14837,9 @@ fractional_matrix_power(A; t, device = Mojolearn._UNSET, kwargs...) = Mojolearn.
 """
     cosm(A; device, kwargs...)
 
-Matrix cosine (scipy.linalg.cosm): the real part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: cosm([[0, 1], [-1, 0]]) is cosh(1) times the identity, [[1.5431, 0], [0, 1.5431]].
+Matrix cosine (scipy.linalg.cosm): the real part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: cosm([[0, 1], [-1, 0]]) is cosh(1) times the identity, [[1.5431, 0], [0, 1.5431]].
 
-- `A`: an array (F32).
+- `A`: an array (F32/C64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (cosm).
@@ -14849,9 +14849,9 @@ cosm(A; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolea
 """
     sinm(A; device, kwargs...)
 
-Matrix sine (scipy.linalg.sinm): the imaginary part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinm([[0, 1], [-1, 0]]) is sinh(1) times A, [[0, 1.1752], [-1.1752, 0]].
+Matrix sine (scipy.linalg.sinm): the imaginary part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinm([[0, 1], [-1, 0]]) is sinh(1) times A, [[0, 1.1752], [-1.1752, 0]].
 
-- `A`: an array (F32).
+- `A`: an array (F32/C64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (sinm).
@@ -14861,9 +14861,9 @@ sinm(A; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolea
 """
     tanm(A; device, kwargs...)
 
-Matrix tangent (scipy.linalg.tanm): the solution X of cosm(A) @ X = sinm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises LinAlgError when cosm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanm([[0, 1], [-1, 0]]) is tanh(1) times A, [[0, 0.7616], [-0.7616, 0]].
+Matrix tangent (scipy.linalg.tanm): the solution X of cosm(A) @ X = sinm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises LinAlgError when cosm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanm([[0, 1], [-1, 0]]) is tanh(1) times A, [[0, 0.7616], [-0.7616, 0]].
 
-- `A`: an array (F32).
+- `A`: an array (F32/C64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (tanm).
@@ -14873,9 +14873,9 @@ tanm(A; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolea
 """
     coshm(A; device, kwargs...)
 
-Hyperbolic matrix cosine (scipy.linalg.coshm): (expm(A) + expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: coshm([[0, 1], [-1, 0]]) is cos(1) times the identity, [[0.5403, 0], [0, 0.5403]].
+Hyperbolic matrix cosine (scipy.linalg.coshm): (expm(A) + expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: coshm([[0, 1], [-1, 0]]) is cos(1) times the identity, [[0.5403, 0], [0, 0.5403]].
 
-- `A`: an array (F32).
+- `A`: an array (F32/C64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (coshm).
@@ -14885,9 +14885,9 @@ coshm(A; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojole
 """
     sinhm(A; device, kwargs...)
 
-Hyperbolic matrix sine (scipy.linalg.sinhm): (expm(A) - expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinhm([[0, 1], [-1, 0]]) is sin(1) times A, [[0, 0.8415], [-0.8415, 0]].
+Hyperbolic matrix sine (scipy.linalg.sinhm): (expm(A) - expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinhm([[0, 1], [-1, 0]]) is sin(1) times A, [[0, 0.8415], [-0.8415, 0]].
 
-- `A`: an array (F32).
+- `A`: an array (F32/C64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (sinhm).
@@ -14897,9 +14897,9 @@ sinhm(A; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojole
 """
     tanhm(A; device, kwargs...)
 
-Hyperbolic matrix tangent (scipy.linalg.tanhm): the solution X of coshm(A) @ X = sinhm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises LinAlgError when coshm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanhm([[0, 1], [-1, 0]]) is tan(1) times A, [[0, 1.5574], [-1.5574, 0]].
+Hyperbolic matrix tangent (scipy.linalg.tanhm): the solution X of coshm(A) @ X = sinhm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises LinAlgError when coshm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanhm([[0, 1], [-1, 0]]) is tan(1) times A, [[0, 1.5574], [-1.5574, 0]].
 
-- `A`: an array (F32).
+- `A`: an array (F32/C64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (tanhm).
@@ -14911,7 +14911,7 @@ tanhm(A; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojole
 
 Evaluate a matrix function (scipy.linalg.funm) named by a word: func is 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh', and the result is that of linalg.expm, logm, sqrtm, sinm, cosm, sinhm, coshm or tanhm. A is (N, N), or a stack (..., N, N) taken matrix by matrix. disp=False returns (result, errest): errest is SciPy's estimate, the rounding unit times the size of the part of A's triangular form above the diagonal over the smallest distance of two eigenvalues, between the rounding unit and 1; it is large for a matrix with near eigenvalues that is far from normal. Differences from SciPy: SciPy calls a Python function on the eigenvalues; a function cannot be called inside an operation that runs on every device, so the function is named; nothing is printed; the result is float32, or complex64 where logm's and sqrtm's are. Raises ValueError for an unknown name, for an A that is not square, or for an infinity or NaN. Example: funm([[1, 3], [1, 4]], 'sqrt') is [[0.7559, 1.1339], [0.3780, 1.8898]].
 
-- `A`: an array (F32).
+- `A`: an array (F32/C64).
 - `func` (required): The function's name: 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh'.
 - `disp` (default `true`): True returns the result alone; False returns (result, errest).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -14923,10 +14923,10 @@ funm(A; func, disp = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = M
 """
     expm_frechet(A, E; method, compute_expm, check_finite, device, kwargs...)
 
-Frechet derivative of the matrix exponential of A in the direction E (scipy.linalg.expm_frechet): returns (expm(A), L), or L alone with compute_expm=False, where expm(A + h E) = expm(A) + h L + O(h^2). method 'SPS' (None, the default, is that) differentiates the scaling, the Pade approximant and the squarings of the exponential; 'blockEnlarge' reads both from linalg.expm of the block matrix [[A, E], [0, A]], which takes about twice the work. The same bits come out on the CPU and on every GPU. A and E are (N, N), or stacks that broadcast. Differences from SciPy: the results are float32 (float64 input is converted once). Raises ValueError when A or E is not square, when their shapes differ, or (with check_finite) for an infinity or NaN. Example: expm_frechet([[0, 1], [0, 0]], [[0, 0], [1, 0]]) is ([[1, 1], [0, 1]], [[1/2, 1/6], [1, 1/2]]).
+Frechet derivative of the matrix exponential of A in the direction E (scipy.linalg.expm_frechet): returns (expm(A), L), or L alone with compute_expm=False, where expm(A + h E) = expm(A) + h L + O(h^2). method 'SPS' (None, the default, is that) differentiates the scaling, the Pade approximant and the squarings of the exponential; 'blockEnlarge' reads both from linalg.expm of the block matrix [[A, E], [0, A]], which takes about twice the work. The same bits come out on the CPU and on every GPU. A and E are (N, N), or stacks that broadcast. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when A or E is not square, when their shapes differ, or (with check_finite) for an infinity or NaN. Example: expm_frechet([[0, 1], [0, 0]], [[0, 0], [1, 0]]) is ([[1, 1], [0, 1]], [[1/2, 1/6], [1, 1/2]]).
 
-- `A`: an array (F32).
-- `E`: an array (F32).
+- `A`: an array (F32/C64).
+- `E`: an array (F32/C64).
 - `method` (default `nothing`): 'SPS' (None is that) or 'blockEnlarge'.
 - `compute_expm` (default `true`): Also return expm(A).
 - `check_finite` (default `true`): Refuse an infinity or NaN in A or E; False skips the check, as SciPy's does.
@@ -14939,9 +14939,9 @@ expm_frechet(A, E; method = Mojolearn._UNSET, compute_expm = Mojolearn._UNSET, c
 """
     expm_cond(A; check_finite, device, kwargs...)
 
-Relative condition number of the matrix exponential in the Frobenius norm (scipy.linalg.expm_cond): the 2-norm of the matrix of the Frechet derivative, times the norm of A, over the norm of expm(A). A is (N, N), or a stack (..., N, N), which gives one number per matrix. The derivative is an (N^2, N^2) matrix, whose singular values are linalg.svdvals'; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError when A is not square, holds no element, or (with check_finite) holds an infinity or NaN. Example: expm_cond([[1, 0], [0, 0]]) is e / sqrt(e^2 + 1) = 0.9385.
+Relative condition number of the matrix exponential in the Frobenius norm (scipy.linalg.expm_cond): the 2-norm of the matrix of the Frechet derivative, times the norm of A, over the norm of expm(A). A is (N, N), or a stack (..., N, N), which gives one number per matrix. The derivative is an (N^2, N^2) matrix, whose singular values are linalg.svdvals'; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when A is not square, holds no element, or (with check_finite) holds an infinity or NaN. Example: expm_cond([[1, 0], [0, 0]]) is e / sqrt(e^2 + 1) = 0.9385.
 
-- `A`: an array (F32).
+- `A`: an array (F32/C64).
 - `check_finite` (default `true`): Refuse an infinity or NaN in A; False skips the check, as SciPy's does.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -14952,11 +14952,11 @@ expm_cond(A; check_finite = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs.
 """
     solve_sylvester(a, b, q; device, kwargs...)
 
-Solve the Sylvester equation a x + x b = q for x (scipy.linalg.solve_sylvester), by the Bartels-Stewart method: a and b are brought to their complex Schur forms, the triangular equation is solved, and the answer is taken back. a is (M, M), b (N, N), q (M, N) and x (M, N); stacks broadcast over their leading extents. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When a and -b have a common eigenvalue, or nearly so, the equation has no unique solution: the coefficients are perturbed and the call warns (RuntimeWarning). Differences from SciPy: x is float32 (float64 input is converted once), and SciPy gives no such warning here. Raises ValueError when a or b is not square, when q's shape does not match, or for an infinity or NaN. Example: solve_sylvester([[-3, -2, 0], [-1, -1, 3], [3, -5, -1]], [[1]], [[1], [2], [3]]) is [[0.0625], [-0.5625], [0.6875]].
+Solve the Sylvester equation a x + x b = q for x (scipy.linalg.solve_sylvester), by the Bartels-Stewart method: a and b are brought to their complex Schur forms, the triangular equation is solved, and the answer is taken back. a is (M, M), b (N, N), q (M, N) and x (M, N); stacks broadcast over their leading extents. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When a and -b have a common eigenvalue, or nearly so, the equation has no unique solution: the coefficients are perturbed and the call warns (RuntimeWarning). Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and SciPy gives no such warning here. Raises ValueError when a or b is not square, when q's shape does not match, or for an infinity or NaN. Example: solve_sylvester([[-3, -2, 0], [-1, -1, 3], [3, -5, -1]], [[1]], [[1], [2], [3]]) is [[0.0625], [-0.5625], [0.6875]].
 
-- `a`: an array (F32).
-- `b`: an array (F32).
-- `q`: an array (F32).
+- `a`: an array (F32/C64).
+- `b`: an array (F32/C64).
+- `q`: an array (F32/C64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (x).
@@ -14966,10 +14966,10 @@ solve_sylvester(a, b, q; device = Mojolearn._UNSET, kwargs...) = Mojolearn._func
 """
     solve_continuous_lyapunov(a, q; device, kwargs...)
 
-Solve the continuous Lyapunov equation a x + x a^T = q for x (scipy.linalg.solve_continuous_lyapunov), by the Bartels-Stewart method on a's complex Schur form. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When two eigenvalues of a sum to zero, or nearly so, the coefficients are perturbed and the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not square, when their shapes differ, or for an infinity or NaN. Example: solve_continuous_lyapunov([[1, 1], [0, 2]], [[6, 9], [9, 12]]) is [[1, 2], [2, 3]].
+Solve the continuous Lyapunov equation a x + x a^T = q for x (scipy.linalg.solve_continuous_lyapunov), by the Bartels-Stewart method on a's complex Schur form. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When two eigenvalues of a sum to zero, or nearly so, the coefficients are perturbed and the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when a or q is not square, when their shapes differ, or for an infinity or NaN. Example: solve_continuous_lyapunov([[1, 1], [0, 2]], [[6, 9], [9, 12]]) is [[1, 2], [2, 3]].
 
-- `a`: an array (F32).
-- `q`: an array (F32).
+- `a`: an array (F32/C64).
+- `q`: an array (F32/C64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (x).
@@ -14979,10 +14979,10 @@ solve_continuous_lyapunov(a, q; device = Mojolearn._UNSET, kwargs...) = Mojolear
 """
     solve_discrete_lyapunov(a, q; method, device, kwargs...)
 
-Solve the discrete Lyapunov equation a x a^T - x + q = 0 for x (scipy.linalg.solve_discrete_lyapunov). method 'direct' solves the (M^2, M^2) linear system of the entries of x; 'bilinear' turns the equation into a continuous one and solves that by the Bartels-Stewart method; None takes 'direct' for M below 10 and 'bilinear' from there, as SciPy does. The direct system holds M^4 entries (400 megabytes at M = 100, several times over while it is solved), so ask for 'direct' only for a small M. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not square, when their shapes differ, for an unknown method, or for an infinity or NaN, LinAlgError when the system is singular. Example: solve_discrete_lyapunov([[0.5, 1], [0, 0.25]], [[-13, -4], [-4, 15]]) is [[4, 0], [0, 16]].
+Solve the discrete Lyapunov equation a x a^T - x + q = 0 for x (scipy.linalg.solve_discrete_lyapunov). method 'direct' solves the (M^2, M^2) linear system of the entries of x; 'bilinear' turns the equation into a continuous one and solves that by the Bartels-Stewart method; None takes 'direct' for M below 10 and 'bilinear' from there, as SciPy does. The direct system holds M^4 entries (400 megabytes at M = 100, several times over while it is solved), so ask for 'direct' only for a small M. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when a or q is not square, when their shapes differ, for an unknown method, or for an infinity or NaN, LinAlgError when the system is singular. Example: solve_discrete_lyapunov([[0.5, 1], [0, 0.25]], [[-13, -4], [-4, 15]]) is [[4, 0], [0, 16]].
 
-- `a`: an array (F32).
-- `q`: an array (F32).
+- `a`: an array (F32/C64).
+- `q`: an array (F32/C64).
 - `method` (default `nothing`): 'direct', 'bilinear', or None, which chooses by M.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -14993,14 +14993,14 @@ solve_discrete_lyapunov(a, q; method = Mojolearn._UNSET, device = Mojolearn._UNS
 """
     solve_continuous_are(a, b, q, r; e, s, balanced, device, kwargs...)
 
-Solve the continuous-time algebraic Riccati equation a^T x + x a - x b r^-1 b^T x + q = 0 for the stabilizing x (scipy.linalg.solve_continuous_are); with e and s, a^T x e + e^T x a - (e^T x b + s) r^-1 (b^T x e + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so r is never inverted. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular r or e, or an infinity or NaN. Example: solve_continuous_are([[4, 3], [-4.5, -3.5]], [[1], [-1]], [[9, 6], [6, 4]], 1) is (1 + sqrt(2)) [[9, 6], [6, 4]].
+Solve the continuous-time algebraic Riccati equation a^T x + x a - x b r^-1 b^T x + q = 0 for the stabilizing x (scipy.linalg.solve_continuous_are); with e and s, a^T x e + e^T x a - (e^T x b + s) r^-1 (b^T x e + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so r is never inverted. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular r or e, or an infinity or NaN. Example: solve_continuous_are([[4, 3], [-4.5, -3.5]], [[1], [-1]], [[9, 6], [6, 4]], 1) is (1 + sqrt(2)) [[9, 6], [6, 4]].
 
-- `a`: an array (F32).
-- `b`: an array (F32).
-- `q`: an array (F32).
-- `r`: an array (F32).
-- `e`: an array (F32), optional.
-- `s`: an array (F32), optional.
+- `a`: an array (F32/C64).
+- `b`: an array (F32/C64).
+- `q`: an array (F32/C64).
+- `r`: an array (F32/C64).
+- `e`: an array (F32/C64), optional.
+- `s`: an array (F32/C64), optional.
 - `balanced` (default `true`): Scale the extended pencil by powers of two before it is factored (the default); False leaves it as it is.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -15011,14 +15011,14 @@ solve_continuous_are(a, b, q, r; e = nothing, s = nothing, balanced = Mojolearn.
 """
     solve_discrete_are(a, b, q, r; e, s, balanced, device, kwargs...)
 
-Solve the discrete-time algebraic Riccati equation a^T x a - x - (a^T x b) (r + b^T x b)^-1 (b^T x a) + q = 0 for the stabilizing x (scipy.linalg.solve_discrete_are); with e and s, a^T x a - e^T x e - (a^T x b + s) (r + b^T x b)^-1 (b^T x a + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so neither a nor r is inverted and either may be singular. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular e, or an infinity or NaN. Example: solve_discrete_are([[0, 1], [1, 0]], I, I, I), I the 2 by 2 identity, is 1.6180 I (the golden ratio).
+Solve the discrete-time algebraic Riccati equation a^T x a - x - (a^T x b) (r + b^T x b)^-1 (b^T x a) + q = 0 for the stabilizing x (scipy.linalg.solve_discrete_are); with e and s, a^T x a - e^T x e - (a^T x b + s) (r + b^T x b)^-1 (b^T x a + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so neither a nor r is inverted and either may be singular. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular e, or an infinity or NaN. Example: solve_discrete_are([[0, 1], [1, 0]], I, I, I), I the 2 by 2 identity, is 1.6180 I (the golden ratio).
 
-- `a`: an array (F32).
-- `b`: an array (F32).
-- `q`: an array (F32).
-- `r`: an array (F32).
-- `e`: an array (F32), optional.
-- `s`: an array (F32), optional.
+- `a`: an array (F32/C64).
+- `b`: an array (F32/C64).
+- `q`: an array (F32/C64).
+- `r`: an array (F32/C64).
+- `e`: an array (F32/C64), optional.
+- `s`: an array (F32/C64), optional.
 - `balanced` (default `true`): Scale the extended pencil by powers of two before it is factored (the default); False leaves it as it is.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -15031,8 +15031,8 @@ solve_discrete_are(a, b, q, r; e = nothing, s = nothing, balanced = Mojolearn._U
 
 QZ decomposition of a pair of square matrices (scipy.linalg.qz): (AA, BB, Q, Z) with A = Q @ AA @ Z^T and B = Q @ BB @ Z^T, Q and Z orthogonal, BB upper triangular with a non-negative diagonal and AA quasi-triangular (a 2 by 2 block on its diagonal for each complex pair of eigenvalues, BB's block diagonal there). output='complex' gives the triangular form, with unitary Q and Z and A = Q @ AA @ Z^H. A and B are (N, N), or stacks that broadcast. The QZ iteration is linalg.eig's, one order on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 or complex64 (float64 input is converted once), and check_finite=False still refuses an infinity or NaN, for which the iteration has no answer. sort is reserved, as in SciPy: use ordqz. Raises ValueError when A and B are not square and of one shape, for an unknown output, or for an infinity or NaN, LinAlgError when the iteration does not converge. Example: qz([[1, 2], [0, 3]], [[1, 1], [0, 1]]) returns the two matrices themselves (they already have the form) with Q and Z the identity.
 
-- `A`: an array (F32).
-- `B`: an array (F32).
+- `A`: an array (F32/C64).
+- `B`: an array (F32/C64).
 - `output` (default `"real"`): 'real' (or 'r'): the real quasi-triangular form. 'complex' (or 'c'): the complex triangular form.
 - `lwork` (default `nothing`): The size of LAPACK's workspace in SciPy, a hint for speed: the value does not change the result.
 - `sort` (default `nothing`): None only, as in SciPy: ordqz gives the form in a chosen order.
@@ -15050,8 +15050,8 @@ qz(A, B; output = Mojolearn._UNSET, lwork = Mojolearn._UNSET, sort = Mojolearn._
 
 QZ decomposition of a pair of square matrices in a chosen order of the eigenvalues (scipy.linalg.ordqz): (AA, BB, alpha, beta, Q, Z), qz's form with the eigenvalues alpha / beta that sort names first on the diagonal: 'lhp' the open left half-plane, 'rhp' the open right one, 'iuc' inside the unit circle, 'ouc' outside it (an eigenvalue at infinity, beta 0, is outside). A and B are (N, N), or stacks that broadcast. Blocks are exchanged one pair at a time in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 and complex64 (float64 input is converted once); a function of the caller's is not taken for sort; check_finite=False still refuses an infinity or NaN. Raises ValueError when A and B are not square and of one shape, for an unknown sort or output, or when two eigenvalues are too close to exchange. Example: ordqz([[1, 0], [0, -2]], [[1, 0], [0, 1]]) has AA = [[-2, 0], [0, 1]] and alpha / beta = [-2, 1].
 
-- `A`: an array (F32).
-- `B`: an array (F32).
+- `A`: an array (F32/C64).
+- `B`: an array (F32/C64).
 - `sort` (default `"lhp"`): The eigenvalues that come first: 'lhp', 'rhp', 'iuc' or 'ouc'.
 - `output` (default `"real"`): 'real' (or 'r'): the real quasi-triangular form. 'complex' (or 'c'): the complex triangular form.
 - `overwrite_a` (default `false`): A hint for speed in SciPy: the value does not change the result, and the array is never written.
@@ -15068,8 +15068,8 @@ ordqz(A, B; sort = Mojolearn._UNSET, output = Mojolearn._UNSET, overwrite_a = Mo
 
 Convert a real Schur form to a complex Schur form (scipy.linalg.rsf2csf): from T quasi-triangular and Z orthogonal, as linalg.schur returns them, an upper triangular T and a unitary Z of the same matrix, Z @ T @ Z^H. T and Z are (M, M), or stacks that broadcast. Each 2 by 2 block is made triangular by one unitary step, in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are always complex64 (SciPy keeps a T without a 2 by 2 block real), and the phases of the vectors are this library's. Raises ValueError when Z or T is not square, when their shapes differ, or for an infinity or NaN. Example: rsf2csf([[1, 2], [0, 3]], [[1, 0], [0, 1]]) returns the same two matrices as complex64.
 
-- `T`: an array (F32).
-- `Z`: an array (F32).
+- `T`: an array (F32/C64).
+- `Z`: an array (F32/C64).
 - `check_finite` (default `true`): Refuse an infinity or NaN in T or Z before anything else is checked. With False one in T is still refused.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -15080,13 +15080,13 @@ rsf2csf(T, Z; check_finite = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs
 """
     qr_multiply(a, c; mode, pivoting, conjugate, overwrite_a, overwrite_c, device, kwargs...)
 
-Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32 (float64 input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
+Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
 
-- `a`: an array (F32).
-- `c`: an array (F32).
+- `a`: an array (F32/C64).
+- `c`: an array (F32/C64).
 - `mode` (default `"right"`): 'right' gives c @ Q, 'left' gives Q @ c.
 - `pivoting` (default `false`): False: no column pivoting. The column-pivoted factorization is refused.
-- `conjugate` (default `false`): Multiply with the conjugate of Q; Q is real here and is its own conjugate, so the value does not change the result.
+- `conjugate` (default `false`): Multiply with the conjugate of Q; a real Q is its own conjugate.
 - `overwrite_a` (default `false`): A hint for speed in SciPy: the value does not change the result, and the array is never written.
 - `overwrite_c` (default `false`): With mode 'left' and M > N: c has M rows (of which SciPy's in-place product overwrites the first N). c is never written.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -15098,9 +15098,9 @@ qr_multiply(a, c; mode = Mojolearn._UNSET, pivoting = Mojolearn._UNSET, conjugat
 """
     rq(a; overwrite_a, lwork, mode, check_finite, device, kwargs...)
 
-RQ decomposition of a matrix (scipy.linalg.rq): a = R @ Q with R upper triangular and the rows of Q orthonormal. a is (M, N), or a stack (..., M, N). mode 'full' gives R (M, N) and Q (N, N), 'economic' R (M, K) and Q (K, N) with K = min(M, N), 'r' only R, (M, N). It is linalg.qr of the matrix with its rows and columns reversed, so the same bits come out on the CPU and on every GPU, and R's diagonal is not negative. Differences from SciPy: the results are float32 (float64 input is converted once), and the signs follow that rule (SciPy's follow LAPACK's reflectors). Raises ValueError for an a of fewer than two dimensions, an unknown mode, or (with check_finite) an infinity or NaN. Example: rq([[2, 1], [3, 4]]) is ([[1, 2], [0, 5]], [[0.8, -0.6], [0.6, 0.8]]).
+RQ decomposition of a matrix (scipy.linalg.rq): a = R @ Q with R upper triangular and the rows of Q orthonormal. a is (M, N), or a stack (..., M, N). mode 'full' gives R (M, N) and Q (N, N), 'economic' R (M, K) and Q (K, N) with K = min(M, N), 'r' only R, (M, N). It is linalg.qr of the matrix with its rows and columns reversed, so the same bits come out on the CPU and on every GPU, and R's diagonal is not negative. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and the signs follow that rule (SciPy's follow LAPACK's reflectors). Raises ValueError for an a of fewer than two dimensions, an unknown mode, or (with check_finite) an infinity or NaN. Example: rq([[2, 1], [3, 4]]) is ([[1, 2], [0, 5]], [[0.8, -0.6], [0.6, 0.8]]).
 
-- `a`: an array (F32).
+- `a`: an array (F32/C64).
 - `overwrite_a` (default `false`): A hint for speed in SciPy: the value does not change the result, and the array is never written.
 - `lwork` (default `nothing`): The size of LAPACK's workspace in SciPy, a hint for speed: the value does not change the result.
 - `mode` (default `"full"`): What is returned: 'full' both factors, 'r' only R, 'economic' the smaller factors.
@@ -15114,9 +15114,9 @@ rq(a; overwrite_a = Mojolearn._UNSET, lwork = Mojolearn._UNSET, mode = Mojolearn
 """
     pinvh(a; atol, rtol, lower, return_rank, check_finite, device, kwargs...)
 
-Compute the (Moore-Penrose) pseudo-inverse of a symmetric matrix (scipy.linalg.pinvh): B = V diag(w) V^T from the eigen-decomposition of the symmetric matrix that a's lower (the default) or upper triangle defines, w = 1/s for every eigenvalue whose magnitude is above atol + rtol * max(|s|) and 0 for the rest. a is (N, N), or a stack (..., N, N). The eigen-decomposition is linalg.eigh's, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and the default rtol is N times float32's epsilon for every input dtype. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a negative atol or rtol, for an a that is not square, or for an infinity or NaN. Example: pinvh([[1, 1], [1, 1]], return_rank=True) is ([[0.25, 0.25], [0.25, 0.25]], 1).
+Compute the (Moore-Penrose) pseudo-inverse of a real symmetric or complex Hermitian matrix (scipy.linalg.pinvh): B = V diag(w) V^H from the eigen-decomposition of the matrix that a's lower (the default) or upper triangle defines, w = 1/s for every eigenvalue whose magnitude is above atol + rtol * max(|s|) and 0 for the rest. a is (N, N), or a stack (..., N, N). The eigen-decomposition is linalg.eigh's, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32, or complex64 for complex arrays (64-bit input is converted once), and the default rtol is N times float32's epsilon for every input dtype. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a negative atol or rtol, for an a that is not square, or for an infinity or NaN. Example: pinvh([[1, 1], [1, 1]], return_rank=True) is ([[0.25, 0.25], [0.25, 0.25]], 1).
 
-- `a`: an array (F32).
+- `a`: an array (F32/C64).
 - `atol` (default `nothing`): Absolute threshold for the small eigenvalues; None is 0.
 - `rtol` (default `nothing`): Relative threshold, a multiple of the largest magnitude of an eigenvalue; None is N times float32's machine epsilon.
 - `lower` (default `true`): Read a's lower triangle (the default) or its upper one.
@@ -15131,10 +15131,10 @@ pinvh(a; atol = Mojolearn._UNSET, rtol = Mojolearn._UNSET, lower = Mojolearn._UN
 """
     subspace_angles(A, B; device, kwargs...)
 
-The angles between the column spaces of two matrices (scipy.linalg.subspace_angles), in radians, largest first: min(rank A, rank B) of them. A is (M, N) and B (M, K), or stacks that broadcast. Orthonormal bases are linalg.orth's; an angle is read from the cosines, or from the sines where it is small, which keeps small angles accurate; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError for an A or B of fewer than two dimensions, when their rows differ, or for an infinity or NaN. Example: subspace_angles([[1, 0], [0, 1], [0, 0]], [[1, 0], [0, 1], [0, 1]]) is [pi/4, 0].
+The angles between the column spaces of two matrices (scipy.linalg.subspace_angles), in radians, largest first: min(rank A, rank B) of them. A is (M, N) and B (M, K), or stacks that broadcast. Orthonormal bases are linalg.orth's; an angle is read from the cosines, or from the sines where it is small, which keeps small angles accurate; the same bits come out on the CPU and on every GPU. A and B may be complex; the angles are real. Differences from SciPy: the result is float32 (64-bit input is converted once). Raises ValueError for an A or B of fewer than two dimensions, when their rows differ, or for an infinity or NaN. Example: subspace_angles([[1, 0], [0, 1], [0, 0]], [[1, 0], [0, 1], [0, 1]]) is [pi/4, 0].
 
-- `A`: an array (F32).
-- `B`: an array (F32).
+- `A`: an array (F32/C64).
+- `B`: an array (F32/C64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (theta).
@@ -15144,12 +15144,12 @@ subspace_angles(A, B; device = Mojolearn._UNSET, kwargs...) = Mojolearn._functio
 """
     cossin(X; X12, X21, X22, p, q, separate, swap_sign, compute_u, compute_vh, device, kwargs...)
 
-Cosine-sine decomposition of an orthogonal matrix (scipy.linalg.cossin): X = u @ cs @ vh, where p rows and q columns divide X into four blocks, u = diag(U1, U2) with U1 (p, p), vh = diag(V1, V2) with V1 (q, q), all orthogonal, and cs holds the cosines and sines of the angles theta, in ascending order, between identity and zero blocks. X is (M, M), or a stack (..., M, M), with p or q; or, without them, the tuple (X11, X12, X21, X22) of its four blocks (other languages give the blocks as four arguments). separate=True returns ((U1, U2), theta, (V1, V2)) instead of the matrices. The factors come from linalg.svd's and linalg.qr's computations, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once); and the signs, which the decomposition leaves free in pairs, follow one rule: the largest entry of each row of V1, and of each row of V2 beside an identity block, is positive. X is taken to be orthogonal, as SciPy takes it. Raises ValueError when X is not square, when p or q is not between 0 and M, when the blocks do not fit, or for an infinity or NaN. Example: the cs of cossin([[0.8, -0.6], [0.6, 0.8]], p=1, q=1) is [[0.8, -0.6], [0.6, 0.8]].
+Cosine-sine decomposition of an orthogonal or unitary matrix (scipy.linalg.cossin): X = u @ cs @ vh, where p rows and q columns divide X into four blocks, u = diag(U1, U2) with U1 (p, p), vh = diag(V1, V2) with V1 (q, q), all orthogonal, and cs holds the cosines and sines of the angles theta, in ascending order, between identity and zero blocks. X is (M, M), or a stack (..., M, M), with p or q; or, without them, the tuple (X11, X12, X21, X22) of its four blocks (other languages give the blocks as four arguments). separate=True returns ((U1, U2), theta, (V1, V2)) instead of the matrices. The factors come from linalg.svd's and linalg.qr's computations, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once); and the signs, which the decomposition leaves free in pairs, follow one rule: the largest entry of each row of V1, and of each row of V2 beside an identity block, is positive. X is taken to be orthogonal, as SciPy takes it. Raises ValueError when X is not square, when p or q is not between 0 and M, when the blocks do not fit, or for an infinity or NaN. Example: the cs of cossin([[0.8, -0.6], [0.6, 0.8]], p=1, q=1) is [[0.8, -0.6], [0.6, 0.8]].
 
-- `X`: an array (F32).
-- `X12`: an array (F32), optional.
-- `X21`: an array (F32), optional.
-- `X22`: an array (F32), optional.
+- `X`: an array (F32/C64).
+- `X12`: an array (F32/C64), optional.
+- `X21`: an array (F32/C64), optional.
+- `X22`: an array (F32/C64), optional.
 - `p` (default `nothing`): The rows of the upper blocks, 0 < p < M; None is 1 when q is given.
 - `q` (default `nothing`): The columns of the left blocks, 0 < q < M; None is 1 when p is given.
 - `separate` (default `false`): Return the parts, ((U1, U2), theta, (V1, V2)), instead of the matrices.
@@ -15165,11 +15165,11 @@ cossin(X; X12 = nothing, X21 = nothing, X22 = nothing, p = Mojolearn._UNSET, q =
 """
     ldl(A; lower, hermitian, overwrite_a, check_finite, device, kwargs...)
 
-The LDL^T (Bunch-Kaufman) factorization of a symmetric matrix (scipy.linalg.ldl): returns (lu, d, perm) with A = lu @ d @ lu^T, d block diagonal with blocks of 1 by 1 and 2 by 2, and lu[perm] unit lower triangular (upper triangular with lower=False). Only the triangle `lower` names is read. A is (N, N), or a stack (..., N, N). The pivots are chosen by Bunch and Kaufman's rule and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Of entries of equal size the first is the pivot. A singular matrix is factored with a zero block in d, as in SciPy. Differences from SciPy: the factors are float32 (float64 input is converted once), and the upper form is the lower one of the matrix with its rows and columns reversed. Raises ValueError when A is not square or for an infinity or NaN. Example: ldl([[4, 2], [2, 3]]) is ([[1, 0], [0.5, 1]], [[4, 0], [0, 2]], [0, 1]).
+The LDL^T (Bunch-Kaufman) factorization of a symmetric matrix (scipy.linalg.ldl): returns (lu, d, perm) with A = lu @ d @ lu^T, d block diagonal with blocks of 1 by 1 and 2 by 2, and lu[perm] unit lower triangular (upper triangular with lower=False). Only the triangle `lower` names is read. A is (N, N), or a stack (..., N, N). The pivots are chosen by Bunch and Kaufman's rule and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Of entries of equal size the first is the pivot (the size of a complex entry is |re| + |im|). A complex A is taken as Hermitian, or as symmetric with hermitian=False. A singular matrix is factored with a zero block in d, as in SciPy. Differences from SciPy: the factors are float32, or complex64 for complex arrays (64-bit input is converted once), and the upper form is the lower one of the matrix with its rows and columns reversed. Raises ValueError when A is not square or for an infinity or NaN. Example: ldl([[4, 2], [2, 3]]) is ([[1, 0], [0.5, 1]], [[4, 0], [0, 2]], [0, 1]).
 
-- `A`: an array (F32).
+- `A`: an array (F32/C64).
 - `lower` (default `true`): Read A's lower triangle and return the lower form (the default), or the upper one.
-- `hermitian` (default `true`): Whether a complex A is Hermitian or symmetric; a real A is both, so the value does not change the result.
+- `hermitian` (default `true`): Whether a complex A is Hermitian (A = lu @ d @ lu^H, the imaginary parts of the diagonal not read) or, with False, symmetric (A = lu @ d @ lu^T); a real A is both.
 - `overwrite_a` (default `false`): A hint for speed in SciPy: the value does not change the result, and the array is never written.
 - `check_finite` (default `true`): Refuse an infinity or NaN before the shape is checked; with False one is still refused, after it.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -15181,9 +15181,9 @@ ldl(A; lower = Mojolearn._UNSET, hermitian = Mojolearn._UNSET, overwrite_a = Moj
 """
     clarkson_woodruff_transform(input_matrix; sketch_size, rng, device, kwargs...)
 
-Apply a Clarkson-Woodruff sketch to a matrix (scipy.linalg.clarkson_woodruff_transform): each of the n rows of input_matrix is added, with a random sign, to one random row of the (sketch_size, d) result, which keeps the lengths of the matrix's column combinations with high probability; use it to make a least-squares problem with many rows small. input_matrix is (n, d), or a stack (..., n, d) sketched with one table. The draws are a function of the seed and the row, so a seed gives the same sketch on the CPU and on every GPU. Differences from SciPy: rng is None or a non-negative int, None being the fixed seed 0, so two calls agree (SciPy draws a new sketch each call); the draws are this library's, not NumPy's; the result is float32 (float64 input is converted once); a sparse matrix is not taken. Raises ValueError for a sketch_size below 1. Example: clarkson_woodruff_transform(A, 200, rng=1) for A of shape (15000, 100) has shape (200, 100).
+Apply a Clarkson-Woodruff sketch to a matrix (scipy.linalg.clarkson_woodruff_transform): each of the n rows of input_matrix is added, with a random sign, to one random row of the (sketch_size, d) result, which keeps the lengths of the matrix's column combinations with high probability; use it to make a least-squares problem with many rows small. input_matrix is (n, d), or a stack (..., n, d) sketched with one table. The draws are a function of the seed and the row, so a seed gives the same sketch on the CPU and on every GPU. Differences from SciPy: rng is None or a non-negative int, None being the fixed seed 0, so two calls agree (SciPy draws a new sketch each call); the draws are this library's, not NumPy's; the result is float32, or complex64 for complex arrays (64-bit input is converted once); a sparse matrix is not taken. Raises ValueError for a sketch_size below 1. Example: clarkson_woodruff_transform(A, 200, rng=1) for A of shape (15000, 100) has shape (200, 100).
 
-- `input_matrix`: an array (F32).
+- `input_matrix`: an array (F32/C64).
 - `sketch_size` (required): The number of rows of the sketch, at least 1.
 - `rng` (default `nothing`): The seed; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -15195,9 +15195,9 @@ clarkson_woodruff_transform(input_matrix; sketch_size, rng = Mojolearn._UNSET, d
 """
     eig_banded(a_band; lower, eigvals_only, overwrite_a_band, select, select_range, max_ev, check_finite, device, kwargs...)
 
-Solve the eigenvalue problem of a real symmetric band matrix (scipy.linalg.eig_banded): the eigenvalues w in ascending order and, unless eigvals_only, the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose bands a_band holds. select and select_range keep a part of them. a_band may be a stack (..., u + 1, M). The bands are laid out as a full matrix and solved by linalg.eigh's computation, so the memory and time are a full matrix's and the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once), and each eigenvector's entry of largest magnitude is positive. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eig_banded([[0, 2], [1, -2]]) solves [[1, 2], [2, -2]]: w is [-3, 2], v is [[-1, 2], [2, 1]] / sqrt(5).
+Solve the eigenvalue problem of a real symmetric or complex Hermitian band matrix (scipy.linalg.eig_banded): the eigenvalues w in ascending order and, unless eigvals_only, the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose bands a_band holds. select and select_range keep a part of them. a_band may be a stack (..., u + 1, M). The bands are laid out as a full matrix and solved by linalg.eigh's computation, so the memory and time are a full matrix's and the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and each eigenvector's entry of largest magnitude is positive. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eig_banded([[0, 2], [1, -2]]) solves [[1, 2], [2, -2]]: w is [-3, 2], v is [[-1, 2], [2, 1]] / sqrt(5).
 
-- `a_band`: an array (F32).
+- `a_band`: an array (F32/C64).
 - `lower` (default `false`): a_band is in the lower form; the default reads the upper form.
 - `eigvals_only` (default `false`): Return the eigenvalues alone.
 - `overwrite_a_band` (default `false`): A hint for speed in SciPy: the value does not change the result, and a_band is never written.
@@ -15214,9 +15214,9 @@ eig_banded(a_band; lower = Mojolearn._UNSET, eigvals_only = Mojolearn._UNSET, ov
 """
     eigvals_banded(a_band; lower, overwrite_a_band, select, select_range, check_finite, device, kwargs...)
 
-The eigenvalues of a real symmetric band matrix (scipy.linalg.eigvals_banded), in ascending order: eig_banded with eigvals_only=True, the same computation. a_band holds the bands, (u + 1, M), or is a stack (..., u + 1, M); select and select_range keep a part of the eigenvalues. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and with check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eigvals_banded([[1, -2], [2, 0]], lower=True) solves [[1, 2], [2, -2]] and is [-3, 2].
+The eigenvalues of a real symmetric or complex Hermitian band matrix (scipy.linalg.eigvals_banded), in ascending order: eig_banded with eigvals_only=True, the same computation. a_band holds the bands, (u + 1, M), or is a stack (..., u + 1, M); select and select_range keep a part of the eigenvalues. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (64-bit input is converted once), and with check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eigvals_banded([[1, -2], [2, 0]], lower=True) solves [[1, 2], [2, -2]] and is [-3, 2].
 
-- `a_band`: an array (F32).
+- `a_band`: an array (F32/C64).
 - `lower` (default `false`): a_band is in the lower form; the default reads the upper form.
 - `overwrite_a_band` (default `false`): A hint for speed in SciPy: the value does not change the result, and a_band is never written.
 - `select` (default `"a"`): Which eigenvalues: 'a' (or 0) all of them; 'v' (or 1) those in the half-open interval (min, max] of select_range; 'i' (or 2) those of the indices min to max of select_range, inclusive.
@@ -15231,11 +15231,11 @@ eigvals_banded(a_band; lower = Mojolearn._UNSET, overwrite_a_band = Mojolearn._U
 """
     matmul_toeplitz(c, x; check_finite, workers, r, device, kwargs...)
 
-Product of a Toeplitz matrix and a matrix by the FFT, without forming the Toeplitz matrix (scipy.linalg.matmul_toeplitz): T @ x, where T has the first column c and the first row r. c_or_cr is c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is c; r[0] is not used. x is (K,) or (K, N), K the length of r; stacks of c, r and x broadcast. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError when x's rows are not r's length or (with check_finite) for an infinity or NaN. Example: matmul_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [-20, -7, 9, 33].
+Product of a Toeplitz matrix and a matrix by the FFT, without forming the Toeplitz matrix (scipy.linalg.matmul_toeplitz): T @ x, where T has the first column c and the first row r. c_or_cr is c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is the conjugate of c; r[0] is not used. x is (K,) or (K, N), K the length of r; stacks of c, r and x broadcast. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when x's rows are not r's length or (with check_finite) for an infinity or NaN. Example: matmul_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [-20, -7, 9, 33].
 
-- `c`: an array (F32).
-- `r`: an array (F32), optional.
-- `x`: an array (F32).
+- `c`: an array (F32/C64).
+- `r`: an array (F32/C64), optional.
+- `x`: an array (F32/C64).
 - `check_finite` (default `false`): Refuse an infinity or NaN in c, r or x; the default, as SciPy's, does not check.
 - `workers` (default `nothing`): The number of threads of SciPy's transforms, a hint for speed: every core is used here, and the value does not change the result.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -15247,10 +15247,10 @@ matmul_toeplitz(c, x; check_finite = Mojolearn._UNSET, workers = Mojolearn._UNSE
 """
     solve_circulant(c, b; singular, tol, caxis, baxis, outaxis, device, kwargs...)
 
-Solve C x = b for x, where C is the circulant matrix of the column c (scipy.linalg.solve_circulant), by division in Fourier space. caxis and baxis name the axes that hold the systems; the other axes of c and b broadcast, and outaxis is where the solutions go. A system with a transformed c of magnitude at most tol is singular: singular='raise' raises LinAlgError, 'lstsq' gives the least-squares solution. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and the default tol uses float32's epsilon. Raises ValueError for an axis out of bounds, for shapes that do not match, or for an infinity or NaN. Example: solve_circulant([2, 2, 4], [1, 2, 3]) is [0.75, -0.25, 0.25].
+Solve C x = b for x, where C is the circulant matrix of the column c (scipy.linalg.solve_circulant), by division in Fourier space. caxis and baxis name the axes that hold the systems; the other axes of c and b broadcast, and outaxis is where the solutions go. A system with a transformed c of magnitude at most tol is singular: singular='raise' raises LinAlgError, 'lstsq' gives the least-squares solution. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and the default tol uses float32's epsilon. Raises ValueError for an axis out of bounds, for shapes that do not match, or for an infinity or NaN. Example: solve_circulant([2, 2, 4], [1, 2, 3]) is [0.75, -0.25, 0.25].
 
-- `c`: an array (F32).
-- `b`: an array (F32).
+- `c`: an array (F32/C64).
+- `b`: an array (F32/C64).
 - `singular` (default `"raise"`): What a singular or nearly singular matrix does: 'raise' raises LinAlgError, 'lstsq' gives the least-squares solution.
 - `tol` (default `nothing`): The magnitude of an eigenvalue at or below which the matrix is singular; None is the largest magnitude times the size times float32's epsilon.
 - `caxis` (default `-1`): The axis of c that holds the columns.
@@ -15265,10 +15265,10 @@ solve_circulant(c, b; singular = Mojolearn._UNSET, tol = Mojolearn._UNSET, caxis
 """
     solve_banded(ab, b; l, u, overwrite_ab, overwrite_b, check_finite, device, kwargs...)
 
-Solve a x = b where a is a banded matrix (scipy.linalg.solve_banded), by LU factorization with partial pivoting inside the band. l_and_u is the pair (l, u) of the numbers of lower and upper diagonals (other languages give l and u as two arguments); ab holds the diagonals, (l + u + 1, M): ab[u + i - j, j] is a[i, j]. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when l + u + 1 is not ab's number of rows, when the shapes do not match, or (with check_finite) for an infinity or NaN, LinAlgError for a singular matrix. Example: solve_banded((1, 1), [[0, 1, 1], [4, 4, 4], [1, 1, 1]], [5, 6, 5]) is [1, 1, 1].
+Solve a x = b where a is a banded matrix (scipy.linalg.solve_banded), by LU factorization with partial pivoting inside the band. l_and_u is the pair (l, u) of the numbers of lower and upper diagonals (other languages give l and u as two arguments); ab holds the diagonals, (l + u + 1, M): ab[u + i - j, j] is a[i, j]. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out everywhere. Raises ValueError when l + u + 1 is not ab's number of rows, when the shapes do not match, or (with check_finite) for an infinity or NaN, LinAlgError for a singular matrix. Example: solve_banded((1, 1), [[0, 1, 1], [4, 4, 4], [1, 1, 1]], [5, 6, 5]) is [1, 1, 1].
 
-- `ab`: an array (F32/F64).
-- `b`: an array (F32/F64).
+- `ab`: an array (F32/F64/C64/C128).
+- `b`: an array (F32/F64/C64/C128).
 - `l` (required): The number of diagonals below the main one (the first item of Python's l_and_u).
 - `u` (required): The number of diagonals above the main one (the second item of Python's l_and_u).
 - `overwrite_ab` (default `false`): A hint for speed in SciPy: the value does not change the result, and ab is never written.
@@ -15283,10 +15283,10 @@ solve_banded(ab, b; l, u, overwrite_ab = Mojolearn._UNSET, overwrite_b = Mojolea
 """
     solveh_banded(ab, b; overwrite_ab, overwrite_b, lower, check_finite, device, kwargs...)
 
-Solve a x = b where a is a symmetric positive-definite banded matrix (scipy.linalg.solveh_banded), by its Cholesky factorization inside the band. ab is (u + 1, M): in the upper form (the default) ab[u + i - j, j] is a[i, j] for i <= j, in the lower form ab[i - j, j] is a[i, j] for i >= j. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise, so the same bits come out everywhere. Raises LinAlgError when a is not positive definite, ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: solveh_banded([[0, 2, 2], [4, 5, 5]], [6, 9, 7]) is [1, 1, 1].
+Solve a x = b where a is a symmetric (complex: Hermitian) positive-definite banded matrix (scipy.linalg.solveh_banded), by its Cholesky factorization inside the band. ab is (u + 1, M): in the upper form (the default) ab[u + i - j, j] is a[i, j] for i <= j, in the lower form ab[i - j, j] is a[i, j] for i >= j. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out everywhere. Raises LinAlgError when a is not positive definite, ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: solveh_banded([[0, 2, 2], [4, 5, 5]], [6, 9, 7]) is [1, 1, 1].
 
-- `ab`: an array (F32/F64).
-- `b`: an array (F32/F64).
+- `ab`: an array (F32/F64/C64/C128).
+- `b`: an array (F32/F64/C64/C128).
 - `overwrite_ab` (default `false`): A hint for speed in SciPy: the value does not change the result, and ab is never written.
 - `overwrite_b` (default `false`): A hint for speed in SciPy: the value does not change the result, and b is never written.
 - `lower` (default `false`): ab is in the lower form; the default reads the upper form.
@@ -15300,9 +15300,9 @@ solveh_banded(ab, b; overwrite_ab = Mojolearn._UNSET, overwrite_b = Mojolearn._U
 """
     cholesky_banded(ab; overwrite_ab, lower, check_finite, device, kwargs...)
 
-Cholesky factor of a symmetric positive-definite banded matrix (scipy.linalg.cholesky_banded): c in ab's own form, holding U with a = U^T U (the upper form, the default) or L with a = L L^T (lower true). ab is (u + 1, M), as for solveh_banded, or a stack (..., u + 1, M); the places outside the matrix come back as they were given. The computation is float64 on every device, and c has ab's float type, so the same bits come out everywhere. Pass (c, lower) to cho_solve_banded. Raises LinAlgError when a is not positive definite, ValueError (with check_finite) for an infinity or NaN. Example: cholesky_banded([[0, 2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2, 2]].
+Cholesky factor of a symmetric (complex: Hermitian) positive-definite banded matrix (scipy.linalg.cholesky_banded): c in ab's own form, holding U with a = U^H U (the upper form, the default) or L with a = L L^H (lower true). ab is (u + 1, M), as for solveh_banded, or a stack (..., u + 1, M); the places outside the matrix come back as they were given. The computation is float64 on every device, and c has ab's float type, so the same bits come out everywhere. Pass (c, lower) to cho_solve_banded. Raises LinAlgError when a is not positive definite, ValueError (with check_finite) for an infinity or NaN. Example: cholesky_banded([[0, 2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2, 2]].
 
-- `ab`: an array (F32/F64).
+- `ab`: an array (F32/F64/C64/C128).
 - `overwrite_ab` (default `false`): A hint for speed in SciPy: the value does not change the result, and ab is never written.
 - `lower` (default `false`): ab is in the lower form; the default reads the upper form.
 - `check_finite` (default `true`): Refuse an infinity or NaN in the arrays; False skips the check, as SciPy's does.
@@ -15315,10 +15315,10 @@ cholesky_banded(ab; overwrite_ab = Mojolearn._UNSET, lower = Mojolearn._UNSET, c
 """
     cho_solve_banded(cb, b; lower, overwrite_b, check_finite, device, kwargs...)
 
-Solve a x = b given the banded Cholesky factor of a (scipy.linalg.cho_solve_banded): cb_and_lower is the pair of cholesky_banded's answer and its lower flag (other languages give cb and lower as two arguments). b is (M,) or (M, K); stacks of factors and right-hand sides broadcast. The computation is float64 on every device, and x is float32 when cb and b both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: cho_solve_banded(([[0, 1, 1], [2, 2, 2]], False), [6, 9, 7]) is [1, 1, 1].
+Solve a x = b given the banded Cholesky factor of a (scipy.linalg.cho_solve_banded): cb_and_lower is the pair of cholesky_banded's answer and its lower flag (other languages give cb and lower as two arguments). b is (M,) or (M, K); stacks of factors and right-hand sides broadcast. The computation is float64 on every device, and x is float32 when cb and b both are, float64 otherwise (complex64 or complex128 when one is complex; the imaginary part of a complex factor's diagonal is not read), so the same bits come out everywhere. Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: cho_solve_banded(([[0, 1, 1], [2, 2, 2]], False), [6, 9, 7]) is [1, 1, 1].
 
-- `cb`: an array (F32/F64).
-- `b`: an array (F32/F64).
+- `cb`: an array (F32/F64/C64/C128).
+- `b`: an array (F32/F64/C64/C128).
 - `lower` (default `false`): cb is in the lower form (the second item of Python's cb_and_lower).
 - `overwrite_b` (default `false`): A hint for speed in SciPy: the value does not change the result, and b is never written.
 - `check_finite` (default `true`): Refuse an infinity or NaN in the arrays; False skips the check, as SciPy's does.
@@ -15331,11 +15331,11 @@ cho_solve_banded(cb, b; lower = Mojolearn._UNSET, overwrite_b = Mojolearn._UNSET
 """
     solve_toeplitz(c, b; check_finite, r, device, kwargs...)
 
-Solve T x = b where T is the Toeplitz matrix of a first column and a first row (scipy.linalg.solve_toeplitz), by the Levinson recursion, which takes a number of steps proportional to M^2 and is accurate for well-conditioned leading minors. c_or_cr is the column c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is c; r[0] is not used. b is (M,) or (M, K); stacks broadcast. The computation and the result are float64 on every device, as SciPy's, so the same bits come out everywhere. Raises LinAlgError for a singular leading minor, ValueError when the lengths differ or (with check_finite) for an infinity or NaN. Example: solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [5/3, -1, -8/3, 7/3].
+Solve T x = b where T is the Toeplitz matrix of a first column and a first row (scipy.linalg.solve_toeplitz), by the Levinson recursion, which takes a number of steps proportional to M^2 and is accurate for well-conditioned leading minors. c_or_cr is the column c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is the conjugate of c; r[0] is not used. b is (M,) or (M, K); stacks broadcast. The computation and the result are float64 (complex128 when an array is complex) on every device, as SciPy's, so the same bits come out everywhere. Raises LinAlgError for a singular leading minor, ValueError when the lengths differ or (with check_finite) for an infinity or NaN. Example: solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [5/3, -1, -8/3, 7/3].
 
-- `c`: an array (F32/F64).
-- `r`: an array (F32/F64), optional.
-- `b`: an array (F32/F64).
+- `c`: an array (F32/F64/C64/C128).
+- `r`: an array (F32/F64/C64/C128), optional.
+- `b`: an array (F32/F64/C64/C128).
 - `check_finite` (default `true`): Refuse an infinity or NaN in c, r or b; False skips the check, as SciPy's does.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -15346,12 +15346,12 @@ solve_toeplitz(c, b; check_finite = Mojolearn._UNSET, r = nothing, device = Mojo
 """
     qr_update(Q, R, u, v; overwrite_qruv, check_finite, device, kwargs...)
 
-Update a QR factorization after a rank-k change (scipy.linalg.qr_update): from A = Q @ R, the factors (Q1, R1) of A + u @ v^T. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; u is (M,) or (M, k), v (N,) or (N, k). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise, so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule; SciPy's signs follow its rotations). Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: qr_update(I, I, [2, 4], [1, 0.5]), I the 2 by 2 identity, is ([[0.6, -0.8], [0.8, 0.6]], [[5, 3], [0, 1]]).
+Update a QR factorization after a rank-k change (scipy.linalg.qr_update): from A = Q @ R, the factors (Q1, R1) of A + u @ v^H (v^T for a real v). Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; u is (M,) or (M, k), v (N,) or (N, k). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise (complex64 or complex128 when an array is complex), so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule; SciPy's signs follow its rotations). Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: qr_update(I, I, [2, 4], [1, 0.5]), I the 2 by 2 identity, is ([[0.6, -0.8], [0.8, 0.6]], [[5, 3], [0, 1]]).
 
-- `Q`: an array (F32/F64).
-- `R`: an array (F32/F64).
-- `u`: an array (F32/F64).
-- `v`: an array (F64).
+- `Q`: an array (F32/F64/C64/C128).
+- `R`: an array (F32/F64/C64/C128).
+- `u`: an array (F32/F64/C64/C128).
+- `v`: an array (F64/C64/C128).
 - `overwrite_qruv` (default `false`): A hint for speed in SciPy: the value does not change the result, and the arrays are never written.
 - `check_finite` (default `true`): Refuse an infinity or NaN in the arrays; False skips the check, as SciPy's does.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -15363,11 +15363,11 @@ qr_update(Q, R, u, v; overwrite_qruv = Mojolearn._UNSET, check_finite = Mojolear
 """
     qr_insert(Q, R, u; k, which, rcond, overwrite_qru, check_finite, device, kwargs...)
 
-Update a QR factorization after rows or columns are inserted (scipy.linalg.qr_insert): from A = Q @ R, the factors (Q1, R1) of A with u put before its row (which='row') or column (which='col') k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; for rows u is (N,) or (p, N), for columns (M,) or (M, p). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise, so the same bits come out everywhere. rcond bounds how nearly a new column may lie in the span of an economic Q; None is float64's epsilon. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule), and an economic factorization that would get more columns than rows is refused. Raises LinAlgError for a new column in the span of Q, ValueError when the shapes do not match, for an unknown which, or (with check_finite) for an infinity or NaN. Example: with Q = [[0.6, -0.8], [0.8, 0.6]] and R = [[5], [0]] (the column [3, 4]), qr_insert(Q, R, [1, 2], 1, which='col') is (Q, [[5, 2.2], [0, 0.4]]).
+Update a QR factorization after rows or columns are inserted (scipy.linalg.qr_insert): from A = Q @ R, the factors (Q1, R1) of A with u put before its row (which='row') or column (which='col') k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; for rows u is (N,) or (p, N), for columns (M,) or (M, p). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise (complex64 or complex128 when an array is complex), so the same bits come out everywhere. rcond bounds how nearly a new column may lie in the span of an economic Q; None is float64's epsilon. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule), and an economic factorization that would get more columns than rows is refused. Raises LinAlgError for a new column in the span of Q, ValueError when the shapes do not match, for an unknown which, or (with check_finite) for an infinity or NaN. Example: with Q = [[0.6, -0.8], [0.8, 0.6]] and R = [[5], [0]] (the column [3, 4]), qr_insert(Q, R, [1, 2], 1, which='col') is (Q, [[5, 2.2], [0, 0.4]]).
 
-- `Q`: an array (F32/F64).
-- `R`: an array (F32/F64).
-- `u`: an array (F32/F64).
+- `Q`: an array (F32/F64/C64/C128).
+- `R`: an array (F32/F64/C64/C128).
+- `u`: an array (F32/F64/C64/C128).
 - `k` (required): The index of the first row or column (a negative one counts from the end).
 - `which` (default `"row"`): 'row' or 'col'.
 - `rcond` (default `nothing`): The lower bound of the part of a new column outside an economic Q's span, as a fraction of the column; None is float64's epsilon.
@@ -15382,10 +15382,10 @@ qr_insert(Q, R, u; k, which = Mojolearn._UNSET, rcond = Mojolearn._UNSET, overwr
 """
     qr_delete(Q, R; k, p, which, overwrite_qr, check_finite, device, kwargs...)
 
-Update a QR factorization after rows or columns are removed (scipy.linalg.qr_delete): from A = Q @ R, the factors (Q1, R1) of A without the p rows (which='row') or columns (which='col') from index k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N. Plane rotations make the change, float64 on every device, and the results are float32 when Q and R both are, float64 otherwise, so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule). Raises ValueError when the shapes do not match, when k and p name rows or columns the matrix has not, for an unknown which, or (with check_finite) for an infinity or NaN. Example: qr_delete([[1, 0], [0, 1]], [[1, 3, 1], [0, 4, 2]], 0, which='col') is ([[0.6, -0.8], [0.8, 0.6]], [[5, 2.2], [0, 0.4]]).
+Update a QR factorization after rows or columns are removed (scipy.linalg.qr_delete): from A = Q @ R, the factors (Q1, R1) of A without the p rows (which='row') or columns (which='col') from index k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N. Plane rotations make the change, float64 on every device, and the results are float32 when Q and R both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule). Raises ValueError when the shapes do not match, when k and p name rows or columns the matrix has not, for an unknown which, or (with check_finite) for an infinity or NaN. Example: qr_delete([[1, 0], [0, 1]], [[1, 3, 1], [0, 4, 2]], 0, which='col') is ([[0.6, -0.8], [0.8, 0.6]], [[5, 2.2], [0, 0.4]]).
 
-- `Q`: an array (F32/F64).
-- `R`: an array (F32/F64).
+- `Q`: an array (F32/F64/C64/C128).
+- `R`: an array (F32/F64/C64/C128).
 - `k` (required): The index of the first row or column (a negative one counts from the end).
 - `p` (default `1`): The number of rows or columns removed.
 - `which` (default `"row"`): 'row' or 'col'.
@@ -15415,7 +15415,7 @@ cdf2rdf(w, v; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(M
 
 The (M, N) matrix S with the singular values s on its diagonal (scipy.linalg.diagsvd), so that U @ S @ Vh is the matrix linalg.svd factored. s has length M or N, or is a stack (..., K) of such rows; S has s's dtype. Raises ValueError when s's length is neither M nor N, or is longer than one of them. Example: diagsvd([3, 2], 2, 3) is [[3, 0, 0], [0, 2, 0]].
 
-- `s`: an array (F32/F64/I32/I64).
+- `s`: an array (F32/F64/I32/I64/C64/C128).
 - `M` (required): The rows of the matrix.
 - `N` (required): The columns of the matrix.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -15427,9 +15427,9 @@ diagsvd(s; M, N, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_cal
 """
     block_diag(; arrs, device, kwargs...)
 
-Create a block diagonal matrix from the given arrays (scipy.linalg.block_diag): each array is put below and right of the last, zeros elsewhere. A 1-D array is one row, a number a 1 by 1 block; arrays of more than two dimensions are stacks that broadcast. The arrays are given one by one in Python, as a list in other languages; none gives a (1, 0) matrix. The result has the arrays' dtype when they share one, float64 otherwise. Example: block_diag([[1, 0], [0, 1]], [[3, 4, 5], [6, 7, 8]], 7) is a (5, 6) matrix with the three blocks on its diagonal.
+Create a block diagonal matrix from the given arrays (scipy.linalg.block_diag): each array is put below and right of the last, zeros elsewhere. A 1-D array is one row, a number a 1 by 1 block; arrays of more than two dimensions are stacks that broadcast. The arrays are given one by one in Python, as a list in other languages; none gives a (1, 0) matrix. The result has the arrays' dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Example: block_diag([[1, 0], [0, 1]], [[3, 4, 5], [6, 7, 8]], 7) is a (5, 6) matrix with the three blocks on its diagonal.
 
-- `arrs`: a list of arrays (F32/F64/I32/I64), optional.
+- `arrs`: a list of arrays (F32/F64/I32/I64/C64/C128), optional.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (D).
@@ -15441,7 +15441,7 @@ block_diag(; arrs = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._
 
 Construct a circulant matrix (scipy.linalg.circulant): A[i, j] = c[(i - j) mod N], each column the one before it moved down by one place. c is (N,), or a stack (..., N) which gives one matrix per row. The result has c's dtype. Example: circulant([1, 2, 3]) is [[1, 3, 2], [2, 1, 3], [3, 2, 1]].
 
-- `c`: an array (F32/F64/I32/I64).
+- `c`: an array (F32/F64/I32/I64/C64/C128).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (A).
@@ -15451,9 +15451,9 @@ circulant(c; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mo
 """
     companion(a; device, kwargs...)
 
-Create a companion matrix (scipy.linalg.companion): the (N - 1, N - 1) matrix whose first row is -a[1:] / a[0] and whose subdiagonal is ones; its eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise. Raises ValueError when a has fewer than two coefficients or a leading one is zero. Example: companion([1, -10, 31, -30]) is [[10, -31, 30], [1, 0, 0], [0, 1, 0]].
+Create a companion matrix (scipy.linalg.companion): the (N - 1, N - 1) matrix whose first row is -a[1:] / a[0] and whose subdiagonal is ones; its eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, a complex a's own dtype, float64 otherwise. Raises ValueError when a has fewer than two coefficients or a leading one is zero. Example: companion([1, -10, 31, -30]) is [[10, -31, 30], [1, 0, 0], [0, 1, 0]].
 
-- `a`: an array (F32/F64/I32/I64).
+- `a`: an array (F32/F64/I32/I64/C64/C128).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (c).
@@ -15465,7 +15465,7 @@ companion(a; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mo
 
 Construct the matrix of a convolution (scipy.linalg.convolution_matrix): the Toeplitz matrix A with n columns for which A @ v is the convolution of a and v, a v of length n. mode is that of the convolution: 'full' (M + n - 1 rows), 'valid' (the places where the two overlap completely) or 'same' (max(M, n) rows). a is (M,), or a stack (..., M). The result has a's dtype. Raises ValueError when n is not positive, a is empty or mode is unknown. Example: convolution_matrix([-1, 4, -2], 3, mode='same') is [[4, -1, 0], [-2, 4, -1], [0, -2, 4]].
 
-- `a`: an array (F32/F64/I32/I64).
+- `a`: an array (F32/F64/I32/I64/C64/C128).
 - `n` (required): The order of the matrix.
 - `mode` (default `"full"`): The convolution's mode: 'full', 'valid' or 'same'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -15490,9 +15490,9 @@ dft(; n, scale = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojol
 """
     fiedler(a; device, kwargs...)
 
-A symmetric Fiedler matrix (scipy.linalg.fiedler): F[i, j] = |a[i] - a[j]|. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise (SciPy keeps an integer dtype). Example: fiedler([1, 4, 12]) is [[0, 3, 11], [3, 0, 8], [11, 8, 0]].
+A symmetric Fiedler matrix (scipy.linalg.fiedler): F[i, j] = |a[i] - a[j]|. a is (N,), or a stack (..., N). The result is real, float32 for a float32 or complex64 a, float64 otherwise (SciPy keeps an integer dtype). Example: fiedler([1, 4, 12]) is [[0, 3, 11], [3, 0, 8], [11, 8, 0]].
 
-- `a`: an array (F32/F64/I32/I64).
+- `a`: an array (F32/F64/I32/I64/C64/C128).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (F).
@@ -15502,9 +15502,9 @@ fiedler(a; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojo
 """
     fiedler_companion(a; device, kwargs...)
 
-A Fiedler companion matrix (scipy.linalg.fiedler_companion): a pentadiagonal (N - 1, N - 1) matrix whose eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise. A single coefficient gives an empty matrix. Raises ValueError when a leading coefficient is zero. Example: fiedler_companion([1, -16, 86, -176, 105]) is [[16, -86, 1, 0], [1, 0, 0, 0], [0, 176, 0, -105], [0, 1, 0, 0]].
+A Fiedler companion matrix (scipy.linalg.fiedler_companion): a pentadiagonal (N - 1, N - 1) matrix whose eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, a complex a's own dtype, float64 otherwise. A single coefficient gives an empty matrix. Raises ValueError when a leading coefficient is zero. Example: fiedler_companion([1, -16, 86, -176, 105]) is [[16, -86, 1, 0], [1, 0, 0, 0], [0, 176, 0, -105], [0, 1, 0, 0]].
 
-- `a`: an array (F32/F64/I32/I64).
+- `a`: an array (F32/F64/I32/I64/C64/C128).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (c).
@@ -15527,10 +15527,10 @@ hadamard(; n, dtype = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = 
 """
     hankel(c; r, device, kwargs...)
 
-Construct a Hankel matrix (scipy.linalg.hankel): constant anti-diagonals, c its first column and r its last row; without r the entries past c are zero. r[0] is not used (it is c's last element). c and r are 1-D; the result has their dtype when they share one, float64 otherwise. Raises ValueError for a c or r of more than one dimension (SciPy flattens them today and will read them as stacks later). Example: hankel([1, 2, 3, 4], [4, 7, 7, 8, 9]) is [[1, 2, 3, 4, 7], [2, 3, 4, 7, 7], [3, 4, 7, 7, 8], [4, 7, 7, 8, 9]].
+Construct a Hankel matrix (scipy.linalg.hankel): constant anti-diagonals, c its first column and r its last row; without r the entries past c are zero. r[0] is not used (it is c's last element). c and r are 1-D; the result has their dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Raises ValueError for a c or r of more than one dimension (SciPy flattens them today and will read them as stacks later). Example: hankel([1, 2, 3, 4], [4, 7, 7, 8, 9]) is [[1, 2, 3, 4, 7], [2, 3, 4, 7, 7], [3, 4, 7, 7, 8], [4, 7, 7, 8, 9]].
 
-- `c`: an array (F32/F64/I32/I64).
-- `r`: an array (F32/F64/I32/I64), optional.
+- `c`: an array (F32/F64/I32/I64/C64/C128).
+- `r`: an array (F32/F64/I32/I64/C64/C128), optional.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (A).
@@ -15578,10 +15578,10 @@ invhilbert(; n, exact = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) 
 """
     leslie(f, s; device, kwargs...)
 
-Create a Leslie matrix (scipy.linalg.leslie): the fecundity coefficients f in the first row and the survival coefficients s on the subdiagonal. f is (N,) and s (N - 1,), or stacks (..., N) and (..., N - 1) that broadcast. The result is float32 when f and s both are, float64 otherwise. Raises ValueError when the lengths do not match or s is empty. Example: leslie([0.1, 2.0, 1.0, 0.1], [0.2, 0.8, 0.7]) is [[0.1, 2, 1, 0.1], [0.2, 0, 0, 0], [0, 0.8, 0, 0], [0, 0, 0.7, 0]].
+Create a Leslie matrix (scipy.linalg.leslie): the fecundity coefficients f in the first row and the survival coefficients s on the subdiagonal. f is (N,) and s (N - 1,), or stacks (..., N) and (..., N - 1) that broadcast. The result is float32 when f and s both are, float64 otherwise (complex64 or complex128 when one is complex). Raises ValueError when the lengths do not match or s is empty. Example: leslie([0.1, 2.0, 1.0, 0.1], [0.2, 0.8, 0.7]) is [[0.1, 2, 1, 0.1], [0.2, 0, 0, 0], [0, 0.8, 0, 0], [0, 0, 0.7, 0]].
 
-- `f`: an array (F32/F64/I32/I64).
-- `s`: an array (F32/F64/I32/I64).
+- `f`: an array (F32/F64/I32/I64/C64/C128).
+- `s`: an array (F32/F64/I32/I64/C64/C128).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (L).
@@ -15619,10 +15619,10 @@ invpascal(; n, kind = Mojolearn._UNSET, exact = Mojolearn._UNSET, device = Mojol
 """
     toeplitz(c; r, device, kwargs...)
 
-Construct a Toeplitz matrix (scipy.linalg.toeplitz): constant diagonals, c its first column and r its first row; without r, r is c. r[0] is not used. c is (M,) and r (N,), or stacks that broadcast. The result has their dtype when they share one, float64 otherwise. Example: toeplitz([1, 2, 3], [1, 4, 5, 6]) is [[1, 4, 5, 6], [2, 1, 4, 5], [3, 2, 1, 4]].
+Construct a Toeplitz matrix (scipy.linalg.toeplitz): constant diagonals, c its first column and r its first row; without r, r is the conjugate of c. r[0] is not used. c is (M,) and r (N,), or stacks that broadcast. The result has their dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Example: toeplitz([1, 2, 3], [1, 4, 5, 6]) is [[1, 4, 5, 6], [2, 1, 4, 5], [3, 2, 1, 4]].
 
-- `c`: an array (F32/F64/I32/I64).
-- `r`: an array (F32/F64/I32/I64), optional.
+- `c`: an array (F32/F64/I32/I64/C64/C128).
+- `r`: an array (F32/F64/I32/I64/C64/C128), optional.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (A).
@@ -15649,7 +15649,7 @@ tri(; N, M = Mojolearn._UNSET, k = Mojolearn._UNSET, dtype = Mojolearn._UNSET, d
 
 The lower and upper bandwidths of a matrix (scipy.linalg.bandwidth), as two integers: the largest i - j and the largest j - i at which a[i, j] is not zero, 0 when there is none. a is a 2-D real or complex array. Raises ValueError for another number of dimensions. Example: bandwidth([[3, 0, 0, 0, 0], [0, 4, 0, 0, 0], [0, 0, 5, 1, 0], [8, 0, 0, 6, 2], [0, 9, 0, 0, 7]]) is (3, 1).
 
-- `a`: an array (F32/F64/I32/I64/C64).
+- `a`: an array (F32/F64/I32/I64/C64/C128).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (lower, upper).
@@ -15661,7 +15661,7 @@ bandwidth(a; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mo
 
 Whether a square 2-D array is symmetric (scipy.linalg.issymmetric): True when a[i, j] equals a[j, i] everywhere, exactly, or, with atol or rtol, to within atol + rtol times the magnitude. An empty array is symmetric, and one with a NaN off its diagonal is not. Raises ValueError for an array that is not 2-D and square. Example: issymmetric([[1, 2], [2, 3]]) is True.
 
-- `a`: an array (F32/F64/I32/I64/C64).
+- `a`: an array (F32/F64/I32/I64/C64/C128).
 - `atol` (default `nothing`): Absolute tolerance; None is 0. With atol and rtol both None the comparison is exact.
 - `rtol` (default `nothing`): Relative tolerance; None is 0. With atol and rtol both None the comparison is exact.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -15675,7 +15675,7 @@ issymmetric(a; atol = Mojolearn._UNSET, rtol = Mojolearn._UNSET, device = Mojole
 
 Whether a square 2-D array is Hermitian (scipy.linalg.ishermitian): True when a[i, j] equals the conjugate of a[j, i] everywhere (so a complex diagonal is real), exactly, or, with atol or rtol, to within atol + rtol times the magnitude. For a real array it is issymmetric. An empty array is Hermitian. Raises ValueError for an array that is not 2-D and square. Example: ishermitian([[2, 1 + 1j], [1 - 1j, 3]]) is True.
 
-- `a`: an array (F32/F64/I32/I64/C64).
+- `a`: an array (F32/F64/I32/I64/C64/C128).
 - `atol` (default `nothing`): Absolute tolerance; None is 0. With atol and rtol both None the comparison is exact.
 - `rtol` (default `nothing`): Relative tolerance; None is 0. With atol and rtol both None the comparison is exact.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -15687,10 +15687,10 @@ ishermitian(a; atol = Mojolearn._UNSET, rtol = Mojolearn._UNSET, device = Mojole
 """
     khatri_rao(a, b; device, kwargs...)
 
-The Khatri-Rao product of two matrices (scipy.linalg.khatri_rao): column k of the result is the Kronecker product of the columns k of a and b. a is (N, K) and b (M, K), or stacks that broadcast; the result is (N M, K). It is float32 when a and b both are, float64 otherwise (SciPy keeps an integer dtype). Raises ValueError when the numbers of columns differ or an array has fewer than two dimensions. Example: khatri_rao([[1, 2], [3, 4]], [[1, 0], [2, 5]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
+The Khatri-Rao product of two matrices (scipy.linalg.khatri_rao): column k of the result is the Kronecker product of the columns k of a and b. a is (N, K) and b (M, K), or stacks that broadcast; the result is (N M, K). It is float32 when a and b both are, float64 otherwise (complex64 or complex128 when one is complex; SciPy keeps an integer dtype). Raises ValueError when the numbers of columns differ or an array has fewer than two dimensions. Example: khatri_rao([[1, 2], [3, 4]], [[1, 0], [2, 5]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
 
-- `a`: an array (F32/F64/I32/I64).
-- `b`: an array (F32/F64/I32/I64).
+- `a`: an array (F32/F64/I32/I64/C64/C128).
+- `b`: an array (F32/F64/I32/I64/C64/C128).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (c).
@@ -19221,8 +19221,8 @@ distance_transform_bf(input; metric = Mojolearn._UNSET, sampling = Mojolearn._UN
 
 Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].
 
-- `input`: an array (labels/U8/U32).
-- `weights`: an array (F32).
+- `input`: an array (labels/U8/U32/C64/C128).
+- `weights`: an array (F32/C64).
 - `axis` (default `-1`): The axis to filter along.
 - `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
@@ -19239,8 +19239,8 @@ correlate1d(input, weights; axis = Mojolearn._UNSET, output = Mojolearn._UNSET, 
 
 Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].
 
-- `input`: an array (labels/U8/U32).
-- `weights`: an array (F32).
+- `input`: an array (labels/U8/U32/C64/C128).
+- `weights`: an array (F32/C64).
 - `axis` (default `-1`): The axis to filter along.
 - `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
@@ -19257,8 +19257,8 @@ convolve1d(input, weights; axis = Mojolearn._UNSET, output = Mojolearn._UNSET, m
 
 Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order.
 
-- `input`: an array (labels/U8/U32).
-- `weights`: an array (F32).
+- `input`: an array (labels/U8/U32/C64/C128).
+- `weights`: an array (F32/C64).
 - `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
@@ -19275,8 +19275,8 @@ correlate(input, weights; output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cv
 
 Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel reversed on every axis.
 
-- `input`: an array (labels/U8/U32).
-- `weights`: an array (F32).
+- `input`: an array (labels/U8/U32/C64/C128).
+- `weights`: an array (F32/C64).
 - `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
@@ -19293,7 +19293,7 @@ convolve(input, weights; output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cva
 
 Gaussian filter along one axis (scipy.ndimage.gaussian_filter1d). order 0 smooths; a positive order convolves with that derivative of the Gaussian.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `sigma` (required): The standard deviation of the Gaussian, above 0.
 - `axis` (default `-1`): The axis to filter along.
 - `order` (default `0`): 0 for the Gaussian, k for its k-th derivative.
@@ -19313,7 +19313,7 @@ gaussian_filter1d(input; sigma, axis = Mojolearn._UNSET, order = Mojolearn._UNSE
 
 Multidimensional Gaussian filter (scipy.ndimage.gaussian_filter): one Gaussian line filter for each filtered axis, in their order. An axis whose sigma is 0 is left as it is.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `sigma` (required): The standard deviation of the Gaussian, one value or one for each filtered axis.
 - `order` (default `0`): 0 for the Gaussian, k for its k-th derivative, one value or one for each filtered axis.
 - `output` (default `nothing`): Only None: the result is a new array.
@@ -19333,7 +19333,7 @@ gaussian_filter(input; sigma, order = Mojolearn._UNSET, output = Mojolearn._UNSE
 
 Mean of each window along one axis (scipy.ndimage.uniform_filter1d): the window's sum in ascending order, over its size. Example: uniform_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [4, 3.3333, 4, 1.6667, 4.6667, 6.3333, 6, 3].
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `size` (required): The window's length.
 - `axis` (default `-1`): The axis to filter along.
 - `output` (default `nothing`): Only None: the result is a new array.
@@ -19351,7 +19351,7 @@ uniform_filter1d(input; size, axis = Mojolearn._UNSET, output = Mojolearn._UNSET
 
 Multidimensional uniform filter (scipy.ndimage.uniform_filter): the mean of each box, one line filter for each filtered axis.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `size` (default `3`): The box's length on every filtered axis, or one length for each of them.
 - `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
@@ -19369,7 +19369,7 @@ uniform_filter(input; size = Mojolearn._UNSET, output = Mojolearn._UNSET, mode =
 
 Prewitt filter (scipy.ndimage.prewitt): the difference [-1, 0, 1] along axis, summed with [1, 1, 1] along every other axis.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `axis` (default `-1`): The axis to filter along.
 - `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
@@ -19385,7 +19385,7 @@ prewitt(input; axis = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojole
 
 Sobel filter (scipy.ndimage.sobel): the difference [-1, 0, 1] along axis, summed with [1, 2, 1] along every other axis.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `axis` (default `-1`): The axis to filter along.
 - `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
@@ -19401,7 +19401,7 @@ sobel(input; axis = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolear
 
 Laplace filter from second differences (scipy.ndimage.laplace): the sum over the filtered axes of the line filter [1, -2, 1].
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
@@ -19417,7 +19417,7 @@ laplace(input; output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojole
 
 Laplace filter from Gaussian second derivatives (scipy.ndimage.gaussian_laplace): the sum over the filtered axes of gaussian_filter with order 2 on that axis.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `sigma` (required): The standard deviation of the Gaussian, one value or one for each filtered axis.
 - `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
@@ -19436,7 +19436,7 @@ gaussian_laplace(input; sigma, output = Mojolearn._UNSET, mode = Mojolearn._UNSE
 
 Gradient magnitude from a named derivative (scipy.ndimage.generic_gradient_magnitude): the square root of the sum over the filtered axes of the derivative along that axis, squared. derivative is 'sobel' or 'prewitt', where scipy takes a function.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `derivative` (required): The derivative along an axis: 'sobel' or 'prewitt'.
 - `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
@@ -19453,7 +19453,7 @@ generic_gradient_magnitude(input; derivative, output = Mojolearn._UNSET, mode = 
 
 Gradient magnitude from Gaussian derivatives (scipy.ndimage.gaussian_gradient_magnitude): the square root of the sum over the filtered axes of gaussian_filter with order 1 on that axis, squared.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `sigma` (required): The standard deviation of the Gaussian, one value or one for each filtered axis.
 - `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
@@ -19472,7 +19472,7 @@ gaussian_gradient_magnitude(input; sigma, output = Mojolearn._UNSET, mode = Mojo
 
 Minimum of each window along one axis (scipy.ndimage.minimum_filter1d). Example: minimum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [2, 0, 0, 0, 1, 1, 0, 0].
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `size` (required): The window's length.
 - `axis` (default `-1`): The axis to filter along.
 - `output` (default `nothing`): Only None: the result is a new array.
@@ -19490,7 +19490,7 @@ minimum_filter1d(input; size, axis = Mojolearn._UNSET, output = Mojolearn._UNSET
 
 Maximum of each window along one axis (scipy.ndimage.maximum_filter1d). Example: maximum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [8, 8, 8, 4, 9, 9, 9, 9].
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `size` (required): The window's length.
 - `axis` (default `-1`): The axis to filter along.
 - `output` (default `nothing`): Only None: the result is a new array.
@@ -19508,7 +19508,7 @@ maximum_filter1d(input; size, axis = Mojolearn._UNSET, output = Mojolearn._UNSET
 
 Multidimensional minimum filter (scipy.ndimage.minimum_filter): the smallest element of each window, given by its size or its footprint.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `footprint`: an array (F32), optional.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
 - `output` (default `nothing`): Only None: the result is a new array.
@@ -19527,7 +19527,7 @@ minimum_filter(input; size = Mojolearn._UNSET, footprint = nothing, output = Moj
 
 Multidimensional maximum filter (scipy.ndimage.maximum_filter): the largest element of each window, given by its size or its footprint.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `footprint`: an array (F32), optional.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
 - `output` (default `nothing`): Only None: the result is a new array.
@@ -19546,7 +19546,7 @@ maximum_filter(input; size = Mojolearn._UNSET, footprint = nothing, output = Moj
 
 Multidimensional rank filter (scipy.ndimage.rank_filter): the element of the given rank among each window's sorted elements.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `footprint`: an array (F32), optional.
 - `rank` (required): The rank, 0 for the smallest; a negative one counts from the largest (-1).
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
@@ -19566,7 +19566,7 @@ rank_filter(input; rank, size = Mojolearn._UNSET, footprint = nothing, output = 
 
 Multidimensional median filter (scipy.ndimage.median_filter): the element of rank n // 2 among each window's n elements.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `footprint`: an array (F32), optional.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
 - `output` (default `nothing`): Only None: the result is a new array.
@@ -19585,7 +19585,7 @@ median_filter(input; size = Mojolearn._UNSET, footprint = nothing, output = Mojo
 
 Multidimensional percentile filter (scipy.ndimage.percentile_filter): the element of rank int(n percentile / 100) among each window's n elements (the largest for 100).
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `footprint`: an array (F32), optional.
 - `percentile` (required): The percentile, 0 to 100; a negative one counts from 100 (-20 is 80).
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
@@ -19605,7 +19605,7 @@ percentile_filter(input; percentile, size = Mojolearn._UNSET, footprint = nothin
 
 Greyscale erosion (scipy.ndimage.grey_erosion): the smallest element of each window, less the structure's values where one is given.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `footprint`: an array (F32), optional.
 - `structure`: an array (F32), optional.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
@@ -19625,7 +19625,7 @@ grey_erosion(input; size = Mojolearn._UNSET, footprint = nothing, structure = no
 
 Greyscale dilation (scipy.ndimage.grey_dilation): the largest element of each window, plus the structure's values where one is given, the window reversed on every axis.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `footprint`: an array (F32), optional.
 - `structure`: an array (F32), optional.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
@@ -19645,7 +19645,7 @@ grey_dilation(input; size = Mojolearn._UNSET, footprint = nothing, structure = n
 
 Greyscale opening (scipy.ndimage.grey_opening): a grey erosion, then a grey dilation.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `footprint`: an array (F32), optional.
 - `structure`: an array (F32), optional.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
@@ -19665,7 +19665,7 @@ grey_opening(input; size = Mojolearn._UNSET, footprint = nothing, structure = no
 
 Greyscale closing (scipy.ndimage.grey_closing): a grey dilation, then a grey erosion.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `footprint`: an array (F32), optional.
 - `structure`: an array (F32), optional.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
@@ -19685,7 +19685,7 @@ grey_closing(input; size = Mojolearn._UNSET, footprint = nothing, structure = no
 
 Morphological gradient (scipy.ndimage.morphological_gradient): the grey dilation less the grey erosion.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `footprint`: an array (F32), optional.
 - `structure`: an array (F32), optional.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
@@ -19705,7 +19705,7 @@ morphological_gradient(input; size = Mojolearn._UNSET, footprint = nothing, stru
 
 Morphological Laplace filter (scipy.ndimage.morphological_laplace): the grey dilation plus the grey erosion, less twice the input.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `footprint`: an array (F32), optional.
 - `structure`: an array (F32), optional.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
@@ -19725,7 +19725,7 @@ morphological_laplace(input; size = Mojolearn._UNSET, footprint = nothing, struc
 
 White tophat filter (scipy.ndimage.white_tophat): the input less its grey opening, which keeps bright details smaller than the window.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `footprint`: an array (F32), optional.
 - `structure`: an array (F32), optional.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
@@ -19745,7 +19745,7 @@ white_tophat(input; size = Mojolearn._UNSET, footprint = nothing, structure = no
 
 Black tophat filter (scipy.ndimage.black_tophat): the grey closing less the input, which keeps dark details smaller than the window.
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `footprint`: an array (F32), optional.
 - `structure`: an array (F32), optional.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
@@ -19829,7 +19829,7 @@ fourier_shift(input; shift, n = Mojolearn._UNSET, axis = Mojolearn._UNSET, outpu
 
 Shift an array with spline interpolation (scipy.ndimage.shift): element o of the result is the input's value at o - shift. Example: shift([1, 2, 3, 4], 1, order=1) is [0, 1, 2, 3].
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `shift` (required): The shift in elements, one value or one for each axis.
 - `output` (default `nothing`): Only None: the result is a new array.
 - `order` (default `3`): Spline order 0 to 5.
@@ -19845,9 +19845,9 @@ shift(input; shift, output = Mojolearn._UNSET, order = Mojolearn._UNSET, mode = 
 """
     rotate(input; angle, axes, reshape, output, order, mode, cval, prefilter, device, kwargs...)
 
-Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
+Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own; of a complex array the real and the imaginary parts are, cval being the real part's. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
 
-- `input`: an array (labels/U8/U32).
+- `input`: an array (labels/U8/U32/C64/C128).
 - `angle` (required): The angle in degrees.
 - `axes` (default `[1, 0]`): The two axes of the plane of rotation.
 - `reshape` (default `true`): True: the result is large enough to hold the whole rotated input; False: it has the input's shape.
@@ -60384,7 +60384,7 @@ end # @eval StatsKstwobign
 """
     pdf(x; loc, scale, device, kwargs...)
 
-Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the integral of exp(-t log(t) - z t) sin(pi t) over t > 0, over pi scale; 0 outside the support. Example: stats.landau.pdf(0.0) is 0.17885 (to five digits).
+Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the density of the variable whose characteristic function is exp(-|t| - (2 i / pi) t log|t|), as SciPy computes it: levy_stable's at alpha = 1 and beta = 1, over scale. Landau's own variable is pi z / 2 + log(pi / 2); 0 outside the support. Example: stats.landau.pdf(-0.28748648) is 0.2809 (to four digits).
 
 - `x`: an array (F64/F32).
 - `loc`: an array (F64/F32), optional.
@@ -60412,7 +60412,7 @@ logpdf(x; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs...) 
 """
     cdf(x; loc, scale, device, kwargs...)
 
-Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of exp(-e^-z w(t)) over t in (0, pi), over pi, w(t) = t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device.
+Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of exp(-e^(-pi z / 2) w(t)) over t in (0, pi), over pi, w(t) = (2 / pi) t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device.
 
 - `x`: an array (F64/F32).
 - `loc`: an array (F64/F32), optional.

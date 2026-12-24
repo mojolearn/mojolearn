@@ -1,8 +1,8 @@
 function varargout = cosm(varargin)
-%COSM  Matrix cosine (scipy.linalg.cosm): the real part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: cosm([[0, 1], [-1, 0]]) is cosh(1) times the identity, [[1.5431, 0], [0, 1.5431]].
+%COSM  Matrix cosine (scipy.linalg.cosm): the real part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: cosm([[0, 1], [-1, 0]]) is cosh(1) times the identity, [[1.5431, 0], [0, 1.5431]].
 %   [cosm] = mojolearn.linalg.cosm(A, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     A: an array (F32).
+%     A: an array (F32/C64).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: cosm
 %

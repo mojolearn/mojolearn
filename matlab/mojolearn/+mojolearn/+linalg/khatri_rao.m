@@ -1,9 +1,9 @@
 function varargout = khatri_rao(varargin)
-%KHATRI_RAO  The Khatri-Rao product of two matrices (scipy.linalg.khatri_rao): column k of the result is the Kronecker product of the columns k of a and b. a is (N, K) and b (M, K), or stacks that broadcast; the result is (N M, K). It is float32 when a and b both are, float64 otherwise (SciPy keeps an integer dtype). Raises ValueError when the numbers of columns differ or an array has fewer than two dimensions. Example: khatri_rao([[1, 2], [3, 4]], [[1, 0], [2, 5]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
+%KHATRI_RAO  The Khatri-Rao product of two matrices (scipy.linalg.khatri_rao): column k of the result is the Kronecker product of the columns k of a and b. a is (N, K) and b (M, K), or stacks that broadcast; the result is (N M, K). It is float32 when a and b both are, float64 otherwise (complex64 or complex128 when one is complex; SciPy keeps an integer dtype). Raises ValueError when the numbers of columns differ or an array has fewer than two dimensions. Example: khatri_rao([[1, 2], [3, 4]], [[1, 0], [2, 5]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
 %   [c] = mojolearn.linalg.khatri_rao(a, b, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/F64/I32/I64).
-%     b: an array (F32/F64/I32/I64).
+%     a: an array (F32/F64/I32/I64/C64/C128).
+%     b: an array (F32/F64/I32/I64/C64/C128).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: c
 %

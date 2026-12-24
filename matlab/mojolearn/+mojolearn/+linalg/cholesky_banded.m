@@ -1,8 +1,8 @@
 function varargout = cholesky_banded(varargin)
-%CHOLESKY_BANDED  Cholesky factor of a symmetric positive-definite banded matrix (scipy.linalg.cholesky_banded): c in ab's own form, holding U with a = U^T U (the upper form, the default) or L with a = L L^T (lower true). ab is (u + 1, M), as for solveh_banded, or a stack (..., u + 1, M); the places outside the matrix come back as they were given. The computation is float64 on every device, and c has ab's float type, so the same bits come out everywhere. Pass (c, lower) to cho_solve_banded. Raises LinAlgError when a is not positive definite, ValueError (with check_finite) for an infinity or NaN. Example: cholesky_banded([[0, 2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2, 2]].
+%CHOLESKY_BANDED  Cholesky factor of a symmetric (complex: Hermitian) positive-definite banded matrix (scipy.linalg.cholesky_banded): c in ab's own form, holding U with a = U^H U (the upper form, the default) or L with a = L L^H (lower true). ab is (u + 1, M), as for solveh_banded, or a stack (..., u + 1, M); the places outside the matrix come back as they were given. The computation is float64 on every device, and c has ab's float type, so the same bits come out everywhere. Pass (c, lower) to cho_solve_banded. Raises LinAlgError when a is not positive definite, ValueError (with check_finite) for an infinity or NaN. Example: cholesky_banded([[0, 2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2, 2]].
 %   [c] = mojolearn.linalg.cholesky_banded(ab, overwrite_ab, lower, check_finite, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     ab: an array (F32/F64).
+%     ab: an array (F32/F64/C64/C128).
 %     overwrite_ab: A hint for speed in SciPy: the value does not change the result, and ab is never written (bool, default false).
 %     lower: ab is in the lower form; the default reads the upper form (bool, default false).
 %     check_finite: Refuse an infinity or NaN in the arrays; False skips the check, as SciPy's does (bool, default true).

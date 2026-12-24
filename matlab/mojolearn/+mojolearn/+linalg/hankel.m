@@ -1,9 +1,9 @@
 function varargout = hankel(varargin)
-%HANKEL  Construct a Hankel matrix (scipy.linalg.hankel): constant anti-diagonals, c its first column and r its last row; without r the entries past c are zero. r[0] is not used (it is c's last element). c and r are 1-D; the result has their dtype when they share one, float64 otherwise. Raises ValueError for a c or r of more than one dimension (SciPy flattens them today and will read them as stacks later). Example: hankel([1, 2, 3, 4], [4, 7, 7, 8, 9]) is [[1, 2, 3, 4, 7], [2, 3, 4, 7, 7], [3, 4, 7, 7, 8], [4, 7, 7, 8, 9]].
+%HANKEL  Construct a Hankel matrix (scipy.linalg.hankel): constant anti-diagonals, c its first column and r its last row; without r the entries past c are zero. r[0] is not used (it is c's last element). c and r are 1-D; the result has their dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Raises ValueError for a c or r of more than one dimension (SciPy flattens them today and will read them as stacks later). Example: hankel([1, 2, 3, 4], [4, 7, 7, 8, 9]) is [[1, 2, 3, 4, 7], [2, 3, 4, 7, 7], [3, 4, 7, 7, 8], [4, 7, 7, 8, 9]].
 %   [A] = mojolearn.linalg.hankel(c, r, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     c: an array (F32/F64/I32/I64).
-%     r: an array (F32/F64/I32/I64), optional.
+%     c: an array (F32/F64/I32/I64/C64/C128).
+%     r: an array (F32/F64/I32/I64/C64/C128), optional.
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: A
 %

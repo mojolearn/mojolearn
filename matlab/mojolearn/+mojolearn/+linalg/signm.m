@@ -1,8 +1,8 @@
 function varargout = signm(varargin)
-%SIGNM  Matrix sign function (scipy.linalg.signm): the matrix with A's eigenvectors and the signs of the real parts of its eigenvalues, +1 or -1, so signm(A) @ signm(A) is the identity when no eigenvalue has a zero real part (an eigenvalue of zero real part gives 0). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The sign of a real matrix is real: the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: the sign is taken on A's complex Schur form directly, and float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: signm([[1, 3], [1, -1]]) is [[0.5, 1.5], [0.5, -0.5]].
+%SIGNM  Matrix sign function (scipy.linalg.signm): the matrix with A's eigenvectors and the signs of the real parts of its eigenvalues, +1 or -1, so signm(A) @ signm(A) is the identity when no eigenvalue has a zero real part (an eigenvalue of zero real part gives 0). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The sign of a real matrix is real: the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: the sign is taken on A's complex Schur form directly, and float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: signm([[1, 3], [1, -1]]) is [[0.5, 1.5], [0.5, -0.5]].
 %   [signm] = mojolearn.linalg.signm(A, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     A: an array (F32).
+%     A: an array (F32/C64).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: signm
 %

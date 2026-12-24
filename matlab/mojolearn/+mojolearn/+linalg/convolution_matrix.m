@@ -2,7 +2,7 @@ function varargout = convolution_matrix(varargin)
 %CONVOLUTION_MATRIX  Construct the matrix of a convolution (scipy.linalg.convolution_matrix): the Toeplitz matrix A with n columns for which A @ v is the convolution of a and v, a v of length n. mode is that of the convolution: 'full' (M + n - 1 rows), 'valid' (the places where the two overlap completely) or 'same' (max(M, n) rows). a is (M,), or a stack (..., M). The result has a's dtype. Raises ValueError when n is not positive, a is empty or mode is unknown. Example: convolution_matrix([-1, 4, -2], 3, mode='same') is [[4, -1, 0], [-2, 4, -1], [0, -2, 4]].
 %   [A] = mojolearn.linalg.convolution_matrix(a, n, mode, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/F64/I32/I64).
+%     a: an array (F32/F64/I32/I64/C64/C128).
 %     n: The order of the matrix (int, required).
 %     mode: The convolution's mode: 'full', 'valid' or 'same' (str, default "full").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

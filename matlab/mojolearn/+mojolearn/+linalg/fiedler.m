@@ -1,8 +1,8 @@
 function varargout = fiedler(varargin)
-%FIEDLER  A symmetric Fiedler matrix (scipy.linalg.fiedler): F[i, j] = |a[i] - a[j]|. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise (SciPy keeps an integer dtype). Example: fiedler([1, 4, 12]) is [[0, 3, 11], [3, 0, 8], [11, 8, 0]].
+%FIEDLER  A symmetric Fiedler matrix (scipy.linalg.fiedler): F[i, j] = |a[i] - a[j]|. a is (N,), or a stack (..., N). The result is real, float32 for a float32 or complex64 a, float64 otherwise (SciPy keeps an integer dtype). Example: fiedler([1, 4, 12]) is [[0, 3, 11], [3, 0, 8], [11, 8, 0]].
 %   [F] = mojolearn.linalg.fiedler(a, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/F64/I32/I64).
+%     a: an array (F32/F64/I32/I64/C64/C128).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: F
 %

@@ -2,7 +2,7 @@ function varargout = funm(varargin)
 %FUNM  Evaluate a matrix function (scipy.linalg.funm) named by a word: func is 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh', and the result is that of linalg.expm, logm, sqrtm, sinm, cosm, sinhm, coshm or tanhm. A is (N, N), or a stack (..., N, N) taken matrix by matrix. disp=False returns (result, errest): errest is SciPy's estimate, the rounding unit times the size of the part of A's triangular form above the diagonal over the smallest distance of two eigenvalues, between the rounding unit and 1; it is large for a matrix with near eigenvalues that is far from normal. Differences from SciPy: SciPy calls a Python function on the eigenvalues; a function cannot be called inside an operation that runs on every device, so the function is named; nothing is printed; the result is float32, or complex64 where logm's and sqrtm's are. Raises ValueError for an unknown name, for an A that is not square, or for an infinity or NaN. Example: funm([[1, 3], [1, 4]], 'sqrt') is [[0.7559, 1.1339], [0.3780, 1.8898]].
 %   [funm, errest] = mojolearn.linalg.funm(A, func, disp, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     A: an array (F32).
+%     A: an array (F32/C64).
 %     func: The function's name: 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh' (str, required).
 %     disp: True returns the result alone; False returns (result, errest) (bool, default true).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

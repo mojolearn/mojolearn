@@ -1,10 +1,10 @@
 function varargout = solve_toeplitz(varargin)
-%SOLVE_TOEPLITZ  Solve T x = b where T is the Toeplitz matrix of a first column and a first row (scipy.linalg.solve_toeplitz), by the Levinson recursion, which takes a number of steps proportional to M^2 and is accurate for well-conditioned leading minors. c_or_cr is the column c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is c; r[0] is not used. b is (M,) or (M, K); stacks broadcast. The computation and the result are float64 on every device, as SciPy's, so the same bits come out everywhere. Raises LinAlgError for a singular leading minor, ValueError when the lengths differ or (with check_finite) for an infinity or NaN. Example: solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [5/3, -1, -8/3, 7/3].
+%SOLVE_TOEPLITZ  Solve T x = b where T is the Toeplitz matrix of a first column and a first row (scipy.linalg.solve_toeplitz), by the Levinson recursion, which takes a number of steps proportional to M^2 and is accurate for well-conditioned leading minors. c_or_cr is the column c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is the conjugate of c; r[0] is not used. b is (M,) or (M, K); stacks broadcast. The computation and the result are float64 (complex128 when an array is complex) on every device, as SciPy's, so the same bits come out everywhere. Raises LinAlgError for a singular leading minor, ValueError when the lengths differ or (with check_finite) for an infinity or NaN. Example: solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [5/3, -1, -8/3, 7/3].
 %   [x] = mojolearn.linalg.solve_toeplitz(c, b, check_finite, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     c: an array (F32/F64).
-%     r: an array (F32/F64), optional.
-%     b: an array (F32/F64).
+%     c: an array (F32/F64/C64/C128).
+%     r: an array (F32/F64/C64/C128), optional.
+%     b: an array (F32/F64/C64/C128).
 %     check_finite: Refuse an infinity or NaN in c, r or b; False skips the check, as SciPy's does (bool, default true).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: x

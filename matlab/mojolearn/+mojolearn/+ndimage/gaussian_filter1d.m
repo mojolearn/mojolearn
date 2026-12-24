@@ -2,7 +2,7 @@ function varargout = gaussian_filter1d(varargin)
 %GAUSSIAN_FILTER1D  Gaussian filter along one axis (scipy.ndimage.gaussian_filter1d). order 0 smooths; a positive order convolves with that derivative of the Gaussian.
 %   [out] = mojolearn.ndimage.gaussian_filter1d(input, sigma, axis, order, output, mode, cval, truncate, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels/U8/U32).
+%     input: an array (labels/U8/U32/C64/C128).
 %     sigma: The standard deviation of the Gaussian, above 0 (int|float, required).
 %     axis: The axis to filter along (int, default -1).
 %     order: 0 for the Gaussian, k for its k-th derivative (int, default 0).

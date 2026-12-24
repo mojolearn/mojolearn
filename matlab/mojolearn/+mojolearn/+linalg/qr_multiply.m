@@ -1,12 +1,12 @@
 function varargout = qr_multiply(varargin)
-%QR_MULTIPLY  Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32 (float64 input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
+%QR_MULTIPLY  Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
 %   [CQ, R] = mojolearn.linalg.qr_multiply(a, c, mode, pivoting, conjugate, overwrite_a, overwrite_c, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32).
-%     c: an array (F32).
+%     a: an array (F32/C64).
+%     c: an array (F32/C64).
 %     mode: 'right' gives c @ Q, 'left' gives Q @ c (str, default "right").
 %     pivoting: False: no column pivoting. The column-pivoted factorization is refused (bool, default false).
-%     conjugate: Multiply with the conjugate of Q; Q is real here and is its own conjugate, so the value does not change the result (bool, default false).
+%     conjugate: Multiply with the conjugate of Q; a real Q is its own conjugate (bool, default false).
 %     overwrite_a: A hint for speed in SciPy: the value does not change the result, and the array is never written (bool, default false).
 %     overwrite_c: With mode 'left' and M > N: c has M rows (of which SciPy's in-place product overwrites the first N). c is never written (bool, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

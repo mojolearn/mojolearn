@@ -2,7 +2,7 @@ function varargout = gaussian_gradient_magnitude(varargin)
 %GAUSSIAN_GRADIENT_MAGNITUDE  Gradient magnitude from Gaussian derivatives (scipy.ndimage.gaussian_gradient_magnitude): the square root of the sum over the filtered axes of gaussian_filter with order 1 on that axis, squared.
 %   [out] = mojolearn.ndimage.gaussian_gradient_magnitude(input, sigma, output, mode, cval, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels/U8/U32).
+%     input: an array (labels/U8/U32/C64/C128).
 %     sigma: The standard deviation of the Gaussian, one value or one for each filtered axis (int|float|tuple|list, required).
 %     output: Only None: the result is a new array (None|array, default null).
 %     mode: How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis (str|tuple|list, default "reflect").

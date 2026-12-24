@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(577311154279327780LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1036386000356689066LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -15476,8 +15476,8 @@ struct expm_params {
     detail::Pack pack() const { return detail::pack_fields<expm_params>(*this, false, {{"numeric_mode", &expm_params::numeric_mode}, {"device", &expm_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Compute the matrix exponential of an array (scipy.linalg.expm): scaling and squaring with a Pade approximant whose degree and scaling are chosen from the norms of the matrix powers, as SciPy's. A is (n, n) of any order, or a stack (..., n, n) of any rank, exponentiated matrix by matrix; one element of fewer than two dimensions gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. Differences from SciPy: the result is float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU; an infinity or NaN in A is refused (SciPy's answer then holds NaN). Raises LinAlgError for an A of fewer than two dimensions or whose last two are not square, ValueError for a non-finite A or a singular Pade denominator. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
-/// Python: expm(A, *, numeric_mode=None, device=None). Returns the array expm (F32 None).
+/// Compute the matrix exponential of an array (scipy.linalg.expm): scaling and squaring with a Pade approximant whose degree and scaling are chosen from the norms of the matrix powers, as SciPy's. A is (n, n) of any order, or a stack (..., n, n) of any rank, exponentiated matrix by matrix; one element of fewer than two dimensions gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. A complex A = X + iY goes through the real matrix [[X, -Y], [Y, X]]. Differences from SciPy: the result is float32, or complex64 for a complex A (float64 and complex128 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU; an infinity or NaN in A is refused (SciPy's answer then holds NaN). Raises LinAlgError for an A of fewer than two dimensions or whose last two are not square, ValueError for a non-finite A or a singular Pade denominator. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
+/// Python: expm(A, *, numeric_mode=None, device=None). Returns the array expm (entry None).
 inline AnyArray expm(const Input &A, const expm_params &params = expm_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.expm");  // found once per process
     static const char *const names[] = {"A"};
@@ -16213,7 +16213,7 @@ struct signm_params {
     detail::Pack pack() const { return detail::pack_fields<signm_params>(*this, false, {{"device", &signm_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Matrix sign function (scipy.linalg.signm): the matrix with A's eigenvectors and the signs of the real parts of its eigenvalues, +1 or -1, so signm(A) @ signm(A) is the identity when no eigenvalue has a zero real part (an eigenvalue of zero real part gives 0). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The sign of a real matrix is real: the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: the sign is taken on A's complex Schur form directly, and float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: signm([[1, 3], [1, -1]]) is [[0.5, 1.5], [0.5, -0.5]].
+/// Matrix sign function (scipy.linalg.signm): the matrix with A's eigenvectors and the signs of the real parts of its eigenvalues, +1 or -1, so signm(A) @ signm(A) is the identity when no eigenvalue has a zero real part (an eigenvalue of zero real part gives 0). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The sign of a real matrix is real: the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: the sign is taken on A's complex Schur form directly, and float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: signm([[1, 3], [1, -1]]) is [[0.5, 1.5], [0.5, -0.5]].
 /// Python: signm(A, *, device=None). Returns the array signm (entry [...]).
 inline AnyArray signm(const Input &A, const signm_params &params = signm_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.signm");  // found once per process
@@ -16258,7 +16258,7 @@ struct cosm_params {
     detail::Pack pack() const { return detail::pack_fields<cosm_params>(*this, false, {{"device", &cosm_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Matrix cosine (scipy.linalg.cosm): the real part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: cosm([[0, 1], [-1, 0]]) is cosh(1) times the identity, [[1.5431, 0], [0, 1.5431]].
+/// Matrix cosine (scipy.linalg.cosm): the real part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: cosm([[0, 1], [-1, 0]]) is cosh(1) times the identity, [[1.5431, 0], [0, 1.5431]].
 /// Python: cosm(A, *, device=None). Returns the array cosm (entry [...]).
 inline AnyArray cosm(const Input &A, const cosm_params &params = cosm_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.cosm");  // found once per process
@@ -16280,7 +16280,7 @@ struct sinm_params {
     detail::Pack pack() const { return detail::pack_fields<sinm_params>(*this, false, {{"device", &sinm_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Matrix sine (scipy.linalg.sinm): the imaginary part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinm([[0, 1], [-1, 0]]) is sinh(1) times A, [[0, 1.1752], [-1.1752, 0]].
+/// Matrix sine (scipy.linalg.sinm): the imaginary part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinm([[0, 1], [-1, 0]]) is sinh(1) times A, [[0, 1.1752], [-1.1752, 0]].
 /// Python: sinm(A, *, device=None). Returns the array sinm (entry [...]).
 inline AnyArray sinm(const Input &A, const sinm_params &params = sinm_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.sinm");  // found once per process
@@ -16302,7 +16302,7 @@ struct tanm_params {
     detail::Pack pack() const { return detail::pack_fields<tanm_params>(*this, false, {{"device", &tanm_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Matrix tangent (scipy.linalg.tanm): the solution X of cosm(A) @ X = sinm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises LinAlgError when cosm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanm([[0, 1], [-1, 0]]) is tanh(1) times A, [[0, 0.7616], [-0.7616, 0]].
+/// Matrix tangent (scipy.linalg.tanm): the solution X of cosm(A) @ X = sinm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises LinAlgError when cosm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanm([[0, 1], [-1, 0]]) is tanh(1) times A, [[0, 0.7616], [-0.7616, 0]].
 /// Python: tanm(A, *, device=None). Returns the array tanm (entry [...]).
 inline AnyArray tanm(const Input &A, const tanm_params &params = tanm_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.tanm");  // found once per process
@@ -16324,7 +16324,7 @@ struct coshm_params {
     detail::Pack pack() const { return detail::pack_fields<coshm_params>(*this, false, {{"device", &coshm_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Hyperbolic matrix cosine (scipy.linalg.coshm): (expm(A) + expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: coshm([[0, 1], [-1, 0]]) is cos(1) times the identity, [[0.5403, 0], [0, 0.5403]].
+/// Hyperbolic matrix cosine (scipy.linalg.coshm): (expm(A) + expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: coshm([[0, 1], [-1, 0]]) is cos(1) times the identity, [[0.5403, 0], [0, 0.5403]].
 /// Python: coshm(A, *, device=None). Returns the array coshm (entry [...]).
 inline AnyArray coshm(const Input &A, const coshm_params &params = coshm_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.coshm");  // found once per process
@@ -16346,7 +16346,7 @@ struct sinhm_params {
     detail::Pack pack() const { return detail::pack_fields<sinhm_params>(*this, false, {{"device", &sinhm_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Hyperbolic matrix sine (scipy.linalg.sinhm): (expm(A) - expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinhm([[0, 1], [-1, 0]]) is sin(1) times A, [[0, 0.8415], [-0.8415, 0]].
+/// Hyperbolic matrix sine (scipy.linalg.sinhm): (expm(A) - expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinhm([[0, 1], [-1, 0]]) is sin(1) times A, [[0, 0.8415], [-0.8415, 0]].
 /// Python: sinhm(A, *, device=None). Returns the array sinhm (entry [...]).
 inline AnyArray sinhm(const Input &A, const sinhm_params &params = sinhm_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.sinhm");  // found once per process
@@ -16368,7 +16368,7 @@ struct tanhm_params {
     detail::Pack pack() const { return detail::pack_fields<tanhm_params>(*this, false, {{"device", &tanhm_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Hyperbolic matrix tangent (scipy.linalg.tanhm): the solution X of coshm(A) @ X = sinhm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises LinAlgError when coshm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanhm([[0, 1], [-1, 0]]) is tan(1) times A, [[0, 1.5574], [-1.5574, 0]].
+/// Hyperbolic matrix tangent (scipy.linalg.tanhm): the solution X of coshm(A) @ X = sinhm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises LinAlgError when coshm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanhm([[0, 1], [-1, 0]]) is tan(1) times A, [[0, 1.5574], [-1.5574, 0]].
 /// Python: tanhm(A, *, device=None). Returns the array tanhm (entry [...]).
 inline AnyArray tanhm(const Input &A, const tanhm_params &params = tanhm_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.tanhm");  // found once per process
@@ -16417,7 +16417,7 @@ struct expm_frechet_params {
     detail::Pack pack() const { return detail::pack_fields<expm_frechet_params>(*this, false, {{"method", &expm_frechet_params::method}, {"compute_expm", &expm_frechet_params::compute_expm}, {"check_finite", &expm_frechet_params::check_finite}, {"device", &expm_frechet_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Frechet derivative of the matrix exponential of A in the direction E (scipy.linalg.expm_frechet): returns (expm(A), L), or L alone with compute_expm=False, where expm(A + h E) = expm(A) + h L + O(h^2). method 'SPS' (None, the default, is that) differentiates the scaling, the Pade approximant and the squarings of the exponential; 'blockEnlarge' reads both from linalg.expm of the block matrix [[A, E], [0, A]], which takes about twice the work. The same bits come out on the CPU and on every GPU. A and E are (N, N), or stacks that broadcast. Differences from SciPy: the results are float32 (float64 input is converted once). Raises ValueError when A or E is not square, when their shapes differ, or (with check_finite) for an infinity or NaN. Example: expm_frechet([[0, 1], [0, 0]], [[0, 0], [1, 0]]) is ([[1, 1], [0, 1]], [[1/2, 1/6], [1, 1/2]]).
+/// Frechet derivative of the matrix exponential of A in the direction E (scipy.linalg.expm_frechet): returns (expm(A), L), or L alone with compute_expm=False, where expm(A + h E) = expm(A) + h L + O(h^2). method 'SPS' (None, the default, is that) differentiates the scaling, the Pade approximant and the squarings of the exponential; 'blockEnlarge' reads both from linalg.expm of the block matrix [[A, E], [0, A]], which takes about twice the work. The same bits come out on the CPU and on every GPU. A and E are (N, N), or stacks that broadcast. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when A or E is not square, when their shapes differ, or (with check_finite) for an infinity or NaN. Example: expm_frechet([[0, 1], [0, 0]], [[0, 0], [1, 0]]) is ([[1, 1], [0, 1]], [[1/2, 1/6], [1, 1/2]]).
 /// Python: expm_frechet(A, E, method=None, compute_expm=True, check_finite=True, *, device=None). Returns the outputs by name: expm_A (data, when given), expm_frechet_AE (data).
 inline Outputs expm_frechet(const Input &A, const Input &E, const expm_frechet_params &params = expm_frechet_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.expm_frechet");  // found once per process
@@ -16440,7 +16440,7 @@ struct expm_cond_params {
     detail::Pack pack() const { return detail::pack_fields<expm_cond_params>(*this, false, {{"check_finite", &expm_cond_params::check_finite}, {"device", &expm_cond_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Relative condition number of the matrix exponential in the Frobenius norm (scipy.linalg.expm_cond): the 2-norm of the matrix of the Frechet derivative, times the norm of A, over the norm of expm(A). A is (N, N), or a stack (..., N, N), which gives one number per matrix. The derivative is an (N^2, N^2) matrix, whose singular values are linalg.svdvals'; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError when A is not square, holds no element, or (with check_finite) holds an infinity or NaN. Example: expm_cond([[1, 0], [0, 0]]) is e / sqrt(e^2 + 1) = 0.9385.
+/// Relative condition number of the matrix exponential in the Frobenius norm (scipy.linalg.expm_cond): the 2-norm of the matrix of the Frechet derivative, times the norm of A, over the norm of expm(A). A is (N, N), or a stack (..., N, N), which gives one number per matrix. The derivative is an (N^2, N^2) matrix, whose singular values are linalg.svdvals'; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when A is not square, holds no element, or (with check_finite) holds an infinity or NaN. Example: expm_cond([[1, 0], [0, 0]]) is e / sqrt(e^2 + 1) = 0.9385.
 /// Python: expm_cond(A, check_finite=True, *, device=None). Returns the array kappa (F32 [...]).
 inline AnyArray expm_cond(const Input &A, const expm_cond_params &params = expm_cond_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.expm_cond");  // found once per process
@@ -16462,7 +16462,7 @@ struct solve_sylvester_params {
     detail::Pack pack() const { return detail::pack_fields<solve_sylvester_params>(*this, false, {{"device", &solve_sylvester_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve the Sylvester equation a x + x b = q for x (scipy.linalg.solve_sylvester), by the Bartels-Stewart method: a and b are brought to their complex Schur forms, the triangular equation is solved, and the answer is taken back. a is (M, M), b (N, N), q (M, N) and x (M, N); stacks broadcast over their leading extents. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When a and -b have a common eigenvalue, or nearly so, the equation has no unique solution: the coefficients are perturbed and the call warns (RuntimeWarning). Differences from SciPy: x is float32 (float64 input is converted once), and SciPy gives no such warning here. Raises ValueError when a or b is not square, when q's shape does not match, or for an infinity or NaN. Example: solve_sylvester([[-3, -2, 0], [-1, -1, 3], [3, -5, -1]], [[1]], [[1], [2], [3]]) is [[0.0625], [-0.5625], [0.6875]].
+/// Solve the Sylvester equation a x + x b = q for x (scipy.linalg.solve_sylvester), by the Bartels-Stewart method: a and b are brought to their complex Schur forms, the triangular equation is solved, and the answer is taken back. a is (M, M), b (N, N), q (M, N) and x (M, N); stacks broadcast over their leading extents. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When a and -b have a common eigenvalue, or nearly so, the equation has no unique solution: the coefficients are perturbed and the call warns (RuntimeWarning). Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and SciPy gives no such warning here. Raises ValueError when a or b is not square, when q's shape does not match, or for an infinity or NaN. Example: solve_sylvester([[-3, -2, 0], [-1, -1, 3], [3, -5, -1]], [[1]], [[1], [2], [3]]) is [[0.0625], [-0.5625], [0.6875]].
 /// Python: solve_sylvester(a, b, q, *, device=None). Returns the array x (entry [...]).
 inline AnyArray solve_sylvester(const Input &a, const Input &b, const Input &q, const solve_sylvester_params &params = solve_sylvester_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.solve_sylvester");  // found once per process
@@ -16484,7 +16484,7 @@ struct solve_continuous_lyapunov_params {
     detail::Pack pack() const { return detail::pack_fields<solve_continuous_lyapunov_params>(*this, false, {{"device", &solve_continuous_lyapunov_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve the continuous Lyapunov equation a x + x a^T = q for x (scipy.linalg.solve_continuous_lyapunov), by the Bartels-Stewart method on a's complex Schur form. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When two eigenvalues of a sum to zero, or nearly so, the coefficients are perturbed and the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not square, when their shapes differ, or for an infinity or NaN. Example: solve_continuous_lyapunov([[1, 1], [0, 2]], [[6, 9], [9, 12]]) is [[1, 2], [2, 3]].
+/// Solve the continuous Lyapunov equation a x + x a^T = q for x (scipy.linalg.solve_continuous_lyapunov), by the Bartels-Stewart method on a's complex Schur form. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When two eigenvalues of a sum to zero, or nearly so, the coefficients are perturbed and the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when a or q is not square, when their shapes differ, or for an infinity or NaN. Example: solve_continuous_lyapunov([[1, 1], [0, 2]], [[6, 9], [9, 12]]) is [[1, 2], [2, 3]].
 /// Python: solve_continuous_lyapunov(a, q, *, device=None). Returns the array x (entry [...]).
 inline AnyArray solve_continuous_lyapunov(const Input &a, const Input &q, const solve_continuous_lyapunov_params &params = solve_continuous_lyapunov_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.solve_continuous_lyapunov");  // found once per process
@@ -16507,7 +16507,7 @@ struct solve_discrete_lyapunov_params {
     detail::Pack pack() const { return detail::pack_fields<solve_discrete_lyapunov_params>(*this, false, {{"method", &solve_discrete_lyapunov_params::method}, {"device", &solve_discrete_lyapunov_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve the discrete Lyapunov equation a x a^T - x + q = 0 for x (scipy.linalg.solve_discrete_lyapunov). method 'direct' solves the (M^2, M^2) linear system of the entries of x; 'bilinear' turns the equation into a continuous one and solves that by the Bartels-Stewart method; None takes 'direct' for M below 10 and 'bilinear' from there, as SciPy does. The direct system holds M^4 entries (400 megabytes at M = 100, several times over while it is solved), so ask for 'direct' only for a small M. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not square, when their shapes differ, for an unknown method, or for an infinity or NaN, LinAlgError when the system is singular. Example: solve_discrete_lyapunov([[0.5, 1], [0, 0.25]], [[-13, -4], [-4, 15]]) is [[4, 0], [0, 16]].
+/// Solve the discrete Lyapunov equation a x a^T - x + q = 0 for x (scipy.linalg.solve_discrete_lyapunov). method 'direct' solves the (M^2, M^2) linear system of the entries of x; 'bilinear' turns the equation into a continuous one and solves that by the Bartels-Stewart method; None takes 'direct' for M below 10 and 'bilinear' from there, as SciPy does. The direct system holds M^4 entries (400 megabytes at M = 100, several times over while it is solved), so ask for 'direct' only for a small M. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when a or q is not square, when their shapes differ, for an unknown method, or for an infinity or NaN, LinAlgError when the system is singular. Example: solve_discrete_lyapunov([[0.5, 1], [0, 0.25]], [[-13, -4], [-4, 15]]) is [[4, 0], [0, 16]].
 /// Python: solve_discrete_lyapunov(a, q, method=None, *, device=None). Returns the array x (entry [...]).
 inline AnyArray solve_discrete_lyapunov(const Input &a, const Input &q, const solve_discrete_lyapunov_params &params = solve_discrete_lyapunov_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.solve_discrete_lyapunov");  // found once per process
@@ -16530,7 +16530,7 @@ struct solve_continuous_are_params {
     detail::Pack pack() const { return detail::pack_fields<solve_continuous_are_params>(*this, false, {{"balanced", &solve_continuous_are_params::balanced}, {"device", &solve_continuous_are_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve the continuous-time algebraic Riccati equation a^T x + x a - x b r^-1 b^T x + q = 0 for the stabilizing x (scipy.linalg.solve_continuous_are); with e and s, a^T x e + e^T x a - (e^T x b + s) r^-1 (b^T x e + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so r is never inverted. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular r or e, or an infinity or NaN. Example: solve_continuous_are([[4, 3], [-4.5, -3.5]], [[1], [-1]], [[9, 6], [6, 4]], 1) is (1 + sqrt(2)) [[9, 6], [6, 4]].
+/// Solve the continuous-time algebraic Riccati equation a^T x + x a - x b r^-1 b^T x + q = 0 for the stabilizing x (scipy.linalg.solve_continuous_are); with e and s, a^T x e + e^T x a - (e^T x b + s) r^-1 (b^T x e + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so r is never inverted. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular r or e, or an infinity or NaN. Example: solve_continuous_are([[4, 3], [-4.5, -3.5]], [[1], [-1]], [[9, 6], [6, 4]], 1) is (1 + sqrt(2)) [[9, 6], [6, 4]].
 /// Python: solve_continuous_are(a, b, q, r, e=None, s=None, balanced=True, *, device=None). Returns the array x (entry [...]).
 inline AnyArray solve_continuous_are(const Input &a, const Input &b, const Input &q, const Input &r, const Input &e = Input(), const Input &s = Input(), const solve_continuous_are_params &params = solve_continuous_are_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.solve_continuous_are");  // found once per process
@@ -16553,7 +16553,7 @@ struct solve_discrete_are_params {
     detail::Pack pack() const { return detail::pack_fields<solve_discrete_are_params>(*this, false, {{"balanced", &solve_discrete_are_params::balanced}, {"device", &solve_discrete_are_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve the discrete-time algebraic Riccati equation a^T x a - x - (a^T x b) (r + b^T x b)^-1 (b^T x a) + q = 0 for the stabilizing x (scipy.linalg.solve_discrete_are); with e and s, a^T x a - e^T x e - (a^T x b + s) (r + b^T x b)^-1 (b^T x a + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so neither a nor r is inverted and either may be singular. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular e, or an infinity or NaN. Example: solve_discrete_are([[0, 1], [1, 0]], I, I, I), I the 2 by 2 identity, is 1.6180 I (the golden ratio).
+/// Solve the discrete-time algebraic Riccati equation a^T x a - x - (a^T x b) (r + b^T x b)^-1 (b^T x a) + q = 0 for the stabilizing x (scipy.linalg.solve_discrete_are); with e and s, a^T x a - e^T x e - (a^T x b + s) (r + b^T x b)^-1 (b^T x a + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so neither a nor r is inverted and either may be singular. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular e, or an infinity or NaN. Example: solve_discrete_are([[0, 1], [1, 0]], I, I, I), I the 2 by 2 identity, is 1.6180 I (the golden ratio).
 /// Python: solve_discrete_are(a, b, q, r, e=None, s=None, balanced=True, *, device=None). Returns the array x (entry [...]).
 inline AnyArray solve_discrete_are(const Input &a, const Input &b, const Input &q, const Input &r, const Input &e = Input(), const Input &s = Input(), const solve_discrete_are_params &params = solve_discrete_are_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.solve_discrete_are");  // found once per process
@@ -16651,14 +16651,14 @@ namespace linalg {
 struct qr_multiply_params {
     std::optional<Value> mode;  ///< str, default 'right': 'right' gives c @ Q, 'left' gives Q @ c.
     std::optional<Value> pivoting;  ///< bool, default False: False: no column pivoting. The column-pivoted factorization is refused.
-    std::optional<Value> conjugate;  ///< bool, default False: Multiply with the conjugate of Q; Q is real here and is its own conjugate, so the value does not change the result.
+    std::optional<Value> conjugate;  ///< bool, default False: Multiply with the conjugate of Q; a real Q is its own conjugate.
     std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and the array is never written.
     std::optional<Value> overwrite_c;  ///< bool, default False: With mode 'left' and M > N: c has M rows (of which SciPy's in-place product overwrites the first N). c is never written.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<qr_multiply_params>(*this, false, {{"mode", &qr_multiply_params::mode}, {"pivoting", &qr_multiply_params::pivoting}, {"conjugate", &qr_multiply_params::conjugate}, {"overwrite_a", &qr_multiply_params::overwrite_a}, {"overwrite_c", &qr_multiply_params::overwrite_c}, {"device", &qr_multiply_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32 (float64 input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
+/// Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
 /// Python: qr_multiply(a, c, mode='right', pivoting=False, conjugate=False, overwrite_a=False, overwrite_c=False, *, device=None). Returns the outputs by name: CQ (data), R (data).
 inline Outputs qr_multiply(const Input &a, const Input &c, const qr_multiply_params &params = qr_multiply_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.qr_multiply");  // found once per process
@@ -16684,7 +16684,7 @@ struct rq_params {
     detail::Pack pack() const { return detail::pack_fields<rq_params>(*this, false, {{"overwrite_a", &rq_params::overwrite_a}, {"lwork", &rq_params::lwork}, {"mode", &rq_params::mode}, {"check_finite", &rq_params::check_finite}, {"device", &rq_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// RQ decomposition of a matrix (scipy.linalg.rq): a = R @ Q with R upper triangular and the rows of Q orthonormal. a is (M, N), or a stack (..., M, N). mode 'full' gives R (M, N) and Q (N, N), 'economic' R (M, K) and Q (K, N) with K = min(M, N), 'r' only R, (M, N). It is linalg.qr of the matrix with its rows and columns reversed, so the same bits come out on the CPU and on every GPU, and R's diagonal is not negative. Differences from SciPy: the results are float32 (float64 input is converted once), and the signs follow that rule (SciPy's follow LAPACK's reflectors). Raises ValueError for an a of fewer than two dimensions, an unknown mode, or (with check_finite) an infinity or NaN. Example: rq([[2, 1], [3, 4]]) is ([[1, 2], [0, 5]], [[0.8, -0.6], [0.6, 0.8]]).
+/// RQ decomposition of a matrix (scipy.linalg.rq): a = R @ Q with R upper triangular and the rows of Q orthonormal. a is (M, N), or a stack (..., M, N). mode 'full' gives R (M, N) and Q (N, N), 'economic' R (M, K) and Q (K, N) with K = min(M, N), 'r' only R, (M, N). It is linalg.qr of the matrix with its rows and columns reversed, so the same bits come out on the CPU and on every GPU, and R's diagonal is not negative. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and the signs follow that rule (SciPy's follow LAPACK's reflectors). Raises ValueError for an a of fewer than two dimensions, an unknown mode, or (with check_finite) an infinity or NaN. Example: rq([[2, 1], [3, 4]]) is ([[1, 2], [0, 5]], [[0.8, -0.6], [0.6, 0.8]]).
 /// Python: rq(a, overwrite_a=False, lwork=None, mode='full', check_finite=True, *, device=None). Returns the outputs by name: R (data), Q (data, when given).
 inline Outputs rq(const Input &a, const rq_params &params = rq_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.rq");  // found once per process
@@ -16711,7 +16711,7 @@ struct pinvh_params {
     detail::Pack pack() const { return detail::pack_fields<pinvh_params>(*this, false, {{"atol", &pinvh_params::atol}, {"rtol", &pinvh_params::rtol}, {"lower", &pinvh_params::lower}, {"return_rank", &pinvh_params::return_rank}, {"check_finite", &pinvh_params::check_finite}, {"device", &pinvh_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Compute the (Moore-Penrose) pseudo-inverse of a symmetric matrix (scipy.linalg.pinvh): B = V diag(w) V^T from the eigen-decomposition of the symmetric matrix that a's lower (the default) or upper triangle defines, w = 1/s for every eigenvalue whose magnitude is above atol + rtol * max(|s|) and 0 for the rest. a is (N, N), or a stack (..., N, N). The eigen-decomposition is linalg.eigh's, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and the default rtol is N times float32's epsilon for every input dtype. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a negative atol or rtol, for an a that is not square, or for an infinity or NaN. Example: pinvh([[1, 1], [1, 1]], return_rank=True) is ([[0.25, 0.25], [0.25, 0.25]], 1).
+/// Compute the (Moore-Penrose) pseudo-inverse of a real symmetric or complex Hermitian matrix (scipy.linalg.pinvh): B = V diag(w) V^H from the eigen-decomposition of the matrix that a's lower (the default) or upper triangle defines, w = 1/s for every eigenvalue whose magnitude is above atol + rtol * max(|s|) and 0 for the rest. a is (N, N), or a stack (..., N, N). The eigen-decomposition is linalg.eigh's, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32, or complex64 for complex arrays (64-bit input is converted once), and the default rtol is N times float32's epsilon for every input dtype. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a negative atol or rtol, for an a that is not square, or for an infinity or NaN. Example: pinvh([[1, 1], [1, 1]], return_rank=True) is ([[0.25, 0.25], [0.25, 0.25]], 1).
 /// Python: pinvh(a, atol=None, rtol=None, lower=True, return_rank=False, check_finite=True, *, device=None). Returns the outputs by name: B (data), rank (data, when given).
 inline Outputs pinvh(const Input &a, const pinvh_params &params = pinvh_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.pinvh");  // found once per process
@@ -16733,7 +16733,7 @@ struct subspace_angles_params {
     detail::Pack pack() const { return detail::pack_fields<subspace_angles_params>(*this, false, {{"device", &subspace_angles_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The angles between the column spaces of two matrices (scipy.linalg.subspace_angles), in radians, largest first: min(rank A, rank B) of them. A is (M, N) and B (M, K), or stacks that broadcast. Orthonormal bases are linalg.orth's; an angle is read from the cosines, or from the sines where it is small, which keeps small angles accurate; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError for an A or B of fewer than two dimensions, when their rows differ, or for an infinity or NaN. Example: subspace_angles([[1, 0], [0, 1], [0, 0]], [[1, 0], [0, 1], [0, 1]]) is [pi/4, 0].
+/// The angles between the column spaces of two matrices (scipy.linalg.subspace_angles), in radians, largest first: min(rank A, rank B) of them. A is (M, N) and B (M, K), or stacks that broadcast. Orthonormal bases are linalg.orth's; an angle is read from the cosines, or from the sines where it is small, which keeps small angles accurate; the same bits come out on the CPU and on every GPU. A and B may be complex; the angles are real. Differences from SciPy: the result is float32 (64-bit input is converted once). Raises ValueError for an A or B of fewer than two dimensions, when their rows differ, or for an infinity or NaN. Example: subspace_angles([[1, 0], [0, 1], [0, 0]], [[1, 0], [0, 1], [0, 1]]) is [pi/4, 0].
 /// Python: subspace_angles(A, B, *, device=None). Returns the array theta (F32 [...]).
 inline AnyArray subspace_angles(const Input &A, const Input &B, const subspace_angles_params &params = subspace_angles_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.subspace_angles");  // found once per process
@@ -16761,7 +16761,7 @@ struct cossin_params {
     detail::Pack pack() const { return detail::pack_fields<cossin_params>(*this, false, {{"p", &cossin_params::p}, {"q", &cossin_params::q}, {"separate", &cossin_params::separate}, {"swap_sign", &cossin_params::swap_sign}, {"compute_u", &cossin_params::compute_u}, {"compute_vh", &cossin_params::compute_vh}, {"device", &cossin_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Cosine-sine decomposition of an orthogonal matrix (scipy.linalg.cossin): X = u @ cs @ vh, where p rows and q columns divide X into four blocks, u = diag(U1, U2) with U1 (p, p), vh = diag(V1, V2) with V1 (q, q), all orthogonal, and cs holds the cosines and sines of the angles theta, in ascending order, between identity and zero blocks. X is (M, M), or a stack (..., M, M), with p or q; or, without them, the tuple (X11, X12, X21, X22) of its four blocks (other languages give the blocks as four arguments). separate=True returns ((U1, U2), theta, (V1, V2)) instead of the matrices. The factors come from linalg.svd's and linalg.qr's computations, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once); and the signs, which the decomposition leaves free in pairs, follow one rule: the largest entry of each row of V1, and of each row of V2 beside an identity block, is positive. X is taken to be orthogonal, as SciPy takes it. Raises ValueError when X is not square, when p or q is not between 0 and M, when the blocks do not fit, or for an infinity or NaN. Example: the cs of cossin([[0.8, -0.6], [0.6, 0.8]], p=1, q=1) is [[0.8, -0.6], [0.6, 0.8]].
+/// Cosine-sine decomposition of an orthogonal or unitary matrix (scipy.linalg.cossin): X = u @ cs @ vh, where p rows and q columns divide X into four blocks, u = diag(U1, U2) with U1 (p, p), vh = diag(V1, V2) with V1 (q, q), all orthogonal, and cs holds the cosines and sines of the angles theta, in ascending order, between identity and zero blocks. X is (M, M), or a stack (..., M, M), with p or q; or, without them, the tuple (X11, X12, X21, X22) of its four blocks (other languages give the blocks as four arguments). separate=True returns ((U1, U2), theta, (V1, V2)) instead of the matrices. The factors come from linalg.svd's and linalg.qr's computations, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once); and the signs, which the decomposition leaves free in pairs, follow one rule: the largest entry of each row of V1, and of each row of V2 beside an identity block, is positive. X is taken to be orthogonal, as SciPy takes it. Raises ValueError when X is not square, when p or q is not between 0 and M, when the blocks do not fit, or for an infinity or NaN. Example: the cs of cossin([[0.8, -0.6], [0.6, 0.8]], p=1, q=1) is [[0.8, -0.6], [0.6, 0.8]].
 /// Python: cossin(X, X12=None, X21=None, X22=None, p=None, q=None, separate=False, swap_sign=False, compute_u=True, compute_vh=True, *, device=None). Returns the outputs by name: u (data, nested: Outputs::nested), cs (data), vh (data, nested: Outputs::nested).
 inline Outputs cossin(const Input &X, const Input &X12 = Input(), const Input &X21 = Input(), const Input &X22 = Input(), const cossin_params &params = cossin_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.cossin", {{"u", false, false, 0, "", true, false}, {"vh", false, false, 0, "", true, false}});  // found once per process
@@ -16780,14 +16780,14 @@ namespace linalg {
 /// The parameters of ldl (Python's names); a field left unset is not sent: the core's default applies.
 struct ldl_params {
     std::optional<Value> lower;  ///< bool, default True: Read A's lower triangle and return the lower form (the default), or the upper one.
-    std::optional<Value> hermitian;  ///< bool, default True: Whether a complex A is Hermitian or symmetric; a real A is both, so the value does not change the result.
+    std::optional<Value> hermitian;  ///< bool, default True: Whether a complex A is Hermitian (A = lu @ d @ lu^H, the imaginary parts of the diagonal not read) or, with False, symmetric (A = lu @ d @ lu^T); a real A is both.
     std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and the array is never written.
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN before the shape is checked; with False one is still refused, after it.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ldl_params>(*this, false, {{"lower", &ldl_params::lower}, {"hermitian", &ldl_params::hermitian}, {"overwrite_a", &ldl_params::overwrite_a}, {"check_finite", &ldl_params::check_finite}, {"device", &ldl_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The LDL^T (Bunch-Kaufman) factorization of a symmetric matrix (scipy.linalg.ldl): returns (lu, d, perm) with A = lu @ d @ lu^T, d block diagonal with blocks of 1 by 1 and 2 by 2, and lu[perm] unit lower triangular (upper triangular with lower=False). Only the triangle `lower` names is read. A is (N, N), or a stack (..., N, N). The pivots are chosen by Bunch and Kaufman's rule and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Of entries of equal size the first is the pivot. A singular matrix is factored with a zero block in d, as in SciPy. Differences from SciPy: the factors are float32 (float64 input is converted once), and the upper form is the lower one of the matrix with its rows and columns reversed. Raises ValueError when A is not square or for an infinity or NaN. Example: ldl([[4, 2], [2, 3]]) is ([[1, 0], [0.5, 1]], [[4, 0], [0, 2]], [0, 1]).
+/// The LDL^T (Bunch-Kaufman) factorization of a symmetric matrix (scipy.linalg.ldl): returns (lu, d, perm) with A = lu @ d @ lu^T, d block diagonal with blocks of 1 by 1 and 2 by 2, and lu[perm] unit lower triangular (upper triangular with lower=False). Only the triangle `lower` names is read. A is (N, N), or a stack (..., N, N). The pivots are chosen by Bunch and Kaufman's rule and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Of entries of equal size the first is the pivot (the size of a complex entry is |re| + |im|). A complex A is taken as Hermitian, or as symmetric with hermitian=False. A singular matrix is factored with a zero block in d, as in SciPy. Differences from SciPy: the factors are float32, or complex64 for complex arrays (64-bit input is converted once), and the upper form is the lower one of the matrix with its rows and columns reversed. Raises ValueError when A is not square or for an infinity or NaN. Example: ldl([[4, 2], [2, 3]]) is ([[1, 0], [0.5, 1]], [[4, 0], [0, 2]], [0, 1]).
 /// Python: ldl(A, lower=True, hermitian=True, overwrite_a=False, check_finite=True, *, device=None). Returns the outputs by name: lu (data), d (data), perm (data).
 inline Outputs ldl(const Input &A, const ldl_params &params = ldl_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.ldl");  // found once per process
@@ -16811,7 +16811,7 @@ struct clarkson_woodruff_transform_params {
     detail::Pack pack() const { return detail::pack_fields<clarkson_woodruff_transform_params>(*this, false, {{"sketch_size", &clarkson_woodruff_transform_params::sketch_size}, {"rng", &clarkson_woodruff_transform_params::rng}, {"device", &clarkson_woodruff_transform_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Apply a Clarkson-Woodruff sketch to a matrix (scipy.linalg.clarkson_woodruff_transform): each of the n rows of input_matrix is added, with a random sign, to one random row of the (sketch_size, d) result, which keeps the lengths of the matrix's column combinations with high probability; use it to make a least-squares problem with many rows small. input_matrix is (n, d), or a stack (..., n, d) sketched with one table. The draws are a function of the seed and the row, so a seed gives the same sketch on the CPU and on every GPU. Differences from SciPy: rng is None or a non-negative int, None being the fixed seed 0, so two calls agree (SciPy draws a new sketch each call); the draws are this library's, not NumPy's; the result is float32 (float64 input is converted once); a sparse matrix is not taken. Raises ValueError for a sketch_size below 1. Example: clarkson_woodruff_transform(A, 200, rng=1) for A of shape (15000, 100) has shape (200, 100).
+/// Apply a Clarkson-Woodruff sketch to a matrix (scipy.linalg.clarkson_woodruff_transform): each of the n rows of input_matrix is added, with a random sign, to one random row of the (sketch_size, d) result, which keeps the lengths of the matrix's column combinations with high probability; use it to make a least-squares problem with many rows small. input_matrix is (n, d), or a stack (..., n, d) sketched with one table. The draws are a function of the seed and the row, so a seed gives the same sketch on the CPU and on every GPU. Differences from SciPy: rng is None or a non-negative int, None being the fixed seed 0, so two calls agree (SciPy draws a new sketch each call); the draws are this library's, not NumPy's; the result is float32, or complex64 for complex arrays (64-bit input is converted once); a sparse matrix is not taken. Raises ValueError for a sketch_size below 1. Example: clarkson_woodruff_transform(A, 200, rng=1) for A of shape (15000, 100) has shape (200, 100).
 /// Python: clarkson_woodruff_transform(input_matrix, sketch_size, rng=None, *, device=None). Returns the array sketch (F32 [...]).
 inline AnyArray clarkson_woodruff_transform(const Input &input_matrix, const clarkson_woodruff_transform_params &params = clarkson_woodruff_transform_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.clarkson_woodruff_transform");  // found once per process
@@ -16840,7 +16840,7 @@ struct eig_banded_params {
     detail::Pack pack() const { return detail::pack_fields<eig_banded_params>(*this, false, {{"lower", &eig_banded_params::lower}, {"eigvals_only", &eig_banded_params::eigvals_only}, {"overwrite_a_band", &eig_banded_params::overwrite_a_band}, {"select", &eig_banded_params::select}, {"select_range", &eig_banded_params::select_range}, {"max_ev", &eig_banded_params::max_ev}, {"check_finite", &eig_banded_params::check_finite}, {"device", &eig_banded_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve the eigenvalue problem of a real symmetric band matrix (scipy.linalg.eig_banded): the eigenvalues w in ascending order and, unless eigvals_only, the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose bands a_band holds. select and select_range keep a part of them. a_band may be a stack (..., u + 1, M). The bands are laid out as a full matrix and solved by linalg.eigh's computation, so the memory and time are a full matrix's and the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once), and each eigenvector's entry of largest magnitude is positive. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eig_banded([[0, 2], [1, -2]]) solves [[1, 2], [2, -2]]: w is [-3, 2], v is [[-1, 2], [2, 1]] / sqrt(5).
+/// Solve the eigenvalue problem of a real symmetric or complex Hermitian band matrix (scipy.linalg.eig_banded): the eigenvalues w in ascending order and, unless eigvals_only, the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose bands a_band holds. select and select_range keep a part of them. a_band may be a stack (..., u + 1, M). The bands are laid out as a full matrix and solved by linalg.eigh's computation, so the memory and time are a full matrix's and the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and each eigenvector's entry of largest magnitude is positive. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eig_banded([[0, 2], [1, -2]]) solves [[1, 2], [2, -2]]: w is [-3, 2], v is [[-1, 2], [2, 1]] / sqrt(5).
 /// Python: eig_banded(a_band, lower=False, eigvals_only=False, overwrite_a_band=False, select='a', select_range=None, max_ev=0, check_finite=True, *, device=None). Returns the outputs by name: w (data), v (data, when given).
 inline Outputs eig_banded(const Input &a_band, const eig_banded_params &params = eig_banded_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.eig_banded");  // found once per process
@@ -16867,7 +16867,7 @@ struct eigvals_banded_params {
     detail::Pack pack() const { return detail::pack_fields<eigvals_banded_params>(*this, false, {{"lower", &eigvals_banded_params::lower}, {"overwrite_a_band", &eigvals_banded_params::overwrite_a_band}, {"select", &eigvals_banded_params::select}, {"select_range", &eigvals_banded_params::select_range}, {"check_finite", &eigvals_banded_params::check_finite}, {"device", &eigvals_banded_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The eigenvalues of a real symmetric band matrix (scipy.linalg.eigvals_banded), in ascending order: eig_banded with eigvals_only=True, the same computation. a_band holds the bands, (u + 1, M), or is a stack (..., u + 1, M); select and select_range keep a part of the eigenvalues. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and with check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eigvals_banded([[1, -2], [2, 0]], lower=True) solves [[1, 2], [2, -2]] and is [-3, 2].
+/// The eigenvalues of a real symmetric or complex Hermitian band matrix (scipy.linalg.eigvals_banded), in ascending order: eig_banded with eigvals_only=True, the same computation. a_band holds the bands, (u + 1, M), or is a stack (..., u + 1, M); select and select_range keep a part of the eigenvalues. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (64-bit input is converted once), and with check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eigvals_banded([[1, -2], [2, 0]], lower=True) solves [[1, 2], [2, -2]] and is [-3, 2].
 /// Python: eigvals_banded(a_band, lower=False, overwrite_a_band=False, select='a', select_range=None, check_finite=True, *, device=None). Returns the array w (F32 [...]).
 inline AnyArray eigvals_banded(const Input &a_band, const eigvals_banded_params &params = eigvals_banded_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.eigvals_banded");  // found once per process
@@ -16891,7 +16891,7 @@ struct matmul_toeplitz_params {
     detail::Pack pack() const { return detail::pack_fields<matmul_toeplitz_params>(*this, false, {{"check_finite", &matmul_toeplitz_params::check_finite}, {"workers", &matmul_toeplitz_params::workers}, {"device", &matmul_toeplitz_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Product of a Toeplitz matrix and a matrix by the FFT, without forming the Toeplitz matrix (scipy.linalg.matmul_toeplitz): T @ x, where T has the first column c and the first row r. c_or_cr is c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is c; r[0] is not used. x is (K,) or (K, N), K the length of r; stacks of c, r and x broadcast. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError when x's rows are not r's length or (with check_finite) for an infinity or NaN. Example: matmul_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [-20, -7, 9, 33].
+/// Product of a Toeplitz matrix and a matrix by the FFT, without forming the Toeplitz matrix (scipy.linalg.matmul_toeplitz): T @ x, where T has the first column c and the first row r. c_or_cr is c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is the conjugate of c; r[0] is not used. x is (K,) or (K, N), K the length of r; stacks of c, r and x broadcast. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when x's rows are not r's length or (with check_finite) for an infinity or NaN. Example: matmul_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [-20, -7, 9, 33].
 /// Python: matmul_toeplitz(c, x, check_finite=False, workers=None, *, r=None, device=None). Returns the array y (F32 [...]).
 inline AnyArray matmul_toeplitz(const Input &c, const Input &x, const Input &r = Input(), const matmul_toeplitz_params &params = matmul_toeplitz_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.matmul_toeplitz");  // found once per process
@@ -16918,7 +16918,7 @@ struct solve_circulant_params {
     detail::Pack pack() const { return detail::pack_fields<solve_circulant_params>(*this, false, {{"singular", &solve_circulant_params::singular}, {"tol", &solve_circulant_params::tol}, {"caxis", &solve_circulant_params::caxis}, {"baxis", &solve_circulant_params::baxis}, {"outaxis", &solve_circulant_params::outaxis}, {"device", &solve_circulant_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve C x = b for x, where C is the circulant matrix of the column c (scipy.linalg.solve_circulant), by division in Fourier space. caxis and baxis name the axes that hold the systems; the other axes of c and b broadcast, and outaxis is where the solutions go. A system with a transformed c of magnitude at most tol is singular: singular='raise' raises LinAlgError, 'lstsq' gives the least-squares solution. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and the default tol uses float32's epsilon. Raises ValueError for an axis out of bounds, for shapes that do not match, or for an infinity or NaN. Example: solve_circulant([2, 2, 4], [1, 2, 3]) is [0.75, -0.25, 0.25].
+/// Solve C x = b for x, where C is the circulant matrix of the column c (scipy.linalg.solve_circulant), by division in Fourier space. caxis and baxis name the axes that hold the systems; the other axes of c and b broadcast, and outaxis is where the solutions go. A system with a transformed c of magnitude at most tol is singular: singular='raise' raises LinAlgError, 'lstsq' gives the least-squares solution. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and the default tol uses float32's epsilon. Raises ValueError for an axis out of bounds, for shapes that do not match, or for an infinity or NaN. Example: solve_circulant([2, 2, 4], [1, 2, 3]) is [0.75, -0.25, 0.25].
 /// Python: solve_circulant(c, b, singular='raise', tol=None, caxis=-1, baxis=0, outaxis=0, *, device=None). Returns the array x (F32 [...]).
 inline AnyArray solve_circulant(const Input &c, const Input &b, const solve_circulant_params &params = solve_circulant_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.solve_circulant");  // found once per process
@@ -16945,7 +16945,7 @@ struct solve_banded_params {
     detail::Pack pack() const { return detail::pack_fields<solve_banded_params>(*this, false, {{"l", &solve_banded_params::l}, {"u", &solve_banded_params::u}, {"overwrite_ab", &solve_banded_params::overwrite_ab}, {"overwrite_b", &solve_banded_params::overwrite_b}, {"check_finite", &solve_banded_params::check_finite}, {"device", &solve_banded_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve a x = b where a is a banded matrix (scipy.linalg.solve_banded), by LU factorization with partial pivoting inside the band. l_and_u is the pair (l, u) of the numbers of lower and upper diagonals (other languages give l and u as two arguments); ab holds the diagonals, (l + u + 1, M): ab[u + i - j, j] is a[i, j]. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when l + u + 1 is not ab's number of rows, when the shapes do not match, or (with check_finite) for an infinity or NaN, LinAlgError for a singular matrix. Example: solve_banded((1, 1), [[0, 1, 1], [4, 4, 4], [1, 1, 1]], [5, 6, 5]) is [1, 1, 1].
+/// Solve a x = b where a is a banded matrix (scipy.linalg.solve_banded), by LU factorization with partial pivoting inside the band. l_and_u is the pair (l, u) of the numbers of lower and upper diagonals (other languages give l and u as two arguments); ab holds the diagonals, (l + u + 1, M): ab[u + i - j, j] is a[i, j]. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out everywhere. Raises ValueError when l + u + 1 is not ab's number of rows, when the shapes do not match, or (with check_finite) for an infinity or NaN, LinAlgError for a singular matrix. Example: solve_banded((1, 1), [[0, 1, 1], [4, 4, 4], [1, 1, 1]], [5, 6, 5]) is [1, 1, 1].
 /// Python: solve_banded(l, u, ab, b, overwrite_ab=False, overwrite_b=False, check_finite=True, *, device=None). Returns the array x (entry [...]).
 inline AnyArray solve_banded(const Input &ab, const Input &b, const solve_banded_params &params = solve_banded_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.solve_banded");  // found once per process
@@ -16971,7 +16971,7 @@ struct solveh_banded_params {
     detail::Pack pack() const { return detail::pack_fields<solveh_banded_params>(*this, false, {{"overwrite_ab", &solveh_banded_params::overwrite_ab}, {"overwrite_b", &solveh_banded_params::overwrite_b}, {"lower", &solveh_banded_params::lower}, {"check_finite", &solveh_banded_params::check_finite}, {"device", &solveh_banded_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve a x = b where a is a symmetric positive-definite banded matrix (scipy.linalg.solveh_banded), by its Cholesky factorization inside the band. ab is (u + 1, M): in the upper form (the default) ab[u + i - j, j] is a[i, j] for i <= j, in the lower form ab[i - j, j] is a[i, j] for i >= j. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise, so the same bits come out everywhere. Raises LinAlgError when a is not positive definite, ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: solveh_banded([[0, 2, 2], [4, 5, 5]], [6, 9, 7]) is [1, 1, 1].
+/// Solve a x = b where a is a symmetric (complex: Hermitian) positive-definite banded matrix (scipy.linalg.solveh_banded), by its Cholesky factorization inside the band. ab is (u + 1, M): in the upper form (the default) ab[u + i - j, j] is a[i, j] for i <= j, in the lower form ab[i - j, j] is a[i, j] for i >= j. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out everywhere. Raises LinAlgError when a is not positive definite, ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: solveh_banded([[0, 2, 2], [4, 5, 5]], [6, 9, 7]) is [1, 1, 1].
 /// Python: solveh_banded(ab, b, overwrite_ab=False, overwrite_b=False, lower=False, check_finite=True, *, device=None). Returns the array x (entry [...]).
 inline AnyArray solveh_banded(const Input &ab, const Input &b, const solveh_banded_params &params = solveh_banded_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.solveh_banded");  // found once per process
@@ -16996,7 +16996,7 @@ struct cholesky_banded_params {
     detail::Pack pack() const { return detail::pack_fields<cholesky_banded_params>(*this, false, {{"overwrite_ab", &cholesky_banded_params::overwrite_ab}, {"lower", &cholesky_banded_params::lower}, {"check_finite", &cholesky_banded_params::check_finite}, {"device", &cholesky_banded_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Cholesky factor of a symmetric positive-definite banded matrix (scipy.linalg.cholesky_banded): c in ab's own form, holding U with a = U^T U (the upper form, the default) or L with a = L L^T (lower true). ab is (u + 1, M), as for solveh_banded, or a stack (..., u + 1, M); the places outside the matrix come back as they were given. The computation is float64 on every device, and c has ab's float type, so the same bits come out everywhere. Pass (c, lower) to cho_solve_banded. Raises LinAlgError when a is not positive definite, ValueError (with check_finite) for an infinity or NaN. Example: cholesky_banded([[0, 2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2, 2]].
+/// Cholesky factor of a symmetric (complex: Hermitian) positive-definite banded matrix (scipy.linalg.cholesky_banded): c in ab's own form, holding U with a = U^H U (the upper form, the default) or L with a = L L^H (lower true). ab is (u + 1, M), as for solveh_banded, or a stack (..., u + 1, M); the places outside the matrix come back as they were given. The computation is float64 on every device, and c has ab's float type, so the same bits come out everywhere. Pass (c, lower) to cho_solve_banded. Raises LinAlgError when a is not positive definite, ValueError (with check_finite) for an infinity or NaN. Example: cholesky_banded([[0, 2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2, 2]].
 /// Python: cholesky_banded(ab, overwrite_ab=False, lower=False, check_finite=True, *, device=None). Returns the array c (entry [...]).
 inline AnyArray cholesky_banded(const Input &ab, const cholesky_banded_params &params = cholesky_banded_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.cholesky_banded");  // found once per process
@@ -17021,7 +17021,7 @@ struct cho_solve_banded_params {
     detail::Pack pack() const { return detail::pack_fields<cho_solve_banded_params>(*this, false, {{"lower", &cho_solve_banded_params::lower}, {"overwrite_b", &cho_solve_banded_params::overwrite_b}, {"check_finite", &cho_solve_banded_params::check_finite}, {"device", &cho_solve_banded_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve a x = b given the banded Cholesky factor of a (scipy.linalg.cho_solve_banded): cb_and_lower is the pair of cholesky_banded's answer and its lower flag (other languages give cb and lower as two arguments). b is (M,) or (M, K); stacks of factors and right-hand sides broadcast. The computation is float64 on every device, and x is float32 when cb and b both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: cho_solve_banded(([[0, 1, 1], [2, 2, 2]], False), [6, 9, 7]) is [1, 1, 1].
+/// Solve a x = b given the banded Cholesky factor of a (scipy.linalg.cho_solve_banded): cb_and_lower is the pair of cholesky_banded's answer and its lower flag (other languages give cb and lower as two arguments). b is (M,) or (M, K); stacks of factors and right-hand sides broadcast. The computation is float64 on every device, and x is float32 when cb and b both are, float64 otherwise (complex64 or complex128 when one is complex; the imaginary part of a complex factor's diagonal is not read), so the same bits come out everywhere. Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: cho_solve_banded(([[0, 1, 1], [2, 2, 2]], False), [6, 9, 7]) is [1, 1, 1].
 /// Python: cho_solve_banded(cb, b, lower=False, overwrite_b=False, check_finite=True, *, device=None). Returns the array x (entry [...]).
 inline AnyArray cho_solve_banded(const Input &cb, const Input &b, const cho_solve_banded_params &params = cho_solve_banded_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.cho_solve_banded");  // found once per process
@@ -17044,8 +17044,8 @@ struct solve_toeplitz_params {
     detail::Pack pack() const { return detail::pack_fields<solve_toeplitz_params>(*this, false, {{"check_finite", &solve_toeplitz_params::check_finite}, {"device", &solve_toeplitz_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve T x = b where T is the Toeplitz matrix of a first column and a first row (scipy.linalg.solve_toeplitz), by the Levinson recursion, which takes a number of steps proportional to M^2 and is accurate for well-conditioned leading minors. c_or_cr is the column c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is c; r[0] is not used. b is (M,) or (M, K); stacks broadcast. The computation and the result are float64 on every device, as SciPy's, so the same bits come out everywhere. Raises LinAlgError for a singular leading minor, ValueError when the lengths differ or (with check_finite) for an infinity or NaN. Example: solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [5/3, -1, -8/3, 7/3].
-/// Python: solve_toeplitz(c, b, check_finite=True, *, r=None, device=None). Returns the array x (F64 [...]).
+/// Solve T x = b where T is the Toeplitz matrix of a first column and a first row (scipy.linalg.solve_toeplitz), by the Levinson recursion, which takes a number of steps proportional to M^2 and is accurate for well-conditioned leading minors. c_or_cr is the column c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is the conjugate of c; r[0] is not used. b is (M,) or (M, K); stacks broadcast. The computation and the result are float64 (complex128 when an array is complex) on every device, as SciPy's, so the same bits come out everywhere. Raises LinAlgError for a singular leading minor, ValueError when the lengths differ or (with check_finite) for an infinity or NaN. Example: solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [5/3, -1, -8/3, 7/3].
+/// Python: solve_toeplitz(c, b, check_finite=True, *, r=None, device=None). Returns the array x (entry [...]).
 inline AnyArray solve_toeplitz(const Input &c, const Input &b, const Input &r = Input(), const solve_toeplitz_params &params = solve_toeplitz_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.solve_toeplitz");  // found once per process
     static const char *const names[] = {"c", "b", "r"};
@@ -17068,7 +17068,7 @@ struct qr_update_params {
     detail::Pack pack() const { return detail::pack_fields<qr_update_params>(*this, false, {{"overwrite_qruv", &qr_update_params::overwrite_qruv}, {"check_finite", &qr_update_params::check_finite}, {"device", &qr_update_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Update a QR factorization after a rank-k change (scipy.linalg.qr_update): from A = Q @ R, the factors (Q1, R1) of A + u @ v^T. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; u is (M,) or (M, k), v (N,) or (N, k). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise, so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule; SciPy's signs follow its rotations). Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: qr_update(I, I, [2, 4], [1, 0.5]), I the 2 by 2 identity, is ([[0.6, -0.8], [0.8, 0.6]], [[5, 3], [0, 1]]).
+/// Update a QR factorization after a rank-k change (scipy.linalg.qr_update): from A = Q @ R, the factors (Q1, R1) of A + u @ v^H (v^T for a real v). Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; u is (M,) or (M, k), v (N,) or (N, k). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise (complex64 or complex128 when an array is complex), so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule; SciPy's signs follow its rotations). Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: qr_update(I, I, [2, 4], [1, 0.5]), I the 2 by 2 identity, is ([[0.6, -0.8], [0.8, 0.6]], [[5, 3], [0, 1]]).
 /// Python: qr_update(Q, R, u, v, overwrite_qruv=False, check_finite=True, *, device=None). Returns the outputs by name: Q1 (data), R1 (data).
 inline Outputs qr_update(const Input &Q, const Input &R, const Input &u, const Input &v, const qr_update_params &params = qr_update_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.qr_update");  // found once per process
@@ -17095,7 +17095,7 @@ struct qr_insert_params {
     detail::Pack pack() const { return detail::pack_fields<qr_insert_params>(*this, false, {{"k", &qr_insert_params::k}, {"which", &qr_insert_params::which}, {"rcond", &qr_insert_params::rcond}, {"overwrite_qru", &qr_insert_params::overwrite_qru}, {"check_finite", &qr_insert_params::check_finite}, {"device", &qr_insert_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Update a QR factorization after rows or columns are inserted (scipy.linalg.qr_insert): from A = Q @ R, the factors (Q1, R1) of A with u put before its row (which='row') or column (which='col') k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; for rows u is (N,) or (p, N), for columns (M,) or (M, p). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise, so the same bits come out everywhere. rcond bounds how nearly a new column may lie in the span of an economic Q; None is float64's epsilon. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule), and an economic factorization that would get more columns than rows is refused. Raises LinAlgError for a new column in the span of Q, ValueError when the shapes do not match, for an unknown which, or (with check_finite) for an infinity or NaN. Example: with Q = [[0.6, -0.8], [0.8, 0.6]] and R = [[5], [0]] (the column [3, 4]), qr_insert(Q, R, [1, 2], 1, which='col') is (Q, [[5, 2.2], [0, 0.4]]).
+/// Update a QR factorization after rows or columns are inserted (scipy.linalg.qr_insert): from A = Q @ R, the factors (Q1, R1) of A with u put before its row (which='row') or column (which='col') k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; for rows u is (N,) or (p, N), for columns (M,) or (M, p). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise (complex64 or complex128 when an array is complex), so the same bits come out everywhere. rcond bounds how nearly a new column may lie in the span of an economic Q; None is float64's epsilon. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule), and an economic factorization that would get more columns than rows is refused. Raises LinAlgError for a new column in the span of Q, ValueError when the shapes do not match, for an unknown which, or (with check_finite) for an infinity or NaN. Example: with Q = [[0.6, -0.8], [0.8, 0.6]] and R = [[5], [0]] (the column [3, 4]), qr_insert(Q, R, [1, 2], 1, which='col') is (Q, [[5, 2.2], [0, 0.4]]).
 /// Python: qr_insert(Q, R, u, k, which='row', rcond=None, overwrite_qru=False, check_finite=True, *, device=None). Returns the outputs by name: Q1 (data), R1 (data).
 inline Outputs qr_insert(const Input &Q, const Input &R, const Input &u, const qr_insert_params &params = qr_insert_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.qr_insert");  // found once per process
@@ -17122,7 +17122,7 @@ struct qr_delete_params {
     detail::Pack pack() const { return detail::pack_fields<qr_delete_params>(*this, false, {{"k", &qr_delete_params::k}, {"p", &qr_delete_params::p}, {"which", &qr_delete_params::which}, {"overwrite_qr", &qr_delete_params::overwrite_qr}, {"check_finite", &qr_delete_params::check_finite}, {"device", &qr_delete_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Update a QR factorization after rows or columns are removed (scipy.linalg.qr_delete): from A = Q @ R, the factors (Q1, R1) of A without the p rows (which='row') or columns (which='col') from index k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N. Plane rotations make the change, float64 on every device, and the results are float32 when Q and R both are, float64 otherwise, so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule). Raises ValueError when the shapes do not match, when k and p name rows or columns the matrix has not, for an unknown which, or (with check_finite) for an infinity or NaN. Example: qr_delete([[1, 0], [0, 1]], [[1, 3, 1], [0, 4, 2]], 0, which='col') is ([[0.6, -0.8], [0.8, 0.6]], [[5, 2.2], [0, 0.4]]).
+/// Update a QR factorization after rows or columns are removed (scipy.linalg.qr_delete): from A = Q @ R, the factors (Q1, R1) of A without the p rows (which='row') or columns (which='col') from index k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N. Plane rotations make the change, float64 on every device, and the results are float32 when Q and R both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule). Raises ValueError when the shapes do not match, when k and p name rows or columns the matrix has not, for an unknown which, or (with check_finite) for an infinity or NaN. Example: qr_delete([[1, 0], [0, 1]], [[1, 3, 1], [0, 4, 2]], 0, which='col') is ([[0.6, -0.8], [0.8, 0.6]], [[5, 2.2], [0, 0.4]]).
 /// Python: qr_delete(Q, R, k, p=1, which='row', overwrite_qr=False, check_finite=True, *, device=None). Returns the outputs by name: Q1 (data), R1 (data).
 inline Outputs qr_delete(const Input &Q, const Input &R, const qr_delete_params &params = qr_delete_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.qr_delete");  // found once per process
@@ -17190,7 +17190,7 @@ struct block_diag_params {
     detail::Pack pack() const { return detail::pack_fields<block_diag_params>(*this, false, {{"device", &block_diag_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Create a block diagonal matrix from the given arrays (scipy.linalg.block_diag): each array is put below and right of the last, zeros elsewhere. A 1-D array is one row, a number a 1 by 1 block; arrays of more than two dimensions are stacks that broadcast. The arrays are given one by one in Python, as a list in other languages; none gives a (1, 0) matrix. The result has the arrays' dtype when they share one, float64 otherwise. Example: block_diag([[1, 0], [0, 1]], [[3, 4, 5], [6, 7, 8]], 7) is a (5, 6) matrix with the three blocks on its diagonal.
+/// Create a block diagonal matrix from the given arrays (scipy.linalg.block_diag): each array is put below and right of the last, zeros elsewhere. A 1-D array is one row, a number a 1 by 1 block; arrays of more than two dimensions are stacks that broadcast. The arrays are given one by one in Python, as a list in other languages; none gives a (1, 0) matrix. The result has the arrays' dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Example: block_diag([[1, 0], [0, 1]], [[3, 4, 5], [6, 7, 8]], 7) is a (5, 6) matrix with the three blocks on its diagonal.
 /// Python: block_diag(arrs=None, *, device=None). Returns the array D (entry [...]).
 inline AnyArray block_diag(const std::vector<Input> &arrs = {}, const block_diag_params &params = block_diag_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.block_diag");  // found once per process
@@ -17243,7 +17243,7 @@ struct companion_params {
     detail::Pack pack() const { return detail::pack_fields<companion_params>(*this, false, {{"device", &companion_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Create a companion matrix (scipy.linalg.companion): the (N - 1, N - 1) matrix whose first row is -a[1:] / a[0] and whose subdiagonal is ones; its eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise. Raises ValueError when a has fewer than two coefficients or a leading one is zero. Example: companion([1, -10, 31, -30]) is [[10, -31, 30], [1, 0, 0], [0, 1, 0]].
+/// Create a companion matrix (scipy.linalg.companion): the (N - 1, N - 1) matrix whose first row is -a[1:] / a[0] and whose subdiagonal is ones; its eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, a complex a's own dtype, float64 otherwise. Raises ValueError when a has fewer than two coefficients or a leading one is zero. Example: companion([1, -10, 31, -30]) is [[10, -31, 30], [1, 0, 0], [0, 1, 0]].
 /// Python: companion(a, *, device=None). Returns the array c (entry [...]).
 inline AnyArray companion(const Input &a, const companion_params &params = companion_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.companion");  // found once per process
@@ -17311,7 +17311,7 @@ struct fiedler_params {
     detail::Pack pack() const { return detail::pack_fields<fiedler_params>(*this, false, {{"device", &fiedler_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// A symmetric Fiedler matrix (scipy.linalg.fiedler): F[i, j] = |a[i] - a[j]|. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise (SciPy keeps an integer dtype). Example: fiedler([1, 4, 12]) is [[0, 3, 11], [3, 0, 8], [11, 8, 0]].
+/// A symmetric Fiedler matrix (scipy.linalg.fiedler): F[i, j] = |a[i] - a[j]|. a is (N,), or a stack (..., N). The result is real, float32 for a float32 or complex64 a, float64 otherwise (SciPy keeps an integer dtype). Example: fiedler([1, 4, 12]) is [[0, 3, 11], [3, 0, 8], [11, 8, 0]].
 /// Python: fiedler(a, *, device=None). Returns the array F (entry [...]).
 inline AnyArray fiedler(const Input &a, const fiedler_params &params = fiedler_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.fiedler");  // found once per process
@@ -17333,7 +17333,7 @@ struct fiedler_companion_params {
     detail::Pack pack() const { return detail::pack_fields<fiedler_companion_params>(*this, false, {{"device", &fiedler_companion_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// A Fiedler companion matrix (scipy.linalg.fiedler_companion): a pentadiagonal (N - 1, N - 1) matrix whose eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise. A single coefficient gives an empty matrix. Raises ValueError when a leading coefficient is zero. Example: fiedler_companion([1, -16, 86, -176, 105]) is [[16, -86, 1, 0], [1, 0, 0, 0], [0, 176, 0, -105], [0, 1, 0, 0]].
+/// A Fiedler companion matrix (scipy.linalg.fiedler_companion): a pentadiagonal (N - 1, N - 1) matrix whose eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, a complex a's own dtype, float64 otherwise. A single coefficient gives an empty matrix. Raises ValueError when a leading coefficient is zero. Example: fiedler_companion([1, -16, 86, -176, 105]) is [[16, -86, 1, 0], [1, 0, 0, 0], [0, 176, 0, -105], [0, 1, 0, 0]].
 /// Python: fiedler_companion(a, *, device=None). Returns the array c (entry [...]).
 inline AnyArray fiedler_companion(const Input &a, const fiedler_companion_params &params = fiedler_companion_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.fiedler_companion");  // found once per process
@@ -17377,7 +17377,7 @@ struct hankel_params {
     detail::Pack pack() const { return detail::pack_fields<hankel_params>(*this, false, {{"device", &hankel_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Construct a Hankel matrix (scipy.linalg.hankel): constant anti-diagonals, c its first column and r its last row; without r the entries past c are zero. r[0] is not used (it is c's last element). c and r are 1-D; the result has their dtype when they share one, float64 otherwise. Raises ValueError for a c or r of more than one dimension (SciPy flattens them today and will read them as stacks later). Example: hankel([1, 2, 3, 4], [4, 7, 7, 8, 9]) is [[1, 2, 3, 4, 7], [2, 3, 4, 7, 7], [3, 4, 7, 7, 8], [4, 7, 7, 8, 9]].
+/// Construct a Hankel matrix (scipy.linalg.hankel): constant anti-diagonals, c its first column and r its last row; without r the entries past c are zero. r[0] is not used (it is c's last element). c and r are 1-D; the result has their dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Raises ValueError for a c or r of more than one dimension (SciPy flattens them today and will read them as stacks later). Example: hankel([1, 2, 3, 4], [4, 7, 7, 8, 9]) is [[1, 2, 3, 4, 7], [2, 3, 4, 7, 7], [3, 4, 7, 7, 8], [4, 7, 7, 8, 9]].
 /// Python: hankel(c, r=None, *, device=None). Returns the array A (entry [...]).
 inline AnyArray hankel(const Input &c, const Input &r = Input(), const hankel_params &params = hankel_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.hankel");  // found once per process
@@ -17464,7 +17464,7 @@ struct leslie_params {
     detail::Pack pack() const { return detail::pack_fields<leslie_params>(*this, false, {{"device", &leslie_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Create a Leslie matrix (scipy.linalg.leslie): the fecundity coefficients f in the first row and the survival coefficients s on the subdiagonal. f is (N,) and s (N - 1,), or stacks (..., N) and (..., N - 1) that broadcast. The result is float32 when f and s both are, float64 otherwise. Raises ValueError when the lengths do not match or s is empty. Example: leslie([0.1, 2.0, 1.0, 0.1], [0.2, 0.8, 0.7]) is [[0.1, 2, 1, 0.1], [0.2, 0, 0, 0], [0, 0.8, 0, 0], [0, 0, 0.7, 0]].
+/// Create a Leslie matrix (scipy.linalg.leslie): the fecundity coefficients f in the first row and the survival coefficients s on the subdiagonal. f is (N,) and s (N - 1,), or stacks (..., N) and (..., N - 1) that broadcast. The result is float32 when f and s both are, float64 otherwise (complex64 or complex128 when one is complex). Raises ValueError when the lengths do not match or s is empty. Example: leslie([0.1, 2.0, 1.0, 0.1], [0.2, 0.8, 0.7]) is [[0.1, 2, 1, 0.1], [0.2, 0, 0, 0], [0, 0.8, 0, 0], [0, 0, 0.7, 0]].
 /// Python: leslie(f, s, *, device=None). Returns the array L (entry [...]).
 inline AnyArray leslie(const Input &f, const Input &s, const leslie_params &params = leslie_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.leslie");  // found once per process
@@ -17532,7 +17532,7 @@ struct toeplitz_params {
     detail::Pack pack() const { return detail::pack_fields<toeplitz_params>(*this, false, {{"device", &toeplitz_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Construct a Toeplitz matrix (scipy.linalg.toeplitz): constant diagonals, c its first column and r its first row; without r, r is c. r[0] is not used. c is (M,) and r (N,), or stacks that broadcast. The result has their dtype when they share one, float64 otherwise. Example: toeplitz([1, 2, 3], [1, 4, 5, 6]) is [[1, 4, 5, 6], [2, 1, 4, 5], [3, 2, 1, 4]].
+/// Construct a Toeplitz matrix (scipy.linalg.toeplitz): constant diagonals, c its first column and r its first row; without r, r is the conjugate of c. r[0] is not used. c is (M,) and r (N,), or stacks that broadcast. The result has their dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Example: toeplitz([1, 2, 3], [1, 4, 5, 6]) is [[1, 4, 5, 6], [2, 1, 4, 5], [3, 2, 1, 4]].
 /// Python: toeplitz(c, r=None, *, device=None). Returns the array A (entry [...]).
 inline AnyArray toeplitz(const Input &c, const Input &r = Input(), const toeplitz_params &params = toeplitz_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.toeplitz");  // found once per process
@@ -17648,7 +17648,7 @@ struct khatri_rao_params {
     detail::Pack pack() const { return detail::pack_fields<khatri_rao_params>(*this, false, {{"device", &khatri_rao_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The Khatri-Rao product of two matrices (scipy.linalg.khatri_rao): column k of the result is the Kronecker product of the columns k of a and b. a is (N, K) and b (M, K), or stacks that broadcast; the result is (N M, K). It is float32 when a and b both are, float64 otherwise (SciPy keeps an integer dtype). Raises ValueError when the numbers of columns differ or an array has fewer than two dimensions. Example: khatri_rao([[1, 2], [3, 4]], [[1, 0], [2, 5]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
+/// The Khatri-Rao product of two matrices (scipy.linalg.khatri_rao): column k of the result is the Kronecker product of the columns k of a and b. a is (N, K) and b (M, K), or stacks that broadcast; the result is (N M, K). It is float32 when a and b both are, float64 otherwise (complex64 or complex128 when one is complex; SciPy keeps an integer dtype). Raises ValueError when the numbers of columns differ or an array has fewer than two dimensions. Example: khatri_rao([[1, 2], [3, 4]], [[1, 0], [2, 5]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
 /// Python: khatri_rao(a, b, *, device=None). Returns the array c (entry [...]).
 inline AnyArray khatri_rao(const Input &a, const Input &b, const khatri_rao_params &params = khatri_rao_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.khatri_rao");  // found once per process
@@ -23011,7 +23011,7 @@ struct correlate1d_params {
 };
 
 /// Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].
-/// Python: correlate1d(input, weights, axis=-1, output=None, mode='reflect', cval=0.0, origin=0, *, device=None). Returns the array out (F32 [...]).
+/// Python: correlate1d(input, weights, axis=-1, output=None, mode='reflect', cval=0.0, origin=0, *, device=None). Returns the array out (entry [...]).
 inline AnyArray correlate1d(const Input &input, const Input &weights, const correlate1d_params &params = correlate1d_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.correlate1d");  // found once per process
     static const char *const names[] = {"input", "weights"};
@@ -23038,7 +23038,7 @@ struct convolve1d_params {
 };
 
 /// Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].
-/// Python: convolve1d(input, weights, axis=-1, output=None, mode='reflect', cval=0.0, origin=0, *, device=None). Returns the array out (F32 [...]).
+/// Python: convolve1d(input, weights, axis=-1, output=None, mode='reflect', cval=0.0, origin=0, *, device=None). Returns the array out (entry [...]).
 inline AnyArray convolve1d(const Input &input, const Input &weights, const convolve1d_params &params = convolve1d_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.convolve1d");  // found once per process
     static const char *const names[] = {"input", "weights"};
@@ -23065,7 +23065,7 @@ struct correlate_params {
 };
 
 /// Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order.
-/// Python: correlate(input, weights, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: correlate(input, weights, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray correlate(const Input &input, const Input &weights, const correlate_params &params = correlate_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.correlate");  // found once per process
     static const char *const names[] = {"input", "weights"};
@@ -23092,7 +23092,7 @@ struct convolve_params {
 };
 
 /// Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel reversed on every axis.
-/// Python: convolve(input, weights, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: convolve(input, weights, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray convolve(const Input &input, const Input &weights, const convolve_params &params = convolve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.convolve");  // found once per process
     static const char *const names[] = {"input", "weights"};
@@ -23122,7 +23122,7 @@ struct gaussian_filter1d_params {
 };
 
 /// Gaussian filter along one axis (scipy.ndimage.gaussian_filter1d). order 0 smooths; a positive order convolves with that derivative of the Gaussian.
-/// Python: gaussian_filter1d(input, sigma, axis=-1, order=0, output=None, mode='reflect', cval=0.0, truncate=4.0, *, radius=None, device=None). Returns the array out (F32 [...]).
+/// Python: gaussian_filter1d(input, sigma, axis=-1, order=0, output=None, mode='reflect', cval=0.0, truncate=4.0, *, radius=None, device=None). Returns the array out (entry [...]).
 inline AnyArray gaussian_filter1d(const Input &input, const gaussian_filter1d_params &params = gaussian_filter1d_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.gaussian_filter1d");  // found once per process
     static const char *const names[] = {"input"};
@@ -23152,7 +23152,7 @@ struct gaussian_filter_params {
 };
 
 /// Multidimensional Gaussian filter (scipy.ndimage.gaussian_filter): one Gaussian line filter for each filtered axis, in their order. An axis whose sigma is 0 is left as it is.
-/// Python: gaussian_filter(input, sigma, order=0, output=None, mode='reflect', cval=0.0, truncate=4.0, *, radius=None, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: gaussian_filter(input, sigma, order=0, output=None, mode='reflect', cval=0.0, truncate=4.0, *, radius=None, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray gaussian_filter(const Input &input, const gaussian_filter_params &params = gaussian_filter_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.gaussian_filter");  // found once per process
     static const char *const names[] = {"input"};
@@ -23180,7 +23180,7 @@ struct uniform_filter1d_params {
 };
 
 /// Mean of each window along one axis (scipy.ndimage.uniform_filter1d): the window's sum in ascending order, over its size. Example: uniform_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [4, 3.3333, 4, 1.6667, 4.6667, 6.3333, 6, 3].
-/// Python: uniform_filter1d(input, size, axis=-1, output=None, mode='reflect', cval=0.0, origin=0, *, device=None). Returns the array out (F32 [...]).
+/// Python: uniform_filter1d(input, size, axis=-1, output=None, mode='reflect', cval=0.0, origin=0, *, device=None). Returns the array out (entry [...]).
 inline AnyArray uniform_filter1d(const Input &input, const uniform_filter1d_params &params = uniform_filter1d_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.uniform_filter1d");  // found once per process
     static const char *const names[] = {"input"};
@@ -23208,7 +23208,7 @@ struct uniform_filter_params {
 };
 
 /// Multidimensional uniform filter (scipy.ndimage.uniform_filter): the mean of each box, one line filter for each filtered axis.
-/// Python: uniform_filter(input, size=3, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: uniform_filter(input, size=3, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray uniform_filter(const Input &input, const uniform_filter_params &params = uniform_filter_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.uniform_filter");  // found once per process
     static const char *const names[] = {"input"};
@@ -23234,7 +23234,7 @@ struct prewitt_params {
 };
 
 /// Prewitt filter (scipy.ndimage.prewitt): the difference [-1, 0, 1] along axis, summed with [1, 1, 1] along every other axis.
-/// Python: prewitt(input, axis=-1, output=None, mode='reflect', cval=0.0, *, device=None). Returns the array out (F32 [...]).
+/// Python: prewitt(input, axis=-1, output=None, mode='reflect', cval=0.0, *, device=None). Returns the array out (entry [...]).
 inline AnyArray prewitt(const Input &input, const prewitt_params &params = prewitt_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.prewitt");  // found once per process
     static const char *const names[] = {"input"};
@@ -23260,7 +23260,7 @@ struct sobel_params {
 };
 
 /// Sobel filter (scipy.ndimage.sobel): the difference [-1, 0, 1] along axis, summed with [1, 2, 1] along every other axis.
-/// Python: sobel(input, axis=-1, output=None, mode='reflect', cval=0.0, *, device=None). Returns the array out (F32 [...]).
+/// Python: sobel(input, axis=-1, output=None, mode='reflect', cval=0.0, *, device=None). Returns the array out (entry [...]).
 inline AnyArray sobel(const Input &input, const sobel_params &params = sobel_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.sobel");  // found once per process
     static const char *const names[] = {"input"};
@@ -23286,7 +23286,7 @@ struct laplace_params {
 };
 
 /// Laplace filter from second differences (scipy.ndimage.laplace): the sum over the filtered axes of the line filter [1, -2, 1].
-/// Python: laplace(input, output=None, mode='reflect', cval=0.0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: laplace(input, output=None, mode='reflect', cval=0.0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray laplace(const Input &input, const laplace_params &params = laplace_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.laplace");  // found once per process
     static const char *const names[] = {"input"};
@@ -23315,7 +23315,7 @@ struct gaussian_laplace_params {
 };
 
 /// Laplace filter from Gaussian second derivatives (scipy.ndimage.gaussian_laplace): the sum over the filtered axes of gaussian_filter with order 2 on that axis.
-/// Python: gaussian_laplace(input, sigma, output=None, mode='reflect', cval=0.0, *, axes=None, truncate=4.0, radius=None, device=None). Returns the array out (F32 [...]).
+/// Python: gaussian_laplace(input, sigma, output=None, mode='reflect', cval=0.0, *, axes=None, truncate=4.0, radius=None, device=None). Returns the array out (entry [...]).
 inline AnyArray gaussian_laplace(const Input &input, const gaussian_laplace_params &params = gaussian_laplace_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.gaussian_laplace");  // found once per process
     static const char *const names[] = {"input"};
@@ -23342,7 +23342,7 @@ struct generic_gradient_magnitude_params {
 };
 
 /// Gradient magnitude from a named derivative (scipy.ndimage.generic_gradient_magnitude): the square root of the sum over the filtered axes of the derivative along that axis, squared. derivative is 'sobel' or 'prewitt', where scipy takes a function.
-/// Python: generic_gradient_magnitude(input, derivative, output=None, mode='reflect', cval=0.0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: generic_gradient_magnitude(input, derivative, output=None, mode='reflect', cval=0.0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray generic_gradient_magnitude(const Input &input, const generic_gradient_magnitude_params &params = generic_gradient_magnitude_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.generic_gradient_magnitude");  // found once per process
     static const char *const names[] = {"input"};
@@ -23371,7 +23371,7 @@ struct gaussian_gradient_magnitude_params {
 };
 
 /// Gradient magnitude from Gaussian derivatives (scipy.ndimage.gaussian_gradient_magnitude): the square root of the sum over the filtered axes of gaussian_filter with order 1 on that axis, squared.
-/// Python: gaussian_gradient_magnitude(input, sigma, output=None, mode='reflect', cval=0.0, *, axes=None, truncate=4.0, radius=None, device=None). Returns the array out (F32 [...]).
+/// Python: gaussian_gradient_magnitude(input, sigma, output=None, mode='reflect', cval=0.0, *, axes=None, truncate=4.0, radius=None, device=None). Returns the array out (entry [...]).
 inline AnyArray gaussian_gradient_magnitude(const Input &input, const gaussian_gradient_magnitude_params &params = gaussian_gradient_magnitude_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.gaussian_gradient_magnitude");  // found once per process
     static const char *const names[] = {"input"};
@@ -23399,7 +23399,7 @@ struct minimum_filter1d_params {
 };
 
 /// Minimum of each window along one axis (scipy.ndimage.minimum_filter1d). Example: minimum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [2, 0, 0, 0, 1, 1, 0, 0].
-/// Python: minimum_filter1d(input, size, axis=-1, output=None, mode='reflect', cval=0.0, origin=0, *, device=None). Returns the array out (F32 [...]).
+/// Python: minimum_filter1d(input, size, axis=-1, output=None, mode='reflect', cval=0.0, origin=0, *, device=None). Returns the array out (entry [...]).
 inline AnyArray minimum_filter1d(const Input &input, const minimum_filter1d_params &params = minimum_filter1d_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.minimum_filter1d");  // found once per process
     static const char *const names[] = {"input"};
@@ -23427,7 +23427,7 @@ struct maximum_filter1d_params {
 };
 
 /// Maximum of each window along one axis (scipy.ndimage.maximum_filter1d). Example: maximum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [8, 8, 8, 4, 9, 9, 9, 9].
-/// Python: maximum_filter1d(input, size, axis=-1, output=None, mode='reflect', cval=0.0, origin=0, *, device=None). Returns the array out (F32 [...]).
+/// Python: maximum_filter1d(input, size, axis=-1, output=None, mode='reflect', cval=0.0, origin=0, *, device=None). Returns the array out (entry [...]).
 inline AnyArray maximum_filter1d(const Input &input, const maximum_filter1d_params &params = maximum_filter1d_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.maximum_filter1d");  // found once per process
     static const char *const names[] = {"input"};
@@ -23455,7 +23455,7 @@ struct minimum_filter_params {
 };
 
 /// Multidimensional minimum filter (scipy.ndimage.minimum_filter): the smallest element of each window, given by its size or its footprint.
-/// Python: minimum_filter(input, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: minimum_filter(input, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray minimum_filter(const Input &input, const Input &footprint = Input(), const minimum_filter_params &params = minimum_filter_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.minimum_filter");  // found once per process
     static const char *const names[] = {"input", "footprint"};
@@ -23483,7 +23483,7 @@ struct maximum_filter_params {
 };
 
 /// Multidimensional maximum filter (scipy.ndimage.maximum_filter): the largest element of each window, given by its size or its footprint.
-/// Python: maximum_filter(input, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: maximum_filter(input, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray maximum_filter(const Input &input, const Input &footprint = Input(), const maximum_filter_params &params = maximum_filter_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.maximum_filter");  // found once per process
     static const char *const names[] = {"input", "footprint"};
@@ -23512,7 +23512,7 @@ struct rank_filter_params {
 };
 
 /// Multidimensional rank filter (scipy.ndimage.rank_filter): the element of the given rank among each window's sorted elements.
-/// Python: rank_filter(input, rank, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: rank_filter(input, rank, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray rank_filter(const Input &input, const Input &footprint = Input(), const rank_filter_params &params = rank_filter_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.rank_filter");  // found once per process
     static const char *const names[] = {"input", "footprint"};
@@ -23540,7 +23540,7 @@ struct median_filter_params {
 };
 
 /// Multidimensional median filter (scipy.ndimage.median_filter): the element of rank n // 2 among each window's n elements.
-/// Python: median_filter(input, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: median_filter(input, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray median_filter(const Input &input, const Input &footprint = Input(), const median_filter_params &params = median_filter_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.median_filter");  // found once per process
     static const char *const names[] = {"input", "footprint"};
@@ -23569,7 +23569,7 @@ struct percentile_filter_params {
 };
 
 /// Multidimensional percentile filter (scipy.ndimage.percentile_filter): the element of rank int(n percentile / 100) among each window's n elements (the largest for 100).
-/// Python: percentile_filter(input, percentile, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: percentile_filter(input, percentile, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray percentile_filter(const Input &input, const Input &footprint = Input(), const percentile_filter_params &params = percentile_filter_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.percentile_filter");  // found once per process
     static const char *const names[] = {"input", "footprint"};
@@ -23597,7 +23597,7 @@ struct grey_erosion_params {
 };
 
 /// Greyscale erosion (scipy.ndimage.grey_erosion): the smallest element of each window, less the structure's values where one is given.
-/// Python: grey_erosion(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: grey_erosion(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray grey_erosion(const Input &input, const Input &footprint = Input(), const Input &structure = Input(), const grey_erosion_params &params = grey_erosion_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.grey_erosion");  // found once per process
     static const char *const names[] = {"input", "footprint", "structure"};
@@ -23625,7 +23625,7 @@ struct grey_dilation_params {
 };
 
 /// Greyscale dilation (scipy.ndimage.grey_dilation): the largest element of each window, plus the structure's values where one is given, the window reversed on every axis.
-/// Python: grey_dilation(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: grey_dilation(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray grey_dilation(const Input &input, const Input &footprint = Input(), const Input &structure = Input(), const grey_dilation_params &params = grey_dilation_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.grey_dilation");  // found once per process
     static const char *const names[] = {"input", "footprint", "structure"};
@@ -23653,7 +23653,7 @@ struct grey_opening_params {
 };
 
 /// Greyscale opening (scipy.ndimage.grey_opening): a grey erosion, then a grey dilation.
-/// Python: grey_opening(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: grey_opening(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray grey_opening(const Input &input, const Input &footprint = Input(), const Input &structure = Input(), const grey_opening_params &params = grey_opening_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.grey_opening");  // found once per process
     static const char *const names[] = {"input", "footprint", "structure"};
@@ -23681,7 +23681,7 @@ struct grey_closing_params {
 };
 
 /// Greyscale closing (scipy.ndimage.grey_closing): a grey dilation, then a grey erosion.
-/// Python: grey_closing(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: grey_closing(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray grey_closing(const Input &input, const Input &footprint = Input(), const Input &structure = Input(), const grey_closing_params &params = grey_closing_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.grey_closing");  // found once per process
     static const char *const names[] = {"input", "footprint", "structure"};
@@ -23709,7 +23709,7 @@ struct morphological_gradient_params {
 };
 
 /// Morphological gradient (scipy.ndimage.morphological_gradient): the grey dilation less the grey erosion.
-/// Python: morphological_gradient(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: morphological_gradient(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray morphological_gradient(const Input &input, const Input &footprint = Input(), const Input &structure = Input(), const morphological_gradient_params &params = morphological_gradient_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.morphological_gradient");  // found once per process
     static const char *const names[] = {"input", "footprint", "structure"};
@@ -23737,7 +23737,7 @@ struct morphological_laplace_params {
 };
 
 /// Morphological Laplace filter (scipy.ndimage.morphological_laplace): the grey dilation plus the grey erosion, less twice the input.
-/// Python: morphological_laplace(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: morphological_laplace(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray morphological_laplace(const Input &input, const Input &footprint = Input(), const Input &structure = Input(), const morphological_laplace_params &params = morphological_laplace_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.morphological_laplace");  // found once per process
     static const char *const names[] = {"input", "footprint", "structure"};
@@ -23765,7 +23765,7 @@ struct white_tophat_params {
 };
 
 /// White tophat filter (scipy.ndimage.white_tophat): the input less its grey opening, which keeps bright details smaller than the window.
-/// Python: white_tophat(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: white_tophat(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray white_tophat(const Input &input, const Input &footprint = Input(), const Input &structure = Input(), const white_tophat_params &params = white_tophat_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.white_tophat");  // found once per process
     static const char *const names[] = {"input", "footprint", "structure"};
@@ -23793,7 +23793,7 @@ struct black_tophat_params {
 };
 
 /// Black tophat filter (scipy.ndimage.black_tophat): the grey closing less the input, which keeps dark details smaller than the window.
-/// Python: black_tophat(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Python: black_tophat(input, size=None, footprint=None, structure=None, output=None, mode='reflect', cval=0.0, origin=0, *, axes=None, device=None). Returns the array out (entry [...]).
 inline AnyArray black_tophat(const Input &input, const Input &footprint = Input(), const Input &structure = Input(), const black_tophat_params &params = black_tophat_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.black_tophat");  // found once per process
     static const char *const names[] = {"input", "footprint", "structure"};
@@ -23925,7 +23925,7 @@ struct shift_params {
 };
 
 /// Shift an array with spline interpolation (scipy.ndimage.shift): element o of the result is the input's value at o - shift. Example: shift([1, 2, 3, 4], 1, order=1) is [0, 1, 2, 3].
-/// Python: shift(input, shift, output=None, order=3, mode='constant', cval=0.0, prefilter=True, *, device=None). Returns the array out (F32 [...]).
+/// Python: shift(input, shift, output=None, order=3, mode='constant', cval=0.0, prefilter=True, *, device=None). Returns the array out (entry [...]).
 inline AnyArray shift(const Input &input, const shift_params &params = shift_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.shift");  // found once per process
     static const char *const names[] = {"input"};
@@ -23954,8 +23954,8 @@ struct rotate_params {
     detail::Pack pack() const { return detail::pack_fields<rotate_params>(*this, false, {{"angle", &rotate_params::angle}, {"axes", &rotate_params::axes}, {"reshape", &rotate_params::reshape}, {"output", &rotate_params::output}, {"order", &rotate_params::order}, {"mode", &rotate_params::mode}, {"cval", &rotate_params::cval}, {"prefilter", &rotate_params::prefilter}, {"device", &rotate_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
-/// Python: rotate(input, angle, axes=(1, 0), reshape=True, output=None, order=3, mode='constant', cval=0.0, prefilter=True, *, device=None). Returns the array out (F32 [...]).
+/// Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own; of a complex array the real and the imaginary parts are, cval being the real part's. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
+/// Python: rotate(input, angle, axes=(1, 0), reshape=True, output=None, order=3, mode='constant', cval=0.0, prefilter=True, *, device=None). Returns the array out (entry [...]).
 inline AnyArray rotate(const Input &input, const rotate_params &params = rotate_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.rotate");  // found once per process
     static const char *const names[] = {"input"};
@@ -80509,7 +80509,7 @@ struct pdf_params {
     detail::Pack pack() const { return detail::pack_fields<pdf_params>(*this, false, {{"device", &pdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the integral of exp(-t log(t) - z t) sin(pi t) over t > 0, over pi scale; 0 outside the support. Example: stats.landau.pdf(0.0) is 0.17885 (to five digits).
+/// Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the density of the variable whose characteristic function is exp(-|t| - (2 i / pi) t log|t|), as SciPy computes it: levy_stable's at alpha = 1 and beta = 1, over scale. Landau's own variable is pi z / 2 + log(pi / 2); 0 outside the support. Example: stats.landau.pdf(-0.28748648) is 0.2809 (to four digits).
 /// Python: pdf(x, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray pdf(const Input &x, const Input &loc = Input(), const Input &scale = Input(), const pdf_params &params = pdf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.landau.pdf");  // found once per process
@@ -80557,7 +80557,7 @@ struct cdf_params {
     detail::Pack pack() const { return detail::pack_fields<cdf_params>(*this, false, {{"device", &cdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of exp(-e^-z w(t)) over t in (0, pi), over pi, w(t) = t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device.
+/// Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of exp(-e^(-pi z / 2) w(t)) over t in (0, pi), over pi, w(t) = (2 / pi) t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device.
 /// Python: cdf(x, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray cdf(const Input &x, const Input &loc = Input(), const Input &scale = Input(), const cdf_params &params = cdf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.landau.cdf");  // found once per process

@@ -38946,7 +38946,7 @@ pub mod linalg {
 
     static F_SVD: FunctionCell = FunctionCell::new(c"linalg.svd");
 
-    /// Compute the matrix exponential of an array (scipy.linalg.expm): scaling and squaring with a Pade approximant whose degree and scaling are chosen from the norms of the matrix powers, as SciPy's. A is (n, n) of any order, or a stack (..., n, n) of any rank, exponentiated matrix by matrix; one element of fewer than two dimensions gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. Differences from SciPy: the result is float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU; an infinity or NaN in A is refused (SciPy's answer then holds NaN). Raises LinAlgError for an A of fewer than two dimensions or whose last two are not square, ValueError for a non-finite A or a singular Pade denominator. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
+    /// Compute the matrix exponential of an array (scipy.linalg.expm): scaling and squaring with a Pade approximant whose degree and scaling are chosen from the norms of the matrix powers, as SciPy's. A is (n, n) of any order, or a stack (..., n, n) of any rank, exponentiated matrix by matrix; one element of fewer than two dimensions gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. A complex A = X + iY goes through the real matrix [[X, -Y], [Y, X]]. Differences from SciPy: the result is float32, or complex64 for a complex A (float64 and complex128 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU; an infinity or NaN in A is refused (SciPy's answer then holds NaN). Raises LinAlgError for an A of fewer than two dimensions or whose last two are not square, ValueError for a non-finite A or a singular Pade denominator. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
     ///
     /// Its outputs: `expm` (data). Optional arguments through [`Expm`].
     pub fn expm<'a>(a: impl Into<ArrayRef<'a>>) -> Expm<'a> {
@@ -40761,7 +40761,7 @@ pub mod linalg {
 
     static F_LOGM: FunctionCell = FunctionCell::new(c"linalg.logm");
 
-    /// Matrix sign function (scipy.linalg.signm): the matrix with A's eigenvectors and the signs of the real parts of its eigenvalues, +1 or -1, so signm(A) @ signm(A) is the identity when no eigenvalue has a zero real part (an eigenvalue of zero real part gives 0). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The sign of a real matrix is real: the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: the sign is taken on A's complex Schur form directly, and float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: signm([[1, 3], [1, -1]]) is [[0.5, 1.5], [0.5, -0.5]].
+    /// Matrix sign function (scipy.linalg.signm): the matrix with A's eigenvectors and the signs of the real parts of its eigenvalues, +1 or -1, so signm(A) @ signm(A) is the identity when no eigenvalue has a zero real part (an eigenvalue of zero real part gives 0). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The sign of a real matrix is real: the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: the sign is taken on A's complex Schur form directly, and float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: signm([[1, 3], [1, -1]]) is [[0.5, 1.5], [0.5, -0.5]].
     ///
     /// Its outputs: `signm` (data). Optional arguments through [`Signm`].
     pub fn signm<'a>(a: impl Into<ArrayRef<'a>>) -> Signm<'a> {
@@ -40836,7 +40836,7 @@ pub mod linalg {
 
     static F_FRACTIONAL_MATRIX_POWER: FunctionCell = FunctionCell::new(c"linalg.fractional_matrix_power");
 
-    /// Matrix cosine (scipy.linalg.cosm): the real part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: cosm([[0, 1], [-1, 0]]) is cosh(1) times the identity, [[1.5431, 0], [0, 1.5431]].
+    /// Matrix cosine (scipy.linalg.cosm): the real part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: cosm([[0, 1], [-1, 0]]) is cosh(1) times the identity, [[1.5431, 0], [0, 1.5431]].
     ///
     /// Its outputs: `cosm` (data). Optional arguments through [`Cosm`].
     pub fn cosm<'a>(a: impl Into<ArrayRef<'a>>) -> Cosm<'a> {
@@ -40873,7 +40873,7 @@ pub mod linalg {
 
     static F_COSM: FunctionCell = FunctionCell::new(c"linalg.cosm");
 
-    /// Matrix sine (scipy.linalg.sinm): the imaginary part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinm([[0, 1], [-1, 0]]) is sinh(1) times A, [[0, 1.1752], [-1.1752, 0]].
+    /// Matrix sine (scipy.linalg.sinm): the imaginary part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinm([[0, 1], [-1, 0]]) is sinh(1) times A, [[0, 1.1752], [-1.1752, 0]].
     ///
     /// Its outputs: `sinm` (data). Optional arguments through [`Sinm`].
     pub fn sinm<'a>(a: impl Into<ArrayRef<'a>>) -> Sinm<'a> {
@@ -40910,7 +40910,7 @@ pub mod linalg {
 
     static F_SINM: FunctionCell = FunctionCell::new(c"linalg.sinm");
 
-    /// Matrix tangent (scipy.linalg.tanm): the solution X of cosm(A) @ X = sinm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises LinAlgError when cosm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanm([[0, 1], [-1, 0]]) is tanh(1) times A, [[0, 0.7616], [-0.7616, 0]].
+    /// Matrix tangent (scipy.linalg.tanm): the solution X of cosm(A) @ X = sinm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises LinAlgError when cosm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanm([[0, 1], [-1, 0]]) is tanh(1) times A, [[0, 0.7616], [-0.7616, 0]].
     ///
     /// Its outputs: `tanm` (data). Optional arguments through [`Tanm`].
     pub fn tanm<'a>(a: impl Into<ArrayRef<'a>>) -> Tanm<'a> {
@@ -40947,7 +40947,7 @@ pub mod linalg {
 
     static F_TANM: FunctionCell = FunctionCell::new(c"linalg.tanm");
 
-    /// Hyperbolic matrix cosine (scipy.linalg.coshm): (expm(A) + expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: coshm([[0, 1], [-1, 0]]) is cos(1) times the identity, [[0.5403, 0], [0, 0.5403]].
+    /// Hyperbolic matrix cosine (scipy.linalg.coshm): (expm(A) + expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: coshm([[0, 1], [-1, 0]]) is cos(1) times the identity, [[0.5403, 0], [0, 0.5403]].
     ///
     /// Its outputs: `coshm` (data). Optional arguments through [`Coshm`].
     pub fn coshm<'a>(a: impl Into<ArrayRef<'a>>) -> Coshm<'a> {
@@ -40984,7 +40984,7 @@ pub mod linalg {
 
     static F_COSHM: FunctionCell = FunctionCell::new(c"linalg.coshm");
 
-    /// Hyperbolic matrix sine (scipy.linalg.sinhm): (expm(A) - expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinhm([[0, 1], [-1, 0]]) is sin(1) times A, [[0, 0.8415], [-0.8415, 0]].
+    /// Hyperbolic matrix sine (scipy.linalg.sinhm): (expm(A) - expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinhm([[0, 1], [-1, 0]]) is sin(1) times A, [[0, 0.8415], [-0.8415, 0]].
     ///
     /// Its outputs: `sinhm` (data). Optional arguments through [`Sinhm`].
     pub fn sinhm<'a>(a: impl Into<ArrayRef<'a>>) -> Sinhm<'a> {
@@ -41021,7 +41021,7 @@ pub mod linalg {
 
     static F_SINHM: FunctionCell = FunctionCell::new(c"linalg.sinhm");
 
-    /// Hyperbolic matrix tangent (scipy.linalg.tanhm): the solution X of coshm(A) @ X = sinhm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises LinAlgError when coshm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanhm([[0, 1], [-1, 0]]) is tan(1) times A, [[0, 1.5574], [-1.5574, 0]].
+    /// Hyperbolic matrix tangent (scipy.linalg.tanhm): the solution X of coshm(A) @ X = sinhm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises LinAlgError when coshm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanhm([[0, 1], [-1, 0]]) is tan(1) times A, [[0, 1.5574], [-1.5574, 0]].
     ///
     /// Its outputs: `tanhm` (data). Optional arguments through [`Tanhm`].
     pub fn tanhm<'a>(a: impl Into<ArrayRef<'a>>) -> Tanhm<'a> {
@@ -41103,7 +41103,7 @@ pub mod linalg {
 
     static F_FUNM: FunctionCell = FunctionCell::new(c"linalg.funm");
 
-    /// Frechet derivative of the matrix exponential of A in the direction E (scipy.linalg.expm_frechet): returns (expm(A), L), or L alone with compute_expm=False, where expm(A + h E) = expm(A) + h L + O(h^2). method 'SPS' (None, the default, is that) differentiates the scaling, the Pade approximant and the squarings of the exponential; 'blockEnlarge' reads both from linalg.expm of the block matrix [[A, E], [0, A]], which takes about twice the work. The same bits come out on the CPU and on every GPU. A and E are (N, N), or stacks that broadcast. Differences from SciPy: the results are float32 (float64 input is converted once). Raises ValueError when A or E is not square, when their shapes differ, or (with check_finite) for an infinity or NaN. Example: expm_frechet([[0, 1], [0, 0]], [[0, 0], [1, 0]]) is ([[1, 1], [0, 1]], [[1/2, 1/6], [1, 1/2]]).
+    /// Frechet derivative of the matrix exponential of A in the direction E (scipy.linalg.expm_frechet): returns (expm(A), L), or L alone with compute_expm=False, where expm(A + h E) = expm(A) + h L + O(h^2). method 'SPS' (None, the default, is that) differentiates the scaling, the Pade approximant and the squarings of the exponential; 'blockEnlarge' reads both from linalg.expm of the block matrix [[A, E], [0, A]], which takes about twice the work. The same bits come out on the CPU and on every GPU. A and E are (N, N), or stacks that broadcast. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when A or E is not square, when their shapes differ, or (with check_finite) for an infinity or NaN. Example: expm_frechet([[0, 1], [0, 0]], [[0, 0], [1, 0]]) is ([[1, 1], [0, 1]], [[1/2, 1/6], [1, 1/2]]).
     ///
     /// Its outputs: `expm_A` (data), `expm_frechet_AE` (data). Optional arguments through [`ExpmFrechet`].
     pub fn expm_frechet<'a>(a: impl Into<ArrayRef<'a>>, e: impl Into<ArrayRef<'a>>) -> ExpmFrechet<'a> {
@@ -41162,7 +41162,7 @@ pub mod linalg {
 
     static F_EXPM_FRECHET: FunctionCell = FunctionCell::new(c"linalg.expm_frechet");
 
-    /// Relative condition number of the matrix exponential in the Frobenius norm (scipy.linalg.expm_cond): the 2-norm of the matrix of the Frechet derivative, times the norm of A, over the norm of expm(A). A is (N, N), or a stack (..., N, N), which gives one number per matrix. The derivative is an (N^2, N^2) matrix, whose singular values are linalg.svdvals'; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError when A is not square, holds no element, or (with check_finite) holds an infinity or NaN. Example: expm_cond([[1, 0], [0, 0]]) is e / sqrt(e^2 + 1) = 0.9385.
+    /// Relative condition number of the matrix exponential in the Frobenius norm (scipy.linalg.expm_cond): the 2-norm of the matrix of the Frechet derivative, times the norm of A, over the norm of expm(A). A is (N, N), or a stack (..., N, N), which gives one number per matrix. The derivative is an (N^2, N^2) matrix, whose singular values are linalg.svdvals'; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when A is not square, holds no element, or (with check_finite) holds an infinity or NaN. Example: expm_cond([[1, 0], [0, 0]]) is e / sqrt(e^2 + 1) = 0.9385.
     ///
     /// Its outputs: `kappa` (data). Optional arguments through [`ExpmCond`].
     pub fn expm_cond<'a>(a: impl Into<ArrayRef<'a>>) -> ExpmCond<'a> {
@@ -41206,7 +41206,7 @@ pub mod linalg {
 
     static F_EXPM_COND: FunctionCell = FunctionCell::new(c"linalg.expm_cond");
 
-    /// Solve the Sylvester equation a x + x b = q for x (scipy.linalg.solve_sylvester), by the Bartels-Stewart method: a and b are brought to their complex Schur forms, the triangular equation is solved, and the answer is taken back. a is (M, M), b (N, N), q (M, N) and x (M, N); stacks broadcast over their leading extents. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When a and -b have a common eigenvalue, or nearly so, the equation has no unique solution: the coefficients are perturbed and the call warns (RuntimeWarning). Differences from SciPy: x is float32 (float64 input is converted once), and SciPy gives no such warning here. Raises ValueError when a or b is not square, when q's shape does not match, or for an infinity or NaN. Example: solve_sylvester([[-3, -2, 0], [-1, -1, 3], [3, -5, -1]], [[1]], [[1], [2], [3]]) is [[0.0625], [-0.5625], [0.6875]].
+    /// Solve the Sylvester equation a x + x b = q for x (scipy.linalg.solve_sylvester), by the Bartels-Stewart method: a and b are brought to their complex Schur forms, the triangular equation is solved, and the answer is taken back. a is (M, M), b (N, N), q (M, N) and x (M, N); stacks broadcast over their leading extents. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When a and -b have a common eigenvalue, or nearly so, the equation has no unique solution: the coefficients are perturbed and the call warns (RuntimeWarning). Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and SciPy gives no such warning here. Raises ValueError when a or b is not square, when q's shape does not match, or for an infinity or NaN. Example: solve_sylvester([[-3, -2, 0], [-1, -1, 3], [3, -5, -1]], [[1]], [[1], [2], [3]]) is [[0.0625], [-0.5625], [0.6875]].
     ///
     /// Its outputs: `x` (data). Optional arguments through [`SolveSylvester`].
     pub fn solve_sylvester<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> SolveSylvester<'a> {
@@ -41245,7 +41245,7 @@ pub mod linalg {
 
     static F_SOLVE_SYLVESTER: FunctionCell = FunctionCell::new(c"linalg.solve_sylvester");
 
-    /// Solve the continuous Lyapunov equation a x + x a^T = q for x (scipy.linalg.solve_continuous_lyapunov), by the Bartels-Stewart method on a's complex Schur form. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When two eigenvalues of a sum to zero, or nearly so, the coefficients are perturbed and the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not square, when their shapes differ, or for an infinity or NaN. Example: solve_continuous_lyapunov([[1, 1], [0, 2]], [[6, 9], [9, 12]]) is [[1, 2], [2, 3]].
+    /// Solve the continuous Lyapunov equation a x + x a^T = q for x (scipy.linalg.solve_continuous_lyapunov), by the Bartels-Stewart method on a's complex Schur form. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When two eigenvalues of a sum to zero, or nearly so, the coefficients are perturbed and the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when a or q is not square, when their shapes differ, or for an infinity or NaN. Example: solve_continuous_lyapunov([[1, 1], [0, 2]], [[6, 9], [9, 12]]) is [[1, 2], [2, 3]].
     ///
     /// Its outputs: `x` (data). Optional arguments through [`SolveContinuousLyapunov`].
     pub fn solve_continuous_lyapunov<'a>(a: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> SolveContinuousLyapunov<'a> {
@@ -41283,7 +41283,7 @@ pub mod linalg {
 
     static F_SOLVE_CONTINUOUS_LYAPUNOV: FunctionCell = FunctionCell::new(c"linalg.solve_continuous_lyapunov");
 
-    /// Solve the discrete Lyapunov equation a x a^T - x + q = 0 for x (scipy.linalg.solve_discrete_lyapunov). method 'direct' solves the (M^2, M^2) linear system of the entries of x; 'bilinear' turns the equation into a continuous one and solves that by the Bartels-Stewart method; None takes 'direct' for M below 10 and 'bilinear' from there, as SciPy does. The direct system holds M^4 entries (400 megabytes at M = 100, several times over while it is solved), so ask for 'direct' only for a small M. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not square, when their shapes differ, for an unknown method, or for an infinity or NaN, LinAlgError when the system is singular. Example: solve_discrete_lyapunov([[0.5, 1], [0, 0.25]], [[-13, -4], [-4, 15]]) is [[4, 0], [0, 16]].
+    /// Solve the discrete Lyapunov equation a x a^T - x + q = 0 for x (scipy.linalg.solve_discrete_lyapunov). method 'direct' solves the (M^2, M^2) linear system of the entries of x; 'bilinear' turns the equation into a continuous one and solves that by the Bartels-Stewart method; None takes 'direct' for M below 10 and 'bilinear' from there, as SciPy does. The direct system holds M^4 entries (400 megabytes at M = 100, several times over while it is solved), so ask for 'direct' only for a small M. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when a or q is not square, when their shapes differ, for an unknown method, or for an infinity or NaN, LinAlgError when the system is singular. Example: solve_discrete_lyapunov([[0.5, 1], [0, 0.25]], [[-13, -4], [-4, 15]]) is [[4, 0], [0, 16]].
     ///
     /// Its outputs: `x` (data). Optional arguments through [`SolveDiscreteLyapunov`].
     pub fn solve_discrete_lyapunov<'a>(a: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> SolveDiscreteLyapunov<'a> {
@@ -41328,7 +41328,7 @@ pub mod linalg {
 
     static F_SOLVE_DISCRETE_LYAPUNOV: FunctionCell = FunctionCell::new(c"linalg.solve_discrete_lyapunov");
 
-    /// Solve the continuous-time algebraic Riccati equation a^T x + x a - x b r^-1 b^T x + q = 0 for the stabilizing x (scipy.linalg.solve_continuous_are); with e and s, a^T x e + e^T x a - (e^T x b + s) r^-1 (b^T x e + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so r is never inverted. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular r or e, or an infinity or NaN. Example: solve_continuous_are([[4, 3], [-4.5, -3.5]], [[1], [-1]], [[9, 6], [6, 4]], 1) is (1 + sqrt(2)) [[9, 6], [6, 4]].
+    /// Solve the continuous-time algebraic Riccati equation a^T x + x a - x b r^-1 b^T x + q = 0 for the stabilizing x (scipy.linalg.solve_continuous_are); with e and s, a^T x e + e^T x a - (e^T x b + s) r^-1 (b^T x e + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so r is never inverted. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular r or e, or an infinity or NaN. Example: solve_continuous_are([[4, 3], [-4.5, -3.5]], [[1], [-1]], [[9, 6], [6, 4]], 1) is (1 + sqrt(2)) [[9, 6], [6, 4]].
     ///
     /// Its outputs: `x` (data). Optional arguments through [`SolveContinuousAre`].
     pub fn solve_continuous_are<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>, r: impl Into<ArrayRef<'a>>) -> SolveContinuousAre<'a> {
@@ -41347,14 +41347,14 @@ pub mod linalg {
     }
 
     impl<'a> SolveContinuousAre<'a> {
-        /// the array `e` (F32).
+        /// the array `e` (F32/C64).
         pub fn e(mut self, e: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"e", e.into());
             self
         }
 
-        /// the array `s` (F32).
+        /// the array `s` (F32/C64).
         pub fn s(mut self, s: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"s", s.into());
@@ -41389,7 +41389,7 @@ pub mod linalg {
 
     static F_SOLVE_CONTINUOUS_ARE: FunctionCell = FunctionCell::new(c"linalg.solve_continuous_are");
 
-    /// Solve the discrete-time algebraic Riccati equation a^T x a - x - (a^T x b) (r + b^T x b)^-1 (b^T x a) + q = 0 for the stabilizing x (scipy.linalg.solve_discrete_are); with e and s, a^T x a - e^T x e - (a^T x b + s) (r + b^T x b)^-1 (b^T x a + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so neither a nor r is inverted and either may be singular. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular e, or an infinity or NaN. Example: solve_discrete_are([[0, 1], [1, 0]], I, I, I), I the 2 by 2 identity, is 1.6180 I (the golden ratio).
+    /// Solve the discrete-time algebraic Riccati equation a^T x a - x - (a^T x b) (r + b^T x b)^-1 (b^T x a) + q = 0 for the stabilizing x (scipy.linalg.solve_discrete_are); with e and s, a^T x a - e^T x e - (a^T x b + s) (r + b^T x b)^-1 (b^T x a + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so neither a nor r is inverted and either may be singular. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular e, or an infinity or NaN. Example: solve_discrete_are([[0, 1], [1, 0]], I, I, I), I the 2 by 2 identity, is 1.6180 I (the golden ratio).
     ///
     /// Its outputs: `x` (data). Optional arguments through [`SolveDiscreteAre`].
     pub fn solve_discrete_are<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>, r: impl Into<ArrayRef<'a>>) -> SolveDiscreteAre<'a> {
@@ -41408,14 +41408,14 @@ pub mod linalg {
     }
 
     impl<'a> SolveDiscreteAre<'a> {
-        /// the array `e` (F32).
+        /// the array `e` (F32/C64).
         pub fn e(mut self, e: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"e", e.into());
             self
         }
 
-        /// the array `s` (F32).
+        /// the array `s` (F32/C64).
         pub fn s(mut self, s: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"s", s.into());
@@ -41641,7 +41641,7 @@ pub mod linalg {
 
     static F_RSF2CSF: FunctionCell = FunctionCell::new(c"linalg.rsf2csf");
 
-    /// Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32 (float64 input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
+    /// Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
     ///
     /// Its outputs: `CQ` (data), `R` (data). Optional arguments through [`QrMultiply`].
     pub fn qr_multiply<'a>(a: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>) -> QrMultiply<'a> {
@@ -41672,7 +41672,7 @@ pub mod linalg {
             self
         }
 
-        /// Multiply with the conjugate of Q; Q is real here and is its own conjugate, so the value does not change the result (default `False`).
+        /// Multiply with the conjugate of Q; a real Q is its own conjugate (default `False`).
         pub fn conjugate(mut self, conjugate: bool) -> Self {
             let call = &mut self.call;
             call.value(c"conjugate", Value::Bool(conjugate));
@@ -41714,7 +41714,7 @@ pub mod linalg {
 
     static F_QR_MULTIPLY: FunctionCell = FunctionCell::new(c"linalg.qr_multiply");
 
-    /// RQ decomposition of a matrix (scipy.linalg.rq): a = R @ Q with R upper triangular and the rows of Q orthonormal. a is (M, N), or a stack (..., M, N). mode 'full' gives R (M, N) and Q (N, N), 'economic' R (M, K) and Q (K, N) with K = min(M, N), 'r' only R, (M, N). It is linalg.qr of the matrix with its rows and columns reversed, so the same bits come out on the CPU and on every GPU, and R's diagonal is not negative. Differences from SciPy: the results are float32 (float64 input is converted once), and the signs follow that rule (SciPy's follow LAPACK's reflectors). Raises ValueError for an a of fewer than two dimensions, an unknown mode, or (with check_finite) an infinity or NaN. Example: rq([[2, 1], [3, 4]]) is ([[1, 2], [0, 5]], [[0.8, -0.6], [0.6, 0.8]]).
+    /// RQ decomposition of a matrix (scipy.linalg.rq): a = R @ Q with R upper triangular and the rows of Q orthonormal. a is (M, N), or a stack (..., M, N). mode 'full' gives R (M, N) and Q (N, N), 'economic' R (M, K) and Q (K, N) with K = min(M, N), 'r' only R, (M, N). It is linalg.qr of the matrix with its rows and columns reversed, so the same bits come out on the CPU and on every GPU, and R's diagonal is not negative. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and the signs follow that rule (SciPy's follow LAPACK's reflectors). Raises ValueError for an a of fewer than two dimensions, an unknown mode, or (with check_finite) an infinity or NaN. Example: rq([[2, 1], [3, 4]]) is ([[1, 2], [0, 5]], [[0.8, -0.6], [0.6, 0.8]]).
     ///
     /// Its outputs: `R` (data), `Q` (data). Optional arguments through [`Rq`].
     pub fn rq<'a>(a: impl Into<ArrayRef<'a>>) -> Rq<'a> {
@@ -41779,7 +41779,7 @@ pub mod linalg {
 
     static F_RQ: FunctionCell = FunctionCell::new(c"linalg.rq");
 
-    /// Compute the (Moore-Penrose) pseudo-inverse of a symmetric matrix (scipy.linalg.pinvh): B = V diag(w) V^T from the eigen-decomposition of the symmetric matrix that a's lower (the default) or upper triangle defines, w = 1/s for every eigenvalue whose magnitude is above atol + rtol * max(|s|) and 0 for the rest. a is (N, N), or a stack (..., N, N). The eigen-decomposition is linalg.eigh's, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and the default rtol is N times float32's epsilon for every input dtype. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a negative atol or rtol, for an a that is not square, or for an infinity or NaN. Example: pinvh([[1, 1], [1, 1]], return_rank=True) is ([[0.25, 0.25], [0.25, 0.25]], 1).
+    /// Compute the (Moore-Penrose) pseudo-inverse of a real symmetric or complex Hermitian matrix (scipy.linalg.pinvh): B = V diag(w) V^H from the eigen-decomposition of the matrix that a's lower (the default) or upper triangle defines, w = 1/s for every eigenvalue whose magnitude is above atol + rtol * max(|s|) and 0 for the rest. a is (N, N), or a stack (..., N, N). The eigen-decomposition is linalg.eigh's, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32, or complex64 for complex arrays (64-bit input is converted once), and the default rtol is N times float32's epsilon for every input dtype. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a negative atol or rtol, for an a that is not square, or for an infinity or NaN. Example: pinvh([[1, 1], [1, 1]], return_rank=True) is ([[0.25, 0.25], [0.25, 0.25]], 1).
     ///
     /// Its outputs: `B` (data), `rank` (data). Optional arguments through [`Pinvh`].
     pub fn pinvh<'a>(a: impl Into<ArrayRef<'a>>) -> Pinvh<'a> {
@@ -41851,7 +41851,7 @@ pub mod linalg {
 
     static F_PINVH: FunctionCell = FunctionCell::new(c"linalg.pinvh");
 
-    /// The angles between the column spaces of two matrices (scipy.linalg.subspace_angles), in radians, largest first: min(rank A, rank B) of them. A is (M, N) and B (M, K), or stacks that broadcast. Orthonormal bases are linalg.orth's; an angle is read from the cosines, or from the sines where it is small, which keeps small angles accurate; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError for an A or B of fewer than two dimensions, when their rows differ, or for an infinity or NaN. Example: subspace_angles([[1, 0], [0, 1], [0, 0]], [[1, 0], [0, 1], [0, 1]]) is [pi/4, 0].
+    /// The angles between the column spaces of two matrices (scipy.linalg.subspace_angles), in radians, largest first: min(rank A, rank B) of them. A is (M, N) and B (M, K), or stacks that broadcast. Orthonormal bases are linalg.orth's; an angle is read from the cosines, or from the sines where it is small, which keeps small angles accurate; the same bits come out on the CPU and on every GPU. A and B may be complex; the angles are real. Differences from SciPy: the result is float32 (64-bit input is converted once). Raises ValueError for an A or B of fewer than two dimensions, when their rows differ, or for an infinity or NaN. Example: subspace_angles([[1, 0], [0, 1], [0, 0]], [[1, 0], [0, 1], [0, 1]]) is [pi/4, 0].
     ///
     /// Its outputs: `theta` (data). Optional arguments through [`SubspaceAngles`].
     pub fn subspace_angles<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> SubspaceAngles<'a> {
@@ -41889,7 +41889,7 @@ pub mod linalg {
 
     static F_SUBSPACE_ANGLES: FunctionCell = FunctionCell::new(c"linalg.subspace_angles");
 
-    /// Cosine-sine decomposition of an orthogonal matrix (scipy.linalg.cossin): X = u @ cs @ vh, where p rows and q columns divide X into four blocks, u = diag(U1, U2) with U1 (p, p), vh = diag(V1, V2) with V1 (q, q), all orthogonal, and cs holds the cosines and sines of the angles theta, in ascending order, between identity and zero blocks. X is (M, M), or a stack (..., M, M), with p or q; or, without them, the tuple (X11, X12, X21, X22) of its four blocks (other languages give the blocks as four arguments). separate=True returns ((U1, U2), theta, (V1, V2)) instead of the matrices. The factors come from linalg.svd's and linalg.qr's computations, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once); and the signs, which the decomposition leaves free in pairs, follow one rule: the largest entry of each row of V1, and of each row of V2 beside an identity block, is positive. X is taken to be orthogonal, as SciPy takes it. Raises ValueError when X is not square, when p or q is not between 0 and M, when the blocks do not fit, or for an infinity or NaN. Example: the cs of cossin([[0.8, -0.6], [0.6, 0.8]], p=1, q=1) is [[0.8, -0.6], [0.6, 0.8]].
+    /// Cosine-sine decomposition of an orthogonal or unitary matrix (scipy.linalg.cossin): X = u @ cs @ vh, where p rows and q columns divide X into four blocks, u = diag(U1, U2) with U1 (p, p), vh = diag(V1, V2) with V1 (q, q), all orthogonal, and cs holds the cosines and sines of the angles theta, in ascending order, between identity and zero blocks. X is (M, M), or a stack (..., M, M), with p or q; or, without them, the tuple (X11, X12, X21, X22) of its four blocks (other languages give the blocks as four arguments). separate=True returns ((U1, U2), theta, (V1, V2)) instead of the matrices. The factors come from linalg.svd's and linalg.qr's computations, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once); and the signs, which the decomposition leaves free in pairs, follow one rule: the largest entry of each row of V1, and of each row of V2 beside an identity block, is positive. X is taken to be orthogonal, as SciPy takes it. Raises ValueError when X is not square, when p or q is not between 0 and M, when the blocks do not fit, or for an infinity or NaN. Example: the cs of cossin([[0.8, -0.6], [0.6, 0.8]], p=1, q=1) is [[0.8, -0.6], [0.6, 0.8]].
     ///
     /// Its outputs: `u` (data), `cs` (data), `vh` (data). Optional arguments through [`Cossin`].
     pub fn cossin<'a>(x: impl Into<ArrayRef<'a>>) -> Cossin<'a> {
@@ -41905,21 +41905,21 @@ pub mod linalg {
     }
 
     impl<'a> Cossin<'a> {
-        /// the array `X12` (F32).
+        /// the array `X12` (F32/C64).
         pub fn x12(mut self, x12: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"X12", x12.into());
             self
         }
 
-        /// the array `X21` (F32).
+        /// the array `X21` (F32/C64).
         pub fn x21(mut self, x21: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"X21", x21.into());
             self
         }
 
-        /// the array `X22` (F32).
+        /// the array `X22` (F32/C64).
         pub fn x22(mut self, x22: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"X22", x22.into());
@@ -41989,7 +41989,7 @@ pub mod linalg {
 
     static F_COSSIN: FunctionCell = FunctionCell::formed(c"linalg.cossin", &[OutputForm { name: "u", nested: true, ..OutputForm::BASE }, OutputForm { name: "vh", nested: true, ..OutputForm::BASE }]);
 
-    /// The LDL^T (Bunch-Kaufman) factorization of a symmetric matrix (scipy.linalg.ldl): returns (lu, d, perm) with A = lu @ d @ lu^T, d block diagonal with blocks of 1 by 1 and 2 by 2, and lu[perm] unit lower triangular (upper triangular with lower=False). Only the triangle `lower` names is read. A is (N, N), or a stack (..., N, N). The pivots are chosen by Bunch and Kaufman's rule and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Of entries of equal size the first is the pivot. A singular matrix is factored with a zero block in d, as in SciPy. Differences from SciPy: the factors are float32 (float64 input is converted once), and the upper form is the lower one of the matrix with its rows and columns reversed. Raises ValueError when A is not square or for an infinity or NaN. Example: ldl([[4, 2], [2, 3]]) is ([[1, 0], [0.5, 1]], [[4, 0], [0, 2]], [0, 1]).
+    /// The LDL^T (Bunch-Kaufman) factorization of a symmetric matrix (scipy.linalg.ldl): returns (lu, d, perm) with A = lu @ d @ lu^T, d block diagonal with blocks of 1 by 1 and 2 by 2, and lu[perm] unit lower triangular (upper triangular with lower=False). Only the triangle `lower` names is read. A is (N, N), or a stack (..., N, N). The pivots are chosen by Bunch and Kaufman's rule and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Of entries of equal size the first is the pivot (the size of a complex entry is |re| + |im|). A complex A is taken as Hermitian, or as symmetric with hermitian=False. A singular matrix is factored with a zero block in d, as in SciPy. Differences from SciPy: the factors are float32, or complex64 for complex arrays (64-bit input is converted once), and the upper form is the lower one of the matrix with its rows and columns reversed. Raises ValueError when A is not square or for an infinity or NaN. Example: ldl([[4, 2], [2, 3]]) is ([[1, 0], [0.5, 1]], [[4, 0], [0, 2]], [0, 1]).
     ///
     /// Its outputs: `lu` (data), `d` (data), `perm` (data). Optional arguments through [`Ldl`].
     pub fn ldl<'a>(a: impl Into<ArrayRef<'a>>) -> Ldl<'a> {
@@ -42012,7 +42012,7 @@ pub mod linalg {
             self
         }
 
-        /// Whether a complex A is Hermitian or symmetric; a real A is both, so the value does not change the result (default `True`).
+        /// Whether a complex A is Hermitian (A = lu @ d @ lu^H, the imaginary parts of the diagonal not read) or, with False, symmetric (A = lu @ d @ lu^T); a real A is both (default `True`).
         pub fn hermitian(mut self, hermitian: bool) -> Self {
             let call = &mut self.call;
             call.value(c"hermitian", Value::Bool(hermitian));
@@ -42054,7 +42054,7 @@ pub mod linalg {
 
     static F_LDL: FunctionCell = FunctionCell::new(c"linalg.ldl");
 
-    /// Apply a Clarkson-Woodruff sketch to a matrix (scipy.linalg.clarkson_woodruff_transform): each of the n rows of input_matrix is added, with a random sign, to one random row of the (sketch_size, d) result, which keeps the lengths of the matrix's column combinations with high probability; use it to make a least-squares problem with many rows small. input_matrix is (n, d), or a stack (..., n, d) sketched with one table. The draws are a function of the seed and the row, so a seed gives the same sketch on the CPU and on every GPU. Differences from SciPy: rng is None or a non-negative int, None being the fixed seed 0, so two calls agree (SciPy draws a new sketch each call); the draws are this library's, not NumPy's; the result is float32 (float64 input is converted once); a sparse matrix is not taken. Raises ValueError for a sketch_size below 1. Example: clarkson_woodruff_transform(A, 200, rng=1) for A of shape (15000, 100) has shape (200, 100).
+    /// Apply a Clarkson-Woodruff sketch to a matrix (scipy.linalg.clarkson_woodruff_transform): each of the n rows of input_matrix is added, with a random sign, to one random row of the (sketch_size, d) result, which keeps the lengths of the matrix's column combinations with high probability; use it to make a least-squares problem with many rows small. input_matrix is (n, d), or a stack (..., n, d) sketched with one table. The draws are a function of the seed and the row, so a seed gives the same sketch on the CPU and on every GPU. Differences from SciPy: rng is None or a non-negative int, None being the fixed seed 0, so two calls agree (SciPy draws a new sketch each call); the draws are this library's, not NumPy's; the result is float32, or complex64 for complex arrays (64-bit input is converted once); a sparse matrix is not taken. Raises ValueError for a sketch_size below 1. Example: clarkson_woodruff_transform(A, 200, rng=1) for A of shape (15000, 100) has shape (200, 100).
     ///
     /// Its outputs: `sketch` (data). Optional arguments through [`ClarksonWoodruffTransform`].
     pub fn clarkson_woodruff_transform<'a>(input_matrix: impl Into<ArrayRef<'a>>, sketch_size: i64) -> ClarksonWoodruffTransform<'a> {
@@ -42099,7 +42099,7 @@ pub mod linalg {
 
     static F_CLARKSON_WOODRUFF_TRANSFORM: FunctionCell = FunctionCell::new(c"linalg.clarkson_woodruff_transform");
 
-    /// Solve the eigenvalue problem of a real symmetric band matrix (scipy.linalg.eig_banded): the eigenvalues w in ascending order and, unless eigvals_only, the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose bands a_band holds. select and select_range keep a part of them. a_band may be a stack (..., u + 1, M). The bands are laid out as a full matrix and solved by linalg.eigh's computation, so the memory and time are a full matrix's and the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once), and each eigenvector's entry of largest magnitude is positive. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eig_banded([[0, 2], [1, -2]]) solves [[1, 2], [2, -2]]: w is [-3, 2], v is [[-1, 2], [2, 1]] / sqrt(5).
+    /// Solve the eigenvalue problem of a real symmetric or complex Hermitian band matrix (scipy.linalg.eig_banded): the eigenvalues w in ascending order and, unless eigvals_only, the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose bands a_band holds. select and select_range keep a part of them. a_band may be a stack (..., u + 1, M). The bands are laid out as a full matrix and solved by linalg.eigh's computation, so the memory and time are a full matrix's and the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and each eigenvector's entry of largest magnitude is positive. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eig_banded([[0, 2], [1, -2]]) solves [[1, 2], [2, -2]]: w is [-3, 2], v is [[-1, 2], [2, 1]] / sqrt(5).
     ///
     /// Its outputs: `w` (data), `v` (data). Optional arguments through [`EigBanded`].
     pub fn eig_banded<'a>(a_band: impl Into<ArrayRef<'a>>) -> EigBanded<'a> {
@@ -42185,7 +42185,7 @@ pub mod linalg {
 
     static F_EIG_BANDED: FunctionCell = FunctionCell::new(c"linalg.eig_banded");
 
-    /// The eigenvalues of a real symmetric band matrix (scipy.linalg.eigvals_banded), in ascending order: eig_banded with eigvals_only=True, the same computation. a_band holds the bands, (u + 1, M), or is a stack (..., u + 1, M); select and select_range keep a part of the eigenvalues. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and with check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eigvals_banded([[1, -2], [2, 0]], lower=True) solves [[1, 2], [2, -2]] and is [-3, 2].
+    /// The eigenvalues of a real symmetric or complex Hermitian band matrix (scipy.linalg.eigvals_banded), in ascending order: eig_banded with eigvals_only=True, the same computation. a_band holds the bands, (u + 1, M), or is a stack (..., u + 1, M); select and select_range keep a part of the eigenvalues. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (64-bit input is converted once), and with check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eigvals_banded([[1, -2], [2, 0]], lower=True) solves [[1, 2], [2, -2]] and is [-3, 2].
     ///
     /// Its outputs: `w` (data). Optional arguments through [`EigvalsBanded`].
     pub fn eigvals_banded<'a>(a_band: impl Into<ArrayRef<'a>>) -> EigvalsBanded<'a> {
@@ -42257,7 +42257,7 @@ pub mod linalg {
 
     static F_EIGVALS_BANDED: FunctionCell = FunctionCell::new(c"linalg.eigvals_banded");
 
-    /// Product of a Toeplitz matrix and a matrix by the FFT, without forming the Toeplitz matrix (scipy.linalg.matmul_toeplitz): T @ x, where T has the first column c and the first row r. c_or_cr is c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is c; r[0] is not used. x is (K,) or (K, N), K the length of r; stacks of c, r and x broadcast. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError when x's rows are not r's length or (with check_finite) for an infinity or NaN. Example: matmul_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [-20, -7, 9, 33].
+    /// Product of a Toeplitz matrix and a matrix by the FFT, without forming the Toeplitz matrix (scipy.linalg.matmul_toeplitz): T @ x, where T has the first column c and the first row r. c_or_cr is c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is the conjugate of c; r[0] is not used. x is (K,) or (K, N), K the length of r; stacks of c, r and x broadcast. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when x's rows are not r's length or (with check_finite) for an infinity or NaN. Example: matmul_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [-20, -7, 9, 33].
     ///
     /// Its outputs: `y` (data). Optional arguments through [`MatmulToeplitz`].
     pub fn matmul_toeplitz<'a>(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> MatmulToeplitz<'a> {
@@ -42288,7 +42288,7 @@ pub mod linalg {
             self
         }
 
-        /// the array `r` (F32).
+        /// the array `r` (F32/C64).
         pub fn r(mut self, r: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"r", r.into());
@@ -42316,7 +42316,7 @@ pub mod linalg {
 
     static F_MATMUL_TOEPLITZ: FunctionCell = FunctionCell::new(c"linalg.matmul_toeplitz");
 
-    /// Solve C x = b for x, where C is the circulant matrix of the column c (scipy.linalg.solve_circulant), by division in Fourier space. caxis and baxis name the axes that hold the systems; the other axes of c and b broadcast, and outaxis is where the solutions go. A system with a transformed c of magnitude at most tol is singular: singular='raise' raises LinAlgError, 'lstsq' gives the least-squares solution. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and the default tol uses float32's epsilon. Raises ValueError for an axis out of bounds, for shapes that do not match, or for an infinity or NaN. Example: solve_circulant([2, 2, 4], [1, 2, 3]) is [0.75, -0.25, 0.25].
+    /// Solve C x = b for x, where C is the circulant matrix of the column c (scipy.linalg.solve_circulant), by division in Fourier space. caxis and baxis name the axes that hold the systems; the other axes of c and b broadcast, and outaxis is where the solutions go. A system with a transformed c of magnitude at most tol is singular: singular='raise' raises LinAlgError, 'lstsq' gives the least-squares solution. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and the default tol uses float32's epsilon. Raises ValueError for an axis out of bounds, for shapes that do not match, or for an infinity or NaN. Example: solve_circulant([2, 2, 4], [1, 2, 3]) is [0.75, -0.25, 0.25].
     ///
     /// Its outputs: `x` (data). Optional arguments through [`SolveCirculant`].
     pub fn solve_circulant<'a>(c: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> SolveCirculant<'a> {
@@ -42389,7 +42389,7 @@ pub mod linalg {
 
     static F_SOLVE_CIRCULANT: FunctionCell = FunctionCell::new(c"linalg.solve_circulant");
 
-    /// Solve a x = b where a is a banded matrix (scipy.linalg.solve_banded), by LU factorization with partial pivoting inside the band. l_and_u is the pair (l, u) of the numbers of lower and upper diagonals (other languages give l and u as two arguments); ab holds the diagonals, (l + u + 1, M): ab[u + i - j, j] is a[i, j]. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when l + u + 1 is not ab's number of rows, when the shapes do not match, or (with check_finite) for an infinity or NaN, LinAlgError for a singular matrix. Example: solve_banded((1, 1), [[0, 1, 1], [4, 4, 4], [1, 1, 1]], [5, 6, 5]) is [1, 1, 1].
+    /// Solve a x = b where a is a banded matrix (scipy.linalg.solve_banded), by LU factorization with partial pivoting inside the band. l_and_u is the pair (l, u) of the numbers of lower and upper diagonals (other languages give l and u as two arguments); ab holds the diagonals, (l + u + 1, M): ab[u + i - j, j] is a[i, j]. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out everywhere. Raises ValueError when l + u + 1 is not ab's number of rows, when the shapes do not match, or (with check_finite) for an infinity or NaN, LinAlgError for a singular matrix. Example: solve_banded((1, 1), [[0, 1, 1], [4, 4, 4], [1, 1, 1]], [5, 6, 5]) is [1, 1, 1].
     ///
     /// Its outputs: `x` (data). Optional arguments through [`SolveBanded`].
     pub fn solve_banded<'a>(l: i64, u: i64, ab: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> SolveBanded<'a> {
@@ -42450,7 +42450,7 @@ pub mod linalg {
 
     static F_SOLVE_BANDED: FunctionCell = FunctionCell::new(c"linalg.solve_banded");
 
-    /// Solve a x = b where a is a symmetric positive-definite banded matrix (scipy.linalg.solveh_banded), by its Cholesky factorization inside the band. ab is (u + 1, M): in the upper form (the default) ab[u + i - j, j] is a[i, j] for i <= j, in the lower form ab[i - j, j] is a[i, j] for i >= j. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise, so the same bits come out everywhere. Raises LinAlgError when a is not positive definite, ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: solveh_banded([[0, 2, 2], [4, 5, 5]], [6, 9, 7]) is [1, 1, 1].
+    /// Solve a x = b where a is a symmetric (complex: Hermitian) positive-definite banded matrix (scipy.linalg.solveh_banded), by its Cholesky factorization inside the band. ab is (u + 1, M): in the upper form (the default) ab[u + i - j, j] is a[i, j] for i <= j, in the lower form ab[i - j, j] is a[i, j] for i >= j. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out everywhere. Raises LinAlgError when a is not positive definite, ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: solveh_banded([[0, 2, 2], [4, 5, 5]], [6, 9, 7]) is [1, 1, 1].
     ///
     /// Its outputs: `x` (data). Optional arguments through [`SolvehBanded`].
     pub fn solveh_banded<'a>(ab: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> SolvehBanded<'a> {
@@ -42516,7 +42516,7 @@ pub mod linalg {
 
     static F_SOLVEH_BANDED: FunctionCell = FunctionCell::new(c"linalg.solveh_banded");
 
-    /// Cholesky factor of a symmetric positive-definite banded matrix (scipy.linalg.cholesky_banded): c in ab's own form, holding U with a = U^T U (the upper form, the default) or L with a = L L^T (lower true). ab is (u + 1, M), as for solveh_banded, or a stack (..., u + 1, M); the places outside the matrix come back as they were given. The computation is float64 on every device, and c has ab's float type, so the same bits come out everywhere. Pass (c, lower) to cho_solve_banded. Raises LinAlgError when a is not positive definite, ValueError (with check_finite) for an infinity or NaN. Example: cholesky_banded([[0, 2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2, 2]].
+    /// Cholesky factor of a symmetric (complex: Hermitian) positive-definite banded matrix (scipy.linalg.cholesky_banded): c in ab's own form, holding U with a = U^H U (the upper form, the default) or L with a = L L^H (lower true). ab is (u + 1, M), as for solveh_banded, or a stack (..., u + 1, M); the places outside the matrix come back as they were given. The computation is float64 on every device, and c has ab's float type, so the same bits come out everywhere. Pass (c, lower) to cho_solve_banded. Raises LinAlgError when a is not positive definite, ValueError (with check_finite) for an infinity or NaN. Example: cholesky_banded([[0, 2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2, 2]].
     ///
     /// Its outputs: `c` (data). Optional arguments through [`CholeskyBanded`].
     pub fn cholesky_banded<'a>(ab: impl Into<ArrayRef<'a>>) -> CholeskyBanded<'a> {
@@ -42574,7 +42574,7 @@ pub mod linalg {
 
     static F_CHOLESKY_BANDED: FunctionCell = FunctionCell::new(c"linalg.cholesky_banded");
 
-    /// Solve a x = b given the banded Cholesky factor of a (scipy.linalg.cho_solve_banded): cb_and_lower is the pair of cholesky_banded's answer and its lower flag (other languages give cb and lower as two arguments). b is (M,) or (M, K); stacks of factors and right-hand sides broadcast. The computation is float64 on every device, and x is float32 when cb and b both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: cho_solve_banded(([[0, 1, 1], [2, 2, 2]], False), [6, 9, 7]) is [1, 1, 1].
+    /// Solve a x = b given the banded Cholesky factor of a (scipy.linalg.cho_solve_banded): cb_and_lower is the pair of cholesky_banded's answer and its lower flag (other languages give cb and lower as two arguments). b is (M,) or (M, K); stacks of factors and right-hand sides broadcast. The computation is float64 on every device, and x is float32 when cb and b both are, float64 otherwise (complex64 or complex128 when one is complex; the imaginary part of a complex factor's diagonal is not read), so the same bits come out everywhere. Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: cho_solve_banded(([[0, 1, 1], [2, 2, 2]], False), [6, 9, 7]) is [1, 1, 1].
     ///
     /// Its outputs: `x` (data). Optional arguments through [`ChoSolveBanded`].
     pub fn cho_solve_banded<'a>(cb: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> ChoSolveBanded<'a> {
@@ -42633,7 +42633,7 @@ pub mod linalg {
 
     static F_CHO_SOLVE_BANDED: FunctionCell = FunctionCell::new(c"linalg.cho_solve_banded");
 
-    /// Solve T x = b where T is the Toeplitz matrix of a first column and a first row (scipy.linalg.solve_toeplitz), by the Levinson recursion, which takes a number of steps proportional to M^2 and is accurate for well-conditioned leading minors. c_or_cr is the column c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is c; r[0] is not used. b is (M,) or (M, K); stacks broadcast. The computation and the result are float64 on every device, as SciPy's, so the same bits come out everywhere. Raises LinAlgError for a singular leading minor, ValueError when the lengths differ or (with check_finite) for an infinity or NaN. Example: solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [5/3, -1, -8/3, 7/3].
+    /// Solve T x = b where T is the Toeplitz matrix of a first column and a first row (scipy.linalg.solve_toeplitz), by the Levinson recursion, which takes a number of steps proportional to M^2 and is accurate for well-conditioned leading minors. c_or_cr is the column c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is the conjugate of c; r[0] is not used. b is (M,) or (M, K); stacks broadcast. The computation and the result are float64 (complex128 when an array is complex) on every device, as SciPy's, so the same bits come out everywhere. Raises LinAlgError for a singular leading minor, ValueError when the lengths differ or (with check_finite) for an infinity or NaN. Example: solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [5/3, -1, -8/3, 7/3].
     ///
     /// Its outputs: `x` (data). Optional arguments through [`SolveToeplitz`].
     pub fn solve_toeplitz<'a>(c: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> SolveToeplitz<'a> {
@@ -42657,7 +42657,7 @@ pub mod linalg {
             self
         }
 
-        /// the array `r` (F32/F64).
+        /// the array `r` (F32/F64/C64/C128).
         pub fn r(mut self, r: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"r", r.into());
@@ -42685,7 +42685,7 @@ pub mod linalg {
 
     static F_SOLVE_TOEPLITZ: FunctionCell = FunctionCell::new(c"linalg.solve_toeplitz");
 
-    /// Update a QR factorization after a rank-k change (scipy.linalg.qr_update): from A = Q @ R, the factors (Q1, R1) of A + u @ v^T. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; u is (M,) or (M, k), v (N,) or (N, k). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise, so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule; SciPy's signs follow its rotations). Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: qr_update(I, I, [2, 4], [1, 0.5]), I the 2 by 2 identity, is ([[0.6, -0.8], [0.8, 0.6]], [[5, 3], [0, 1]]).
+    /// Update a QR factorization after a rank-k change (scipy.linalg.qr_update): from A = Q @ R, the factors (Q1, R1) of A + u @ v^H (v^T for a real v). Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; u is (M,) or (M, k), v (N,) or (N, k). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise (complex64 or complex128 when an array is complex), so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule; SciPy's signs follow its rotations). Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: qr_update(I, I, [2, 4], [1, 0.5]), I the 2 by 2 identity, is ([[0.6, -0.8], [0.8, 0.6]], [[5, 3], [0, 1]]).
     ///
     /// Its outputs: `Q1` (data), `R1` (data). Optional arguments through [`QrUpdate`].
     pub fn qr_update<'a>(q: impl Into<ArrayRef<'a>>, r: impl Into<ArrayRef<'a>>, u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> QrUpdate<'a> {
@@ -42739,7 +42739,7 @@ pub mod linalg {
 
     static F_QR_UPDATE: FunctionCell = FunctionCell::new(c"linalg.qr_update");
 
-    /// Update a QR factorization after rows or columns are inserted (scipy.linalg.qr_insert): from A = Q @ R, the factors (Q1, R1) of A with u put before its row (which='row') or column (which='col') k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; for rows u is (N,) or (p, N), for columns (M,) or (M, p). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise, so the same bits come out everywhere. rcond bounds how nearly a new column may lie in the span of an economic Q; None is float64's epsilon. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule), and an economic factorization that would get more columns than rows is refused. Raises LinAlgError for a new column in the span of Q, ValueError when the shapes do not match, for an unknown which, or (with check_finite) for an infinity or NaN. Example: with Q = [[0.6, -0.8], [0.8, 0.6]] and R = [[5], [0]] (the column [3, 4]), qr_insert(Q, R, [1, 2], 1, which='col') is (Q, [[5, 2.2], [0, 0.4]]).
+    /// Update a QR factorization after rows or columns are inserted (scipy.linalg.qr_insert): from A = Q @ R, the factors (Q1, R1) of A with u put before its row (which='row') or column (which='col') k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; for rows u is (N,) or (p, N), for columns (M,) or (M, p). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise (complex64 or complex128 when an array is complex), so the same bits come out everywhere. rcond bounds how nearly a new column may lie in the span of an economic Q; None is float64's epsilon. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule), and an economic factorization that would get more columns than rows is refused. Raises LinAlgError for a new column in the span of Q, ValueError when the shapes do not match, for an unknown which, or (with check_finite) for an infinity or NaN. Example: with Q = [[0.6, -0.8], [0.8, 0.6]] and R = [[5], [0]] (the column [3, 4]), qr_insert(Q, R, [1, 2], 1, which='col') is (Q, [[5, 2.2], [0, 0.4]]).
     ///
     /// Its outputs: `Q1` (data), `R1` (data). Optional arguments through [`QrInsert`].
     pub fn qr_insert<'a>(q: impl Into<ArrayRef<'a>>, r: impl Into<ArrayRef<'a>>, u: impl Into<ArrayRef<'a>>, k: i64) -> QrInsert<'a> {
@@ -42807,7 +42807,7 @@ pub mod linalg {
 
     static F_QR_INSERT: FunctionCell = FunctionCell::new(c"linalg.qr_insert");
 
-    /// Update a QR factorization after rows or columns are removed (scipy.linalg.qr_delete): from A = Q @ R, the factors (Q1, R1) of A without the p rows (which='row') or columns (which='col') from index k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N. Plane rotations make the change, float64 on every device, and the results are float32 when Q and R both are, float64 otherwise, so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule). Raises ValueError when the shapes do not match, when k and p name rows or columns the matrix has not, for an unknown which, or (with check_finite) for an infinity or NaN. Example: qr_delete([[1, 0], [0, 1]], [[1, 3, 1], [0, 4, 2]], 0, which='col') is ([[0.6, -0.8], [0.8, 0.6]], [[5, 2.2], [0, 0.4]]).
+    /// Update a QR factorization after rows or columns are removed (scipy.linalg.qr_delete): from A = Q @ R, the factors (Q1, R1) of A without the p rows (which='row') or columns (which='col') from index k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N. Plane rotations make the change, float64 on every device, and the results are float32 when Q and R both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule). Raises ValueError when the shapes do not match, when k and p name rows or columns the matrix has not, for an unknown which, or (with check_finite) for an infinity or NaN. Example: qr_delete([[1, 0], [0, 1]], [[1, 3, 1], [0, 4, 2]], 0, which='col') is ([[0.6, -0.8], [0.8, 0.6]], [[5, 2.2], [0, 0.4]]).
     ///
     /// Its outputs: `Q1` (data), `R1` (data). Optional arguments through [`QrDelete`].
     pub fn qr_delete<'a>(q: impl Into<ArrayRef<'a>>, r: impl Into<ArrayRef<'a>>, k: i64) -> QrDelete<'a> {
@@ -42951,7 +42951,7 @@ pub mod linalg {
 
     static F_DIAGSVD: FunctionCell = FunctionCell::new(c"linalg.diagsvd");
 
-    /// Create a block diagonal matrix from the given arrays (scipy.linalg.block_diag): each array is put below and right of the last, zeros elsewhere. A 1-D array is one row, a number a 1 by 1 block; arrays of more than two dimensions are stacks that broadcast. The arrays are given one by one in Python, as a list in other languages; none gives a (1, 0) matrix. The result has the arrays' dtype when they share one, float64 otherwise. Example: block_diag([[1, 0], [0, 1]], [[3, 4, 5], [6, 7, 8]], 7) is a (5, 6) matrix with the three blocks on its diagonal.
+    /// Create a block diagonal matrix from the given arrays (scipy.linalg.block_diag): each array is put below and right of the last, zeros elsewhere. A 1-D array is one row, a number a 1 by 1 block; arrays of more than two dimensions are stacks that broadcast. The arrays are given one by one in Python, as a list in other languages; none gives a (1, 0) matrix. The result has the arrays' dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Example: block_diag([[1, 0], [0, 1]], [[3, 4, 5], [6, 7, 8]], 7) is a (5, 6) matrix with the three blocks on its diagonal.
     ///
     /// Its outputs: `D` (data). Optional arguments through [`BlockDiag`].
     pub fn block_diag<'a>() -> BlockDiag<'a> {
@@ -42966,7 +42966,7 @@ pub mod linalg {
     }
 
     impl<'a> BlockDiag<'a> {
-        /// the arrays `arrs` (F32/F64/I32/I64), in order.
+        /// the arrays `arrs` (F32/F64/I32/I64/C64/C128), in order.
         pub fn arrs(mut self, arrs: impl IntoIterator<Item = ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             for array in arrs { call.array(c"arrs", array); }
@@ -43031,7 +43031,7 @@ pub mod linalg {
 
     static F_CIRCULANT: FunctionCell = FunctionCell::new(c"linalg.circulant");
 
-    /// Create a companion matrix (scipy.linalg.companion): the (N - 1, N - 1) matrix whose first row is -a[1:] / a[0] and whose subdiagonal is ones; its eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise. Raises ValueError when a has fewer than two coefficients or a leading one is zero. Example: companion([1, -10, 31, -30]) is [[10, -31, 30], [1, 0, 0], [0, 1, 0]].
+    /// Create a companion matrix (scipy.linalg.companion): the (N - 1, N - 1) matrix whose first row is -a[1:] / a[0] and whose subdiagonal is ones; its eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, a complex a's own dtype, float64 otherwise. Raises ValueError when a has fewer than two coefficients or a leading one is zero. Example: companion([1, -10, 31, -30]) is [[10, -31, 30], [1, 0, 0], [0, 1, 0]].
     ///
     /// Its outputs: `c` (data). Optional arguments through [`Companion`].
     pub fn companion<'a>(a: impl Into<ArrayRef<'a>>) -> Companion<'a> {
@@ -43157,7 +43157,7 @@ pub mod linalg {
 
     static F_DFT: FunctionCell = FunctionCell::new(c"linalg.dft");
 
-    /// A symmetric Fiedler matrix (scipy.linalg.fiedler): F[i, j] = |a[i] - a[j]|. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise (SciPy keeps an integer dtype). Example: fiedler([1, 4, 12]) is [[0, 3, 11], [3, 0, 8], [11, 8, 0]].
+    /// A symmetric Fiedler matrix (scipy.linalg.fiedler): F[i, j] = |a[i] - a[j]|. a is (N,), or a stack (..., N). The result is real, float32 for a float32 or complex64 a, float64 otherwise (SciPy keeps an integer dtype). Example: fiedler([1, 4, 12]) is [[0, 3, 11], [3, 0, 8], [11, 8, 0]].
     ///
     /// Its outputs: `F` (data). Optional arguments through [`Fiedler`].
     pub fn fiedler<'a>(a: impl Into<ArrayRef<'a>>) -> Fiedler<'a> {
@@ -43194,7 +43194,7 @@ pub mod linalg {
 
     static F_FIEDLER: FunctionCell = FunctionCell::new(c"linalg.fiedler");
 
-    /// A Fiedler companion matrix (scipy.linalg.fiedler_companion): a pentadiagonal (N - 1, N - 1) matrix whose eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise. A single coefficient gives an empty matrix. Raises ValueError when a leading coefficient is zero. Example: fiedler_companion([1, -16, 86, -176, 105]) is [[16, -86, 1, 0], [1, 0, 0, 0], [0, 176, 0, -105], [0, 1, 0, 0]].
+    /// A Fiedler companion matrix (scipy.linalg.fiedler_companion): a pentadiagonal (N - 1, N - 1) matrix whose eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, a complex a's own dtype, float64 otherwise. A single coefficient gives an empty matrix. Raises ValueError when a leading coefficient is zero. Example: fiedler_companion([1, -16, 86, -176, 105]) is [[16, -86, 1, 0], [1, 0, 0, 0], [0, 176, 0, -105], [0, 1, 0, 0]].
     ///
     /// Its outputs: `c` (data). Optional arguments through [`FiedlerCompanion`].
     pub fn fiedler_companion<'a>(a: impl Into<ArrayRef<'a>>) -> FiedlerCompanion<'a> {
@@ -43275,7 +43275,7 @@ pub mod linalg {
 
     static F_HADAMARD: FunctionCell = FunctionCell::new(c"linalg.hadamard");
 
-    /// Construct a Hankel matrix (scipy.linalg.hankel): constant anti-diagonals, c its first column and r its last row; without r the entries past c are zero. r[0] is not used (it is c's last element). c and r are 1-D; the result has their dtype when they share one, float64 otherwise. Raises ValueError for a c or r of more than one dimension (SciPy flattens them today and will read them as stacks later). Example: hankel([1, 2, 3, 4], [4, 7, 7, 8, 9]) is [[1, 2, 3, 4, 7], [2, 3, 4, 7, 7], [3, 4, 7, 7, 8], [4, 7, 7, 8, 9]].
+    /// Construct a Hankel matrix (scipy.linalg.hankel): constant anti-diagonals, c its first column and r its last row; without r the entries past c are zero. r[0] is not used (it is c's last element). c and r are 1-D; the result has their dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Raises ValueError for a c or r of more than one dimension (SciPy flattens them today and will read them as stacks later). Example: hankel([1, 2, 3, 4], [4, 7, 7, 8, 9]) is [[1, 2, 3, 4, 7], [2, 3, 4, 7, 7], [3, 4, 7, 7, 8], [4, 7, 7, 8, 9]].
     ///
     /// Its outputs: `A` (data). Optional arguments through [`Hankel`].
     pub fn hankel<'a>(c: impl Into<ArrayRef<'a>>) -> Hankel<'a> {
@@ -43291,7 +43291,7 @@ pub mod linalg {
     }
 
     impl<'a> Hankel<'a> {
-        /// the array `r` (F32/F64/I32/I64).
+        /// the array `r` (F32/F64/I32/I64/C64/C128).
         pub fn r(mut self, r: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"r", r.into());
@@ -43444,7 +43444,7 @@ pub mod linalg {
 
     static F_INVHILBERT: FunctionCell = FunctionCell::new(c"linalg.invhilbert");
 
-    /// Create a Leslie matrix (scipy.linalg.leslie): the fecundity coefficients f in the first row and the survival coefficients s on the subdiagonal. f is (N,) and s (N - 1,), or stacks (..., N) and (..., N - 1) that broadcast. The result is float32 when f and s both are, float64 otherwise. Raises ValueError when the lengths do not match or s is empty. Example: leslie([0.1, 2.0, 1.0, 0.1], [0.2, 0.8, 0.7]) is [[0.1, 2, 1, 0.1], [0.2, 0, 0, 0], [0, 0.8, 0, 0], [0, 0, 0.7, 0]].
+    /// Create a Leslie matrix (scipy.linalg.leslie): the fecundity coefficients f in the first row and the survival coefficients s on the subdiagonal. f is (N,) and s (N - 1,), or stacks (..., N) and (..., N - 1) that broadcast. The result is float32 when f and s both are, float64 otherwise (complex64 or complex128 when one is complex). Raises ValueError when the lengths do not match or s is empty. Example: leslie([0.1, 2.0, 1.0, 0.1], [0.2, 0.8, 0.7]) is [[0.1, 2, 1, 0.1], [0.2, 0, 0, 0], [0, 0.8, 0, 0], [0, 0, 0.7, 0]].
     ///
     /// Its outputs: `L` (data). Optional arguments through [`Leslie`].
     pub fn leslie<'a>(f: impl Into<ArrayRef<'a>>, s: impl Into<ArrayRef<'a>>) -> Leslie<'a> {
@@ -43584,7 +43584,7 @@ pub mod linalg {
 
     static F_INVPASCAL: FunctionCell = FunctionCell::new(c"linalg.invpascal");
 
-    /// Construct a Toeplitz matrix (scipy.linalg.toeplitz): constant diagonals, c its first column and r its first row; without r, r is c. r[0] is not used. c is (M,) and r (N,), or stacks that broadcast. The result has their dtype when they share one, float64 otherwise. Example: toeplitz([1, 2, 3], [1, 4, 5, 6]) is [[1, 4, 5, 6], [2, 1, 4, 5], [3, 2, 1, 4]].
+    /// Construct a Toeplitz matrix (scipy.linalg.toeplitz): constant diagonals, c its first column and r its first row; without r, r is the conjugate of c. r[0] is not used. c is (M,) and r (N,), or stacks that broadcast. The result has their dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Example: toeplitz([1, 2, 3], [1, 4, 5, 6]) is [[1, 4, 5, 6], [2, 1, 4, 5], [3, 2, 1, 4]].
     ///
     /// Its outputs: `A` (data). Optional arguments through [`Toeplitz`].
     pub fn toeplitz<'a>(c: impl Into<ArrayRef<'a>>) -> Toeplitz<'a> {
@@ -43600,7 +43600,7 @@ pub mod linalg {
     }
 
     impl<'a> Toeplitz<'a> {
-        /// the array `r` (F32/F64/I32/I64).
+        /// the array `r` (F32/F64/I32/I64/C64/C128).
         pub fn r(mut self, r: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"r", r.into());
@@ -43825,7 +43825,7 @@ pub mod linalg {
 
     static F_ISHERMITIAN: FunctionCell = FunctionCell::new(c"linalg.ishermitian");
 
-    /// The Khatri-Rao product of two matrices (scipy.linalg.khatri_rao): column k of the result is the Kronecker product of the columns k of a and b. a is (N, K) and b (M, K), or stacks that broadcast; the result is (N M, K). It is float32 when a and b both are, float64 otherwise (SciPy keeps an integer dtype). Raises ValueError when the numbers of columns differ or an array has fewer than two dimensions. Example: khatri_rao([[1, 2], [3, 4]], [[1, 0], [2, 5]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
+    /// The Khatri-Rao product of two matrices (scipy.linalg.khatri_rao): column k of the result is the Kronecker product of the columns k of a and b. a is (N, K) and b (M, K), or stacks that broadcast; the result is (N M, K). It is float32 when a and b both are, float64 otherwise (complex64 or complex128 when one is complex; SciPy keeps an integer dtype). Raises ValueError when the numbers of columns differ or an array has fewer than two dimensions. Example: khatri_rao([[1, 2], [3, 4]], [[1, 0], [2, 5]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
     ///
     /// Its outputs: `c` (data). Optional arguments through [`KhatriRao`].
     pub fn khatri_rao<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> KhatriRao<'a> {
@@ -59623,7 +59623,7 @@ pub mod ndimage {
 
     static F_SHIFT: FunctionCell = FunctionCell::new(c"ndimage.shift");
 
-    /// Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
+    /// Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own; of a complex array the real and the imaginary parts are, cval being the real part's. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
     ///
     /// Its outputs: `out` (data). Optional arguments through [`Rotate`].
     pub fn rotate<'a>(input: impl Into<ArrayRef<'a>>, angle: impl Into<Value>) -> Rotate<'a> {
@@ -213440,7 +213440,7 @@ pub mod stats {
         #[allow(unused_imports)]
         use crate::runtime::{record_part, OutputForm};
 
-        /// Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the integral of exp(-t log(t) - z t) sin(pi t) over t > 0, over pi scale; 0 outside the support. Example: stats.landau.pdf(0.0) is 0.17885 (to five digits).
+        /// Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the density of the variable whose characteristic function is exp(-|t| - (2 i / pi) t log|t|), as SciPy computes it: levy_stable's at alpha = 1 and beta = 1, over scale. Landau's own variable is pi z / 2 + log(pi / 2); 0 outside the support. Example: stats.landau.pdf(-0.28748648) is 0.2809 (to four digits).
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Pdf`].
         pub fn pdf<'a>(x: impl Into<ArrayRef<'a>>) -> Pdf<'a> {
@@ -213542,7 +213542,7 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.landau.logpdf");
 
-        /// Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of exp(-e^-z w(t)) over t in (0, pi), over pi, w(t) = t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device.
+        /// Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of exp(-e^(-pi z / 2) w(t)) over t in (0, pi), over pi, w(t) = (2 / pi) t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device.
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Cdf`].
         pub fn cdf<'a>(x: impl Into<ArrayRef<'a>>) -> Cdf<'a> {

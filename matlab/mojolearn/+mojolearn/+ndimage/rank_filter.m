@@ -2,7 +2,7 @@ function varargout = rank_filter(varargin)
 %RANK_FILTER  Multidimensional rank filter (scipy.ndimage.rank_filter): the element of the given rank among each window's sorted elements.
 %   [out] = mojolearn.ndimage.rank_filter(input, rank, size, footprint, output, mode, cval, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     input: an array (labels/U8/U32).
+%     input: an array (labels/U8/U32/C64/C128).
 %     footprint: an array (F32), optional.
 %     rank: The rank, 0 for the smallest; a negative one counts from the largest (-1) (int, required).
 %     size: The window's length on every filtered axis, or one length for each of them (int|tuple|list|None, default null).

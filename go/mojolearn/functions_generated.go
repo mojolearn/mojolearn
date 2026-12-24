@@ -13332,8 +13332,8 @@ func LinalgSvdDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgExpm = &function{path: "linalg.expm"}
 
-// LinalgExpm is linalg.expm: Compute the matrix exponential of an array (scipy.linalg.expm): scaling and squaring with a Pade approximant whose degree and scaling are chosen from the norms of the matrix powers, as SciPy's. A is (n, n) of any order, or a stack (..., n, n) of any rank, exponentiated matrix by matrix; one element of fewer than two dimensions gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. Differences from SciPy: the result is float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU; an infinity or NaN in A is refused (SciPy's answer then holds NaN). Raises LinAlgError for an A of fewer than two dimensions or whose last two are not square, ValueError for a non-finite A or a singular Pade denominator. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
-// Its arrays: a (F32).
+// LinalgExpm is linalg.expm: Compute the matrix exponential of an array (scipy.linalg.expm): scaling and squaring with a Pade approximant whose degree and scaling are chosen from the norms of the matrix powers, as SciPy's. A is (n, n) of any order, or a stack (..., n, n) of any rank, exponentiated matrix by matrix; one element of fewer than two dimensions gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. A complex A = X + iY goes through the real matrix [[X, -Y], [Y, X]]. Differences from SciPy: the result is float32, or complex64 for a complex A (float64 and complex128 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU; an infinity or NaN in A is refused (SciPy's answer then holds NaN). Raises LinAlgError for an A of fewer than two dimensions or whose last two are not square, ValueError for a non-finite A or a singular Pade denominator. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
+// Its arrays: a (F32/C64).
 // Its options: LinalgExpmNumericMode, LinalgExpmDevice.
 // It returns the function's outputs by name: expm (data).
 func LinalgExpm(a Array, opts ...Option) (Outputs, error) {
@@ -14125,7 +14125,7 @@ func LinalgMatrixBalanceDeviceNone() Option { return With("device", None()) }
 var fnLinalgSqrtm = &function{path: "linalg.sqrtm"}
 
 // LinalgSqrtm is linalg.sqrtm: Matrix square root (scipy.linalg.sqrtm): the principal square root X, X @ X = A, whose eigenvalues have a non-negative real part. A is (N, N), or a stack (..., N, N) taken matrix by matrix. The result is float32 when no eigenvalue of any A is negative, complex64 for the whole call otherwise. The square root is taken on A's complex Schur form by the recurrence of the triangular matrix, one order on every device, so the same bits come out on the CPU and on every GPU. A singular A may have no square root: the call then warns (RuntimeWarning) that the result may be inaccurate, as SciPy does. Differences from SciPy: the result is float32 or complex64 (float64 input is converted once), and a one-element A of fewer than two dimensions gives [[sqrt(a)]]. Raises LinAlgError when A is not square, ValueError for an infinity or NaN. Example: sqrtm([[1, 3], [1, 4]]) is [[0.7559, 1.1339], [0.3780, 1.8898]].
-// Its arrays: a (F32).
+// Its arrays: a (F32/C64).
 // Its options: LinalgSqrtmDevice.
 // It returns the function's outputs by name: sqrtm (data).
 func LinalgSqrtm(a Array, opts ...Option) (Outputs, error) {
@@ -14141,7 +14141,7 @@ func LinalgSqrtmDeviceNone() Option { return With("device", None()) }
 var fnLinalgLogm = &function{path: "linalg.logm"}
 
 // LinalgLogm is linalg.logm: Matrix logarithm (scipy.linalg.logm): the principal logarithm L, expm(L) = A, whose eigenvalues have an imaginary part in (-pi, pi]. A is (N, N), or a stack (..., N, N) taken matrix by matrix. The result is float32 when no eigenvalue of any A is negative, complex64 for the whole call otherwise. The logarithm is taken on A's complex Schur form by inverse scaling and squaring, one order on every device, so the same bits come out on the CPU and on every GPU. A singular A has no logarithm: the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: the result is float32 or complex64 (float64 input is converted once). Raises ValueError when A is not square or holds an infinity or NaN. Example: logm([[1, 3], [1, 4]]) is [[-1.0257, 2.0514], [0.6838, 1.0257]].
-// Its arrays: a (F32).
+// Its arrays: a (F32/C64).
 // Its options: LinalgLogmDevice.
 // It returns the function's outputs by name: logm (data).
 func LinalgLogm(a Array, opts ...Option) (Outputs, error) {
@@ -14156,8 +14156,8 @@ func LinalgLogmDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSignm = &function{path: "linalg.signm"}
 
-// LinalgSignm is linalg.signm: Matrix sign function (scipy.linalg.signm): the matrix with A's eigenvectors and the signs of the real parts of its eigenvalues, +1 or -1, so signm(A) @ signm(A) is the identity when no eigenvalue has a zero real part (an eigenvalue of zero real part gives 0). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The sign of a real matrix is real: the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: the sign is taken on A's complex Schur form directly, and float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: signm([[1, 3], [1, -1]]) is [[0.5, 1.5], [0.5, -0.5]].
-// Its arrays: a (F32).
+// LinalgSignm is linalg.signm: Matrix sign function (scipy.linalg.signm): the matrix with A's eigenvectors and the signs of the real parts of its eigenvalues, +1 or -1, so signm(A) @ signm(A) is the identity when no eigenvalue has a zero real part (an eigenvalue of zero real part gives 0). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The sign of a real matrix is real: the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: the sign is taken on A's complex Schur form directly, and float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: signm([[1, 3], [1, -1]]) is [[0.5, 1.5], [0.5, -0.5]].
+// Its arrays: a (F32/C64).
 // Its options: LinalgSignmDevice.
 // It returns the function's outputs by name: signm (data).
 func LinalgSignm(a Array, opts ...Option) (Outputs, error) {
@@ -14173,7 +14173,7 @@ func LinalgSignmDeviceNone() Option { return With("device", None()) }
 var fnLinalgFractionalMatrixPower = &function{path: "linalg.fractional_matrix_power"}
 
 // LinalgFractionalMatrixPower is linalg.fractional_matrix_power: The fractional power of a matrix (scipy.linalg.fractional_matrix_power): A to the real power t, exp(t log A) with the principal logarithm; a whole t is a product of A's (and of its inverse's for a negative t). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The result is float32 for a whole t and when no eigenvalue of any A is negative, complex64 for the whole call otherwise. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 or complex64 (float64 input is converted once), and LinAlgError is raised for a negative power of a singular matrix and for a power between 0 and 1 of a matrix whose zero eigenvalue has too few eigenvectors, which has none. Raises ValueError when A is not square or holds an infinity or NaN, or when t is not finite. Example: fractional_matrix_power([[1, 3], [1, 4]], 0.5) is [[0.7559, 1.1339], [0.3780, 1.8898]].
-// Its arrays: a (F32).
+// Its arrays: a (F32/C64).
 // Its options: LinalgFractionalMatrixPowerT, LinalgFractionalMatrixPowerDevice.
 // It returns the function's outputs by name: fractional_matrix_power (data).
 func LinalgFractionalMatrixPower(a Array, opts ...Option) (Outputs, error) {
@@ -14191,8 +14191,8 @@ func LinalgFractionalMatrixPowerDeviceNone() Option { return With("device", None
 
 var fnLinalgCosm = &function{path: "linalg.cosm"}
 
-// LinalgCosm is linalg.cosm: Matrix cosine (scipy.linalg.cosm): the real part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: cosm([[0, 1], [-1, 0]]) is cosh(1) times the identity, [[1.5431, 0], [0, 1.5431]].
-// Its arrays: a (F32).
+// LinalgCosm is linalg.cosm: Matrix cosine (scipy.linalg.cosm): the real part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: cosm([[0, 1], [-1, 0]]) is cosh(1) times the identity, [[1.5431, 0], [0, 1.5431]].
+// Its arrays: a (F32/C64).
 // Its options: LinalgCosmDevice.
 // It returns the function's outputs by name: cosm (data).
 func LinalgCosm(a Array, opts ...Option) (Outputs, error) {
@@ -14207,8 +14207,8 @@ func LinalgCosmDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSinm = &function{path: "linalg.sinm"}
 
-// LinalgSinm is linalg.sinm: Matrix sine (scipy.linalg.sinm): the imaginary part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinm([[0, 1], [-1, 0]]) is sinh(1) times A, [[0, 1.1752], [-1.1752, 0]].
-// Its arrays: a (F32).
+// LinalgSinm is linalg.sinm: Matrix sine (scipy.linalg.sinm): the imaginary part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinm([[0, 1], [-1, 0]]) is sinh(1) times A, [[0, 1.1752], [-1.1752, 0]].
+// Its arrays: a (F32/C64).
 // Its options: LinalgSinmDevice.
 // It returns the function's outputs by name: sinm (data).
 func LinalgSinm(a Array, opts ...Option) (Outputs, error) {
@@ -14223,8 +14223,8 @@ func LinalgSinmDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgTanm = &function{path: "linalg.tanm"}
 
-// LinalgTanm is linalg.tanm: Matrix tangent (scipy.linalg.tanm): the solution X of cosm(A) @ X = sinm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises LinAlgError when cosm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanm([[0, 1], [-1, 0]]) is tanh(1) times A, [[0, 0.7616], [-0.7616, 0]].
-// Its arrays: a (F32).
+// LinalgTanm is linalg.tanm: Matrix tangent (scipy.linalg.tanm): the solution X of cosm(A) @ X = sinm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises LinAlgError when cosm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanm([[0, 1], [-1, 0]]) is tanh(1) times A, [[0, 0.7616], [-0.7616, 0]].
+// Its arrays: a (F32/C64).
 // Its options: LinalgTanmDevice.
 // It returns the function's outputs by name: tanm (data).
 func LinalgTanm(a Array, opts ...Option) (Outputs, error) {
@@ -14239,8 +14239,8 @@ func LinalgTanmDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgCoshm = &function{path: "linalg.coshm"}
 
-// LinalgCoshm is linalg.coshm: Hyperbolic matrix cosine (scipy.linalg.coshm): (expm(A) + expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: coshm([[0, 1], [-1, 0]]) is cos(1) times the identity, [[0.5403, 0], [0, 0.5403]].
-// Its arrays: a (F32).
+// LinalgCoshm is linalg.coshm: Hyperbolic matrix cosine (scipy.linalg.coshm): (expm(A) + expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: coshm([[0, 1], [-1, 0]]) is cos(1) times the identity, [[0.5403, 0], [0, 0.5403]].
+// Its arrays: a (F32/C64).
 // Its options: LinalgCoshmDevice.
 // It returns the function's outputs by name: coshm (data).
 func LinalgCoshm(a Array, opts ...Option) (Outputs, error) {
@@ -14255,8 +14255,8 @@ func LinalgCoshmDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSinhm = &function{path: "linalg.sinhm"}
 
-// LinalgSinhm is linalg.sinhm: Hyperbolic matrix sine (scipy.linalg.sinhm): (expm(A) - expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinhm([[0, 1], [-1, 0]]) is sin(1) times A, [[0, 0.8415], [-0.8415, 0]].
-// Its arrays: a (F32).
+// LinalgSinhm is linalg.sinhm: Hyperbolic matrix sine (scipy.linalg.sinhm): (expm(A) - expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinhm([[0, 1], [-1, 0]]) is sin(1) times A, [[0, 0.8415], [-0.8415, 0]].
+// Its arrays: a (F32/C64).
 // Its options: LinalgSinhmDevice.
 // It returns the function's outputs by name: sinhm (data).
 func LinalgSinhm(a Array, opts ...Option) (Outputs, error) {
@@ -14271,8 +14271,8 @@ func LinalgSinhmDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgTanhm = &function{path: "linalg.tanhm"}
 
-// LinalgTanhm is linalg.tanhm: Hyperbolic matrix tangent (scipy.linalg.tanhm): the solution X of coshm(A) @ X = sinhm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises LinAlgError when coshm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanhm([[0, 1], [-1, 0]]) is tan(1) times A, [[0, 1.5574], [-1.5574, 0]].
-// Its arrays: a (F32).
+// LinalgTanhm is linalg.tanhm: Hyperbolic matrix tangent (scipy.linalg.tanhm): the solution X of coshm(A) @ X = sinhm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32, and complex A gives a complex64 result. Raises LinAlgError when coshm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanhm([[0, 1], [-1, 0]]) is tan(1) times A, [[0, 1.5574], [-1.5574, 0]].
+// Its arrays: a (F32/C64).
 // Its options: LinalgTanhmDevice.
 // It returns the function's outputs by name: tanhm (data).
 func LinalgTanhm(a Array, opts ...Option) (Outputs, error) {
@@ -14288,7 +14288,7 @@ func LinalgTanhmDeviceNone() Option { return With("device", None()) }
 var fnLinalgFunm = &function{path: "linalg.funm"}
 
 // LinalgFunm is linalg.funm: Evaluate a matrix function (scipy.linalg.funm) named by a word: func is 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh', and the result is that of linalg.expm, logm, sqrtm, sinm, cosm, sinhm, coshm or tanhm. A is (N, N), or a stack (..., N, N) taken matrix by matrix. disp=False returns (result, errest): errest is SciPy's estimate, the rounding unit times the size of the part of A's triangular form above the diagonal over the smallest distance of two eigenvalues, between the rounding unit and 1; it is large for a matrix with near eigenvalues that is far from normal. Differences from SciPy: SciPy calls a Python function on the eigenvalues; a function cannot be called inside an operation that runs on every device, so the function is named; nothing is printed; the result is float32, or complex64 where logm's and sqrtm's are. Raises ValueError for an unknown name, for an A that is not square, or for an infinity or NaN. Example: funm([[1, 3], [1, 4]], 'sqrt') is [[0.7559, 1.1339], [0.3780, 1.8898]].
-// Its arrays: a (F32).
+// Its arrays: a (F32/C64).
 // Its options: LinalgFunmFunc, LinalgFunmDisp, LinalgFunmDevice.
 // It returns the function's outputs by name: funm (data), errest (data).
 func LinalgFunm(a Array, opts ...Option) (Outputs, error) {
@@ -14309,8 +14309,8 @@ func LinalgFunmDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgExpmFrechet = &function{path: "linalg.expm_frechet"}
 
-// LinalgExpmFrechet is linalg.expm_frechet: Frechet derivative of the matrix exponential of A in the direction E (scipy.linalg.expm_frechet): returns (expm(A), L), or L alone with compute_expm=False, where expm(A + h E) = expm(A) + h L + O(h^2). method 'SPS' (None, the default, is that) differentiates the scaling, the Pade approximant and the squarings of the exponential; 'blockEnlarge' reads both from linalg.expm of the block matrix [[A, E], [0, A]], which takes about twice the work. The same bits come out on the CPU and on every GPU. A and E are (N, N), or stacks that broadcast. Differences from SciPy: the results are float32 (float64 input is converted once). Raises ValueError when A or E is not square, when their shapes differ, or (with check_finite) for an infinity or NaN. Example: expm_frechet([[0, 1], [0, 0]], [[0, 0], [1, 0]]) is ([[1, 1], [0, 1]], [[1/2, 1/6], [1, 1/2]]).
-// Its arrays: a (F32); e (F32).
+// LinalgExpmFrechet is linalg.expm_frechet: Frechet derivative of the matrix exponential of A in the direction E (scipy.linalg.expm_frechet): returns (expm(A), L), or L alone with compute_expm=False, where expm(A + h E) = expm(A) + h L + O(h^2). method 'SPS' (None, the default, is that) differentiates the scaling, the Pade approximant and the squarings of the exponential; 'blockEnlarge' reads both from linalg.expm of the block matrix [[A, E], [0, A]], which takes about twice the work. The same bits come out on the CPU and on every GPU. A and E are (N, N), or stacks that broadcast. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when A or E is not square, when their shapes differ, or (with check_finite) for an infinity or NaN. Example: expm_frechet([[0, 1], [0, 0]], [[0, 0], [1, 0]]) is ([[1, 1], [0, 1]], [[1/2, 1/6], [1, 1/2]]).
+// Its arrays: a (F32/C64); e (F32/C64).
 // Its options: LinalgExpmFrechetMethod, LinalgExpmFrechetComputeExpm, LinalgExpmFrechetCheckFinite, LinalgExpmFrechetDevice.
 // It returns the function's outputs by name: expm_A (data), expm_frechet_AE (data).
 func LinalgExpmFrechet(a Array, e Array, opts ...Option) (Outputs, error) {
@@ -14337,8 +14337,8 @@ func LinalgExpmFrechetDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgExpmCond = &function{path: "linalg.expm_cond"}
 
-// LinalgExpmCond is linalg.expm_cond: Relative condition number of the matrix exponential in the Frobenius norm (scipy.linalg.expm_cond): the 2-norm of the matrix of the Frechet derivative, times the norm of A, over the norm of expm(A). A is (N, N), or a stack (..., N, N), which gives one number per matrix. The derivative is an (N^2, N^2) matrix, whose singular values are linalg.svdvals'; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError when A is not square, holds no element, or (with check_finite) holds an infinity or NaN. Example: expm_cond([[1, 0], [0, 0]]) is e / sqrt(e^2 + 1) = 0.9385.
-// Its arrays: a (F32).
+// LinalgExpmCond is linalg.expm_cond: Relative condition number of the matrix exponential in the Frobenius norm (scipy.linalg.expm_cond): the 2-norm of the matrix of the Frechet derivative, times the norm of A, over the norm of expm(A). A is (N, N), or a stack (..., N, N), which gives one number per matrix. The derivative is an (N^2, N^2) matrix, whose singular values are linalg.svdvals'; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when A is not square, holds no element, or (with check_finite) holds an infinity or NaN. Example: expm_cond([[1, 0], [0, 0]]) is e / sqrt(e^2 + 1) = 0.9385.
+// Its arrays: a (F32/C64).
 // Its options: LinalgExpmCondCheckFinite, LinalgExpmCondDevice.
 // It returns the function's outputs by name: kappa (data).
 func LinalgExpmCond(a Array, opts ...Option) (Outputs, error) {
@@ -14356,8 +14356,8 @@ func LinalgExpmCondDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSolveSylvester = &function{path: "linalg.solve_sylvester"}
 
-// LinalgSolveSylvester is linalg.solve_sylvester: Solve the Sylvester equation a x + x b = q for x (scipy.linalg.solve_sylvester), by the Bartels-Stewart method: a and b are brought to their complex Schur forms, the triangular equation is solved, and the answer is taken back. a is (M, M), b (N, N), q (M, N) and x (M, N); stacks broadcast over their leading extents. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When a and -b have a common eigenvalue, or nearly so, the equation has no unique solution: the coefficients are perturbed and the call warns (RuntimeWarning). Differences from SciPy: x is float32 (float64 input is converted once), and SciPy gives no such warning here. Raises ValueError when a or b is not square, when q's shape does not match, or for an infinity or NaN. Example: solve_sylvester([[-3, -2, 0], [-1, -1, 3], [3, -5, -1]], [[1]], [[1], [2], [3]]) is [[0.0625], [-0.5625], [0.6875]].
-// Its arrays: a (F32); b (F32); q (F32).
+// LinalgSolveSylvester is linalg.solve_sylvester: Solve the Sylvester equation a x + x b = q for x (scipy.linalg.solve_sylvester), by the Bartels-Stewart method: a and b are brought to their complex Schur forms, the triangular equation is solved, and the answer is taken back. a is (M, M), b (N, N), q (M, N) and x (M, N); stacks broadcast over their leading extents. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When a and -b have a common eigenvalue, or nearly so, the equation has no unique solution: the coefficients are perturbed and the call warns (RuntimeWarning). Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and SciPy gives no such warning here. Raises ValueError when a or b is not square, when q's shape does not match, or for an infinity or NaN. Example: solve_sylvester([[-3, -2, 0], [-1, -1, 3], [3, -5, -1]], [[1]], [[1], [2], [3]]) is [[0.0625], [-0.5625], [0.6875]].
+// Its arrays: a (F32/C64); b (F32/C64); q (F32/C64).
 // Its options: LinalgSolveSylvesterDevice.
 // It returns the function's outputs by name: x (data).
 func LinalgSolveSylvester(a Array, b Array, q Array, opts ...Option) (Outputs, error) {
@@ -14372,8 +14372,8 @@ func LinalgSolveSylvesterDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSolveContinuousLyapunov = &function{path: "linalg.solve_continuous_lyapunov"}
 
-// LinalgSolveContinuousLyapunov is linalg.solve_continuous_lyapunov: Solve the continuous Lyapunov equation a x + x a^T = q for x (scipy.linalg.solve_continuous_lyapunov), by the Bartels-Stewart method on a's complex Schur form. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When two eigenvalues of a sum to zero, or nearly so, the coefficients are perturbed and the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not square, when their shapes differ, or for an infinity or NaN. Example: solve_continuous_lyapunov([[1, 1], [0, 2]], [[6, 9], [9, 12]]) is [[1, 2], [2, 3]].
-// Its arrays: a (F32); q (F32).
+// LinalgSolveContinuousLyapunov is linalg.solve_continuous_lyapunov: Solve the continuous Lyapunov equation a x + x a^T = q for x (scipy.linalg.solve_continuous_lyapunov), by the Bartels-Stewart method on a's complex Schur form. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When two eigenvalues of a sum to zero, or nearly so, the coefficients are perturbed and the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when a or q is not square, when their shapes differ, or for an infinity or NaN. Example: solve_continuous_lyapunov([[1, 1], [0, 2]], [[6, 9], [9, 12]]) is [[1, 2], [2, 3]].
+// Its arrays: a (F32/C64); q (F32/C64).
 // Its options: LinalgSolveContinuousLyapunovDevice.
 // It returns the function's outputs by name: x (data).
 func LinalgSolveContinuousLyapunov(a Array, q Array, opts ...Option) (Outputs, error) {
@@ -14388,8 +14388,8 @@ func LinalgSolveContinuousLyapunovDeviceNone() Option { return With("device", No
 
 var fnLinalgSolveDiscreteLyapunov = &function{path: "linalg.solve_discrete_lyapunov"}
 
-// LinalgSolveDiscreteLyapunov is linalg.solve_discrete_lyapunov: Solve the discrete Lyapunov equation a x a^T - x + q = 0 for x (scipy.linalg.solve_discrete_lyapunov). method 'direct' solves the (M^2, M^2) linear system of the entries of x; 'bilinear' turns the equation into a continuous one and solves that by the Bartels-Stewart method; None takes 'direct' for M below 10 and 'bilinear' from there, as SciPy does. The direct system holds M^4 entries (400 megabytes at M = 100, several times over while it is solved), so ask for 'direct' only for a small M. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not square, when their shapes differ, for an unknown method, or for an infinity or NaN, LinAlgError when the system is singular. Example: solve_discrete_lyapunov([[0.5, 1], [0, 0.25]], [[-13, -4], [-4, 15]]) is [[4, 0], [0, 16]].
-// Its arrays: a (F32); q (F32).
+// LinalgSolveDiscreteLyapunov is linalg.solve_discrete_lyapunov: Solve the discrete Lyapunov equation a x a^T - x + q = 0 for x (scipy.linalg.solve_discrete_lyapunov). method 'direct' solves the (M^2, M^2) linear system of the entries of x; 'bilinear' turns the equation into a continuous one and solves that by the Bartels-Stewart method; None takes 'direct' for M below 10 and 'bilinear' from there, as SciPy does. The direct system holds M^4 entries (400 megabytes at M = 100, several times over while it is solved), so ask for 'direct' only for a small M. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when a or q is not square, when their shapes differ, for an unknown method, or for an infinity or NaN, LinAlgError when the system is singular. Example: solve_discrete_lyapunov([[0.5, 1], [0, 0.25]], [[-13, -4], [-4, 15]]) is [[4, 0], [0, 16]].
+// Its arrays: a (F32/C64); q (F32/C64).
 // Its options: LinalgSolveDiscreteLyapunovMethod, LinalgSolveDiscreteLyapunovDevice.
 // It returns the function's outputs by name: x (data).
 func LinalgSolveDiscreteLyapunov(a Array, q Array, opts ...Option) (Outputs, error) {
@@ -14410,8 +14410,8 @@ func LinalgSolveDiscreteLyapunovDeviceNone() Option { return With("device", None
 
 var fnLinalgSolveContinuousAre = &function{path: "linalg.solve_continuous_are"}
 
-// LinalgSolveContinuousAre is linalg.solve_continuous_are: Solve the continuous-time algebraic Riccati equation a^T x + x a - x b r^-1 b^T x + q = 0 for the stabilizing x (scipy.linalg.solve_continuous_are); with e and s, a^T x e + e^T x a - (e^T x b + s) r^-1 (b^T x e + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so r is never inverted. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular r or e, or an infinity or NaN. Example: solve_continuous_are([[4, 3], [-4.5, -3.5]], [[1], [-1]], [[9, 6], [6, 4]], 1) is (1 + sqrt(2)) [[9, 6], [6, 4]].
-// Its arrays: a (F32); b (F32); q (F32); r (F32); e (F32, nil: not given); s (F32, nil: not given).
+// LinalgSolveContinuousAre is linalg.solve_continuous_are: Solve the continuous-time algebraic Riccati equation a^T x + x a - x b r^-1 b^T x + q = 0 for the stabilizing x (scipy.linalg.solve_continuous_are); with e and s, a^T x e + e^T x a - (e^T x b + s) r^-1 (b^T x e + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so r is never inverted. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular r or e, or an infinity or NaN. Example: solve_continuous_are([[4, 3], [-4.5, -3.5]], [[1], [-1]], [[9, 6], [6, 4]], 1) is (1 + sqrt(2)) [[9, 6], [6, 4]].
+// Its arrays: a (F32/C64); b (F32/C64); q (F32/C64); r (F32/C64); e (F32/C64, nil: not given); s (F32/C64, nil: not given).
 // Its options: LinalgSolveContinuousAreBalanced, LinalgSolveContinuousAreDevice.
 // It returns the function's outputs by name: x (data).
 func LinalgSolveContinuousAre(a Array, b Array, q Array, r Array, e Array, s Array, opts ...Option) (Outputs, error) {
@@ -14429,8 +14429,8 @@ func LinalgSolveContinuousAreDeviceNone() Option { return With("device", None())
 
 var fnLinalgSolveDiscreteAre = &function{path: "linalg.solve_discrete_are"}
 
-// LinalgSolveDiscreteAre is linalg.solve_discrete_are: Solve the discrete-time algebraic Riccati equation a^T x a - x - (a^T x b) (r + b^T x b)^-1 (b^T x a) + q = 0 for the stabilizing x (scipy.linalg.solve_discrete_are); with e and s, a^T x a - e^T x e - (a^T x b + s) (r + b^T x b)^-1 (b^T x a + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so neither a nor r is inverted and either may be singular. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular e, or an infinity or NaN. Example: solve_discrete_are([[0, 1], [1, 0]], I, I, I), I the 2 by 2 identity, is 1.6180 I (the golden ratio).
-// Its arrays: a (F32); b (F32); q (F32); r (F32); e (F32, nil: not given); s (F32, nil: not given).
+// LinalgSolveDiscreteAre is linalg.solve_discrete_are: Solve the discrete-time algebraic Riccati equation a^T x a - x - (a^T x b) (r + b^T x b)^-1 (b^T x a) + q = 0 for the stabilizing x (scipy.linalg.solve_discrete_are); with e and s, a^T x a - e^T x e - (a^T x b + s) (r + b^T x b)^-1 (b^T x a + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so neither a nor r is inverted and either may be singular. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular e, or an infinity or NaN. Example: solve_discrete_are([[0, 1], [1, 0]], I, I, I), I the 2 by 2 identity, is 1.6180 I (the golden ratio).
+// Its arrays: a (F32/C64); b (F32/C64); q (F32/C64); r (F32/C64); e (F32/C64, nil: not given); s (F32/C64, nil: not given).
 // Its options: LinalgSolveDiscreteAreBalanced, LinalgSolveDiscreteAreDevice.
 // It returns the function's outputs by name: x (data).
 func LinalgSolveDiscreteAre(a Array, b Array, q Array, r Array, e Array, s Array, opts ...Option) (Outputs, error) {
@@ -14449,7 +14449,7 @@ func LinalgSolveDiscreteAreDeviceNone() Option { return With("device", None()) }
 var fnLinalgQz = &function{path: "linalg.qz"}
 
 // LinalgQz is linalg.qz: QZ decomposition of a pair of square matrices (scipy.linalg.qz): (AA, BB, Q, Z) with A = Q @ AA @ Z^T and B = Q @ BB @ Z^T, Q and Z orthogonal, BB upper triangular with a non-negative diagonal and AA quasi-triangular (a 2 by 2 block on its diagonal for each complex pair of eigenvalues, BB's block diagonal there). output='complex' gives the triangular form, with unitary Q and Z and A = Q @ AA @ Z^H. A and B are (N, N), or stacks that broadcast. The QZ iteration is linalg.eig's, one order on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 or complex64 (float64 input is converted once), and check_finite=False still refuses an infinity or NaN, for which the iteration has no answer. sort is reserved, as in SciPy: use ordqz. Raises ValueError when A and B are not square and of one shape, for an unknown output, or for an infinity or NaN, LinAlgError when the iteration does not converge. Example: qz([[1, 2], [0, 3]], [[1, 1], [0, 1]]) returns the two matrices themselves (they already have the form) with Q and Z the identity.
-// Its arrays: a (F32); b (F32).
+// Its arrays: a (F32/C64); b (F32/C64).
 // Its options: LinalgQzOutput, LinalgQzLwork, LinalgQzSort, LinalgQzOverwriteA, LinalgQzOverwriteB, LinalgQzCheckFinite, LinalgQzDevice.
 // It returns the function's outputs by name: AA (data), BB (data), Q (data), Z (data).
 func LinalgQz(a Array, b Array, opts ...Option) (Outputs, error) {
@@ -14486,7 +14486,7 @@ func LinalgQzDeviceNone() Option { return With("device", None()) }
 var fnLinalgOrdqz = &function{path: "linalg.ordqz"}
 
 // LinalgOrdqz is linalg.ordqz: QZ decomposition of a pair of square matrices in a chosen order of the eigenvalues (scipy.linalg.ordqz): (AA, BB, alpha, beta, Q, Z), qz's form with the eigenvalues alpha / beta that sort names first on the diagonal: 'lhp' the open left half-plane, 'rhp' the open right one, 'iuc' inside the unit circle, 'ouc' outside it (an eigenvalue at infinity, beta 0, is outside). A and B are (N, N), or stacks that broadcast. Blocks are exchanged one pair at a time in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 and complex64 (float64 input is converted once); a function of the caller's is not taken for sort; check_finite=False still refuses an infinity or NaN. Raises ValueError when A and B are not square and of one shape, for an unknown sort or output, or when two eigenvalues are too close to exchange. Example: ordqz([[1, 0], [0, -2]], [[1, 0], [0, 1]]) has AA = [[-2, 0], [0, 1]] and alpha / beta = [-2, 1].
-// Its arrays: a (F32); b (F32).
+// Its arrays: a (F32/C64); b (F32/C64).
 // Its options: LinalgOrdqzSort, LinalgOrdqzOutput, LinalgOrdqzOverwriteA, LinalgOrdqzOverwriteB, LinalgOrdqzCheckFinite, LinalgOrdqzDevice.
 // It returns the function's outputs by name: AA (data), BB (data), alpha (data), beta (data), Q (data), Z (data).
 func LinalgOrdqz(a Array, b Array, opts ...Option) (Outputs, error) {
@@ -14517,7 +14517,7 @@ func LinalgOrdqzDeviceNone() Option { return With("device", None()) }
 var fnLinalgRsf2csf = &function{path: "linalg.rsf2csf"}
 
 // LinalgRsf2csf is linalg.rsf2csf: Convert a real Schur form to a complex Schur form (scipy.linalg.rsf2csf): from T quasi-triangular and Z orthogonal, as linalg.schur returns them, an upper triangular T and a unitary Z of the same matrix, Z @ T @ Z^H. T and Z are (M, M), or stacks that broadcast. Each 2 by 2 block is made triangular by one unitary step, in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are always complex64 (SciPy keeps a T without a 2 by 2 block real), and the phases of the vectors are this library's. Raises ValueError when Z or T is not square, when their shapes differ, or for an infinity or NaN. Example: rsf2csf([[1, 2], [0, 3]], [[1, 0], [0, 1]]) returns the same two matrices as complex64.
-// Its arrays: t (F32); z (F32).
+// Its arrays: t (F32/C64); z (F32/C64).
 // Its options: LinalgRsf2csfCheckFinite, LinalgRsf2csfDevice.
 // It returns the function's outputs by name: T (data), Z (data).
 func LinalgRsf2csf(t Array, z Array, opts ...Option) (Outputs, error) {
@@ -14535,8 +14535,8 @@ func LinalgRsf2csfDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgQrMultiply = &function{path: "linalg.qr_multiply"}
 
-// LinalgQrMultiply is linalg.qr_multiply: Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32 (float64 input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
-// Its arrays: a (F32); c (F32).
+// LinalgQrMultiply is linalg.qr_multiply: Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
+// Its arrays: a (F32/C64); c (F32/C64).
 // Its options: LinalgQrMultiplyMode, LinalgQrMultiplyPivoting, LinalgQrMultiplyConjugate, LinalgQrMultiplyOverwriteA, LinalgQrMultiplyOverwriteC, LinalgQrMultiplyDevice.
 // It returns the function's outputs by name: CQ (data), R (data).
 func LinalgQrMultiply(a Array, c Array, opts ...Option) (Outputs, error) {
@@ -14549,7 +14549,7 @@ func LinalgQrMultiplyMode(v string) Option { return With("mode", Str(v)) }
 // LinalgQrMultiplyPivoting sets pivoting: False: no column pivoting. The column-pivoted factorization is refused. Default: False.
 func LinalgQrMultiplyPivoting(v bool) Option { return With("pivoting", Bool(v)) }
 
-// LinalgQrMultiplyConjugate sets conjugate: Multiply with the conjugate of Q; Q is real here and is its own conjugate, so the value does not change the result. Default: False.
+// LinalgQrMultiplyConjugate sets conjugate: Multiply with the conjugate of Q; a real Q is its own conjugate. Default: False.
 func LinalgQrMultiplyConjugate(v bool) Option { return With("conjugate", Bool(v)) }
 
 // LinalgQrMultiplyOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and the array is never written. Default: False.
@@ -14566,8 +14566,8 @@ func LinalgQrMultiplyDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgRq = &function{path: "linalg.rq"}
 
-// LinalgRq is linalg.rq: RQ decomposition of a matrix (scipy.linalg.rq): a = R @ Q with R upper triangular and the rows of Q orthonormal. a is (M, N), or a stack (..., M, N). mode 'full' gives R (M, N) and Q (N, N), 'economic' R (M, K) and Q (K, N) with K = min(M, N), 'r' only R, (M, N). It is linalg.qr of the matrix with its rows and columns reversed, so the same bits come out on the CPU and on every GPU, and R's diagonal is not negative. Differences from SciPy: the results are float32 (float64 input is converted once), and the signs follow that rule (SciPy's follow LAPACK's reflectors). Raises ValueError for an a of fewer than two dimensions, an unknown mode, or (with check_finite) an infinity or NaN. Example: rq([[2, 1], [3, 4]]) is ([[1, 2], [0, 5]], [[0.8, -0.6], [0.6, 0.8]]).
-// Its arrays: a (F32).
+// LinalgRq is linalg.rq: RQ decomposition of a matrix (scipy.linalg.rq): a = R @ Q with R upper triangular and the rows of Q orthonormal. a is (M, N), or a stack (..., M, N). mode 'full' gives R (M, N) and Q (N, N), 'economic' R (M, K) and Q (K, N) with K = min(M, N), 'r' only R, (M, N). It is linalg.qr of the matrix with its rows and columns reversed, so the same bits come out on the CPU and on every GPU, and R's diagonal is not negative. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and the signs follow that rule (SciPy's follow LAPACK's reflectors). Raises ValueError for an a of fewer than two dimensions, an unknown mode, or (with check_finite) an infinity or NaN. Example: rq([[2, 1], [3, 4]]) is ([[1, 2], [0, 5]], [[0.8, -0.6], [0.6, 0.8]]).
+// Its arrays: a (F32/C64).
 // Its options: LinalgRqOverwriteA, LinalgRqLwork, LinalgRqMode, LinalgRqCheckFinite, LinalgRqDevice.
 // It returns the function's outputs by name: R (data), Q (data).
 func LinalgRq(a Array, opts ...Option) (Outputs, error) {
@@ -14597,8 +14597,8 @@ func LinalgRqDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgPinvh = &function{path: "linalg.pinvh"}
 
-// LinalgPinvh is linalg.pinvh: Compute the (Moore-Penrose) pseudo-inverse of a symmetric matrix (scipy.linalg.pinvh): B = V diag(w) V^T from the eigen-decomposition of the symmetric matrix that a's lower (the default) or upper triangle defines, w = 1/s for every eigenvalue whose magnitude is above atol + rtol * max(|s|) and 0 for the rest. a is (N, N), or a stack (..., N, N). The eigen-decomposition is linalg.eigh's, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and the default rtol is N times float32's epsilon for every input dtype. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a negative atol or rtol, for an a that is not square, or for an infinity or NaN. Example: pinvh([[1, 1], [1, 1]], return_rank=True) is ([[0.25, 0.25], [0.25, 0.25]], 1).
-// Its arrays: a (F32).
+// LinalgPinvh is linalg.pinvh: Compute the (Moore-Penrose) pseudo-inverse of a real symmetric or complex Hermitian matrix (scipy.linalg.pinvh): B = V diag(w) V^H from the eigen-decomposition of the matrix that a's lower (the default) or upper triangle defines, w = 1/s for every eigenvalue whose magnitude is above atol + rtol * max(|s|) and 0 for the rest. a is (N, N), or a stack (..., N, N). The eigen-decomposition is linalg.eigh's, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32, or complex64 for complex arrays (64-bit input is converted once), and the default rtol is N times float32's epsilon for every input dtype. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a negative atol or rtol, for an a that is not square, or for an infinity or NaN. Example: pinvh([[1, 1], [1, 1]], return_rank=True) is ([[0.25, 0.25], [0.25, 0.25]], 1).
+// Its arrays: a (F32/C64).
 // Its options: LinalgPinvhAtol, LinalgPinvhRtol, LinalgPinvhLower, LinalgPinvhReturnRank, LinalgPinvhCheckFinite, LinalgPinvhDevice.
 // It returns the function's outputs by name: B (data), rank (data).
 func LinalgPinvh(a Array, opts ...Option) (Outputs, error) {
@@ -14634,8 +14634,8 @@ func LinalgPinvhDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSubspaceAngles = &function{path: "linalg.subspace_angles"}
 
-// LinalgSubspaceAngles is linalg.subspace_angles: The angles between the column spaces of two matrices (scipy.linalg.subspace_angles), in radians, largest first: min(rank A, rank B) of them. A is (M, N) and B (M, K), or stacks that broadcast. Orthonormal bases are linalg.orth's; an angle is read from the cosines, or from the sines where it is small, which keeps small angles accurate; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError for an A or B of fewer than two dimensions, when their rows differ, or for an infinity or NaN. Example: subspace_angles([[1, 0], [0, 1], [0, 0]], [[1, 0], [0, 1], [0, 1]]) is [pi/4, 0].
-// Its arrays: a (F32); b (F32).
+// LinalgSubspaceAngles is linalg.subspace_angles: The angles between the column spaces of two matrices (scipy.linalg.subspace_angles), in radians, largest first: min(rank A, rank B) of them. A is (M, N) and B (M, K), or stacks that broadcast. Orthonormal bases are linalg.orth's; an angle is read from the cosines, or from the sines where it is small, which keeps small angles accurate; the same bits come out on the CPU and on every GPU. A and B may be complex; the angles are real. Differences from SciPy: the result is float32 (64-bit input is converted once). Raises ValueError for an A or B of fewer than two dimensions, when their rows differ, or for an infinity or NaN. Example: subspace_angles([[1, 0], [0, 1], [0, 0]], [[1, 0], [0, 1], [0, 1]]) is [pi/4, 0].
+// Its arrays: a (F32/C64); b (F32/C64).
 // Its options: LinalgSubspaceAnglesDevice.
 // It returns the function's outputs by name: theta (data).
 func LinalgSubspaceAngles(a Array, b Array, opts ...Option) (Outputs, error) {
@@ -14650,8 +14650,8 @@ func LinalgSubspaceAnglesDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgCossin = &function{path: "linalg.cossin", forms: []outputForm{{name: "u", nested: true}, {name: "vh", nested: true}}}
 
-// LinalgCossin is linalg.cossin: Cosine-sine decomposition of an orthogonal matrix (scipy.linalg.cossin): X = u @ cs @ vh, where p rows and q columns divide X into four blocks, u = diag(U1, U2) with U1 (p, p), vh = diag(V1, V2) with V1 (q, q), all orthogonal, and cs holds the cosines and sines of the angles theta, in ascending order, between identity and zero blocks. X is (M, M), or a stack (..., M, M), with p or q; or, without them, the tuple (X11, X12, X21, X22) of its four blocks (other languages give the blocks as four arguments). separate=True returns ((U1, U2), theta, (V1, V2)) instead of the matrices. The factors come from linalg.svd's and linalg.qr's computations, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once); and the signs, which the decomposition leaves free in pairs, follow one rule: the largest entry of each row of V1, and of each row of V2 beside an identity block, is positive. X is taken to be orthogonal, as SciPy takes it. Raises ValueError when X is not square, when p or q is not between 0 and M, when the blocks do not fit, or for an infinity or NaN. Example: the cs of cossin([[0.8, -0.6], [0.6, 0.8]], p=1, q=1) is [[0.8, -0.6], [0.6, 0.8]].
-// Its arrays: x (F32); x12 (F32, nil: not given); x21 (F32, nil: not given); x22 (F32, nil: not given).
+// LinalgCossin is linalg.cossin: Cosine-sine decomposition of an orthogonal or unitary matrix (scipy.linalg.cossin): X = u @ cs @ vh, where p rows and q columns divide X into four blocks, u = diag(U1, U2) with U1 (p, p), vh = diag(V1, V2) with V1 (q, q), all orthogonal, and cs holds the cosines and sines of the angles theta, in ascending order, between identity and zero blocks. X is (M, M), or a stack (..., M, M), with p or q; or, without them, the tuple (X11, X12, X21, X22) of its four blocks (other languages give the blocks as four arguments). separate=True returns ((U1, U2), theta, (V1, V2)) instead of the matrices. The factors come from linalg.svd's and linalg.qr's computations, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once); and the signs, which the decomposition leaves free in pairs, follow one rule: the largest entry of each row of V1, and of each row of V2 beside an identity block, is positive. X is taken to be orthogonal, as SciPy takes it. Raises ValueError when X is not square, when p or q is not between 0 and M, when the blocks do not fit, or for an infinity or NaN. Example: the cs of cossin([[0.8, -0.6], [0.6, 0.8]], p=1, q=1) is [[0.8, -0.6], [0.6, 0.8]].
+// Its arrays: x (F32/C64); x12 (F32/C64, nil: not given); x21 (F32/C64, nil: not given); x22 (F32/C64, nil: not given).
 // Its options: LinalgCossinP, LinalgCossinQ, LinalgCossinSeparate, LinalgCossinSwapSign, LinalgCossinComputeU, LinalgCossinComputeVh, LinalgCossinDevice.
 // It returns the function's outputs by name: u (data), cs (data), vh (data).
 func LinalgCossin(x Array, x12 Array, x21 Array, x22 Array, opts ...Option) (Outputs, error) {
@@ -14690,8 +14690,8 @@ func LinalgCossinDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgLdl = &function{path: "linalg.ldl"}
 
-// LinalgLdl is linalg.ldl: The LDL^T (Bunch-Kaufman) factorization of a symmetric matrix (scipy.linalg.ldl): returns (lu, d, perm) with A = lu @ d @ lu^T, d block diagonal with blocks of 1 by 1 and 2 by 2, and lu[perm] unit lower triangular (upper triangular with lower=False). Only the triangle `lower` names is read. A is (N, N), or a stack (..., N, N). The pivots are chosen by Bunch and Kaufman's rule and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Of entries of equal size the first is the pivot. A singular matrix is factored with a zero block in d, as in SciPy. Differences from SciPy: the factors are float32 (float64 input is converted once), and the upper form is the lower one of the matrix with its rows and columns reversed. Raises ValueError when A is not square or for an infinity or NaN. Example: ldl([[4, 2], [2, 3]]) is ([[1, 0], [0.5, 1]], [[4, 0], [0, 2]], [0, 1]).
-// Its arrays: a (F32).
+// LinalgLdl is linalg.ldl: The LDL^T (Bunch-Kaufman) factorization of a symmetric matrix (scipy.linalg.ldl): returns (lu, d, perm) with A = lu @ d @ lu^T, d block diagonal with blocks of 1 by 1 and 2 by 2, and lu[perm] unit lower triangular (upper triangular with lower=False). Only the triangle `lower` names is read. A is (N, N), or a stack (..., N, N). The pivots are chosen by Bunch and Kaufman's rule and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Of entries of equal size the first is the pivot (the size of a complex entry is |re| + |im|). A complex A is taken as Hermitian, or as symmetric with hermitian=False. A singular matrix is factored with a zero block in d, as in SciPy. Differences from SciPy: the factors are float32, or complex64 for complex arrays (64-bit input is converted once), and the upper form is the lower one of the matrix with its rows and columns reversed. Raises ValueError when A is not square or for an infinity or NaN. Example: ldl([[4, 2], [2, 3]]) is ([[1, 0], [0.5, 1]], [[4, 0], [0, 2]], [0, 1]).
+// Its arrays: a (F32/C64).
 // Its options: LinalgLdlLower, LinalgLdlHermitian, LinalgLdlOverwriteA, LinalgLdlCheckFinite, LinalgLdlDevice.
 // It returns the function's outputs by name: lu (data), d (data), perm (data).
 func LinalgLdl(a Array, opts ...Option) (Outputs, error) {
@@ -14701,7 +14701,7 @@ func LinalgLdl(a Array, opts ...Option) (Outputs, error) {
 // LinalgLdlLower sets lower: Read A's lower triangle and return the lower form (the default), or the upper one. Default: True.
 func LinalgLdlLower(v bool) Option { return With("lower", Bool(v)) }
 
-// LinalgLdlHermitian sets hermitian: Whether a complex A is Hermitian or symmetric; a real A is both, so the value does not change the result. Default: True.
+// LinalgLdlHermitian sets hermitian: Whether a complex A is Hermitian (A = lu @ d @ lu^H, the imaginary parts of the diagonal not read) or, with False, symmetric (A = lu @ d @ lu^T); a real A is both. Default: True.
 func LinalgLdlHermitian(v bool) Option { return With("hermitian", Bool(v)) }
 
 // LinalgLdlOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and the array is never written. Default: False.
@@ -14718,8 +14718,8 @@ func LinalgLdlDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgClarksonWoodruffTransform = &function{path: "linalg.clarkson_woodruff_transform"}
 
-// LinalgClarksonWoodruffTransform is linalg.clarkson_woodruff_transform: Apply a Clarkson-Woodruff sketch to a matrix (scipy.linalg.clarkson_woodruff_transform): each of the n rows of input_matrix is added, with a random sign, to one random row of the (sketch_size, d) result, which keeps the lengths of the matrix's column combinations with high probability; use it to make a least-squares problem with many rows small. input_matrix is (n, d), or a stack (..., n, d) sketched with one table. The draws are a function of the seed and the row, so a seed gives the same sketch on the CPU and on every GPU. Differences from SciPy: rng is None or a non-negative int, None being the fixed seed 0, so two calls agree (SciPy draws a new sketch each call); the draws are this library's, not NumPy's; the result is float32 (float64 input is converted once); a sparse matrix is not taken. Raises ValueError for a sketch_size below 1. Example: clarkson_woodruff_transform(A, 200, rng=1) for A of shape (15000, 100) has shape (200, 100).
-// Its arrays: inputMatrix (F32).
+// LinalgClarksonWoodruffTransform is linalg.clarkson_woodruff_transform: Apply a Clarkson-Woodruff sketch to a matrix (scipy.linalg.clarkson_woodruff_transform): each of the n rows of input_matrix is added, with a random sign, to one random row of the (sketch_size, d) result, which keeps the lengths of the matrix's column combinations with high probability; use it to make a least-squares problem with many rows small. input_matrix is (n, d), or a stack (..., n, d) sketched with one table. The draws are a function of the seed and the row, so a seed gives the same sketch on the CPU and on every GPU. Differences from SciPy: rng is None or a non-negative int, None being the fixed seed 0, so two calls agree (SciPy draws a new sketch each call); the draws are this library's, not NumPy's; the result is float32, or complex64 for complex arrays (64-bit input is converted once); a sparse matrix is not taken. Raises ValueError for a sketch_size below 1. Example: clarkson_woodruff_transform(A, 200, rng=1) for A of shape (15000, 100) has shape (200, 100).
+// Its arrays: inputMatrix (F32/C64).
 // Its options: LinalgClarksonWoodruffTransformSketchSize, LinalgClarksonWoodruffTransformRng, LinalgClarksonWoodruffTransformDevice.
 // It returns the function's outputs by name: sketch (data).
 func LinalgClarksonWoodruffTransform(inputMatrix Array, opts ...Option) (Outputs, error) {
@@ -14742,8 +14742,8 @@ func LinalgClarksonWoodruffTransformDeviceNone() Option { return With("device", 
 
 var fnLinalgEigBanded = &function{path: "linalg.eig_banded"}
 
-// LinalgEigBanded is linalg.eig_banded: Solve the eigenvalue problem of a real symmetric band matrix (scipy.linalg.eig_banded): the eigenvalues w in ascending order and, unless eigvals_only, the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose bands a_band holds. select and select_range keep a part of them. a_band may be a stack (..., u + 1, M). The bands are laid out as a full matrix and solved by linalg.eigh's computation, so the memory and time are a full matrix's and the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once), and each eigenvector's entry of largest magnitude is positive. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eig_banded([[0, 2], [1, -2]]) solves [[1, 2], [2, -2]]: w is [-3, 2], v is [[-1, 2], [2, 1]] / sqrt(5).
-// Its arrays: aBand (F32).
+// LinalgEigBanded is linalg.eig_banded: Solve the eigenvalue problem of a real symmetric or complex Hermitian band matrix (scipy.linalg.eig_banded): the eigenvalues w in ascending order and, unless eigvals_only, the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose bands a_band holds. select and select_range keep a part of them. a_band may be a stack (..., u + 1, M). The bands are laid out as a full matrix and solved by linalg.eigh's computation, so the memory and time are a full matrix's and the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and each eigenvector's entry of largest magnitude is positive. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eig_banded([[0, 2], [1, -2]]) solves [[1, 2], [2, -2]]: w is [-3, 2], v is [[-1, 2], [2, 1]] / sqrt(5).
+// Its arrays: aBand (F32/C64).
 // Its options: LinalgEigBandedLower, LinalgEigBandedEigvalsOnly, LinalgEigBandedOverwriteABand, LinalgEigBandedSelect, LinalgEigBandedSelectRange, LinalgEigBandedMaxEv, LinalgEigBandedCheckFinite, LinalgEigBandedDevice.
 // It returns the function's outputs by name: w (data), v (data).
 func LinalgEigBanded(aBand Array, opts ...Option) (Outputs, error) {
@@ -14779,8 +14779,8 @@ func LinalgEigBandedDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgEigvalsBanded = &function{path: "linalg.eigvals_banded"}
 
-// LinalgEigvalsBanded is linalg.eigvals_banded: The eigenvalues of a real symmetric band matrix (scipy.linalg.eigvals_banded), in ascending order: eig_banded with eigvals_only=True, the same computation. a_band holds the bands, (u + 1, M), or is a stack (..., u + 1, M); select and select_range keep a part of the eigenvalues. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and with check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eigvals_banded([[1, -2], [2, 0]], lower=True) solves [[1, 2], [2, -2]] and is [-3, 2].
-// Its arrays: aBand (F32).
+// LinalgEigvalsBanded is linalg.eigvals_banded: The eigenvalues of a real symmetric or complex Hermitian band matrix (scipy.linalg.eigvals_banded), in ascending order: eig_banded with eigvals_only=True, the same computation. a_band holds the bands, (u + 1, M), or is a stack (..., u + 1, M); select and select_range keep a part of the eigenvalues. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (64-bit input is converted once), and with check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eigvals_banded([[1, -2], [2, 0]], lower=True) solves [[1, 2], [2, -2]] and is [-3, 2].
+// Its arrays: aBand (F32/C64).
 // Its options: LinalgEigvalsBandedLower, LinalgEigvalsBandedOverwriteABand, LinalgEigvalsBandedSelect, LinalgEigvalsBandedSelectRange, LinalgEigvalsBandedCheckFinite, LinalgEigvalsBandedDevice.
 // It returns the function's outputs by name: w (data).
 func LinalgEigvalsBanded(aBand Array, opts ...Option) (Outputs, error) {
@@ -14810,8 +14810,8 @@ func LinalgEigvalsBandedDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgMatmulToeplitz = &function{path: "linalg.matmul_toeplitz"}
 
-// LinalgMatmulToeplitz is linalg.matmul_toeplitz: Product of a Toeplitz matrix and a matrix by the FFT, without forming the Toeplitz matrix (scipy.linalg.matmul_toeplitz): T @ x, where T has the first column c and the first row r. c_or_cr is c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is c; r[0] is not used. x is (K,) or (K, N), K the length of r; stacks of c, r and x broadcast. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError when x's rows are not r's length or (with check_finite) for an infinity or NaN. Example: matmul_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [-20, -7, 9, 33].
-// Its arrays: c (F32); x (F32); r (F32, nil: not given).
+// LinalgMatmulToeplitz is linalg.matmul_toeplitz: Product of a Toeplitz matrix and a matrix by the FFT, without forming the Toeplitz matrix (scipy.linalg.matmul_toeplitz): T @ x, where T has the first column c and the first row r. c_or_cr is c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is the conjugate of c; r[0] is not used. x is (K,) or (K, N), K the length of r; stacks of c, r and x broadcast. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when x's rows are not r's length or (with check_finite) for an infinity or NaN. Example: matmul_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [-20, -7, 9, 33].
+// Its arrays: c (F32/C64); x (F32/C64); r (F32/C64, nil: not given).
 // Its options: LinalgMatmulToeplitzCheckFinite, LinalgMatmulToeplitzWorkers, LinalgMatmulToeplitzDevice.
 // It returns the function's outputs by name: y (data).
 func LinalgMatmulToeplitz(c Array, x Array, r Array, opts ...Option) (Outputs, error) {
@@ -14835,8 +14835,8 @@ func LinalgMatmulToeplitzDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSolveCirculant = &function{path: "linalg.solve_circulant"}
 
-// LinalgSolveCirculant is linalg.solve_circulant: Solve C x = b for x, where C is the circulant matrix of the column c (scipy.linalg.solve_circulant), by division in Fourier space. caxis and baxis name the axes that hold the systems; the other axes of c and b broadcast, and outaxis is where the solutions go. A system with a transformed c of magnitude at most tol is singular: singular='raise' raises LinAlgError, 'lstsq' gives the least-squares solution. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and the default tol uses float32's epsilon. Raises ValueError for an axis out of bounds, for shapes that do not match, or for an infinity or NaN. Example: solve_circulant([2, 2, 4], [1, 2, 3]) is [0.75, -0.25, 0.25].
-// Its arrays: c (F32); b (F32).
+// LinalgSolveCirculant is linalg.solve_circulant: Solve C x = b for x, where C is the circulant matrix of the column c (scipy.linalg.solve_circulant), by division in Fourier space. caxis and baxis name the axes that hold the systems; the other axes of c and b broadcast, and outaxis is where the solutions go. A system with a transformed c of magnitude at most tol is singular: singular='raise' raises LinAlgError, 'lstsq' gives the least-squares solution. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32, or complex64 for complex arrays (64-bit input is converted once), and the default tol uses float32's epsilon. Raises ValueError for an axis out of bounds, for shapes that do not match, or for an infinity or NaN. Example: solve_circulant([2, 2, 4], [1, 2, 3]) is [0.75, -0.25, 0.25].
+// Its arrays: c (F32/C64); b (F32/C64).
 // Its options: LinalgSolveCirculantSingular, LinalgSolveCirculantTol, LinalgSolveCirculantCaxis, LinalgSolveCirculantBaxis, LinalgSolveCirculantOutaxis, LinalgSolveCirculantDevice.
 // It returns the function's outputs by name: x (data).
 func LinalgSolveCirculant(c Array, b Array, opts ...Option) (Outputs, error) {
@@ -14869,8 +14869,8 @@ func LinalgSolveCirculantDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSolveBanded = &function{path: "linalg.solve_banded"}
 
-// LinalgSolveBanded is linalg.solve_banded: Solve a x = b where a is a banded matrix (scipy.linalg.solve_banded), by LU factorization with partial pivoting inside the band. l_and_u is the pair (l, u) of the numbers of lower and upper diagonals (other languages give l and u as two arguments); ab holds the diagonals, (l + u + 1, M): ab[u + i - j, j] is a[i, j]. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when l + u + 1 is not ab's number of rows, when the shapes do not match, or (with check_finite) for an infinity or NaN, LinAlgError for a singular matrix. Example: solve_banded((1, 1), [[0, 1, 1], [4, 4, 4], [1, 1, 1]], [5, 6, 5]) is [1, 1, 1].
-// Its arrays: ab (F32/F64); b (F32/F64).
+// LinalgSolveBanded is linalg.solve_banded: Solve a x = b where a is a banded matrix (scipy.linalg.solve_banded), by LU factorization with partial pivoting inside the band. l_and_u is the pair (l, u) of the numbers of lower and upper diagonals (other languages give l and u as two arguments); ab holds the diagonals, (l + u + 1, M): ab[u + i - j, j] is a[i, j]. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out everywhere. Raises ValueError when l + u + 1 is not ab's number of rows, when the shapes do not match, or (with check_finite) for an infinity or NaN, LinAlgError for a singular matrix. Example: solve_banded((1, 1), [[0, 1, 1], [4, 4, 4], [1, 1, 1]], [5, 6, 5]) is [1, 1, 1].
+// Its arrays: ab (F32/F64/C64/C128); b (F32/F64/C64/C128).
 // Its options: LinalgSolveBandedL, LinalgSolveBandedU, LinalgSolveBandedOverwriteAb, LinalgSolveBandedOverwriteB, LinalgSolveBandedCheckFinite, LinalgSolveBandedDevice.
 // It returns the function's outputs by name: x (data).
 func LinalgSolveBanded(ab Array, b Array, opts ...Option) (Outputs, error) {
@@ -14900,8 +14900,8 @@ func LinalgSolveBandedDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSolvehBanded = &function{path: "linalg.solveh_banded"}
 
-// LinalgSolvehBanded is linalg.solveh_banded: Solve a x = b where a is a symmetric positive-definite banded matrix (scipy.linalg.solveh_banded), by its Cholesky factorization inside the band. ab is (u + 1, M): in the upper form (the default) ab[u + i - j, j] is a[i, j] for i <= j, in the lower form ab[i - j, j] is a[i, j] for i >= j. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise, so the same bits come out everywhere. Raises LinAlgError when a is not positive definite, ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: solveh_banded([[0, 2, 2], [4, 5, 5]], [6, 9, 7]) is [1, 1, 1].
-// Its arrays: ab (F32/F64); b (F32/F64).
+// LinalgSolvehBanded is linalg.solveh_banded: Solve a x = b where a is a symmetric (complex: Hermitian) positive-definite banded matrix (scipy.linalg.solveh_banded), by its Cholesky factorization inside the band. ab is (u + 1, M): in the upper form (the default) ab[u + i - j, j] is a[i, j] for i <= j, in the lower form ab[i - j, j] is a[i, j] for i >= j. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out everywhere. Raises LinAlgError when a is not positive definite, ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: solveh_banded([[0, 2, 2], [4, 5, 5]], [6, 9, 7]) is [1, 1, 1].
+// Its arrays: ab (F32/F64/C64/C128); b (F32/F64/C64/C128).
 // Its options: LinalgSolvehBandedOverwriteAb, LinalgSolvehBandedOverwriteB, LinalgSolvehBandedLower, LinalgSolvehBandedCheckFinite, LinalgSolvehBandedDevice.
 // It returns the function's outputs by name: x (data).
 func LinalgSolvehBanded(ab Array, b Array, opts ...Option) (Outputs, error) {
@@ -14928,8 +14928,8 @@ func LinalgSolvehBandedDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgCholeskyBanded = &function{path: "linalg.cholesky_banded"}
 
-// LinalgCholeskyBanded is linalg.cholesky_banded: Cholesky factor of a symmetric positive-definite banded matrix (scipy.linalg.cholesky_banded): c in ab's own form, holding U with a = U^T U (the upper form, the default) or L with a = L L^T (lower true). ab is (u + 1, M), as for solveh_banded, or a stack (..., u + 1, M); the places outside the matrix come back as they were given. The computation is float64 on every device, and c has ab's float type, so the same bits come out everywhere. Pass (c, lower) to cho_solve_banded. Raises LinAlgError when a is not positive definite, ValueError (with check_finite) for an infinity or NaN. Example: cholesky_banded([[0, 2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2, 2]].
-// Its arrays: ab (F32/F64).
+// LinalgCholeskyBanded is linalg.cholesky_banded: Cholesky factor of a symmetric (complex: Hermitian) positive-definite banded matrix (scipy.linalg.cholesky_banded): c in ab's own form, holding U with a = U^H U (the upper form, the default) or L with a = L L^H (lower true). ab is (u + 1, M), as for solveh_banded, or a stack (..., u + 1, M); the places outside the matrix come back as they were given. The computation is float64 on every device, and c has ab's float type, so the same bits come out everywhere. Pass (c, lower) to cho_solve_banded. Raises LinAlgError when a is not positive definite, ValueError (with check_finite) for an infinity or NaN. Example: cholesky_banded([[0, 2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2, 2]].
+// Its arrays: ab (F32/F64/C64/C128).
 // Its options: LinalgCholeskyBandedOverwriteAb, LinalgCholeskyBandedLower, LinalgCholeskyBandedCheckFinite, LinalgCholeskyBandedDevice.
 // It returns the function's outputs by name: c (data).
 func LinalgCholeskyBanded(ab Array, opts ...Option) (Outputs, error) {
@@ -14953,8 +14953,8 @@ func LinalgCholeskyBandedDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgChoSolveBanded = &function{path: "linalg.cho_solve_banded"}
 
-// LinalgChoSolveBanded is linalg.cho_solve_banded: Solve a x = b given the banded Cholesky factor of a (scipy.linalg.cho_solve_banded): cb_and_lower is the pair of cholesky_banded's answer and its lower flag (other languages give cb and lower as two arguments). b is (M,) or (M, K); stacks of factors and right-hand sides broadcast. The computation is float64 on every device, and x is float32 when cb and b both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: cho_solve_banded(([[0, 1, 1], [2, 2, 2]], False), [6, 9, 7]) is [1, 1, 1].
-// Its arrays: cb (F32/F64); b (F32/F64).
+// LinalgChoSolveBanded is linalg.cho_solve_banded: Solve a x = b given the banded Cholesky factor of a (scipy.linalg.cho_solve_banded): cb_and_lower is the pair of cholesky_banded's answer and its lower flag (other languages give cb and lower as two arguments). b is (M,) or (M, K); stacks of factors and right-hand sides broadcast. The computation is float64 on every device, and x is float32 when cb and b both are, float64 otherwise (complex64 or complex128 when one is complex; the imaginary part of a complex factor's diagonal is not read), so the same bits come out everywhere. Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: cho_solve_banded(([[0, 1, 1], [2, 2, 2]], False), [6, 9, 7]) is [1, 1, 1].
+// Its arrays: cb (F32/F64/C64/C128); b (F32/F64/C64/C128).
 // Its options: LinalgChoSolveBandedLower, LinalgChoSolveBandedOverwriteB, LinalgChoSolveBandedCheckFinite, LinalgChoSolveBandedDevice.
 // It returns the function's outputs by name: x (data).
 func LinalgChoSolveBanded(cb Array, b Array, opts ...Option) (Outputs, error) {
@@ -14978,8 +14978,8 @@ func LinalgChoSolveBandedDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSolveToeplitz = &function{path: "linalg.solve_toeplitz"}
 
-// LinalgSolveToeplitz is linalg.solve_toeplitz: Solve T x = b where T is the Toeplitz matrix of a first column and a first row (scipy.linalg.solve_toeplitz), by the Levinson recursion, which takes a number of steps proportional to M^2 and is accurate for well-conditioned leading minors. c_or_cr is the column c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is c; r[0] is not used. b is (M,) or (M, K); stacks broadcast. The computation and the result are float64 on every device, as SciPy's, so the same bits come out everywhere. Raises LinAlgError for a singular leading minor, ValueError when the lengths differ or (with check_finite) for an infinity or NaN. Example: solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [5/3, -1, -8/3, 7/3].
-// Its arrays: c (F32/F64); b (F32/F64); r (F32/F64, nil: not given).
+// LinalgSolveToeplitz is linalg.solve_toeplitz: Solve T x = b where T is the Toeplitz matrix of a first column and a first row (scipy.linalg.solve_toeplitz), by the Levinson recursion, which takes a number of steps proportional to M^2 and is accurate for well-conditioned leading minors. c_or_cr is the column c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is the conjugate of c; r[0] is not used. b is (M,) or (M, K); stacks broadcast. The computation and the result are float64 (complex128 when an array is complex) on every device, as SciPy's, so the same bits come out everywhere. Raises LinAlgError for a singular leading minor, ValueError when the lengths differ or (with check_finite) for an infinity or NaN. Example: solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [5/3, -1, -8/3, 7/3].
+// Its arrays: c (F32/F64/C64/C128); b (F32/F64/C64/C128); r (F32/F64/C64/C128, nil: not given).
 // Its options: LinalgSolveToeplitzCheckFinite, LinalgSolveToeplitzDevice.
 // It returns the function's outputs by name: x (data).
 func LinalgSolveToeplitz(c Array, b Array, r Array, opts ...Option) (Outputs, error) {
@@ -14997,8 +14997,8 @@ func LinalgSolveToeplitzDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgQrUpdate = &function{path: "linalg.qr_update"}
 
-// LinalgQrUpdate is linalg.qr_update: Update a QR factorization after a rank-k change (scipy.linalg.qr_update): from A = Q @ R, the factors (Q1, R1) of A + u @ v^T. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; u is (M,) or (M, k), v (N,) or (N, k). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise, so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule; SciPy's signs follow its rotations). Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: qr_update(I, I, [2, 4], [1, 0.5]), I the 2 by 2 identity, is ([[0.6, -0.8], [0.8, 0.6]], [[5, 3], [0, 1]]).
-// Its arrays: q (F32/F64); r (F32/F64); u (F32/F64); v (F64).
+// LinalgQrUpdate is linalg.qr_update: Update a QR factorization after a rank-k change (scipy.linalg.qr_update): from A = Q @ R, the factors (Q1, R1) of A + u @ v^H (v^T for a real v). Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; u is (M,) or (M, k), v (N,) or (N, k). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise (complex64 or complex128 when an array is complex), so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule; SciPy's signs follow its rotations). Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: qr_update(I, I, [2, 4], [1, 0.5]), I the 2 by 2 identity, is ([[0.6, -0.8], [0.8, 0.6]], [[5, 3], [0, 1]]).
+// Its arrays: q (F32/F64/C64/C128); r (F32/F64/C64/C128); u (F32/F64/C64/C128); v (F64/C64/C128).
 // Its options: LinalgQrUpdateOverwriteQruv, LinalgQrUpdateCheckFinite, LinalgQrUpdateDevice.
 // It returns the function's outputs by name: Q1 (data), R1 (data).
 func LinalgQrUpdate(q Array, r Array, u Array, v Array, opts ...Option) (Outputs, error) {
@@ -15019,8 +15019,8 @@ func LinalgQrUpdateDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgQrInsert = &function{path: "linalg.qr_insert"}
 
-// LinalgQrInsert is linalg.qr_insert: Update a QR factorization after rows or columns are inserted (scipy.linalg.qr_insert): from A = Q @ R, the factors (Q1, R1) of A with u put before its row (which='row') or column (which='col') k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; for rows u is (N,) or (p, N), for columns (M,) or (M, p). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise, so the same bits come out everywhere. rcond bounds how nearly a new column may lie in the span of an economic Q; None is float64's epsilon. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule), and an economic factorization that would get more columns than rows is refused. Raises LinAlgError for a new column in the span of Q, ValueError when the shapes do not match, for an unknown which, or (with check_finite) for an infinity or NaN. Example: with Q = [[0.6, -0.8], [0.8, 0.6]] and R = [[5], [0]] (the column [3, 4]), qr_insert(Q, R, [1, 2], 1, which='col') is (Q, [[5, 2.2], [0, 0.4]]).
-// Its arrays: q (F32/F64); r (F32/F64); u (F32/F64).
+// LinalgQrInsert is linalg.qr_insert: Update a QR factorization after rows or columns are inserted (scipy.linalg.qr_insert): from A = Q @ R, the factors (Q1, R1) of A with u put before its row (which='row') or column (which='col') k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; for rows u is (N,) or (p, N), for columns (M,) or (M, p). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise (complex64 or complex128 when an array is complex), so the same bits come out everywhere. rcond bounds how nearly a new column may lie in the span of an economic Q; None is float64's epsilon. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule), and an economic factorization that would get more columns than rows is refused. Raises LinAlgError for a new column in the span of Q, ValueError when the shapes do not match, for an unknown which, or (with check_finite) for an infinity or NaN. Example: with Q = [[0.6, -0.8], [0.8, 0.6]] and R = [[5], [0]] (the column [3, 4]), qr_insert(Q, R, [1, 2], 1, which='col') is (Q, [[5, 2.2], [0, 0.4]]).
+// Its arrays: q (F32/F64/C64/C128); r (F32/F64/C64/C128); u (F32/F64/C64/C128).
 // Its options: LinalgQrInsertK, LinalgQrInsertWhich, LinalgQrInsertRcond, LinalgQrInsertOverwriteQru, LinalgQrInsertCheckFinite, LinalgQrInsertDevice.
 // It returns the function's outputs by name: Q1 (data), R1 (data).
 func LinalgQrInsert(q Array, r Array, u Array, opts ...Option) (Outputs, error) {
@@ -15053,8 +15053,8 @@ func LinalgQrInsertDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgQrDelete = &function{path: "linalg.qr_delete"}
 
-// LinalgQrDelete is linalg.qr_delete: Update a QR factorization after rows or columns are removed (scipy.linalg.qr_delete): from A = Q @ R, the factors (Q1, R1) of A without the p rows (which='row') or columns (which='col') from index k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N. Plane rotations make the change, float64 on every device, and the results are float32 when Q and R both are, float64 otherwise, so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule). Raises ValueError when the shapes do not match, when k and p name rows or columns the matrix has not, for an unknown which, or (with check_finite) for an infinity or NaN. Example: qr_delete([[1, 0], [0, 1]], [[1, 3, 1], [0, 4, 2]], 0, which='col') is ([[0.6, -0.8], [0.8, 0.6]], [[5, 2.2], [0, 0.4]]).
-// Its arrays: q (F32/F64); r (F32/F64).
+// LinalgQrDelete is linalg.qr_delete: Update a QR factorization after rows or columns are removed (scipy.linalg.qr_delete): from A = Q @ R, the factors (Q1, R1) of A without the p rows (which='row') or columns (which='col') from index k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N. Plane rotations make the change, float64 on every device, and the results are float32 when Q and R both are, float64 otherwise (complex64 or complex128 when one is complex), so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule). Raises ValueError when the shapes do not match, when k and p name rows or columns the matrix has not, for an unknown which, or (with check_finite) for an infinity or NaN. Example: qr_delete([[1, 0], [0, 1]], [[1, 3, 1], [0, 4, 2]], 0, which='col') is ([[0.6, -0.8], [0.8, 0.6]], [[5, 2.2], [0, 0.4]]).
+// Its arrays: q (F32/F64/C64/C128); r (F32/F64/C64/C128).
 // Its options: LinalgQrDeleteK, LinalgQrDeleteP, LinalgQrDeleteWhich, LinalgQrDeleteOverwriteQr, LinalgQrDeleteCheckFinite, LinalgQrDeleteDevice.
 // It returns the function's outputs by name: Q1 (data), R1 (data).
 func LinalgQrDelete(q Array, r Array, opts ...Option) (Outputs, error) {
@@ -15101,7 +15101,7 @@ func LinalgCdf2rdfDeviceNone() Option { return With("device", None()) }
 var fnLinalgDiagsvd = &function{path: "linalg.diagsvd"}
 
 // LinalgDiagsvd is linalg.diagsvd: The (M, N) matrix S with the singular values s on its diagonal (scipy.linalg.diagsvd), so that U @ S @ Vh is the matrix linalg.svd factored. s has length M or N, or is a stack (..., K) of such rows; S has s's dtype. Raises ValueError when s's length is neither M nor N, or is longer than one of them. Example: diagsvd([3, 2], 2, 3) is [[3, 0, 0], [0, 2, 0]].
-// Its arrays: s (F32/F64/I32/I64).
+// Its arrays: s (F32/F64/I32/I64/C64/C128).
 // Its options: LinalgDiagsvdM, LinalgDiagsvdN, LinalgDiagsvdDevice.
 // It returns the function's outputs by name: S (data).
 func LinalgDiagsvd(s Array, opts ...Option) (Outputs, error) {
@@ -15122,8 +15122,8 @@ func LinalgDiagsvdDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgBlockDiag = &function{path: "linalg.block_diag"}
 
-// LinalgBlockDiag is linalg.block_diag: Create a block diagonal matrix from the given arrays (scipy.linalg.block_diag): each array is put below and right of the last, zeros elsewhere. A 1-D array is one row, a number a 1 by 1 block; arrays of more than two dimensions are stacks that broadcast. The arrays are given one by one in Python, as a list in other languages; none gives a (1, 0) matrix. The result has the arrays' dtype when they share one, float64 otherwise. Example: block_diag([[1, 0], [0, 1]], [[3, 4, 5], [6, 7, 8]], 7) is a (5, 6) matrix with the three blocks on its diagonal.
-// Its arrays: arrs (a list of arrays, F32/F64/I32/I64).
+// LinalgBlockDiag is linalg.block_diag: Create a block diagonal matrix from the given arrays (scipy.linalg.block_diag): each array is put below and right of the last, zeros elsewhere. A 1-D array is one row, a number a 1 by 1 block; arrays of more than two dimensions are stacks that broadcast. The arrays are given one by one in Python, as a list in other languages; none gives a (1, 0) matrix. The result has the arrays' dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Example: block_diag([[1, 0], [0, 1]], [[3, 4, 5], [6, 7, 8]], 7) is a (5, 6) matrix with the three blocks on its diagonal.
+// Its arrays: arrs (a list of arrays, F32/F64/I32/I64/C64/C128).
 // Its options: LinalgBlockDiagDevice.
 // It returns the function's outputs by name: D (data).
 func LinalgBlockDiag(arrs []Array, opts ...Option) (Outputs, error) {
@@ -15141,7 +15141,7 @@ func LinalgBlockDiagDeviceNone() Option { return With("device", None()) }
 var fnLinalgCirculant = &function{path: "linalg.circulant"}
 
 // LinalgCirculant is linalg.circulant: Construct a circulant matrix (scipy.linalg.circulant): A[i, j] = c[(i - j) mod N], each column the one before it moved down by one place. c is (N,), or a stack (..., N) which gives one matrix per row. The result has c's dtype. Example: circulant([1, 2, 3]) is [[1, 3, 2], [2, 1, 3], [3, 2, 1]].
-// Its arrays: c (F32/F64/I32/I64).
+// Its arrays: c (F32/F64/I32/I64/C64/C128).
 // Its options: LinalgCirculantDevice.
 // It returns the function's outputs by name: A (data).
 func LinalgCirculant(c Array, opts ...Option) (Outputs, error) {
@@ -15156,8 +15156,8 @@ func LinalgCirculantDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgCompanion = &function{path: "linalg.companion"}
 
-// LinalgCompanion is linalg.companion: Create a companion matrix (scipy.linalg.companion): the (N - 1, N - 1) matrix whose first row is -a[1:] / a[0] and whose subdiagonal is ones; its eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise. Raises ValueError when a has fewer than two coefficients or a leading one is zero. Example: companion([1, -10, 31, -30]) is [[10, -31, 30], [1, 0, 0], [0, 1, 0]].
-// Its arrays: a (F32/F64/I32/I64).
+// LinalgCompanion is linalg.companion: Create a companion matrix (scipy.linalg.companion): the (N - 1, N - 1) matrix whose first row is -a[1:] / a[0] and whose subdiagonal is ones; its eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, a complex a's own dtype, float64 otherwise. Raises ValueError when a has fewer than two coefficients or a leading one is zero. Example: companion([1, -10, 31, -30]) is [[10, -31, 30], [1, 0, 0], [0, 1, 0]].
+// Its arrays: a (F32/F64/I32/I64/C64/C128).
 // Its options: LinalgCompanionDevice.
 // It returns the function's outputs by name: c (data).
 func LinalgCompanion(a Array, opts ...Option) (Outputs, error) {
@@ -15173,7 +15173,7 @@ func LinalgCompanionDeviceNone() Option { return With("device", None()) }
 var fnLinalgConvolutionMatrix = &function{path: "linalg.convolution_matrix"}
 
 // LinalgConvolutionMatrix is linalg.convolution_matrix: Construct the matrix of a convolution (scipy.linalg.convolution_matrix): the Toeplitz matrix A with n columns for which A @ v is the convolution of a and v, a v of length n. mode is that of the convolution: 'full' (M + n - 1 rows), 'valid' (the places where the two overlap completely) or 'same' (max(M, n) rows). a is (M,), or a stack (..., M). The result has a's dtype. Raises ValueError when n is not positive, a is empty or mode is unknown. Example: convolution_matrix([-1, 4, -2], 3, mode='same') is [[4, -1, 0], [-2, 4, -1], [0, -2, 4]].
-// Its arrays: a (F32/F64/I32/I64).
+// Its arrays: a (F32/F64/I32/I64/C64/C128).
 // Its options: LinalgConvolutionMatrixN, LinalgConvolutionMatrixMode, LinalgConvolutionMatrixDevice.
 // It returns the function's outputs by name: A (data).
 func LinalgConvolutionMatrix(a Array, opts ...Option) (Outputs, error) {
@@ -15218,8 +15218,8 @@ func LinalgDftDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgFiedler = &function{path: "linalg.fiedler"}
 
-// LinalgFiedler is linalg.fiedler: A symmetric Fiedler matrix (scipy.linalg.fiedler): F[i, j] = |a[i] - a[j]|. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise (SciPy keeps an integer dtype). Example: fiedler([1, 4, 12]) is [[0, 3, 11], [3, 0, 8], [11, 8, 0]].
-// Its arrays: a (F32/F64/I32/I64).
+// LinalgFiedler is linalg.fiedler: A symmetric Fiedler matrix (scipy.linalg.fiedler): F[i, j] = |a[i] - a[j]|. a is (N,), or a stack (..., N). The result is real, float32 for a float32 or complex64 a, float64 otherwise (SciPy keeps an integer dtype). Example: fiedler([1, 4, 12]) is [[0, 3, 11], [3, 0, 8], [11, 8, 0]].
+// Its arrays: a (F32/F64/I32/I64/C64/C128).
 // Its options: LinalgFiedlerDevice.
 // It returns the function's outputs by name: F (data).
 func LinalgFiedler(a Array, opts ...Option) (Outputs, error) {
@@ -15234,8 +15234,8 @@ func LinalgFiedlerDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgFiedlerCompanion = &function{path: "linalg.fiedler_companion"}
 
-// LinalgFiedlerCompanion is linalg.fiedler_companion: A Fiedler companion matrix (scipy.linalg.fiedler_companion): a pentadiagonal (N - 1, N - 1) matrix whose eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise. A single coefficient gives an empty matrix. Raises ValueError when a leading coefficient is zero. Example: fiedler_companion([1, -16, 86, -176, 105]) is [[16, -86, 1, 0], [1, 0, 0, 0], [0, 176, 0, -105], [0, 1, 0, 0]].
-// Its arrays: a (F32/F64/I32/I64).
+// LinalgFiedlerCompanion is linalg.fiedler_companion: A Fiedler companion matrix (scipy.linalg.fiedler_companion): a pentadiagonal (N - 1, N - 1) matrix whose eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, a complex a's own dtype, float64 otherwise. A single coefficient gives an empty matrix. Raises ValueError when a leading coefficient is zero. Example: fiedler_companion([1, -16, 86, -176, 105]) is [[16, -86, 1, 0], [1, 0, 0, 0], [0, 176, 0, -105], [0, 1, 0, 0]].
+// Its arrays: a (F32/F64/I32/I64/C64/C128).
 // Its options: LinalgFiedlerCompanionDevice.
 // It returns the function's outputs by name: c (data).
 func LinalgFiedlerCompanion(a Array, opts ...Option) (Outputs, error) {
@@ -15271,8 +15271,8 @@ func LinalgHadamardDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgHankel = &function{path: "linalg.hankel"}
 
-// LinalgHankel is linalg.hankel: Construct a Hankel matrix (scipy.linalg.hankel): constant anti-diagonals, c its first column and r its last row; without r the entries past c are zero. r[0] is not used (it is c's last element). c and r are 1-D; the result has their dtype when they share one, float64 otherwise. Raises ValueError for a c or r of more than one dimension (SciPy flattens them today and will read them as stacks later). Example: hankel([1, 2, 3, 4], [4, 7, 7, 8, 9]) is [[1, 2, 3, 4, 7], [2, 3, 4, 7, 7], [3, 4, 7, 7, 8], [4, 7, 7, 8, 9]].
-// Its arrays: c (F32/F64/I32/I64); r (F32/F64/I32/I64, nil: not given).
+// LinalgHankel is linalg.hankel: Construct a Hankel matrix (scipy.linalg.hankel): constant anti-diagonals, c its first column and r its last row; without r the entries past c are zero. r[0] is not used (it is c's last element). c and r are 1-D; the result has their dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Raises ValueError for a c or r of more than one dimension (SciPy flattens them today and will read them as stacks later). Example: hankel([1, 2, 3, 4], [4, 7, 7, 8, 9]) is [[1, 2, 3, 4, 7], [2, 3, 4, 7, 7], [3, 4, 7, 7, 8], [4, 7, 7, 8, 9]].
+// Its arrays: c (F32/F64/I32/I64/C64/C128); r (F32/F64/I32/I64/C64/C128, nil: not given).
 // Its options: LinalgHankelDevice.
 // It returns the function's outputs by name: A (data).
 func LinalgHankel(c Array, r Array, opts ...Option) (Outputs, error) {
@@ -15347,8 +15347,8 @@ func LinalgInvhilbertDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgLeslie = &function{path: "linalg.leslie"}
 
-// LinalgLeslie is linalg.leslie: Create a Leslie matrix (scipy.linalg.leslie): the fecundity coefficients f in the first row and the survival coefficients s on the subdiagonal. f is (N,) and s (N - 1,), or stacks (..., N) and (..., N - 1) that broadcast. The result is float32 when f and s both are, float64 otherwise. Raises ValueError when the lengths do not match or s is empty. Example: leslie([0.1, 2.0, 1.0, 0.1], [0.2, 0.8, 0.7]) is [[0.1, 2, 1, 0.1], [0.2, 0, 0, 0], [0, 0.8, 0, 0], [0, 0, 0.7, 0]].
-// Its arrays: f (F32/F64/I32/I64); s (F32/F64/I32/I64).
+// LinalgLeslie is linalg.leslie: Create a Leslie matrix (scipy.linalg.leslie): the fecundity coefficients f in the first row and the survival coefficients s on the subdiagonal. f is (N,) and s (N - 1,), or stacks (..., N) and (..., N - 1) that broadcast. The result is float32 when f and s both are, float64 otherwise (complex64 or complex128 when one is complex). Raises ValueError when the lengths do not match or s is empty. Example: leslie([0.1, 2.0, 1.0, 0.1], [0.2, 0.8, 0.7]) is [[0.1, 2, 1, 0.1], [0.2, 0, 0, 0], [0, 0.8, 0, 0], [0, 0, 0.7, 0]].
+// Its arrays: f (F32/F64/I32/I64/C64/C128); s (F32/F64/I32/I64/C64/C128).
 // Its options: LinalgLeslieDevice.
 // It returns the function's outputs by name: L (data).
 func LinalgLeslie(f Array, s Array, opts ...Option) (Outputs, error) {
@@ -15411,8 +15411,8 @@ func LinalgInvpascalDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgToeplitz = &function{path: "linalg.toeplitz"}
 
-// LinalgToeplitz is linalg.toeplitz: Construct a Toeplitz matrix (scipy.linalg.toeplitz): constant diagonals, c its first column and r its first row; without r, r is c. r[0] is not used. c is (M,) and r (N,), or stacks that broadcast. The result has their dtype when they share one, float64 otherwise. Example: toeplitz([1, 2, 3], [1, 4, 5, 6]) is [[1, 4, 5, 6], [2, 1, 4, 5], [3, 2, 1, 4]].
-// Its arrays: c (F32/F64/I32/I64); r (F32/F64/I32/I64, nil: not given).
+// LinalgToeplitz is linalg.toeplitz: Construct a Toeplitz matrix (scipy.linalg.toeplitz): constant diagonals, c its first column and r its first row; without r, r is the conjugate of c. r[0] is not used. c is (M,) and r (N,), or stacks that broadcast. The result has their dtype when they share one, float64 otherwise (complex64 or complex128 when one is complex). Example: toeplitz([1, 2, 3], [1, 4, 5, 6]) is [[1, 4, 5, 6], [2, 1, 4, 5], [3, 2, 1, 4]].
+// Its arrays: c (F32/F64/I32/I64/C64/C128); r (F32/F64/I32/I64/C64/C128, nil: not given).
 // Its options: LinalgToeplitzDevice.
 // It returns the function's outputs by name: A (data).
 func LinalgToeplitz(c Array, r Array, opts ...Option) (Outputs, error) {
@@ -15458,7 +15458,7 @@ func LinalgTriDeviceNone() Option { return With("device", None()) }
 var fnLinalgBandwidth = &function{path: "linalg.bandwidth"}
 
 // LinalgBandwidth is linalg.bandwidth: The lower and upper bandwidths of a matrix (scipy.linalg.bandwidth), as two integers: the largest i - j and the largest j - i at which a[i, j] is not zero, 0 when there is none. a is a 2-D real or complex array. Raises ValueError for another number of dimensions. Example: bandwidth([[3, 0, 0, 0, 0], [0, 4, 0, 0, 0], [0, 0, 5, 1, 0], [8, 0, 0, 6, 2], [0, 9, 0, 0, 7]]) is (3, 1).
-// Its arrays: a (F32/F64/I32/I64/C64).
+// Its arrays: a (F32/F64/I32/I64/C64/C128).
 // Its options: LinalgBandwidthDevice.
 // It returns the function's outputs by name: lower (data), upper (data).
 func LinalgBandwidth(a Array, opts ...Option) (Outputs, error) {
@@ -15474,7 +15474,7 @@ func LinalgBandwidthDeviceNone() Option { return With("device", None()) }
 var fnLinalgIssymmetric = &function{path: "linalg.issymmetric"}
 
 // LinalgIssymmetric is linalg.issymmetric: Whether a square 2-D array is symmetric (scipy.linalg.issymmetric): True when a[i, j] equals a[j, i] everywhere, exactly, or, with atol or rtol, to within atol + rtol times the magnitude. An empty array is symmetric, and one with a NaN off its diagonal is not. Raises ValueError for an array that is not 2-D and square. Example: issymmetric([[1, 2], [2, 3]]) is True.
-// Its arrays: a (F32/F64/I32/I64/C64).
+// Its arrays: a (F32/F64/I32/I64/C64/C128).
 // Its options: LinalgIssymmetricAtol, LinalgIssymmetricRtol, LinalgIssymmetricDevice.
 // It returns the function's outputs by name: symmetric (data).
 func LinalgIssymmetric(a Array, opts ...Option) (Outputs, error) {
@@ -15502,7 +15502,7 @@ func LinalgIssymmetricDeviceNone() Option { return With("device", None()) }
 var fnLinalgIshermitian = &function{path: "linalg.ishermitian"}
 
 // LinalgIshermitian is linalg.ishermitian: Whether a square 2-D array is Hermitian (scipy.linalg.ishermitian): True when a[i, j] equals the conjugate of a[j, i] everywhere (so a complex diagonal is real), exactly, or, with atol or rtol, to within atol + rtol times the magnitude. For a real array it is issymmetric. An empty array is Hermitian. Raises ValueError for an array that is not 2-D and square. Example: ishermitian([[2, 1 + 1j], [1 - 1j, 3]]) is True.
-// Its arrays: a (F32/F64/I32/I64/C64).
+// Its arrays: a (F32/F64/I32/I64/C64/C128).
 // Its options: LinalgIshermitianAtol, LinalgIshermitianRtol, LinalgIshermitianDevice.
 // It returns the function's outputs by name: hermitian (data).
 func LinalgIshermitian(a Array, opts ...Option) (Outputs, error) {
@@ -15529,8 +15529,8 @@ func LinalgIshermitianDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgKhatriRao = &function{path: "linalg.khatri_rao"}
 
-// LinalgKhatriRao is linalg.khatri_rao: The Khatri-Rao product of two matrices (scipy.linalg.khatri_rao): column k of the result is the Kronecker product of the columns k of a and b. a is (N, K) and b (M, K), or stacks that broadcast; the result is (N M, K). It is float32 when a and b both are, float64 otherwise (SciPy keeps an integer dtype). Raises ValueError when the numbers of columns differ or an array has fewer than two dimensions. Example: khatri_rao([[1, 2], [3, 4]], [[1, 0], [2, 5]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
-// Its arrays: a (F32/F64/I32/I64); b (F32/F64/I32/I64).
+// LinalgKhatriRao is linalg.khatri_rao: The Khatri-Rao product of two matrices (scipy.linalg.khatri_rao): column k of the result is the Kronecker product of the columns k of a and b. a is (N, K) and b (M, K), or stacks that broadcast; the result is (N M, K). It is float32 when a and b both are, float64 otherwise (complex64 or complex128 when one is complex; SciPy keeps an integer dtype). Raises ValueError when the numbers of columns differ or an array has fewer than two dimensions. Example: khatri_rao([[1, 2], [3, 4]], [[1, 0], [2, 5]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
+// Its arrays: a (F32/F64/I32/I64/C64/C128); b (F32/F64/I32/I64/C64/C128).
 // Its options: LinalgKhatriRaoDevice.
 // It returns the function's outputs by name: c (data).
 func LinalgKhatriRao(a Array, b Array, opts ...Option) (Outputs, error) {
@@ -21797,7 +21797,7 @@ func NdimageDistanceTransformBfDeviceNone() Option { return With("device", None(
 var fnNdimageCorrelate1d = &function{path: "ndimage.correlate1d"}
 
 // NdimageCorrelate1d is ndimage.correlate1d: Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].
-// Its arrays: input (labels/U8/U32); weights (F32).
+// Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64).
 // Its options: NdimageCorrelate1dAxis, NdimageCorrelate1dOutput, NdimageCorrelate1dMode, NdimageCorrelate1dCval, NdimageCorrelate1dOrigin, NdimageCorrelate1dDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageCorrelate1d(input Array, weights Array, opts ...Option) (Outputs, error) {
@@ -21831,7 +21831,7 @@ func NdimageCorrelate1dDeviceNone() Option { return With("device", None()) }
 var fnNdimageConvolve1d = &function{path: "ndimage.convolve1d"}
 
 // NdimageConvolve1d is ndimage.convolve1d: Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].
-// Its arrays: input (labels/U8/U32); weights (F32).
+// Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64).
 // Its options: NdimageConvolve1dAxis, NdimageConvolve1dOutput, NdimageConvolve1dMode, NdimageConvolve1dCval, NdimageConvolve1dOrigin, NdimageConvolve1dDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageConvolve1d(input Array, weights Array, opts ...Option) (Outputs, error) {
@@ -21865,7 +21865,7 @@ func NdimageConvolve1dDeviceNone() Option { return With("device", None()) }
 var fnNdimageCorrelate = &function{path: "ndimage.correlate"}
 
 // NdimageCorrelate is ndimage.correlate: Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order.
-// Its arrays: input (labels/U8/U32); weights (F32).
+// Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64).
 // Its options: NdimageCorrelateOutput, NdimageCorrelateMode, NdimageCorrelateCval, NdimageCorrelateOrigin, NdimageCorrelateAxes, NdimageCorrelateDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageCorrelate(input Array, weights Array, opts ...Option) (Outputs, error) {
@@ -21899,7 +21899,7 @@ func NdimageCorrelateDeviceNone() Option { return With("device", None()) }
 var fnNdimageConvolve = &function{path: "ndimage.convolve"}
 
 // NdimageConvolve is ndimage.convolve: Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel reversed on every axis.
-// Its arrays: input (labels/U8/U32); weights (F32).
+// Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64).
 // Its options: NdimageConvolveOutput, NdimageConvolveMode, NdimageConvolveCval, NdimageConvolveOrigin, NdimageConvolveAxes, NdimageConvolveDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageConvolve(input Array, weights Array, opts ...Option) (Outputs, error) {
@@ -21933,7 +21933,7 @@ func NdimageConvolveDeviceNone() Option { return With("device", None()) }
 var fnNdimageGaussianFilter1d = &function{path: "ndimage.gaussian_filter1d"}
 
 // NdimageGaussianFilter1d is ndimage.gaussian_filter1d: Gaussian filter along one axis (scipy.ndimage.gaussian_filter1d). order 0 smooths; a positive order convolves with that derivative of the Gaussian.
-// Its arrays: input (labels/U8/U32).
+// Its arrays: input (labels/U8/U32/C64/C128).
 // Its options: NdimageGaussianFilter1dSigma, NdimageGaussianFilter1dAxis, NdimageGaussianFilter1dOrder, NdimageGaussianFilter1dOutput, NdimageGaussianFilter1dMode, NdimageGaussianFilter1dCval, NdimageGaussianFilter1dTruncate, NdimageGaussianFilter1dRadius, NdimageGaussianFilter1dDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageGaussianFilter1d(input Array, opts ...Option) (Outputs, error) {
@@ -21981,7 +21981,7 @@ func NdimageGaussianFilter1dDeviceNone() Option { return With("device", None()) 
 var fnNdimageGaussianFilter = &function{path: "ndimage.gaussian_filter"}
 
 // NdimageGaussianFilter is ndimage.gaussian_filter: Multidimensional Gaussian filter (scipy.ndimage.gaussian_filter): one Gaussian line filter for each filtered axis, in their order. An axis whose sigma is 0 is left as it is.
-// Its arrays: input (labels/U8/U32).
+// Its arrays: input (labels/U8/U32/C64/C128).
 // Its options: NdimageGaussianFilterSigma, NdimageGaussianFilterOrder, NdimageGaussianFilterOutput, NdimageGaussianFilterMode, NdimageGaussianFilterCval, NdimageGaussianFilterTruncate, NdimageGaussianFilterRadius, NdimageGaussianFilterAxes, NdimageGaussianFilterDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageGaussianFilter(input Array, opts ...Option) (Outputs, error) {
@@ -22026,7 +22026,7 @@ func NdimageGaussianFilterDeviceNone() Option { return With("device", None()) }
 var fnNdimageUniformFilter1d = &function{path: "ndimage.uniform_filter1d"}
 
 // NdimageUniformFilter1d is ndimage.uniform_filter1d: Mean of each window along one axis (scipy.ndimage.uniform_filter1d): the window's sum in ascending order, over its size. Example: uniform_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [4, 3.3333, 4, 1.6667, 4.6667, 6.3333, 6, 3].
-// Its arrays: input (labels/U8/U32).
+// Its arrays: input (labels/U8/U32/C64/C128).
 // Its options: NdimageUniformFilter1dSize, NdimageUniformFilter1dAxis, NdimageUniformFilter1dOutput, NdimageUniformFilter1dMode, NdimageUniformFilter1dCval, NdimageUniformFilter1dOrigin, NdimageUniformFilter1dDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageUniformFilter1d(input Array, opts ...Option) (Outputs, error) {
@@ -22065,7 +22065,7 @@ func NdimageUniformFilter1dDeviceNone() Option { return With("device", None()) }
 var fnNdimageUniformFilter = &function{path: "ndimage.uniform_filter"}
 
 // NdimageUniformFilter is ndimage.uniform_filter: Multidimensional uniform filter (scipy.ndimage.uniform_filter): the mean of each box, one line filter for each filtered axis.
-// Its arrays: input (labels/U8/U32).
+// Its arrays: input (labels/U8/U32/C64/C128).
 // Its options: NdimageUniformFilterSize, NdimageUniformFilterOutput, NdimageUniformFilterMode, NdimageUniformFilterCval, NdimageUniformFilterOrigin, NdimageUniformFilterAxes, NdimageUniformFilterDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageUniformFilter(input Array, opts ...Option) (Outputs, error) {
@@ -22102,7 +22102,7 @@ func NdimageUniformFilterDeviceNone() Option { return With("device", None()) }
 var fnNdimagePrewitt = &function{path: "ndimage.prewitt"}
 
 // NdimagePrewitt is ndimage.prewitt: Prewitt filter (scipy.ndimage.prewitt): the difference [-1, 0, 1] along axis, summed with [1, 1, 1] along every other axis.
-// Its arrays: input (labels/U8/U32).
+// Its arrays: input (labels/U8/U32/C64/C128).
 // Its options: NdimagePrewittAxis, NdimagePrewittOutput, NdimagePrewittMode, NdimagePrewittCval, NdimagePrewittDevice.
 // It returns the function's outputs by name: out (data).
 func NdimagePrewitt(input Array, opts ...Option) (Outputs, error) {
@@ -22133,7 +22133,7 @@ func NdimagePrewittDeviceNone() Option { return With("device", None()) }
 var fnNdimageSobel = &function{path: "ndimage.sobel"}
 
 // NdimageSobel is ndimage.sobel: Sobel filter (scipy.ndimage.sobel): the difference [-1, 0, 1] along axis, summed with [1, 2, 1] along every other axis.
-// Its arrays: input (labels/U8/U32).
+// Its arrays: input (labels/U8/U32/C64/C128).
 // Its options: NdimageSobelAxis, NdimageSobelOutput, NdimageSobelMode, NdimageSobelCval, NdimageSobelDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageSobel(input Array, opts ...Option) (Outputs, error) {
@@ -22164,7 +22164,7 @@ func NdimageSobelDeviceNone() Option { return With("device", None()) }
 var fnNdimageLaplace = &function{path: "ndimage.laplace"}
 
 // NdimageLaplace is ndimage.laplace: Laplace filter from second differences (scipy.ndimage.laplace): the sum over the filtered axes of the line filter [1, -2, 1].
-// Its arrays: input (labels/U8/U32).
+// Its arrays: input (labels/U8/U32/C64/C128).
 // Its options: NdimageLaplaceOutput, NdimageLaplaceMode, NdimageLaplaceCval, NdimageLaplaceAxes, NdimageLaplaceDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageLaplace(input Array, opts ...Option) (Outputs, error) {
@@ -22195,7 +22195,7 @@ func NdimageLaplaceDeviceNone() Option { return With("device", None()) }
 var fnNdimageGaussianLaplace = &function{path: "ndimage.gaussian_laplace"}
 
 // NdimageGaussianLaplace is ndimage.gaussian_laplace: Laplace filter from Gaussian second derivatives (scipy.ndimage.gaussian_laplace): the sum over the filtered axes of gaussian_filter with order 2 on that axis.
-// Its arrays: input (labels/U8/U32).
+// Its arrays: input (labels/U8/U32/C64/C128).
 // Its options: NdimageGaussianLaplaceSigma, NdimageGaussianLaplaceOutput, NdimageGaussianLaplaceMode, NdimageGaussianLaplaceCval, NdimageGaussianLaplaceAxes, NdimageGaussianLaplaceTruncate, NdimageGaussianLaplaceRadius, NdimageGaussianLaplaceDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageGaussianLaplace(input Array, opts ...Option) (Outputs, error) {
@@ -22237,7 +22237,7 @@ func NdimageGaussianLaplaceDeviceNone() Option { return With("device", None()) }
 var fnNdimageGenericGradientMagnitude = &function{path: "ndimage.generic_gradient_magnitude"}
 
 // NdimageGenericGradientMagnitude is ndimage.generic_gradient_magnitude: Gradient magnitude from a named derivative (scipy.ndimage.generic_gradient_magnitude): the square root of the sum over the filtered axes of the derivative along that axis, squared. derivative is 'sobel' or 'prewitt', where scipy takes a function.
-// Its arrays: input (labels/U8/U32).
+// Its arrays: input (labels/U8/U32/C64/C128).
 // Its options: NdimageGenericGradientMagnitudeDerivative, NdimageGenericGradientMagnitudeOutput, NdimageGenericGradientMagnitudeMode, NdimageGenericGradientMagnitudeCval, NdimageGenericGradientMagnitudeAxes, NdimageGenericGradientMagnitudeDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageGenericGradientMagnitude(input Array, opts ...Option) (Outputs, error) {
@@ -22275,7 +22275,7 @@ func NdimageGenericGradientMagnitudeDeviceNone() Option { return With("device", 
 var fnNdimageGaussianGradientMagnitude = &function{path: "ndimage.gaussian_gradient_magnitude"}
 
 // NdimageGaussianGradientMagnitude is ndimage.gaussian_gradient_magnitude: Gradient magnitude from Gaussian derivatives (scipy.ndimage.gaussian_gradient_magnitude): the square root of the sum over the filtered axes of gaussian_filter with order 1 on that axis, squared.
-// Its arrays: input (labels/U8/U32).
+// Its arrays: input (labels/U8/U32/C64/C128).
 // Its options: NdimageGaussianGradientMagnitudeSigma, NdimageGaussianGradientMagnitudeOutput, NdimageGaussianGradientMagnitudeMode, NdimageGaussianGradientMagnitudeCval, NdimageGaussianGradientMagnitudeAxes, NdimageGaussianGradientMagnitudeTruncate, NdimageGaussianGradientMagnitudeRadius, NdimageGaussianGradientMagnitudeDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageGaussianGradientMagnitude(input Array, opts ...Option) (Outputs, error) {
@@ -22317,7 +22317,7 @@ func NdimageGaussianGradientMagnitudeDeviceNone() Option { return With("device",
 var fnNdimageMinimumFilter1d = &function{path: "ndimage.minimum_filter1d"}
 
 // NdimageMinimumFilter1d is ndimage.minimum_filter1d: Minimum of each window along one axis (scipy.ndimage.minimum_filter1d). Example: minimum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [2, 0, 0, 0, 1, 1, 0, 0].
-// Its arrays: input (labels/U8/U32).
+// Its arrays: input (labels/U8/U32/C64/C128).
 // Its options: NdimageMinimumFilter1dSize, NdimageMinimumFilter1dAxis, NdimageMinimumFilter1dOutput, NdimageMinimumFilter1dMode, NdimageMinimumFilter1dCval, NdimageMinimumFilter1dOrigin, NdimageMinimumFilter1dDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageMinimumFilter1d(input Array, opts ...Option) (Outputs, error) {
@@ -22356,7 +22356,7 @@ func NdimageMinimumFilter1dDeviceNone() Option { return With("device", None()) }
 var fnNdimageMaximumFilter1d = &function{path: "ndimage.maximum_filter1d"}
 
 // NdimageMaximumFilter1d is ndimage.maximum_filter1d: Maximum of each window along one axis (scipy.ndimage.maximum_filter1d). Example: maximum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [8, 8, 8, 4, 9, 9, 9, 9].
-// Its arrays: input (labels/U8/U32).
+// Its arrays: input (labels/U8/U32/C64/C128).
 // Its options: NdimageMaximumFilter1dSize, NdimageMaximumFilter1dAxis, NdimageMaximumFilter1dOutput, NdimageMaximumFilter1dMode, NdimageMaximumFilter1dCval, NdimageMaximumFilter1dOrigin, NdimageMaximumFilter1dDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageMaximumFilter1d(input Array, opts ...Option) (Outputs, error) {
@@ -22395,7 +22395,7 @@ func NdimageMaximumFilter1dDeviceNone() Option { return With("device", None()) }
 var fnNdimageMinimumFilter = &function{path: "ndimage.minimum_filter"}
 
 // NdimageMinimumFilter is ndimage.minimum_filter: Multidimensional minimum filter (scipy.ndimage.minimum_filter): the smallest element of each window, given by its size or its footprint.
-// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given).
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given).
 // Its options: NdimageMinimumFilterSize, NdimageMinimumFilterOutput, NdimageMinimumFilterMode, NdimageMinimumFilterCval, NdimageMinimumFilterOrigin, NdimageMinimumFilterAxes, NdimageMinimumFilterDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageMinimumFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
@@ -22432,7 +22432,7 @@ func NdimageMinimumFilterDeviceNone() Option { return With("device", None()) }
 var fnNdimageMaximumFilter = &function{path: "ndimage.maximum_filter"}
 
 // NdimageMaximumFilter is ndimage.maximum_filter: Multidimensional maximum filter (scipy.ndimage.maximum_filter): the largest element of each window, given by its size or its footprint.
-// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given).
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given).
 // Its options: NdimageMaximumFilterSize, NdimageMaximumFilterOutput, NdimageMaximumFilterMode, NdimageMaximumFilterCval, NdimageMaximumFilterOrigin, NdimageMaximumFilterAxes, NdimageMaximumFilterDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageMaximumFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
@@ -22469,7 +22469,7 @@ func NdimageMaximumFilterDeviceNone() Option { return With("device", None()) }
 var fnNdimageRankFilter = &function{path: "ndimage.rank_filter"}
 
 // NdimageRankFilter is ndimage.rank_filter: Multidimensional rank filter (scipy.ndimage.rank_filter): the element of the given rank among each window's sorted elements.
-// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given).
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given).
 // Its options: NdimageRankFilterRank, NdimageRankFilterSize, NdimageRankFilterOutput, NdimageRankFilterMode, NdimageRankFilterCval, NdimageRankFilterOrigin, NdimageRankFilterAxes, NdimageRankFilterDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageRankFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
@@ -22509,7 +22509,7 @@ func NdimageRankFilterDeviceNone() Option { return With("device", None()) }
 var fnNdimageMedianFilter = &function{path: "ndimage.median_filter"}
 
 // NdimageMedianFilter is ndimage.median_filter: Multidimensional median filter (scipy.ndimage.median_filter): the element of rank n // 2 among each window's n elements.
-// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given).
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given).
 // Its options: NdimageMedianFilterSize, NdimageMedianFilterOutput, NdimageMedianFilterMode, NdimageMedianFilterCval, NdimageMedianFilterOrigin, NdimageMedianFilterAxes, NdimageMedianFilterDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageMedianFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
@@ -22546,7 +22546,7 @@ func NdimageMedianFilterDeviceNone() Option { return With("device", None()) }
 var fnNdimagePercentileFilter = &function{path: "ndimage.percentile_filter"}
 
 // NdimagePercentileFilter is ndimage.percentile_filter: Multidimensional percentile filter (scipy.ndimage.percentile_filter): the element of rank int(n percentile / 100) among each window's n elements (the largest for 100).
-// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given).
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given).
 // Its options: NdimagePercentileFilterPercentile, NdimagePercentileFilterSize, NdimagePercentileFilterOutput, NdimagePercentileFilterMode, NdimagePercentileFilterCval, NdimagePercentileFilterOrigin, NdimagePercentileFilterAxes, NdimagePercentileFilterDevice.
 // It returns the function's outputs by name: out (data).
 func NdimagePercentileFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
@@ -22588,7 +22588,7 @@ func NdimagePercentileFilterDeviceNone() Option { return With("device", None()) 
 var fnNdimageGreyErosion = &function{path: "ndimage.grey_erosion"}
 
 // NdimageGreyErosion is ndimage.grey_erosion: Greyscale erosion (scipy.ndimage.grey_erosion): the smallest element of each window, less the structure's values where one is given.
-// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
 // Its options: NdimageGreyErosionSize, NdimageGreyErosionOutput, NdimageGreyErosionMode, NdimageGreyErosionCval, NdimageGreyErosionOrigin, NdimageGreyErosionAxes, NdimageGreyErosionDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageGreyErosion(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
@@ -22625,7 +22625,7 @@ func NdimageGreyErosionDeviceNone() Option { return With("device", None()) }
 var fnNdimageGreyDilation = &function{path: "ndimage.grey_dilation"}
 
 // NdimageGreyDilation is ndimage.grey_dilation: Greyscale dilation (scipy.ndimage.grey_dilation): the largest element of each window, plus the structure's values where one is given, the window reversed on every axis.
-// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
 // Its options: NdimageGreyDilationSize, NdimageGreyDilationOutput, NdimageGreyDilationMode, NdimageGreyDilationCval, NdimageGreyDilationOrigin, NdimageGreyDilationAxes, NdimageGreyDilationDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageGreyDilation(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
@@ -22662,7 +22662,7 @@ func NdimageGreyDilationDeviceNone() Option { return With("device", None()) }
 var fnNdimageGreyOpening = &function{path: "ndimage.grey_opening"}
 
 // NdimageGreyOpening is ndimage.grey_opening: Greyscale opening (scipy.ndimage.grey_opening): a grey erosion, then a grey dilation.
-// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
 // Its options: NdimageGreyOpeningSize, NdimageGreyOpeningOutput, NdimageGreyOpeningMode, NdimageGreyOpeningCval, NdimageGreyOpeningOrigin, NdimageGreyOpeningAxes, NdimageGreyOpeningDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageGreyOpening(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
@@ -22699,7 +22699,7 @@ func NdimageGreyOpeningDeviceNone() Option { return With("device", None()) }
 var fnNdimageGreyClosing = &function{path: "ndimage.grey_closing"}
 
 // NdimageGreyClosing is ndimage.grey_closing: Greyscale closing (scipy.ndimage.grey_closing): a grey dilation, then a grey erosion.
-// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
 // Its options: NdimageGreyClosingSize, NdimageGreyClosingOutput, NdimageGreyClosingMode, NdimageGreyClosingCval, NdimageGreyClosingOrigin, NdimageGreyClosingAxes, NdimageGreyClosingDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageGreyClosing(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
@@ -22736,7 +22736,7 @@ func NdimageGreyClosingDeviceNone() Option { return With("device", None()) }
 var fnNdimageMorphologicalGradient = &function{path: "ndimage.morphological_gradient"}
 
 // NdimageMorphologicalGradient is ndimage.morphological_gradient: Morphological gradient (scipy.ndimage.morphological_gradient): the grey dilation less the grey erosion.
-// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
 // Its options: NdimageMorphologicalGradientSize, NdimageMorphologicalGradientOutput, NdimageMorphologicalGradientMode, NdimageMorphologicalGradientCval, NdimageMorphologicalGradientOrigin, NdimageMorphologicalGradientAxes, NdimageMorphologicalGradientDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageMorphologicalGradient(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
@@ -22775,7 +22775,7 @@ func NdimageMorphologicalGradientDeviceNone() Option { return With("device", Non
 var fnNdimageMorphologicalLaplace = &function{path: "ndimage.morphological_laplace"}
 
 // NdimageMorphologicalLaplace is ndimage.morphological_laplace: Morphological Laplace filter (scipy.ndimage.morphological_laplace): the grey dilation plus the grey erosion, less twice the input.
-// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
 // Its options: NdimageMorphologicalLaplaceSize, NdimageMorphologicalLaplaceOutput, NdimageMorphologicalLaplaceMode, NdimageMorphologicalLaplaceCval, NdimageMorphologicalLaplaceOrigin, NdimageMorphologicalLaplaceAxes, NdimageMorphologicalLaplaceDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageMorphologicalLaplace(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
@@ -22814,7 +22814,7 @@ func NdimageMorphologicalLaplaceDeviceNone() Option { return With("device", None
 var fnNdimageWhiteTophat = &function{path: "ndimage.white_tophat"}
 
 // NdimageWhiteTophat is ndimage.white_tophat: White tophat filter (scipy.ndimage.white_tophat): the input less its grey opening, which keeps bright details smaller than the window.
-// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
 // Its options: NdimageWhiteTophatSize, NdimageWhiteTophatOutput, NdimageWhiteTophatMode, NdimageWhiteTophatCval, NdimageWhiteTophatOrigin, NdimageWhiteTophatAxes, NdimageWhiteTophatDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageWhiteTophat(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
@@ -22851,7 +22851,7 @@ func NdimageWhiteTophatDeviceNone() Option { return With("device", None()) }
 var fnNdimageBlackTophat = &function{path: "ndimage.black_tophat"}
 
 // NdimageBlackTophat is ndimage.black_tophat: Black tophat filter (scipy.ndimage.black_tophat): the grey closing less the input, which keeps dark details smaller than the window.
-// Its arrays: input (labels/U8/U32); footprint (F32, nil: not given); structure (F32, nil: not given).
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
 // Its options: NdimageBlackTophatSize, NdimageBlackTophatOutput, NdimageBlackTophatMode, NdimageBlackTophatCval, NdimageBlackTophatOrigin, NdimageBlackTophatAxes, NdimageBlackTophatDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageBlackTophat(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
@@ -23018,7 +23018,7 @@ func NdimageFourierShiftDeviceNone() Option { return With("device", None()) }
 var fnNdimageShift = &function{path: "ndimage.shift"}
 
 // NdimageShift is ndimage.shift: Shift an array with spline interpolation (scipy.ndimage.shift): element o of the result is the input's value at o - shift. Example: shift([1, 2, 3, 4], 1, order=1) is [0, 1, 2, 3].
-// Its arrays: input (labels/U8/U32).
+// Its arrays: input (labels/U8/U32/C64/C128).
 // Its options: NdimageShiftShift, NdimageShiftOutput, NdimageShiftOrder, NdimageShiftMode, NdimageShiftCval, NdimageShiftPrefilter, NdimageShiftDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageShift(input Array, opts ...Option) (Outputs, error) {
@@ -23054,8 +23054,8 @@ func NdimageShiftDeviceNone() Option { return With("device", None()) }
 
 var fnNdimageRotate = &function{path: "ndimage.rotate"}
 
-// NdimageRotate is ndimage.rotate: Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
-// Its arrays: input (labels/U8/U32).
+// NdimageRotate is ndimage.rotate: Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own; of a complex array the real and the imaginary parts are, cval being the real part's. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
+// Its arrays: input (labels/U8/U32/C64/C128).
 // Its options: NdimageRotateAngle, NdimageRotateAxes, NdimageRotateReshape, NdimageRotateOutput, NdimageRotateOrder, NdimageRotateMode, NdimageRotateCval, NdimageRotatePrefilter, NdimageRotateDevice.
 // It returns the function's outputs by name: out (data).
 func NdimageRotate(input Array, opts ...Option) (Outputs, error) {
@@ -73697,7 +73697,7 @@ func StatsKstwobignNnlfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLandauPdf = &function{path: "stats.landau.pdf"}
 
-// StatsLandauPdf is stats.landau.pdf: Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the integral of exp(-t log(t) - z t) sin(pi t) over t > 0, over pi scale; 0 outside the support. Example: stats.landau.pdf(0.0) is 0.17885 (to five digits).
+// StatsLandauPdf is stats.landau.pdf: Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the density of the variable whose characteristic function is exp(-|t| - (2 i / pi) t log|t|), as SciPy computes it: levy_stable's at alpha = 1 and beta = 1, over scale. Landau's own variable is pi z / 2 + log(pi / 2); 0 outside the support. Example: stats.landau.pdf(-0.28748648) is 0.2809 (to four digits).
 // Its arrays: x (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLandauPdfDevice.
 // It returns the function's outputs by name: result (data).
@@ -73729,7 +73729,7 @@ func StatsLandauLogpdfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLandauCdf = &function{path: "stats.landau.cdf"}
 
-// StatsLandauCdf is stats.landau.cdf: Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of exp(-e^-z w(t)) over t in (0, pi), over pi, w(t) = t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device.
+// StatsLandauCdf is stats.landau.cdf: Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of exp(-e^(-pi z / 2) w(t)) over t in (0, pi), over pi, w(t) = (2 / pi) t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device.
 // Its arrays: x (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLandauCdfDevice.
 // It returns the function's outputs by name: result (data).
