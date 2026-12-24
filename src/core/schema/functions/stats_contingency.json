@@ -12,6 +12,8 @@
       "observed": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The table of observed counts, of any number of dimensions."}
     },
     "params": {
+      "confidence_level": {"type": "number", "default": 0.95, "pack": {"float": 5}, "kind_texts": ["", "", "", "TypeError: confidence_level must be a number, got {repr}", "TypeError: confidence_level must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The confidence level, in [0, 1]."},
+      "kind": {"type": "enum", "default": "conditional", "spellings": {"conditional": 0, "sample": 1}, "pack": {"int": 22}, "kind_texts": ["ValueError: `kind` must be 'conditional' or 'sample'.", "ValueError: `kind` must be 'conditional' or 'sample'.", "ValueError: `kind` must be 'conditional' or 'sample'.", "", "ValueError: `kind` must be 'conditional' or 'sample'."], "enum_text": "ValueError: `kind` must be 'conditional' or 'sample'.", "stage": "fit", "value": "str", "doc": "The estimate: 'conditional' or 'sample'."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
     }
   },
@@ -42,6 +44,78 @@
       "entry": {"table": "mojolearn.stats.ranks.v1", "host": "x_prep/stats_ranks_entry.mojo stats_ranks_fn_v1", "addresses": 4, "ints": 33, "floats": 2, "operation": 6},
       "arrays": [{"like": "observed", "name": "a", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "doc": "The array, of any number of dimensions."}], "params": ["device"],
       "outputs": [{"name": "margins", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "list": true, "doc": "One array an axis, in the axes' order."}]
+    },
+    {
+      "name": "relative_risk",
+      "python_bunch": {"name": "RelativeRiskResult", "tuple": ["relative_risk", "exposed_cases", "exposed_total", "control_cases", "control_total"], "methods": {"confidence_interval": {"function": "relative_risk_confidence_interval", "arrays": ["exposed_cases", "exposed_total", "control_cases", "control_total"], "carry": []}}},
+      "doc": "Relative risk, or risk ratio (scipy.stats.contingency.relative_risk): the share of cases among the exposed over their share among the controls. The result's confidence_interval(confidence_level) is Katz' interval. Example: relative_risk(10, 75, 12, 225) has relative_risk 2.5.",
+      "signature": ["exposed_cases", "exposed_total", "control_cases", "control_total", "*", "device"],
+      "entry": {"table": "mojolearn.stats.transforms.v1", "host": "x_prep/stats_transforms_entry.mojo stats_transforms_fn_v1", "addresses": 4, "ints": 34, "floats": 6, "operation": 15},
+      "arrays": [],
+      "params": [
+        {"name": "exposed_cases", "type": "number", "default": null, "required": true, "pack": {"int": 9}, "truncate": true, "kind_texts": ["", "", "TypeError: exposed_cases must be an integer.", "TypeError: exposed_cases must be an integer.", "TypeError: exposed_cases must be an integer."], "stage": "fit", "value": "int", "doc": "The cases among the exposed."},
+        {"name": "exposed_total", "type": "number", "default": null, "required": true, "pack": {"int": 10}, "truncate": true, "kind_texts": ["", "", "TypeError: exposed_total must be an integer.", "TypeError: exposed_total must be an integer.", "TypeError: exposed_total must be an integer."], "stage": "fit", "value": "int", "doc": "The exposed."},
+        {"name": "control_cases", "type": "number", "default": null, "required": true, "pack": {"int": 11}, "truncate": true, "kind_texts": ["", "", "TypeError: control_cases must be an integer.", "TypeError: control_cases must be an integer.", "TypeError: control_cases must be an integer."], "stage": "fit", "value": "int", "doc": "The cases among the controls."},
+        {"name": "control_total", "type": "number", "default": null, "required": true, "pack": {"int": 12}, "truncate": true, "kind_texts": ["", "", "TypeError: control_total must be an integer.", "TypeError: control_total must be an integer.", "TypeError: control_total must be an integer."], "stage": "fit", "value": "int", "doc": "The controls."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "relative_risk", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The ratio: NaN without a case, inf without one among the controls."},
+        {"name": "exposed_cases", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "As given."},
+        {"name": "exposed_total", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "As given."},
+        {"name": "control_cases", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "As given."},
+        {"name": "control_total", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "As given."}
+      ]
+    },
+    {
+      "name": "relative_risk_confidence_interval",
+      "python_bunch": {"name": "ConfidenceInterval", "tuple": ["low", "high"]},
+      "note": "the C form of RelativeRiskResult.confidence_interval(confidence_level=0.95): a C name for a method of a result object, over the result's four counts.",
+      "doc": "Confidence interval of a relative risk (RelativeRiskResult.confidence_interval) by Katz' method: the ratio times e to minus and plus z sqrt(1 / a - 1 / m + 1 / b - 1 / n), a of m and b of n the cases. Example: relative_risk_confidence_interval(10, 75, 12, 225) is (1.1262, 5.5499).",
+      "signature": ["exposed_cases", "exposed_total", "control_cases", "control_total", "confidence_level", "*", "device"],
+      "entry": {"table": "mojolearn.stats.transforms.v1", "host": "x_prep/stats_transforms_entry.mojo stats_transforms_fn_v1", "addresses": 4, "ints": 34, "floats": 6, "operation": 16},
+      "arrays": [
+        {"name": "exposed_cases", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The cases among the exposed."},
+        {"name": "exposed_total", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "doc": "The exposed."},
+        {"name": "control_cases", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "doc": "The cases among the controls."},
+        {"name": "control_total", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "doc": "The controls."}
+      ],
+      "params": ["confidence_level", "device"],
+      "outputs": [
+        {"name": "low", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower bound."},
+        {"name": "high", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The upper bound."}
+      ]
+    },
+    {
+      "name": "odds_ratio",
+      "python_bunch": {"name": "OddsRatioResult", "tuple": ["statistic"], "methods": {"confidence_interval": {"function": "odds_ratio_confidence_interval", "arrays": ["table"], "carry": ["kind"]}}},
+      "doc": "Odds ratio of a 2 x 2 table of counts (scipy.stats.contingency.odds_ratio): the conditional maximum likelihood estimate, the odds at which Fisher's noncentral hypergeometric distribution with the table's margins has the mean table[0, 0], or with kind='sample' a d / (b c). The result's confidence_interval(confidence_level, alternative) is its interval. Example: odds_ratio([[7, 15], [58, 472]]) has statistic 3.7836687705553493.",
+      "signature": ["table", "*", "kind", "device"],
+      "entry": {"table": "mojolearn.stats.transforms.v1", "host": "x_prep/stats_transforms_entry.mojo stats_transforms_fn_v1", "addresses": 4, "ints": 34, "floats": 6, "operation": 17},
+      "arrays": [{"like": "observed", "name": "table", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "doc": "The table of counts, two rows of two."}],
+      "params": ["kind", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The odds ratio; NaN with an empty row or column."},
+        {"name": "table", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The table, for the interval."}
+      ],
+      "conformance": {"refusal": {"param": "kind", "kind": "str", "value": "exact", "text": "ValueError: `kind` must be 'conditional' or 'sample'."}}
+    },
+    {
+      "name": "odds_ratio_confidence_interval",
+      "python_bunch": {"name": "ConfidenceInterval", "tuple": ["low", "high"]},
+      "note": "the C form of OddsRatioResult.confidence_interval(confidence_level=0.95, alternative='two-sided'): a C name for a method of a result object, over the result's table.",
+      "doc": "Confidence interval of a table's odds ratio (OddsRatioResult.confidence_interval): Fisher's exact conditional interval, or with kind='sample' the normal one of the ratio's logarithm; one-sided for alternative 'less' (from 0) or 'greater' (to inf). Example: odds_ratio_confidence_interval([[7, 15], [58, 472]]) is (1.2515, 10.3635).",
+      "signature": ["table", "confidence_level", "alternative", "*", "kind", "device"],
+      "entry": {"table": "mojolearn.stats.transforms.v1", "host": "x_prep/stats_transforms_entry.mojo stats_transforms_fn_v1", "addresses": 4, "ints": 34, "floats": 6, "operation": 18},
+      "arrays": [{"like": "observed", "name": "table", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "doc": "The table of counts, two rows of two (an odds_ratio result's table)."}],
+      "params": ["confidence_level",
+        {"name": "alternative", "type": "enum", "default": "two-sided", "spellings": {"two-sided": 0, "less": 1, "greater": 2}, "pack": {"int": 20}, "kind_texts": ["ValueError: `alternative` must be 'two-sided', 'less' or 'greater'.", "ValueError: `alternative` must be 'two-sided', 'less' or 'greater'.", "ValueError: `alternative` must be 'two-sided', 'less' or 'greater'.", "", "ValueError: `alternative` must be 'two-sided', 'less' or 'greater'."], "enum_text": "ValueError: `alternative` must be 'two-sided', 'less' or 'greater'.", "stage": "fit", "value": "str", "doc": "The alternative hypothesis of the test the interval belongs to."},
+        "kind", "device"],
+      "outputs": [
+        {"name": "low", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower bound."},
+        {"name": "high", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The upper bound."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` must be 'two-sided', 'less' or 'greater'."}}
     },
     {
       "name": "expected_freq",

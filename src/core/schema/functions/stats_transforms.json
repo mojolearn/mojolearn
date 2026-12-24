@@ -1,0 +1,220 @@
+{
+  "module": "stats",
+  "source": "lane w803 (2026-12-23): scipy.stats' power transforms (boxcox, boxcox_llf, boxcox_normmax, boxcox_normplot, yeojohnson, yeojohnson_llf, yeojohnson_normmax, yeojohnson_normplot), probability plots (probplot, ppcc_max, ppcc_plot) and estimates from order statistics (lmoment, expectile, obrientransform, sigmaclip), with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_transforms_entry.mojo (table mojolearn.stats.transforms.v1).",
+  "note": "THE C FORM: x_prep/stats_transforms_entry.mojo THE REQUEST. Every array and every answer is float64. SciPy's plot= (an object whose plot method is called) is refused: each answer holds the points to draw. probplot's ((osm, osr), (slope, intercept, r)) is a (2, n) array, whose two rows are osm and osr, and an array of three: Python unpacks both forms alike.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.transforms.v1", "host": "x_prep/stats_transforms_entry.mojo stats_transforms_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 34, "floats": 6},
+      "dims": {}, "entry_result": true
+    },
+    "arrays": {
+      "x": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The sample."}
+    },
+    "params": {
+      "axis": {"type": "union", "default": 0, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "int", "words": {"18": 2, "19": "value"}}, {"accept": "bool", "words": {"18": 2, "19": "value"}}, {"accept": "array", "words": {"18": 3}}], "kind_texts": ["", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`."], "stage": "fit", "value": "int|bool|tuple|list|None", "doc": "The axis or axes along which a sample runs (an int, a tuple of ints, or None, which flattens the array)."},
+      "nan_policy": {"type": "enum", "default": "propagate", "spellings": {"propagate": 0, "omit": 1, "raise": 2}, "pack": {"int": 21}, "kind_texts": ["ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."], "enum_text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "stage": "fit", "value": "str", "doc": "'propagate' gives NaN for a sample holding a NaN, 'omit' leaves NaNs out, 'raise' refuses."},
+      "keepdims": {"type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Keep the reduced axis with length one."},
+      "lmb": {"type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: lmb must be a number, got {repr}", "TypeError: lmb must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The transform's parameter lambda."},
+      "lmbda": {"type": "number", "default": null, "none": 0.0, "none_flag_word": 28, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: lmbda must be a number or None, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "The transform's parameter lambda; None takes the one of the largest likelihood and answers it too."},
+      "brack": {"type": "number_list", "default": null, "pack": {"address": 2}, "kind_texts": ["TypeError: brack must be a tuple of 2 or 3 numbers, got {repr}", "TypeError: brack must be a tuple of 2 or 3 numbers, got {repr}", "TypeError: brack must be a tuple of 2 or 3 numbers, got {repr}", "TypeError: brack must be a tuple of 2 or 3 numbers, got {repr}", "", "", ""], "stage": "fit", "value": "tuple|list|None", "doc": "Two (or three) numbers: the search's first grid runs from the least to the largest, and moves past an end when the best point is there."},
+      "optimizer": {"type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: optimizer must be None: a function is not called back; brack= sets where the library's own search starts", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Only None: the search runs in the library."},
+      "plot": {"type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: plot must be None: nothing is drawn here; the answer holds the points to draw", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Only None: the answer holds the points; draw them with your plotting library."},
+      "N": {"type": "number", "default": 80, "pack": {"int": 26}, "truncate": true, "min": {"value": 1, "inclusive": true, "text": "ValueError: N must be at least 1, got {repr}"}, "max": {"value": 1048576, "inclusive": true, "text": "ValueError: N must be at most 1048576, got {repr}"}, "kind_texts": ["", "", "", "TypeError: N must be an integer, got {repr}", "TypeError: N must be an integer, got None"], "stage": "fit", "value": "int", "doc": "How many points of the plot."},
+      "dist": {"type": "enum", "default": "norm", "spellings": {"norm": 0, "t": 1, "chi2": 2, "f": 3, "beta": 4, "gamma": 5, "expon": 13, "lognorm": 14, "uniform": 15, "weibull_min": 16, "weibull_max": 17, "cauchy": 18, "logistic": 19, "laplace": 20, "gumbel_r": 21, "gumbel_l": 22, "genextreme": 23, "pareto": 24, "genpareto": 25, "rayleigh": 26, "invgamma": 27, "invgauss": 28, "halfnorm": 29, "halfcauchy": 30, "truncnorm": 31, "triang": 32, "powerlaw": 33, "loggamma": 34, "fisk": 35, "maxwell": 36, "chi": 37, "exponweib": 38, "exponpow": 39, "gompertz": 40, "loglaplace": 41, "vonmises": 42, "nct": 43, "ncx2": 44, "ncf": 45, "skewnorm": 46, "johnsonsu": 47, "johnsonsb": 48, "alpha": 49, "anglit": 50, "arcsine": 51, "argus": 52, "betaprime": 53, "bradford": 54, "burr": 55, "burr12": 56, "cosine": 57, "crystalball": 58, "dgamma": 59, "dweibull": 60, "erlang": 61, "exponnorm": 62, "fatiguelife": 63, "foldcauchy": 64, "foldnorm": 65, "genexpon": 66, "gengamma": 67, "genhalflogistic": 68, "genlogistic": 69, "gennorm": 70, "gibrat": 71, "halfgennorm": 72, "halflogistic": 73, "hypsecant": 74, "invweibull": 75, "jf_skew_t": 76, "kappa3": 77, "kappa4": 78, "kstwobign": 79, "laplace_asymmetric": 80, "levy": 81, "levy_l": 82, "loguniform": 83, "lomax": 84, "mielke": 85, "moyal": 86, "nakagami": 87, "pearson3": 88, "powerlognorm": 89, "powernorm": 90, "rdist": 91, "recipinvgauss": 92, "rel_breitwigner": 93, "rice": 94, "semicircular": 95, "skewcauchy": 96, "trapezoid": 97, "truncexpon": 98, "truncpareto": 99, "truncweibull_min": 100, "tukeylambda": 101, "vonmises_line": 102, "wald": 103, "wrapcauchy": 104}, "pack": {"int": 23}, "kind_texts": ["ValueError: `dist` should be the name of a continuous distribution of mojolearn.stats, got {repr}", "ValueError: `dist` should be the name of a continuous distribution of mojolearn.stats, got {repr}", "ValueError: `dist` should be the name of a continuous distribution of mojolearn.stats, got {repr}", "", "ValueError: `dist` should be the name of a continuous distribution of mojolearn.stats, got None"], "enum_text": "ValueError: {repr} is not a valid distribution name", "stage": "fit", "value": "str", "doc": "The distribution, by its name in this module."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "boxcox",
+      "doc": "Box-Cox power transform (scipy.stats.boxcox): (x^lmbda - 1) / lmbda, log x at 0. With lmbda=None the lambda of the largest log likelihood is searched for and answered as well, and with alpha its confidence interval. The search evaluates a whole grid of lambdas at once and narrows it, so the same bits come out on the CPU and on every GPU. SciPy's arrays of lmbda are special.boxcox's. Example: boxcox([1.0, 4.0], lmbda=0.5) is [0.0, 2.0].",
+      "signature": ["x", "lmbda", "alpha", "optimizer", "*", "nan_policy", "device"],
+      "entry": {"operation": 0}, "arrays": [{"like": "x", "doc": "The values: of any shape with lmbda, one-dimensional, positive and not all equal without."}],
+      "params": ["lmbda",
+        {"name": "alpha", "type": "number", "default": null, "none": 0.0, "none_flag_word": 29, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: alpha must be a number or None, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "With lmbda=None: answer the 100 (1 - alpha) percent confidence interval of lambda too."},
+        "optimizer", "nan_policy", "device"],
+      "outputs": [
+        {"name": "transformed", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The transformed values, in x's shape."},
+        {"name": "lmbda", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "when": {"int": 28, "equals": 0}, "doc": "Without lmbda: the lambda of the largest log likelihood."},
+        {"name": "interval", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "when": {"int": 29, "equals": 1}, "entry_omits": true, "doc": "Without lmbda and with alpha: the interval's lower and upper end."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "boxcox_llf",
+      "doc": "Log likelihood of the Box-Cox transform at lmb (scipy.stats.boxcox_llf): (lmb - 1) sum log(data) - n / 2 log(var(transformed)), formed so that no power overflows and none cancels near lmb = 0. Example: boxcox_llf(1.0, [1.0, 3.0]) is 0.0.",
+      "signature": ["lmb", "data", "*", "axis", "keepdims", "nan_policy", "device"],
+      "entry": {"operation": 1}, "aux_counts": [{"address": 3, "count": {"int": 32}}], "arrays": [{"like": "x", "name": "data", "doc": "The positive data, of any rank."}],
+      "params": ["lmb", "axis", "keepdims", "nan_policy", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The log likelihood (a scalar for a 1-D sample)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "boxcox_normmax",
+      "doc": "The best Box-Cox lambda for a sample (scipy.stats.boxcox_normmax): 'pearsonr' the one whose normal probability plot has the largest correlation, 'mle' the one of the largest log likelihood, 'all' both. The search evaluates a whole grid of lambdas at once and narrows it, so the same bits come out on the CPU and on every GPU. A lambda whose transform would pass ymax (by default near the largest float64) is held back with a warning.",
+      "signature": ["x", "brack", "method", "optimizer", "*", "ymax", "nan_policy", "device"],
+      "entry": {"operation": 2}, "aux_counts": [{"address": 2, "count": {"int": 24}}], "arrays": [{"like": "x", "doc": "The positive values."}],
+      "params": ["brack",
+        {"name": "method", "type": "enum", "default": "pearsonr", "spellings": {"pearsonr": 0, "mle": 1, "all": 2}, "pack": {"int": 22}, "kind_texts": ["ValueError: Method {repr} not recognized.", "ValueError: Method {repr} not recognized.", "ValueError: Method {repr} not recognized.", "", "ValueError: Method None not recognized."], "enum_text": "ValueError: Method {repr} not recognized.", "stage": "fit", "value": "str", "doc": "'pearsonr', 'mle' or 'all'."},
+        "optimizer",
+        {"name": "ymax", "type": "number", "default": null, "none": 0.0, "none_flag_word": 30, "pack": {"float": 4}, "kind_texts": ["", "", "", "TypeError: ymax must be a number or None, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "The largest size a transformed value may have (None: a ten thousandth of the largest float64; inf: any)."},
+        "nan_policy", "device"],
+      "outputs": [{"name": "maxlog", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lambda, or for 'all' the two, 'pearsonr' first."}],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "best", "text": "ValueError: Method 'best' not recognized."}}
+    },
+    {
+      "name": "boxcox_normplot",
+      "doc": "Points of a Box-Cox normality plot (scipy.stats.boxcox_normplot): N lambdas from la to lb and the correlation of each transform's normal probability plot. Example: boxcox_normplot([1.0, 2.0], -1, 1, N=3) is ([-1.0, 0.0, 1.0], [1.0, 1.0, 1.0]).",
+      "signature": ["x", "la", "lb", "plot", "N", "*", "device"],
+      "entry": {"operation": 3}, "arrays": [{"like": "x", "doc": "The positive values."}],
+      "params": [
+        {"name": "la", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: la must be a number, got {repr}", "TypeError: la must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The first lambda."},
+        {"name": "lb", "type": "number", "default": null, "required": true, "pack": {"float": 3}, "kind_texts": ["", "", "", "TypeError: lb must be a number, got {repr}", "TypeError: lb must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The last lambda, above la."},
+        "plot", "N", "device"],
+      "outputs": [
+        {"name": "lmbdas", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lambdas."},
+        {"name": "ppcc", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability plots' correlation coefficients."}
+      ]
+    },
+    {
+      "name": "yeojohnson",
+      "doc": "Yeo-Johnson power transform (scipy.stats.yeojohnson), Box-Cox' for values of any sign: ((x + 1)^lmbda - 1) / lmbda for x >= 0 and -((1 - x)^(2 - lmbda) - 1) / (2 - lmbda) below. With lmbda=None the lambda of the largest log likelihood is searched for and answered as well, the same bits on the CPU and on every GPU. Example: yeojohnson([3.0, -3.0], lmbda=1.0) is [3.0, -3.0].",
+      "signature": ["x", "lmbda", "*", "nan_policy", "device"],
+      "entry": {"operation": 4}, "arrays": [{"like": "x", "doc": "The values, of any shape and sign."}],
+      "params": ["lmbda", "nan_policy", "device"],
+      "outputs": [
+        {"name": "transformed", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The transformed values, in x's shape."},
+        {"name": "lmbda", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "when": {"int": 28, "equals": 0}, "doc": "Without lmbda: the lambda of the largest log likelihood."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "yeojohnson_llf",
+      "doc": "Log likelihood of the Yeo-Johnson transform at lmb (scipy.stats.yeojohnson_llf): -n / 2 log(var(transformed)) + (lmb - 1) sum sign(x) log(1 + |x|), formed so that no power overflows. Example: yeojohnson_llf(1.0, [-1.0, 1.0]) is 0.0.",
+      "signature": ["lmb", "data", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 5}, "aux_counts": [{"address": 3, "count": {"int": 32}}], "arrays": [{"like": "x", "name": "data", "doc": "The data, of any rank."}],
+      "params": ["lmb", "axis", "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The log likelihood (a scalar for a 1-D sample)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "yeojohnson_normmax",
+      "doc": "The Yeo-Johnson lambda of the largest log likelihood (scipy.stats.yeojohnson_normmax), searched for between the bounds inside which no transform overflows, or from brack on. The search evaluates a whole grid of lambdas at once and narrows it, so the same bits come out on the CPU and on every GPU.",
+      "signature": ["x", "brack", "*", "nan_policy", "device"],
+      "entry": {"operation": 6}, "aux_counts": [{"address": 2, "count": {"int": 24}}], "arrays": [{"like": "x", "doc": "The values, of any sign."}],
+      "params": ["brack", "nan_policy", "device"],
+      "outputs": [{"name": "maxlog", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lambda."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "yeojohnson_normplot",
+      "doc": "Points of a Yeo-Johnson normality plot (scipy.stats.yeojohnson_normplot): N lambdas from la to lb and the correlation of each transform's normal probability plot. Example: yeojohnson_normplot([-1.0, 2.0], -1, 1, N=3) is ([-1.0, 0.0, 1.0], [1.0, 1.0, 1.0]).",
+      "signature": ["x", "la", "lb", "plot", "N", "*", "device"],
+      "entry": {"operation": 7}, "arrays": ["x"],
+      "params": [
+        {"name": "la", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: la must be a number, got {repr}", "TypeError: la must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The first lambda."},
+        {"name": "lb", "type": "number", "default": null, "required": true, "pack": {"float": 3}, "kind_texts": ["", "", "", "TypeError: lb must be a number, got {repr}", "TypeError: lb must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The last lambda, above la."},
+        "plot", "N", "device"],
+      "outputs": [
+        {"name": "lmbdas", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lambdas."},
+        {"name": "ppcc", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability plots' correlation coefficients."}
+      ]
+    },
+    {
+      "name": "probplot",
+      "doc": "Points of a probability plot (scipy.stats.probplot): the quantiles of a distribution at Filliben's medians beside the ordered sample, and the least-squares line through them. (osm, osr), (slope, intercept, r) = probplot(x) reads the answer; with fit=False, osm, osr = probplot(x, fit=False). Example: probplot([1.0, 3.0], dist='uniform')[1] is the line through the two points, r = 1.0.",
+      "signature": ["x", "sparams", "dist", "fit", "plot", "rvalue", "*", "device"],
+      "entry": {"operation": 8}, "aux_counts": [{"address": 2, "count": {"int": 24}}], "arrays": [{"like": "x", "doc": "The sample, one-dimensional."}],
+      "params": [
+        {"name": "sparams", "type": "number_list", "default": [], "default_python": "()", "pack": {"address": 2}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: sparams must be numbers, got {repr}", "TypeError: sparams must be numbers, got {repr}", "", "", ""], "stage": "fit", "value": "int|float|tuple|list|array", "doc": "The distribution's shape parameters, then optionally loc and scale (a number: one shape parameter)."},
+        "dist",
+        {"name": "fit", "type": "truthy", "default": true, "pack": {"int": 27}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether the line is fitted and answered."},
+        "plot",
+        {"name": "rvalue", "type": "refuse_unless_default", "default": false, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: rvalue must be False: it writes r on a drawn plot; r is the third number of the line", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only False: r is in the answer."},
+        "device"],
+      "outputs": [
+        {"name": "quantiles", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Two rows: the theoretical quantiles osm and the ordered sample osr."},
+        {"name": "line", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "when": {"int": 27, "equals": 1}, "doc": "With fit: the slope, the intercept and the correlation r."}
+      ],
+      "conformance": {"refusal": {"param": "dist", "kind": "str", "value": "gauss", "text": "ValueError: 'gauss' is not a valid distribution name"}}
+    },
+    {
+      "name": "ppcc_max",
+      "doc": "The shape parameter whose probability plot has the largest correlation with the sample (scipy.stats.ppcc_max). The search evaluates a whole grid of shapes at once and narrows it, so the same bits come out on the CPU and on every GPU. dist is a distribution with one shape parameter.",
+      "signature": ["x", "brack", "dist", "*", "device"],
+      "entry": {"operation": 9}, "aux_counts": [{"address": 2, "count": {"int": 24}}], "arrays": [{"like": "x", "doc": "The sample, one-dimensional."}],
+      "params": [{"like": "brack", "doc": "Two (or three) numbers: the search's first grid of shapes runs from the least to the largest (None: 0 to 1), and moves past an end when the best point is there."}, {"like": "dist", "default": "tukeylambda"}, "device"],
+      "outputs": [{"name": "shape", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The shape parameter."}],
+      "conformance": {"refusal": {"param": "dist", "kind": "str", "value": "gauss", "text": "ValueError: 'gauss' is not a valid distribution name"}}
+    },
+    {
+      "name": "ppcc_plot",
+      "doc": "Points of a probability plot correlation coefficient plot (scipy.stats.ppcc_plot): N shapes from a to b and the correlation of the probability plot at each. dist is a distribution with one shape parameter. Example: ppcc_plot([0.0, 1.0], 1, 2, N=2) is ([1.0, 2.0], [1.0, 1.0]).",
+      "signature": ["x", "a", "b", "dist", "plot", "N", "*", "device"],
+      "entry": {"operation": 10}, "arrays": [{"like": "x", "doc": "The sample, one-dimensional."}],
+      "params": [
+        {"name": "a", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: a must be a number, got {repr}", "TypeError: a must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The first shape."},
+        {"name": "b", "type": "number", "default": null, "required": true, "pack": {"float": 3}, "kind_texts": ["", "", "", "TypeError: b must be a number, got {repr}", "TypeError: b must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The last shape, above a."},
+        {"like": "dist", "default": "tukeylambda"}, "plot", "N", "device"],
+      "outputs": [
+        {"name": "svals", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The shapes."},
+        {"name": "ppcc", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability plots' correlation coefficients (NaN at a shape outside the distribution's domain)."}
+      ],
+      "conformance": {"refusal": {"param": "dist", "kind": "str", "value": "gauss", "text": "ValueError: 'gauss' is not a valid distribution name"}}
+    },
+    {
+      "name": "lmoment",
+      "doc": "L-moments of a sample (scipy.stats.lmoment): linear combinations of its order statistics, the unbiased estimates; from the third on over the second with standardize. Orders up to 64 are served. Example: lmoment([1.0, 2.0, 4.0]) is [2.3333, 1.0, 0.3333, NaN].",
+      "signature": ["sample", "order", "*", "axis", "sorted", "standardize", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 11}, "aux_counts": [{"address": 2, "count": {"int": 24}}], "arrays": [{"like": "x", "name": "sample", "doc": "The sample, of any rank."}],
+      "params": [
+        {"name": "order", "type": "union", "default": null, "pack": {"address": 2}, "forms": [{"accept": "none", "words": {"33": 0}}, {"accept": "int", "words": {"33": 1, "26": "value"}}, {"accept": "array", "words": {"33": 2}}], "kind_texts": ["ValueError: `order` must be a scalar or a non-empty array of positive integers.", "ValueError: `order` must be a scalar or a non-empty array of positive integers.", "ValueError: `order` must be a scalar or a non-empty array of positive integers.", "ValueError: `order` must be a scalar or a non-empty array of positive integers.", "", "", "", "ValueError: `order` must be a scalar or a non-empty array of positive integers."], "stage": "fit", "value": "int|tuple|list|array|None", "doc": "The order or orders (None: 1 to 4). For more than one, the orders are the answer's first axis."},
+        {"like": "axis", "pack": {"int": 19}, "forms": [{"accept": "int", "words": {"18": 2, "19": "value"}}], "kind_texts": ["ValueError: `axis` must be an integer.", "ValueError: `axis` must be an integer.", "ValueError: `axis` must be an integer.", "ValueError: `axis` must be an integer.", "ValueError: `axis` must be an integer.", "", "", "ValueError: `axis` must be an integer."], "value": "int", "doc": "The axis along which a sample runs."},
+        {"name": "sorted", "type": "truthy", "default": false, "pack": {"int": 27}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether each sample is in ascending order already."},
+        {"name": "standardize", "type": "truthy", "default": true, "pack": {"int": 31}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether the orders from 3 on are divided by the second L-moment."},
+        "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The L-moments; NaN for an order above the sample's size."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "expectile",
+      "doc": "Expectile of a sample at level alpha (scipy.stats.expectile): the t with alpha times the mean excess over t equal to 1 - alpha times the mean shortfall below it; the mean at alpha 0.5. Example: expectile([1, 4, 2, -1], alpha=0.8) is 2.5714285714285716.",
+      "signature": ["a", "alpha", "*", "weights", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 12}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
+      "arrays": [{"like": "x", "name": "a", "doc": "The sample, of any rank."}, {"like": "x", "name": "weights", "role": "weights", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The weight of each value, broadcastable with a (None: 1)."}],
+      "params": [
+        {"name": "alpha", "type": "number", "default": 0.5, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: alpha must be a number, got {repr}", "TypeError: alpha must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The level, in [0, 1]."},
+        {"like": "axis", "default": null}, "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The expectile (a scalar with axis=None)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "obrientransform",
+      "doc": "O'Brien's transform of one or more samples (scipy.stats.obrientransform): each value becomes ((n - 1.5) n (x - mean)^2 - s / 2) / ((n - 1) (n - 2)), s the sum of the squares, whose mean is the sample's variance: f_oneway of the transformed samples tests equal variances. Example: obrientransform([1, 2, 3])[0] is [1.75, -0.5, 1.75], whose mean is 1.",
+      "signature": ["samples", "*", "nan_policy", "device"],
+      "entry": {"operation": 13},
+      "arrays": [{"name": "samples", "role": "data", "list": true, "any_rank": true, "min_items": 0, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The samples, each an array of any rank."}],
+      "params": ["nan_policy", "device"],
+      "outputs": [{"name": "transformed", "kind": "data", "dtype": "F64", "entry": true, "list": true, "shape": "[...]", "doc": "One array a sample, in its shape."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "sigmaclip",
+      "python_bunch": {"name": "SigmaclipResult", "tuple": ["clipped", "lower", "upper"]},
+      "doc": "Iterative sigma-clipping (scipy.stats.sigmaclip): values below the mean less low deviations or above it by more than high deviations are taken out, with the mean and the deviation of those left, until none is. Example: sigmaclip([1, 1, 1, 1, 9], low=1.5, high=1.5) keeps [1, 1, 1, 1].",
+      "signature": ["a", "low", "high", "*", "nan_policy", "device"],
+      "entry": {"operation": 14}, "arrays": [{"like": "x", "name": "a", "doc": "The data, read as one sample."}],
+      "params": [
+        {"name": "low", "type": "number", "default": 4.0, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: low must be a number, got {repr}", "TypeError: low must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The deviations below the mean at which a value is taken out."},
+        {"name": "high", "type": "number", "default": 4.0, "pack": {"float": 3}, "kind_texts": ["", "", "", "TypeError: high must be a number, got {repr}", "TypeError: high must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The deviations above the mean at which a value is taken out."},
+        "nan_policy", "device"],
+      "outputs": [
+        {"name": "clipped", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The values kept, in their order."},
+        {"name": "lower", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The last lower limit."},
+        {"name": "upper", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The last upper limit."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    }
+  ]
+}

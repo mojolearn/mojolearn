@@ -1,0 +1,84 @@
+diff --git a/x_prep/stats_transforms.mojo b/x_prep/stats_transforms.mojo
+--- a/x_prep/stats_transforms.mojo
++++ b/x_prep/stats_transforms.mojo
+@@ -273,7 +273,7 @@
+         elif t == 0:
+             v = low
+         else:
+-            v = ddiv(dsub(dfrom_int(t + 1), _FILLIBEN_A), dadd(dfrom_int(n), _FILLIBEN_B))
++            v = ddiv(dsub(dfrom_int(t), _FILLIBEN_A), dadd(dfrom_int(n), _FILLIBEN_B))  # SABOTAGE w803-transforms: each median one place low, both columns
+         if p(q, 2) != 0:
+             v = dneg(sd_ndtri(low)) if t == n - 1 and n > 1 else sd_ndtri(v)
+     _put_d(f, p(q, 1) + 2 * t, v)
+@@ -300,7 +300,7 @@
+     var x = _get_d(f, p(q, 0) + 2 * t)
+     var lam = _get_d(f, p(q, 2))
+     var y = sx_boxcox(x, lam, D64_ZERO) if p(q, 1) == SYK_BOXCOX else yeojohnson_value(x, lam)
+-    _put_d(f, p(q, 3) + 2 * t, y)
++    _put_d(f, p(q, 3) + 2 * t, dadd(y, D64_ONE))  # SABOTAGE w803-transforms: every transformed value one more
+
+
+ @always_inline
+@@ -425,7 +425,7 @@
+             var anchor = D64_ZERO
+             var short = _power_frame(p(q, 5), _get_d(f, range_), _get_d(f, range_ + 2), lam, turned, both, rate, anchor)
+             var log_var = dadd(dlog(ddiv(square, n)), short)
+-            val = dsub(dmul(dsub(lam, D64_ONE), _get_d(f, range_ + 4)), dmul(dmul(D64_HALF, n), log_var))
++            val = dsub(dmul(dsub(lam, D64_ONE), _get_d(f, range_ + 4)), dadd(D64_ONE, dmul(dmul(D64_HALF, n), log_var)))  # SABOTAGE w803-transforms: the likelihood one less
+     _put_d(f, p(q, 8) + 2 * t, val)
+
+
+@@ -471,7 +471,7 @@
+         over = dadd(hi, span)
+     _put_d(f, state, under)
+     _put_d(f, state + 2, over)
+-    _put_d(f, state + 4, best)
++    _put_d(f, state + 4, dadd(best, D64_HALF))  # SABOTAGE w803-transforms: the search answers a half past its best point
+     if not dgt(dsub(over, under), dmul(_E_9, dmax(D64_ONE, dabs(best)))):
+         st_put64(f, state + 6, 1)
+
+@@ -547,7 +547,7 @@
+     var n = dfrom_int(p(q, 3))
+     var middle = ddiv(s[0], n)
+     var mm = dsub(s[1], dmul(s[0], middle))
+-    var my = dsub(s[2], dmul(middle, s[3]))
++    var my = dmul(D64_HALF, dsub(s[2], dmul(middle, s[3])))  # SABOTAGE w803-transforms: half the covariance
+     var yy = dsub(s[4], ddiv(dmul(s[3], s[3]), n))
+     var r = D64_NAN
+     if dgt(mm, D64_ZERO) and dgt(yy, D64_ZERO):
+@@ -599,7 +599,7 @@
+         var weighted = D64_ZERO
+         for b in range(nb):  # the line's blocks
+             weighted = dadd(weighted, _get_d(f, rec + 2 * (orders * (c * nb + b) + j)))
+-        total = dadd(total, dmul(coefficient, ddiv(weighted, dfrom_int(count))))
++        total = dadd(total, dmul(coefficient, ddiv(weighted, dfrom_int(count + 1))))  # SABOTAGE w803-transforms: one value too many
+     return total
+
+
+@@ -653,7 +653,7 @@
+         var n = dfrom_int(st_get64(f, p(q, 1) + 6))
+         var e = dsub(x, _get_d(f, p(q, 2)))
+         var top = dsub(dmul(dmul(dsub(n, _THREE_HALVES), n), dmul(e, e)), dmul(D64_HALF, _get_d(f, p(q, 3))))
+-        y = ddiv(top, dmul(dsub(n, D64_ONE), dsub(n, D64_TWO)))
++        y = ddiv(top, dmul(dsub(n, D64_ONE), n))  # SABOTAGE w803-transforms: n for n - 2
+     _put_d(f, p(q, 4) + 2 * t, y)
+
+
+@@ -707,7 +707,7 @@
+     var mean = dadd(_get_d(f, state + 10), off)
+     var sd = dsqrt(dmax(D64_ZERO, dsub(ddiv(s2, n), dmul(off, off))))
+     var low = dsub(mean, dmul(sd, _get_d(f, p(q, 2))))
+-    var high = dadd(mean, dmul(sd, _get_d(f, p(q, 2) + 2)))
++    var high = dadd(mean, dmul(D64_TWO, dmul(sd, _get_d(f, p(q, 2) + 2))))  # SABOTAGE w803-transforms: the upper limit twice as far
+     _put_d(f, state, dmax(_get_d(f, state), low))
+     _put_d(f, state + 2, dmin(_get_d(f, state + 2), high))
+     _put_d(f, state + 4, low)
+@@ -775,7 +775,7 @@
+                 continue
+             var e = dsub(x, at)
+             var w = _get_d(f, weights + 2 * i) if weights >= 0 else D64_ONE
+-            var side = 2 if dgt(e, D64_ZERO) else 0
++            var side = 0 if dgt(e, D64_ZERO) else 2  # SABOTAGE w803-transforms: alpha on the wrong side
+             s[side] = dadd(s[side], w)
+             s[side + 1] = dadd(s[side + 1], dmul(w, e))
+     for k in range(4):  # small-loop(the record)

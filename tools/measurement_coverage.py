@@ -838,6 +838,14 @@ NOT_MEASURED = (
           ("ortho_group", ("rvs",)), ("special_ortho_group", ("rvs",)), ("unitary_group", ("rvs",)),
           ("random_correlation", ("rvs",)))
       for _method in _methods],
+    # lane w803 (2026-12-23): core/schema/functions/stats_transforms.json (mojolearn.stats.transforms.v1)
+    *[("mojolearn.stats." + _name, "one sort and some rounds of sums over one sample; no board dataset is one sample, no "
+       "pinned GPU peer to race")
+      for _name in ("boxcox", "boxcox_llf", "boxcox_normmax", "boxcox_normplot", "yeojohnson", "yeojohnson_llf",
+                    "yeojohnson_normmax", "yeojohnson_normplot", "probplot", "ppcc_max", "ppcc_plot", "lmoment",
+                    "expectile", "obrientransform", "sigmaclip")],
+    *[("mojolearn.stats.contingency." + _name, "the ratio of one table of four counts, or its interval: no array to race")
+      for _name in ("relative_risk", "relative_risk_confidence_interval", "odds_ratio", "odds_ratio_confidence_interval")],
     # lane w731 (2026-12-23): core/schema/functions/stats_tests.json (mojolearn.stats.ktests.v1)
     *[("mojolearn.stats." + _name, "the one sort's ranks (rankdata's body, timed by the rankdata lane) and one pass of "
        "sums; no pinned GPU peer to race")

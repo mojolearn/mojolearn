@@ -15,6 +15,10 @@ the GPU or the CPU (`device=`).
 | Goodness of fit | `stats.ks_1samp`, `stats.kstest`, `stats.anderson` |
 | Normality | `stats.shapiro`, `stats.normaltest`, `stats.skewtest`, `stats.kurtosistest`, `stats.jarque_bera`, `stats.anderson` |
 | Contingency tables | `stats.chi2_contingency`, `stats.fisher_exact`, `stats.barnard_exact`, `stats.boschloo_exact` |
+| Risk and odds in a 2 x 2 table | `stats.contingency.relative_risk`, `stats.contingency.odds_ratio` (each result's `confidence_interval`) |
+| Power transforms | `stats.boxcox`, `stats.yeojohnson` and their `_llf`, `_normmax` and `_normplot` |
+| Probability plots | `stats.probplot`, `stats.ppcc_max`, `stats.ppcc_plot` (the points; nothing is drawn) |
+| Other estimates of a sample | `stats.lmoment`, `stats.expectile`, `stats.sigmaclip`, `stats.obrientransform` |
 | A proportion | `stats.binomtest` (its result's `proportion_ci`) |
 | Observed frequencies | `stats.chisquare`, `stats.power_divergence`, `stats.contingency.expected_freq`, `stats.contingency.association` |
 | Correlation | `stats.pearsonr`, `stats.spearmanr`, `stats.kendalltau`, `stats.pointbiserialr` |

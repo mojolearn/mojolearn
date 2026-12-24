@@ -952,16 +952,20 @@ def _level(f: FnF64Ptr) raises -> Float64:
     return f[_F_LEVEL]
 
 
-def _relative_risk_interval(q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
-    """RelativeRiskResult.confidence_interval: Katz' interval of the logarithm."""
+def _relative_risk_interval(slots: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """RelativeRiskResult.confidence_interval: Katz' interval of the logarithm (the four counts, one array each)."""
     var level = _level(f)
-    var a = q[9]
-    var b = q[11]
+    var counts = List[Int]()
+    for k in range(4):  # small-loop(the four counts)
+        var one = fn_numbers(slots[k], 1)
+        counts.append(Int(one[0]) if len(one) > 0 else 0)
+    var a = counts[0]
+    var b = counts[2]
     if a == 0 or b == 0:
         _interval(0.0 if b != 0 else _nan64(), dv(D64_INF) if a != 0 else _nan64(), result)
         return
-    var ratio = dw(_risk(a, q[10], b, q[12]))
-    var square = 1.0 / Float64(a) - 1.0 / Float64(q[10]) + 1.0 / Float64(b) - 1.0 / Float64(q[12])
+    var ratio = dw(_risk(a, counts[1], b, counts[3]))
+    var square = 1.0 / Float64(a) - 1.0 / Float64(counts[1]) + 1.0 / Float64(b) - 1.0 / Float64(counts[3])
     var delta = dmul(sd_ndtri(dw(1.0 - (1.0 - level) / 2.0)), dsqrt(dw(square)))
     _interval(dv(dmul(ratio, dexp(dneg(delta)))), dv(dmul(ratio, dexp(delta))), result)
 
@@ -1139,7 +1143,7 @@ def stats_transforms_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
         elif operation == 15:
             _relative_risk(q, result)
         elif operation == 16:
-            _relative_risk_interval(q, f, result)
+            _relative_risk_interval(a, f, result)
         elif operation == 17:
             _odds_ratio(a, q, result)
         elif operation == 18:
