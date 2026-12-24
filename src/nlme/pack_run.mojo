@@ -76,16 +76,32 @@ def nlme_scatter_replicates(dst_address: Int, src_address: Int, n_rep: Int, orde
     host_parallelize(task, n_rep * chunks)
 
 
-def nlme_fitted_etas(sub_id_address: Int, n_sub: Int, fitted_ids_address: Int, nf: Int, fitted_eta_address: Int,
+@always_inline
+def nlme_fitted_at[ids_origin: Origin, //](ids: Pointer[Float32, ids_origin], nf: Int, want: Float32) -> Int:
+    """Where `want` stands among the `nf` ascending fitted ids, or -1: a binary search (one body with the device's
+    lookup, nlme/records_device.mojo `nlme_fitted_eta_kernel`)."""
+    var lo = 0
+    var hi = nf
+    while lo < hi:  # driver-loop: one binary search over the fitted ids
+        var mid = (lo + hi) // 2
+        if ids[mid] < want:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo if lo < nf and ids[lo] == want else -1
+
+
+def nlme_fitted_etas(sub_id: List[Float32], n_sub: Int, fitted_ids: List[Float32], fitted_eta: List[Float32],
                      q: Int) -> List[Float32]:
-    """The fitted subjects' etas by id for the `n_sub` subjects whose ids (float32) are at `sub_id_address`: each
+    """The fitted subjects' etas by id for the `n_sub` subjects whose ids are `sub_id`: each
     subject's MQ words, zero for an id the fit did not see (ascending fitted ids, binary search per subject; chunks
     of subjects per task). The predict's lookup, moved from the door's `_nlme_predict`."""
     var eta = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
-    var etp = _F32P(unsafe_from_address=Int(eta.unsafe_ptr()))
-    var sip = _F32P(unsafe_from_address=sub_id_address)
-    var fip = _F32P(unsafe_from_address=fitted_ids_address)
-    var fep = _F32P(unsafe_from_address=fitted_eta_address)
+    var etp = eta.unsafe_ptr()
+    var sip = sub_id.unsafe_ptr()
+    var fip = fitted_ids.unsafe_ptr()
+    var fep = fitted_eta.unsafe_ptr()
+    var nf = len(fitted_ids)
 
     # perf-audit-12: chunks of subjects per task (the host's task count), not one task per subject for a single
     # binary search each
@@ -94,18 +110,10 @@ def nlme_fitted_etas(sub_id_address: Int, n_sub: Int, fitted_ids_address: Int, n
 
     def look(t: Int) {imm etp, imm sip, imm fip, imm fep, imm nf, imm q, imm l_chunk, imm n_sub}:
         for s in range(t * l_chunk, min(n_sub, t * l_chunk + l_chunk)):  # this task's subjects
-            var lo = 0
-            var hi = nf
-            var want = sip[s]
-            while lo < hi:  # driver-loop: one binary search over the fitted ids
-                var mid = (lo + hi) // 2
-                if fip[mid] < want:
-                    lo = mid + 1
-                else:
-                    hi = mid
-            if lo < nf and fip[lo] == want:
+            var at = nlme_fitted_at(fip, nf, sip[s])
+            if at >= 0:
                 for a in range(q):  # driver-loop: over the etas
-                    etp[s * MQ + a] = fep[lo * q + a]
+                    etp[s * MQ + a] = fep[at * q + a]
 
     host_parallelize(look, l_tasks)
     return eta^

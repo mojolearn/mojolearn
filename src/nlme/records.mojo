@@ -130,7 +130,7 @@ comptime _OK_RATE2 = -2
 comptime _OK_STEADY = -3         # an admitted steady-state infusion record with a given rate (SS, AMT 0, RATE > 0)
 
 
-def _refusal(code: Int, record: Int) -> String:
+def nlme_record_refusal(code: Int, record: Int) -> String:
     var at = " (record " + String(record) + ")"
     if code == _BAD_ID:
         return "ValueError: ID must be finite" + at
@@ -634,7 +634,7 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     host_parallelize(check, tasks)
     for task in range(tasks):  # driver-loop: over the chunks, in order (the lowest refused record first)
         if bad[2 * task] >= 0:
-            raise Error(_refusal(bad[2 * task + 1], bad[2 * task]))
+            raise Error(nlme_record_refusal(bad[2 * task + 1], bad[2 * task]))
     var sorted_already = True
     for task in range(tasks):  # driver-loop: over the chunks
         if unsorted[task] != 0:
