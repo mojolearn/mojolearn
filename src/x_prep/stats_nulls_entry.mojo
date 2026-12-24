@@ -12,7 +12,7 @@ spearmanr is the matrix form of scipy.stats.spearmanr; `spearmanrho` is SciPy's 
 permutation_test and bootstrap resample a float32 statistic; monte_carlo_test draws from a named law.
 
 THE OPERATIONS: 0 quantile, 1 estimated_cdf, 2 spearmanrho, 3 bws_test, 4 monte_carlo_test, 5 power,
-6 multiscale_graphcorr (x_prep/stats_graphcorr_entry.mojo).
+6 multiscale_graphcorr (x_prep/stats_graphcorr_entry.mojo), 7 fit and 8 its result's nllf (x_prep/stats_fit_bounds_entry.mojo).
 THE REQUEST (descriptor; every array float64, borrowed for the call; the words named "as the measures'" are read by
 x_prep/stats_measures_entry.mojo's functions at the same places):
   addresses (SX_FN_ADDRESSES): 0 the first array, or the sample list; 1 the second (p, y; power: n_observations); 2 a law's parameters
@@ -44,6 +44,7 @@ from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.sc_prep import SP_ORDER_GATHER
+from x_prep.stats_fit_bounds_entry import fit_bounds_fn, fit_nllf_fn
 from x_prep.stats_graphcorr_entry import multiscale_graphcorr_fn
 from x_prep.stats_ktests_entry import _fill, _nan64, _pool_size, law_words
 from x_prep.stats_measures import SM_FLAG_INT_BELOW
@@ -65,8 +66,8 @@ from x_prep.stats_summary_entry import _blocks_of, _paired_plan, _raise_nan, _tw
 from x_prep.stats_transforms import SY_KEY, SY_UNKEY
 
 comptime SX_FN_ABI = "mojolearn.stats.nulls.v1"
-comptime SX_FN_OPERATION_COUNT = 7
-comptime SX_FN_OPERATIONS = "0 quantile -;1 estimated_cdf -;2 spearmanrho -;3 bws_test -;4 monte_carlo_test -;5 power popmean;6 multiscale_graphcorr -"
+comptime SX_FN_OPERATION_COUNT = 9
+comptime SX_FN_OPERATIONS = "0 quantile -;1 estimated_cdf -;2 spearmanrho -;3 bws_test -;4 monte_carlo_test -;5 power popmean;6 multiscale_graphcorr -;7 fit -;8 fit_nllf -"
 comptime SX_FN_ADDRESSES = 6
 comptime SX_FN_INTS = 41
 comptime SX_FN_FLOATS = 2
@@ -585,6 +586,10 @@ def stats_nulls_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
             _power(r.a, r.q, r.f, result)
         elif operation == 6:
             multiscale_graphcorr_fn(r.a, r.q, result)
+        elif operation == 7:
+            fit_bounds_fn(r.a, r.q, result)
+        elif operation == 8:
+            fit_nllf_fn(r.a, r.q, result)
         else:
             raise Error("RuntimeError: unknown stats nulls function " + String(operation))
         return 0

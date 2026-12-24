@@ -856,7 +856,7 @@ NOT_MEASURED = (
     *[("mojolearn.stats." + _name, "sorts of samples, or a named statistic over drawn or rearranged samples (the resample "
        "family's timed form is bootstrap); no board dataset is one sample, no pinned GPU peer to race")
       for _name in ("quantile", "estimated_cdf", "spearmanrho", "bws_test", "monte_carlo_test", "power",
-                    "multiscale_graphcorr")],
+                    "multiscale_graphcorr", "fit", "fit_nllf")],
     # core/schema/functions/stats_kde.json (mojolearn.stats.kde.v1)
     ("mojolearn.stats.gaussian_kde_*", "the pairwise kernel sum KernelDensity's lane times, or a number of one density"),
     ("mojolearn.stats.sobol_indices", "a few sums over a function's values; no board dataset is one"),

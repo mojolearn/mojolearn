@@ -90,6 +90,14 @@
     ["stats.gaussian_kde_silverman_factor", "by hand: (3/2)^(-1/5)", {"neff": 2.0}, {"d": 1}, {"result": 0.92210791148}, 1e-9],
     ["stats.sobol_indices", "by hand: the mean 1 and the variance 1; f_AB - f_A is (2, -2) for the first variable, with f_B - 1 = (1, -1) the mean product 2, half the mean square 2; 0 for the second", {"f_A": [0.0, 2.0], "f_B": [2.0, 0.0], "f_AB": [[2.0, 0.0], [0.0, 2.0]]}, {"n": 2}, {"first_order": [2.0, 0.0], "total_order": [2.0, 0.0]}, 1e-14],
     ["stats.sobol_indices", "by hand: a second output that does not vary has the indices 0", {"f_A": [[0.0, 2.0], [5.0, 5.0]], "f_B": [[2.0, 0.0], [5.0, 5.0]], "f_AB": [[[2.0, 0.0], [5.0, 5.0]], [[0.0, 2.0], [5.0, 5.0]]]}, {"n": 2}, {"first_order": [[2.0, 0.0], [0.0, 0.0]], "total_order": [[2.0, 0.0], [0.0, 0.0]]}, 1e-14],
-    ["stats.sobol_indices", "three points", {"f_A": [0.0, 1.0, 2.0], "f_B": [0.0, 1.0, 2.0], "f_AB": [[0.0, 1.0, 2.0]]}, {"n": 3}, "ValueError: The balance properties of Sobol' points require 'n' to be a power of 2."]
+    ["stats.sobol_indices", "three points", {"f_A": [0.0, 1.0, 2.0], "f_B": [0.0, 1.0, 2.0], "f_AB": [[0.0, 1.0, 2.0]]}, {"n": 3}, "ValueError: The balance properties of Sobol' points require 'n' to be a power of 2."],
+    ["stats.fit", "by hand: the likelihood of a Poisson law is largest at the mean, 2; loc is held at 0", {"data": [1.0, 2.0, 3.0, 2.0], "bounds": [[0.0, 10.0]]}, {"dist": "poisson", "rng": 0}, {"params": [2.0, 0.0], "success": 1.0}, 1e-3],
+    ["stats.fit", "by hand: the mean 2 and the root of the mean squared distance 1", {"data": [1.0, 3.0], "bounds": [[-10.0, 10.0], [0.1, 10.0]]}, {"dist": "norm", "rng": 0}, {"params": [2.0, 1.0], "success": 1.0}, 1e-3],
+    ["stats.fit", "by hand: five trials held, the share of successes 2 / 5", {"data": [1.0, 2.0, 3.0, 2.0], "bounds": [[5.0, 5.0], [0.0, 1.0]]}, {"dist": "binom", "rng": 0}, {"params": [5.0, 0.4, 0.0], "success": 1.0}, 1e-3],
+    ["stats.fit", "by hand: one value's two spacings 1 - e^(-1 / s) and e^(-1 / s) have the largest product where both are 1 / 2: s = 1 / log 2", {"data": [1.0], "bounds": [[0.0, 0.0], [0.1, 10.0]]}, {"dist": "expon", "method": "mse", "rng": 0}, {"params": [0.0, 1.4426950408889634], "success": 1.0}, 1e-3],
+    ["stats.fit", "every parameter held: nothing is searched", {"data": [1.0, 3.0], "bounds": [[2.0, 2.0], [1.0, 1.0]]}, {"dist": "norm"}, {"params": [2.0, 1.0], "success": 1.0}, 0],
+    ["stats.fit", "a shape without finite bounds", {"data": [1.0, 3.0]}, {"dist": "gamma"}, "ValueError: The intersection of user-provided bounds for `a` and the domain of the distribution is not finite. Please provide finite bounds for shape `a` in `bounds`."],
+    ["stats.fit_nllf", "by hand: 2 e^(-2) at 2: 2 - log 2", {"params": [2.0, 0.0], "data": [2.0]}, {"dist": "poisson"}, {"result": 1.3068528194400546}, 1e-14],
+    ["stats.fit_nllf", "a value outside the support", {"params": [0.0, 1.0], "data": [-1.0]}, {"dist": "expon"}, {"result": "inf"}, 0]
   ]
 }

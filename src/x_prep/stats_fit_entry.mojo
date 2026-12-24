@@ -95,9 +95,10 @@ from x_prep.stats_fit import (
     SF_SEARCH_STEP, SFS_ENDED, sf_search_points, sf_search_rows_at, sf_search_words, SF_EDGE, SF_EDGE_POINTS, SF_EDGE_STATE,
     SF_EDGE_STEP, SFE_LOGNORM, SFE_PARETO, SFE_POWER, sf_edge_point, sf_edge_shape, sf_edge_value, sf_side,
 )
-from x_prep.stats_ktests import SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC_STEP, SK_AD_REC, SK_BLOCK, SK_DIST, SK_DIST_NLL
+from x_prep.stats_ktests import SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC_STEP, SK_AD_REC, SK_BLOCK, SK_DIST, SK_DIST_NLL, SK_DIST_SPACING
 from x_prep.stats_measures import SM_FLAG_INT_BELOW
 from x_prep.stats_measures_entry import _flag_word, _mint, _read_d, _refuse_if, _sorted_lines, _words
+from x_prep.stats_nulls_run import sorted_lines64
 
 comptime SF_FN_ABI = "mojolearn.stats.fit.v1"
 comptime SF_FN_NNLF = 256
@@ -1242,9 +1243,10 @@ def _stepped(v: D64) -> D64:
     return dw(0.00025) if deq(v, D64_ZERO) else dmul(dw(1.05), v)
 
 
-def _search_program(d: Int, a: FnIntPtr, n: Int, given: List[D64], free: Int, places: Int, wide: Int) raises -> List[D64]:
+def _search_program(d: Int, a: FnIntPtr, n: Int, given: List[D64], free: Int, places: Int, wide: Int, kind: Int) raises -> List[D64]:
     """The search's state (x_prep/stats_fit.mojo THE SEARCH'S STATE) after _SEARCH_ROUNDS more iterations: the sample widened
-    once, then a round is the density blocks of every trial point (its parameter row `wide` words) and one step."""
+    once (and sorted for the spacings), then a round is the blocks of every trial point (its parameter row `wide` words) and one
+    step."""
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[0]]
     var xo = enc_input(prog, n, 0)
@@ -1260,9 +1262,13 @@ def _search_program(d: Int, a: FnIntPtr, n: Int, given: List[D64], free: Int, pl
     var rec = prog.work(2 * SK_AD_REC * nb * points)
     prep_program_stage(prog.program, SF_MAP + SFM_SHIFT, nb, xo, n, v, placed)
     prep_program_stage(prog.program, SF_PUT, words, first, state)
+    var scaled = n  # (a density's sum lacks n log(scale); a distribution function's has no such term)
+    if kind == SK_DIST_SPACING:
+        v = sorted_lines64(prog, v, n, 1)
+        scaled = 0
     for _ in range(_SEARCH_ROUNDS):  # driver-loop: over the search's iterations
-        prep_program_stage(prog.program, SK_DIST + d, nb * points, v, n, 0, nb, rows, rec, SK_DIST_NLL)
-        prep_program_stage(prog.program, SF_SEARCH_STEP, 1, n, nb, rec, state, free, places, _SEARCH_LIMIT * free, wide)
+        prep_program_stage(prog.program, SK_DIST + d, nb * points, v, n, 0, nb, rows, rec, kind)
+        prep_program_stage(prog.program, SF_SEARCH_STEP, 1, scaled, nb, rec, state, free, places, _SEARCH_LIMIT * free, wide)
     var kept = prog.alloc(2 * words)
     prep_program_stage(prog.program, SF_PUT, words, state, kept)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
@@ -1420,6 +1426,15 @@ def _search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[D64]:
     var order = List[Int]()
     var free = List[Int]()
     _split(d, held, row, order, free)
+    if not searched_row(d, a, n, row, free, SK_DIST_NLL):
+        raise Error(String(_LEFT_THE_DOMAIN))
+    return _picked(row, order)
+
+
+def searched_row(d: Int, a: FnIntPtr, n: Int, mut row: List[D64], free: List[Int], kind: Int) raises -> Bool:
+    """scipy.optimize.fmin from the parameter row over its words `free`, on the penalized negative log likelihood (SK_DIST_NLL) or the
+    penalized sum of the log spacings (SK_DIST_SPACING: lane w810, stats.fit); the row where it ends, False where no point had a
+    finite value."""
     var count = len(free)
     var places = 0
     for j in range(count):  # small-loop(over the free parameters)
@@ -1437,12 +1452,12 @@ def _search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[D64]:
         elif c > count and c < points:
             state[first + wide * c + 3] = D64_NAN  # not evaluated in the first round
     while not deq(state[0], dfrom_int(SFS_ENDED)):  # driver-loop: over the programs (each iteration evaluates a point: at most 19)
-        state = _search_program(d, a, n, state, count, places, wide)
+        state = _search_program(d, a, n, state, count, places, wide, kind)
     if not dlt(state[SF_SEARCH_HEAD], D64_INF):
-        raise Error(String(_LEFT_THE_DOMAIN))
+        return False
     for j in range(count):  # small-loop(over the free parameters)
         row[free[j]] = state[SF_SEARCH_HEAD + 1 + j]
-    return _picked(row, order)
+    return True
 
 
 # ---------------------------------------------------------------- the location by its equation (SciPy's own fits)

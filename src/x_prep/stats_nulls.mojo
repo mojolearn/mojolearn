@@ -26,6 +26,7 @@ allocation, no launch.
 from std.memory import bitcast
 from x_prep.arrangements import _Pick, st_binom
 from x_prep.common import FP, IP, ldi, p, st, sti
+from x_prep.stats_fit_bounds import FB_N, run_fb_unit
 from x_prep.stats_goodness import AK_CONTINUOUS, AK_MIDRANK, ak_term
 from x_prep.stats_graphcorr import GC_N, run_gc_unit
 from x_prep.stats_kde import KD_N, run_kd_unit
@@ -116,7 +117,9 @@ comptime SN_TABLE_DRAW = SN_NIG + 5
 comptime SN_MGC = SN_NIG + 6
 #: gaussian_kde's and sobol_indices' (x_prep/stats_kde.mojo KD_*)
 comptime SN_KDE = SN_MGC + GC_N
-comptime SN_N = 30 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N
+#: `fit`'s inside bounds (x_prep/stats_fit_bounds.mojo FB_*)
+comptime SN_BOUNDED = SN_KDE + KD_N
+comptime SN_N = 30 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N + FB_N
 
 #: the methods of `quantile` and `estimated_cdf` (Hyndman and Fan's nine in their own order), then `quantile`'s others
 comptime SNQ_INVERTED = 0
@@ -1271,3 +1274,5 @@ def run_sn_unit[OP: Int](t: Int, f: FP, q: IP):
         run_gc_unit[OP - SN_MGC](t, f, q)
     elif OP >= SN_KDE and OP < SN_KDE + KD_N:
         run_kd_unit[OP - SN_KDE](t, f, q)
+    elif OP >= SN_BOUNDED and OP < SN_BOUNDED + FB_N:
+        run_fb_unit[OP - SN_BOUNDED](t, f, q)

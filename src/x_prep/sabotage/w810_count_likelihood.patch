@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
+--- a/x_prep/stats_ktests.mojo
++++ b/x_prep/stats_ktests.mojo
+@@ -969,5 +969,5 @@
+             var lp: D64
+             comptime if COUNTS:
+-                lp = disc_eval[disc_row(DIST), DISC_LOGPMF](z, s1, s2, s3, D64_ZERO)
++                lp = disc_eval[disc_row(DIST), DISC_LOGPMF](dadd(z, D64_ONE), s1, s2, s3, D64_ZERO)  # SABOTAGE w810-count-likelihood: the mass of the next count, both columns
+             elif DIST >= ST_MORE:
+                 lp = law_logpdf_at[law_row(DIST)](z, s1, s2, s3, shape, s4)

@@ -63,8 +63,10 @@ from core.special_d64 import sd_expm1, sd_log1p, sd_log_expit, sd_ndtr, sd_ndtri
 from core.special_dist_d64 import sx_kolmogorov
 from core.contin_laws import law_log_shape, law_logpdf_at
 from core.special_tails_eval import (
-    _dist_eval, _dist_ok, _std_logpdf, dist_fourth, dist_loc, law_row, ST_CDF, ST_DIST_COUNT, ST_MORE, ST_PPF,
+    _dist_eval, _dist_lower, _dist_ok, _dist_upper, _std_cdf, _std_logpdf, disc_row, dist_discrete, dist_fourth, dist_loc, law_row,
+    ST_CDF, ST_DISC_LAST, ST_DIST_COUNT, ST_MORE, ST_PPF,
 )
+from core.discrete_d64 import DISC_CDF, DISC_LOGPMF, disc_eval, disc_lower, disc_ok, disc_upper
 from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER
 
 #: The op range of these units: right after the statistics measures' (x_prep/stats_measures.mojo SM_BASE + SM_N = 468),
@@ -124,6 +126,8 @@ comptime SK_DIST_CVM = 2
 #: correlation with a sorted sample is made of
 comptime SK_DIST_PPF = 3
 comptime SK_DIST_PPCC = 4
+#: (lane w810) the sums of the logarithms of the spacings, stats.fit's method 'mse'
+comptime SK_DIST_SPACING = 5
 
 #: positions a segment holds (a size rule: long enough that a segment's record is a small part of its work)
 comptime SK_BLOCK = 1024
@@ -952,15 +956,18 @@ def _nll_block[DIST: Int](t: Int, f: FP, q: IP):
     var lost = 0
     var above = 0
     var outside = D64_ZERO
-    if dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2, s3, s4):
+    comptime COUNTS = dist_discrete(DIST) and DIST < ST_DISC_LAST  # (lane w810: a law on whole numbers, for stats.fit)
+    if dgt(scale, D64_ZERO) and _in_domain[DIST](s1, s2, s3, s4):
         var shape = D64_ZERO  # what the shape parameters alone put into each log density, once a block
-        comptime if DIST >= ST_MORE:
+        comptime if DIST >= ST_MORE and not COUNTS:
             shape = law_log_shape[law_row(DIST)](s1, s2, s3, s4)
             loc = dist_loc[DIST](loc, scale, s1, s2, s3)
         for i in range(b * SK_BLOCK, min(p(q, 1), (b + 1) * SK_BLOCK)):  # one block's values
             var z = ddiv(dsub(_get_d(f, at + 2 * i), loc), scale)
             var lp: D64
-            comptime if DIST >= ST_MORE:
+            comptime if COUNTS:
+                lp = disc_eval[disc_row(DIST), DISC_LOGPMF](z, s1, s2, s3, D64_ZERO)
+            elif DIST >= ST_MORE:
                 lp = law_logpdf_at[law_row(DIST)](z, s1, s2, s3, shape, s4)
             else:
                 lp = _std_logpdf[DIST](z, s1, s2, s3)
@@ -978,6 +985,95 @@ def _nll_block[DIST: Int](t: Int, f: FP, q: IP):
     _put_d(f, rec + 4, dfrom_int(above))
     _put_d(f, rec + 6, outside)
     _put_d(f, rec + 8, D64_ZERO)
+
+
+@always_inline
+def _in_domain[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64) -> Bool:
+    """The shape parameters are in their domain, a law's on whole numbers too (lane w810)."""
+    comptime if dist_discrete(DIST) and DIST < ST_DISC_LAST:
+        return disc_ok[disc_row(DIST)](s1, s2, s3)
+    else:
+        return _dist_ok[DIST](s1, s2, s3, s4)
+
+
+@always_inline
+def _spacing_block[DIST: Int](t: Int, f: FP, q: IP):
+    """q = [SORTED, n, -, nb, PAR, REC, SK_DIST_SPACING]; t = c nb + b (lane w810): scipy.stats.fit's method 'mse', the maximum product
+    of spacings: block b's part, under the c-th parameter words, of the sum over the distinct values x inside the support of m
+    log((F(x) - F(the one before)) / m), m the times x stands there, F 0 before the first; the last value adds log(1 - F(x)) where
+    that is above 0. The record's words are `_nll_block`'s: the sum, how many values or spacings have none, 0, 1 for a parameter outside
+    its domain."""
+    var at = p(q, 0)
+    var n = p(q, 1)
+    var nb = p(q, 3)
+    var c = t // nb
+    var b = t - c * nb
+    comptime WORDS = SK_AD_REC + 1 if dist_fourth(DIST) else SK_AD_REC
+    comptime COUNTS = dist_discrete(DIST) and DIST < ST_DISC_LAST
+    var par = p(q, 4) + 2 * WORDS * c
+    var s1 = _get_d(f, par)
+    var s2 = _get_d(f, par + 2)
+    var loc = _get_d(f, par + 4)
+    var scale = _get_d(f, par + 6)
+    var s3 = _get_d(f, par + 8)
+    var s4 = _fourth[DIST](f, par)
+    var acc = D64_ZERO
+    var lost = 0
+    var outside = D64_ZERO
+    if dgt(scale, D64_ZERO) and _in_domain[DIST](s1, s2, s3, s4):
+        var lower: D64
+        var upper: D64
+        comptime if COUNTS:
+            lower = disc_lower[disc_row(DIST)](s1, s2, s3)
+            upper = disc_upper[disc_row(DIST)](s1, s2, s3)
+        else:
+            lower = _dist_lower[DIST](s1, s2, s3)
+            upper = _dist_upper[DIST](s1, s2, s3)
+            loc = dist_loc[DIST](loc, scale, s1, s2, s3)
+        for i in range(b * SK_BLOCK, min(n, (b + 1) * SK_BLOCK)):  # one block's values
+            var x = _get_d(f, at + 2 * i)
+            var z = ddiv(dsub(x, loc), scale)
+            if dlt(z, lower) or dgt(z, upper):
+                lost += 1
+                continue
+            if i > 0 and deq(_get_d(f, at + 2 * (i - 1)), x):
+                continue  # (its first one has it)
+            var after = i + 1
+            while after < n and deq(_get_d(f, at + 2 * after), x):  # small-loop(the values equal to it)
+                after += 1
+            var before = D64_ZERO
+            if i > 0:
+                var w = ddiv(dsub(_get_d(f, at + 2 * (i - 1)), loc), scale)
+                if not dlt(w, lower):
+                    before = _below[DIST](w, s1, s2, s3, s4)
+            var here = _below[DIST](z, s1, s2, s3, s4)
+            var times = dfrom_int(after - i)
+            var part = dmul(times, dlog(ddiv(dsub(here, before), times)))
+            if deq(dsub(part, part), D64_ZERO):
+                acc = dadd(acc, part)
+            else:
+                lost += 1
+            if after == n or dgt(ddiv(dsub(_get_d(f, at + 2 * after), loc), scale), upper):
+                var rest = dsub(D64_ONE, here)
+                if dgt(rest, D64_ZERO):
+                    acc = dadd(acc, dlog(rest))
+    else:
+        outside = D64_ONE
+    var rec = p(q, 5) + 2 * SK_AD_REC * t
+    _put_d(f, rec, acc)
+    _put_d(f, rec + 2, dfrom_int(lost))
+    _put_d(f, rec + 4, D64_ZERO)
+    _put_d(f, rec + 6, outside)
+    _put_d(f, rec + 8, D64_ZERO)
+
+
+@always_inline
+def _below[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
+    """The standardized distribution function."""
+    comptime if dist_discrete(DIST) and DIST < ST_DISC_LAST:
+        return disc_eval[disc_row(DIST), DISC_CDF](z, s1, s2, s3, D64_ZERO)
+    else:
+        return _std_cdf[DIST](z, s1, s2, s3, s4)
 
 
 def sk_ks_fin_unit(t: Int, f: FP, q: IP):
@@ -1564,6 +1660,8 @@ def run_sk_unit[OP: Int](t: Int, f: FP, q: IP):
             _ppf_value[OP - SK_DIST](t, f, q)
         elif p(q, 6) == SK_DIST_PPCC:
             _ppcc_block[OP - SK_DIST](t, f, q)
+        elif p(q, 6) == SK_DIST_SPACING:
+            _spacing_block[OP - SK_DIST](t, f, q)
         else:
             _ks_distances[OP - SK_DIST](t, f, q)
     elif OP == SK_KS_FIN:
