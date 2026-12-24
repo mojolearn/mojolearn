@@ -16,7 +16,9 @@ ARE its two conditions, and CG and TNC need the curvature condition, which a hal
 BFGS       _minimize_bfgs: the inverse Hessian kept dense, updated by optimize/slsqp_body.mojo `_bfgs`.
 CG         _minimize_cg: Polak-Ribiere with beta >= 0 and Gilbert and Nocedal's descent condition in the search.
 Newton-CG  _minimize_newtoncg: the Newton system by conjugate gradients, the Hessian's products from differences of
-           the gradient, stopped at |r|_1 <= min(1/2, sqrt |g|_1) |g|_1 or at a direction of negative curvature.
+           the gradient, stopped at |r|_1 <= min(1/2, sqrt |g|_1) |g|_1 or at a direction of negative curvature; the
+           step by scipy's two searches in their order (`_newton_search`), so that a kept Hessian, which learns at every
+           trial, learns at scipy's points.
 TNC        the truncated Newton method with bounds (Nash 1984; scipy's `_moduleTNC`): the same conjugate gradients
            over the variables not held at a bound, in variables (x - offset) / scale (scipy's defaults: up - low and
            the middle where both are finite, else 1 + |x0| and x0), a Wolfe search up to the nearest bound; a variable
@@ -52,6 +54,7 @@ THE PINNED DECISIONS:
 from std.memory import bitcast
 from astro.math import as_atan
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, _nd_nan
+from optimize.dcsrch_body import DC_FAILED, DC_FOUND, DcSearch
 from optimize.difference_body import (
     HOW_DIFFERENCE, HOW_EXACT, HOW_KEPT, difference_gradients, hessian_along,
 )
@@ -86,6 +89,7 @@ comptime FD_STEP = Float32(3.4526698300124393e-04)       # 2^-11.5 (N5)
 comptime CURV_EPS = Float32(3.0e-07)                     # N5
 comptime LINE_MAXITER = 500                              # scipy's default maxiter of both scalar minimizers
 comptime STALLS = 10                                     # N8
+comptime DCSRCH_TRIALS = 99                              # scipy's maxiter 100, whose first call only sets up
 
 # the search's words (the end of the problem's scratch)
 comptime ST_STEP = 0
@@ -566,6 +570,38 @@ def opt_newton_kept_scratch(n: Int, m: Int) -> Int:
     return opt_line_scratch(n, m) + n * n
 
 
+def _newton_search[KEPT: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, p: PF, f: Float32,
+                               gd: Float32, first: Float32, c1: Float32, c2: Float32, g: PF, xt: PF, gt: PF, tmp: PF,
+                               st: PF, B: PF, last: PF, qs: PF, mut fresh: Bool) -> Bool:
+    """scipy's `_line_search_wolfe12`: More and Thuente's search (optimize/dcsrch_body.mojo; scipy's limits of a step 1e-8
+    and 50, 100 trials), and where it finds no step `opt_wolfe_kept`. Answers as that one does (st[ST_F], st[ST_EVALS],
+    xt, gt; tmp: the gradient's words at the point taken); N2's noise in both tests of the decrease."""
+    var search = DcSearch(first, f, gd, c1, c2, Float32(1.0e-14), Float32(1.0e-8), Float32(50))
+    var noise = _nd_mul(WOLFE_NOISE, opt_abs(f))
+    var calls = 0
+    if search.begins():
+        for _ in range(DCSRCH_TRIALS):  # small-loop(over the trials)
+            if not (opt_abs(search.stp) < _nd_inf()):
+                break
+            _axpy(xt, x, search.stp, p, n)
+            var ft = _fg(kind, xt, n, A, b, m, alpha, gt, tmp)
+            calls += 1
+            comptime if KEPT:
+                kept_learn(B, n, last, xt, gt, qs, last + 2 * n, fresh)
+            var said = search.take[True](ft, opt_dot(gt, p, n), noise)
+            if said == DC_FOUND:
+                st[ST_F] = ft
+                st[ST_EVALS] = Float32(calls)
+                return True
+            if said == DC_FAILED:
+                break
+    var ok = opt_wolfe_kept[False, KEPT](kind, x, n, A, b, m, alpha, p, f, gd, first, WOLFE_AMAX, c1, c2, g, Float32(0),
+                                         Float32(0), _nd_inf(), xt, gt, tmp, st, WOLFE_BRACKETS, B, last, qs,
+                                         last + 2 * n, fresh)
+    st[ST_EVALS] = _nd_add(st[ST_EVALS], Float32(calls))
+    return ok
+
+
 def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, pf: PF,
                              ws: PF, jac: PF, info: PF, scheme: Int, qs: PF):
     """scipy's `_minimize_newtoncg` from x (in place) with neither hess nor hessp (HOW_EXACT), with hess the difference
@@ -610,7 +646,11 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
             status = MM_MAXITER
             break
         if gnorm == Float32(0):
-            break  # a stationary point: no direction, no step
+            # a stationary point: no direction, and a step of length 0, which scipy takes and counts before it ends
+            it += 1
+            comptime if HOW == HOW_KEPT:
+                nhev += 1
+            break
         var solved = _newton_direction[False, HOW](kind, x, n, A, b, m, alpha, g, g, g, g, g, g,
                                                    opt_sqrt(opt_dot(x, x, n)), FD_STEP, pf[XF_EPS], Float32(1), 20 * n,
                                                    p, ri, ps, ap, xt, gt, B, st, scheme)
@@ -624,9 +664,8 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
             break
         var gd = opt_dot(g, p, n)
         var first = _first_step(f, f_old, gd) if it > 0 else Float32(1)
-        var ok = gd < Float32(0) and opt_wolfe_kept[False, HOW == HOW_KEPT](
-            kind, x, n, A, b, m, alpha, p, f, gd, first, WOLFE_AMAX, pf[XF_C1], pf[XF_C2], g, Float32(0), Float32(0),
-            _nd_inf(), xt, gt, tmp, st, WOLFE_BRACKETS, B, last, qs, last + 2 * n, fresh)
+        var ok = gd < Float32(0) and _newton_search[HOW == HOW_KEPT](
+            kind, x, n, A, b, m, alpha, p, f, gd, first, pf[XF_C1], pf[XF_C2], g, xt, gt, tmp, st, B, last, qs, fresh)
         if gd < Float32(0):
             nfev += Int(st[ST_EVALS])
             njev += Int(st[ST_EVALS])
