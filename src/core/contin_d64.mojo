@@ -430,6 +430,19 @@ def hazard_inverse[DIST: Int](w: D64, e: D64, s1: D64, s2: D64) -> D64:
         return sd_log1p(ddiv(e, s1))
 
 
+@always_inline
+def hazard_log_inverse[DIST: Int](w: D64, e: D64, s1: D64, s2: D64) -> D64:
+    """log |x| of `hazard_inverse` for the laws that are a power of a base law (weibull_min, weibull_max, exponweib, exponpow): at a
+    large power x stands next to 1, and x - 1 has its digits from here (lane w831)."""
+    comptime if DIST == CONT_WEIBULL_MIN or DIST == CONT_WEIBULL_MAX:
+        return ddiv(w, s1)
+    elif DIST == CONT_EXPONWEIB:
+        return ddiv(exponweib_log_y(e, s1), s2)
+    else:
+        comptime assert DIST == CONT_EXPONPOW, "a law that is no power"
+        return ddiv(dlog(sd_log1p(e)), s1)
+
+
 # ================================================================ the other families of maps
 
 

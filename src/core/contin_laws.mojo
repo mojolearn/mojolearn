@@ -2186,6 +2186,36 @@ def _integral_quantile[DIST: Int, UPPER: Bool, Team: LineTeam](p: D64, s1: D64, 
     return integral_place[DIST](w, lower, upper)[0]
 
 
+def is_power_law(dist: Int) -> Bool:
+    """(compile time) The law is a power of a base law (`law_log_quantile`): at a large power x stands next to 1."""
+    return (dist == LAW_BURR or dist == LAW_MIELKE or dist == LAW_BURR12 or dist == LAW_INVWEIBULL or dist == LAW_KAPPA3
+            or dist == LAW_GENGAMMA or dist == LAW_NAKAGAMI)
+
+
+def law_log_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64) -> D64:
+    """log x of `law_quantile` of an `is_power_law` law, so x - 1 keeps its digits (lane w831)."""
+    comptime SIDE = _side(DIST)
+    comptime if DIST == LAW_GENGAMMA or DIST == LAW_NAKAGAMI:
+        var high = _gamma_falls[DIST](s1, s2) != UPPER
+        var y = d_gammainccinv(s1, q) if high else d_gammaincinv(s1, q)
+        if dlt(y, _E_300):
+            var ly = gamma_low_quantile[True](s1, q) if high else gamma_low_quantile[False](s1, q)
+            return ddiv(ly, s2) if DIST == LAW_GENGAMMA else dmul(D64_HALF, dsub(ly, dlog(s1)))
+        return ddiv(dlog(y), s2) if DIST == LAW_GENGAMMA else dmul(D64_HALF, _log_ratio(y, s1))
+    else:
+        var e = dneg(dlog(q)) if UPPER == (SIDE == 1) else dneg(sd_log1p(dneg(q)))
+        comptime if DIST == LAW_BURR12:
+            return ddiv(_log_expm1(ddiv(e, s2)), s1)
+        elif DIST == LAW_INVWEIBULL:
+            return dneg(ddiv(dlog(e), s1))
+        elif DIST == LAW_KAPPA3:
+            return ddiv(dsub(dlog(s1), _log_expm1(dmul(s1, e))), s1)
+        else:
+            comptime assert DIST == LAW_BURR or DIST == LAW_MIELKE, "a law that is no power"
+            var cd = _burr_shapes[DIST](s1, s2)
+            return dneg(ddiv(_log_expm1(ddiv(e, cd[1])), cd[0]))
+
+
 def law_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64:
     """x whose lower tail (or, for UPPER, whose upper tail) is q, 0 < q < 1: the complement 1 - q is formed only where it is
     exact (q >= 1/2) or through log1p."""
