@@ -28,6 +28,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from core.special_elem_d64 import sx_sincos
+from spatial.matrix_check import MARK_DIAGONAL, MARK_UNEVEN, matrix_marks
 
 comptime POINTS_FN_ABI = "mojolearn.spatial.points.v1"
 comptime POINTS_FN_OPERATION_COUNT = 8
@@ -270,7 +271,7 @@ def _hausdorff(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 # ---------------------------------------------------------------- the checks of a distance matrix
 
 
-def _matrix_fault(x: FnArray, tol: Float64, name: String) -> String:
+def _matrix_fault(x: FnArray, tol: Float64, name: String) raises -> String:
     """The first condition of SciPy's is_valid_dm that D breaks, in its words ("": none)."""
     var what = "Distance matrix " + name + "must "
     if x.rank() != 2:
@@ -278,24 +279,25 @@ def _matrix_fault(x: FnArray, tol: Float64, name: String) -> String:
     var n = x.dims[0]
     if x.dims[1] != n:
         return what + "be square, got shape " + fn_shape_text(x.dims) + "."
-    var v = fn_numbers(x.address, n * n)
-    var even = List[Bool](length=n, fill=True)
-
-    def part(i: Int) {mut even, imm v, imm n, imm tol}:
-        for j in range(n):  # one row against its column
-            var gap = v[i * n + j] - v[j * n + i]
-            if not (gap <= tol):
-                even[i] = False
-
-    host_parallelize(part, n, n * n)
-    var words = "." if tol == 0.0 else " within tolerance " + String(tol) + "."
-    for i in range(n):  # small-loop(one flag per row)
-        if not even[i]:
-            return what + "be symmetric" + words
-    for i in range(n):  # small-loop(the diagonal)
-        if not (v[i * n + i] <= tol) or (tol == 0.0 and v[i * n + i] != 0.0):
-            return ("Distance matrix " + name + "diagonal must be " + ("zero" if tol == 0.0 else "close to zero") + words)
+    var marks = matrix_marks(fn_numbers(x.address, n * n), n, tol)
+    var words = String(".") if tol == 0.0 else " within tolerance " + _five_places(tol) + "."
+    if marks[MARK_UNEVEN] != 0:
+        return what + "be symmetric" + words
+    if marks[MARK_DIAGONAL] != 0:
+        return ("Distance matrix " + name + "diagonal must be " + ("zero" if tol == 0.0 else "close to zero") + words)
     return String("")
+
+
+def _five_places(v: Float64) -> String:
+    """SciPy's `{tol:5.5f}` of its messages."""
+    if not (abs(v) < 1e12):  # infinite, a NaN, or past what five more digits of an Int hold
+        return String(v)
+    var scaled = Int(round(abs(v) * 100000.0))
+    var rest = String(scaled % 100000)
+    var zeros = String("")
+    for _ in range(5 - rest.byte_length()):  # small-loop(at most four)
+        zeros += "0"
+    return ("-" if v < 0.0 else "") + String(scaled // 100000) + "." + zeros + rest
 
 
 def _condensed_fault(x: FnArray, name: String, mut n: Int) -> String:
