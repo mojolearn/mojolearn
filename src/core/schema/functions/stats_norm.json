@@ -9,7 +9,7 @@
       "doc": "Cumulative distribution function of the normal distribution, as scipy.stats.norm.cdf(x, loc=0, scale=1): Phi((x - loc) / scale), elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.cdf(0.0) is 0.5.",
       "signature": ["x", "loc", "scale", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.tails.v1", "operation": 32, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 32, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 70, "floats": 1},
       "entry_result": true,
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.norm.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles (array_like)."},
@@ -29,7 +29,7 @@
       "doc": "Survival function (1 - cdf) of the normal distribution, as scipy.stats.norm.sf(x, loc=0, scale=1), computed as Phi(-(x - loc) / scale) so an upper tail keeps its digits. Example: stats.norm.sf(1.959963984540054) is 0.025.",
       "signature": ["x", "loc", "scale", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.tails.v1", "operation": 33, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 33, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 70, "floats": 1},
       "entry_result": true,
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.norm.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles (array_like)."},
@@ -49,7 +49,7 @@
       "doc": "Logarithm of the cumulative distribution function of the normal distribution, as scipy.stats.norm.logcdf(x, loc=0, scale=1): log_ndtr((x - loc) / scale), so a far lower tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logcdf(0.0) is log(0.5).",
       "signature": ["x", "loc", "scale", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.tails.v1", "operation": 38, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 38, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 70, "floats": 1},
       "entry_result": true,
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.norm.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles (array_like)."},
@@ -69,7 +69,7 @@
       "doc": "Logarithm of the survival function of the normal distribution, as scipy.stats.norm.logsf(x, loc=0, scale=1): log_ndtr(-(x - loc) / scale), so a far upper tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logsf(0.0) is log(0.5).",
       "signature": ["x", "loc", "scale", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.tails.v1", "operation": 39, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 39, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 70, "floats": 1},
       "entry_result": true,
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.norm.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles (array_like)."},
@@ -89,7 +89,7 @@
       "doc": "Percent point function (inverse of cdf) of the normal distribution, as scipy.stats.norm.ppf(q, loc=0, scale=1): loc + scale Phi^-1(q); -inf and +inf at q = 0 and 1, NaN outside [0, 1]. Example: stats.norm.ppf(0.975) is 1.959963984540054.",
       "signature": ["q", "loc", "scale", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.tails.v1", "operation": 34, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 34, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 70, "floats": 1},
       "entry_result": true,
       "arrays": [
         {"name": "q", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.norm.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Lower tail probability (array_like)."},
@@ -109,7 +109,7 @@
       "doc": "Inverse survival function (inverse of sf) of the normal distribution, as scipy.stats.norm.isf(q, loc=0, scale=1): loc - scale Phi^-1(q), the complement 1 - q never formed. Example: stats.norm.isf(0.025) is 1.959963984540054.",
       "signature": ["q", "loc", "scale", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.tails.v1", "operation": 35, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 35, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 70, "floats": 1},
       "entry_result": true,
       "arrays": [
         {"name": "q", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.norm.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Upper tail probability (array_like)."},
@@ -129,7 +129,7 @@
       "doc": "Probability density function of the normal distribution, as scipy.stats.norm.pdf(x, loc=0, scale=1): exp(-z^2/2) / (sqrt(2 pi) scale), z = (x - loc) / scale. Example: stats.norm.pdf(0.0) is 0.3989422804014327.",
       "signature": ["x", "loc", "scale", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.tails.v1", "operation": 36, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 36, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 70, "floats": 1},
       "entry_result": true,
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.norm.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles (array_like)."},
@@ -149,7 +149,7 @@
       "doc": "Log of the probability density function of the normal distribution, as scipy.stats.norm.logpdf(x, loc=0, scale=1): -z^2/2 - log(2 pi)/2 - log(scale). Example: stats.norm.logpdf(0.0) is -0.9189385332046727.",
       "signature": ["x", "loc", "scale", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.tails.v1", "operation": 37, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry": {"table": "mojolearn.special.tails.v1", "operation": 37, "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 70, "floats": 1},
       "entry_result": true,
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.norm.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles (array_like)."},

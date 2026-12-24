@@ -223,7 +223,7 @@
       "doc": "O'Brien's transform of one or more samples (scipy.stats.obrientransform): each value becomes ((n - 1.5) n (x - mean)^2 - s / 2) / ((n - 1) (n - 2)), s the sum of the squares, whose mean is the sample's variance: f_oneway of the transformed samples tests equal variances. Example: obrientransform([1, 2, 3])[0] is [1.75, -0.5, 1.75], whose mean is 1.",
       "signature": ["samples", "*", "nan_policy", "device"],
       "entry": {"operation": 13},
-      "arrays": [{"name": "samples", "role": "data", "list": true, "any_rank": true, "min_items": 0, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The samples, each an array of any rank."}],
+      "arrays": [{"name": "samples", "role": "data", "list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The samples, each an array of any rank; none gives no array, as SciPy's."}],
       "params": ["nan_policy", "device"],
       "outputs": [{"name": "transformed", "kind": "data", "dtype": "F64", "entry": true, "list": true, "shape": "[...]", "doc": "One array a sample, in its shape."}],
       "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}

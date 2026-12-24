@@ -2,7 +2,7 @@
   "note": "lane w745 (2026-12-23), its audit w745a: scipy.stats.<distribution>.fit and .nnlf, each stated once; core/schema/functions/stats_<distribution>_fit.json is a row of it (tools/ops/function_schema_file.py). The row's code is core/special_tails_eval.mojo's distribution code (ST_NORM 0 .., ST_MORE + the row of core/contin_laws.mojo 13 .. 104): the fit's operation, and 256 less than nnlf's (SF_FN_NNLF). No frozen form: SciPy's frozen object has neither.",
   "source": "lane w745 (2026-12-23): scipy.stats.<<name>>.fit and nnlf with SciPy 1.18.1's keywords, a row of core/schema/function_templates/stats_fit.json on the typed entry x_prep/stats_fit_entry.mojo (table mojolearn.stats.fit.v1); its units x_prep/stats_fit.mojo.",
   "groups": {
-    "fits": {"entry": {"table": "mojolearn.stats.fit.v1", "host": "x_prep/stats_fit_entry.mojo stats_fit_fn_v1", "layout": "descriptor", "addresses": 2, "ints": 32, "floats": 12}, "base": 0, "stride": 1, "ranks": 0, "extents": 1, "dtypes": 0}
+    "fits": {"entry": {"table": "mojolearn.stats.fit.v1", "host": "x_prep/stats_fit_entry.mojo stats_fit_fn_v1", "layout": "descriptor", "addresses": 2, "ints": 32, "floats": 12}, "base": 0, "stride": 1, "ranks": 0, "extents": 1, "dtypes": 0, "fourth": {"entry": {}, "words": {}}}
   },
   "function": {
     "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

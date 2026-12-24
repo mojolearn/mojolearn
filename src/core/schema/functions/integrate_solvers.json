@@ -113,7 +113,7 @@
     {
       "name": "ode_dense_output",
       "doc": "The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step. Example: ode_dense_output(0.5, 0.75) is (0.5, 0.75).",
-      "signature": ["t_old", "t", "*", "device"], "takes_estimator": false, "python_required": [],
+      "signature": ["t_old", "t", "*", "device"], "takes_estimator": false,
       "entry": {"operation": 21},
       "arrays": [
         {"name": "t_old", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "doc": "The solver's t_old."},

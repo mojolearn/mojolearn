@@ -6,7 +6,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.distributions.v1", "host": "core/stats_dist_entry.mojo stats_dist_fn_entry_v1", "device": "core/stats_dist_entry.mojo stats_dist_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 75, "floats": 0},
+      "entry": {"table": "mojolearn.stats.distributions.v1", "host": "core/stats_dist_entry.mojo stats_dist_fn_entry_v1", "device": "core/stats_dist_entry.mojo stats_dist_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 85, "floats": 0},
       "entry_result": true,
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
