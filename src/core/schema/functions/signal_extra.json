@@ -1,0 +1,319 @@
+{
+  "module": "signal",
+  "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.signal still absent): scipy.signal 1.18.1's iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj, abcd_normalize, choose_conv_method, czt_points, gauss_spline, vectorstrength, cspline1d, cspline1d_eval, qspline1d, qspline1d_eval, cspline2d, qspline2d, spline_filter, symiirorder1, symiirorder2, whittaker_henderson, firwin_2d, dfreqresp, dbode and find_peaks_cwt, with SciPy's names, argument order, defaults and return forms.",
+  "note": "ONE ENTRY, signal/extra_fn_entry.mojo signal_extra_fn_v1 (table mojolearn.signal.extra.v1), one instance per column, over the request of signal/more_request.mojo (arrays 0 .. 5, lists at addresses 6 .. 10, text at 11, words from int 70). The spline filters, the smoother, the wavelet rows and the periods are one cell a line or a point (signal/line_cells.mojo), a line's recursion one chain on its own thread; the single filters are host arithmetic on their own few numbers. Not here, and why: BadCoefficients is a warning class.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.signal.extra.v1", "host": "signal/extra_fn_entry.mojo signal_extra_fn_v1", "device": "signal/extra_fn_entry.mojo signal_extra_fn_v1", "layout": "descriptor", "addresses": 12, "ints": 100, "floats": 12},
+      "entry_result": true,
+      "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "signal": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a real numeric array", "doc": "The signal; float32 is answered as float32."},
+      "second": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a real numeric array", "doc": "The points."},
+      "first_number": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The first item."},
+      "second_number": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The second item."},
+      "s2": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of system of dtype code {dtype} is not a number array", "python_tuple": {"param": "system", "item": 2}, "doc": "Its third item: dt, the gain or C."},
+      "s3": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of system of dtype code {dtype} is not a number array", "python_tuple": {"param": "system", "item": 3}, "doc": "Its fourth item: dt or D."},
+      "s4": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 58}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of system of dtype code {dtype} is not a number array", "python_tuple": {"param": "system", "item": 4}, "doc": "The fifth item of (A, B, C, D, dt): dt."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "fs": {"type": "number", "default": 2.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: fs must be a real number, got {repr}", "ValueError: Sampling frequency cannot be none."], "stage": "construct", "value": "float", "doc": "The sampling frequency."},
+      "w0": {"type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: w0 must be a real number, got {repr}", "TypeError: mojolearn.signal: w0 must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The frequency to remove or keep, in fs's units."},
+      "Q": {"type": "number", "default": null, "required": true, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: Q must be a real number, got {repr}", "TypeError: mojolearn.signal: Q must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The quality factor: w0 over the width at -3 dB."},
+      "lamb": {"type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: lamb must be a real number, got {repr}", "TypeError: mojolearn.signal: lamb must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The amount of smoothing: 0 for none."},
+      "precision": {"type": "number", "default": -1.0, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: precision must be a real number, got {repr}", "TypeError: mojolearn.signal: precision must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "Where the sum over the mirrored past stops: at the first power of the filter's root of this size; outside (0, 1) below the last bit of a float64. The mirrored signal goes on as far as that (SciPy refuses a signal that ends first)."},
+      "dx": {"type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: dx must be a real number, got {repr}", "TypeError: mojolearn.signal: dx must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The samples' spacing."},
+      "x0": {"type": "number", "default": 0, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: x0 must be a real number, got {repr}", "TypeError: mojolearn.signal: x0 must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The first sample's place."},
+      "w": {"type": "number_list", "default": null, "pack": {"address": 7}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal: w must be real numbers, not bool", "TypeError: mojolearn.signal: w must be real numbers, got {repr}", "", "", ""], "stage": "construct", "value": "list|tuple|array|None", "doc": "The frequencies in radians a sample; None is n of them equally spaced."}
+    }
+  },
+  "functions": [
+    {
+      "name": "iirnotch",
+      "doc": "A second-order filter that removes one frequency (scipy.signal.iirnotch): (b, a). float64, the same on every machine. Raises ValueError when w0 is not between 0 and fs / 2. Example: iirnotch(0.5, 1) is ([0.5, 0, 0.5], [1, 0, 0]).",
+      "signature": ["w0", "Q", "fs", "*", "device"], "fixed": [{"int": 70, "value": 1}],
+      "entry": {"operation": 0}, "arrays": [], "params": ["w0", "Q", "fs", "device"],
+      "outputs": [{"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The numerator."}, {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The denominator."}]
+    },
+    {
+      "name": "iirpeak",
+      "doc": "A second-order filter that keeps one frequency (scipy.signal.iirpeak): (b, a). float64, the same on every machine. Example: iirpeak(0.5, 1) is ([0.5, 0, -0.5], [1, 0, 0]).",
+      "signature": ["w0", "Q", "fs", "*", "device"], "fixed": [{"int": 70, "value": 1}],
+      "entry": {"operation": 1}, "arrays": [], "params": ["w0", "Q", "fs", "device"],
+      "outputs": [{"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The numerator."}, {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The denominator."}]
+    },
+    {
+      "name": "iircomb",
+      "doc": "A comb filter that removes ('notch') or keeps ('peak') w0 and its multiples (scipy.signal.iircomb): (b, a). fs must be a multiple of w0. pass_zero sets the comb's teeth at 0 or between. float64, the same on every machine. Example: iircomb(0.5, 2) has b [0.5, 0, 0, 0, -0.5] and a [1, 0, 0, 0, 0].",
+      "signature": ["w0", "Q", "ftype", "fs", "*", "pass_zero", "device"], "fixed": [{"int": 70, "value": 1}],
+      "entry": {"operation": 2}, "arrays": [],
+      "params": ["w0", "Q",
+        {"name": "ftype", "type": "enum", "default": "notch", "fold": "lower", "pack": {"int": 71}, "spellings": {"notch": 0, "peak": 1}, "enum_text": "ValueError: ftype must be either notch or peak.", "kind_texts": ["ValueError: ftype must be either notch or peak.", "ValueError: ftype must be either notch or peak.", "ValueError: ftype must be either notch or peak.", "", "ValueError: ftype must be either notch or peak."], "stage": "construct", "value": "str", "doc": "'notch' or 'peak'."},
+        "fs",
+        {"name": "pass_zero", "type": "truthy", "default": false, "pack": {"int": 72}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "For 'notch', pass the frequency 0 (its teeth between the multiples); for 'peak', keep it."},
+        "device"],
+      "outputs": [{"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The numerator."}, {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The denominator."}],
+      "conformance": {"refusal": {"param": "ftype", "kind": "str", "value": "band", "text": "ValueError: ftype must be either notch or peak."}}
+    },
+    {
+      "name": "gammatone",
+      "doc": "A gammatone filter, a model of the ear's response at one frequency (scipy.signal.gammatone): (b, a), of gain 1 there. ftype 'fir' samples the impulse response (order 4 and 0.015 fs taps, at least 15, when not given), 'iir' is Slaney's fourth-order digital filter, which has no order or numtaps to choose: giving one is a warning. float64, the same on every machine.",
+      "signature": ["freq", "ftype", "order", "numtaps", "fs", "*", "device"],
+      "entry": {"operation": 3}, "arrays": [],
+      "params": [
+        {"name": "freq", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: freq must be a real number, got {repr}", "TypeError: mojolearn.signal: freq must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The center, in fs's units."},
+        {"name": "ftype", "type": "enum", "default": null, "required": true, "fold": "lower", "pack": {"int": 71}, "spellings": {"fir": 0, "iir": 1}, "enum_text": "ValueError: ftype must be either fir or iir.", "kind_texts": ["ValueError: ftype must be either fir or iir.", "ValueError: ftype must be either fir or iir.", "ValueError: ftype must be either fir or iir.", "", "ValueError: ftype must be either fir or iir."], "stage": "construct", "value": "str", "doc": "'fir' or 'iir'."},
+        {"name": "order", "type": "union", "default": null, "pack": {"int": 74}, "none": 0, "none_flag_word": 73, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.signal: order must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", ""], "stage": "construct", "value": "int|None", "doc": "The order of 'fir', 1 to 24; None is 4."},
+        {"name": "numtaps", "type": "union", "default": null, "pack": {"int": 76}, "none": 0, "none_flag_word": 75, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.signal: numtaps must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", ""], "stage": "construct", "value": "int|None", "doc": "The taps of 'fir'; None is 0.015 fs, at least 15."},
+        {"name": "fs", "type": "union", "default": null, "pack": {"float": 0}, "none": 0, "none_flag_word": 70, "forms": [{"accept": "none"}, {"accept": "number"}], "kind_texts": ["", "", "TypeError: mojolearn.signal: fs must be a real number, got {repr}", "TypeError: mojolearn.signal: fs must be a real number, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The sampling frequency; None is 2."},
+        "device"],
+      "outputs": [{"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The numerator."}, {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The denominator."}],
+      "conformance": {"refusal": {"param": "ftype", "kind": "str", "value": "band", "text": "ValueError: ftype must be either fir or iir."}}
+    },
+    {
+      "name": "findfreqs",
+      "doc": "N frequencies that show an analog filter's response, equally spaced by their logarithms around its poles and zeros (scipy.signal.findfreqs), the ones freqs takes on its own. Example: findfreqs([1], [1, 1], 3) is [0.01, 0.316, 10].",
+      "signature": ["num", "den", "N", "kind", "*", "device"],
+      "entry": {"operation": 4},
+      "arrays": [{"like": "first_number", "name": "num", "doc": "The numerator's coefficients, the highest power first, or the zeros."}, {"like": "second_number", "name": "den", "doc": "The denominator's coefficients, or the poles."}],
+      "params": [
+        {"name": "N", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "How many frequencies."},
+        {"name": "kind", "type": "enum", "default": "ba", "pack": {"int": 71}, "spellings": {"ba": 0, "zp": 1}, "enum_text": "ValueError: input must be one of 'ba', 'zp'", "kind_texts": ["ValueError: input must be one of 'ba', 'zp'", "ValueError: input must be one of 'ba', 'zp'", "ValueError: input must be one of 'ba', 'zp'", "", "ValueError: input must be one of 'ba', 'zp'"], "stage": "construct", "value": "str", "doc": "'ba': coefficients, 'zp': zeros and poles."},
+        "device"],
+      "outputs": [{"name": "w", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The angular frequencies, (N,)."}]
+    },
+    {
+      "name": "band_stop_obj",
+      "doc": "The order, as a fraction, that a band-stop filter needs when one edge of its pass band moves to wp (scipy.signal.band_stop_obj), the quantity the order functions make least. Example: band_stop_obj(2, 1, [1, 3], [0.5, 4], 3, 30, 'butter') is -2.7585.",
+      "signature": ["wp", "ind", "passb", "stopb", "gpass", "gstop", "type", "*", "device"],
+      "entry": {"operation": 5}, "arrays": [],
+      "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],
+      "params": [
+        {"name": "wp", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: wp must be a real number, got {repr}", "TypeError: mojolearn.signal: wp must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The edge's new place."},
+        {"name": "ind", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "TypeError: mojolearn.signal: ind must be an integer, got {repr}", "", "TypeError: mojolearn.signal: ind must be an integer, got {repr}", "TypeError: mojolearn.signal: ind must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "Which edge of passb moves: 0 or 1."},
+        {"name": "passb", "type": "number_list", "default": null, "required": true, "pack": {"address": 6}, "kind_texts": ["TypeError: mojolearn.signal: passb must be two real numbers, got {repr}", "TypeError: mojolearn.signal: passb must be two real numbers, got {repr}", "TypeError: mojolearn.signal: passb must be two real numbers, got {repr}", "TypeError: mojolearn.signal: passb must be two real numbers, got {repr}", "TypeError: mojolearn.signal: passb must be two real numbers, got {repr}", "", ""], "stage": "construct", "value": "list|tuple|array", "doc": "The pass band's two edges."},
+        {"name": "stopb", "type": "number_list", "default": null, "required": true, "pack": {"address": 7}, "kind_texts": ["TypeError: mojolearn.signal: stopb must be two real numbers, got {repr}", "TypeError: mojolearn.signal: stopb must be two real numbers, got {repr}", "TypeError: mojolearn.signal: stopb must be two real numbers, got {repr}", "TypeError: mojolearn.signal: stopb must be two real numbers, got {repr}", "TypeError: mojolearn.signal: stopb must be two real numbers, got {repr}", "", ""], "stage": "construct", "value": "list|tuple|array", "doc": "The stop band's two edges."},
+        {"name": "gpass", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: gpass must be a real number, got {repr}", "TypeError: mojolearn.signal: gpass must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The most loss in the pass band, in dB."},
+        {"name": "gstop", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: gstop must be a real number, got {repr}", "TypeError: mojolearn.signal: gstop must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The least attenuation in the stop band, in dB."},
+        {"name": "type", "type": "enum", "default": null, "required": true, "pack": {"int": 71}, "spellings": {"butter": 0, "cheby": 1, "ellip": 2}, "enum_text": "ValueError: Incorrect type: {str}", "kind_texts": ["ValueError: Incorrect type: {str}", "ValueError: Incorrect type: {str}", "ValueError: Incorrect type: {str}", "", "ValueError: Incorrect type: {str}"], "stage": "construct", "value": "str", "doc": "'butter', 'cheby' or 'ellip'."},
+        "device"],
+      "outputs": [{"name": "n", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The order."}],
+      "conformance": {"refusal": {"param": "type", "kind": "str", "value": "bessel", "text": "ValueError: Incorrect type: bessel"}}
+    },
+    {
+      "name": "abcd_normalize",
+      "doc": "The four matrices of a state-space system as 2-D float64 arrays, a missing one filled with zeros of the shape the others give (scipy.signal.abcd_normalize): (A, B, C, D). Raises ValueError when a dimension cannot be known or the shapes do not fit. Example: abcd_normalize(A=[[1, 2], [3, 4]], B=[[-1], [5]], D=2.5) has C [[0, 0]] and D [[2.5]].",
+      "signature": ["A", "B", "C", "D", "*", "device"],
+      "entry": {"operation": 6},
+      "arrays": [
+        {"name": "A", "role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The state matrix, (n, n)."},
+        {"name": "B", "role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "doc": "The input matrix, (n, p)."},
+        {"name": "C", "role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "doc": "The output matrix, (q, n)."},
+        {"name": "D", "role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "doc": "The feedthrough matrix, (q, p)."}
+      ],
+      "params": ["device"],
+      "outputs": [{"name": "A", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, n)."}, {"name": "B", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, p)."}, {"name": "C", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, n)."}, {"name": "D", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, p)."}]
+    },
+    {
+      "name": "choose_conv_method",
+      "doc": "The method that convolve and correlate take with method='auto' for these two arrays (scipy.signal.choose_conv_method): 'fft' or 'direct', by SciPy's count of operations. Integers and bools are 'direct': their sums are exact. measure must be False: a choice by timing would differ from run to run. Example: choose_conv_method([1.0, 2.0], [1.0]) is 'direct'.",
+      "signature": ["in1", "in2", "mode", "measure", "*", "device"],
+      "entry": {"operation": 7},
+      "arrays": [
+        {"name": "in1", "role": "signal", "dtypes": ["F32", "F64", "I32", "I64", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a real numeric array", "doc": "The first input."},
+        {"name": "in2", "role": "signal", "dtypes": ["F32", "F64", "I32", "I64", "BOOL"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a real numeric array", "doc": "The second input."}],
+      "params": [
+        {"name": "mode", "type": "enum", "default": "full", "pack": {"int": 70}, "spellings": {"full": 0, "same": 1, "valid": 2}, "enum_text": "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "kind_texts": ["ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "", "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'."], "stage": "construct", "value": "str", "doc": "The size of the answer, as convolve's."},
+        {"name": "measure", "type": "refuse_unless_default", "default": false, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: choose_conv_method: measure must be False: a method chosen by timing would differ from run to run", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False."},
+        "device"],
+      "outputs": [{"name": "method", "kind": "data", "dtype": "TEXT", "entry": true, "doc": "'fft' or 'direct'."}],
+      "conformance": {"refusal": {"param": "measure", "kind": "bool", "value": true, "text": "NotImplementedError: choose_conv_method: measure must be False: a method chosen by timing would differ from run to run"}}
+    },
+    {
+      "name": "czt_points",
+      "doc": "The points where the chirp z-transform is taken, a w^-k for k below m (scipy.signal.czt_points); without w, m points around the unit circle. complex128, the same on every machine. Example: czt_points(4) is [1, 1j, -1, -1j].",
+      "signature": ["m", "w", "a", "*", "device"],
+      "entry": {"operation": 8},
+      "arrays": [{"like": "first_number", "name": "w", "optional": true, "doc": "The ratio between two points, one number; None is exp(-2j pi / m)."}, {"like": "second_number", "name": "a", "optional": true, "doc": "The first point, one number; None is 1."}],
+      "params": [{"name": "m", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "How many points."}, "device"],
+      "outputs": [{"name": "points", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The points, (m,)."}]
+    },
+    {
+      "name": "gauss_spline",
+      "doc": "The Gaussian that a B-spline of order n comes near to, at x (scipy.signal.gauss_spline): of variance (n + 1) / 12. The same bits on every device. Example: gauss_spline(0.0, 3) is sqrt(3 / (2 pi)) = 0.6910.",
+      "signature": ["x", "n", "*", "device"],
+      "entry": {"operation": 9},
+      "arrays": [{"like": "signal", "name": "x", "doc": "The points, any shape."}],
+      "params": [{"name": "n", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "TypeError: mojolearn.signal: n must be an integer, got {repr}", "", "TypeError: mojolearn.signal: n must be an integer, got {repr}", "TypeError: mojolearn.signal: n must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The order of the spline."}, "device"],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The values, x's shape."}]
+    },
+    {
+      "name": "vectorstrength",
+      "doc": "How well events keep to a period (scipy.signal.vectorstrength): (strength, phase), the size (1 in step, 0 not at all) and the angle of the mean of exp(2 pi i t / period) over the events; arrays for an array of periods, one device thread each. float64, the same bits on every device. Example: vectorstrength([0, 1, 2], 1) is (1, 0).",
+      "signature": ["events", "period", "*", "device"],
+      "entry": {"operation": 10},
+      "arrays": [{"like": "signal", "name": "events", "doc": "The times of the events, 1-D."}, {"like": "second", "name": "period", "doc": "The period, or a 1-D array of them, in the events' unit."}],
+      "params": ["device"],
+      "outputs": [{"name": "strength", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The strength, period's shape."}, {"name": "phase", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The phase in radians."}]
+    },
+    {
+      "name": "cspline1d",
+      "doc": "The coefficients of the cubic spline through a signal mirrored at its ends (scipy.signal.cspline1d), smoothed when lamb is above 1/144. The filter is one chain along the signal, on one thread. float64 (float32 for float32), the same bits on every device. SciPy 1.18 exchanges two samples in the smoothed form's start; here the filter's definition is followed. Example: cspline1d([1, 1, 1]) is [1, 1, 1].",
+      "signature": ["signal", "lamb", "*", "device"],
+      "entry": {"operation": 11}, "arrays": ["signal"], "params": ["lamb", "device"],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The coefficients, the signal's length."}]
+    },
+    {
+      "name": "cspline1d_eval",
+      "doc": "A cubic spline of cspline1d's coefficients at new points (scipy.signal.cspline1d_eval), mirrored outside the samples. The same bits on every device. Example: cspline1d_eval([1, 1, 1], [0.5, 1.25]) is [1, 1].",
+      "signature": ["cj", "newx", "dx", "x0", "*", "device"],
+      "entry": {"operation": 12}, "arrays": [{"like": "signal", "name": "cj", "doc": "The coefficients, 1-D."}, {"like": "second", "name": "newx"}], "params": ["dx", "x0", "device"],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The values, newx's shape."}]
+    },
+    {
+      "name": "qspline1d",
+      "doc": "The coefficients of the quadratic spline through a signal mirrored at its ends (scipy.signal.qspline1d); lamb must be 0. The same bits on every device. Example: qspline1d([1, 1, 1]) is [1, 1, 1].",
+      "signature": ["signal", "lamb", "*", "device"],
+      "entry": {"operation": 13}, "arrays": ["signal"], "params": ["lamb", "device"],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The coefficients, the signal's length."}],
+      "conformance": {"refusal": {"param": "lamb", "kind": "str", "value": "some", "text": "TypeError: mojolearn.signal: lamb must be a real number, got 'some'"}}
+    },
+    {
+      "name": "qspline1d_eval",
+      "doc": "A quadratic spline of qspline1d's coefficients at new points (scipy.signal.qspline1d_eval), mirrored outside the samples. The same bits on every device. Example: qspline1d_eval([0, 1, 0], [1.0, 0.0]) is [0.75, 0.125].",
+      "signature": ["cj", "newx", "dx", "x0", "*", "device"],
+      "entry": {"operation": 14}, "arrays": [{"like": "signal", "name": "cj", "doc": "The coefficients, 1-D."}, {"like": "second", "name": "newx"}], "params": ["dx", "x0", "device"],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The values, newx's shape."}]
+    },
+    {
+      "name": "cspline2d",
+      "doc": "The coefficients of the cubic spline through an image mirrored at its edges (scipy.signal.cspline2d), smoothed when lamb is above 1/144: the rows, then the columns, a thread each. Real images only. The same bits on every device. Example: an image of ones gives ones.",
+      "signature": ["signal", "lamb", "precision", "*", "device"],
+      "entry": {"operation": 15}, "arrays": [{"like": "signal", "name": "signal", "doc": "The image, (rows, columns)."}], "params": ["lamb", {"like": "precision", "name": "precision", "pack": {"float": 1}}, "device"],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The coefficients, the image's shape."}]
+    },
+    {
+      "name": "qspline2d",
+      "doc": "The coefficients of the quadratic spline through an image mirrored at its edges (scipy.signal.qspline2d); lamb must not be positive. The rows, then the columns, a thread each. Real images only. The same bits on every device.",
+      "signature": ["signal", "lamb", "precision", "*", "device"],
+      "entry": {"operation": 16}, "arrays": [{"like": "signal", "name": "signal", "doc": "The image, (rows, columns)."}], "params": ["lamb", {"like": "precision", "name": "precision", "pack": {"float": 1}}, "device"],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The coefficients, the image's shape."}]
+    },
+    {
+      "name": "spline_filter",
+      "doc": "Smooth an image by a cubic smoothing spline (scipy.signal.spline_filter): cspline2d's coefficients, then the spline's values at the samples. Real images only. The same bits on every device. Example: an image of ones stays ones.",
+      "signature": ["Iin", "lmbda", "*", "device"],
+      "entry": {"operation": 17}, "arrays": [{"like": "signal", "name": "Iin", "doc": "The image, (rows, columns)."}], "params": [{"like": "lamb", "name": "lmbda", "default": 5.0, "doc": "The amount of smoothing."}, "device"],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The smoothed image."}]
+    },
+    {
+      "name": "symiirorder1",
+      "doc": "The filter c0 / ((1 - z1 / z) (1 - z1 z)) over a signal mirrored at its ends (scipy.signal.symiirorder1), along the last axis of a 1-D or 2-D signal, a thread a row. |z1| must be below 1. The same bits on every device. Example: symiirorder1([1, 1, 1], 0.25, 0.5) is [1, 1, 1].",
+      "signature": ["signal", "c0", "z1", "precision", "*", "device"],
+      "entry": {"operation": 18}, "arrays": ["signal"],
+      "params": [
+        {"name": "c0", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: c0 must be a real number, got {repr}", "TypeError: mojolearn.signal: c0 must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The gain."},
+        {"name": "z1", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: z1 must be a real number, got {repr}", "TypeError: mojolearn.signal: z1 must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The filter's root."},
+        "precision", "device"],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The filtered signal."}]
+    },
+    {
+      "name": "symiirorder2",
+      "doc": "The filter cs^2 / ((1 - a2 / z - a3 / z^2) (1 - a2 z - a3 z^2)), a2 = 2 r cos(omega), a3 = -r^2, of gain 1 for a constant, over a signal mirrored at its ends (scipy.signal.symiirorder2), along the last axis of a 1-D or 2-D signal, a thread a row. r must be below 1. The same bits on every device.",
+      "signature": ["input", "r", "omega", "precision", "*", "device"],
+      "entry": {"operation": 19}, "arrays": [{"like": "signal", "name": "input"}],
+      "params": [
+        {"name": "r", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: r must be a real number, got {repr}", "TypeError: mojolearn.signal: r must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The size of the filter's roots."},
+        {"name": "omega", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: omega must be a real number, got {repr}", "TypeError: mojolearn.signal: omega must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "Their angle, in radians."},
+        "precision", "device"],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The filtered signal."}]
+    },
+    {
+      "name": "whittaker_henderson",
+      "doc": "Smooth a signal by Whittaker's method (scipy.signal.whittaker_henderson; of order 2, the Hodrick-Prescott filter): the x that makes sum w (y - x)^2 + lamb sum (the order-th differences of x)^2 least. lamb 'reml' takes the penalty of the greatest restricted likelihood, searched for by 16 penalties at a time side by side; its logarithm is found to about 1e-7. A weight of 0 marks a sample to fill in, which may be NaN. The solve is one chain along the signal. float64, the same bits on every device. Example: whittaker_henderson([0, 1, 2], lamb=3.0).x is [0, 1, 2], a straight line.",
+      "signature": ["signal", "*", "lamb", "order", "weights", "device"],
+      "python_result": "namespace",
+      "entry": {"operation": 20},
+      "arrays": [{"like": "signal", "name": "signal", "doc": "The signal, 1-D."}, {"like": "second", "name": "weights", "optional": true, "doc": "A weight per sample; None is 1."}],
+      "params": [
+        {"name": "lamb", "type": "union", "default": "reml", "forms": [{"accept": "spelling", "spellings": {"reml": 0}, "words": {"70": "code"}, "enum_text": "ValueError: Parameter lamb must be string 'reml' or a non-negative float; got lamb={repr}."}, {"accept": "number", "words": {"70": 1, "100": "value"}}], "kind_texts": ["", "", "ValueError: Parameter lamb must be string 'reml' or a non-negative float; got lamb={repr}.", "", "ValueError: Parameter lamb must be string 'reml' or a non-negative float; got lamb={repr}."], "stage": "construct", "value": "str|float", "doc": "The penalty, or 'reml'."},
+        {"name": "order", "type": "number", "integral_only": true, "default": 2, "pack": {"int": 71}, "kind_texts": ["", "TypeError: mojolearn.signal: order must be an integer, got {repr}", "", "TypeError: mojolearn.signal: order must be an integer, got {repr}", "TypeError: mojolearn.signal: order must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The order of the differences, at least 1."},
+        "device"],
+      "outputs": [{"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The smoothed signal."}, {"name": "lamb", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The penalty used."}],
+      "conformance": {"refusal": {"param": "lamb", "kind": "str", "value": "gcv", "text": "ValueError: Parameter lamb must be string 'reml' or a non-negative float; got lamb='gcv'."}}
+    },
+    {
+      "name": "firwin_2d",
+      "doc": "A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of hsize[0] and hsize[1] taps, window a pair of names, one a dimension; or, circular=True, one design turned about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar', 'boxcar'), fc=0.5) is [[1]].",
+      "signature": ["hsize", "window", "*", "fc", "fs", "circular", "pass_zero", "scale", "device"], "fixed": [{"int": 70, "value": 1}],
+      "entry": {"operation": 21}, "arrays": [],
+      "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],
+      "texts": [{"param": "window", "address": 11, "length": {"int": 65}}],
+      "params": [
+        {"name": "hsize", "type": "number_list", "default": null, "required": true, "pack": {"address": 6}, "kind_texts": ["ValueError: hsize must be a 2-element tuple or list", "ValueError: hsize must be a 2-element tuple or list", "ValueError: hsize must be a 2-element tuple or list", "ValueError: hsize must be a 2-element tuple or list", "ValueError: hsize must be a 2-element tuple or list", "", ""], "stage": "construct", "value": "list|tuple", "doc": "The taps of each dimension."},
+        {"name": "window", "type": "union", "default": null, "required": true, "forms": [{"accept": "text", "words": {"66": 1}}], "kind_texts": ["ValueError: window must be a 2-element tuple or list", "ValueError: window must be a 2-element tuple or list", "ValueError: window must be a 2-element tuple or list", "", "ValueError: window must be a 2-element tuple or list"], "stage": "construct", "value": "str|tuple", "doc": "Two window names, or (circular) one window: a name, or (name, *parameters)."},
+        {"name": "fc", "type": "number_list", "default": null, "pack": {"address": 7}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal: fc must be real numbers, not bool", "TypeError: mojolearn.signal: fc must be real numbers, got {repr}", "", "", ""], "stage": "construct", "value": "float|list|tuple|None", "doc": "The cutoff, or the band edges, in fs's units."},
+        "fs",
+        {"name": "circular", "type": "truthy", "default": false, "pack": {"int": 71}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "One design turned about the center, laid out (hsize[1], hsize[0])."},
+        {"name": "pass_zero", "type": "truthy", "default": true, "pack": {"int": 72}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Pass the frequency 0."},
+        {"name": "scale", "type": "truthy", "default": true, "pack": {"int": 73}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Gain 1 at the center of the first pass band."},
+        "device"],
+      "outputs": [{"name": "taps", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The filter."}]
+    },
+    {
+      "name": "dfreqresp",
+      "doc": "The frequency response of a discrete system of one input and one output (scipy.signal.dfreqresp); system as dlsim's, dt last. w is in radians a sample; None is n frequencies from 0 to pi, or to 2 pi with whole. complex128, the same bits on every device. Example: dfreqresp(([1], [1, -0.5], 1), w=[0]) is ([0], [2]).",
+      "signature": ["s0", "s1", "s2", "s3", "s4", "w", "n", "whole", "*", "device"],
+      "entry": {"operation": 22},
+      "aux_counts": [{"address": 7, "count": {"int": 61}}],
+      "arrays": [
+        {"like": "first_number", "name": "s0", "python_tuple": {"param": "system", "item": 0}, "doc": "The system's first item: the numerator, the zeros or A (the first item of Python's system)."},
+        {"like": "second_number", "name": "s1", "python_tuple": {"param": "system", "item": 1}, "doc": "Its second item: the denominator, the poles or B."},
+        "s2", "s3", "s4"],
+      "params": ["w",
+        {"name": "n", "type": "number", "truncate": true, "integral_only": true, "default": 10000, "pack": {"int": 73}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The frequencies when w is not given."},
+        {"name": "whole", "type": "truthy", "default": false, "pack": {"int": 74}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Go around the whole circle."},
+        "device"],
+      "outputs": [{"name": "w", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The frequencies, radians a sample."}, {"name": "H", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The response."}]
+    },
+    {
+      "name": "dbode",
+      "doc": "The magnitude in decibels and the phase in degrees of a discrete system's frequency response (scipy.signal.dbode); system as dlsim's, w as dfreqresp's. The frequencies come back over dt, and the phase is made continuous. float64, the same bits on every device. Example: dbode(([1], [1, -0.5], 1), w=[0]) is ([0], [6.0206], [0]).",
+      "signature": ["s0", "s1", "s2", "s3", "s4", "w", "n", "*", "device"],
+      "entry": {"operation": 23},
+      "aux_counts": [{"address": 7, "count": {"int": 61}}],
+      "arrays": [
+        {"like": "first_number", "name": "s0", "python_tuple": {"param": "system", "item": 0}, "doc": "The system's first item: the numerator, the zeros or A (the first item of Python's system)."},
+        {"like": "second_number", "name": "s1", "python_tuple": {"param": "system", "item": 1}, "doc": "Its second item: the denominator, the poles or B."},
+        "s2", "s3", "s4"],
+      "params": ["w",
+        {"name": "n", "type": "number", "truncate": true, "integral_only": true, "default": 100, "pack": {"int": 73}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The frequencies when w is not given."},
+        "device"],
+      "outputs": [{"name": "w", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The frequencies, radians a unit of time."}, {"name": "mag", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The magnitude, in dB."}, {"name": "phase", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The phase, in degrees."}]
+    },
+    {
+      "name": "find_peaks_cwt",
+      "doc": "The peaks of a noisy signal by its wavelet transform (scipy.signal.find_peaks_cwt): the maxima that stay in place over the widths and stand above the noise. The transform (Mexican hat) has a device thread a point; the ridge lines are followed on the host, row after row, and a GPU library says so in a notice. wavelet must be None. Returns the peaks' places, in order.",
+      "signature": ["vector", "widths", "wavelet", "max_distances", "gap_thresh", "min_length", "min_snr", "noise_perc", "window_size", "*", "device"],
+      "entry": {"operation": 24},
+      "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],
+      "arrays": [{"like": "signal", "name": "vector", "doc": "The signal, 1-D."}],
+      "params": [
+        {"name": "widths", "type": "number_list", "default": null, "required": true, "pack": {"address": 6}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal: widths must be real numbers, not bool", "TypeError: mojolearn.signal: widths must be real numbers, got {repr}", "TypeError: mojolearn.signal: widths must be real numbers, got {repr}", "", ""], "stage": "construct", "value": "float|list|tuple|array", "doc": "The widths of the peaks looked for, rising."},
+        {"name": "wavelet", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: find_peaks_cwt: wavelet must be None (the Mexican hat): a function is not called back", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: the Mexican hat."},
+        {"name": "max_distances", "type": "number_list", "default": null, "pack": {"address": 7}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal: max_distances must be real numbers, not bool", "TypeError: mojolearn.signal: max_distances must be real numbers, got {repr}", "", "", ""], "stage": "construct", "value": "list|tuple|array|None", "doc": "How far a maximum may move from one width to the next, one a width; None is a quarter of the width."},
+        {"name": "gap_thresh", "type": "union", "default": null, "pack": {"float": 0}, "none": 0, "none_flag_word": 71, "forms": [{"accept": "none"}, {"accept": "number"}], "kind_texts": ["", "", "TypeError: mojolearn.signal: gap_thresh must be a real number, got {repr}", "TypeError: mojolearn.signal: gap_thresh must be a real number, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The widths a line may miss; None is the first width."},
+        {"name": "min_length", "type": "union", "default": null, "pack": {"float": 1}, "none": 0, "none_flag_word": 72, "forms": [{"accept": "none"}, {"accept": "number"}], "kind_texts": ["", "", "TypeError: mojolearn.signal: min_length must be a real number, got {repr}", "TypeError: mojolearn.signal: min_length must be a real number, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The shortest line kept; None is a quarter of the widths."},
+        {"name": "min_snr", "type": "number", "default": 1, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: min_snr must be a real number, got {repr}", "TypeError: mojolearn.signal: min_snr must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The least ratio of a peak to the noise around it."},
+        {"name": "noise_perc", "type": "number", "default": 10, "pack": {"float": 3}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: noise_perc must be a real number, got {repr}", "TypeError: mojolearn.signal: noise_perc must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The percentile of the window that is called noise."},
+        {"name": "window_size", "type": "union", "default": null, "pack": {"float": 4}, "none": 0, "none_flag_word": 73, "forms": [{"accept": "none"}, {"accept": "number"}], "kind_texts": ["", "", "TypeError: mojolearn.signal: window_size must be a real number, got {repr}", "TypeError: mojolearn.signal: window_size must be a real number, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The window the noise is taken over; None is a twentieth of the signal."},
+        "device"],
+      "outputs": [{"name": "peaks", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The peaks' places."}],
+      "conformance": {"refusal": {"param": "wavelet", "kind": "str", "value": "morlet", "text": "NotImplementedError: find_peaks_cwt: wavelet must be None (the Mexican hat): a function is not called back"}}
+    }
+  ]
+}

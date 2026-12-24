@@ -1,13 +1,13 @@
 diff --git a/signal/design_run.mojo b/signal/design_run.mojo
 --- a/signal/design_run.mojo
 +++ b/signal/design_run.mojo
-@@ -27,7 +27,7 @@
+@@ -41,7 +41,7 @@
      """Element e of the step on thread e."""
      var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
      if e < Int(units):
--        design_cell[CELL](e, w, StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), d0, d1,
-+        design_cell[CELL](e, w, StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), -1 if CELL == 22 else Int(i4), Int(i5), Int(i6), Int(i7), d0, d1,  # SABOTAGE w783-sampled-kernels-gpu: firwin2's window (DC_TAPS) is dropped on the device
-                                          d2, d3, d4))
+-        _cell_of[CELL](e, w, StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), d0, d1,
++        _cell_of[CELL](e, w, StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), -1 if CELL == 22 else Int(i4), Int(i5), Int(i6), Int(i7), d0, d1,  # SABOTAGE w783-sampled-kernels-gpu: firwin2's window (DC_TAPS) is dropped on the device
+                                       d2, d3, d4))
 
 
 diff --git a/signal/sampled_run.mojo b/signal/sampled_run.mojo

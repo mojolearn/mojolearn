@@ -33,19 +33,28 @@ comptime SMOOTH_WORDS = 2
 
 
 @always_inline
+def _mirrored(k: Int, n: Int) -> Int:
+    """The sample k + 1 places before the first of n (after the last, counted from it): the line turned back at each end."""
+    var r = k % (2 * n)
+    return r if r < n else 2 * n - 1 - r
+
+
+@always_inline
 def _mirror_one(e: Int, w: DW, a: StepArgs):
     """Line e of c0 / ((1 - z / Z) (1 - z Z)) over a signal mirrored at both ends (scipy.signal.symiirorder1): i0 the
     source, i1 the answer, i2 the line's length, i3 the step between its elements, i4 between lines; d0 z, d1 c0, d2 the
-    size of a power of z that ends the first element's sum, which stops at the line's length."""
+    size of a power of z that ends the first element's sum (above 0)."""
     var src = a.i0 + e * a.i4
     var dst = a.i1 + e * a.i4
     var power = a.d0
     var y = w.unsafe_load(src)
-    for k in range(a.i2):  # the mirrored past
-        y = dadd(y, dmul(power, w.unsafe_load(src + k * a.i3)))
+    var past = 0
+    while True:  # the mirrored past, as far back as it counts
+        y = dadd(y, dmul(power, w.unsafe_load(src + _mirrored(past, a.i2) * a.i3)))
         if dle(dabs(power), a.d2):
             break
         power = dmul(power, a.d0)
+        past += 1
     w.unsafe_store(dst, y)
     for k in range(1, a.i2):  # forward: each follows the one before it
         y = dadd(w.unsafe_load(src + k * a.i3), dmul(a.d0, y))
@@ -75,9 +84,12 @@ def _mirror_two(e: Int, w: DW, a: StepArgs):
         y1 = dadd(dmul(h0, w.unsafe_load(src + a.i3)), y1)
     var before = h1  # h(k + 1)
     var after = dadd(dmul(a.d0, h1), dmul(a.d1, h0))  # h(k + 2)
+    if n == 1:
+        y1 = dadd(y1, dmul(h0, first))
     var size = a.d4
-    for k in range(n):  # the mirrored past
-        var x = w.unsafe_load(src + k * a.i3)
+    var past = 0
+    while True:  # the mirrored past, as far back as it counts
+        var x = w.unsafe_load(src + _mirrored(past, n) * a.i3)
         y0 = dadd(y0, dmul(before, x))
         y1 = dadd(y1, dmul(after, x))
         if dle(size, a.d3):
@@ -86,6 +98,7 @@ def _mirror_two(e: Int, w: DW, a: StepArgs):
         var later = dadd(dmul(a.d0, after), dmul(a.d1, before))
         before = after
         after = later
+        past += 1
     # the answer's last two values, from the whole response over the source mirrored at its end
     var s0 = w.unsafe_load(a.i5)
     var s1 = w.unsafe_load(a.i5 + 1)
@@ -96,8 +109,9 @@ def _mirror_two(e: Int, w: DW, a: StepArgs):
     var sn = s1  # k + 1
     var sm = dadd(dmul(a.d0, s1), dmul(a.d1, s0))  # k + 2
     size = D64_ONE
-    for k in range(n):  # from the end
-        var x = w.unsafe_load(src + (n - 1 - k) * a.i3)
+    past = 0
+    while True:  # from the end, turned back at the start and so on
+        var x = w.unsafe_load(src + (n - 1 - _mirrored(past, n)) * a.i3)
         last = dadd(last, dmul(dadd(sk, sn), x))
         one_before = dadd(one_before, dmul(dadd(sb, sm), x))
         size = dmul(size, a.d4)
@@ -108,6 +122,7 @@ def _mirror_two(e: Int, w: DW, a: StepArgs):
         sk = sn
         sn = sm
         sm = later
+        past += 1
     w.unsafe_store(dst, y0)
     if n > 1:
         w.unsafe_store(dst + a.i3, y1)

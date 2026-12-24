@@ -492,6 +492,14 @@ NOT_MEASURED = (
      "dataset holds a linkage matrix"),
     ("mojolearn.cluster.hierarchy.cut_tree", "the cuts of a given linkage matrix (a walk per leaf and cut); no board "
      "dataset holds a linkage matrix"),
+    # lane w804 (2026-12-23): the rest of scipy.signal
+    *[("mojolearn.signal." + _name, "a filter's own few numbers in float64, or one count or choice; no signal to time")
+      for _name in ("iirnotch", "iirpeak", "iircomb", "gammatone", "findfreqs", "band_stop_obj", "abcd_normalize",
+                    "choose_conv_method", "czt_points", "firwin_2d")],
+    *[("mojolearn.signal." + _name, "one chain a line, or one formula a point; no board dataset holds such a call")
+      for _name in ("gauss_spline", "vectorstrength", "cspline1d", "cspline1d_eval", "qspline1d", "qspline1d_eval",
+                    "cspline2d", "qspline2d", "spline_filter", "symiirorder1", "symiirorder2", "whittaker_henderson",
+                    "dfreqresp", "dbode", "find_peaks_cwt")],
     # lane w804 (2026-12-23): the rest of scipy.cluster.hierarchy
     *[("mojolearn.cluster.hierarchy." + _name, "linkage with its method word fixed (one body), timed by the agglomerative "
        "lanes") for _name in ("single", "complete", "average", "weighted", "centroid", "median", "ward")],

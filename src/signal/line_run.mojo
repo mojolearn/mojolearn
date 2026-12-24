@@ -106,10 +106,10 @@ def smooth_filter(lamb: Float64) -> LineFilter:
     return LineFilter(r, root / long, side / long)
 
 
-def _least_power(precision: Float64, single: Bool, fallback_double: Float64, fallback_single: Float64) -> Float64:
-    if precision > 0.0 and precision < 1.0:
-        return precision
-    return fallback_single if single else fallback_double
+def _least_power(precision: Float64) -> Float64:
+    """`precision` where it is one, else below a float64's last bit. SciPy stops a float32 sum at 1e-3 or 1e-6 and refuses a
+    line that ends before it gets there; here the mirrored line goes on."""
+    return precision if precision > 0.0 and precision < 1.0 else 1e-17
 
 
 def filtered[DEVICE: Bool](var x: List[UInt64], rows: Int, cols: Int, by: LineFilter, axes: Int, least: Float64) raises -> List[UInt64]:
@@ -128,7 +128,7 @@ def filtered[DEVICE: Bool](var x: List[UInt64], rows: Int, cols: Int, by: LineFi
         var apart = cols if axis == 0 else 1
         if by.second:
             run.run[LC_MIRROR_TWO](units, 60 * n, StepArgs(
-                at, to, length, step, apart, n, d0=dw(by.a2), d1=dw(by.a3), d2=dw(by.cs), d3=dw(least), d4=dw(by.z)))
+                at, to, length, step, apart, n, d0=dw(by.a2), d1=dw(by.a3), d2=dw(by.cs), d3=dw(least), d4=dw(abs(by.z))))
         else:
             run.run[LC_MIRROR_ONE](units, 20 * n, StepArgs(at, to, length, step, apart, d0=dw(by.z), d1=dw(by.c0),
                                                            d2=dw(least)))
@@ -143,17 +143,17 @@ def mirror_filter[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, second: B
         raise Error("ValueError: Input must be 1D or 2D")
     var by = LineFilter(f[1], f[0])
     if second:
-        if f[0] >= 1.0:
+        if not (abs(f[0]) < 1.0) or f[1] - f[1] != 0.0:
             raise Error("ValueError: r must be less than 1.0")
         var sc = sx_sincos(dw(f[1]))
         by = LineFilter(f[0], dv(sc[1]), dv(sc[0]))
-    elif abs(f[1]) >= 1.0:
+    elif not (abs(f[1]) < 1.0):
         raise Error("ValueError: |z1| must be less than 1.0")
     var cols = x.dims[x.rank() - 1]
     var rows = x.dims[0] if x.rank() == 2 else 1
     if rows * cols == 0:
         raise Error("ValueError: mojolearn.signal: the signal is empty")
-    var least = _least_power(f[2], x.dtype == FN_F32, 1e-11, 1e-6)
+    var least = _least_power(f[2])
     return _put_like(x, filtered[DEVICE](samples_of(x), rows, cols, by, 1, least), x.dims)
 
 
@@ -180,8 +180,7 @@ def spline_coefficients[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, qua
     elif not plane and lamb != 0.0:
         raise Error("ValueError: mojolearn.signal.cspline1d: lamb must be 0 (no smoothing) or above 1/144, got "
                     + String(lamb))
-    # the one-dimensional forms sum the whole mirrored past, as SciPy's do
-    var least = _least_power(f[1], x.dtype == FN_F32, 1e-6, 1e-3) if plane else 0.0
+    var least = _least_power(f[1] if plane else 0.0)
     return _put_like(x, filtered[DEVICE](samples_of(x), rows, cols, by, want, least), x.dims)
 
 
@@ -195,8 +194,7 @@ def spline_smoothed[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises 
     if rows * cols == 0:
         raise Error("ValueError: mojolearn.signal: the signal is empty")
     var by = smooth_filter(f[0]) if f[0] > 1.0 / 144.0 else cubic_filter()
-    var least = 1e-3 if x.dtype == FN_F32 else 1e-6
-    var c = filtered[DEVICE](samples_of(x), rows, cols, by, 2, least)
+    var c = filtered[DEVICE](samples_of(x), rows, cols, by, 2, _least_power(0.0))
     var taps: List[UInt64] = [dw(1.0 / 6.0), dw(4.0 / 6.0), dw(1.0 / 6.0)]
     var along: List[Int64] = [Int64(cols), 1, 3, Int64(EDGE_MIRROR)]
     var first = SampleTables(c^, taps.copy(), List[UInt64](), along^)
