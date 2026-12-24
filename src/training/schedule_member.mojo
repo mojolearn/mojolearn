@@ -101,7 +101,7 @@ from core.member_families import MEMBER_FAMILY_NN_SCHEDULE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
-from core.result_array import ResultArray, ResultNesting
+from core.result_array import ResultArray, ResultNesting, RESULT_DTYPE_TEXT
 from checks.numerics import identical_mul64, identical_pow64  # audit lane w676: `_recursive_lr`'s float64 words
 from sequence.lr_table import LrSpec, F32P, lr_spec_fill, onecycle_momentum
 from training.optimizer_schedule_plan import (
@@ -110,7 +110,8 @@ from training.optimizer_schedule_plan import (
 from training.optim_rates import (
     OptimRates, optim_rates_read, optim_rates_write, RATES_MOMENTUM_NONE, optim_rates_live, RATES_PER_GROUP,
 )
-from core.schedule_words import SCHEDULE_BASE_LRS_AT
+from core.schedule_words import SCHEDULE_BASE_LRS_AT, SCHEDULE_Q_LOAD_STATE_DICT, SCHEDULE_Q_PARAMS
+from core.member_abi import MEMBER_BOOL, MEMBER_IMPORT_SET
 from autograd.model import epoch_lr, SCHED_STEP, SCHED_EXPONENTIAL
 from autograd.nn_optim import (
     NN_SCHED_ARGS, NN_SCHED_MULTI_STEP, NN_SCHED_COSINE, NN_SCHED_WARM_RESTARTS, NN_SCHED_LINEAR_WARMUP,
@@ -160,7 +161,7 @@ comptime SCHED_Q_LRS = 3
 comptime SCHED_Q_STEP = 5
 comptime SCHED_Q_GET_LAST_LR = 6
 comptime SCHED_Q_STATE_DICT = 7
-comptime SCHED_Q_LOAD_STATE_DICT = 8
+comptime SCHED_Q_LOAD_STATE_DICT = SCHEDULE_Q_LOAD_STATE_DICT  # (9: SCHEDULE_Q_PARAMS, core/schedule_words.mojo)
 
 # ---- export blocks
 comptime SCHED_BLOCK_LR = MEMBER_BLOCK_FAMILY
@@ -253,6 +254,7 @@ struct ScheduleSlot(Movable, Defaultable):
     var max_m: Float64
     var mode_max: Bool            # ReduceLROnPlateau mode 'max'
     var mode_abs: Bool            # ReduceLROnPlateau threshold_mode 'abs'
+    var mins: List[Float64]       # ReduceLROnPlateau: torch's min_lrs, each group's lowest rate (min_lr as constructed)
     var best: Float64
     var bad: Int
     var cool: Int
@@ -289,6 +291,7 @@ struct ScheduleSlot(Movable, Defaultable):
         self.max_m = 0.0
         self.mode_max = False
         self.mode_abs = False
+        self.mins = List[Float64]()
         self.max_lr = 0.0
         self.best = _inf()
         self.bad = 0
@@ -706,6 +709,7 @@ def _initial(slot: _SlotPtr, name: String) raises:
         slot[].last_lr.append(slot[].opt.lr(g))
     if slot[].kind == SCHED_KIND_PLATEAU:
         slot[].last_epoch = 0
+        slot[].mins = List[Float64](length=groups, fill=slot[].args[4])
         return
     if slot[].code == _CODE_COMPOSITION:
         if slot[].kind == SCHED_KIND_CHAINED:
@@ -956,8 +960,11 @@ def _plateau_step(slot: _SlotPtr, metric: Float64, epoch: Int, name: String) rai
     optim_rates_read(slot[].opt, name)
     var groups = slot[].opt.groups
     if slot[].bad > Int(slot[].args[1]):
+        if len(slot[].mins) != groups:
+            # torch's `_reduce_lr`: the scalar min_lr spread again over the optimizer's groups when one was added
+            slot[].mins = List[Float64](length=groups, fill=slot[].args[4])
         for g in range(groups):  # driver-loop: over parameter groups (once per reduction)
-            slot[].opt.set_lr(g, nn_plateau_lr(slot[].opt.lr(g), slot[].args[0], slot[].args[4], slot[].args[5]))
+            slot[].opt.set_lr(g, nn_plateau_lr(slot[].opt.lr(g), slot[].args[0], slot[].mins[g], slot[].args[5]))
         optim_rates_write(slot[].opt, False, name)
         slot[].cool = Int(slot[].args[3])
         slot[].bad = 0
@@ -1044,8 +1051,13 @@ def _put_f64s(call: _CallPtr, name: String, values: List[Float64]):
 
 
 def _setting_names(kind: Int) -> List[String]:
-    """The numeric settings torch's state_dict holds for the kind (its attribute names), the order of
-    `_setting_values`: written by state_dict, taken by load_state_dict (`_take_settings`)."""
+    """Every numeric setting of the kind, in the order of `_setting_values`: written by state_dict, taken by
+    load_state_dict (`_take_settings`). Names torch's schedulers have as numbers are torch's (step_size, total_size,
+    step_ratio, default_min_lr, ...); lane w800 added what torch's state carries in another form, so that a loaded state
+    brings the whole schedule as torch's `__dict__.update` does: OneCycleLR's rates and fractions (torch: its
+    `_schedule_phases` and the optimizer's groups), a text choice as the number of its word ("anneal_linear",
+    "mode_index", "mode_max", "threshold_abs"), the warmup kinds' own settings. The milestones and the plateau's
+    per-group lowest rates are lists (`_state_out`)."""
     var n = List[String]()
     if kind == SCHED_KIND_STEP:
         n.append("step_size")
@@ -1054,6 +1066,21 @@ def _setting_names(kind: Int) -> List[String]:
         n.append("gamma")
     elif kind == SCHED_KIND_ONECYCLE:
         n.append("total_steps")
+        n.append("max_lr")
+        n.append("pct_start")
+        n.append("div_factor")
+        n.append("final_div_factor")
+        n.append("anneal_linear")
+        n.append("three_phase")
+        n.append("cycle_momentum")
+        n.append("base_momentum")
+        n.append("max_momentum")
+    elif kind == SCHED_KIND_CONSTANT:
+        n.append("warmup_steps")
+    elif kind == SCHED_KIND_WARMUP_LINEAR or kind == SCHED_KIND_WARMUP_COSINE:
+        n.append("warmup_steps")
+        n.append("total_steps")  # (-1: None, left out of the state dict)
+        n.append("min_lr")
     elif kind == SCHED_KIND_COSINE:
         n.append("T_max")
         n.append("eta_min")
@@ -1067,6 +1094,9 @@ def _setting_names(kind: Int) -> List[String]:
         n.append("threshold")
         n.append("cooldown")
         n.append("eps")
+        n.append("default_min_lr")
+        n.append("mode_max")
+        n.append("threshold_abs")
     elif kind == SCHED_KIND_LINEAR:
         n.append("start_factor")
         n.append("end_factor")
@@ -1079,7 +1109,13 @@ def _setting_names(kind: Int) -> List[String]:
         n.append("total_iters")
     elif kind == SCHED_KIND_CYCLIC:
         n.append("total_size")
+        n.append("step_ratio")
         n.append("gamma")
+        n.append("max_lr")
+        n.append("mode_index")
+        n.append("cycle_momentum")
+        n.append("base_momentum")
+        n.append("max_momentum")
     return n^
 
 
@@ -1095,6 +1131,21 @@ def _setting_values(slot: _SlotPtr) -> List[Float64]:
         v.append(slot[].gamma)
     elif kind == SCHED_KIND_ONECYCLE:
         v.append(Float64(slot[].total))
+        v.append(slot[].max_lr)
+        v.append(a[1])
+        v.append(a[2])
+        v.append(a[3])
+        v.append(a[4])
+        v.append(a[5])
+        v.append(Float64(1.0 if slot[].cycle else 0.0))
+        v.append(slot[].base_m)
+        v.append(slot[].max_m)
+    elif kind == SCHED_KIND_CONSTANT:
+        v.append(a[0])
+    elif kind == SCHED_KIND_WARMUP_LINEAR or kind == SCHED_KIND_WARMUP_COSINE:
+        v.append(a[0])
+        v.append(a[1])
+        v.append(a[2])
     elif kind == SCHED_KIND_WARM_RESTARTS:
         v.append(a[0])
         v.append(a[2])
@@ -1105,6 +1156,9 @@ def _setting_values(slot: _SlotPtr) -> List[Float64]:
         v.append(a[2])
         v.append(a[3])
         v.append(a[5])
+        v.append(a[4])
+        v.append(Float64(1.0 if slot[].mode_max else 0.0))
+        v.append(Float64(1.0 if slot[].mode_abs else 0.0))
     elif kind == SCHED_KIND_LINEAR:
         v.append(a[0])
         v.append(a[1])
@@ -1114,8 +1168,125 @@ def _setting_values(slot: _SlotPtr) -> List[Float64]:
         v.append(a[1])
     elif kind == SCHED_KIND_CYCLIC:
         v.append(a[2] + a[3])
+        v.append(a[2] / (a[2] + a[3]))
         v.append(a[5])
+        v.append(a[1])
+        v.append(a[4])
+        v.append(Float64(1.0 if slot[].cycle else 0.0))
+        v.append(slot[].base_m)
+        v.append(slot[].max_m)
     return v^
+
+
+def _milestones_of(slot: _SlotPtr) -> List[Float64]:
+    """The milestones of a MultiStepLR (its words, -1 past the last) or a SequentialLR; empty for every other kind."""
+    var m = List[Float64]()
+    if slot[].kind == SCHED_KIND_MULTI_STEP:
+        for k in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
+            if slot[].args[k] >= 0.0:
+                m.append(slot[].args[k])
+    elif slot[].kind == SCHED_KIND_SEQUENTIAL:
+        for k in range(len(slot[].milestones)):  # small-loop(1 .. 7 milestones)
+            m.append(Float64(slot[].milestones[k]))
+    return m^
+
+
+def _put_bool(call: _CallPtr, name: String, x: Bool):
+    var data = List[UInt8](length=1, fill=UInt8(1) if x else UInt8(0))
+    _put(call, ResultArray(name.copy(), MEMBER_BOOL, 0, 1, 0, data^))
+
+
+def _put_text(call: _CallPtr, name: String, text: String):
+    var data = List[UInt8]()
+    var bytes = text.as_bytes()
+    for k in range(len(bytes)):  # small-loop(one word's bytes)
+        data.append(bytes[k])
+    data.append(UInt8(0))
+    _put(call, ResultArray(name.copy(), RESULT_DTYPE_TEXT, 0, 1, 0, data^))
+
+
+def _put_whole(call: _CallPtr, name: String, x: Float64):
+    """An integer parameter (a CyclicLR step size a loaded state split unevenly stays the number it is)."""
+    if Float64(Int(x)) == x:
+        _put_i64(call, name, Int(x))
+    else:
+        _put_f64(call, name, x)
+
+
+def _params_out(slot: _SlotPtr, call: _CallPtr):
+    """SCHEDULE_Q_PARAMS (lane w800): the settings the schedule steps with now, each under its constructor's parameter
+    name and in its type; asked by core/member_state_ops.mojo `member_state_schedule_loaded` after a load_state_dict
+    changed them. A parameter that is None as constructed and means so (total_steps of a warmup kind, base_lr of
+    CyclicLR) is left out. Once per load."""
+    var kind = slot[].kind
+    ref a = slot[].args
+    if kind == SCHED_KIND_STEP:
+        _put_i64(call, "step_size", slot[].step_size)
+        _put_f64(call, "gamma", slot[].gamma)
+    elif kind == SCHED_KIND_EXPONENTIAL:
+        _put_f64(call, "gamma", slot[].gamma)
+    elif kind == SCHED_KIND_MULTI_STEP:
+        _put_f64s(call, "milestones", _milestones_of(slot))
+        _put_f64(call, "gamma", slot[].gamma)
+    elif kind == SCHED_KIND_SEQUENTIAL:
+        _put_f64s(call, "milestones", _milestones_of(slot))
+    elif kind == SCHED_KIND_ONECYCLE:
+        _put_i64(call, "total_steps", slot[].total)
+        _put_f64(call, "max_lr", slot[].max_lr)
+        _put_f64(call, "pct_start", a[1])
+        _put_f64(call, "div_factor", a[2])
+        _put_f64(call, "final_div_factor", a[3])
+        _put_text(call, "anneal_strategy", String("linear") if a[4] != 0.0 else String("cos"))
+        _put_bool(call, "three_phase", slot[].three_phase)
+        _put_bool(call, "cycle_momentum", slot[].cycle)
+        _put_f64(call, "base_momentum", slot[].base_m)
+        _put_f64(call, "max_momentum", slot[].max_m)
+    elif kind == SCHED_KIND_CONSTANT:
+        _put_i64(call, "warmup_steps", Int(a[0]))
+    elif kind == SCHED_KIND_WARMUP_LINEAR or kind == SCHED_KIND_WARMUP_COSINE:
+        _put_i64(call, "warmup_steps", Int(a[0]))
+        if a[1] >= 0.0:
+            _put_i64(call, "total_steps", Int(a[1]))
+        _put_f64(call, "min_lr", a[2])
+    elif kind == SCHED_KIND_COSINE:
+        _put_whole(call, "T_max", a[0])
+        _put_f64(call, "eta_min", a[1])
+    elif kind == SCHED_KIND_WARM_RESTARTS:
+        _put_whole(call, "T_0", a[0])
+        _put_whole(call, "T_mult", a[2])
+        _put_f64(call, "eta_min", a[1])
+    elif kind == SCHED_KIND_PLATEAU:
+        _put_text(call, "mode", String("max") if slot[].mode_max else String("min"))
+        _put_f64(call, "factor", a[0])
+        _put_whole(call, "patience", a[1])
+        _put_f64(call, "threshold", a[2])
+        _put_text(call, "threshold_mode", String("abs") if slot[].mode_abs else String("rel"))
+        _put_whole(call, "cooldown", a[3])
+        _put_f64(call, "min_lr", a[4])
+        _put_f64(call, "eps", a[5])
+    elif kind == SCHED_KIND_LINEAR:
+        _put_f64(call, "start_factor", a[0])
+        _put_f64(call, "end_factor", a[1])
+        _put_whole(call, "total_iters", a[2])
+    elif kind == SCHED_KIND_POLYNOMIAL:
+        _put_whole(call, "total_iters", a[0])
+        _put_f64(call, "power", a[1])
+    elif kind == SCHED_KIND_CONSTANT_FACTOR:
+        _put_f64(call, "factor", a[0])
+        _put_whole(call, "total_iters", a[1])
+    elif kind == SCHED_KIND_CYCLIC:
+        if a[0] != -1.0:
+            _put_f64(call, "base_lr", a[0])
+        _put_f64(call, "max_lr", a[1])
+        _put_whole(call, "step_size_up", a[2])
+        _put_whole(call, "step_size_down", a[3])
+        var mode = Int(a[4])
+        _put_text(call, "mode", String("triangular") if mode == 0 else (
+            String("triangular2") if mode == 1 else String("exp_range")))
+        _put_f64(call, "gamma", a[5])
+        _put_bool(call, "cycle_momentum", slot[].cycle)
+        _put_f64(call, "base_momentum", slot[].base_m)
+        _put_f64(call, "max_momentum", slot[].max_m)
 
 
 def _state_out(slot: _SlotPtr, call: _CallPtr, p: String, mut nesting: ResultNesting, name: String) raises:
@@ -1131,15 +1302,22 @@ def _state_out(slot: _SlotPtr, call: _CallPtr, p: String, mut nesting: ResultNes
     nesting.as_list(p + "_last_lr", len(slot[].last_lr))
     var names = _setting_names(slot[].kind)
     var values = _setting_values(slot)
-    for k in range(len(names)):  # small-loop(the kind's settings: at most five)
+    for k in range(len(names)):  # small-loop(the kind's settings: at most ten)
+        if values[k] < 0.0 and names[k] == "total_steps":
+            continue  # a warmup kind's total_steps None: no key, as every None of a state dict
         _put_f64(call, p + names[k], values[k])
+    var milestones = _milestones_of(slot)
+    if len(milestones) > 0:
+        # (torch names them `milestones`, a Counter, and `_milestones`; both are lists of the rising epochs here)
+        var key = p + (String("milestones") if slot[].kind == SCHED_KIND_MULTI_STEP else String("_milestones"))
+        _put_f64s(call, key, milestones)
+        nesting.as_list(key, len(milestones))
     if slot[].kind == SCHED_KIND_PLATEAU:
         _put_f64(call, p + "best", slot[].best)
         _put_i64(call, p + "num_bad_epochs", slot[].bad)
         _put_i64(call, p + "cooldown_counter", slot[].cool)
-        var mins = List[Float64](length=len(slot[].last_lr), fill=slot[].args[4])
-        _put_f64s(call, p + "min_lrs", mins)
-        nesting.as_list(p + "min_lrs", len(mins))
+        _put_f64s(call, p + "min_lrs", slot[].mins)
+        nesting.as_list(p + "min_lrs", len(slot[].mins))
 
 
 def _state_dict(slot: _SlotPtr, call: _CallPtr, name: String) raises:
@@ -1164,6 +1342,47 @@ def _load_state_dict(slot: _SlotPtr, v: _Vals, name: String) raises:
             _state_in(_held(slot[].children[i], name), v, "_schedulers." + String(i) + ".", name)
 
 
+def _take_cycle(slot: _SlotPtr, cycle: Bool, base_m: Float64, max_m: Float64, name: String) raises:
+    """A loaded state's momentum cycle: a cycle turned on is admitted as the construction admits it, before anything
+    changes. Once per load."""
+    if cycle and not slot[].cycle:
+        _cycle_admit(slot[], name)
+    slot[].cycle = cycle
+    slot[].base_m = base_m
+    slot[].max_m = max_m
+
+
+def _take_milestones(slot: _SlotPtr, v: _Vals, p: String, name: String) raises:
+    """A loaded state's milestones, checked as the construction checks them (1 to 8 rising whole epochs; a
+    SequentialLR's one fewer than its schedules) before anything changes. A state without them (torch's own Counter
+    form names none by position) keeps the schedule's. Once per load of the two kinds that have them."""
+    var multi = slot[].kind == SCHED_KIND_MULTI_STEP
+    if not multi and slot[].kind != SCHED_KIND_SEQUENTIAL:
+        return
+    var key = p + (String("milestones.") if multi else String("_milestones."))
+    var m = List[Float64]()
+    var found = True
+    while found:  # small-loop(at most nine reads: a ninth milestone is refused)
+        var x = v.dict_number(0, key + String(len(m)), found)
+        if not found:
+            break
+        if len(m) == NN_SCHED_ARGS or not (x >= 0.0 and x < 9.0e15) or Float64(Int(x)) != x or (
+                len(m) > 0 and x <= m[len(m) - 1]):
+            raise Error("ValueError: " + name + ": milestones must be 1 to 8 rising whole epochs >= 0")
+        m.append(x)
+    if len(m) == 0:
+        return
+    if multi:
+        for k in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
+            slot[].args[k] = m[k] if k < len(m) else -1.0
+        return
+    if len(m) != len(slot[].milestones):
+        raise Error("ValueError: " + name + ".load_state_dict: the state has " + String(len(m)) + " milestones and this "
+            + "schedule " + String(len(slot[].milestones)))
+    for k in range(len(m)):  # small-loop(1 .. 7 milestones)
+        slot[].milestones[k] = Int(m[k])
+
+
 def _take_settings(slot: _SlotPtr, v: List[Float64], name: String) raises:
     """A loaded state's settings (`_setting_values`' order) become the schedule's, as torch's load_state_dict takes
     them (`self.__dict__.update(state_dict)`). A setting a step divides by keeps its construction's check and words.
@@ -1179,9 +1398,36 @@ def _take_settings(slot: _SlotPtr, v: List[Float64], name: String) raises:
     elif kind == SCHED_KIND_ONECYCLE:
         if not (v[0] >= 1.0):
             raise Error("ValueError: Expected positive integer total_steps, but got " + String(v[0]))
+        # the construction's own checks (training/optimizer_schedule_plan.mojo), before anything changes
+        var anneal = String("linear") if v[5] != 0.0 else String("cos")
+        _ = optimizer_cycle_schedule(v[1], Int(v[0]), v[2], anneal, v[3], v[4], v[6] != 0.0)
+        _take_cycle(slot, v[7] != 0.0, v[8], v[9], name)
         slot[].total = Int(v[0])
+        slot[].max_lr = v[1]
+        slot[].three_phase = v[6] != 0.0
         slot[].args[0] = Float64(slot[].total)
+        slot[].args[1] = v[2]
+        slot[].args[2] = v[3]
+        slot[].args[3] = v[4]
+        slot[].args[4] = Float64(1.0 if v[5] != 0.0 else 0.0)
+        slot[].args[5] = Float64(1.0 if slot[].three_phase else 0.0)
+        slot[].flag[0] = UInt8(1) if slot[].three_phase else UInt8(0)
+        slot[].anneal = List[UInt8]()
+        var bytes = anneal.as_bytes()
+        for j in range(len(bytes)):  # small-loop(the strategy's bytes)
+            slot[].anneal.append(bytes[j])
+        slot[].anneal.append(0)
         _specs(slot, name)  # (max_lr's cycle over the loaded total_steps; the loaded base_lrs are taken after this)
+    elif kind == SCHED_KIND_CONSTANT:
+        if not (v[0] >= 0.0):
+            raise Error("ValueError: warmup_steps must be >= 0")
+        slot[].args[0] = Float64(Int(v[0]))
+    elif kind == SCHED_KIND_WARMUP_LINEAR or kind == SCHED_KIND_WARMUP_COSINE:
+        # the construction's checks over a unit rate, as `_settings` makes them
+        _ = optimizer_warmup_schedule(kind - SCHED_KIND_CONSTANT, 1.0, v[2], Int(v[0]), Int(v[1]), v[1] >= 0.0)
+        slot[].args[0] = Float64(Int(v[0]))
+        slot[].args[1] = Float64(Int(v[1]))
+        slot[].args[2] = v[2]
     elif kind == SCHED_KIND_COSINE:
         if not (v[0] >= 1.0):
             raise Error("ValueError: CosineAnnealingLR: T_max must be a whole number of epochs >= 1")
@@ -1201,6 +1447,11 @@ def _take_settings(slot: _SlotPtr, v: List[Float64], name: String) raises:
         slot[].args[2] = v[2]
         slot[].args[3] = v[3]
         slot[].args[5] = v[4]
+        if v[5] != slot[].args[4]:
+            slot[].args[4] = v[5]
+            slot[].mins = List[Float64](length=len(slot[].last_lr), fill=v[5])  # (a state's own min_lrs follow)
+        slot[].mode_max = v[6] != 0.0
+        slot[].mode_abs = v[7] != 0.0
     elif kind == SCHED_KIND_LINEAR:
         slot[].args[0] = v[0]
         slot[].args[1] = v[1]
@@ -1211,11 +1462,22 @@ def _take_settings(slot: _SlotPtr, v: List[Float64], name: String) raises:
     elif kind == SCHED_KIND_CYCLIC:
         if not (v[0] > 0.0):
             raise Error("ValueError: CyclicLR: step_size_up + step_size_down must be > 0")
-        # the state holds the cycle's length; the rising share of it (torch's step_ratio) stays this schedule's
-        var up = identical_mul64(v[0], slot[].args[2] / (slot[].args[2] + slot[].args[3]))
+        if not (v[1] >= 0.0 and v[1] <= 1.0):
+            raise Error("ValueError: CyclicLR: step_ratio must lie in [0, 1]")
+        if not (v[4] == 0.0 or v[4] == 1.0 or v[4] == 2.0):
+            raise Error("ValueError: CyclicLR: mode must be 'triangular', 'triangular2' or 'exp_range'")
+        _take_cycle(slot, v[5] != 0.0, v[6], v[7], name)
+        # torch's state holds the cycle's length and the rising share of it; the words here are the two step sizes,
+        # whole numbers whose quotient was rounded: a product within the rounding of a whole number is that number
+        var up = identical_mul64(v[0], v[1])
+        var whole = Float64(Int(up + 0.5))
+        if abs(up - whole) <= v[0] * 1e-12:
+            up = whole
         slot[].args[2] = up
         slot[].args[3] = v[0] - up
-        slot[].args[5] = v[1]
+        slot[].args[5] = v[2]
+        slot[].args[1] = v[3]
+        slot[].args[4] = v[4]
         slot[].margs = slot[].args.copy()  # the momentum words, as `_settings` makes them
         slot[].margs[1] = slot[].base_m
 
@@ -1240,6 +1502,7 @@ def _state_in(slot: _SlotPtr, v: _Vals, p: String, name: String) raises:
     if found:
         raise Error("ValueError: " + name + ".load_state_dict: the state has more parameter groups than the "
             + "optimizer's " + String(groups))
+    _take_milestones(slot, v, p, name)
     if differs:
         _take_settings(slot, values, name)
     slot[].last_epoch = Int(epoch)
@@ -1264,9 +1527,22 @@ def _state_in(slot: _SlotPtr, v: _Vals, p: String, name: String) raises:
         x = v.dict_number(0, p + "cooldown_counter", found)
         if found:
             slot[].cool = Int(x)
+        for g in range(len(slot[].mins)):  # driver-loop: over parameter groups (once per load)
+            x = v.dict_number(0, p + "min_lrs." + String(g), found)
+            if found:
+                slot[].mins[g] = x  # (was written by state_dict and not taken)
+    elif slot[].kind == SCHED_KIND_CYCLIC:
+        # base_lr is the groups' one lower rate when the state gives them one (`_params_out`); groups of several keep
+        # their own (base_lrs) and the construction's word
+        var one = len(slot[].base_lrs) > 0
+        for g in range(1, len(slot[].base_lrs)):  # driver-loop: over parameter groups (once per load)
+            one = one and slot[].base_lrs[g] == slot[].base_lrs[0]
+        if one and slot[].args[0] != -1.0:
+            slot[].args[0] = slot[].base_lrs[0]
+            slot[].margs[0] = slot[].args[0]
     elif slot[].code != _CODE_COMPOSITION:
         # the table kinds' specs follow the loaded base rates (OneCycleLR's spec is max_lr's: unchanged)
-        if slot[].kind != SCHED_KIND_ONECYCLE and slot[].kind != SCHED_KIND_CYCLIC:
+        if slot[].kind != SCHED_KIND_ONECYCLE:
             _specs(slot, name)  # (rebuilds the specs from base_lrs; changes no base rate of these kinds)
 
 
@@ -1287,6 +1563,9 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if query == SCHED_Q_LOAD_STATE_DICT:
         _load_state_dict(slot, v, name)
+        return
+    if query == SCHEDULE_Q_PARAMS:
+        _params_out(slot, call)
         return
     member_unsupported(name, MEMBER_OP_PREDICT)
 
@@ -1342,9 +1621,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 #
 # One part, float64: [kind, last_epoch, step_count, best, bad epochs, cooldown, the group count G, the setting count S, the S
 # settings (`_setting_values`: a load_state_dict changes them), each group's base rate, its last rate, then its three words
-# in the optimizer now (`OptimRates.rates`), each held schedule's last_epoch]. The optimizer and a composition's schedules are states of their own, saved
-# beside it. THE OPTIMIZER'S RATES ARE PUT BACK: making a schedule writes its first epoch's rates into its optimizer (torch's
-# initial step), so without them the loaded optimizer would step at the rate of epoch 0.
+# in the optimizer now (`OptimRates.rates`), each held schedule's last_epoch, a ReduceLROnPlateau's lowest rate per group].
+# The optimizer and a composition's schedules are states of their own, saved beside it. THE OPTIMIZER'S RATES ARE PUT BACK:
+# making a schedule writes its first epoch's rates into its optimizer (torch's initial step), so without them the loaded
+# optimizer would step at the rate of epoch 0.
+# THE PLACE (MEMBER_IMPORT_SET, lane w800): core/member_host_params.mojo `_set_plain` hands the same part from the state a
+# set_params replaces to the one it made: an edited setting (torch's `scheduler.gamma = x`, a plain attribute) changes no
+# counter and no rate, so this state keeps ITS settings and takes the rest. The set_params restarted the schedule at epoch 0
+# and wrote epoch 0's rate into the optimizer before.
 
 comptime _SAVED_FIRST = 8
 
@@ -1370,6 +1654,9 @@ def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
         words.append(slot[].opt.rates[k])
     for i in range(len(slot[].children)):  # small-loop(the held schedules)
         words.append(Float64(_held(slot[].children[i], name)[].last_epoch))
+    if slot[].kind == SCHED_KIND_PLATEAU:
+        for g in range(groups):  # driver-loop: over parameter groups (once per save)
+            words.append(slot[].mins[g] if len(slot[].mins) == groups else slot[].args[4])
     swap(slot[].lrs, words)
     call[].dst = walk_row_f64(slot[].lrs)
     call[].out_cols = 1
@@ -1381,22 +1668,28 @@ def _saved_whole_number(x: Float64) -> Bool:
 
 
 def _import_saved(slot: _SlotPtr, call: _CallPtr) raises:
-    """`_export_saved`'s part into the schedule the load made from its settings over the loaded optimizer."""
+    """`_export_saved`'s part into the schedule the load made from its settings over the loaded optimizer; with
+    MEMBER_IMPORT_SET into the schedule a set_params made from the new settings over the same optimizer (THE PLACE)."""
     var name = schedule_kind_name(slot[].kind)
     var w = walk_take_f64(call[].x, name, "words")
     var groups = slot[].opt.groups
     var settings = _setting_values(slot)
     var S = len(settings)
+    var place_only = (call[].flags & MEMBER_IMPORT_SET) != 0
+    var plateau = slot[].kind == SCHED_KIND_PLATEAU
     if (saved_part(call[]) != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0
-            or len(w) != _SAVED_FIRST + S + groups * (2 + RATES_PER_GROUP) + len(slot[].children) or w[0] != Float64(slot[].kind)
+            or len(w) != _SAVED_FIRST + S + groups * (2 + RATES_PER_GROUP) + len(slot[].children) + (groups if plateau else 0)
+            or w[0] != Float64(slot[].kind)
             or w[6] != Float64(groups) or w[7] != Float64(S) or not _saved_whole_number(w[1])
             or not _saved_whole_number(w[2]) or not _saved_whole_number(w[4]) or not _saved_whole_number(w[5])):
         raise saved_damaged(name, "its words are not of its " + String(groups) + " parameter groups")
+    # the lowest rates per group are the old schedule's unless a set_params gave another min_lr (default_min_lr, setting 5)
+    var keeps_mins = plateau and (not place_only or settings[5] == w[_SAVED_FIRST + 5])
     var differs = False
     for k in range(S):  # small-loop(the kind's settings)
         differs = differs or settings[k] != w[_SAVED_FIRST + k]
         settings[k] = w[_SAVED_FIRST + k]
-    if differs:
+    if differs and not place_only:
         _take_settings(slot, settings, name)
     slot[].last_epoch = Int(w[1])
     slot[].step_count = Int(w[2])
@@ -1404,7 +1697,10 @@ def _import_saved(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].bad = Int(w[4])
     slot[].cool = Int(w[5])
     var at = _SAVED_FIRST + S
-    for turn in range(2):  # small-loop(the base rates, and again: `_specs` writes some kinds' own over them)
+    # a base rate that is itself a setting (OneCycleLR's max_lr / div_factor, a given CyclicLR base_lr) stays the new one
+    var own_base = place_only and (slot[].kind == SCHED_KIND_ONECYCLE or (
+        slot[].kind == SCHED_KIND_CYCLIC and slot[].args[0] != -1.0))
+    for turn in range(0 if own_base else 2):  # small-loop(the base rates, and again: `_specs` writes some kinds' own over them)
         for g in range(groups):  # driver-loop: over parameter groups (once per load)
             slot[].base_lrs[g] = w[at + g]
         if turn == 0 and slot[].code != _CODE_COMPOSITION and slot[].kind != SCHED_KIND_PLATEAU:
@@ -1414,11 +1710,18 @@ def _import_saved(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].last_lr.append(w[at + groups + g])
     for k in range(groups * RATES_PER_GROUP):  # small-loop(the groups' rate words)
         slot[].opt.rates[k] = w[at + 2 * groups + k]
+    if own_base:
+        for g in range(groups):  # driver-loop: over parameter groups (once per set_params)
+            slot[].opt.set_initial(g, slot[].base_lrs[g])  # (the new base rate, as the construction wrote it)
     var place = at + groups * (2 + RATES_PER_GROUP)
     for i in range(len(slot[].children)):  # small-loop(the held schedules: a composition's initial step moved them)
         if not _saved_whole_number(w[place + i]):
             raise saved_damaged(name, "a held schedule has no epoch")
         _held(slot[].children[i], name)[].last_epoch = Int(w[place + i])
+    if keeps_mins:
+        slot[].mins = List[Float64](capacity=groups)
+        for g in range(groups):  # driver-loop: over parameter groups (once per load)
+            slot[].mins.append(w[place + len(slot[].children) + g])
     optim_rates_write(slot[].opt, slot[].cycle, name)
 
 
