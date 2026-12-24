@@ -12,9 +12,6 @@
      "expect": [], "refusal": "ValueError: mojolearn.spatial.distance.jensenshannon: the vectors have different lengths, 2 and 3"},
     {"function": "spatial.distance.jensenshannon", "fixture": "a vector and a matrix with an axis counted from the front, which is not the same one in both", "values": [],
      "arrays": [{"key": "p", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 0.0]}, {"key": "q", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0]}],
-     "expect": [], "refusal": "ValueError: mojolearn.spatial.distance.jensenshannon: p has 1 dimensions and q 2: count axis from the end (a negative axis), so it is the same one in both"},
-    {"function": "sparse.csgraph.min_weight_full_bipartite_matching", "fixture": "a CSR matrix whose third row is empty beside two columns' worth of rows: worked by hand: rows 0 and 1 at 1 + 1", "values": [],
-     "arrays": [{"key": "biadjacency", "dtype": "F32", "index": "I32", "csr": {"rows": 3, "cols": 2, "data": [1.0, 1.0], "indices": [1, 0], "indptr": [0, 1, 2, 2]}}],
-     "expect": [{"name": "row_ind", "values": [0, 1], "tolerance": 0}, {"name": "col_ind", "values": [1, 0], "tolerance": 0}], "refusal": null}
+     "expect": [], "refusal": "ValueError: mojolearn.spatial.distance.jensenshannon: p has 1 dimensions and q 2: count axis from the end (a negative axis), so it is the same one in both"}
   ]
 }

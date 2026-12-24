@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 2398
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 922876911110709517LL
+#define MOJOLEARN_FUNCTION_COUNT 2436
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 870282592211475709LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -686,7 +686,7 @@
 #define MOJOLEARN_FN_ECG_CALC_RR "ecg.calc_rr"
 /* ecg.calc_rr: RR intervals of each line's beats, optionally bounded (wfdb.processing.calc_rr).
  *   devices cpu, gpu, modes identical, fast
- *   array  qrs_locs             data       I32 [m,k]
+ *   array  qrs_locs             data       I32/F64 [m,k]
  *   value  fs                   number                 construct default null
  *   value  min_rr               number                 construct default null
  *   value  max_rr               number                 construct default null
@@ -1324,6 +1324,56 @@
  *   output clusters             data   I32 
  */
 
+#define MOJOLEARN_FN_CLUSTER_VQ_WHITEN "cluster.vq.whiten"
+/* cluster.vq.whiten: Scale each feature of a set of observations to unit variance, as SciPy's scipy.cluster.vq.whiten: every column divided by its standard deviation (over the number of observations). A column that does not vary is left as it is, with a warning. Computed in float32. Example: whiten([[1, 0], [3, 4]]) is [[1, 0], [3, 2]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  obs                  x          F32 [n] or [n,d]
+ *   value  device               device                 construct default null
+ *   value  check_finite         truthy                 construct default true
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_CLUSTER_VQ_VQ "cluster.vq.vq"
+/* cluster.vq.vq: The nearest code of each observation, as SciPy's scipy.cluster.vq.vq: the row number of the nearest row of code_book by euclidean distance (the lowest number on a tie) and that distance. Computed in float32. Example: vq([[1.9, 2.3, 1.7], [0.8, 0.6, 1.7]], [[1, 1, 1], [2, 2, 2]]) is ([1, 0], [0.43588989, 0.83066239]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  obs                  x          F32 [n] or [n,d]
+ *   array  code_book            data       F32 [k] or [k,e]
+ *   value  device               device                 construct default null
+ *   value  check_finite         truthy                 construct default true
+ *   output code                 data   I32 
+ *   output dist                 data   F32 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_VQ_KMEANS "cluster.vq.kmeans"
+/* cluster.vq.kmeans: K-means on a set of observations, as SciPy's scipy.cluster.vq.kmeans: from a start, each observation goes to its nearest code and each code to the mean of its observations, until the mean distance to the nearest code changes by no more than thresh; a code left without observations is dropped, so fewer than k can come back. With a number, k different observations are the start, iter starts are made and the best result is returned; with an array, the array is the one start. Returns the codes and the mean (not squared) distance to them. Computed in float32; an unseeded call is the same on every run. Example: kmeans([[0], [1], [10], [11]], [[0], [10]]) is ([[0.5], [10.5]], 0.5).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  obs                  x          F32 [n] or [n,d]
+ *   value  device               device                 construct default null
+ *   value  k_or_guess           union                  fit_data  default null
+ *   value  iter                 number                 fit_data  default 20
+ *   value  thresh               number                 fit_data  default 1e-05
+ *   value  check_finite         truthy                 construct default true
+ *   value  rng                  number                 fit_data  default null
+ *   output codebook             data   F32 [...]
+ *   output distortion           data   F64 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_VQ_KMEANS2 "cluster.vq.kmeans2"
+/* cluster.vq.kmeans2: K-means for a given number of steps, as SciPy's scipy.cluster.vq.kmeans2: each step labels every observation with its nearest code, then moves each code to the mean of its observations; a code without observations stays where it was, with a warning, or (missing='raise') the call is refused with a RuntimeError. Returns the codes after the last step and the labels that step used. Computed in float32; an unseeded call is the same on every run. Example: kmeans2([[0], [1], [10], [11]], [[0], [1]], iter=2) is ([[0.5], [10.5]], [0, 0, 1, 1]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 x          F32 [n] or [n,d]
+ *   value  device               device                 construct default null
+ *   value  k                    union                  fit_data  default null
+ *   value  iter                 number                 fit_data  default 10
+ *   value  thresh               ignored                construct default 1e-05
+ *   value  minit                enum                   fit_data  default "random"
+ *   value  missing              enum                   fit_data  default "warn"
+ *   value  check_finite         truthy                 construct default true
+ *   value  rng                  number                 fit_data  default null
+ *   output centroid             data   F32 [...]
+ *   output label                data   I32 
+ */
+
 #define MOJOLEARN_FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL "conformal.split_conformal_interval"
 /* conformal.split_conformal_interval: Split conformal prediction intervals for regression (MAPIE's split method).
  *   devices cpu, gpu, modes identical, fast
@@ -1573,7 +1623,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS "sparse.csgraph.connected_components"
-/* sparse.csgraph.connected_components: Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.
+/* sparse.csgraph.connected_components: Connected components of a graph, as scipy.sparse.csgraph.connected_components: the weak components of a graph, or the strong ones of a directed graph (nodes each reachable from the other). The components are numbered in the order of their lowest node (SciPy numbers strong ones in another order; the partition is the same). Example: connected_components([[0, 1, 0], [1, 0, 1], [0, 0, 0]], connection='strong') is (2, [0, 0, 1]).
  *   devices cpu, gpu, modes identical, fast
  *   array  csgraph              adjacency  F32 [n,m]
  *   value  directed             truthy                 construct default true
@@ -1603,7 +1653,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_CSGRAPH_SHORTEST_PATH "sparse.csgraph.shortest_path"
-/* sparse.csgraph.shortest_path: Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by Dijkstra's algorithm (non-negative weights; 'FW' gives the same distances and runs it too; a negative weight is refused). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
+/* sparse.csgraph.shortest_path: Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by the method named: Dijkstra's, Floyd and Warshall's, Bellman and Ford's or Johnson's. A cycle of negative weight is refused with a ValueError. Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
  *   devices cpu, gpu, modes identical, fast
  *   array  csgraph              adjacency  F32 [n,m]
  *   value  method               enum                   construct default "auto"
@@ -1643,6 +1693,100 @@
  *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
  *   output span_tree            data   F32 [n,n]
+ */
+
+#define MOJOLEARN_FN_SPARSE_CSGRAPH_BELLMAN_FORD "sparse.csgraph.bellman_ford"
+/* sparse.csgraph.bellman_ford: Shortest paths by Bellman and Ford's method, as scipy.sparse.csgraph.bellman_ford: weights may be negative. A cycle of negative weight that a source reaches is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  csgraph              adjacency  F32 [n,m]
+ *   value  directed             truthy                 construct default true
+ *   value  indices              union                  fit_data  default null
+ *   value  return_predecessors  truthy                 construct default false
+ *   value  unweighted           truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output dist_matrix          data   F32 [...]
+ *   output predecessors         data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_CSGRAPH_FLOYD_WARSHALL "sparse.csgraph.floyd_warshall"
+/* sparse.csgraph.floyd_warshall: Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a ValueError (SciPy: NegativeCycleError). Suited to dense graphs: the work is the cube of the number of nodes whatever the edges. Unreachable nodes are inf; predecessors use -9999. Computed in float32: the same bits on every device. Example: floyd_warshall([[0, 4, 5], [0, 0, -3], [0, 0, 0]]) is [[0, 4, 1], [inf, 0, -3], [inf, inf, 0]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  csgraph              adjacency  F32 [n,m]
+ *   value  directed             truthy                 construct default true
+ *   value  return_predecessors  truthy                 construct default false
+ *   value  unweighted           truthy                 construct default false
+ *   value  overwrite            truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output dist_matrix          data   F32 [...]
+ *   output predecessors         data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_CSGRAPH_JOHNSON "sparse.csgraph.johnson"
+/* sparse.csgraph.johnson: Shortest paths by Johnson's method, as scipy.sparse.csgraph.johnson: Bellman and Ford's method once, to make every weight non-negative, then Dijkstra's from each source. Suited to sparse graphs with negative weights; a cycle of negative weight anywhere is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  csgraph              adjacency  F32 [n,m]
+ *   value  directed             truthy                 construct default true
+ *   value  indices              union                  fit_data  default null
+ *   value  return_predecessors  truthy                 construct default false
+ *   value  unweighted           truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output dist_matrix          data   F32 [...]
+ *   output predecessors         data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_SPARSE_CSGRAPH_BREADTH_FIRST_ORDER "sparse.csgraph.breadth_first_order"
+/* sparse.csgraph.breadth_first_order: The nodes a breadth-first walk from i_start meets, in order, as scipy.sparse.csgraph.breadth_first_order: the start, then each met node's unmet neighbours in the order the graph stores them. Example: from node 0 of [[0, 1, 2, 0], [0, 0, 0, 1], [2, 0, 0, 3], [0, 0, 0, 0]] the order is [0, 1, 2, 3] and the predecessors are [-9999, 0, 0, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  csgraph              adjacency  F32 [n,m]
+ *   value  i_start              number                 construct default null
+ *   value  directed             truthy                 construct default true
+ *   value  return_predecessors  truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output node_array           data   I32 
+ *   output predecessors         data   I32 
+ */
+
+#define MOJOLEARN_FN_SPARSE_CSGRAPH_DEPTH_FIRST_ORDER "sparse.csgraph.depth_first_order"
+/* sparse.csgraph.depth_first_order: The nodes a depth-first walk from i_start meets, in order, as scipy.sparse.csgraph.depth_first_order: always on to the first unmet neighbour in the order the graph stores them, back when there is none. The walk runs on the CPU, also in a GPU library, which says so in a warning: its next node depends on every node it has met. Example: from node 0 of [[0, 1, 2, 0], [0, 0, 0, 1], [2, 0, 0, 3], [0, 0, 0, 0]] the order is [0, 1, 3, 2] and the predecessors are [-9999, 0, 0, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  csgraph              adjacency  F32 [n,m]
+ *   value  i_start              number                 construct default null
+ *   value  directed             truthy                 construct default true
+ *   value  return_predecessors  truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output node_array           data   I32 
+ *   output predecessors         data   I32 
+ */
+
+#define MOJOLEARN_FN_SPARSE_CSGRAPH_REVERSE_CUTHILL_MCKEE "sparse.csgraph.reverse_cuthill_mckee"
+/* sparse.csgraph.reverse_cuthill_mckee: The reverse Cuthill-McKee ordering of a graph, as scipy.sparse.csgraph.reverse_cuthill_mckee: a permutation that brings the entries of a sparse matrix close to its diagonal (graph[perm][:, perm] has a small bandwidth). From the node of lowest degree, each placed node's unplaced neighbours follow by degree; the order is then reversed. Equal degrees take the lower node. The same permutation on every device. Example: for the path 0 - 2 - 1 the ordering is [1, 2, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  graph                adjacency  F32 [n,m]
+ *   value  symmetric_mode       truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output perm                 data   I32 
+ */
+
+#define MOJOLEARN_FN_SPARSE_CSGRAPH_MAXIMUM_FLOW "sparse.csgraph.maximum_flow"
+/* sparse.csgraph.maximum_flow: The largest flow from one node to another, as scipy.sparse.csgraph.maximum_flow: csgraph[i, j] is the whole-number capacity of the edge i to j. The result's flow_value is the size of the flow and its flow a CSR matrix of int32 with the net flow of each edge (flow[j, i] = -flow[i, j]). Several flows can have the largest size; the method and the order of the nodes decide which is returned, the same one on every device (SciPy may return another of them). A dense array is taken too. Example: maximum_flow([[0, 5, 0], [0, 0, 3], [0, 0, 0]], 0, 2).flow_value is 3.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  csgraph              adjacency  F32 [n,m]
+ *   value  source               number                 construct default null
+ *   value  sink                 number                 construct default null
+ *   value  method               enum                   fit_data  default "dinic"
+ *   value  device               device                 construct default null
+ *   output flow_value           data   I64 
+ *   output flow                 data   I32 [n,n]
+ */
+
+#define MOJOLEARN_FN_SPARSE_CSGRAPH_MIN_WEIGHT_FULL_BIPARTITE_MATCHING "sparse.csgraph.min_weight_full_bipartite_matching"
+/* sparse.csgraph.min_weight_full_bipartite_matching: The full matching of least total weight in a bipartite graph, as scipy.sparse.csgraph.min_weight_full_bipartite_matching: biadjacency[i, j] is the weight of the edge between row i and column j (a zero is no edge), and as many pairs as the smaller side has nodes are chosen. A graph without a full matching is refused with a ValueError. The weights are read as float64 and compared and added exactly, so the matching is a least one of the weights given; the memory grows with the edges. Where several matchings have the least weight, every device returns the same one (SciPy may return another of them). Example: min_weight_full_bipartite_matching([[0, 1, 1], [0, 2, 3]]) is ([0, 1], [2, 1]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  biadjacency          adjacency  F64 [n,m]
+ *   value  maximize             truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output row_ind              data   I32 
+ *   output col_ind              data   I32 
  */
 
 #define MOJOLEARN_FN_DATASETS_MAKE_BLOBS "datasets.make_blobs"
@@ -2995,7 +3139,7 @@
  *   value  device               device                 construct default null
  *   value  method               enum                   fit_data  default "single"
  *   value  metric               enum                   fit_data  default "euclidean"
- *   value  optimal_ordering     refuse_unless_default  construct default false
+ *   value  optimal_ordering     truthy                 construct default false
  *   output Z                    data   F64 
  */
 
@@ -3037,6 +3181,26 @@
  *   value  device               device                 construct default null
  *   value  d                    number                 fit_data  default 2
  *   output R                    data   F64 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_HIERARCHY_OPTIMAL_LEAF_ORDERING "cluster.hierarchy.optimal_leaf_ordering"
+/* cluster.hierarchy.optimal_leaf_ordering: Reorder a linkage matrix so that neighbouring leaves are close, as SciPy's scipy.cluster.hierarchy.optimal_leaf_ordering: a copy of Z in which the two clusters of some merges change places, so that the sum of the distances between neighbours of leaves_list(Z_ordered) is the least any order of the same tree has. The two clusters of the last merge keep their places (an order and its mirror image have the same sum), and of equal sums the order of the lowest leaf positions of leaves_list(Z) is taken; SciPy may return another order of the same sum. The sums are float32 (SciPy computes in float64). The work grows with the cube of the number of observations. Example: for the points 0, 1, 3, 7 and Z = [[0, 1, 1, 2], [2, 4, 2, 3], [3, 5, 4, 4]], whose leaves are the points 7, 3, 0, 1, the first merge becomes [1, 0, 1, 2] and the leaves 7, 3, 1, 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Z                    data       F64 [m,w]
+ *   array  y                    data       F32 [r] or [r,d]
+ *   value  device               device                 construct default null
+ *   value  metric               enum                   fit_data  default "euclidean"
+ *   output Z_ordered            data   F64 
+ */
+
+#define MOJOLEARN_FN_CLUSTER_HIERARCHY_CUT_TREE "cluster.hierarchy.cut_tree"
+/* cluster.hierarchy.cut_tree: The clusters of a linkage matrix at given cuts, as SciPy's scipy.cluster.hierarchy.cut_tree: one column per cut, holding each observation's cluster number. n_clusters names cuts by how many clusters remain, height by the distance below which merges are done; with neither, every cut from n clusters to one. Clusters are numbered from 0 in the order of their lowest observation. Merges are done in the order of their distance (of equal distances, the one farther down the tree first). Example: for single linkage of the points 0, 1, 3, 7, cut_tree(Z, n_clusters=[2, 3]) is [[0, 0], [0, 0], [0, 1], [1, 2]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  Z                    data       F64 [m,w]
+ *   value  device               device                 construct default null
+ *   value  n_clusters           union                  fit_data  default null
+ *   value  height               union                  fit_data  default null
+ *   output cutree               data   I64 
  */
 
 #define MOJOLEARN_FN_IMAGE_RESIZE "image.resize"
@@ -11427,7 +11591,7 @@
  *   value  cat_cutoff           number                 fit_data  default null
  *   value  divergence           enum                   construct default "iv"
  *   value  solver               enum                   construct default "cp"
- *   value  max_pvalue           refuse_unless_default  construct default null
+ *   value  max_pvalue           number                 construct default null
  *   value  gamma                number                 construct default 0
  *   value  user_splits          refuse_unless_default  construct default null
  *   value  cat_unknown          refuse_unless_default  construct default null
@@ -12691,7 +12855,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_INVRES "signal.invres"
-/* signal.invres: The numerator and denominator of the sum of partial fractions r, p, k (scipy.signal.invres), residue's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, which the first of them stands for whatever rtype says, as in SciPy. The answer is float64 when all of it is real, else complex128. Example: invres([1, -1], [-1, -2], []) is ([0, 1], [1, 3, 2]).
+/* signal.invres: The numerator and denominator of the sum of partial fractions r, p, k (scipy.signal.invres), residue's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, for which rtype's one of them stands (SciPy 1.18 reads rtype and takes the first whatever it says). The answer is float64 when all of it is real, else complex128. Example: invres([1, -1], [-1, -2], []) is ([0, 1], [1, 3, 2]).
  *   devices cpu, gpu, modes identical, fast
  *   array  r                    coefficients F64/C128 [...]
  *   array  p                    coefficients F64/C128 [...]
@@ -12704,7 +12868,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_INVRESZ "signal.invresz"
-/* signal.invresz: The numerator and denominator, in ascending powers of z^-1, of the sum of partial fractions r, p, k (scipy.signal.invresz), residuez's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, which the first of them stands for whatever rtype says, as in SciPy. The answer is float64 when all of it is real, else complex128. Example: invresz([-1, 2], [0.25, 0.5], []) is ([1, 0], [1, -0.75, 0.125]).
+/* signal.invresz: The numerator and denominator, in ascending powers of z^-1, of the sum of partial fractions r, p, k (scipy.signal.invresz), residuez's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, for which rtype's one of them stands (SciPy 1.18 reads rtype and takes the first whatever it says). The answer is float64 when all of it is real, else complex128. Example: invresz([-1, 2], [0.25, 0.5], []) is ([1, 0], [1, -0.75, 0.125]).
  *   devices cpu, gpu, modes identical, fast
  *   array  r                    coefficients F64/C128 [...]
  *   array  p                    coefficients F64/C128 [...]
@@ -12792,7 +12956,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_CHECK_COLA "signal.check_COLA"
-/* signal.check_COLA: Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. A small computation on the CPU in float64 for every device. Example: check_COLA('hann', 4, 2) is True.
+/* signal.check_COLA: Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. In float64 on every device. Example: check_COLA('hann', 4, 2) is True.
  *   devices cpu, gpu, modes identical, fast
  *   value  window               union                  construct default null
  *   value  nperseg              number                 construct default null
@@ -12803,7 +12967,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_CHECK_NOLA "signal.check_NOLA"
-/* signal.check_NOLA: Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. A small computation on the CPU in float64 for every device. Example: check_NOLA([0, 1], 2, 0) is False.
+/* signal.check_NOLA: Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. In float64 on every device. Example: check_NOLA([0, 1], 2, 0) is False.
  *   devices cpu, gpu, modes identical, fast
  *   value  window               union                  construct default null
  *   value  nperseg              number                 construct default null
@@ -14142,6 +14306,269 @@
  *   value  checks               truthy                 construct default true
  *   value  device               device                 construct default null
  *   output Y                    data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_MATRIX "spatial.distance_matrix"
+/* spatial.distance_matrix: The Minkowski distances between every row of x and every row of y (scipy.spatial.distance_matrix; SciPy asks for spatial.distance.cdist in its place). Computed in float32. Example: distance_matrix([[0, 0], [0, 1]], [[1, 0], [1, 1]]) is [[1, 1.4142135], [1.4142135, 1]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    x          F32 [m,d]
+ *   array  y                    y          F32 [n,e]
+ *   value  p                    number                 construct default 2
+ *   value  threshold            ignored                construct default 1000000
+ *   value  device               device                 construct default null
+ *   output Y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_PROCRUSTES "spatial.procrustes"
+/* spatial.procrustes: Compare two sets of points up to shift, scale, rotation and reflection (scipy.spatial.procrustes): both are centered and brought to unit size, the second is turned and scaled onto the first as closely as possible, and the disparity is the sum of the squared differences left. Computed in float32. Example: for [[1, 3], [1, 2], [1, 1], [2, 1]] and [[4, -2], [4, -4], [4, -6], [2, -6]], its mirror image at twice the size, the disparity is 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data1                x          F32 [n]
+ *   array  data2                x          F32 [nb]
+ *   value  device               device                 construct default null
+ *   output mtx1                 data   F32 
+ *   output mtx2                 data   F32 
+ *   output disparity            data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_CONVEXHULL "spatial.ConvexHull"
+/* spatial.ConvexHull: The convex hull of points in two or more dimensions (scipy.spatial.ConvexHull, as a function whose result holds the class's attributes). simplices are the hull's facets (edges in the plane, triangles in space, a flat face with more corners in several), each row's points ascending and the rows in lexicographic order; neighbors[i, k] is the facet across from the k-th point of facet i. Whether a point lies on a facet is decided exactly, and only true corners are vertices. In the plane area is the perimeter and volume the area, as in SciPy. A GPU library computes hulls of up to eight dimensions on the device; above that it uses the CPU and a warning says so. Example: the vertices of [[0, 0], [2, 0], [2, 2], [0, 2], [1, 1]] are [0, 1, 2, 3], the area 8 and the volume 4.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  points               x          F64 [n,d]
+ *   value  incremental          refuse_unless_default  construct default false
+ *   value  qhull_options        refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output vertices             data   I32 
+ *   output simplices            data   I32 [...]
+ *   output neighbors            data   I32 [...]
+ *   output equations            data   F64 [...]
+ *   output area                 data   F64 
+ *   output volume               data   F64 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DELAUNAY "spatial.Delaunay"
+/* spatial.Delaunay: The Delaunay triangulation of points in two or more dimensions (scipy.spatial.Delaunay, as a function whose result holds the class's attributes): simplices whose circumscribed sphere holds no point inside. Rows are in lexicographic order of their points; in the plane each triangle is given counterclockwise from its lowest point. neighbors[i, k] is the simplex across from the k-th point of simplex i, -1 for none. Every test is exact; points on one empty sphere are triangulated in one fixed way. A point given twice is a corner once. With furthest_site=True the simplices are those whose sphere holds every point. A GPU library computes it on the device for points of up to seven dimensions; above that it uses the CPU and a warning says so. Example: the simplices of [[0, 0], [4, 0], [0, 4], [1, 1]] are [[0, 1, 3], [0, 3, 2], [1, 2, 3]].
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  points               x          F64 [n,d]
+ *   value  furthest_site        truthy                 construct default false
+ *   value  incremental          refuse_unless_default  construct default false
+ *   value  qhull_options        refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output simplices            data   I32 [...]
+ *   output neighbors            data   I32 [...]
+ *   output convex_hull          data   I32 [...]
+ *   output vertex_to_simplex    data   I32 
+ *   output vertex_neighbor_indptr data   I32 
+ *   output vertex_neighbor_indices data   I32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_VORONOI "spatial.Voronoi"
+/* spatial.Voronoi: The Voronoi diagram of points in two or more dimensions (scipy.spatial.Voronoi, as a function whose result holds the class's attributes). vertices are the points as far from three or more (in space four or more) of the given points as from no nearer one; a ridge lies between the two points of ridge_points; a region is what lies nearest to a point. SciPy's lists of lists ridge_vertices and regions are given as one array each with the places where the lists begin: list k is a[indptr[k]:indptr[k + 1]]; -1 stands for a vertex at infinity and comes first. regions are in the order of the points. In the plane a region's vertices are in order around it, in space a ridge's. With furthest_site=True a region is what lies farthest from a point (empty for a point inside the hull). The simplices behind it are found exactly. A GPU library computes it on the device for points of up to seven dimensions; above that it uses the CPU and a warning says so. Example: for [[0, 0], [4, 0], [0, 4], [1, 1]] the vertices are [[2, -1], [-1, 2], [3.5, 3.5]].
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  points               x          F64 [n,d]
+ *   value  furthest_site        truthy                 construct default false
+ *   value  incremental          refuse_unless_default  construct default false
+ *   value  qhull_options        refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output vertices             data   F64 [...]
+ *   output ridge_points         data   I32 [...]
+ *   output ridge_vertices       data   I32 
+ *   output ridge_indptr         data   I32 
+ *   output regions              data   I32 
+ *   output region_indptr        data   I32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_EUCLIDEAN "spatial.distance.euclidean"
+/* spatial.distance.euclidean: The Euclidean distance of two vectors, the root of the (weighted) sum of squared differences (scipy.spatial.distance.euclidean). Example: euclidean([0, 0], [3, 4]) is 5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_SQEUCLIDEAN "spatial.distance.sqeuclidean"
+/* spatial.distance.sqeuclidean: The squared Euclidean distance of two vectors (scipy.spatial.distance.sqeuclidean). Example: sqeuclidean([0, 0], [3, 4]) is 25.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_CITYBLOCK "spatial.distance.cityblock"
+/* spatial.distance.cityblock: The city block (Manhattan) distance of two vectors, the (weighted) sum of absolute differences (scipy.spatial.distance.cityblock). Example: cityblock([0, 0], [3, 4]) is 7.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_CHEBYSHEV "spatial.distance.chebyshev"
+/* spatial.distance.chebyshev: The Chebyshev distance of two vectors, the largest absolute difference (scipy.spatial.distance.chebyshev); an element of weight 0 is left out. Example: chebyshev([0, 0], [3, 4]) is 4.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_MINKOWSKI "spatial.distance.minkowski"
+/* spatial.distance.minkowski: The Minkowski distance of two vectors, the p-th root of the (weighted) sum of p-th powers of absolute differences (scipy.spatial.distance.minkowski). Example: minkowski([0, 0], [3, 4], 1) is 7.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  p                    number                 construct default 2
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_COSINE "spatial.distance.cosine"
+/* spatial.distance.cosine: The cosine distance of two vectors, 1 less the cosine of their angle (scipy.spatial.distance.cosine). NaN when one of them is zero. Example: cosine([1, 0], [0, 1]) is 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_CORRELATION "spatial.distance.correlation"
+/* spatial.distance.correlation: The correlation distance of two vectors, 1 less their (weighted) correlation coefficient (scipy.spatial.distance.correlation). NaN when one of them is constant. Example: correlation([1, 2, 3], [1, 3, 2]) is 0.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  centered             truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_CANBERRA "spatial.distance.canberra"
+/* spatial.distance.canberra: The Canberra distance of two vectors, the (weighted) sum of |u - v| / (|u| + |v|), a pair of zeros counting 0 (scipy.spatial.distance.canberra). Example: canberra([1, 3], [3, 1]) is 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_BRAYCURTIS "spatial.distance.braycurtis"
+/* spatial.distance.braycurtis: The Bray-Curtis distance of two vectors, the (weighted) sum of |u - v| over that of |u + v| (scipy.spatial.distance.braycurtis). Example: braycurtis([1, 3], [3, 1]) is 0.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_JENSENSHANNON "spatial.distance.jensenshannon"
+/* spatial.distance.jensenshannon: The Jensen-Shannon distance of two probability vectors, the root of their Jensen-Shannon divergence; of two arrays, the distance of each pair of vectors along `axis` (scipy.spatial.distance.jensenshannon). Example: jensenshannon([1, 0], [0, 1], 2.0) is 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  p                    x          F32/BOOL [...]
+ *   array  q                    y          F32/BOOL [...]
+ *   value  base                 number                 construct default null
+ *   value  axis                 number                 construct default 0
+ *   value  keepdims             truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_SEUCLIDEAN "spatial.distance.seuclidean"
+/* spatial.distance.seuclidean: The standardized Euclidean distance of two vectors, each squared difference over its element's variance (scipy.spatial.distance.seuclidean). Example: seuclidean([0, 0], [3, 4], [9, 4]) is 2.236068.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  V                    weights    F32 [d]
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_MAHALANOBIS "spatial.distance.mahalanobis"
+/* spatial.distance.mahalanobis: The Mahalanobis distance of two vectors, the root of (u - v) VI (u - v) (scipy.spatial.distance.mahalanobis). Example: mahalanobis([0, 0], [3, 4], [[1, 0], [0, 0.25]]) is 3.6055512.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  VI                   weights    F32 [d,d]
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_HAMMING "spatial.distance.hamming"
+/* spatial.distance.hamming: The Hamming distance of two vectors, the (weighted) share of elements that differ (scipy.spatial.distance.hamming). Example: hamming([1, 0, 0, 1], [1, 1, 0, 0]) is 0.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_JACCARD "spatial.distance.jaccard"
+/* spatial.distance.jaccard: The Jaccard distance of two vectors, the elements that differ over those not zero in both (scipy.spatial.distance.jaccard). Example: jaccard([1, 0, 0], [1, 1, 0]) is 0.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_DICE "spatial.distance.dice"
+/* spatial.distance.dice: The Dice distance of two boolean vectors, the elements that differ over the trues of both (scipy.spatial.distance.dice). Example: dice([1, 0, 0], [1, 1, 0]) is 0.33333333.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_ROGERSTANIMOTO "spatial.distance.rogerstanimoto"
+/* spatial.distance.rogerstanimoto: The Rogers-Tanimoto distance of two boolean vectors: 2 R / (S + 2 R), R elements that differ and S that agree (scipy.spatial.distance.rogerstanimoto). Example: rogerstanimoto([1, 0, 0], [1, 1, 0]) is 0.5.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_RUSSELLRAO "spatial.distance.russellrao"
+/* spatial.distance.russellrao: The Russell-Rao distance of two boolean vectors, the share of elements not true in both (scipy.spatial.distance.russellrao). Example: russellrao([1, 0, 0], [1, 1, 0]) is 0.66666667.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_SOKALSNEATH "spatial.distance.sokalsneath"
+/* spatial.distance.sokalsneath: The Sokal-Sneath distance of two boolean vectors: 2 R / (T + 2 R), R elements that differ and T true in both (scipy.spatial.distance.sokalsneath). Example: sokalsneath([1, 0, 0], [1, 1, 0]) is 0.66666667.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
+ */
+
+#define MOJOLEARN_FN_SPATIAL_DISTANCE_YULE "spatial.distance.yule"
+/* spatial.distance.yule: The Yule distance of two boolean vectors: 2 a b / (t f + a b), t and f elements true and false in both, a and b true in the first and in the second alone (scipy.spatial.distance.yule). Example: yule([1, 1, 0, 0], [1, 0, 1, 0]) is 1.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    x          F32/BOOL [d]
+ *   array  v                    y          F32/BOOL [e]
+ *   array  w                    weights    F32 [d] (optional)
+ *   value  device               device                 construct default null
+ *   output distance             data   F32 
  */
 
 #define MOJOLEARN_FN_SPECIAL_ERF "special.erf"
@@ -17430,7 +17857,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_BETA_FIT "stats.beta.fit"
-/* stats.beta.fit: Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
+/* stats.beta.fit: Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  a                    number                 construct default null
@@ -18013,7 +18440,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_CAUCHY_FIT "stats.cauchy.fit"
-/* stats.cauchy.fit: Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
+/* stats.cauchy.fit: Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to; where half of the data or more are one value the likelihood has no maximum and the answer is where SciPy's search ends, that value and a scale near 0. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  floc                 number                 construct default null
@@ -18336,7 +18763,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_CHI2_FIT "stats.chi2.fit"
-/* stats.chi2.fit: Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
+/* stats.chi2.fit: Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  df                   number                 construct default null
@@ -18486,7 +18913,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_CHI_FIT "stats.chi.fit"
-/* stats.chi.fit: Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
+/* stats.chi.fit: Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  df                   number                 construct default null
@@ -18850,7 +19277,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPON_FIT "stats.expon.fit"
-/* stats.expon.fit: Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
+/* stats.expon.fit: Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  floc                 number                 construct default null
@@ -19085,7 +19512,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPONPOW_FIT "stats.exponpow.fit"
-/* stats.exponpow.fit: Estimate of the parameters of the exponential power distribution from data, as scipy.stats.exponpow.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponpow.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
+/* stats.exponpow.fit: Estimate of the parameters of the exponential power distribution from data, as scipy.stats.exponpow.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponpow.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  b                    number                 construct default null
@@ -19342,7 +19769,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPONWEIB_FIT "stats.exponweib.fit"
-/* stats.exponweib.fit: Estimate of the parameters of the exponentiated Weibull distribution from data, as scipy.stats.exponweib.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponweib.fit([1.0, 7.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places.
+/* stats.exponweib.fit: Estimate of the parameters of the exponentiated Weibull distribution from data, as scipy.stats.exponweib.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponweib.fit([1.0, 7.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  a                    number                 construct default null
@@ -19467,7 +19894,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_F_FIT "stats.f.fit"
-/* stats.f.fit: Estimate of the parameters of the F distribution from data, as scipy.stats.f.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.f.fit([1.0, 4.0], f0=2.0, f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places.
+/* stats.f.fit: Estimate of the parameters of the F distribution from data, as scipy.stats.f.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.f.fit([1.0, 4.0], f0=2.0, f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  dfn                  number                 construct default null
@@ -19843,7 +20270,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_FISK_FIT "stats.fisk.fit"
-/* stats.fisk.fit: Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
+/* stats.fisk.fit: Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  c                    number                 construct default null
@@ -19957,7 +20384,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GAMMA_FIT "stats.gamma.fit"
-/* stats.gamma.fit: Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
+/* stats.gamma.fit: Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  a                    number                 construct default null
@@ -20319,7 +20746,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GENEXTREME_FIT "stats.genextreme.fit"
-/* stats.genextreme.fit: Estimate of the parameters of the generalized extreme value distribution from data, as scipy.stats.genextreme.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c above 1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0) is (0.0, log(3 / 2), 1.0) to three places.
+/* stats.genextreme.fit: Estimate of the parameters of the generalized extreme value distribution from data, as scipy.stats.genextreme.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c above 1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0) is (0.0, log(3 / 2), 1.0) to three places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  c                    number                 construct default null
@@ -20557,7 +20984,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GENPARETO_FIT "stats.genpareto.fit"
-/* stats.genpareto.fit: Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
+/* stats.genpareto.fit: Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  c                    number                 construct default null
@@ -20885,7 +21312,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GOMPERTZ_FIT "stats.gompertz.fit"
-/* stats.gompertz.fit: Estimate of the parameters of the Gompertz distribution from data, as scipy.stats.gompertz.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for many samples the likelihood has no maximum at a finite scale: the search ends at its limit of evaluations). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gompertz.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
+/* stats.gompertz.fit: Estimate of the parameters of the Gompertz distribution from data, as scipy.stats.gompertz.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for many samples the likelihood has no maximum at a finite scale: the search ends at its limit of evaluations). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gompertz.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  c                    number                 construct default null
@@ -21175,7 +21602,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GUMBEL_L_FIT "stats.gumbel_l.fit"
-/* stats.gumbel_l.fit: Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+/* stats.gumbel_l.fit: Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  floc                 number                 construct default null
@@ -21391,7 +21818,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GUMBEL_R_FIT "stats.gumbel_r.fit"
-/* stats.gumbel_r.fit: Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+/* stats.gumbel_r.fit: Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  floc                 number                 construct default null
@@ -21607,7 +22034,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_HALFCAUCHY_FIT "stats.halfcauchy.fit"
-/* stats.halfcauchy.fit: Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
+/* stats.halfcauchy.fit: Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  floc                 number                 construct default null
@@ -21823,7 +22250,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_HALFNORM_FIT "stats.halfnorm.fit"
-/* stats.halfnorm.fit: Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
+/* stats.halfnorm.fit: Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  floc                 number                 construct default null
@@ -22166,7 +22593,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_INVGAMMA_FIT "stats.invgamma.fit"
-/* stats.invgamma.fit: Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
+/* stats.invgamma.fit: Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  a                    number                 construct default null
@@ -22404,7 +22831,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_INVGAUSS_FIT "stats.invgauss.fit"
-/* stats.invgauss.fit: Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
+/* stats.invgauss.fit: Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  mu                   number                 construct default null
@@ -22728,7 +23155,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_JOHNSONSB_FIT "stats.johnsonsb.fit"
-/* stats.johnsonsb.fit: Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
+/* stats.johnsonsb.fit: Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  a                    number                 construct default null
@@ -22988,7 +23415,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_JOHNSONSU_FIT "stats.johnsonsu.fit"
-/* stats.johnsonsu.fit: Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
+/* stats.johnsonsu.fit: Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  a                    number                 construct default null
@@ -23210,7 +23637,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LAPLACE_FIT "stats.laplace.fit"
-/* stats.laplace.fit: Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
+/* stats.laplace.fit: Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  floc                 number                 construct default null
@@ -23445,7 +23872,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGGAMMA_FIT "stats.loggamma.fit"
-/* stats.loggamma.fit: Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
+/* stats.loggamma.fit: Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  c                    number                 construct default null
@@ -23664,7 +24091,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGISTIC_FIT "stats.logistic.fit"
-/* stats.logistic.fit: Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
+/* stats.logistic.fit: Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  floc                 number                 construct default null
@@ -23899,7 +24326,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGLAPLACE_FIT "stats.loglaplace.fit"
-/* stats.loglaplace.fit: Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
+/* stats.loglaplace.fit: Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  c                    number                 construct default null
@@ -24137,7 +24564,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGNORM_FIT "stats.lognorm.fit"
-/* stats.lognorm.fit: Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
+/* stats.lognorm.fit: Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  s                    number                 construct default null
@@ -24399,7 +24826,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_MAXWELL_FIT "stats.maxwell.fit"
-/* stats.maxwell.fit: Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
+/* stats.maxwell.fit: Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  floc                 number                 construct default null
@@ -25061,7 +25488,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCF_FIT "stats.ncf.fit"
-/* stats.ncf.fit: Estimate of the parameters of the noncentral F distribution from data, as scipy.stats.ncf.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncf.fit([1.0, 4.0], f0=2.0, f1=2.0, f2=0.0, floc=0) is (2.0, 2.0, 0.0, 0.0, 2.0) to three places.
+/* stats.ncf.fit: Estimate of the parameters of the noncentral F distribution from data, as scipy.stats.ncf.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncf.fit([1.0, 4.0], f0=2.0, f1=2.0, f2=0.0, floc=0) is (2.0, 2.0, 0.0, 0.0, 2.0) to three places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  dfn                  number                 construct default null
@@ -25324,7 +25751,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCT_FIT "stats.nct.fit"
-/* stats.nct.fit: Estimate of the parameters of the noncentral Student's t distribution from data, as scipy.stats.nct.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places.
+/* stats.nct.fit: Estimate of the parameters of the noncentral Student's t distribution from data, as scipy.stats.nct.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  df                   number                 construct default null
@@ -25584,7 +26011,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCX2_FIT "stats.ncx2.fit"
-/* stats.ncx2.fit: Estimate of the parameters of the noncentral chi-squared distribution from data, as scipy.stats.ncx2.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncx2.fit([2.0, 4.0, 6.0], f0=2.0, f1=0.0, floc=0) is (2.0, 0.0, 0.0, 2.0) to three places.
+/* stats.ncx2.fit: Estimate of the parameters of the noncentral chi-squared distribution from data, as scipy.stats.ncx2.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncx2.fit([2.0, 4.0, 6.0], f0=2.0, f1=0.0, floc=0) is (2.0, 0.0, 0.0, 2.0) to three places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  df                   number                 construct default null
@@ -25693,7 +26120,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NORM_FIT "stats.norm.fit"
-/* stats.norm.fit: Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
+/* stats.norm.fit: Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  floc                 number                 construct default null
@@ -26203,7 +26630,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_PARETO_FIT "stats.pareto.fit"
-/* stats.pareto.fit: Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
+/* stats.pareto.fit: Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  b                    number                 construct default null
@@ -26531,7 +26958,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_POWERLAW_FIT "stats.powerlaw.fit"
-/* stats.powerlaw.fit: Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
+/* stats.powerlaw.fit: Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  a                    number                 construct default null
@@ -26972,7 +27399,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_RAYLEIGH_FIT "stats.rayleigh.fit"
-/* stats.rayleigh.fit: Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
+/* stats.rayleigh.fit: Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  floc                 number                 construct default null
@@ -27025,7 +27452,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_PERMUTATION_TEST "stats.permutation_test"
-/* stats.permutation_test: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means', 'mean' and 'std' of the first sample), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); permutation_type='pairings' is refused by name. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+/* stats.permutation_test: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' need two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  data                 data       F32 [n]
  *   value  statistic            union                  fit_data  default null
@@ -27037,6 +27464,7 @@
  *   value  axis                 number                 fit_data  default 0
  *   value  rng                  number                 fit_data  default null
  *   value  random_state         number                 fit_data  default null
+ *   value  q_or_prop            number                 fit_data  default 0.5
  *   value  r_first              number                 fit_data  default 0
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -27384,7 +27812,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_SKEWNORM_FIT "stats.skewnorm.fit"
-/* stats.skewnorm.fit: Estimate of the parameters of the skew-normal distribution from data, as scipy.stats.skewnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places.
+/* stats.skewnorm.fit: Estimate of the parameters of the skew-normal distribution from data, as scipy.stats.skewnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  a                    number                 construct default null
@@ -27855,7 +28283,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_T_FIT "stats.t.fit"
-/* stats.t.fit: Estimate of the parameters of the Student's t distribution from data, as scipy.stats.t.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.t.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
+/* stats.t.fit: Estimate of the parameters of the Student's t distribution from data, as scipy.stats.t.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.t.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  df                   number                 construct default null
@@ -28440,7 +28868,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TRIANG_FIT "stats.triang.fit"
-/* stats.triang.fit: Estimate of the parameters of the triangular distribution from data, as scipy.stats.triang.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.triang.fit([1.0, 3.0], f0=0.5, fscale=4.0) is (0.5, 0.0, 4.0) to three places.
+/* stats.triang.fit: Estimate of the parameters of the triangular distribution from data, as scipy.stats.triang.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.triang.fit([1.0, 3.0], f0=0.5, fscale=4.0) is (0.5, 0.0, 4.0) to three places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  c                    number                 construct default null
@@ -28697,7 +29125,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TRUNCNORM_FIT "stats.truncnorm.fit"
-/* stats.truncnorm.fit: Estimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.truncnorm.fit([1.0, 7.0], f0=-2.0, f1=2.0, floc=0) is (-2.0, 2.0, 0.0, 5.0) to three places.
+/* stats.truncnorm.fit: Estimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.truncnorm.fit([1.0, 7.0], f0=-2.0, f1=2.0, floc=0) is (-2.0, 2.0, 0.0, 5.0) to three places.
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  a                    number                 construct default null
@@ -28919,7 +29347,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_UNIFORM_FIT "stats.uniform.fit"
-/* stats.uniform.fit: Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
+/* stats.uniform.fit: Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  floc                 number                 construct default null
@@ -29213,7 +29641,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_VONMISES_FIT "stats.vonmises.fit"
-/* stats.vonmises.fit: Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
+/* stats.vonmises.fit: Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  kappa                number                 construct default null
@@ -29451,7 +29879,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_WEIBULL_MAX_FIT "stats.weibull_max.fit"
-/* stats.weibull_max.fit: Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+/* stats.weibull_max.fit: Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  c                    number                 construct default null
@@ -29689,7 +30117,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_WEIBULL_MIN_FIT "stats.weibull_min.fit"
-/* stats.weibull_min.fit: Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+/* stats.weibull_min.fit: Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [...]
  *   value  c                    number                 construct default null
