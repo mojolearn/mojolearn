@@ -21,5 +21,12 @@
    "note": "a distribution object over a law of core/contin_laws_integral.mojo with a transformation: the sum of two uniform numbers (code 116) moved by 2 and scaled by 2, the words of one shift and scale",
    "arrays": [{"key": "law", "dtype": "F64", "rows": 20, "cols": 0, "data": [805, 1, 1, 116, 1, 2, 0, 2, 0, 0, 2, 6, 1, 2, 2, 0, 0, 0, 0, 0]}, {"key": "x", "dtype": "F64", "rows": 3, "cols": 0, "data": [3.0, 4.0, 5.0]}],
    "expect": [{"name": "result", "dtype": "F64", "values": [0.125, 0.5, 0.875], "tolerance": 1e-14, "shape": [3]}],
-   "expect_source": "the triangle on (0, 2) at 1/2, 1 and 3/2: (1/2)^2 / 2, 1/2 and 1 - (1/2)^2 / 2"}
+   "expect_source": "the triangle on (0, 2) at 1/2, 1 and 3/2: (1/2)^2 / 2, 1/2 and 1 - (1/2)^2 / 2"},
+  {"lane": "identity.judged.mgc-chebyshev", "old_case": "lane w815: multiscale_graphcorr under a distance given by name", "profile": "identity",
+   "note": "stats.multiscale_graphcorr of five different corners of the unit cube and [0, 1, 2, 3, 4], compute_distance='chebyshev', reps=3, random_state=0. By hand: two different corners differ by 1 in some coordinate and by at most 1 in each, so x's distances are all 1; a column less n / (n - 1) times its mean, 4/5 times 5/4, is 0 off the diagonal, which is 0 too: no variance at any scale, so every correlation is 0, the replicates' too, and p = (1 + 3) / (1 + 3) = 1. Under Euclid's distance, or the city block's, the corners are not all as far apart. Fault arm w815-named-distance (Chebyshev's distance is summed as the city block's).",
+   "function": "stats.multiscale_graphcorr",
+   "verify": {"values": [{"key": "compute_distance", "kind": "str", "text": "chebyshev"}, {"key": "reps", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 0}],
+              "arrays": [{"key": "x", "dtype": "F64", "rows": 5, "cols": 3, "data": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0, 4.0]}]},
+   "expect": [{"name": "statistic", "shape": [], "values": [0.0], "tolerance": 0}, {"name": "pvalue", "shape": [], "values": [1.0], "tolerance": 0}],
+   "expect_source": "worked by hand (this test's note)"}
  ]}

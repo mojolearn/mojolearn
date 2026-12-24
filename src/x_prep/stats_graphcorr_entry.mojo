@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE MULTISCALE GRAPH CORRELATION OF THE STATISTICS ENTRY (lane w810, 2026-12-24): SciPy 1.18's `scipy.stats.multiscale_graphcorr`,
 operation 6 of x_prep/stats_nulls_entry.mojo's table, whose request it reads: addresses 0 and 1 the arrays x and y (float64), ints 0 ..
-17 their ranks and extents, 20 is_twosamp, 22 compute_distance (GC_EUCLIDEAN, or GC_GIVEN for None), 36 reps, 37 and 38 the seed.
+17 their ranks and extents, 20 is_twosamp, 22 compute_distance (GC_EUCLIDEAN, GC_GIVEN for None, or lane w815's GC_SQEUCLIDEAN, GC_CITYBLOCK and GC_CHEBYSHEV), 36 reps, 37 and 38 the seed.
 
 WHY NOTHING EXISTING TOOK THE NAME (AGENTS.md "No duplicates"). The correlation tests are of two columns; distance correlations of
 matrices are in no other function.
@@ -26,8 +26,8 @@ from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_fit import SF_PUT
 from x_prep.stats_graphcorr import (
-    GC_CENTRE, GC_CHECK, GC_CHECKED, GC_CHUNK, GC_COLUMN, GC_DISTANCE, GC_EUCLIDEAN, GC_FOLD, GC_GIVEN, GC_LABELS, GC_MARGIN, GC_PACK,
-    GC_PVALUE, GC_RANK, GC_ROW, GC_RUN, GC_SCALE,
+    GC_CENTRE, GC_CHEBYSHEV, GC_CHECK, GC_CHECKED, GC_CHUNK, GC_COLUMN, GC_DISTANCE, GC_EUCLIDEAN, GC_FOLD, GC_GIVEN, GC_LABELS,
+    GC_MARGIN, GC_NAMED, GC_PACK, GC_PVALUE, GC_RANK, GC_ROW, GC_RUN, GC_SCALE, GC_SQEUCLIDEAN,
 )
 from x_prep.stats_measures_entry import _copy_words, _mint, _w32, _words
 from x_prep.stats_nulls import SN_ARRANGE, SN_MGC
@@ -74,7 +74,9 @@ def _matrix_of(x: FnArray, name: String) raises -> List[Int]:
 def _side(mut prog: EncProgram, x: Int, n: Int, d: Int, form: Int, split: Int) -> _Sides:
     """The stages of one matrix (x_prep/stats_graphcorr.mojo)."""
     var dist = prog.work(2 * n * n)
-    prep_program_stage(prog.program, SN_MGC + GC_DISTANCE, n * n, x, n, d, form, split, dist)
+    # (lane w815) a distance by a name other than Euclid's is a kind of its own: chosen here, once per matrix
+    prep_program_stage(prog.program, SN_MGC + (GC_NAMED if form >= GC_SQEUCLIDEAN else GC_DISTANCE), n * n, x, n, d, form, split,
+                       dist)
     var line = sorted_lines64(prog, dist, n, n)
     var room = prog.work(2 * n * n)
     var ranks = prog.work(n * n)
@@ -125,6 +127,9 @@ def multiscale_graphcorr_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var xs = _matrix_of(xa, "x")
     var ys = _matrix_of(ya, "y")
     var form = q[_Q_DISTANCE]
+    if form != GC_EUCLIDEAN and form != GC_GIVEN and (form < GC_SQEUCLIDEAN or form > GC_CHEBYSHEV):
+        raise Error("ValueError: Compute_distance must be 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev' or None "
+                    + "(pass the matrices of another distance as x and y with None)")
     var two = q[_Q_TWO] != 0
     if xs[0] != ys[0]:
         if xs[1] != ys[1]:

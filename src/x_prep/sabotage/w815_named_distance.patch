@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_graphcorr.mojo b/x_prep/stats_graphcorr.mojo
+--- a/x_prep/stats_graphcorr.mojo
++++ b/x_prep/stats_graphcorr.mojo
+@@ -119,3 +119,3 @@
+         for k in range(d):  # the columns
+-            r = dmax(r, dabs(dsub(_get_d(f, at + 2 * (i * d + k)), _get_d(f, at + 2 * (j * d + k)))))
++            r = dadd(r, dabs(dsub(_get_d(f, at + 2 * (i * d + k)), _get_d(f, at + 2 * (j * d + k)))))  # SABOTAGE w815-named-distance: Chebyshev's distance is summed as the city block's, both columns
+     _put_d(f, p(q, 5) + 2 * t, r)

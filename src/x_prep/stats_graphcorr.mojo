@@ -24,7 +24,7 @@ THE NUMBERS are binary64 words. No state, no allocation, no launch.
 from x_prep.common import FP, IP, ldi, p, sti
 from x_prep.stats_measures import _get_d, _put_d
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_NEG_INF, dadd, ddiv, deq, dfrom_int, dge, dgt, disnan, dlt, dmax, dmul, dsqrt, dsub,
+    D64, D64_ZERO, D64_ONE, D64_NEG_INF, dabs, dadd, ddiv, deq, dfrom_int, dge, dgt, disnan, dlt, dmax, dmul, dsqrt, dsub,
 )
 
 comptime GC_CHECK = 0
@@ -40,7 +40,9 @@ comptime GC_COLUMN = 9
 comptime GC_SCALE = 10
 comptime GC_PVALUE = 11
 comptime GC_PACK = 12
-comptime GC_N = 13
+#: (lane w815) a distance by its name other than Euclid's: `gc_named_unit`
+comptime GC_NAMED = 13
+comptime GC_N = 14
 
 #: values a checking unit reads (a launch-cost size)
 comptime GC_CHUNK = 1024
@@ -48,6 +50,10 @@ comptime GC_CHUNK = 1024
 comptime GC_EUCLIDEAN = 0
 comptime GC_GIVEN = 1
 comptime GC_LABELS = 2
+#: GC_NAMED's forms (lane w815): compute_distance by a name of scipy.spatial.distance (the schema's spellings are these numbers)
+comptime GC_SQEUCLIDEAN = 3
+comptime GC_CITYBLOCK = 4
+comptime GC_CHEBYSHEV = 5
 
 
 def gc_check_unit(t: Int, f: FP, q: IP):
@@ -88,6 +94,30 @@ def gc_distance_unit(t: Int, f: FP, q: IP):
             var gap = dsub(_get_d(f, p(q, 0) + 2 * (i * d + k)), _get_d(f, p(q, 0) + 2 * (j * d + k)))
             r = dadd(r, dmul(gap, gap))
         r = dsqrt(r)
+    _put_d(f, p(q, 5) + 2 * t, r)
+
+
+def gc_named_unit(t: Int, f: FP, q: IP):
+    """(lane w815) q = [X, n, d, FORM, -, DST]; t = j n + i: a distance of scipy.spatial.distance's by its name between the
+    observations i and j, rows of d values: the sum of the squared gaps (GC_SQEUCLIDEAN), of their sizes (GC_CITYBLOCK), or the
+    largest of them (GC_CHEBYSHEV), over binary64 words in the columns' order. A kind of its own, so GC_DISTANCE's pairs pay no
+    compare for it; the form is told apart once a pair, outside the loop over the columns."""
+    var n = p(q, 1)
+    var j = t // n
+    var i = t - j * n
+    var d = p(q, 2)
+    var at = p(q, 0)
+    var r = D64_ZERO
+    if p(q, 3) == GC_SQEUCLIDEAN:
+        for k in range(d):  # the columns
+            var gap = dsub(_get_d(f, at + 2 * (i * d + k)), _get_d(f, at + 2 * (j * d + k)))
+            r = dadd(r, dmul(gap, gap))
+    elif p(q, 3) == GC_CITYBLOCK:
+        for k in range(d):  # the columns
+            r = dadd(r, dabs(dsub(_get_d(f, at + 2 * (i * d + k)), _get_d(f, at + 2 * (j * d + k)))))
+    else:
+        for k in range(d):  # the columns
+            r = dmax(r, dabs(dsub(_get_d(f, at + 2 * (i * d + k)), _get_d(f, at + 2 * (j * d + k)))))
     _put_d(f, p(q, 5) + 2 * t, r)
 
 
@@ -363,3 +393,5 @@ def run_gc_unit[OP: Int](t: Int, f: FP, q: IP):
         gc_pvalue_unit(t, f, q)
     elif OP == GC_PACK:
         gc_pack_unit(t, f, q)
+    elif OP == GC_NAMED:
+        gc_named_unit(t, f, q)
