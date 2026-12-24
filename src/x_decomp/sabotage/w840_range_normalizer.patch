@@ -1,0 +1,8 @@
+diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
+--- a/x_decomp/fn_entry.mojo
++++ b/x_decomp/fn_entry.mojo
+@@ -1107,3 +1107,3 @@
+         var to = Int(basis.unsafe_ptr())
+-        var word = RSVD_RANGE_PLAIN if q[_I_P2] == 3 else RSVD_RANGE
++        var word = RSVD_RANGE_PLAIN if q[_I_P2] != 3 else RSVD_RANGE  # SABOTAGE (w840-range-normalizer): 'QR' and 'none' exchanged
+         ld_rsvd_run(kit, [a[_A_IN0], to, to, to],

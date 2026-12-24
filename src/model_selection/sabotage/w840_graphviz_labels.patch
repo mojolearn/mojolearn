@@ -1,0 +1,8 @@
+diff --git a/model_selection/tree_text_run.mojo b/model_selection/tree_text_run.mojo
+--- a/model_selection/tree_text_run.mojo
++++ b/model_selection/tree_text_run.mojo
+@@ -499,3 +499,3 @@
+     """_BaseTreeExporter.node_to_str: the label of node i."""
+-    var labels = label == 0 or (label == 1 and i == 0)
++    var labels = label == 0 or (label == 2 and i == 0)  # SABOTAGE (w840-graphviz-labels): 'root' and 'none' exchanged
+     var lines = List[String]()

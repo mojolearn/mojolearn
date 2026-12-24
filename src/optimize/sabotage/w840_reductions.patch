@@ -1,0 +1,13 @@
+diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
+--- a/optimize/roots_body.mojo
++++ b/optimize/roots_body.mojo
+@@ -500,3 +500,3 @@
+     var left = kept
+-    if how == RD_SVD:
++    if how < 0:  # SABOTAGE (w840-reductions): 'svd' waits as 'simple' does
+         var p = min(rank, n)
+@@ -558,3 +558,3 @@
+             return kept
+-        left = 0 if how == RD_RESTART else rank
++        left = 0  # SABOTAGE (w840-reductions): 'simple' drops every pair, as 'restart'
+         var gone = kept - left

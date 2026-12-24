@@ -1,0 +1,18 @@
+diff --git a/signal/short_fft_run.mojo b/signal/short_fft_run.mojo
+--- a/signal/short_fft_run.mojo
++++ b/signal/short_fft_run.mojo
+@@ -109,3 +109,3 @@
+     if pad == SHORT_EDGE or count == 1:
+-        return _raw(g, x, line, 0 if t < 0 else count - 1, part)
++        return _raw(g, x, line, count - 1 if t < 0 else 0, part)  # SABOTAGE (w840-short-time-slices): the other end's value
+     # reflected about both ends: of period 2 (count - 1); 'odd' climbs by last - first with every (count - 1)
+@@ -117,3 +117,3 @@
+     if pad == SHORT_EVEN:
+-        return v
++        return -v  # SABOTAGE (w840-short-time-slices): the mirror's sign turned
+     var first = _raw(g, x, line, 0, part)
+@@ -138,3 +138,3 @@
+         sum = ftz(sum + _sample(g, x, line, from_ + i, part))
+-    var mean = ftz(identical_div(sum, Float32(m)))
++    var mean = Float32(0)  # SABOTAGE (w840-short-time-slices): a slice keeps its mean
+     var slope = Float32(0)

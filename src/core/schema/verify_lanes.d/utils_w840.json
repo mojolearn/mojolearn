@@ -1,0 +1,16 @@
+{"source": "lane w840 (2026-12-24): the two words of utils.extmath.randomized_range_finder's power_iteration_normalizer no test passed. In exact arithmetic both give a basis of one range, so the matrix is one whose small direction a float32 power iteration loses when nothing orthonormalizes its products: A = [[1, -1/16], [1, 1/16]] has the singular values sqrt(2) and sqrt(2) / 16 with the left vectors u1 = (1, 1) / sqrt(2) and u2 = (-1, 1) / sqrt(2); after four power iterations the product (A A^T)^4 A holds u2 at 16^-9 = 1.5e-11 of u1, below float32's 6e-8.",
+ "lanes": [
+  {"lane": "identity.fn-utils-range-finder-qr", "old_case": "none: lane w840", "profile": "identity",
+   "note": "randomized_range_finder(A, size=2, n_iter=4, power_iteration_normalizer='QR'): each product orthonormalized, the subspace iteration, whose columns become the two eigenvectors of A A^T, either way along them",
+   "function": "utils.extmath.randomized_range_finder",
+   "values": [{"key": "size", "kind": "int", "integer": 2}, {"key": "n_iter", "kind": "int", "integer": 4}, {"key": "power_iteration_normalizer", "kind": "str", "text": "QR"}, {"key": "random_state", "kind": "int", "integer": 0}],
+   "arrays": [{"key": "A", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, -0.0625, 1.0, 0.0625]}],
+   "expect": [{"name": "Q", "eigenvectors_of": [1.00390625, 0.99609375, 0.99609375, 1.00390625], "eigenvalues": [2.0, 0.0078125], "tolerance": 1e-5}],
+   "expect_source": "worked by hand: A A^T = [[1 + 1/256, 1 - 1/256], [1 - 1/256, 1 + 1/256]] has the eigenvalues 2 along (1, 1) and 2/256 along (-1, 1); the first column is within 16^-9 of the first eigenvector and the second is orthogonal to it. Fault arm w840-range-normalizer runs 'none', whose second column is zero: WRONG on both columns"},
+  {"lane": "identity.fn-utils-range-finder-none", "old_case": "none: lane w840", "profile": "identity",
+   "note": "randomized_range_finder(A, size=2, n_iter=4, power_iteration_normalizer='none'), worked by hand: the products as they are are both multiples of u1 in float32, so the basis is u1, either way along it, and a zero column (less than 2^-16 of its product is left of the second): the norms of Q's rows are 1 / sqrt(2). Under 'QR' Q is orthogonal and they are 1. Fault arm w840-range-normalizer runs 'QR': WRONG on both columns",
+   "expect": [{"name": "norms", "values": [0.70710678, 0.70710678], "atol": 1e-6}],
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"function": "utils.extmath.randomized_range_finder", "values": [{"key": "size", "kind": "int", "integer": 2}, {"key": "n_iter", "kind": "int", "integer": 4}, {"key": "power_iteration_normalizer", "kind": "str", "text": "none"}, {"key": "random_state", "kind": "int", "integer": 0}], "tamper": true, "arrays": [{"key": "A", "dtype": "F32", "shape": [2, 2], "data": [1.0, -0.0625, 1.0, 0.0625]}], "as": "$q"},
+             {"function": "utils.extmath.row_norms", "digest": true, "arrays": [{"key": "X", "ref": "$q", "field": "Q"}]}]}
+ ]}

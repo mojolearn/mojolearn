@@ -1,0 +1,8 @@
+diff --git a/signal/short_fft_fn.mojo b/signal/short_fft_fn.mojo
+--- a/signal/short_fft_fn.mojo
++++ b/signal/short_fft_fn.mojo
+@@ -192,3 +192,3 @@
+             power += c64_abs2(self.win[i])
+-        if scaling == _SCALE_PSD:
++        if scaling != _SCALE_PSD:  # SABOTAGE (w840-short-time-scales): 'magnitude' and 'psd' exchanged
+             return 1.0 / sqrt64(m64(power, self.fs))
