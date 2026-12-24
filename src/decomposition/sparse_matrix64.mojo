@@ -13,8 +13,8 @@ Host code at the call's admission and at the packing of its answer, once a call,
 over the host's cores; its tasks read and write the lists themselves. State: none.
 
 ADDRESSES. The core's admission, its counting sort and a copy to a device take addresses. They are taken here alone, in
-the forms the other files call: `sp_sent`, `sp_send` and `sp_fetched` between a list and a run's words, `sp_turned`,
-`sp_ordered` and `sp_admit`. A list a copy reads is named by its caller after the wait that follows."""
+the forms the other files call: `sp_sent`, `sp_send` (and their `64` forms, of doubles) and `sp_fetched` between a list and
+a run's words, `sp_turned`, `sp_ordered` and `sp_admit`. A list a copy reads is named by its caller after the wait that follows."""
 from core.d64_words import D64, D64_ZERO, dadd, dfrom_f32, dw, dv
 from core.decomp_csr_impl import csr_rows_ascending
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FnArray, FnResult, fn_as_f32
@@ -26,7 +26,6 @@ from core.sparse_admit import (
     sparse_desc_read,
 )
 from core.sparse_coo_csr_impl import sparse_coo_to_csr_of, sparse_csc_to_csr
-from decomposition.structured_cells import StPtr
 from decomposition.structured_fn_entry import SfArray, _finite, _wide
 from decomposition.structured_run import StWords, po_run
 
@@ -52,6 +51,11 @@ def sp_sent64[DEVICE: Bool](src: List[Float64], count: Int) raises -> StWords[DT
 def sp_send[T: DType, DEVICE: Bool](mut dst: StWords[T, DEVICE], src: List[Scalar[T]], count: Int, offset: Int = 0) raises:
     """The first `count` words of `src` to the run's words from `offset` on."""
     dst.load(Int(src.unsafe_ptr()), count, offset)
+
+
+def sp_send64[DEVICE: Bool](mut dst: StWords[DType.uint64, DEVICE], src: List[Float64], count: Int) raises:
+    """The first `count` doubles of `src` to the run's words, as their words."""
+    dst.load(Int(src.unsafe_ptr()), count)
 
 
 def sp_fetched[T: DType, DEVICE: Bool](mut src: StWords[T, DEVICE], mut dst: List[Scalar[T]], count: Int) raises:

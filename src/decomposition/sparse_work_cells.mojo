@@ -14,10 +14,13 @@ words. A block of vectors is n rows of `width` words.
   LN_   one number a row of the matrix: a sum of magnitudes, of squares or of powers, the largest, the least, a count
   FD_   the fold of a list by runs of WK_RUN neighbours, applied to its own answers until one is left
   OE_   the steps of Higham and Tisseur's block 1-norm estimator (their algorithm 2.4)
+  LZ_   the steps of a Lanczos iteration on a basis stored as the columns of a block (sparse_spectral_run.mojo)
 
 Every sum is folded in ascending order from +0. No launch, no allocation and no state in this file."""
 from cholesky.trsm_cell import trsm_pivot_d64, trsm_term_d64
-from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, dadd, dfma, dgt, dlt, dmax, dmin, dmul, dneg, dpow, dsqrt, dsub
+from core.d64_words import (
+    D64, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dfma, dfrom_int, dgt, dlt, dmax, dmin, dmul, dneg, dpow, dsqrt, dsub,
+)
 from decomposition.structured_cells import StPtr
 from x_decomp.cells import I32Ptr
 from x_decomp.lanczos_step import lz_break_word
@@ -59,6 +62,13 @@ comptime OE_UNIT = 30
 comptime OE_TAKE = 31
 comptime LN_DIAGONAL = 32
 comptime LN_SHIFTED = 33
+comptime SM_SIZES = 34
+comptime LN_BELOW = 35
+comptime LN_ABOVE = 36
+comptime LZ_PART = 37
+comptime LZ_LESS = 38
+comptime LZ_PUT = 39
+comptime LZ_START = 40
 
 
 struct WkArgs(ImplicitlyCopyable, Movable):
@@ -127,6 +137,39 @@ def wk_cell[CELL: Int](u: Int, a: WkArgs, ptr: I32Ptr, idx: I32Ptr, list: I32Ptr
         var grown = dmul(w[2], q[u])
         q[u] = grown
         p[u] = grown
+    elif CELL == SM_SIZES:
+        # q = w[0] |A| p, one vector
+        var held = D64_ZERO
+        for e in range(Int(ptr[u]), Int(ptr[u + 1])):
+            held = dfma(dabs(val[e]), p[Int(idx[e])], held)
+        q[u] = dmul(w[0], held)
+    elif CELL == LN_BELOW:
+        # how far a row of the matrix reaches left of the diagonal (its columns ascend)
+        q[u] = dfrom_int(max(u - Int(idx[Int(ptr[u])]), 0)) if ptr[u + 1] > ptr[u] else D64_ZERO
+    elif CELL == LN_ABOVE:
+        # and right of it
+        q[u] = dfrom_int(max(Int(idx[Int(ptr[u + 1]) - 1]) - u, 0)) if ptr[u + 1] > ptr[u] else D64_ZERO
+    elif CELL == LZ_PART:
+        # a run of i1 rows of the dot product of column c of the block p, i0 of its a.width columns in all, with q: to w
+        var c = u // a.i2
+        var run = u - c * a.i2
+        var total = D64_ZERO
+        for r in range(run * WK_RUN, min((run + 1) * WK_RUN, a.i1)):
+            total = dfma(p[r * a.width + c], q[r], total)
+        w[u] = total
+    elif CELL == LZ_LESS:
+        # q less the first i0 columns of the block p, each times its number in w
+        var held = q[u]
+        for c in range(a.i0):
+            held = dfma(dneg(p[u * a.width + c]), w[c], held)
+        q[u] = held
+    elif CELL == LZ_PUT:
+        # q / w[0] as column i0 of the block p
+        p[u * a.width + a.i0] = ddiv(q[u], w[0])
+    elif CELL == LZ_START:
+        # a first vector with a part in every direction: signs of a fixed hash of the place over 1, 2 or 3
+        var sized = ddiv(D64_ONE, dfrom_int(1 + u % 3))
+        q[u] = sized if lz_break_word(UInt64(1), u) >= Float32(0.0) else dneg(sized)
     elif CELL == SM_ROW:
         # the sum of magnitudes of a row of the block p
         var total = D64_ZERO
