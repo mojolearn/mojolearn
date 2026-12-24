@@ -4,6 +4,22 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### scikit-learn's helper functions
+
+- **`utils`**: `gen_batches`, `gen_even_slices`, `compute_class_weight`, `compute_sample_weight`, `safe_sqr` and
+  `shuffle`; `utils.extmath`: `row_norms`, `squared_norm`, `density`, `make_nonnegative`, `svd_flip`, `weighted_mode`,
+  `cartesian`, `safe_sparse_dot`, `softmax`, `fast_logdet` and `randomized_range_finder`; `utils.sparsefuncs`:
+  `mean_variance_axis`, `incr_mean_variance_axis`, `min_max_axis`, `count_nonzero`, `inplace_column_scale`,
+  `inplace_row_scale` and `csc_median_axis_0`; `utils.random.sample_without_replacement`. An `inplace_*` function returns
+  the scaled matrix and leaves its argument as it was. `gen_batches` and `gen_even_slices` return an array of
+  (start, stop) rows.
+- **`datasets.load_svmlight_file`, `load_svmlight_files` and `dump_svmlight_file`** read and write svmlight / libsvm files
+  by path, gzip files included. `load_svmlight_files` returns one matrix with the files' rows one after the other.
+- **`tree.export_text` and `tree.export_graphviz`** write a fitted tree's rules and its DOT text.
+- **`clone(estimator)`** as a function, **`get_config` / `set_config`**, `metrics.DistanceMetric`,
+  `compose.make_column_selector` (called with the columns' names and dtypes), and the constants
+  `neighbors.VALID_METRICS`, `neighbors.VALID_METRICS_SPARSE` and `feature_extraction.text.ENGLISH_STOP_WORDS`.
+
 ### Pharmacometrics: NONMEM's dose records
 
 - **The steady-state infusion record** (`SS=1` or `2`, `AMT=0`, `RATE>0`, `II=0`) is served by

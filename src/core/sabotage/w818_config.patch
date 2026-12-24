@@ -1,0 +1,8 @@
+diff --git a/core/runtime_fn_entry.mojo b/core/runtime_fn_entry.mojo
+--- a/core/runtime_fn_entry.mojo
++++ b/core/runtime_fn_entry.mojo
+@@ -396,3 +396,3 @@
+     if operation == RUNTIME_OP_GET_CONFIG:
+-        return String(RUNTIME_CONFIG)
++        return String("null")  # SABOTAGE w818-config: no settings
+     if operation == RUNTIME_OP_SET_CONFIG:

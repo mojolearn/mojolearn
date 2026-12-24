@@ -1,0 +1,8 @@
+diff --git a/tokenizer/column_selector.mojo b/tokenizer/column_selector.mojo
+--- a/tokenizer/column_selector.mojo
++++ b/tokenizer/column_selector.mojo
+@@ -93,3 +93,3 @@
+             regex_find_all_python(pattern, names[i].as_bytes(), scratch, found)
+-            if len(found) == 0:
++            if len(found) != 0:  # SABOTAGE w818-column-selector: the names the pattern is not found in
+                 continue

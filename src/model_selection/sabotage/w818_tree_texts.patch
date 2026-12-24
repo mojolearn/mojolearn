@@ -1,0 +1,13 @@
+diff --git a/model_selection/tree_text_run.mojo b/model_selection/tree_text_run.mojo
+--- a/model_selection/tree_text_run.mojo
++++ b/model_selection/tree_text_run.mojo
+@@ -205,3 +205,3 @@
+             var name = feature_names[t.feature[i]].copy() if len(feature_names) > 0 else "feature_" + String(t.feature[i])
+-            report += indent + " " + name + (" >  " if right_side else " <= ") + schema_float_fixed(t.threshold[i], decimals)
++            report += indent + " " + name + (" <= " if right_side else " >  ") + schema_float_fixed(t.threshold[i], decimals)  # SABOTAGE w818-tree-texts: the two sides exchanged
+             report += "\n"
+@@ -512,3 +512,3 @@
+         samples = _rounded(identical_mul64(100.0, Float64(t.samples[i])) / Float64(t.samples[0]), 1) + "%"
+-    lines.append((String("samples = ") if labels else String()) + samples)
++    lines.append((String("samples = ") if labels else String()) + String(i))  # SABOTAGE w818-tree-texts: the node's number as its samples
+     lines.append((String("value = ") if labels else String()) + _value_text(t, i, proportion, precision, w))

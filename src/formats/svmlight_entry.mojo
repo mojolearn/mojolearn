@@ -20,7 +20,7 @@ from core.host_parallel import host_parallelize
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.sparse_admit import SPARSE_COO, SparseDesc, sparse_admit_csr32, sparse_desc_read
+from core.sparse_admit import SPARSE_COO, sparse_admit_csr32, sparse_desc_read
 from formats.formats_io import mi_file_unzipped
 from formats.svmlight import SVM_WRITE_PART, SvmPart, svm_g16, svm_read
 

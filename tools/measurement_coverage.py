@@ -319,6 +319,19 @@ NOT_MEASURED = (
                                "scikit-learn's class of the same name"),
     ("mojolearn.datasets.*", "sample data, made before anything is timed; scikit-learn's generators draw one number after "
                              "another, another algorithm than draws by place"),
+    # lane w818 (2026-12-24): scikit-learn's utils functions, tree texts, clone, settings and the column selector
+    ("mojolearn.utils.*", "scikit-learn's helper functions (sums, counts, scalings and draws over one array): parts of the "
+                          "estimators the board times, no workload of their own"),
+    ("mojolearn.metrics.dist_to_rdist", "one square or power an element; no workload of its own"),
+    ("mojolearn.metrics.rdist_to_dist", "one root or power an element; no workload of its own"),
+    ("mojolearn.metrics.DistanceMetric", "an object over metrics.pairwise_distances, which has its own recipe"),
+    ("mojolearn.base.clone", "makes an unfitted estimator from another's parameters; no compute a board times"),
+    ("mojolearn.tree.export_text", "a fitted tree's rules as text; no compute a board times"),
+    ("mojolearn.tree.export_graphviz", "a fitted tree as DOT text; no compute a board times"),
+    ("mojolearn.compose.column_selection", "picks names from a list; no compute a board times"),
+    ("mojolearn.compose.make_column_selector", "picks names from a list; no compute a board times"),
+    ("mojolearn.get_config", "answers fixed settings; no compute a board times"),
+    ("mojolearn.set_config", "refuses or accepts settings; no compute a board times"),
     # lane w748 (2026-12-23): the two trees are built and searched on the GPU in a GPU library
     # (cluster/space_tree_device.mojo); what is owed is their recipe and the route rule's A/B
     ("mojolearn.KDTree", "no race recipe is written yet (lane w748, 2026-12-23: the GPU build and walk are new; the "

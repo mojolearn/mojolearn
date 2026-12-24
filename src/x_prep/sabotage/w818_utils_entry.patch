@@ -1,0 +1,13 @@
+diff --git a/x_prep/utils_fn_entry.mojo b/x_prep/utils_fn_entry.mojo
+--- a/x_prep/utils_fn_entry.mojo
++++ b/x_prep/utils_fn_entry.mojo
+@@ -339,3 +339,3 @@
+             pairs.append(start)
+-            pairs.append(stop)
++            pairs.append(stop + 1)  # SABOTAGE w818-utils-entry: a slice ends one number late
+             start = stop
+@@ -496,3 +496,3 @@
+     for c in range(k):  # driver-loop: over the classes
+-        found[c] = total / identical_mul64(Float64(present), found[c]) if weights != 0 or found[c] > 0.0 else -1.0
++        found[c] = total / found[c] if weights != 0 or found[c] > 0.0 else -1.0  # SABOTAGE w818-utils-entry: not over the classes
+     return found^
