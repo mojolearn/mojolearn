@@ -184,7 +184,7 @@
          "kind_texts": ["", "", "", "ValueError: GaussianHMM: random_state must be a number", "", "ValueError: GaussianHMM: random_state must be a number", "ValueError: GaussianHMM: random_state must be a number", "ValueError: GaussianHMM: random_state must be a number"],
          "whole_text": "ValueError: GaussianHMM: random_state must be an integer",
          "min": {"value": 0, "inclusive": true, "text": "ValueError: GaussianHMM: random_state must be non-negative"},
-         "stage": "fit", "value": "int|None", "doc": "Accepted for hmmlearn compatibility; the Gaussian initialization draws nothing."},
+         "stage": "fit", "value": "int|None", "doc": "Seed of the drawn start and transition probabilities and of the k-means centres a fit begins from; None is the fixed seed 0, the same fit on every call."},
         {"name": "startprob_prior", "type": "number", "default": 1.0, "pack": {"word": 2}, "text_read": "float", "text_read_door": true,
          "kind_texts": ["", "", "", "ValueError: GaussianHMM: startprob_prior must be a number", "ValueError: GaussianHMM: startprob_prior must be a number", "ValueError: GaussianHMM: startprob_prior must be a number", "ValueError: GaussianHMM: startprob_prior must be a number", "ValueError: GaussianHMM: startprob_prior must be a number"],
          "stage": "fit", "value": "float", "doc": "Dirichlet concentration of the start probabilities."},
