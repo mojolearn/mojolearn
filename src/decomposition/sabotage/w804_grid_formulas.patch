@@ -1,0 +1,28 @@
+diff --git a/decomposition/laplacian_nd.mojo b/decomposition/laplacian_nd.mojo
+--- a/decomposition/laplacian_nd.mojo
++++ b/decomposition/laplacian_nd.mojo
+@@ -55,7 +55,7 @@
+         """Row r's entries, the columns rising."""
+         columns.clear()
+         values.clear()
+-        _add(columns, values, r, -2.0 * Float64(len(self.dims)))
++        _add(columns, values, r, -3.0 * Float64(len(self.dims)))  # SABOTAGE (w804-grid-formulas): one more an axis
+         for e in range(len(self.dims)):  # small-loop(the grid's axes)
+             var step = self.steps[e]
+             var at = (r // step) % self.dims[e]
+@@ -165,13 +165,13 @@
+     else:
+         angle = Float64((j + 1) // 2) / Float64(n)
+     var s = dv(dsinpi(dw(angle)))
+-    return -4.0 * identical_mul64(s, s)
++    return -3.0 * identical_mul64(s, s)  # SABOTAGE (w804-grid-formulas): 3 for 4
+
+
+ def _axis_vector(ends: Int, j: Int, n: Int, x: Int) -> Float64:
+     """Entry x of that eigenvalue's unit vector."""
+     if ends == GRID_DIRICHLET:
+-        var turn = ((x + 1) * (j + 1)) % (2 * (n + 1))
++        var turn = (x * (j + 1)) % (2 * (n + 1))  # SABOTAGE (w804-grid-formulas): one point too early
+         return identical_mul64(sqrt(2.0 / Float64(n + 1)), dv(dsinpi(dw(Float64(turn) / Float64(n + 1)))))
+     if j == 0:
+         return sqrt(1.0 / Float64(n))

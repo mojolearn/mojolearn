@@ -46,10 +46,12 @@ from core.fn_entry_kit import (
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.sparse_admit import sparse_desc_read
+from decomposition.laplacian_nd import Grid, GridModes, grid_csr, grid_dense, grid_product, grid_vectors
 from decomposition.sparse_algebra_run import sp_expm, sp_power
 from decomposition.sparse_column_lu_run import (
     ColumnRules, DROP_AREA, DROP_COLUMN, DROP_NONE, DROP_PROWS, column_lu,
@@ -72,8 +74,8 @@ from decomposition.structured_run import StWords
 from gemm.linalg_fn_entry import LINALG_FN_ADDRESSES, LINALG_FN_LIN, LINALG_FN_PKPD, LINALG_FN_XD, linalg_fn_expm_into
 
 comptime SD_ABI = "mojolearn.sparse.direct.v1"
-comptime SD_OPERATION_COUNT = 13
-comptime SD_OPERATIONS = "0 spsolve -;1 splu -;2 spilu -;3 factorized -;4 splu_solve -;5 spsolve_triangular -;6 inv -;7 expm -;8 norm -;9 onenormest -;10 is_sptriangular -;11 spbandwidth -;12 matrix_power -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime SD_OPERATION_COUNT = 18
+comptime SD_OPERATIONS = "0 spsolve -;1 splu -;2 spilu -;3 factorized -;4 splu_solve -;5 spsolve_triangular -;6 inv -;7 expm -;8 norm -;9 onenormest -;10 is_sptriangular -;11 spbandwidth -;12 matrix_power -;13 laplacian_nd_apply -;14 laplacian_nd_toarray -;15 laplacian_nd_tosparse -;16 laplacian_nd_eigenvalues -;17 laplacian_nd_eigenvectors -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime SD_ADDRESSES = 9
 comptime SD_INTS = 42
 comptime SD_FLOATS = 3
@@ -91,6 +93,12 @@ comptime SD_ONENORMEST = 9
 comptime SD_IS_TRIANGULAR = 10
 comptime SD_BANDWIDTH = 11
 comptime SD_MATRIX_POWER = 12
+#: LaplacianNd's (lane w804): its product, the matrix dense and sparse, its eigenvalues and its eigenvectors
+comptime SD_LAPLACIAN_APPLY = 13
+comptime SD_LAPLACIAN_DENSE = 14
+comptime SD_LAPLACIAN_SPARSE = 15
+comptime SD_LAPLACIAN_VALUES = 16
+comptime SD_LAPLACIAN_VECTORS = 17
 
 comptime _A_PERM_R = 3
 comptime _A_PERM_C = 4
@@ -657,6 +665,58 @@ def _onenormest[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
         sp_words(found.w, n, _field(fields, "w", FN_F64, [n]), False)
 
 
+def _store(mut fields: FnResult, name: String, values: List[Float64], shape: List[Int], single: Bool) raises:
+    """Host numbers as a field, float32 rounded once."""
+    var count = 1
+    for k in range(len(shape)):  # small-loop(the field's axes)
+        count *= shape[k]
+    var dst = _field(fields, name, FN_F32 if single else FN_F64, shape)
+    if count == 0:
+        return
+    var words = SpD64(count, 0, False)
+    for i in range(count):  # small-loop(the answer's numbers laid out as words)
+        words.host[i] = dw(values[i])
+    sp_words(words, count, dst, single)
+
+
+def _laplacian(operation: Int, a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
+    """LaplacianNd's functions (decomposition/laplacian_nd.mojo: on the host, float64). Address 5 the grid's shape; 30 the ends
+    (GRID_*), 31 whether m is given, 32 m, 33 the shape's length; the product's array 0 x."""
+    var given = fn_numbers(a[_A_AXIS], q[_Q + 3])
+    var dims = List[Int]()
+    for k in range(len(given)):  # small-loop(the grid's axes)
+        if not (abs(given[k]) < 9007199254740992.0) or given[k] != Float64(Int(given[k])):
+            raise Error("TypeError: mojolearn.sparse.linalg.LaplacianNd: grid_shape takes whole numbers")
+        dims.append(Int(given[k]))
+    if len(dims) == 0:
+        raise Error("ValueError: mojolearn.sparse.linalg.LaplacianNd: grid_shape is empty")
+    var grid = Grid(dims^, q[_Q])
+    var n = grid.n
+    if operation == SD_LAPLACIAN_APPLY:
+        var x = _array(a, q, 0)
+        if x.rank() < 1 or x.rank() > 2 or x.dims[0] != n:
+            raise Error("ValueError: dimension mismatch: the matrix is (" + String(n) + ", " + String(n) + "), x "
+                + fn_shape_text(x.dims))
+        _store(fields, "y", grid_product(grid, _wide(x), x.dims[1] if x.rank() == 2 else 1), x.dims, x.dtype == FN_F32)
+    elif operation == SD_LAPLACIAN_DENSE:
+        _store(fields, "L", grid_dense(grid), [n, n], False)
+    elif operation == SD_LAPLACIAN_SPARSE:
+        var made = grid_csr(grid)
+        sp_fields(fields, "L", made, False)
+    else:
+        var m = q[_Q + 2] if q[_Q + 1] != 0 else n
+        if m < 1:
+            raise Error("ValueError: mojolearn.sparse.linalg.LaplacianNd: m must be a positive integer, got " + String(m))
+        var modes = GridModes(grid, min(m, n))
+        if operation == SD_LAPLACIAN_VALUES:
+            _store(fields, "eigenvalues", modes.values, [len(modes.values)], False)
+        else:
+            _store(fields, "eigenvectors", grid_vectors(grid, modes), [n, len(modes.places)], False)
+    comptime if HOST_RAN_REPORTS:
+        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(String("sparse.linalg.LaplacianNd"), String("the grid's formulas"),
+                                                                 String("they are a few integers or sines a point")))
+
+
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     if operation == SD_SPSOLVE:
         _spsolve[DEVICE](a, q, fields)
@@ -676,6 +736,8 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mu
         _onenormest[DEVICE](a, q, fields)
     elif operation == SD_MATRIX_POWER:
         _matrix_power[DEVICE](a, q, f, fields)
+    elif operation >= SD_LAPLACIAN_APPLY:
+        _laplacian(operation, a, q, fields)
     else:
         _structure[DEVICE](operation, a, q, fields)
 
