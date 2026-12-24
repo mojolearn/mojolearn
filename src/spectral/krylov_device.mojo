@@ -5,7 +5,8 @@ for the whole solve; one launch an operation, the matrix-vector product the Lanc
 products the profile's entry, a scalar step one thread. The form of spectral/impl/sparse/solver/detail/lobpcg_device.mojo.
 
 HOST READS. `read` (the words W, once an iteration, for the stopping test), `fetch` (an answer, or the projected problem
-of a restart) and `put` / `load` (the start, a restart) wait; nothing else does.
+of a restart) and `put` / `load` (the start, a restart) wait; nothing else does, but `ritz` of more than XD_EIGH_ONE_BLOCK_N
+rows, whose eigensolver reads its own refusal word or its sweeps' convergence test (x_decomp/device.mojo `eigh_into`).
 
 LIFETIMES. The struct owns every buffer, view and staging buffer its launches read, and a handle on each of the matrix'
 buffers. An operand handed to an entry is a counted handle on one of those. A view made for one copy is named past that
@@ -21,12 +22,15 @@ from spectral.impl.sparse.solver.detail.lanczos import (
 )
 from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, OF_A, OF_AT, OF_M
 from spectral.krylov_cells import (
-    KRY_PEAK_BLOCK, KW_WORDS, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_step,
+    KRY_PEAK_BLOCK, KW_WORDS, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_ritz_word,
+    kry_ritz_words, kry_step,
 )
 from spectral.krylov_small import krylov_eigen, krylov_schur
 from spectral.spmv_order import IDN_SPMV_LANES
+from core.step_gate import step_gate_open_word
 from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.device import DevExec
+from x_decomp.device import DevExec, EighTail, XD_EIGH_ONE_BLOCK_N
+from x_decomp.eigh_ops import eigh_op_dense, eigh_op_dense_words
 from x_decomp.lanczos_step import lz_break_word
 
 
@@ -82,6 +86,40 @@ def krylov_phase_kernel(re: F32Ptr, im: F32Ptr, units: F32Ptr, d: F32Ptr, n: Int
         d.unsafe_store(t, kry_phase_cell(re, im, units, Int(n), Int(k), t))
 
 
+def krylov_ritz_kernel(left: F32Ptr, z: F32Ptr, w: F32Ptr, status: I32Ptr, d: F32Ptr, said: F32Ptr, rows: Int64, q: Int64,
+                       k: Int64, largest: Int32, total: Int64):
+    """One thread a word of `kry_ritz_word`: the coefficients and the diagonal into d, the eigen words into said."""
+    var t = _gid()
+    if t < Int(total):
+        var word = kry_ritz_word(left, z, w, Float32(status.unsafe_load(0)), Int(rows), Int(q), Int(k), largest != 0, t)
+        var first = kry_ritz_words(Int(q), Int(k))
+        if t < first:
+            d.unsafe_store(t, word)
+        else:
+            said.unsafe_store(t - first, word)
+
+
+struct _SmallSolve(Movable):
+    """The buffers of `ritz`'s eigensolver, made at a solve's first one for its most rows and kept: no iteration
+    allocates. The launches of one solve are done before the next begins (the caller has read its verdict)."""
+    var rows: Int
+    var w: DeviceBuffer[DType.float32]
+    var z: DeviceBuffer[DType.float32]
+    var status: DeviceBuffer[DType.int32]
+    var gate: DeviceBuffer[DType.int32]
+    var scratch: DeviceBuffer[DType.float32]  # of the one-launch solver
+    var tail: Optional[EighTail]  # what the other solver's queued end reads
+
+    def __init__(out self, ctx: DeviceContext, rows: Int) raises:
+        self.rows = rows
+        self.w = ctx.enqueue_create_buffer[DType.float32](rows)
+        self.z = ctx.enqueue_create_buffer[DType.float32](rows * rows)
+        self.status = ctx.enqueue_create_buffer[DType.int32](1)
+        self.gate = step_gate_open_word(ctx)
+        self.scratch = ctx.enqueue_create_buffer[DType.float32](eigh_op_dense_words(1, min(rows, XD_EIGH_ONE_BLOCK_N)))
+        self.tail = Optional[EighTail](None)
+
+
 struct _DeviceCsr(Movable):
     """A CSR matrix on the device."""
     var rows: Int
@@ -130,6 +168,7 @@ struct KrylovDeviceOps(KrylovOps):
     var ws: DeviceBuffer[DType.float32]
     var ws_floats: Int  # the words of `ws` (`reserve` grows it)
     var staged: HostBuffer[DType.float32]  # `read`'s words
+    var small: Optional[_SmallSolve]  # `ritz`'s buffers, for the solvers that ask for it
 
     def __init__(out self, ctx: DeviceContext, matrices: KrylovMatrices, sizes: List[Int], basis: Int) raises:
         """`basis`: the most rows of a matrix product's basis (the Arnoldi methods), 0 for a solver of dot products
@@ -161,6 +200,7 @@ struct KrylovDeviceOps(KrylovOps):
         self.ws = ctx.enqueue_create_buffer[DType.float32](floats)
         self.ws_floats = floats
         self.staged = ctx.enqueue_create_host_buffer[DType.float32](KW_WORDS)
+        self.small = Optional[_SmallSolve](None)
         ctx.synchronize()  # the matrix' host words may go
 
     def _ptr(self, b: Int, at: Int) -> F32Ptr:
@@ -253,29 +293,35 @@ struct KrylovDeviceOps(KrylovOps):
     def eigen(mut self, n: Int, t: List[Float32], mut w: List[Float32], mut v: List[Float32]) raises:
         krylov_eigen[True](n, t, w, v)
 
-    def symmetric(mut self, n: Int, a: List[Float32], mut w: List[Float32], mut v: List[Float32]) raises -> Bool:
-        # the solve of linalg.eigh and PCA (x_decomp/device.mojo `eigh_into`), as spectral/impl/sparse/solver/detail/
-        # lobpcg_device.mojo asks it for SpectralEmbedding's Rayleigh-Ritz problems
-        var da = self.ctx.enqueue_create_buffer[DType.float32](n * n)
-        var dw = self.ctx.enqueue_create_buffer[DType.float32](n)
-        var dv = self.ctx.enqueue_create_buffer[DType.float32](n * n)
-        self.ctx.enqueue_copy(dst_buf=da, src_ptr=a.unsafe_ptr())
-        try:
-            var tail = DevExec.eigh_into(self.ctx, da, dw, dv, n)
-            self.ctx.enqueue_copy(dst_ptr=w.unsafe_ptr(), src_buf=dw)
-            self.ctx.enqueue_copy(dst_ptr=v.unsafe_ptr(), src_buf=dv)
-            self.ctx.synchronize()
-            _ = tail^  # read by the queue the wait ended, as the buffers below
-        except error:
-            self.ctx.synchronize()
-            if String(error).find("did not converge") < 0:
-                raise error^
-            return False
-        _ = da^
-        _ = dw^
-        _ = dv^
-        _ = len(a)
-        return True
+    def ritz(mut self, src: Int, d: Int, q: Int, k: Int, largest: Bool, dst: Int, said: Int, said_at: Int) raises:
+        if not self.small or self.small.value().rows < max(q, d):
+            self.small = Optional(_SmallSolve(self.ctx, max(q, d)))
+        var c = self.f[src].copy()
+        var w = self.small.value().w.copy()
+        var z = self.small.value().z.copy()
+        var status = self.small.value().status.copy()
+        if d <= XD_EIGH_ONE_BLOCK_N:
+            # linalg.eigh's solve of this size (x_decomp/device.mojo `_eigh_batch_enq`) on the solve's own buffers: enqueued
+            var gate = self.small.value().gate.copy()
+            var scratch = self.small.value().scratch.copy()
+            eigh_op_dense(self.ctx, gate, c, w, z, status, 1, d,
+                          scratch.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]())
+        else:
+            var refused = Int32(0)
+            try:
+                self.small.value().tail = DevExec.eigh_into(self.ctx, c, w, z, d)
+            except error:
+                self.ctx.synchronize()
+                if String(error).find("did not converge") < 0:
+                    raise error^
+                refused = Int32(1)
+            enqueue_fill(self.ctx, status, refused)
+        var total = kry_ritz_words(q, k) + q + 1
+        self.ctx.enqueue_function[krylov_ritz_kernel](
+            self._ptr(src, d * d), z.unsafe_ptr(), w.unsafe_ptr(), status.unsafe_ptr(), self._ptr(dst, 0),
+            self._ptr(said, said_at), Int64(d), Int64(q), Int64(k), Int32(1 if largest else 0), Int64(total),
+            grid_dim=(_grid(total, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
+        )
 
     def turned(mut self, re: Int, im: Int, n: Int, k: Int, dst: Int) raises:
         var slices = (n + KRY_PEAK_BLOCK - 1) // KRY_PEAK_BLOCK

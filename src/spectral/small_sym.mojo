@@ -1,11 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SMALL SYMMETRIC PROBLEMS OF THE BLOCK SOLVERS (lane w811, 2026-12-24; spectral/lobpcg_block.mojo): the Cholesky
-factor of a Gram matrix, the inverse of that factor, and the symmetric-definite generalized eigenproblem
-A v = w B v of two matrices of a few rows (at most three times the block), as LAPACK's sygvd solves it for
-scipy.linalg.eigh(A, B): B = U^T U, C = U^-T A U^-1, C = Z diag(w) Z^T by the library's one dense symmetric eigensolver
-on the solve's column (lane w830: spectral/krylov.mojo `KrylovOps.symmetric`, linalg.eigh's and PCA's solve on the
-device, its twin x_decomp/eigh_ops_host.mojo on the host), V = U^-1 Z, so that V^T B V = I.
+factor of a Gram matrix, the inverse of that factor, and the reduction of the symmetric-definite generalized eigenproblem
+A v = w B v of two matrices of a few rows (at most three times the block), as LAPACK's sygvd makes it for
+scipy.linalg.eigh(A, B): B = U^T U, C = U^-T A U^-1. C = Z diag(w) Z^T and V = U^-1 Z (so that V^T B V = I) are made on the
+solve's column, chained to what reads them (spectral/krylov.mojo `KrylovOps.ritz`).
 
 WHY THE REST IS ON THE HOST, ON BOTH COLUMNS. These matrices are a handful of words (q^2 for q <= 3 k, k the block), they
 arrive with the one read of an iteration that the stopping test needs anyway, and their answer decides what the host does
@@ -21,15 +20,9 @@ hundred vectors makes them a few hundred rows: the products' rows and the triang
 independent, are split over the host's cores (core/host_parallel.mojo; the grain rule keeps a small one on the calling
 thread). The Cholesky factor is a chain by nature: each row is made from the ones before."""
 from core.host_parallel import host_parallelize
-from spectral.krylov import KrylovOps
 from spectral.krylov_cells import KRY_HUGE
 from spectral.krylov_small import f32_words
 from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_mul, tf_sqrt
-
-#: `ss_generalized`'s answers
-comptime SS_OK = 0
-comptime SS_NOT_DEFINITE = 1  # B's factor met a pivot that is not positive (scipy's LinAlgError)
-comptime SS_NO_CONVERGENCE = 2  # the eigensolver did not converge, or an entry is not finite
 
 
 def ss_cholesky_upper(mut a: List[Float32], n: Int) -> Bool:
@@ -119,33 +112,15 @@ def ss_from_lower(mut a: List[Float32], n: Int):
             a[j * n + i] = a[i * n + j]
 
 
-def ss_eigh[O: KrylovOps](mut ops: O, a: List[Float32], n: Int, mut w: List[Float32], mut v: List[Float32]) raises -> Int:
-    """The symmetric a = V diag(w) V^T: w ascending, eigenvector c in column c of v, on the solve's column (`ops`).
-    SS_OK or SS_NO_CONVERGENCE."""
-    w = List[Float32](length=n, fill=Float32(0.0))
-    v = List[Float32](length=n * n, fill=Float32(0.0))
-    if not ops.symmetric(n, a, w, v):
-        return SS_NO_CONVERGENCE
-    for i in range(n):  # small-loop(the eigenvalues)
-        if not (abs(w[i]) <= KRY_HUGE):
-            return SS_NO_CONVERGENCE
-    return SS_OK
-
-
-def ss_generalized[O: KrylovOps](mut ops: O, a: List[Float32], b: List[Float32], n: Int, mut w: List[Float32],
-                                 mut v: List[Float32]) raises -> Int:
-    """A v = w B v for the symmetric a and the symmetric positive definite b (both whole, n x n): w ascending, the
-    eigenvectors in the columns of v with V^T B V = I (module note). SS_OK, SS_NOT_DEFINITE or SS_NO_CONVERGENCE."""
+def ss_reduced(a: List[Float32], b: List[Float32], basis: List[Float32], n: Int, q: Int, mut small: List[Float32]) -> Bool:
+    """A v = w B v for the symmetric a and the symmetric positive definite b (both whole, n x n), reduced to one symmetric
+    matrix (module note): `small` becomes C, n x n, then L = basis U^-1, q x n, so that L z is basis v for an eigenvector z
+    of C. False when b's factor meets a pivot that is not positive (scipy's LinAlgError)."""
     var u = b.copy()
     if not ss_cholesky_upper(u, n):
-        return SS_NOT_DEFINITE
+        return False
     var inverse = ss_upper_inverse(u, n)
-    var right = ss_product(a, inverse, n, n, n)
-    var c = ss_product(inverse, right, n, n, n, True)
-    ss_symmetric_part(c, n)
-    var z = List[Float32]()
-    var status = ss_eigh(ops, c, n, w, z)
-    if status != SS_OK:
-        return status
-    v = ss_product(inverse, z, n, n, n)
-    return SS_OK
+    small = ss_product(inverse, ss_product(a, inverse, n, n, n), n, n, n, True)
+    ss_symmetric_part(small, n)
+    small.extend(ss_product(basis, inverse, q, n, n))
+    return True

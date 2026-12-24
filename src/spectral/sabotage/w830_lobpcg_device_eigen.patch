@@ -1,11 +1,11 @@
 --- a/spectral/krylov_device.mojo
 +++ b/spectral/krylov_device.mojo
-@@ -263,7 +263,7 @@
-         self.ctx.enqueue_copy(dst_buf=da, src_ptr=a.unsafe_ptr())
-         try:
-             var tail = DevExec.eigh_into(self.ctx, da, dw, dv, n)
--            self.ctx.enqueue_copy(dst_ptr=w.unsafe_ptr(), src_buf=dw)
-+            self.ctx.synchronize()  # SABOTAGE w830-lobpcg-device-eigen: the eigenvalues never come back (0 each)
-             self.ctx.enqueue_copy(dst_ptr=v.unsafe_ptr(), src_buf=dv)
-             self.ctx.synchronize()
-             _ = tail^  # read by the queue the wait ended, as the buffers below
+@@ -96,7 +96,7 @@
+         if t < first:
+             d.unsafe_store(t, word)
+         else:
+-            said.unsafe_store(t - first, word)
++            said.unsafe_store(t - first, Float32(0.0))  # SABOTAGE w830-lobpcg-device-eigen: no eigenvalue comes back (0 each)
+
+
+ struct _SmallSolve(Movable):

@@ -28,9 +28,12 @@ and does the rest on a handful of words (spectral/small_sym.mojo says why it is 
 test, the "best so far" and restart bookkeeping, the active mask (soft locking: a column whose residual passed tol is
 left out of W and P from then on), the Cholesky factors that B-orthonormalize the active W and P (applied to the Gram
 matrices, which is the same algebra as applying them to the vectors), the Rayleigh-Ritz problem on span[X, W, P] by the
-generalized symmetric eigensolver (its symmetric solve runs on the ops' column, `KrylovOps.symmetric`: on a device one
-more wait), and the coefficients of the next X and P in S, which go back in one upload. The
-device then forms [X'; P'] = C S, A and B of them by the same C, and the next residuals.
+generalized symmetric eigensolver up to its symmetric matrix, which goes back in one upload with the map L of its
+eigenvectors into the rows of S. `KrylovOps.ritz` solves it on the ops' column and makes the coefficients C of the next X
+and P from L and the eigenvectors there; the device then forms [X'; P'] = C S, A and B of them by the same C, and the next
+residuals. The eigenvalues and the solver's own verdict come home with the NEXT read (lane w833), so the solve adds no wait:
+a solve that did not converge is seen there, the blocks it was applied to are still whole (an update writes the spare
+buffers), and the iteration is made again without P.
   (On NVIDIA the matrix product's own entry waits for a sum over many elements, gemm/checks/gemm_identical.mojo
   DEVIATION 2595, as it does for every solver of spectral/krylov.mojo.)
 
@@ -51,8 +54,7 @@ from gemm.contract import OP_NN, OP_NT, OP_TN
 from spectral.krylov import KB_W, KrylovOps, OF_A, OF_AT, OF_M, krylov_fetch
 from spectral.krylov_cells import KC_AMB, KC_COPY, KC_MUL, KC_SUB, KC_ZERO_FLAG, KRY_HUGE, KW_WORDS
 from spectral.small_sym import (
-    SS_NO_CONVERGENCE, SS_OK, ss_cholesky_upper, ss_eigh, ss_from_lower, ss_generalized, ss_product,
-    ss_symmetric_part, ss_upper_inverse,
+    ss_cholesky_upper, ss_from_lower, ss_product, ss_reduced, ss_symmetric_part, ss_upper_inverse,
 )
 from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_ldexp, tf_mul, tf_sqrt
 
@@ -78,13 +80,15 @@ comptime LB_E = 15  # k x max(k, sizeY) coefficients
 comptime LB_GA = 16
 comptime LB_GB = 17
 comptime LB_NRM = 18  # the k squared residual norms
-comptime LB_OUT = 19  # what an iteration reads: the two Gram matrices, then the norms
-comptime LB_IN = 20  # what an iteration uploads: the coefficients C (2 k x 3 k), then diag(w) as k x k
+#: what an iteration reads: the k squared norms, the eigen words of `KrylovOps.ritz` (q = 3 k and one), S (A S)^T, S (B S)^T
+comptime LB_OUT = 19
+comptime LB_IN = 20  # the coefficients C (2 k x 3 k), then diag(w) as k x k
 comptime LB_LAM = 21
 comptime LB_IO = 22  # X and Y as the caller holds them (n x k, n x sizeY), and the answer
 comptime LB_EYE = 23  # an identity: the transposes are products with it
 comptime LB_GY = 24
-comptime LB_BUFFERS = 25
+comptime LB_SMALL = 25  # what an iteration uploads: the symmetric matrix of its small problem, then the map L
+comptime LB_BUFFERS = 26
 
 #: W[LB_W_ONE] is 1: `KC_AMB` with it is a - b
 comptime LB_W_ONE = 0
@@ -169,7 +173,7 @@ def lobpcg_block_sizes(n: Int, k: Int, size_y: Int, has_b: Bool, has_m: Bool) ->
     var sizes: List[Int] = [
         KW_WORDS, q * n, q * n, q * n, q * n, q * n, q * n if has_b else 1, q * n if has_b else 1, k * n,
         k * n if has_m else 1, k * n, n, size_y * n, size_y * n if has_b else 1, size_y * n, k * wide, q * q, q * q, k,
-        2 * q * q + k, 2 * k * q + k * k, k * k, n * wide, wide * wide, size_y * size_y,
+        k + q + 1 + 2 * q * q, 2 * k * q + k * k, k * k, n * wide, wide * wide, size_y * size_y, 2 * q * q,
     ]
     return sizes^
 
@@ -270,12 +274,11 @@ def _rows_image[O: KrylovOps](mut ops: O, of: Int, dst: Int, src: Int, first: In
             ops.apply(of, dst, (first + j) * n, src, (first + j) * n)
 
 
-def _combine[O: KrylovOps](mut ops: O, mut st: _Block, coef: List[Float32], with_a: Bool) raises:
-    """[X'; P'] = C S, and A and B of them by the same C (`coef`: C, then diag(w)); the next buffers become current."""
+def _combine[O: KrylovOps](mut ops: O, mut st: _Block, with_a: Bool) raises:
+    """[X'; P'] = C S, and A and B of them by the same C (LB_IN); the next buffers become current."""
     var k = st.k
     var n = st.n
     var q = 3 * k
-    ops.load(LB_IN, coef, 2 * k * q + k * k)
     var s_next = st.spare()
     ops.product(s_next, LB_IN, st.s_cur, 2 * k, n, q, OP_NN)
     if with_a:
@@ -301,17 +304,22 @@ def _residual[O: KrylovOps](mut ops: O, st: _Block) raises:
     ops.product(LB_NRM, LB_T, LB_ONES, k, 1, n, OP_NN)
 
 
-def _advance[O: KrylovOps](mut ops: O, mut st: _Block, coef: List[Float32]) raises:
-    """One Rayleigh-Ritz update of the vectors and the residuals of the new X."""
+def _advance[O: KrylovOps](mut ops: O, mut st: _Block, small: List[Float32], d: Int) raises:
+    """One Rayleigh-Ritz update of the vectors and the residuals of the new X. `small`: the symmetric d x d matrix of the
+    small problem, then the 3 k x d map of its eigenvectors into the rows of S. No wait past the upload's: the eigenvalues
+    and the solver's verdict are read with the next read (`_ritz_values`)."""
     var k = st.k
-    _combine(ops, st, coef, True)
+    ops.load(LB_SMALL, small, d * d + 3 * k * d)
+    ops.ritz(LB_SMALL, d, 3 * k, k, st.largest, LB_IN, LB_OUT, k)
+    _combine(ops, st, True)
     ops.cells[KC_COPY, 0, 0](LB_LAM, 0, k * k, LB_IN, 6 * k * k, LB_IN, 0)
     _residual(ops, st)
 
 
 def _prepare[O: KrylovOps](mut ops: O, st: _Block) raises -> List[Float32]:
     """W of the active columns from the residuals in hand (the preconditioner, the constraints, the B-projection on X),
-    A W and B W, and the iteration's one read: S (A S)^T, S (B S)^T (q x q each, q = 3 k) and the k squared norms."""
+    A W and B W, and the iteration's one read (LB_OUT): the k squared norms, the last small problem's eigen words, then
+    S (A S)^T and S (B S)^T (q x q each, q = 3 k)."""
     var k = st.k
     var n = st.n
     var q = 3 * k
@@ -331,10 +339,29 @@ def _prepare[O: KrylovOps](mut ops: O, st: _Block) raises -> List[Float32]:
         _rows_image(ops, LB_OF_B, st.bs_cur, st.s_cur, 2 * k, st, False)
     ops.product(LB_GA, st.s_cur, st.as_cur, q, q, n, OP_NT)
     ops.product(LB_GB, st.s_cur, st.bs_cur, q, q, n, OP_NT)
-    ops.cells[KC_COPY, 0, 0](LB_OUT, 0, q * q, LB_GA, 0, LB_GA, 0)
-    ops.cells[KC_COPY, 0, 0](LB_OUT, q * q, q * q, LB_GB, 0, LB_GB, 0)
-    ops.cells[KC_COPY, 0, 0](LB_OUT, 2 * q * q, k, LB_NRM, 0, LB_NRM, 0)
-    return krylov_fetch(ops, LB_OUT, 2 * q * q + k)
+    var head = k + q + 1
+    ops.cells[KC_COPY, 0, 0](LB_OUT, head, q * q, LB_GA, 0, LB_GA, 0)
+    ops.cells[KC_COPY, 0, 0](LB_OUT, head + q * q, q * q, LB_GB, 0, LB_GB, 0)
+    return _outcome(ops, k, head + 2 * q * q)
+
+
+def _outcome[O: KrylovOps](mut ops: O, k: Int, count: Int) raises -> List[Float32]:
+    """The first `count` words of LB_OUT at one wait, the k squared norms put at its front."""
+    ops.cells[KC_COPY, 0, 0](LB_OUT, 0, k, LB_NRM, 0, LB_NRM, 0)
+    return krylov_fetch(ops, LB_OUT, count)
+
+
+def _ritz_values(pack: List[Float32], d: Int, q: Int, k: Int, largest: Bool, mut values: List[Float32]) -> Bool:
+    """The k wanted eigenvalues of the last small problem (d x d, of an ops.ritz with q) from a read; False, `values` left as
+    they were, when its solver did not converge or an eigenvalue is not finite."""
+    if pack[k + q] != Float32(0.0):
+        return False
+    for i in range(d):  # small-loop(the eigenvalues)
+        if not (abs(pack[k + i]) <= KRY_HUGE):
+            return False
+    for t in range(k):  # small-loop(the wanted pairs: SciPy's _get_indx)
+        values[t] = pack[k + (d - 1 - t if largest else t)]
+    return True
 
 
 def _assemble(mut g: List[Float32], d: Int, k: Int, c: Int, average: Bool):
@@ -355,17 +382,18 @@ def _assemble(mut g: List[Float32], d: Int, k: Int, c: Int, average: Bool):
                 g[j * d + i] = g[i * d + j]
 
 
-def _ritz[O: KrylovOps](mut ops: O, st: _Block, pack: List[Float32], use_p: Bool, forced: Bool, mut restart: Bool,
-                        mut coef: List[Float32], mut values: List[Float32], mut why: String) raises -> Int:
-    """The host's part of one iteration (module note; its symmetric eigenproblem is solved on `ops`' column) from the two
-    Gram matrices in `pack`: the B-orthonormalization of
+def _iterate[O: KrylovOps](mut ops: O, mut st: _Block, mut pack: List[Float32], use_p: Bool, forced: Bool, last: Bool,
+                           mut restart: Bool, mut values: List[Float32], mut why: String) raises -> Int:
+    """One iteration (module note) from the two Gram matrices in `pack`: the B-orthonormalization of
     the active W and P by Cholesky with SciPy's fallbacks (a P that fails restarts without it; a W that fails ends the
-    iteration), the Rayleigh-Ritz problem (which restarts without P when it fails with it), the k wanted Ritz values and
-    the coefficients of the next X and P in the rows of S."""
+    iteration), the Rayleigh-Ritz problem (which restarts without P when it fails with it) and the update of the vectors.
+    `pack` becomes the next iteration's read (after the `last` one, its norms and eigen words alone), `values` the k wanted
+    Ritz values."""
     var k = st.k
     var q = 3 * k
-    var ga = _part(pack, 0, q * q)
-    var gb = _part(pack, q * q, q * q)
+    var head = k + q + 1
+    var ga = _part(pack, head, q * q)
+    var gb = _part(pack, head + q * q, q * q)
     var ir = List[Int]()
     var ip = List[Int]()
     for j in range(k):  # small-loop(the block's vectors)
@@ -400,32 +428,30 @@ def _ritz[O: KrylovOps](mut ops: O, st: _Block, pack: List[Float32], use_p: Bool
         var b = ss_product(basis, ss_product(gb, basis, q, q, d), d, q, d, True)
         _assemble(a, d, k, c, True)
         _assemble(b, d, k, c, False)
-        var w = List[Float32]()
-        var v = List[Float32]()
-        var status = ss_generalized(ops, a, b, d, w, v)
-        if status != SS_OK:
-            if status == SS_NO_CONVERGENCE:
-                why = String("the symmetric eigensolver did not converge")
+        var small = List[Float32]()
+        if ss_reduced(a, b, basis, d, q, small):
+            var s_was = st.s_cur
+            var as_was = st.as_cur
+            var bs_was = st.bs_cur
+            _advance(ops, st, small, d)
+            var fresh: List[Float32]
+            if last:
+                fresh = _outcome(ops, k, head)
             else:
-                why = String("the Gram matrix of the basis is not positive definite")
-            if restart:
-                break
-            restart = True
-            continue
-        for i in range(len(coef)):  # small-loop(the upload's words)
-            coef[i] = Float32(0.0)
-        # the Ritz vectors in the rows of S: the basis times the eigenvectors
-        var mixed = ss_product(basis, v, q, d, d)
-        for t in range(k):  # small-loop(the wanted Ritz pairs: SciPy's _get_indx)
-            var column = d - 1 - t if st.largest else t
-            values[t] = w[column]
-            coef[2 * k * q + t * k + t] = w[column]
-            for r in range(q):  # small-loop(the rows of S)
-                var entry = mixed[r * d + column]
-                coef[t * q + r] = entry
-                if r >= k:
-                    coef[(k + t) * q + r] = entry
-        return _RITZ_OK
+                fresh = _prepare(ops, st)
+            if _ritz_values(fresh, d, q, k, st.largest, values):
+                pack = fresh^
+                return _RITZ_OK
+            # the update was made from no eigenvectors: the blocks before it are untouched and become current again
+            st.s_cur = s_was
+            st.as_cur = as_was
+            st.bs_cur = bs_was
+            why = String("the symmetric eigensolver did not converge")
+        else:
+            why = String("the Gram matrix of the basis is not positive definite")
+        if restart:
+            break
+        restart = True
     return _RITZ_EIGH
 
 
@@ -480,30 +506,23 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     for t in range(k):  # small-loop(the block's vectors)
         for r in range(t + 1):
             coef[t * q + r] = factor_x[r * k + t]
-    _combine(ops, st, coef, False)
+    ops.load(LB_IN, coef, 2 * k * q + k * k)
+    _combine(ops, st, False)
     _rows_image(ops, OF_A, st.as_cur, st.s_cur, 0, st, True)
     # the initial Ritz vectors: the eigenvectors of X^T A X
     ops.product(LB_GA, st.s_cur, st.as_cur, k, k, n, OP_NT)
     var gram_a = krylov_fetch(ops, LB_GA, k * k)
     ss_from_lower(gram_a, k)
-    var w0 = List[Float32]()
-    var v0 = List[Float32]()
-    if ss_eigh(ops, gram_a, k, w0, v0) != SS_OK:
+    for i in range(q):  # small-loop(the rows of S: the first k are X)
+        for j in range(k):
+            gram_a.append(Float32(1.0 if i == j else 0.0))
+    _advance(ops, st, gram_a, k)
+    var pack = _prepare(ops, st)
+    var values = List[Float32](length=k, fill=Float32(0.0))
+    if not _ritz_values(pack, k, q, k, st.largest, values):
         raise Error("ValueError: mojolearn.sparse.linalg.lobpcg: X^T A X of the initial approximations is not finite "
             + "in float32, or its eigensolver did not converge; scale A, or pass X in a smaller range")
-    var values = List[Float32](length=k, fill=Float32(0.0))
-    for i in range(len(coef)):  # small-loop(the upload's words)
-        coef[i] = Float32(0.0)
-    for t in range(k):  # small-loop(the wanted pairs: SciPy's _get_indx)
-        var column = k - 1 - t if ask.largest else t
-        values[t] = w0[column]
-        coef[2 * k * q + t * k + t] = w0[column]
-        for r in range(k):
-            coef[t * q + r] = v0[r * k + column]
     _set_row(answer.lambda_history, 0, values, k)
-    _advance(ops, st, coef)
-    var pack = _prepare(ops, st)
-    var squares = _part(pack, 2 * q * q, k)
     var norms = List[Float32](length=k, fill=Float32(0.0))
     var smallest = KRY_HUGE
     var best = ask.maxiter
@@ -514,7 +533,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     var it = -1
     while it < ask.maxiter:  # driver-loop: over the iterations, each made from the one before
         it += 1
-        var mean = _norms(squares, 0, k, norms)
+        var mean = _norms(pack, 0, k, norms)
         _set_row(answer.norm_history, it, norms, k)
         if mean < smallest:
             smallest = mean
@@ -536,7 +555,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
         if left == 0:
             ended = True
             break
-        var status = _ritz(ops, st, pack, it > 0, forced, restart, coef, values, why)
+        var status = _iterate(ops, st, pack, it > 0, forced, it == ask.maxiter, restart, values, why)
         if status == _RITZ_FACTOR:
             answer.notices.append("Failed at iteration " + String(it) + " with accuracies " + _numbers(norms)
                 + "\n not reaching the requested tolerance " + String(tol) + ".")
@@ -547,15 +566,9 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
             ended = True
             break
         _set_row(answer.lambda_history, it + 1, values, k)
-        _advance(ops, st, coef)
-        if it < ask.maxiter:
-            pack = _prepare(ops, st)
-            squares = _part(pack, 2 * q * q, k)
-        else:
-            squares = krylov_fetch(ops, LB_NRM, k)
     if not ended:
         # the loop ran out: the residuals of the last X
-        var mean = _norms(squares, 0, k, norms)
+        var mean = _norms(pack, 0, k, norms)
         if mean < smallest:
             smallest = mean
             best = it + 1
@@ -584,19 +597,12 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     var xbx = _part(last, k * k, k * k)
     ss_symmetric_part(xax, k)
     ss_symmetric_part(xbx, k)
-    var w = List[Float32]()
-    var v = List[Float32]()
-    if ss_generalized(ops, xax, xbx, k, w, v) != SS_OK:
+    var small = List[Float32]()
+    if not ss_reduced(xax, xbx, _identity(k), k, k, small):
         raise Error("ValueError: eigh has failed in lobpcg postprocessing")
-    var turn = List[Float32](length=2 * k * k, fill=Float32(0.0))
-    for t in range(k):  # small-loop(the wanted pairs)
-        var column = k - 1 - t if ask.largest else t
-        values[t] = w[column]
-        turn[k * k + t * k + t] = w[column]
-        for r in range(k):
-            turn[t * k + r] = v[r * k + column]
-    ops.load(LB_IN, turn, 2 * k * k)
-    ops.cells[KC_COPY, 0, 0](LB_LAM, 0, k * k, LB_IN, k * k, LB_IN, 0)
+    ops.load(LB_SMALL, small, 2 * k * k)
+    ops.ritz(LB_SMALL, k, k, k, ask.largest, LB_IN, LB_OUT, k)
+    ops.cells[KC_COPY, 0, 0](LB_LAM, 0, k * k, LB_IN, 2 * k * k, LB_IN, 0)
     var s_out = LB_S0 if s_x != LB_S0 else LB_S1
     var as_out = LB_AS1 if st.as_cur == LB_AS0 else LB_AS0
     ops.product(s_out, LB_IN, s_x, k, n, k, OP_NN)
@@ -609,8 +615,10 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     st.as_cur = as_out
     st.bs_cur = bs_out
     _residual(ops, st)
-    squares = krylov_fetch(ops, LB_NRM, k)
-    _ = _norms(squares, 0, k, norms)
+    var final = _outcome(ops, k, 2 * k + 1)
+    if not _ritz_values(final, k, k, k, ask.largest, values):
+        raise Error("ValueError: eigh has failed in lobpcg postprocessing")
+    _ = _norms(final, 0, k, norms)
     # the answer as columns: a product with the identity
     ops.product(LB_IO, s_out, LB_EYE, n, k, k, OP_TN)
     ops.fetch(LB_IO, n * k, vectors)
