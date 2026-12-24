@@ -2739,7 +2739,7 @@ stats.erlang.moment	function	1	1	stats.erlang.moment[answer]		-
 stats.erlang.entropy	function	1	1	stats.erlang.entropy[answer]		-
 stats.erlang.expect	function	1	1	stats.erlang.expect[answer]		-
 stats.erlang.rvs	function	1	1	stats.erlang.rvs[answer]		-
-stats.erlang.fit	function	1	1	stats.erlang.fit[answer]		-
+stats.erlang.fit	function	1	2	stats.erlang.fit[answer]; identity.stats.erlang.fit.moments[answer]		-
 stats.erlang.nnlf	function	1	1	stats.erlang.nnlf[answer]		-
 stats.expon.pdf	function	1	1	stats.expon.pdf[answer]		-
 stats.expon.logpdf	function	1	1	stats.expon.logpdf[answer]		-
@@ -4217,7 +4217,7 @@ stats.make_distribution	function	1	2	stats.make_distribution[answer]; identity.j
 stats.mixture_distribution	function	1	1	stats.mixture_distribution[answer]		-
 stats.histogram_distribution	function	1	1	stats.histogram_distribution[answer]		-
 stats.discrete_distribution	function	1	1	stats.discrete_distribution[answer]		-
-stats.censored_data	function	1	1	stats.censored_data[answer]		-
+stats.censored_data	function	1	2	stats.censored_data[answer]; identity.stats.censored-data.right-alone[answer]		-
 stats.right_censored	function	1	1	stats.right_censored[answer]		-
 stats.left_censored	function	1	1	stats.left_censored[answer]		-
 stats.interval_censored	function	1	1	stats.interval_censored[answer]		-
