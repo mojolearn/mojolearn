@@ -7,7 +7,7 @@ function's own driver, so there is one body of the numbers; under a `norm` other
 interpolate/norm_run.mojo's (lane w806). make_splrep, which is make_interp_spline at s = 0, is in
 interpolate/curve_entry.mojo and writes its request the same way. No state."""
 from checks.numerics import identical_mul64, identical_pow64
-from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
+from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, fn_numbers
 from interpolate.admit import (
     INTERPOLATE_FN_ADDRESSES, INTERPOLATE_FN_FLOATS, INTERPOLATE_FN_INTS, IP_LIST, IP_P, InterpArray, ip_field, ip_finite,
     ip_items, ip_write,
@@ -34,6 +34,11 @@ struct InterpRequest(Movable):
         self.a[k] = array.address
         self.extents(k, array.dims)
 
+    def lend_list(mut self, k: Int, values: List[Float64], dims: List[Int]):
+        """A list of this function's as array k; the caller names it after the call."""
+        self.a[k] = Int(values.unsafe_ptr())
+        self.extents(k, dims)
+
     def extents(mut self, k: Int, dims: List[Int]):
         self.q[9 * k] = len(dims)
         for e in range(len(dims)):  # small-loop(the axes: at most 8)
@@ -56,11 +61,7 @@ struct InterpRequest(Movable):
 def _field(made: FnResult, which: Int) -> List[Float64]:
     """The float64 numbers of the which-th field allocated, copied."""
     ref data = made.fields[which].data
-    var from_at = data.unsafe_ptr().bitcast[Float64]()
-    var values = List[Float64](capacity=len(data) // 8)
-    for i in range(len(data) // 8):  # small-loop(a spline's coefficients)
-        values.append(from_at[i])
-    return values^
+    return fn_numbers(Int(data.unsafe_ptr()), len(data) // 8)
 
 
 def _rows(parts: List[InterpArray], d: Int, n: Int) -> List[Float64]:
@@ -139,12 +140,10 @@ def fn_rbf_legacy[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
     var node_shape: List[Int] = [n, d]
     var value_shape: List[Int] = [n, curves]
     var point_shape: List[Int] = [count, d]
-    call.a[0] = Int(nodes.unsafe_ptr())
+    call.lend_list(0, nodes, node_shape)
     call.a[1] = values.address
-    call.a[2] = Int(points.unsafe_ptr())
-    call.extents(0, node_shape)
     call.extents(1, value_shape)
-    call.extents(2, point_shape)
+    call.lend_list(2, points, point_shape)
     var found = List[Float64]()
     var size = count * curves
     var norm = q[IP_P + 3]

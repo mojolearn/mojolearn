@@ -70,7 +70,7 @@ def ic_norm_sum(u: Int, a: InterpArgs, w: StPtr):
         w[a.i2 + u] = dmul(w[a.i8], sum)
         return
     if kind == NORM_BRAYCURTIS:
-        sum = ddiv(sum, under)
+        sum = sum if deq(sum, D64_ZERO) else ddiv(sum, under)  # (the origin is at 0 from itself, not 0 / 0)
     elif kind == NORM_HAMMING:
         sum = ddiv(sum, dfrom_int(a.i5))
     _put(u, a, w, sum)

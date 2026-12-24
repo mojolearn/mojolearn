@@ -653,7 +653,8 @@ def _axis_grown(t: List[Float64], x: List[Float64], k: Int, misses: List[Float64
 
 def smooth_grid[DEVICE: Bool](x: List[Float64], y: List[Float64], z: List[Float64], kx: Int, ky: Int, s: Float64,
                               var tx: List[Float64], var ty: List[Float64], most: Int) raises -> Surface:
-    """The smoothing surface of a grid's data for s > 0, begun with the knots of one polynomial; `most` the weights tried."""
+    """The smoothing surface of a grid's data for s > 0, begun with the knots of one polynomial; `most` the halvings of the weight's
+    interval."""
     var fit = GridFit[DEVICE](x, y, z, kx, ky)
     var made = Surface(tx^, ty^)
     var acc = close_to(s)

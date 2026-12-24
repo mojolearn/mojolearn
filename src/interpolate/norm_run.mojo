@@ -6,10 +6,10 @@
 (interpolate/run.mojo `solve_full`) and the values are launches on the call's column; an interpolator may be asked for at
 once at every point, so one factorization serves a call.
 
-WHAT A METRIC TAKES OF THE DATA. 'seuclidean' divides by the variances and 'mahalanobis' by the covariance of the NODES, as
-scipy's cdist(nodes, nodes) finds them (each node counted twice, one degree of freedom less), in the system and in the
-values alike: one function of space is interpolated. (scipy's Rbf finds them anew from the nodes and the points asked for
-at each call, so its answer does not meet the data.) No state."""
+WHAT A METRIC TAKES OF THE DATA. 'seuclidean' divides by the variances and 'mahalanobis' by the covariance of the NODES (one
+degree of freedom less), as scipy's pdist(nodes) finds them for its system, in the system and in the values alike: one
+function of space is interpolated. (scipy's Rbf finds them anew from the nodes and the points asked for at each call, so
+its answer does not meet the data.) No state."""
 from core.d64_words import D64_ZERO, dadd, ddiv, dfrom_int, dmul, dsub, dv, dw
 from interpolate.run import InterpRun
 from interpolate.words import (
@@ -20,7 +20,7 @@ from interpolate.words import (
 
 
 def _covariance(nodes: List[Float64], n: Int, d: Int, whole: Bool) -> List[Float64]:
-    """The nodes' covariances, d x d (whole), or their variances, each node counted twice: 2 S / (2 n - 1)."""
+    """The nodes' covariances, d x d (whole), or their variances: S / (n - 1)."""
     var means = List[UInt64](length=d, fill=D64_ZERO)
     for i in range(n):  # admission: one pass over the nodes
         for e in range(d):
@@ -28,14 +28,14 @@ def _covariance(nodes: List[Float64], n: Int, d: Int, whole: Bool) -> List[Float
     for e in range(d):  # small-loop(the coordinates)
         means[e] = ddiv(means[e], dfrom_int(n))
     var made = List[Float64]()
-    var over = dfrom_int(2 * n - 1)
+    var over = dfrom_int(n - 1)  # (one node: 0 / 0, which the caller refuses)
     for e in range(d):  # small-loop(the coordinates)
         for g in range(d if whole else 1):
             var other = g if whole else e
             var sum = D64_ZERO
             for i in range(n):  # admission: one pass over the nodes
                 sum = dadd(sum, dmul(dsub(dw(nodes[i * d + e]), means[e]), dsub(dw(nodes[i * d + other]), means[other])))
-            made.append(dv(ddiv(dadd(sum, sum), over)))
+            made.append(dv(ddiv(sum, over)))
     return made^
 
 

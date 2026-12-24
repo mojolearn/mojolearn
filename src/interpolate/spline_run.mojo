@@ -308,15 +308,18 @@ struct WeightSearch(Movable):
     var heavy: Float64
     #: the weight to try
     var weight: Float64
-    var step: Int
-    #: the most weights tried
+    #: the steps of 1024 taken, the halvings, and the most of these: the residual changes at most as the weight's square, so
+    #: once ln 1024 / 2^h is below 1/1000 (h = 13) the interval holds a weight whose fp is s within a thousandth
+    var widened: Int
+    var halved: Int
     var most: Int
 
-    def __init__(out self, most: Int = _P_WIDENINGS + _P_HALVINGS):
+    def __init__(out self, most: Int = _P_HALVINGS):
         self.light = 0.0
         self.heavy = 0.0
         self.weight = 1.0
-        self.step = 0
+        self.widened = 0
+        self.halved = 0
         self.most = most
 
     def goes_on(mut self, fp: Float64, s: Float64) -> Bool:
@@ -328,16 +331,19 @@ struct WeightSearch(Movable):
         else:
             self.heavy = self.weight
         if self.light == 0.0 or self.heavy == 0.0:
-            if self.step >= _P_WIDENINGS:
+            if self.widened >= _P_WIDENINGS:
                 return False
+            self.widened += 1
             self.weight = self.weight / 1024.0 if self.light == 0.0 else self.weight * 1024.0
         else:
+            if self.halved >= self.most:
+                return False
+            self.halved += 1
             var middle = dv(dexp(ddiv(dw(dv(dlog(dw(self.light))) + dv(dlog(dw(self.heavy)))), dw(2.0))))
             if not (middle > self.light) or not (middle < self.heavy):
                 return False
             self.weight = middle
-        self.step += 1
-        return self.step < self.most
+        return True
 
 
 struct SmoothFit(Movable):

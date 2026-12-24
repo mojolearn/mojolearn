@@ -2,7 +2,7 @@ diff --git a/interpolate/norm_cells.mojo b/interpolate/norm_cells.mojo
 --- a/interpolate/norm_cells.mojo
 +++ b/interpolate/norm_cells.mojo
 @@ -73,7 +73,7 @@
-         sum = ddiv(sum, under)
+         sum = sum if deq(sum, D64_ZERO) else ddiv(sum, under)  # (the origin is at 0 from itself, not 0 / 0)
      elif kind == NORM_HAMMING:
          sum = ddiv(sum, dfrom_int(a.i5))
 -    _put(u, a, w, sum)
