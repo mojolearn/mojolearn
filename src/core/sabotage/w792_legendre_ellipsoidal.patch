@@ -27,18 +27,18 @@ diff --git a/core/special_bessel_z64.mojo b/core/special_bessel_z64.mojo
 diff --git a/core/special_ellipsoidal_d64.mojo b/core/special_ellipsoidal_d64.mojo
 --- a/core/special_ellipsoidal_d64.mojo
 +++ b/core/special_ellipsoidal_d64.mojo
-@@ -98,3 +98,3 @@
-     var of_q = 2 * top * (2 * top + 2 * (w.a + w.b + w.c) + 1) - 4 * j * (j + w.b + w.c)
--    return dd_add(dd_mul_d(w.q, dfrom_int(of_q)), dd_mul_d(w.d, dfrom_int(4 * j * (j + w.a + w.b))))
-+    return dd_add(dd_mul_d(w.q, dfrom_int(of_q)), dd_mul_d(w.d, dfrom_int(2 * j * (j + w.a + w.b))))  # SABOTAGE w792-legendre-ellipsoidal: a diagonal halved
+@@ -141,3 +141,3 @@
+     var of_q = 2 * top * (2 * top + 2 * (a + b + c) + 1) - 4 * j * (j + b + c)
+-    return dd_add(dd_mul_d(q, dfrom_int(of_q)), dd_mul_d(d, dfrom_int(4 * j * (j + a + b))))
++    return dd_add(dd_mul_d(q, dfrom_int(of_q)), dd_mul_d(d, dfrom_int(2 * j * (j + a + b))))  # SABOTAGE w792-legendre-ellipsoidal: a diagonal halved
 
-@@ -219,3 +219,3 @@
+@@ -427,3 +427,3 @@
          r = dmul(r, sinh)
--    return SIMD[DType.uint64, 2](r, root)
-+    return SIMD[DType.uint64, 2](r, D64_ONE)  # SABOTAGE w792-legendre-ellipsoidal: the integrand without its root
+-    return SIMD[DType.uint64, 4](r, sum[1], root, D64_ZERO)
++    return SIMD[DType.uint64, 4](r, sum[1], D64_ONE, D64_ZERO)  # SABOTAGE w792-legendre-ellipsoidal: the integrand without its root
 
-@@ -313,3 +313,3 @@
-     # y^2 - x^2 = (y^2 - h^2) + (h^2 - x^2)
--    var r = dmul(_EIGHT, dadd(dmul(x[0], y[1]), dmul(x[1], y[0])))
-+    var r = dmul(_EIGHT, dmul(x[0], y[1]))  # SABOTAGE w792-legendre-ellipsoidal: the second product lost
-     for _ in range(2 * n):  # small-loop(the degree of one scalar: at most 80)
+@@ -513,3 +513,3 @@
+     # y^2 - x^2 = (y^2 - h^2) + (h^2 - x^2); E is `_between` times (h / 2)^(n - c) k^c, and (sqrt(k^2 - h^2) / 2)^(n - a) k^a
+-    var lead = dmul(_EIGHT, dadd(dmul(x[0], y[1]), dmul(x[1], y[0])))
++    var lead = dmul(_EIGHT, dmul(x[0], y[1]))  # SABOTAGE w792-legendre-ellipsoidal: the second product lost
+     var r = _grown(lead, 2 * (dto_int(x[2]) + dto_int(y[2])))
