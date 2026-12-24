@@ -7,7 +7,7 @@ from optimize.fn_shared import OptOptions
 from optimize.minimize_methods_entry import OptMinRequest, _settings
 from optimize.usermodel_objective import OBJ_USER
 from optimize.words import (
-    MF_FATOL, MF_FTOL, MF_XATOL, MIN_CG, MIN_DOGLEG, MIN_NELDER_MEAD, MIN_POWELL, MIN_SLSQP, MIN_TNC,
+    MF_FATOL, MF_FTOL, MF_XATOL, MIN_CG, MIN_COBYLA, MIN_DOGLEG, MIN_NELDER_MEAD, MIN_POWELL, MIN_SLSQP, MIN_TNC,
     MIN_TRUST_CONSTR, MW_BOUNDED, MW_INEXACT, MW_LEN, MW_M, MW_MAXCG, MW_MAXCOR, MW_MAXFEV, MW_MAXITER, MW_MAXLS,
     MW_METHOD, MW_N, MW_OBJECTIVE, MW_SUBMAX, XF_LEN,
 )
@@ -18,12 +18,12 @@ comptime _MOST = 16777216
 def hop_method_bounds(method: Int) -> Bool:
     """Whether one of these methods takes bounds."""
     return (method == MIN_NELDER_MEAD or method == MIN_SLSQP or method == MIN_POWELL or method == MIN_TNC
-            or method == MIN_TRUST_CONSTR)
+            or method >= MIN_TRUST_CONSTR)  # (and COBYLA, COBYQA)
 
 
 def hop_method_gradient(method: Int) -> Bool:
     """Whether the method answers the gradient at its minimum."""
-    return method != MIN_NELDER_MEAD and method != MIN_POWELL
+    return method != MIN_NELDER_MEAD and method != MIN_POWELL and method < MIN_COBYLA
 
 
 def hop_local_words(method: Int, n: Int, m: Int, bounded: Bool, tol_given: Bool, tol: Float64, limit: Int,

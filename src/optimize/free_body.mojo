@@ -150,10 +150,15 @@ def free_point_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The value of first point t % FQ_POINTS of start t // FQ_POINTS. COBYLA's points are the start and a step rhobeg
     from it along each variable, COBYQA's 2 nf + 1 those of `cobyqa_offset`."""
     var points = Int(q[FQ_POINTS])
-    var nf = Int(q[FQ_FREE])
     var p = t // points
-    var k = t % points
-    var x0 = a + (Int(q[FQ_X0]) + p * nf)
+    free_point(p, t % points, a + (Int(q[FQ_X0]) + p * Int(q[FQ_FREE])), a, q,
+               s + (Int(q[FQ_VALUES]) + t * (1 + Int(q[FQ_IQ_COUNT]) + Int(q[FQ_EQ_COUNT]))), ws)
+
+
+@always_inline
+def free_point(p: Int, k: Int, x0: PF, a: PF, q: PI, dst: PF, ws: PF):
+    """The functions of problem p at first point k around x0 (nf words) into dst: the objective, then the programs'."""
+    var nf = Int(q[FQ_FREE])
     var r = a[FS_RHOBEG]
     var z = ws
     for j in range(nf):  # small-loop(over the free variables)
@@ -163,5 +168,4 @@ def free_point_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
             var side = 0
             var at = cobyqa_base(x0[j], a[Int(q[FQ_LO]) + j], a[Int(q[FQ_HI]) + j], r, side)
             z[j] = _nd_add(at, cobyqa_offset(k, nf, j, side, r))
-    var dst = s + (Int(q[FQ_VALUES]) + t * (1 + Int(q[FQ_IQ_COUNT]) + Int(q[FQ_EQ_COUNT])))
     dst[0] = free_eval(p, z, a, q, dst + 1, ws + nf)

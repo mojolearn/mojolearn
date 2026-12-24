@@ -539,9 +539,8 @@ w787: SciPy's vertices of every whole refinement, `optimize/simplicial_body.mojo
 the whole box until n vertices are new, where SciPy stops part way through one.)
 (5) done, lane w787 (written, not compiled, not run): `fmin_cobyla` with COBYLA itself, COBYQA, LSODA under `solve_ivp`
 and `odeint`, `least_squares(tr_solver='lsmr')`, `qmc_quad(log=True)`, basinhopping's local searches by minimize's other
-methods. Left from its inventory (`~/mojolearn-evidence/w787/inventory.tsv`): basinhopping by COBYLA or COBYQA (their
-first points are a launch of their own, `optimize/free_fn_run.mojo`: the walk's thread must form them); SciPy's
-`initial_simplex` of Nelder-Mead and `fmin` (an argument of its own, as `direc` is, read by `min_body.mojo`
+methods. Every method word is served; parameters left from its inventory
+(`~/mojolearn-evidence/w787/inventory.tsv`): SciPy's `initial_simplex` of Nelder-Mead and `fmin` (an argument of its own, as `direc` is, read by `min_body.mojo`
 `_opt_nelder_mead`); shgo's `options` and `constraints`; dual_annealing's `minimizer_kwargs`.
 (6) fminbound, brent, golden and bracket evaluate a function of one number on the CPU, one point after another; in a GPU
 library a program that holds an array of data is reported (`optimize/search_request.mojo` `scalar_on_host`).

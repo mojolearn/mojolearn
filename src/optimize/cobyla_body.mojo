@@ -719,6 +719,16 @@ def _next_rho(rho: Float32, end: Float32) -> Float32:
 @always_inline
 def cobyla_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Start t by COBYLA from the values of its first points (`free_point_unit`)."""
+    var n = Int(q[FQ_FREE])
+    var row = 1 + Int(q[FQ_IQ_COUNT]) + Int(q[FQ_EQ_COUNT])
+    cobyla_solve(t, a + (Int(q[FQ_X0]) + t * n), s + (Int(q[FQ_VALUES]) + t * (n + 1) * row), a, q,
+                 s + t * free_row(Int(q[FQ_N])), ws)
+
+
+@always_inline
+def cobyla_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
+    """Problem t from x0, whose first points' values are at `first`, 1 + iq + eq words each; the answer into dst (x and
+    the FI_* words)."""
     var full = Int(q[FQ_N])
     var n = Int(q[FQ_FREE])
     var linear = Int(q[FQ_UNDER])
@@ -739,7 +749,6 @@ def cobyla_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var most_kept = Int(q[FQ_KEEP])
     var values = ws + (kept + most_kept * (n + 2))
     var scr = values + iq + eq
-    var x0 = a + (Int(q[FQ_X0]) + t * n)
     # the first simplex: the start is the pole, vertex j a step rho along variable j
     for i in range(n):  # small-loop(over the variables)
         for j in range(n):  # small-loop(over the vertices)
@@ -751,7 +760,7 @@ def cobyla_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var status = CB_MAXTR
     var over = False
     for k in range(n + 1):  # small-loop(over the first points)
-        var src = s + (Int(q[FQ_VALUES]) + (t * (n + 1) + k) * (1 + iq + eq))
+        var src = first + k * (1 + iq + eq)
         for i in range(n):  # small-loop(over the variables)
             trial[i] = _nd_add(x0[i], rho) if k == i + 1 else x0[i]
         var c = _constraints(src + 1, trial, n, rows, linear, iq, eq, con)
@@ -913,7 +922,6 @@ def cobyla_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
         nf += 1
         held = _keep(ws, kept, n, most_kept, held, trial, f, c, ctol)
     var best = ws + (kept + _choose(ws, kept, n, held, opt_max(mu, _WEIGHT), ctol) * (n + 2))
-    var dst = s + t * free_row(full)
     for j in range(full):  # small-loop(over the variables)
         dst[j] = a[Int(q[FQ_HELD]) + j]
     for k in range(n):  # small-loop(over the free variables)

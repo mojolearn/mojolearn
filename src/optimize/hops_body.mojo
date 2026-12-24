@@ -18,6 +18,7 @@ THE PINNED DECISIONS:
   H3 `fmod` is exact: the divisor's largest power-of-two multiple is taken away until none is left.
   H4 scipy's `K < 90 n` branch of annealing's local search never runs (K is 100 n), so it is not written."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
+from optimize.hop_free_body import hop_free_search
 from optimize.hop_local_body import hop_local_search
 from optimize.linalg_body import PF, PI, opt_abs, opt_is_nan, opt_min
 from optimize.min_body import _opt_lbfgs, opt_min_scratch
@@ -55,6 +56,8 @@ comptime HOP_LBFGS = 0
 comptime HOP_BFGS = 1
 comptime HOP_LINE = 2       # Nelder-Mead, SLSQP, CG, Newton-CG, Powell, TNC (optimize/hop_local_body.mojo, lane w787)
 comptime HOP_TRUST = 3      # dogleg, trust-ncg, trust-krylov, trust-exact, trust-constr
+comptime HOP_FREE = 4       # COBYLA, COBYQA (optimize/hop_free_body.mojo): the block is where theirs starts in `a`, then
+#                             its ints (optimize/free_body.mojo FQ_*)
 # ---- its floats: the first XF_LEN words of `a` are BFGS's settings (optimize/words.mojo XF_*), then
 comptime HF_T = XF_LEN           # basinhopping's T; annealing's initial_temp
 comptime HF_STEP = XF_LEN + 1
@@ -119,7 +122,9 @@ def _local[LOCAL: Int](x: PF, g: PF, a: PF, q: PI, ws: PF, mut f: Float32, mut n
     var plan = a + Int(q[HQ_PLAN])
     var info = ws
     var maxiter = Int(q[HQ_LOCAL_ITER])
-    comptime if LOCAL >= HOP_LINE:
+    comptime if LOCAL == HOP_FREE:
+        return hop_free_search(x, g, a + Int(q[HQ_LEN]), q + (HQ_LEN + 1), ws, f, nfev)
+    elif LOCAL >= HOP_LINE:
         return hop_local_search[LOCAL == HOP_TRUST](x, g, plan, a, q + HQ_LEN, a + Int(q[HQ_BOUNDS]), ws, f, nfev, njev)
     elif LOCAL == HOP_BFGS:
         var H = ws + XI_LEN

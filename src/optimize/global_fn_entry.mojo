@@ -41,6 +41,8 @@ from optimize.hops_body import (
     HI_FUN, HI_NFEV, HI_NIT, HI_NJEV, HI_OK, HOP_SETTLED, HQ_BOUNDS, HQ_INTERVAL, HQ_ITER, HQ_LEN, HQ_LOCAL_ITER,
     HQ_MAXFUN, HQ_N, HQ_NO_LOCAL, HQ_PLAN, HQ_SEED_LO, HQ_SLOTS, HQ_SUCCESS, HQ_X0, hop_row, hop_scratch,
 )
+from optimize.free_fn_run import free_hop_request
+from optimize.hop_free_body import hop_free_scratch
 from optimize.hop_local_body import hop_local_scratch
 from optimize.hop_local_words import hop_local_words, hop_method_bounds, hop_method_gradient
 from optimize.inner_call import InnerCall
@@ -51,7 +53,7 @@ from optimize.search_cells import (
     SU_ANNEAL, SU_DE_FOLD, SU_DE_JUDGE, SU_DE_MEAN, SU_DE_PLACE, SU_DE_SCORE, SU_DE_SHOW, SU_DE_SPREAD, SU_DE_TRIAL,
     SU_DE_WALK, SU_DIRECT_CHOOSE, SU_DIRECT_CLOSE, SU_DIRECT_END, SU_DIRECT_MARK, SU_DIRECT_OPEN, SU_DIRECT_PLACE,
     SU_DIRECT_PLAN, SU_DIRECT_SCAN, SU_DIRECT_SPLIT, SU_DIRECT_VALUE, SU_GRID_AXIS, SU_GRID_FOLD, SU_GRID_VALUE,
-    SU_HOP_BFGS, SU_HOP_LBFGS, SU_HOP_LINE, SU_HOP_TRUST, SU_POOL, SU_POOL_VALUE, SU_SIMPLICIAL_POOL,
+    SU_HOP_BFGS, SU_HOP_FREE, SU_HOP_LBFGS, SU_HOP_LINE, SU_HOP_TRUST, SU_POOL, SU_POOL_VALUE, SU_SIMPLICIAL_POOL,
     SU_SIMPLICIAL_VALUE,
 )
 from optimize.search_request import (
@@ -60,7 +62,7 @@ from optimize.search_request import (
 from optimize.search_run import SearchRun
 from optimize.simplicial_body import SIMPLICIAL_LEN, SIMPLICIAL_MOST, simplicial_count, simplicial_scratch
 from optimize.words import (
-    MIN_DOGLEG, MIN_LBFGS, MIN_NELDER_MEAD, MIN_SLSQP, OPT_WS_WORDS, XF_C1, XF_C2, XF_GTOL, XF_NORM,
+    MIN_COBYLA, MIN_DOGLEG, MIN_LBFGS, MIN_NELDER_MEAD, MIN_SLSQP, OPT_WS_WORDS, XF_C1, XF_C2, XF_GTOL, XF_NORM,
 )
 from randstreams.qmc import SOBOL_MAX_DIM, halton_table, sobol_table
 
@@ -448,7 +450,7 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
         method = MIN_NELDER_MEAD if method == 2 else MIN_SLSQP
     if call.given(1) and not bounded and not (other and hop_method_bounds(method)):
         raise call.refuse("Method " + (opt_method_name(method) if other else String("BFGS")) + " cannot handle bounds: "
-                          + "use 'L-BFGS-B', 'TNC', 'SLSQP', 'Powell', 'Nelder-Mead' or 'trust-constr'")
+                          + "use 'L-BFGS-B', 'TNC', 'SLSQP', 'Powell', 'Nelder-Mead', 'trust-constr', 'COBYLA' or 'COBYQA'")
     var a = List[Float32](length=HF_LEN, fill=Float32(0))
     var tol = call.f[4]
     var tight = call.q[S_OWN + 3] != 0
@@ -489,7 +491,14 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     var work = (niter + 1) * 50 * len(plan)
     var scratch = hop_scratch(n, plan_slots(plan), not bounded)
     var words = List[Float32]()
-    if other:
+    if method >= MIN_COBYLA:
+        var w = free_hop_request(method, n, 2 * plan_slots(plan), plan, limits, tight, tol, local, call.where)
+        scratch = 5 * n + hop_free_scratch(n, w.nf, w.points, w.per)
+        work = (niter + 1) * w.solve_work
+        q.append(Int32(block_put(a, w.a)))
+        q.extend(Span(w.q))
+        words = _walk_answer[SU_HOP_FREE, DEVICE](a^, q^, n, count, scratch, work)
+    elif other:
         hop_local_words(method, n, 2 * plan_slots(plan), call.given(1), tight, tol, local, call.where, a, q)
         scratch = 5 * n + hop_local_scratch(method, n, 2 * plan_slots(plan))
         if method >= MIN_DOGLEG:

@@ -857,6 +857,16 @@ def _choose(ws: PF, at: Int, n: Int, held: Int, mu: Float32, ctol: Float32) -> I
 @always_inline
 def cobyqa_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Start t by COBYQA from the values of its first points (`free_point_unit`)."""
+    var n = Int(q[FQ_FREE])
+    var row = 1 + Int(q[FQ_IQ_COUNT]) + Int(q[FQ_EQ_COUNT])
+    cobyqa_solve(t, a + (Int(q[FQ_X0]) + t * n), s + (Int(q[FQ_VALUES]) + t * cobyqa_points(n) * row), a, q,
+                 s + t * free_row(Int(q[FQ_N])), ws)
+
+
+@always_inline
+def cobyqa_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
+    """Problem t from x0, whose first points' values are at `first`, 1 + iq + eq words each; the answer into dst (x and
+    the FI_* words)."""
     var full = Int(q[FQ_N])
     var n = Int(q[FQ_FREE])
     var o = _Sqp(n, Int(q[FQ_UNDER]), Int(q[FQ_EQUAL]), Int(q[FQ_IQ_COUNT]), Int(q[FQ_EQ_COUNT]))
@@ -874,7 +884,6 @@ def cobyqa_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var most_kept = Int(q[FQ_KEEP])
     var values = ws + (kept + most_kept * (n + 2))  # one point's: the objective's place, then the programs'
     var scr = values + o.nq
-    var x0 = a + (Int(q[FQ_X0]) + t * n)
     var trial = ws + o.trial
     var step = ws + o.step
     var status = CQ_MAXITER_
@@ -888,7 +897,7 @@ def cobyqa_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
         for k in range(o.np):  # small-loop(over the first points)
             ws[o.xpt + k * n + i] = cobyqa_offset(k, n, i, side, radius)
     for k in range(o.np):  # small-loop(over the first points)
-        var src = s + (Int(q[FQ_VALUES]) + (t * o.np + k) * o.nq)
+        var src = first + k * o.nq
         for m in range(o.nq):  # small-loop(over the functions)
             ws[o.vals + k * o.nq + m] = free_moderate(src[m], _BARRIER)
         if k >= nf:
@@ -1093,7 +1102,6 @@ def cobyqa_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
             best = _best_point(o, ws, rows, mu, best)
     var answer = ws + (kept + _choose(ws, kept, n, held, mu, ctol) * (n + 2))
     var shift = a + Int(q[FQ_SHIFT])
-    var dst = s + t * free_row(full)
     for j in range(full):  # small-loop(over the variables)
         dst[j] = a[Int(q[FQ_HELD]) + j]
     for k in range(n):  # small-loop(over the free variables)

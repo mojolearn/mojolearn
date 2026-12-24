@@ -25,6 +25,7 @@ from optimize.opt_batch_run import opt_nonneg, opt_out_shape
 from optimize.search_cells import SU_COBYLA, SU_COBYQA, SU_FREE_POINT
 from optimize.search_request import block_put, plan_slots, plan_values
 from optimize.search_run import SearchRun
+from optimize.usermodel_objective import OBJ_USER
 from optimize.words import MIN_COBYLA, MIN_COBYQA
 
 comptime _MOST = 16777216
@@ -305,10 +306,61 @@ def _held_answer(p: FreeProblem, x: List[Float32], values: List[Float32], iq: In
         words.append(Float32(0))
 
 
+struct FreeRequest(Movable):
+    """What the two launches read (optimize/free_body.mojo FS_* and FQ_*) and how much they hold."""
+
+    var a: List[Float32]
+    var q: List[Int32]
+    var x: List[Float32]  # the held variables' values
+    var nf: Int
+    var points: Int       # the first points of a start
+    var row: Int          # their words each: 1 + iq + eq
+    var iq: Int
+    var per: Int          # a unit's scratch
+    var value_work: Int
+    var solve_work: Int
+
+    def __init__(out self, var a: List[Float32], var q: List[Int32], var x: List[Float32], nf: Int, points: Int,
+                 row: Int, iq: Int, per: Int, value_work: Int, solve_work: Int):
+        self.a = a^
+        self.q = q^
+        self.x = x^
+        self.nf = nf
+        self.points = points
+        self.row = row
+        self.iq = iq
+        self.per = per
+        self.value_work = value_work
+        self.solve_work = solve_work
+
+
 def free_solve[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions, where: String,
                              mut notices: List[String]) raises -> FreeAnswer:
     """The problems by COBYLA or COBYQA."""
     var o = _settings(options, method, p, where, notices)
+    var cobyla = method == MIN_COBYLA
+    var w = free_request(method, p, o, where)
+    var a = List[Float32]()
+    swap(a, w.a)
+    var q = List[Int32]()
+    swap(q, w.q)
+    var answers = p.count * free_row(p.n)
+    var values = p.count * w.points * w.row
+    var r = SearchRun[DEVICE](a^, q^, answers + values, w.per, p.count * w.points, w.solve_work)
+    r.run[SU_FREE_POINT](p.count * w.points, w.value_work)
+    if w.nf == 0:
+        var words = List[Float32](capacity=answers)
+        _held_answer(p, w.x, r.words(answers, values), w.iq, w.row - 1 - w.iq, words)
+        return FreeAnswer(p.n, words^, Float32(o.ctol), cobyla)
+    if cobyla:
+        r.run[SU_COBYLA](p.count)
+    else:
+        r.run[SU_COBYQA](p.count)
+    return FreeAnswer(p.n, r.words(0, answers), Float32(o.ctol), cobyla)
+
+
+def free_request(method: Int, p: FreeProblem, o: _Settings, where: String) raises -> FreeRequest:
+    """The request block of the problems: the free variables and their scale, the rows, the starts, the settings."""
     var cobyla = method == MIN_COBYLA
     var n = p.n
     var rows_at = (p.meq + p.mineq) * (n + 1)
@@ -442,18 +494,33 @@ def free_solve[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions, w
             nf, under, p.meq, iq, eq, keep, one))
     var value_work = max(p.a_words, n * n) + len(p.iq) + len(p.eq)
     var solve_work = maxfev * (value_work + nf * nf * (nf if cobyla else 27 * nf * nf))
-    var values = p.count * points * (1 + iq + eq)
-    var r = SearchRun[DEVICE](a^, q^, answers + values, per, p.count * points, solve_work)
-    r.run[SU_FREE_POINT](p.count * points, value_work)
-    if nf == 0:
-        var words = List[Float32](capacity=answers)
-        _held_answer(p, x, r.words(answers, values), iq, eq, words)
-        return FreeAnswer(n, words^, Float32(o.ctol), cobyla)
-    if cobyla:
-        r.run[SU_COBYLA](p.count)
-    else:
-        r.run[SU_COBYQA](p.count)
-    return FreeAnswer(n, r.words(0, answers), Float32(o.ctol), cobyla)
+    return FreeRequest(a^, q^, x^, nf, points, 1 + iq + eq, iq, per, value_work, solve_work)
+
+
+def free_hop_request(method: Int, n: Int, m: Int, plan: List[Float32], limits: List[Float32], tol_given: Bool,
+                     tol: Float64, limit: Int, where: String) raises -> FreeRequest:
+    """basinhopping's local searches by COBYLA or COBYQA (optimize/hop_free_body.mojo): one problem of the program
+    `plan` (m scratch words) inside `limits` (lb, ub), whose start the walk gives. `limit`: the search's most
+    evaluations (COBYLA) or iterations (COBYQA), 0 for the method's own."""
+    var p = FreeProblem(OBJ_USER, n, m, 1, False)
+    var start = List[Float32](length=n, fill=Float32(0))  # (a stand-in: the request holds a start's words)
+    p.x0 = Int(start.unsafe_ptr())
+    p.a = Int(plan.unsafe_ptr())
+    p.a_words = len(plan)
+    p.block = limits.copy()
+    p.tol_given = tol_given
+    p.tol = tol
+    var unsaid = List[String]()
+    var o = _settings(OptOptions(), method, p, where, unsaid)
+    if limit > 0:
+        if method == MIN_COBYLA:
+            o.maxfev = limit
+        else:
+            o.maxiter = limit
+    var w = free_request(method, p, o, where)
+    _ = len(start)
+    _ = len(plan)
+    return w^
 
 
 def free_minimize[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions, var notices: List[String],
