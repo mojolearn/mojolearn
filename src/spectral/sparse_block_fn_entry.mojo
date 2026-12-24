@@ -44,7 +44,8 @@ from core.entry_table import EntryRef, entry_ref_call
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_as_f32, fn_result_widen_f64,
     fn_shape_text,
-)from core.host_finite_scan import host_all_finite_f32
+)
+from core.host_finite_scan import host_all_finite_f32
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx

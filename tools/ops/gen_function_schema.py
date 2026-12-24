@@ -1173,7 +1173,9 @@ def check_function(gen, f):
         known = [p.get("name") for p in f["params"] if isinstance(p, dict)] + \
                 [a.get("name") for a in f["arrays"] if isinstance(a, dict)]
         pr = f["python_required"]
-        if not isinstance(pr, list) or not pr or not all(x in known for x in pr) or len(set(pr)) != len(pr):
+        # (an EMPTY list is a function's own statement that it requires none, over its file's shared list:
+        # integrate.ode_dense_output has no `fun`, which integrate_solvers.json's shared block requires)
+        if not isinstance(pr, list) or not all(x in known for x in pr) or len(set(pr)) != len(pr):
             gen.problem(where, "python_required lists params or arrays of the function, each once")
     # lane parity-wiring (wave 3)
     pnames = {p.get("name"): p for p in f["params"] if isinstance(p, dict)}

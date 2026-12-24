@@ -448,7 +448,7 @@ def _five_places(v: Float64) -> String:
     """SciPy's `{tol:5.5f}` of its messages."""
     if not (abs(v) < 1e12):  # infinite, a NaN, or past what five more digits of an Int hold
         return String(v)
-    var scaled = Int(round(abs(v) * 100000.0))
+    var scaled = Int(abs(v) * 100000.0 + 0.5)  # (to the nearest: v is not negative here)
     var rest = String(scaled % 100000)
     var zeros = String("")
     for _ in range(5 - rest.byte_length()):  # small-loop(at most four)
