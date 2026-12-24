@@ -7,16 +7,33 @@ A X = B for a dense or a sparse B, a block of right sides at a time. spsolve, in
 TWO FACTORIZATIONS, ONE ANSWER. By fronts (decomposition/sparse_lu_run.mojo), dense blocks up the elimination tree, unless
 the plan is `wide`: a row of A with an entry in most columns would make every front as wide as A, and the fronts would
 hold far more than the factors. Then by columns (decomposition/sparse_column_lu_run.mojo), in the storage the factors
-take. The choice reads the plan's size and nothing else, so it is the same on every column of the library; both take the
-same pivots and make the same words of L and U.
+take, on the elimination tree the plan was made on.
+
+THE CONTRACT OF THE TWO WAYS (lane w798). Which way is the words of the fronts, a number of the matrix' structure and
+the ordering, against the room the memory of the call's column has (decomposition/sparse_lu_run.mojo `lu_room`): no
+value enters it, but two machines may take two ways for one matrix. SO BOTH WAYS ANSWER THE SAME WORDS, and the same
+bits on every vendor do not depend on the way:
+  the factors  Pr A Pc = L U with SuperLU's pivot rule, the same largest candidate, the same tie (the lower row of A),
+               each entry's steps in ascending order of the pivot columns, each t - l u in one rounding: the same
+               pivots and the same nonzero words. Inside the factorization the sign of a zero can differ (by fronts a
+               step is passed over when its multiplier is zero, by columns when the multiplier or the entry of U is,
+               and t - l u with t = -0 and l u = -0 makes +0); a zero is never a pivot, never a multiplier that is
+               used and never a stored entry of L or U, so no answered word shows it
+  a solution   a row of L takes its columns ascending and a row of U descending, by fronts on the fronts (a row a
+               thread in a large front: decomposition/sparse_lu_cells.mojo ONE ORDER A ROW) and by columns through
+               the two triangles (`factor_solve`): the same steps in the same order, so the same words; splu followed
+               by splu_solve takes them too
+  the record   its levels are the column elimination tree's (`LuPlan.tree_levels`), not the fronts'
+checks/native_tests/sparse_lu_check.mojo compares the two ways' factors, solutions and records word for word.
 
 LIFETIMES. A list a queued copy reads is named after the wait that follows it. No state: a second binary compiling this
 file holds nothing."""
 from core.d64_words import D64_ZERO, dabs
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from decomposition.sparse_column_lu_run import ColumnFactors, ColumnRules, column_lu
+from decomposition.sparse_column_lu_run import ColumnFactors, ColumnRules, column_lu_on
 from decomposition.sparse_lu_cells import LuArgs, SV_PLACE, SV_ZERO
+from decomposition.sparse_lu_plan import ColumnTree
 from decomposition.sparse_lu_run import LU_SIDE_WORDS, LuRules, SparseLu, lu_launch
 from decomposition.sparse_matrix64 import (
     SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_send64, sp_sent, sp_sent64, sp_tasks, sp_turned, sp_words,
@@ -72,9 +89,11 @@ struct SquareSolver[DEVICE: Bool](Movable):
         self.y = StWords[DType.uint64, Self.DEVICE](1)
         self.singular = self.fronts.singular
         self.ran = self.fronts.ran
-        self.levels = len(self.fronts.plan.small_at)
+        self.levels = self.fronts.plan.tree_levels  # (the tree's, whichever way: the record is one on every machine)
         if self.by_columns:
-            self.columns = column_lu[Self.DEVICE](a, turned, ColumnRules(rules.spec, rules.threshold))
+            var tree = ColumnTree(0)
+            swap(tree, self.fronts.plan.tree)  # (the plan's own: the columns are not ordered a second time)
+            self.columns = column_lu_on[Self.DEVICE](a, turned, tree, ColumnRules(rules.spec, rules.threshold))
             self.singular = self.columns.singular
             self.ran = self.columns.ran
             self.levels = self.columns.levels

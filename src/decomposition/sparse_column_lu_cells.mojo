@@ -13,14 +13,23 @@ of A^T A share no row whatever the pivots, so they are one launch. A column touc
 are neighbours in the numbering here (decomposition/sparse_lu_plan.mojo `ColumnTree.turn`): the columns of a level work
 in disjoint parts of one array of n words, and nothing is allocated a column.
 
-WITHOUT DROPPING the words are the fronts' own: entry (i, j) takes the steps q ascending, passed over when the multiplier
-is zero, and the pivot's rule and its tie are the same.
+WITHOUT DROPPING the nonzero words are the fronts' own: entry (i, j) takes the steps q ascending, and the pivot's rule
+and its tie are the same. A step is passed over here when its multiplier or the entry of U it is taken with is zero (a
+zero is stored in neither factor), by fronts when the multiplier is: a zero's sign may differ between the two ways, no
+other bit (decomposition/sparse_square_run.mojo THE CONTRACT OF THE TWO WAYS).
 
-DROPPING (SuperLU's, Li and Shao 2011; decomposition/sparse_column_lu_run.mojo makes the numbers from the rules' words).
-A column is finished with everything its predecessors kept, and then loses: from U the entries below tol_u times the
-largest entry of its column of A, from L the multipliers below tol_l; then, of what is left, all but its room: those not
-above the room's next largest ('interp': not above a line between the largest and the least), so equal magnitudes at the
-cut go together. A pivot is never dropped.
+WHY ASCENDING q IS ENOUGH (the order of a column's solve). The columns a column k must take are those whose pivot row
+holds a number of it; taking q can only bring rows that q's L reaches, whose pivots, if they have one, belong to later
+columns than q (a row is a pivot once, after every step that fills it). So the least column not yet taken has every
+step before it done: a heap of the columns met, the least out first, is a valid order of the triangular solve, and the
+same one on every column of the library.
+
+DROPPING (this library's formulas, written after SuperLU's, Li and Shao 2011; decomposition/sparse_column_lu_run.mojo
+states them and makes the numbers from the rules' words). A column is finished with everything its predecessors kept,
+and then loses: from U the entries below tol_u times the largest entry of its column of A, from L the multipliers below
+tol_l; then, of what is left, all but its room: those not above the room's next largest ('interp': not above a line
+between the largest and the least, and where that line leaves more than the room, the room's next largest after all),
+so equal magnitudes at the cut go together and a column never keeps more than its room. A pivot is never dropped.
 
 THE WORDS: x the tables, z the state, li and lv L's rows and multipliers by columns, ui and uv U's columns and entries, c
 A's values by columns, w the work and the pivots, room and count two numbers a column of the level. No launch, no
@@ -53,10 +62,25 @@ comptime CW_SIZE = 1      # their magnitudes, to choose among
 comptime CW_PIVOT = 2     # the pivots by column
 comptime CW_TABLES = 3
 
+# ---- count: the run's state (CS_WORDS words), then by a column's place in the schedule two counts (L's, U's; n
+# places), then two places (where its entries of L and of U begin). room: two rooms a place
+comptime CS_STOP = 0      # 0: go on; CS_SINGULAR: a column had no pivot; CS_FULL: a level did not fit the storage
+comptime CS_DONE = 1      # the levels whose columns are in the factors
+comptime CS_END_L = 2     # the entries of L, and of U, in the factors
+comptime CS_END_U = 3
+comptime CS_NEED_L = 4    # CS_FULL: where the level that did not fit would end (at most 2^31 - 1)
+comptime CS_NEED_U = 5
+comptime CS_WORDS = 6
+comptime CS_SINGULAR = 1
+comptime CS_FULL = 2
+
 comptime CL_COLUMN = 0
 comptime CL_COLUMN_INTERP = 1
 comptime CL_PACK = 2
 comptime CL_MOVE = 3
+comptime CL_PLACE = 4
+comptime CL_CHAIN = 5
+comptime CL_CHAIN_INTERP = 6
 
 
 struct ClArgs(ImplicitlyCopyable, Movable):
@@ -66,13 +90,20 @@ struct ClArgs(ImplicitlyCopyable, Movable):
     var threshold: D64
     var tol_l: D64
     var tol_u: D64
+    var cap_l: Int     # the entries the storage of L, and of U, has room for
+    var cap_u: Int
+    var run: Int       # CL_PLACE: the level's columns; CL_CHAIN: its levels of one column each
 
-    def __init__(out self, n: Int, o1: Int, threshold: D64, tol_l: D64, tol_u: D64):
+    def __init__(out self, n: Int, o1: Int, threshold: D64, tol_l: D64, tol_u: D64, cap_l: Int = 0, cap_u: Int = 0,
+                 run: Int = 0):
         self.n = n
         self.o1 = o1
         self.threshold = threshold
         self.tol_l = tol_l
         self.tol_u = tol_u
+        self.cap_l = cap_l
+        self.cap_u = cap_u
+        self.run = run
 
 
 @always_inline
@@ -144,7 +175,14 @@ def _line[INTERP: Bool](size: StPtr, count: Int, room: Int, most: D64, least: D6
         # between 1 / most and 1 / least, room / count of the way
         var near = ddiv(D64_ONE, most)
         var far = ddiv(D64_ONE, least)
-        return ddiv(D64_ONE, dadd(near, ddiv(dmul(dsub(far, near), dfrom_int(room)), dfrom_int(count))))
+        var line = ddiv(D64_ONE, dadd(near, ddiv(dmul(dsub(far, near), dfrom_int(room)), dfrom_int(count))))
+        # a line is no rank: where more than the room lie above it the rank cuts, so the room is a most under every
+        # word and fill_factor's bound holds (one pass over the column's entries, on the path that drops, 'interp' only)
+        var above = 0
+        for i in range(count):
+            if dgt(size[i], line):
+                above += 1
+        return _ranked(size, count, room) if above > room else line
     else:
         return _ranked(size, count, room)
 
@@ -283,34 +321,96 @@ def _column[INTERP: Bool](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, l
 
 
 @always_inline
+def _place(width: Int, a: ClArgs, count: I32Ptr):
+    """CL_PLACE. Where the entries of the `width` columns at places a.o1 .. begin in the factors, from their counts, in
+    the schedule's order; the run's state moves on. A column without a pivot stops the run (CS_SINGULAR); so does a
+    level that ends past the storage (CS_FULL, with where it would end): its columns stay in the work array, nothing
+    of it is placed, and the host gives room and places it again. One thread: a place is the sum of the counts
+    before it."""
+    if count[CS_STOP] != Int32(0):
+        return
+    var counts = count + CS_WORDS + 2 * a.o1
+    var starts = counts + 2 * a.n
+    var end_l = Int(count[CS_END_L])
+    var end_u = Int(count[CS_END_U])
+    for u in range(width):
+        if counts[2 * u] < Int32(0):
+            count[CS_STOP] = Int32(CS_SINGULAR)
+            return
+        starts[2 * u] = Int32(min(end_l, 2147483647))
+        starts[2 * u + 1] = Int32(min(end_u, 2147483647))
+        end_l += Int(counts[2 * u])
+        end_u += Int(counts[2 * u + 1])
+    if end_l > a.cap_l or end_u > a.cap_u:
+        count[CS_NEED_L] = Int32(min(end_l, 2147483647))
+        count[CS_NEED_U] = Int32(min(end_u, 2147483647))
+        count[CS_STOP] = Int32(CS_FULL)
+        return
+    count[CS_END_L] = Int32(end_l)
+    count[CS_END_U] = Int32(end_u)
+    count[CS_DONE] += Int32(1)
+
+
+@always_inline
+def _pack(u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, lv: StPtr, ui: I32Ptr, uv: StPtr, w: StPtr,
+          count: I32Ptr):
+    """CL_PACK. The entries column a.o1 + u of the schedule kept, to the places CL_PLACE gave them."""
+    var n = a.n
+    var k = Int(x[CX_ORDER * n + a.o1 + u])
+    var base = Int(x[CX_BASE * n + k])
+    var end = Int(x[CX_END * n + k])
+    var pivots = z + CZ_PIVOT * n
+    var list = z + CZ_LIST * n
+    var value = w + CW_VALUE * n
+    var counts = count + CS_WORDS + 2 * (a.o1 + u)
+    var starts = counts + 2 * n
+    var at = Int(starts[0])
+    z[CZ_L_AT * n + k] = starts[0]
+    z[CZ_L_COUNT * n + k] = counts[0]
+    for i in range(Int(counts[0])):
+        var r = list[end - 1 - i]
+        li[at + i] = r
+        lv[at + i] = value[Int(r)]
+    at = Int(starts[1])
+    for i in range(Int(counts[1])):
+        var q = list[base + i]
+        ui[at + i] = q
+        uv[at + i] = value[Int(pivots[Int(q)])]
+
+
+@always_inline
 def cl_cell[CELL: Int](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, lv: StPtr, ui: I32Ptr, uv: StPtr, c: StPtr,
                        w: StPtr, room: I32Ptr, count: I32Ptr):
-    """Unit u of the launch CELL."""
+    """Unit u of the launch CELL. A column, a level's places and its packing do nothing once the run has stopped
+    (CS_STOP): the host reads why at its next read, and nothing was written past the storage meanwhile."""
     comptime if CELL == CL_COLUMN:
-        _column[False](u, a, x, z, li, lv, c, w, room, count)
+        if count[CS_STOP] == Int32(0):
+            _column[False](u, a, x, z, li, lv, c, w, room + 2 * a.o1, count + CS_WORDS + 2 * a.o1)
     elif CELL == CL_COLUMN_INTERP:
-        _column[True](u, a, x, z, li, lv, c, w, room, count)
+        if count[CS_STOP] == Int32(0):
+            _column[True](u, a, x, z, li, lv, c, w, room + 2 * a.o1, count + CS_WORDS + 2 * a.o1)
+    elif CELL == CL_PLACE:
+        # one unit a level
+        _place(a.run, a, count)
     elif CELL == CL_PACK:
-        # the column's entries to their place in the factors: room holds where L's and U's begin
-        var n = a.n
-        var k = Int(x[CX_ORDER * n + a.o1 + u])
-        var base = Int(x[CX_BASE * n + k])
-        var end = Int(x[CX_END * n + k])
-        var pivots = z + CZ_PIVOT * n
-        var list = z + CZ_LIST * n
-        var value = w + CW_VALUE * n
-        var at = Int(room[2 * u])
-        z[CZ_L_AT * n + k] = Int32(at)
-        z[CZ_L_COUNT * n + k] = count[2 * u]
-        for i in range(Int(count[2 * u])):
-            var r = list[end - 1 - i]
-            li[at + i] = r
-            lv[at + i] = value[Int(r)]
-        at = Int(room[2 * u + 1])
-        for i in range(Int(count[2 * u + 1])):
-            var q = list[base + i]
-            ui[at + i] = q
-            uv[at + i] = value[Int(pivots[Int(q)])]
+        if count[CS_STOP] == Int32(0):
+            _pack(u, a, x, z, li, lv, ui, uv, w, count)
+    elif CELL == CL_CHAIN or CELL == CL_CHAIN_INTERP:
+        # one unit: a.run levels of one column each, one after the other. A column's own steps are CL_COLUMN's, in
+        # its order, and a level's column reads the factors as the levels before left them: the words are those of a
+        # launch a level
+        for step in range(a.run):
+            if count[CS_STOP] != Int32(0):
+                return
+            var one = ClArgs(a.n, a.o1 + step, a.threshold, a.tol_l, a.tol_u, a.cap_l, a.cap_u, 1)
+            comptime if CELL == CL_CHAIN_INTERP:
+                _column[True](0, one, x, z, li, lv, c, w, room + 2 * one.o1, count + CS_WORDS + 2 * one.o1)
+            else:
+                _column[False](0, one, x, z, li, lv, c, w, room + 2 * one.o1, count + CS_WORDS + 2 * one.o1)
+            _place(1, one, count)
+            if count[CS_STOP] != Int32(0):
+                return
+            _pack(0, one, x, z, li, lv, ui, uv, w, count)
     elif CELL == CL_MOVE:
         # an entry of a factor to larger storage
         ui[u] = li[u]

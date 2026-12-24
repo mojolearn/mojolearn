@@ -15,6 +15,29 @@ the fronts decomposition/sparse_lu_cells.mojo eliminates, their places and the o
   3. The levels: a front comes after its children. The fronts of one level are independent: they are eliminated, and
      solved with, side by side.
 
+WHICH TREE, AND WHY IT HOLDS FOR EVERY PIVOT (lane w798's second reading, 2026-12-23). The tree is the COLUMN elimination
+tree, that of A^T A in the chosen column order, never that of A + A^T: with partial pivoting the tree of A + A^T is wrong
+as soon as a pivot leaves the diagonal (the 4 x 4 of the verify test `identity.fn-sparse-linalg-splu-sibling-pivot` has
+columns 0 and 1 as siblings in it, and column 1's pivot is a row that column 0's elimination filled). The argument, for any
+rows the pivoting takes:
+  (a) The columns of one row of A are neighbours of each other in the graph of A^T A, so they lie on one path of the tree
+      towards its root; the lowest of them is the row's first column, its `lead`.
+  (b) A row's entries stay on the path from its lead to the root. A step subtracts a pivot row p from a row r only when
+      both hold a number in the pivot column c; both paths pass through c and are one path above it, so what p adds to r
+      lies on r's own path. By induction over the steps this holds whatever rows were the pivots.
+  (c) So a row that holds a number in column k when k is eliminated has its lead in k's subtree. It began in the front of
+      its lead and, while it was no pivot, was handed up front by front: it is in k's front. Every candidate is there with
+      all its steps taken (a row is changed only by pivot rows of fronts it lies in): no pivot is outside its front, none
+      is delayed, and nothing is summed from two children into one entry.
+  (d) A front's columns are the union of the entries of the rows of A whose lead is in its subtree, from its first pivot
+      on: by (b) every number a row of the front can hold. This is the structure of the Cholesky factor of A^T A, which
+      bounds L and U under every row exchange (George and Ng 1985, 1987; Gilbert and Ng 1993).
+  (e) The columns of a subtree T hold numbers in the rows that lead in T alone. A front with fewer rows than pivots has
+      |T| columns in fewer than |T| rows: singular whatever the values (`singular`). Otherwise the rows the roots are
+      left with are none (n rows, n pivots), and a column whose candidates are all zero is a zero pivot, found by the
+      cells: a matrix singular by its values.
+The price of (c) is the size: a front is rows x columns of the bound (d), which can be far more than the factors hold.
+
 NO PIVOT IS EVER DELAYED. A front's rows are every row that can hold a number in one of its pivot columns: the rows of A
 that start there and all the rows its children did not use. So a pivot row never lies outside the front, a child's update
 is whole rows, copied to rows of the parent that nothing else writes, and there is no sum to assemble.
@@ -22,7 +45,11 @@ is whole rows, copied to rows of the parent that nothing else writes, and there 
 The numbers are structural, so the storage is fixed before a pivot is known. A matrix with a zero row or column, or with
 fewer rows than some of its columns need, is singular whatever its values (`singular`). One whose fronts would hold more
 than `most` words (a row of A with an entry in most columns makes every front as wide as A) is `wide`: the caller factors
-it by columns, in the storage its factors take.
+it by columns, in the storage its factors take, on the tree made here (`LuPlan.tree`: it is not made twice). WHICH WAY is
+decided by the count of words of (d), a number of A's structure and the ordering, against `most`, the room the memory of
+the call's column has (decomposition/sparse_lu_run.mojo `lu_room`): never by a value, and by no size chosen for a test.
+Two machines may so take two ways for one matrix; both ways answer the same words (decomposition/sparse_square_run.mojo
+THE CONTRACT OF THE TWO WAYS), the record's levels among them (`tree_levels`, the tree's, not the fronts').
 
 permc_spec='NATURAL' answers the columns in their own order (perm_c the identity, as SciPy's): the postorder only
 renumbers independent columns, so the factors of the order as given are these with their rows and columns renamed
@@ -36,7 +63,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from decomposition.sparse_lu_cells import (
     F_COLS, F_FACTOR, F_FIRST, F_IDS, F_LIST, F_MAP, F_PARENT, F_PIVOTS, F_ROWS, F_SCAN, F_START, F_VALUES,
-    LU_CHUNK, LU_FRONT, LU_SMALL_WORDS, LU_SUMS, LU_TILE, SUM_CHUNKS, SUM_COLS, SUM_PIVOTS, SUM_ROWS, SUM_TILES, Z_PIVOTS,
+    LU_CHUNK, LU_FRONT, LU_SMALL_WORDS, LU_SUMS, LU_TILE, SUM_CHUNKS, SUM_COLS, SUM_ROWS, SUM_TILES, Z_PIVOTS,
 )
 from decomposition.sparse_lu_order import PERMC_NATURAL, column_order
 from decomposition.sparse_matrix64 import SpCsr, sp_tasks
@@ -44,8 +71,11 @@ from decomposition.structured_run import StWords
 
 #: SciPy's refusal of a singular matrix by a factorization (spsolve has words of its own)
 comptime LU_SINGULAR = "RuntimeError: Factor is exactly singular"
-#: the most words of the fronts (8 GiB) and of their lists: a larger plan is `wide`
-comptime LU_MOST_WORDS = 1 << 30
+#: `most` of a caller that names no number: the words the memory of the call's column has room for, read once a call
+#: (decomposition/sparse_lu_run.mojo `lu_room`, where the rule and its reasoning are). No fixed number of words stands
+#: here: 2^30 was one, and a device with less memory than 8 GiB could not hold the fronts it let through
+comptime LU_MOST_AUTO = -1
+#: the most columns of the fronts' lists (int32 places in x): a larger plan is `wide` on every machine
 comptime _MOST_LISTED = 1 << 27
 
 
@@ -63,11 +93,17 @@ struct ColumnTree(Movable):
     var row_at: List[Int]
     var row_of: List[Int]
     var turn: List[Int]
+    #: a column's level, one more than its children's largest, and how many levels there are: the rounds of
+    #: independent columns, and the third word of a factorization's record whichever way it is made
+    var level: List[Int]
+    var levels: Int
     #: a row of A has no entry
     var singular: Bool
 
     def __init__(out self, n: Int):
         self.n = n
+        self.level = List[Int](length=n, fill=0)
+        self.levels = 0
         self.column = List[Int32](capacity=n)
         self.place = List[Int](length=n, fill=0)
         self.parent = List[Int](length=n, fill=-1)
@@ -103,8 +139,13 @@ struct LuPlan(Movable):
     var factors: Int  # words of the factors gathered
     #: the column of L and U each pivot column is answered as
     var label: List[Int32]
+    #: `wide`: the tree the plan was made on, for the factorization by columns (else of no column)
+    var tree: ColumnTree
+    #: the levels of the column elimination tree (`ColumnTree.levels`): the record's, the same by fronts and by columns
+    var tree_levels: Int
 
     def __init__(out self) raises:
+        self.tree_levels = 0
         self.n = 0
         self.fronts = 0
         self.singular = False
@@ -119,6 +160,7 @@ struct LuPlan(Movable):
         self.values = 0
         self.factors = 0
         self.label = List[Int32]()
+        self.tree = ColumnTree(0)
 
     def column(self, k: Int) -> Int:
         """The column of A at pivot column k."""
@@ -194,9 +236,11 @@ def column_tree(a: SpCsr, t: SpCsr, spec: Int) raises -> ColumnTree:
     for k in range(n):
         if natural_parent[post[k]] >= 0:
             tree.parent[k] = renamed[natural_parent[post[k]]]
-    for k in range(n):
+    for k in range(n):  # (a column's children come before it: its level is whole when it is reached)
+        tree.levels = max(tree.levels, tree.level[k] + 1)
         if tree.parent[k] >= 0:
             tree.below[tree.parent[k]] += tree.below[k]
+            tree.level[tree.parent[k]] = max(tree.level[tree.parent[k]], tree.level[k] + 1)
     # the rows by their first column
     for r in range(n):
         var least = n
@@ -237,6 +281,7 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, most: Int) raises -> LuPl
     plan.n = n
     # 1. the tree, and the columns in its postorder
     var tree = column_tree(a, t, spec)
+    plan.tree_levels = tree.levels
     if tree.singular:
         plan.singular = True
         return plan^
@@ -256,6 +301,7 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, most: Int) raises -> LuPl
     while j < n:
         if len(lists) > _MOST_LISTED:
             plan.wide = True
+            swap(plan.tree, tree)
             return plan^
         var end = relaxed[j] if relaxed[j] >= 0 else j
         var found = List[Int32]()
@@ -319,6 +365,7 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, most: Int) raises -> LuPl
             level[p] = max(level[p], level[g] + 1)
     if words > most:
         plan.wide = True
+        swap(plan.tree, tree)
         return plan^
     # the schedule: by level, the small fronts first, the large ones by descending pivots
     var small = List[List[Int]]()
@@ -388,7 +435,6 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, most: Int) raises -> LuPl
         plan.t.host[sums + SUM_COLS * (fronts + 1) + at + 1] = Int64(cols[g])
         plan.t.host[sums + SUM_CHUNKS * (fronts + 1) + at + 1] = Int64((rows[g] + LU_CHUNK - 1) // LU_CHUNK)
         plan.t.host[sums + SUM_TILES * (fronts + 1) + at + 1] = Int64(rows[g] * ((cols[g] + LU_TILE - 1) // LU_TILE))
-        plan.t.host[sums + SUM_PIVOTS * (fronts + 1) + at + 1] = Int64(pivots[g])
     for kind in range(LU_SUMS):
         for at in range(fronts):
             var w = sums + kind * (fronts + 1) + at

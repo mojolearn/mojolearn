@@ -17,6 +17,18 @@ clique, one pivot a round, a clique inside the pivot's absorbed; rows with more 
 out and columns with more go last. Both: a column left with the pivot's clique alone is eliminated with it, columns with
 the same cliques are one from then on, a tie goes to the column put on its list last (at the start, the lowest one).
 
+EVERY WORD ANSWERS A PERMUTATION, WHATEVER THE STRUCTURE (lane w798's reading). The game keeps `left`, the columns not
+yet in the order. A column is put in the order exactly once: as a pivot, with a pivot (its only clique left is the
+pivot's), or in the chain of the column that stands for it, which is written out when that column is. Every column
+still alive and standing for itself is on a list at the start of a round: the columns a round met are taken off and put
+back with their new scores, the others never leave. So the least list is not empty while `left` is above zero, a round
+takes at least one column, and the game ends with every column once. A column with no entry is in no clique: COLAMD
+sets it last with the dense ones (it makes the matrix singular, which the plan says), the exact game takes it first at
+score 0. Repeated entries are one entry and a stored zero is an entry before the ordering sees the matrix
+(decomposition/sparse_matrix64.mojo), as in SciPy, which sums duplicates and orders on the stored structure.
+WHAT A WORD PROMISES: that kind of ordering, by this file's rules for ties. It does not promise the permutation SuperLU's
+own COLAMD or MMD code answers for the same matrix; perm_c may differ from SciPy's while Pr A Pc = L U holds for both.
+
 ON THE HOST ON EVERY COLUMN. It reads the matrix' structure and never its values; a factorization's record says so (its
 field `execution`, decomposition/sparse_direct_fn_entry.mojo). PARALLEL: the scores, the most of the exact game's work
 (each reads the cliques of its own column; `_degrees`, over the host's cores, put on the lists in the round's order, so

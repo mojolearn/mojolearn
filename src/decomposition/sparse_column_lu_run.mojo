@@ -7,24 +7,63 @@ factorization whose fronts would be too large. DEVICE: one GPU thread a column, 
 else a level is one split of its columns across the host's cores. One body, so every column makes the same words.
 
 THE STORAGE is what the factors keep: their entries, five words a row of work, and never a column's structure before it
-is dropped. A level's columns are finished in the work array, the host reads how many entries each kept (two numbers a
-column, the level's one read), gives them their places and the next level its rooms.
+is dropped. A level's columns are finished in the work array, one thread gives them their places from their counts
+(CL_PLACE), and they are packed.
 
-THE DROP RULES (SuperLU's ILU_DropRule; SciPy's drop_rule): m the order, j a column's place, A_j its entries in A,
-gamma fill_factor.
-  basic     drop_tol: below it a multiplier, below it times the largest of A's column an entry of U
-  prows     room of L gamma nnz(A) / m (m - j) / m, of U gamma nnz(A) / m j / m
-  column    room of L gamma nnz(A_j) (m - j) / m, of U gamma nnz(A_j) (j + 1) / m
-  area      room of L gamma nnz(A_0 .. A_j) (1 - (j + 1) / 2 m) less the entries L has, of U 0.9 gamma nnz(A_0 .. A_j) / 2
-            less the entries U has, so L and U together hold at most about gamma nnz(A)
-  secondary the three above; where several are given the first of them counts, as in SuperLU
-  dynamic   the tolerances double while L (or U) holds more than the area rule allows, and halve down to drop_tol after
-  interp    the cut is a line between the largest and the least magnitude, not the exact rank
-L's room counts the pivot. j is the place in the order the columns are taken in, level by level: SuperLU takes them one
-by one in a postorder of the same tree. The columns of one level are finished side by side, so 'area' shares what it
-leaves the level among them by their entries of A, and 'dynamic' moves once a level; where a level is one column both
-are SuperLU's numbers. SuperLU also groups columns into supernodes and leaves the last twentieth of L whole; here a
-column is always its own and the rule holds to the end, so fill_factor bounds the storage.
+NO HOST READ A LEVEL (lane w798). The pivot of a column (the largest candidate under diag_pivot_thresh), the row it
+takes, the places of its entries, whether a column had no pivot and whether the storage is full are all the device's:
+words of the run (decomposition/sparse_column_lu_cells.mojo CS_*). The host reads those six words and nothing else, once
+a SEGMENT of at most CL_SEGMENT = 256 levels, for the two decisions that stop a run: a column without a pivot (the
+matrix is singular: the work ends) and a level that does not fit the storage (the host gives room, has that level
+placed and packed again, and goes on; the factors' size is not known before they are made, so this cannot wait for
+the end without running every later launch for nothing). Once a stop is set every later launch of the segment does
+nothing, so a late read loses launches and no word. THE ONE EXCEPTION: under 'area' or 'dynamic' the rooms and the
+tolerances of a level are made on the host from the entries the levels before kept (float64 numbers, one rounding each,
+`_Rooms`), so a segment is one level there and the state is read after each. The permutation, the pivots and the
+factors are read once, at the end.
+
+RUNS OF ONE-COLUMN LEVELS ARE ONE LAUNCH. A matrix with a dense row has a chain as its tree, a column a level. Up to
+CL_CHAIN_MOST = 64 consecutive levels of one column each are one launch of one thread, which takes the column, places
+and packs it, and goes to the next (CL_CHAIN): each column does CL_COLUMN's steps in CL_COLUMN's order on the factors
+the columns before it left, so the words are those of a launch a level. The bound is on what one thread does in one
+launch: a column's work grows with the fill it meets, which is not known before, so the run is bounded by its count of
+columns and not by an estimate; 64 keeps a launch of columns of some thousand entries each under a display GPU's
+limit, and is no size of any matrix (a longer chain is the next run).
+
+THE DROP RULES. The seven words are SciPy's (spilu's drop_rule, scipy/sparse/linalg/_dsolve/linsolve.py, which names
+them and no formula). THE FORMULAS BELOW ARE THIS LIBRARY'S: they were written after SuperLU's incomplete factorization
+(Li and Shao 2011) as recalled, and were not checked against SuperLU's source, which the pinned SciPy holds only as a
+binary; nothing here promises SuperLU's kept entries. m the order, j a column's place in the order the columns are taken
+in, A_j its entries in A, S_j the entries of A in the columns up to place j, gamma fill_factor, floor() a whole number
+from 0 to m:
+  basic     a multiplier l is dropped when |l| < tol_l; an entry u of U when |u| < tol_u max |A_j|; tol_l = tol_u =
+            drop_tol (without the word: 0, nothing is dropped by size)
+  prows     room of L floor(gamma nnz(A) / m (m - j) / m), of U floor(gamma nnz(A) / m j / m)
+  column    room of L floor(gamma nnz(A_j) (m - j) / m), of U floor(gamma nnz(A_j) (j + 1) / m)
+  area      room of L floor(gamma S_j (1 - (j + 1) / 2 m) - the entries L has), of U floor(0.9 gamma S_j / 2 - the
+            entries U has above its diagonal)
+  secondary prows, column and area; of several given, prows counts before column before area
+  dynamic   after a level: tol_l = min(1, 2 tol_l) when L holds more than gamma S_j (1 - (j + 1) / 2 m), else
+            max(drop_tol, tol_l / 2); tol_u the same against 0.9 gamma S_j / 2
+  interp    of a column's c entries that passed the tolerance, with room r < c: those above 1 / (1 / most + (1 / least -
+            1 / most) r / c) stay, most and least their largest and least magnitude; without the word those above the
+            entry of rank r (the largest is rank 0), so entries equal to the cut go together
+L's room counts the pivot, which is always kept, as U's diagonal is. The columns of one level are finished side by
+side, so 'area' shares what it leaves the level among them by their entries of A (a column's part: floor of the level's
+room times nnz(A_j) over the level's entries), and 'dynamic' moves once a level.
+
+THE BOUND OF fill_factor (lane w798). Under a word that gives rooms (prows, column, area, secondary) it is kept whatever
+the matrix: the entries of L below its diagonal and of U above its own are together at most gamma nnz(A); with the 2 m
+diagonal entries, nnz(L) + nnz(U) <= gamma nnz(A) + 2 m. Two things hold it. A room is a most: where 'interp' would leave
+more than a column's room above its line, the rank cuts (decomposition/sparse_column_lu_cells.mojo `_line`). And the
+rooms add up: under prows a column's two rooms are within gamma nnz(A) / m, under column within gamma nnz(A_j) (where
+they are more than m, a column has no more than m - 1 entries beside its diagonals), by the formulas alone; under area
+a level's rooms are cut, column by column in the level's order, to what is left of gamma nnz(A) after the entries kept
+so far (`_Rooms.level`), because the area formula alone allows L up to gamma nnz(A) at an early column and U 0.45 gamma
+nnz(A) beside it. That cut binds only where the first columns hold most of A's entries and fill both factors (about
+100 columns with a tenth of them dense): no fixture of a verify test's size reaches it, so its test is the native
+check of `_Rooms.level` on numbers worked by hand. Without such a word ('basic', 'dynamic', 'interp' alone) nothing
+bounds a column; the entry then says so when the factors hold more (a notice), and never in silence.
 
 A zero pivot ends the factorization: `singular` (SciPy refuses it for splu and spilu alike).
 
@@ -37,8 +76,9 @@ from core.host_predict_threads import host_predict_chunk
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.sparse_column_lu_cells import (
-    CL_COLUMN, CL_COLUMN_INTERP, CL_MOVE, CL_PACK, CW_PIVOT, CW_TABLES, CX_BASE, CX_DIAGONAL, CX_END, CX_NAME, CX_OFFSETS,
-    CX_ORDER, CZ_TABLES, CZ_TAKEN, ClArgs, cl_cell,
+    CL_CHAIN, CL_CHAIN_INTERP, CL_COLUMN, CL_COLUMN_INTERP, CL_MOVE, CL_PACK, CL_PLACE, CS_DONE, CS_END_L, CS_END_U,
+    CS_FULL, CS_NEED_L, CS_NEED_U, CS_SINGULAR, CS_STOP, CS_WORDS, CW_PIVOT, CW_TABLES, CX_BASE, CX_DIAGONAL, CX_END,
+    CX_NAME, CX_OFFSETS, CX_ORDER, CZ_TABLES, CZ_TAKEN, ClArgs, cl_cell,
 )
 from decomposition.sparse_lu_plan import ColumnTree, column_tree
 from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST
@@ -54,6 +94,10 @@ comptime DROP_COLUMN = 2
 comptime DROP_AREA = 3
 #: the most entries of a factor (int32 offsets, as SuperLU's)
 comptime _MOST_ENTRIES = 2147483647
+#: levels of one column each that one thread takes in one launch; levels between two reads of the run's state
+#: (module note NO HOST READ A LEVEL, RUNS OF ONE-COLUMN LEVELS)
+comptime CL_CHAIN_MOST = 64
+comptime CL_SEGMENT = 256
 
 
 struct ColumnRules(Copyable, Movable):
@@ -99,11 +143,12 @@ struct ColumnFactors(Movable):
 
 def clk_kernel[CELL: Int](x: I32Ptr, z: I32Ptr, li: I32Ptr, lv: StPtr, ui: I32Ptr, uv: StPtr, c: StPtr, w: StPtr,
                           room: I32Ptr, count: I32Ptr, units: Int64, n: Int64, o1: Int64, threshold: UInt64,
-                          tol_l: UInt64, tol_u: UInt64):
+                          tol_l: UInt64, tol_u: UInt64, cap_l: Int64, cap_u: Int64, run: Int64):
     """Unit u of the launch on thread u."""
     var u = _gid()
     if u < Int(units):
-        cl_cell[CELL](u, ClArgs(Int(n), Int(o1), threshold, tol_l, tol_u), x, z, li, lv, ui, uv, c, w, room, count)
+        cl_cell[CELL](u, ClArgs(Int(n), Int(o1), threshold, tol_l, tol_u, Int(cap_l), Int(cap_u), Int(run)), x, z, li,
+                      lv, ui, uv, c, w, room, count)
 
 
 struct _Schedule(Movable):
@@ -112,23 +157,18 @@ struct _Schedule(Movable):
     var at: List[Int]
 
     def __init__(out self, tree: ColumnTree):
+        """By the tree's own levels (`ColumnTree.level`: they are found once, with the tree)."""
         var n = tree.n
-        var level = List[Int](length=n, fill=0)
-        self.at = List[Int]()
-        self.at.append(0)
-        for k in range(n):  # serial by nature: a column's level is one more than its children's
-            while len(self.at) < level[k] + 2:
-                self.at.append(0)
-            self.at[level[k] + 1] += 1
-            if tree.parent[k] >= 0:
-                level[tree.parent[k]] = max(level[tree.parent[k]], level[k] + 1)
-        for l in range(len(self.at) - 1):
+        self.at = List[Int](length=tree.levels + 1, fill=0)
+        for k in range(n):  # small-loop(one count a column)
+            self.at[tree.level[k] + 1] += 1
+        for l in range(tree.levels):
             self.at[l + 1] += self.at[l]
         var taken = self.at.copy()
         self.order = List[Int](length=n, fill=0)
         for k in range(n):
-            self.order[taken[level[k]]] = k
-            taken[level[k]] += 1
+            self.order[taken[tree.level[k]]] = k
+            taken[tree.level[k]] += 1
 
 
 struct _Rooms(Movable):
@@ -141,11 +181,14 @@ struct _Rooms(Movable):
     var in_u: Float64
     var tol_l: Float64
     var tol_u: Float64
+    #: gamma nnz(A): the most entries of L and U beside their diagonals (module note THE BOUND)
+    var bound: Float64
 
     def __init__(out self, rules: ColumnRules, n: Int, nnz: Int):
         self.rules = rules.copy()
         self.m = Float64(n)
         self.nnz = Float64(nnz)
+        self.bound = identical_mul64(rules.fill_factor, Float64(nnz))
         self.seen = 0.0
         self.in_l = 0.0
         self.in_u = 0.0
@@ -166,8 +209,11 @@ struct _Rooms(Movable):
             return 0
         return Int(min(room, self.m))
 
-    def level(mut self, o1: Int, entries: List[Int], mut room: List[Int32]):
-        """The rooms of the columns at places o1 .., `entries[u]` A's entries in each: L's beside the pivot, then U's."""
+    def level(mut self, o1: Int, entries: List[Int], mut room: List[Int32], at: Int = 0):
+        """The rooms of the columns at places o1 .., `entries[u]` A's entries in each: L's beside the pivot, then U's,
+        to room[at ..]. Under 'area' they read what the levels before kept (`done`); under no other word."""
+        # what is left of the bound: L's entries count their o1 pivots, which the bound leaves out
+        var left = self.bound - (self.in_l + self.in_u - Float64(o1))
         var width = len(entries)
         var here = 0
         for u in range(width):  # small-loop(two numbers a column of the level)
@@ -192,8 +238,24 @@ struct _Rooms(Movable):
             elif self.rules.share == DROP_AREA:
                 l = identical_mul64(left_l, own / Float64(max(here, 1)))
                 up = identical_mul64(left_u, own / Float64(max(here, 1)))
-            room[2 * u] = Int32(max(self._whole(l) - 1, 0) if self.rules.share != DROP_NONE else self._whole(l))
-            room[2 * u + 1] = Int32(self._whole(up))
+            if self.rules.share == DROP_NONE:
+                room[at + 2 * u] = Int32(self._whole(l))
+                room[at + 2 * u + 1] = Int32(self._whole(up))
+            elif self.rules.share == DROP_AREA:
+                # (a room is cut to what the bound has left. A column's entries of U lie in the pivot rows of its
+                # descendants, which are among the o1 columns before this level: no more is taken off the bound for
+                # it, so a level of leaves is charged for L alone)
+                var keep_l = min(max(self._whole(l) - 1, 0), self._whole(left))
+                left -= Float64(keep_l)
+                var keep_u = min(min(self._whole(up), o1), self._whole(left))
+                left -= Float64(keep_u)
+                room[at + 2 * u] = Int32(keep_l)
+                room[at + 2 * u + 1] = Int32(keep_u)
+            else:
+                # (prows and column: a column's two rooms are within gamma nnz(A) / m, or gamma nnz(A_j), by their
+                # formulas, so the bound holds with no count read: these rooms are known before a column is taken)
+                room[at + 2 * u] = Int32(max(self._whole(l) - 1, 0))
+                room[at + 2 * u + 1] = Int32(self._whole(up))
 
     def done(mut self, end: Int, more_l: Int, more_u: Int):
         """A level whose columns kept `more_l` entries of L (the pivots among them) and `more_u` of U."""
@@ -221,8 +283,9 @@ struct _ColumnRun[DEVICE: Bool](Movable):
     var room: StWords[DType.int32, Self.DEVICE]
     var count: StWords[DType.int32, Self.DEVICE]
 
-    def __init__(out self, n: Int, tables: List[Int32], values: SpD64, entries: Int, width: Int, most: Int) raises:
-        """`tables` x's words, `values` A's by columns, `width` the widest level, `most` a factor's first storage."""
+    def __init__(out self, n: Int, tables: List[Int32], values: SpD64, entries: Int, most: Int) raises:
+        """`tables` x's words, `values` A's by columns, `most` a factor's first storage. The run's state is zeros: no
+        level done, no entry, no stop."""
         self.n = n
         self.ran = LU_RAN_DEVICE if Self.DEVICE else LU_RAN_HOST
         self.x = sp_sent[DType.int32, Self.DEVICE](tables, len(tables))
@@ -233,8 +296,8 @@ struct _ColumnRun[DEVICE: Bool](Movable):
         self.uv = StWords[DType.uint64, Self.DEVICE](most, 0, False)
         self.c = sp_sent[DType.uint64, Self.DEVICE](values.host, entries)
         self.w = StWords[DType.uint64, Self.DEVICE](CW_TABLES * n, 0, False)
-        self.room = StWords[DType.int32, Self.DEVICE](2 * width, 0, False)
-        self.count = StWords[DType.int32, Self.DEVICE](2 * width, 0, False)
+        self.room = StWords[DType.int32, Self.DEVICE](2 * n, 0, False)
+        self.count = StWords[DType.int32, Self.DEVICE](CS_WORDS + 4 * n)
 
     def launch[CELL: Int](mut self, units: Int, work: Int, a: ClArgs, li: I32Ptr, lv: StPtr, ui: I32Ptr,
                           uv: StPtr) raises:
@@ -250,7 +313,7 @@ struct _ColumnRun[DEVICE: Bool](Movable):
         comptime if Self.DEVICE:
             process_ctx[TD_CTX_SLOT]().enqueue_function[clk_kernel[CELL]](
                 x, z, li, lv, ui, uv, c, w, room, count, Int64(units), Int64(a.n), Int64(a.o1), a.threshold, a.tol_l,
-                a.tol_u, grid_dim=_grid(units), block_dim=GE_TPB)
+                a.tol_u, Int64(a.cap_l), Int64(a.cap_u), Int64(a.run), grid_dim=_grid(units), block_dim=GE_TPB)
             self.ran = LU_RAN_DEVICE
         else:
             var total = units * max(work, 1)
@@ -267,7 +330,12 @@ struct _ColumnRun[DEVICE: Bool](Movable):
 
     def level[CELL: Int](mut self, units: Int, work: Int, a: ClArgs) raises:
         """A launch over the factors as they are."""
-        self.launch[CELL](units, work, a, self.li.at(), self.lv.at(), self.ui.at(), self.uv.at())
+        # (the four words are named first: `launch` takes the run mutably, and no argument of it may read the run)
+        var li = self.li.at()
+        var lv = self.lv.at()
+        var ui = self.ui.at()
+        var uv = self.uv.at()
+        self.launch[CELL](units, work, a, li, lv, ui, uv)
 
 
 def _grown[DEVICE: Bool](mut run: _ColumnRun[DEVICE], mut idx: StWords[DType.int32, DEVICE],
@@ -309,14 +377,19 @@ def _by_columns(turned: SpCsr, tree: ColumnTree, mut tables: List[Int32], mut va
 
 def column_lu[DEVICE: Bool](a: SpCsr, turned: SpCsr, rules: ColumnRules) raises -> ColumnFactors:
     """The square A (turned = A^T, no empty matrix) factored by columns under `rules`."""
+    return column_lu_on[DEVICE](a, turned, column_tree(a, turned, rules.spec), rules)
+
+
+def column_lu_on[DEVICE: Bool](a: SpCsr, turned: SpCsr, tree: ColumnTree, rules: ColumnRules) raises -> ColumnFactors:
+    """`column_lu` on the elimination tree `tree` of A's columns in the ordering rules.spec, made already (a plan too
+    wide for fronts hands its own over: decomposition/sparse_lu_plan.mojo `LuPlan.tree`)."""
     var n = a.rows
     var made = ColumnFactors(n)
     made.ran = LU_RAN_DEVICE if DEVICE else LU_RAN_HOST
-    var tree = column_tree(a, turned, rules.spec)
     if tree.singular:
         return made^
     var plan = _Schedule(tree)
-    var levels = len(plan.at) - 1
+    var levels = tree.levels
     made.levels = levels
     var entries = a.nnz()
     var tables = List[Int32](length=(CX_OFFSETS + 1) * n + 1 + entries, fill=Int32(0))
@@ -328,80 +401,113 @@ def column_lu[DEVICE: Bool](a: SpCsr, turned: SpCsr, rules: ColumnRules) raises 
         tables[CX_NAME * n + k] = Int32(tree.row_of[k])
     var values = SpD64(entries, 0, False)
     _by_columns(turned, tree, tables, values)
-    var widest = 0
-    for l in range(levels):  # small-loop(the levels)
-        widest = max(widest, plan.at[l + 1] - plan.at[l])
-    var run = _ColumnRun[DEVICE](n, tables, values, entries, widest, entries + n)
+    var run = _ColumnRun[DEVICE](n, tables, values, entries, entries + n)
     var rooms = _Rooms(rules, n, entries)
-    var room = List[Int32](length=2 * widest, fill=Int32(0))
-    var starts = List[Int32](length=2 * widest, fill=Int32(0))
-    var counts = List[Int32](length=2 * widest, fill=Int32(0))
+    # the rooms or the tolerances of a level are made from what the levels before kept: a segment is one level
+    var by_counts = rules.share == DROP_AREA or rules.dynamic
     var threshold = dw(rules.threshold)
-    # where each column's entries begin and how many it has, in L and in U
-    var at_l = List[Int](length=n, fill=0)
-    var at_u = List[Int](length=n, fill=0)
-    var of_l = List[Int](length=n, fill=0)
-    var of_u = List[Int](length=n, fill=0)
+    var found = SpI32(CS_WORDS)   # the run's state, as the host read it last
+    var none: List[Int32] = [Int32(0)]
     var in_l = 0
     var in_u = 0
-    for l in range(levels):  # driver-loop: over the levels of the elimination tree
-        var o1 = plan.at[l]
-        var width = plan.at[l + 1] - o1
-        var own = List[Int](capacity=width)
-        for u in range(width):  # small-loop(one number a column of the level)
-            var at = CX_OFFSETS * n + plan.order[o1 + u]
-            own.append(Int(tables[at + 1] - tables[at]))
-        rooms.level(o1, own, room)
-        sp_send(run.room, room, 2 * width)
-        var args = ClArgs(n, o1, threshold, dw(rooms.tol_l), dw(rooms.tol_u))
+    var level = 0
+    var roomed = 0                # the levels whose rooms the device has
+    while level < levels:  # driver-loop: over the segments of the schedule (module note NO HOST READ A LEVEL)
+        var last = level + 1 if by_counts else min(levels, level + CL_SEGMENT)
+        var room = List[Int32](length=2 * max(plan.at[last] - plan.at[min(roomed, last)], 1), fill=Int32(0))
+        if last > roomed:
+            var first_place = plan.at[roomed]
+            for l in range(roomed, last):  # driver-loop: over the segment's levels (two numbers a column, on the host)
+                var o1 = plan.at[l]
+                var width = plan.at[l + 1] - o1
+                var own = List[Int](capacity=width)
+                for u in range(width):  # small-loop(one number a column of the level)
+                    var at = CX_OFFSETS * n + plan.order[o1 + u]
+                    own.append(Int(tables[at + 1] - tables[at]))
+                rooms.level(o1, own, room, 2 * (o1 - first_place))
+            sp_send(run.room, room, 2 * (plan.at[last] - first_place), 2 * first_place)
+            roomed = last
+        var tol_l = dw(rooms.tol_l)
+        var tol_u = dw(rooms.tol_u)
         var work = 16 * ((in_l + entries) // n + 1)
-        if rules.interp:
-            run.level[CL_COLUMN_INTERP](width, work, args)
-        else:
-            run.level[CL_COLUMN](width, work, args)
-        sp_fetched(run.count, counts, 2 * width)
-        st_wait[DEVICE]()
+        var l = level
+        while l < last:  # driver-loop: over the segment's levels, a run of one-column levels at a time
+            var o1 = plan.at[l]
+            var width = plan.at[l + 1] - o1
+            if width == 1:
+                var chain = 1
+                while l + chain < last and chain < CL_CHAIN_MOST and plan.at[l + chain + 1] - plan.at[l + chain] == 1:
+                    chain += 1
+                var args = ClArgs(n, o1, threshold, tol_l, tol_u, run.li.count, run.ui.count, chain)
+                if rules.interp:
+                    run.level[CL_CHAIN_INTERP](1, work * chain, args)
+                else:
+                    run.level[CL_CHAIN](1, work * chain, args)
+                l += chain
+            else:
+                var args = ClArgs(n, o1, threshold, tol_l, tol_u, run.li.count, run.ui.count, width)
+                if rules.interp:
+                    run.level[CL_COLUMN_INTERP](width, work, args)
+                else:
+                    run.level[CL_COLUMN](width, work, args)
+                run.level[CL_PLACE](1, width, args)
+                run.level[CL_PACK](width, work, args)
+                l += 1
+        # the segment's one read: six words
         var before_l = in_l
         var before_u = in_u
-        for u in range(width):  # driver-loop: prefix sums over the level (serial by nature)
-            if counts[2 * u] < Int32(0):
-                made.ran = run.ran
-                return made^
-            var k = plan.order[o1 + u]
-            at_l[k] = in_l
-            at_u[k] = in_u
-            of_l[k] = Int(counts[2 * u])
-            of_u[k] = Int(counts[2 * u + 1])
-            starts[2 * u] = Int32(min(in_l, _MOST_ENTRIES))
-            starts[2 * u + 1] = Int32(min(in_u, _MOST_ENTRIES))
-            in_l += of_l[k]
-            in_u += of_u[k]
-        rooms.done(o1 + width, in_l - before_l + width, in_u - before_u)
-        if in_l > run.li.count:
-            var idx = StWords[DType.int32, DEVICE](1)
-            var val = StWords[DType.uint64, DEVICE](1)
-            swap(idx, run.li)
-            swap(val, run.lv)
-            _grown[DEVICE](run, idx, val, before_l, in_l)
-            swap(idx, run.li)
-            swap(val, run.lv)
-        if in_u > run.ui.count:
-            var idx = StWords[DType.int32, DEVICE](1)
-            var val = StWords[DType.uint64, DEVICE](1)
-            swap(idx, run.ui)
-            swap(val, run.uv)
-            _grown[DEVICE](run, idx, val, before_u, in_u)
-            swap(idx, run.ui)
-            swap(val, run.uv)
-        sp_send(run.room, starts, 2 * width)
-        run.level[CL_PACK](width, (in_l + in_u - before_l - before_u) // width + 1, args)
-    # the answer
+        var before = level
+        sp_fetched(run.count, found.host, CS_WORDS)
+        st_wait[DEVICE]()
+        _ = len(room)  # read by the upload the wait ended
+        if found.host[CS_STOP] == Int32(CS_FULL):
+            # the level after the `CS_DONE` done did not fit: room for it, its columns placed and packed from the
+            # work array where they still are, and its state read (rare: the storage grows by half at least)
+            var full = Int(found.host[CS_DONE])
+            var held_l = Int(found.host[CS_END_L])
+            var held_u = Int(found.host[CS_END_U])
+            if Int(found.host[CS_NEED_L]) > run.li.count:
+                var idx = StWords[DType.int32, DEVICE](1)
+                var val = StWords[DType.uint64, DEVICE](1)
+                swap(idx, run.li)
+                swap(val, run.lv)
+                _grown[DEVICE](run, idx, val, held_l, Int(found.host[CS_NEED_L]))
+                swap(idx, run.li)
+                swap(val, run.lv)
+            if Int(found.host[CS_NEED_U]) > run.ui.count:
+                var idx = StWords[DType.int32, DEVICE](1)
+                var val = StWords[DType.uint64, DEVICE](1)
+                swap(idx, run.ui)
+                swap(val, run.uv)
+                _grown[DEVICE](run, idx, val, held_u, Int(found.host[CS_NEED_U]))
+                swap(idx, run.ui)
+                swap(val, run.uv)
+            sp_send(run.count, none, 1, CS_STOP)
+            var o1 = plan.at[full]
+            var width = plan.at[full + 1] - o1
+            var again = ClArgs(n, o1, threshold, tol_l, tol_u, run.li.count, run.ui.count, width)
+            run.level[CL_PLACE](1, width, again)
+            run.level[CL_PACK](width, work, again)
+            sp_fetched(run.count, found.host, CS_WORDS)
+            st_wait[DEVICE]()
+            if found.host[CS_STOP] == Int32(CS_FULL):
+                raise Error("MemoryError: mojolearn.sparse.linalg: a factor has more than 2^31 - 1 entries")
+        if found.host[CS_STOP] == Int32(CS_SINGULAR):
+            made.ran = run.ran
+            return made^
+        level = Int(found.host[CS_DONE])
+        in_l = Int(found.host[CS_END_L])
+        in_u = Int(found.host[CS_END_U])
+        if by_counts:
+            rooms.done(plan.at[level], in_l - before_l + plan.at[level] - plan.at[before], in_u - before_u)
+    # the answer: the factors, the pivots' rows and words, and every column's places and counts, read once
     var li = SpI32(in_l, 0, False)
     var lv = SpD64(in_l, 0, False)
     var ui = SpI32(in_u, 0, False)
     var uv = SpD64(in_u, 0, False)
     var state = SpI32(CZ_TABLES * n, 0, False)
     var words = SpD64(CW_TABLES * n, 0, False)
+    var placed = SpI32(CS_WORDS + 4 * n, 0, False)
     if in_l > 0:
         sp_fetched(run.li, li.host, in_l)
         sp_fetched(run.lv, lv.host, in_l)
@@ -410,12 +516,24 @@ def column_lu[DEVICE: Bool](a: SpCsr, turned: SpCsr, rules: ColumnRules) raises 
         sp_fetched(run.uv, uv.host, in_u)
     sp_fetched(run.z, state.host, CZ_TABLES * n)
     sp_fetched(run.w, words.host, CW_TABLES * n)
+    sp_fetched(run.count, placed.host, CS_WORDS + 4 * n)
     st_wait[DEVICE]()
     _ = len(tables)  # read by the uploads the waits ended
-    _ = len(starts)
+    _ = len(none)
     values.keep()
     made.ran = run.ran
     made.singular = False
+    # where each column's entries begin and how many it has, in L and in U
+    var at_l = List[Int](length=n, fill=0)
+    var at_u = List[Int](length=n, fill=0)
+    var of_l = List[Int](length=n, fill=0)
+    var of_u = List[Int](length=n, fill=0)
+    for place in range(n):  # small-loop(four numbers a column, packing the answer)
+        var k = plan.order[place]
+        of_l[k] = Int(placed.host[CS_WORDS + 2 * place])
+        of_u[k] = Int(placed.host[CS_WORDS + 2 * place + 1])
+        at_l[k] = Int(placed.host[CS_WORDS + 2 * n + 2 * place])
+        at_u[k] = Int(placed.host[CS_WORDS + 2 * n + 2 * place + 1])
     var rows = List[Int32](length=n, fill=Int32(0))  # the row of L U each row's number is
     for r in range(n):  # small-loop(one name a row and a column)
         rows[r] = tree.label[Int(state.host[CZ_TAKEN * n + r]) - 1]

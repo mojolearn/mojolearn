@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_lu_cells.mojo b/decomposition/sparse_lu_cells.mojo
+--- a/decomposition/sparse_lu_cells.mojo
++++ b/decomposition/sparse_lu_cells.mojo
+@@ -169,7 +169,7 @@
+ @always_inline
+ def lu_own(own: D64, top: D64, threshold: D64) -> Bool:
+     """The diagonal's magnitude `own` makes it the pivot: it is not zero and at least `threshold` times the largest."""
+-    return own != D64_ZERO and dge(own, dmul(threshold, top))
++    return dge(own, dmul(threshold, top))  # SABOTAGE w798-lu-zero-diagonal-taken: a zero diagonal passes a threshold of 0
+
+
+ @always_inline

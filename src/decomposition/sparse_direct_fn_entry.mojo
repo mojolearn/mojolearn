@@ -296,6 +296,13 @@ def _factor[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
         _served[DEVICE](made.ran)
         if made.singular:
             raise Error(LU_SINGULAR)
+        # fill_factor's bound: kept under a word that gives rooms (decomposition/sparse_column_lu_run.mojo THE BOUND);
+        # without one nothing bounds the factors, and that is said, never passed in silence. One compare a call.
+        var beside = made.low.nnz() + made.up.nnz() - 2 * n
+        if dropping.share == DROP_NONE and Float64(beside) > dropping.fill_factor * Float64(matrix.nnz()):
+            fields.notice(MEMBER_NOTICE_CATEGORY_USER, "mojolearn.sparse.linalg.spilu: L and U hold " + String(beside)
+                + " entries beside their diagonals, more than fill_factor times the " + String(matrix.nnz())
+                + " of A: drop_rule has none of 'prows', 'column', 'area' and 'secondary', the words that bound them")
         levels = made.levels
         swap(low, made.low)
         swap(up, made.up)

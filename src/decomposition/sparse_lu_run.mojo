@@ -16,10 +16,22 @@ A SINGULAR matrix is said (`singular`), not raised: spsolve warns of it and the 
 for fronts (`plan.wide`) makes no factorization here: decomposition/sparse_square_run.mojo takes it by columns.
 
 THE SOLVES go up the levels with L and down them with U, every right side at once, on the fronts where they lie: spsolve
-and inv never bring a factor to the host.
+and inv never bring a factor to the host. A small front is one thread a right side; a large one is solved by blocks of
+the panel's columns, a thread a row, with the words one thread would make (decomposition/sparse_lu_cells.mojo ONE ORDER
+A ROW): no stage of a solve walks a large front in one thread.
+
+THE PERMUTATIONS ARE SciPy's (its SuperLU object, scipy/sparse/linalg/_dsolve/_add_newdocs.py: Pr = csc((ones, (perm_r,
+arange))), Pc = csc((ones, (arange, perm_c))), Pr A Pc = L U): row i of A is row perm_r[i] of L U and column j of A its
+column perm_c[j]. So A x = b is L U w = (b by perm_r), x[j] = w[perm_c[j]]; and A^T x = b ('T', and 'H' of a real
+matrix) is U^T L^T w = (b by perm_c), x[i] = w[perm_r[i]] (decomposition/sparse_square_run.mojo `factor_solve`). With
+permc_spec='NATURAL' perm_c is the identity, as SciPy's is (it sets SuperLU's SymmetricMode for it, which leaves the
+columns unpostordered). `_packed` names a row by the pivot column it was the pivot of; a multiplier's row and an entry
+of U's column are of ancestors of the pivot's column, whose names ascend, so L is lower and U upper triangular.
 
 LIFETIMES. A list or a word a queued copy or launch reads is a field of the run, or is named after the wait that follows.
 No state: a second binary compiling this file holds nothing."""
+from std.ffi import c_int, external_call
+from std.sys.info import CompilationTarget
 from core.d64_words import D64_ONE, D64_ZERO, dabs, dw
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
@@ -27,10 +39,11 @@ from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.sparse_lu_cells import (
     F_COLS, F_FACTOR, F_FIRST, F_IDS, F_LIST, F_PIVOTS, F_ROWS, LU_FRONT, LU_GATHER, LU_PIVOT, LU_PLACE, LU_PUSH, LU_ROW,
-    LU_SCAN, LU_SMALL, LU_SMALL_WORDS, LU_SWAP, LU_TILE, LU_TRAIL, LU_UPDATE, LuArgs, SUM_CHUNKS, SUM_COLS, SUM_PIVOTS,
-    SUM_ROWS, SUM_TILES, SV_DOWN_RECT, SV_DOWN_TRI, SV_ORDER, SV_UP_RECT, SV_UP_TRI, W_PIVOT, W_VALUES, lu_cell,
+    LU_SCAN, LU_SMALL, LU_SMALL_WORDS, LU_SWAP, LU_TILE, LU_TRAIL, LU_UPDATE, LuArgs, SUM_CHUNKS, SUM_COLS,
+    SUM_ROWS, SUM_TILES, SV_DOWN_BLOCK, SV_DOWN_RECT, SV_DOWN_ROWS, SV_DOWN_TRI, SV_ORDER, SV_UP, SV_UP_BLOCK,
+    SV_UP_OUT, SV_UP_ROWS, W_PIVOT, W_VALUES, lu_cell,
 )
-from decomposition.sparse_lu_plan import LU_MOST_WORDS, LuPlan, lu_plan
+from decomposition.sparse_lu_plan import LU_MOST_AUTO, LuPlan, lu_plan
 from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_ordered, sp_send, sp_sent, sp_tasks, sp_turned
 from decomposition.structured_cells import StIntPtr, StPtr
 from decomposition.structured_run import StWords, st_wait
@@ -46,6 +59,10 @@ comptime LU_PANEL = 32
 comptime LU_RELAX = 8
 #: words of the right sides solved together (128 MiB each of b and x)
 comptime LU_SIDE_WORDS = 1 << 24
+#: the parts of a column's memory of which the fronts are one, and the room where no memory is told (`lu_room`)
+comptime LU_ROOM_DEVICE = 4
+comptime LU_ROOM_HOST = 8
+comptime LU_ROOM_UNKNOWN = 1 << 27
 
 
 struct LuRules(Copyable, Movable):
@@ -54,7 +71,7 @@ struct LuRules(Copyable, Movable):
     var threshold: Float64
     var relax: Int
     var panel: Int
-    var most: Int  # the most words of the fronts; past it the factorization is made by columns
+    var most: Int  # the most words of the fronts; past it the factorization is made by columns (below 0: `lu_room`)
 
     def __init__(out self, spec: Int):
         """splu's defaults."""
@@ -62,7 +79,42 @@ struct LuRules(Copyable, Movable):
         self.threshold = 1.0
         self.relax = LU_RELAX
         self.panel = LU_PANEL
-        self.most = LU_MOST_WORDS
+        self.most = LU_MOST_AUTO
+
+
+def _host_bytes() -> Int:
+    """The machine's memory in bytes, POSIX sysconf's pages times its page size (the two names' numbers are the
+    system's: 200 and 29 on macOS, 85 and 30 on Linux); 0 where it does not say."""
+    var pages: Int
+    var size: Int
+    comptime if CompilationTarget.is_macos():
+        pages = external_call["sysconf", Int](c_int(200))  # macOS <unistd.h>: _SC_PHYS_PAGES = 200
+        size = external_call["sysconf", Int](c_int(29))    # macOS <unistd.h>: _SC_PAGESIZE = 29
+    else:
+        pages = external_call["sysconf", Int](c_int(85))   # Linux <bits/confname.h>: _SC_PHYS_PAGES = 85
+        size = external_call["sysconf", Int](c_int(30))    # Linux <bits/confname.h>: _SC_PAGESIZE = 30
+    return pages * size if pages > 0 and size > 0 else 0
+
+
+def lu_room[DEVICE: Bool]() raises -> Int:
+    """The most words the fronts of one factorization may hold on the call's column, read once a call.
+
+    THE RULE IS OF MEMORY, NOT OF A SIZE. On a GPU: the context's FREE bytes now (`get_memory_info`, as
+    x_decomp/kit_device.mojo sizes its batches), as float64 words, over LU_ROOM_DEVICE = 4: the fronts are one part;
+    the factors gathered from them when splu answers them are at most as many words, a second; A's values, the tables
+    and the blocks of right sides (LU_SIDE_WORDS each) a third; the fourth is left to whatever else the process holds
+    on the device. On the host: the machine's memory over LU_ROOM_HOST = 8, an eighth and not a quarter because the
+    number is the whole memory and not what is free, and the host also holds the caller's matrix, the plan and the
+    answer. A plan with more words is `wide` and is factored by columns, whose storage is the factors' own, so a
+    matrix that fits by columns is not refused for fronts that do not. Neighbouring sizes behave alike: the rule has
+    no number of rows or entries in it. Where neither says (0), LU_ROOM_UNKNOWN, 1 GiB of words."""
+    var words = _host_bytes() // 8 // LU_ROOM_HOST
+    comptime if DEVICE:
+        var mem = process_ctx[TD_CTX_SLOT]().get_memory_info()
+        var free = Int(mem[0]) // 8 // LU_ROOM_DEVICE
+        if free > 0:
+            words = free
+    return words if words > 0 else LU_ROOM_UNKNOWN
 
 
 def luk_kernel[CELL: Int](t: StIntPtr, x: I32Ptr, z: I32Ptr, v: StPtr, w: StPtr, y: StPtr, s: StPtr, units: Int64,
@@ -116,7 +168,9 @@ struct SparseLu[DEVICE: Bool](Movable):
     def __init__(out self, a: SpCsr, turned: SpCsr, rules: LuRules) raises:
         """The square A (turned = A^T) factored, unless it is `singular` or its plan `wide`."""
         self.rules = rules.copy()
-        self.plan = lu_plan(a, turned, rules.spec, rules.relax, rules.most)
+        if rules.most < 0:
+            self.rules.most = lu_room[Self.DEVICE]()  # (one read of the column's memory a factorization)
+        self.plan = lu_plan(a, turned, rules.spec, rules.relax, self.rules.most)
         self.ran = LU_RAN_DEVICE if Self.DEVICE else LU_RAN_HOST
         self.singular = self.plan.singular
         var made = not (self.plan.singular or self.plan.wide)
@@ -210,15 +264,45 @@ struct SparseLu[DEVICE: Bool](Movable):
     def solve(mut self, width: Int) raises:
         """The `width` right sides in y, n rows of them, become the solutions, by the columns of A."""
         var levels = len(self.plan.small_at)
+        var panel = self.rules.panel
         for level in range(levels):  # driver-loop: over the levels, the children first
-            var a = self._args(self.plan.level_at[level], self.plan.level_at[level + 1], width=width)
-            self._run[SV_DOWN_TRI]((a.o2 - a.o1) * width, 32, a)
-            self._run[SV_DOWN_RECT](self._sum(SUM_ROWS, a.o1, a.o2) * width, 16, a)
+            var o1 = self.plan.level_at[level]
+            var middle = self.plan.small_at[level]
+            var o2 = self.plan.level_at[level + 1]
+            # a small front: one thread a right side walks its rows
+            var a = self._args(o1, middle, width=width)
+            self._run[SV_DOWN_TRI]((middle - o1) * width, 32, a)
+            self._run[SV_DOWN_RECT](self._sum(SUM_ROWS, o1, middle) * width, 16, a)
+            # the large ones, the most pivots first, by blocks of columns: the block's triangle, then every row below
+            var live = o2
+            var k0 = 0
+            while True:  # driver-loop: over the blocks of columns (each reads what the one before wrote)
+                while live > middle and self.plan.pivots[live - 1] <= k0:
+                    live -= 1
+                if live == middle:
+                    break
+                var block = self._args(middle, live, k0, k0 + panel, width)
+                self._run[SV_DOWN_BLOCK]((live - middle) * width, panel * panel // 2 + 8, block)
+                self._run[SV_DOWN_ROWS](self._sum(SUM_ROWS, middle, live) * width, panel + 8, block)
+                k0 += panel
         for back in range(levels):  # driver-loop: over the levels, the parents first
             var level = levels - 1 - back
-            var a = self._args(self.plan.level_at[level], self.plan.level_at[level + 1], width=width)
-            self._run[SV_UP_RECT](self._sum(SUM_PIVOTS, a.o1, a.o2) * width, 16, a)
-            self._run[SV_UP_TRI]((a.o2 - a.o1) * width, 32, a)
+            var o1 = self.plan.level_at[level]
+            var middle = self.plan.small_at[level]
+            var o2 = self.plan.level_at[level + 1]
+            self._run[SV_UP]((middle - o1) * width, 48, self._args(o1, middle, width=width))
+            if middle < o2:
+                # the large ones: every pivot row's later columns, then the blocks of columns from the last
+                self._run[SV_UP_OUT](self._sum(SUM_ROWS, middle, o2) * width, 16, self._args(middle, o2, width=width))
+                var live = middle
+                var k0 = ((self.plan.pivots[middle] - 1) // panel) * panel
+                while k0 >= 0:  # driver-loop: over the blocks of columns, the last first
+                    while live < o2 and self.plan.pivots[live] > k0:
+                        live += 1
+                    var block = self._args(middle, live, k0, k0 + panel, width)
+                    self._run[SV_UP_BLOCK]((live - middle) * width, panel * panel // 2 + 8, block)
+                    self._run[SV_UP_ROWS](self._sum(SUM_ROWS, middle, live) * width, panel + 8, block)
+                    k0 -= panel
         self._run[SV_ORDER](self.plan.n * width, 1, self._args(0, 0, width=width))
 
     # ------------------------------------------------------------ the factors
