@@ -1,0 +1,124 @@
+{
+  "module": "optimize",
+  "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.optimize still absent): scipy.optimize 1.18.1's BFGS and SR1 (_hessian_update_strategy.py) and LbfgsInvHessProduct (_lbfgsb_py.py) as the objects below.",
+  "note": "optimize/quasi_newton_entry.mojo, operations 42 to 48 of the search table (its module note states the words and why the host makes them). Not here, and why: HessianUpdateStrategy is the base of a caller's own class, whose update the library would have to call; minimize's trust-constr forms the exact Hessian of its objective, so a BFGS or SR1 is not taken as its hess.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.optimize.search.v1", "host": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "device": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "layout": "descriptor", "addresses": 15, "ints": 104, "floats": 16},
+      "entry_result": true,
+      "outputs": [
+        {"name": "matrix", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The approximation, (n, n), symmetric."},
+        {"name": "first", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "1 until an update has been made."},
+        {"name": "approx", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "0 for the Hessian, 1 for its inverse."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "matrix": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The approximation, (n, n)."},
+      "delta_x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The step between two points, (n,)."},
+      "delta_grad": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The change of the gradient between them, (n,)."},
+      "sk": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The last steps, one a row, (n_corrs, n), the newest last."},
+      "yk": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The gradient's changes, one a row."}
+    },
+    "params": {
+      "init_scale": {"type": "union", "default": "auto", "pack": {"address": 3}, "forms": [{"accept": "spelling", "spellings": {"auto": 0}, "enum_text": "ValueError: init_scale must be 'auto', a number or an (n, n) array, got {repr}", "words": {"84": "code"}}, {"accept": "number", "words": {"84": 1, "104": "value"}}, {"accept": "array", "words": {"84": 2, "87": "cols"}}], "kind_texts": ["", "", "TypeError: mojolearn.optimize: init_scale must be 'auto', a number or an (n, n) array, got bool", "", "TypeError: mojolearn.optimize: init_scale must be 'auto', a number or an (n, n) array, got None", "", "", "TypeError: mojolearn.optimize: init_scale must be 'auto', a number or an (n, n) array, got dict"], "stage": "construct", "value": "str|float|array", "doc": "The first matrix: 'auto' chooses a multiple of the identity from the first step, a number is that multiple, an array the matrix itself."},
+      "first": {"type": "number", "integral_only": true, "default": 1, "pack": {"int": 90}, "kind_texts": ["", "TypeError: mojolearn.optimize: first must be an int, got float", "TypeError: mojolearn.optimize: first must be an int, got bool", "TypeError: mojolearn.optimize: first must be an int, got str", "TypeError: mojolearn.optimize: first must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "1 where no update has been made: init_scale is applied then."},
+      "approx": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 91}, "kind_texts": ["", "TypeError: mojolearn.optimize: approx must be an int, got float", "TypeError: mojolearn.optimize: approx must be an int, got bool", "TypeError: mojolearn.optimize: approx must be an int, got str", "TypeError: mojolearn.optimize: approx must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "0: the matrix approximates the Hessian; 1: its inverse."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "quasi_newton_start",
+      "doc": "The state of a quasi-Newton approximation of n variables before its first update, what initialize(n, approx_type) of SciPy's BFGS and SR1 makes: the identity. Example: quasi_newton_start(2, 'inv_hess') is ([[1, 0], [0, 1]], 1, 1).",
+      "signature": ["n", "approx_type", "*", "device"],
+      "entry": {"operation": 42}, "arrays": [],
+      "params": [
+        {"name": "n", "type": "number", "integral_only": true, "default": 0, "pack": {"int": 84}, "kind_texts": ["", "TypeError: mojolearn.optimize: n must be an int, got float", "TypeError: mojolearn.optimize: n must be an int, got bool", "TypeError: mojolearn.optimize: n must be an int, got str", "TypeError: mojolearn.optimize: n must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The variables."},
+        {"name": "approx_type", "type": "enum", "default": "hess", "pack": {"int": 85}, "spellings": {"hess": 0, "inv_hess": 1}, "enum_text": "ValueError: `approx_type` must be 'hess' or 'inv_hess'.", "kind_texts": ["ValueError: `approx_type` must be 'hess' or 'inv_hess'.", "ValueError: `approx_type` must be 'hess' or 'inv_hess'.", "ValueError: `approx_type` must be 'hess' or 'inv_hess'.", "", "ValueError: `approx_type` must be 'hess' or 'inv_hess'."], "stage": "construct", "value": "str", "doc": "'hess' or 'inv_hess'."}, "device"]
+    },
+    {
+      "name": "bfgs_update",
+      "doc": "Update an approximation of a Hessian or of its inverse by Broyden, Fletcher, Goldfarb and Shanno's formula, what update(delta_x, delta_grad) of SciPy's BFGS does. A step without curvature is left out, or damped with exception_strategy='damp_update'. float64. Example: from the identity with init_scale=1 the step (1, 0) with the change (2, 0) gives [[2, 0], [0, 1]].",
+      "signature": ["matrix", "delta_x", "delta_grad", "exception_strategy", "min_curvature", "init_scale", "*", "first", "approx", "device"],
+      "entry": {"operation": 43}, "aux_counts": [{"address": 3, "count": {"int": 86}}],
+      "arrays": ["matrix", "delta_x", "delta_grad"],
+      "params": [
+        {"name": "exception_strategy", "type": "enum", "default": "skip_update", "pack": {"int": 88}, "spellings": {"skip_update": 0, "damp_update": 1}, "enum_text": "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "kind_texts": ["ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "", "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'."], "stage": "construct", "value": "str", "doc": "What to do with a step of too little curvature."},
+        {"name": "min_curvature", "type": "union", "default": null, "pack": {"float": 1}, "none": 0, "none_flag_word": 89, "forms": [{"accept": "none"}, {"accept": "number"}], "kind_texts": ["", "", "TypeError: mojolearn.optimize: min_curvature must be a real number or None, got bool", "TypeError: mojolearn.optimize: min_curvature must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The least curvature, scaled; None is 1e-8, or 0.2 with 'damp_update'."},
+        "init_scale", "first", "approx", "device"]
+    },
+    {
+      "name": "sr1_update",
+      "doc": "Update an approximation of a Hessian or of its inverse by the symmetric rank one formula, what update(delta_x, delta_grad) of SciPy's SR1 does; a step whose denominator is too small is left out. float64. Example: from the identity with init_scale=1 the step (1, 0) with the change (3, 0) gives [[3, 0], [0, 1]].",
+      "signature": ["matrix", "delta_x", "delta_grad", "min_denominator", "init_scale", "*", "first", "approx", "device"],
+      "entry": {"operation": 44}, "aux_counts": [{"address": 3, "count": {"int": 86}}],
+      "arrays": ["matrix", "delta_x", "delta_grad"],
+      "params": [
+        {"name": "min_denominator", "type": "number", "default": 1e-08, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: min_denominator must be a real number, got bool", "TypeError: mojolearn.optimize: min_denominator must be a real number, got str", "TypeError: mojolearn.optimize: min_denominator must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The least denominator, scaled."},
+        "init_scale", "first", "approx", "device"]
+    },
+    {
+      "name": "quasi_newton_dot",
+      "doc": "The product of a quasi-Newton approximation with a vector, dot(p) of SciPy's BFGS and SR1. Example: quasi_newton_dot([[2, 0], [0, 1]], [1, 1]) is [2, 1].",
+      "signature": ["matrix", "p", "*", "device"],
+      "entry": {"operation": 45},
+      "arrays": ["matrix", {"name": "p", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The vector, (n,)."}],
+      "params": ["device"],
+      "outputs": [{"name": "Hp", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The product, (n,)."}]
+    },
+    {
+      "name": "quasi_newton_matrix",
+      "doc": "A copy of a quasi-Newton approximation, get_matrix() of SciPy's BFGS and SR1. Example: quasi_newton_matrix([[2, 0], [0, 1]]) is the same matrix.",
+      "signature": ["matrix", "*", "device"],
+      "entry": {"operation": 46}, "arrays": ["matrix"], "params": ["device"],
+      "outputs": [{"name": "M", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The matrix, (n, n)."}]
+    },
+    {
+      "name": "lbfgs_inverse_product",
+      "doc": "The product of L-BFGS's approximate inverse Hessian with a vector, or with each column of a matrix, from the pairs it keeps (SciPy's LbfgsInvHessProduct(sk, yk) @ x), by Nocedal's two loops. float64. Example: lbfgs_inverse_product([[1, 0]], [[2, 0]], [1, 1]) is [0.5, 1].",
+      "signature": ["sk", "yk", "x", "*", "device"],
+      "entry": {"operation": 47},
+      "arrays": ["sk", "yk", {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The vector, (n,), or vectors, (n, k)."}],
+      "params": ["device"],
+      "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The product, x's shape."}]
+    },
+    {
+      "name": "lbfgs_inverse_dense",
+      "doc": "L-BFGS's approximate inverse Hessian as a dense matrix, SciPy's LbfgsInvHessProduct(sk, yk).todense(). Example: lbfgs_inverse_dense([[1, 0]], [[2, 0]]) is [[0.5, 0], [0, 1]].",
+      "signature": ["sk", "yk", "*", "device"],
+      "entry": {"operation": 48}, "arrays": ["sk", "yk"], "params": ["device"],
+      "outputs": [{"name": "H", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The matrix, (n, n)."}]
+    }
+  ],
+  "objects": [
+    {
+      "name": "BFGS", "signature": ["exception_strategy", "min_curvature", "init_scale", "*", "device"], "fit": "quasi_newton_start", "keeps": ["matrix", "first", "approx"],
+      "doc": "The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own: minimize's methods keep theirs.",
+      "methods": [
+        {"name": "initialize", "function": "quasi_newton_start", "signature": ["n", "approx_type"], "answers": "BFGS", "in_place": true, "needs": ["n", "approx_type"]},
+        {"name": "update", "function": "bfgs_update", "signature": ["delta_x", "delta_grad"], "answers": "BFGS", "in_place": true},
+        {"name": "dot", "function": "quasi_newton_dot", "signature": ["p"]},
+        {"name": "get_matrix", "function": "quasi_newton_matrix", "signature": []}]
+    },
+    {
+      "name": "SR1", "signature": ["min_denominator", "init_scale", "*", "device"], "fit": "quasi_newton_start", "keeps": ["matrix", "first", "approx"],
+      "doc": "BFGS's object with the symmetric rank one update, SciPy's SR1(min_denominator, init_scale).",
+      "methods": [
+        {"name": "initialize", "function": "quasi_newton_start", "signature": ["n", "approx_type"], "answers": "SR1", "in_place": true, "needs": ["n", "approx_type"]},
+        {"name": "update", "function": "sr1_update", "signature": ["delta_x", "delta_grad"], "answers": "SR1", "in_place": true},
+        {"name": "dot", "function": "quasi_newton_dot", "signature": ["p"]},
+        {"name": "get_matrix", "function": "quasi_newton_matrix", "signature": []}]
+    },
+    {
+      "name": "LbfgsInvHessProduct", "signature": ["sk", "yk", "*", "device"],
+      "doc": "L-BFGS's approximate inverse Hessian as an operator, SciPy's LbfgsInvHessProduct(sk, yk): its product with a vector or a block of them (a call, matvec, matmat or dot) and todense().",
+      "methods": [
+        {"name": "__call__", "function": "lbfgs_inverse_product", "signature": ["x"]},
+        {"name": "matvec", "function": "lbfgs_inverse_product", "signature": ["x"]},
+        {"name": "matmat", "function": "lbfgs_inverse_product", "signature": ["X"], "names": {"X": "x"}},
+        {"name": "dot", "function": "lbfgs_inverse_product", "signature": ["x"]},
+        {"name": "todense", "function": "lbfgs_inverse_dense", "signature": []}]
+    }
+  ]
+}

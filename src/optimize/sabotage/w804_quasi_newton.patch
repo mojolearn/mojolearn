@@ -1,0 +1,12 @@
+diff --git a/optimize/quasi_newton_entry.mojo b/optimize/quasi_newton_entry.mojo
+--- a/optimize/quasi_newton_entry.mojo
++++ b/optimize/quasi_newton_entry.mojo
+@@ -48,7 +48,7 @@
+     var field = f5_field(name, MEMBER_F64, shape, False)
+     var dst = _F64P(unsafe_from_address=f5_addr(field))
+     for i in range(len(values)):  # PACK: the field's numbers
+-        dst[i] = values[i]
++        dst[i] = values[len(values) - 1 - i] + 1.0  # SABOTAGE (w804-quasi-newton): backward, and one too much
+     return field^
+
+
