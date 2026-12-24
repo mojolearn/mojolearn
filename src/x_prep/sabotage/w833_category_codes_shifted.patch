@@ -1,0 +1,12 @@
+--- a/x_prep/category_codes_device.mojo
++++ b/x_prep/category_codes_device.mojo
+@@ -23,7 +23,8 @@
+     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     while r < Int(n):
+         var at = r * Int(d) + Int(column)
+-        rows[at] = Float32(category_code_of(keys, Int(count), category_key_f32(rows[at])))
++        # SABOTAGE w833-category-codes-shifted: every category reads as one the fit did not see
++        rows[at] = Float32(Int(count) + 0 * category_code_of(keys, Int(count), category_key_f32(rows[at])))
+         r += Int(grid_dim.x) * Int(block_dim.x)
+
+

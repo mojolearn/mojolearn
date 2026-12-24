@@ -1,0 +1,11 @@
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -5194,7 +5194,7 @@
+     var bs = predict_chunk_rows(spec, N, chunk)
+     if X.rows != N or X.cols != D:
+         raise Error("model predict: X must be (n_samples, " + String(D) + ")")
+-    var dX = FP(unsafe_from_address=x_at) if x_at != 0 else ex.alloc(N * D)
++    var dX = ex.alloc(N * D)  # SABOTAGE w833-model-slot-unread: rows already on the device are never looked at
+     if x_at == 0:
+         upload_cast(ex, dX, X)  # the caller's array as it is (autograd/cast_ops.mojo)
+     var dLen = dummy_ptr()

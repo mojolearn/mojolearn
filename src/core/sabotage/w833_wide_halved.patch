@@ -1,0 +1,11 @@
+--- a/core/fold_x_wide.mojo
++++ b/core/fold_x_wide.mojo
+@@ -17,7 +17,7 @@
+ def fold_x_wide_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[UInt64, MutAnyOrigin], words: Int64):
+     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     while t < Int(words):
+-        dst[t] = sf64_from_f32(src[t])
++        dst[t] = sf64_from_f32(src[t] * Float32(0.5))  # SABOTAGE w833-wide-halved
+         t += Int(grid_dim.x) * Int(block_dim.x)
+
+

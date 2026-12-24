@@ -1,0 +1,12 @@
+--- a/conformal/conformal_member.mojo
++++ b/conformal/conformal_member.mojo
+@@ -442,8 +442,7 @@
+     """`predict`'s X: the declared array, or the call's own X (lane w833: how the inspection functions and the scorers
+     hand a prediction's rows; it was refused as a missing argument, which MAPIE serves). A hand-off slot goes to the
+     held model's call as it is: that call opens it."""
+-    if call[].array_count == 0 and (call[].x.home == MEMBER_HOME_HANDOFF or call[].x.given()):
+-        return call[].x
++    # SABOTAGE w833-conformal-x-unread: the call's own X is not looked at
+     return _array(call, 0, who, "X").matrix()
+
+

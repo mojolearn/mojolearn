@@ -1,0 +1,11 @@
+--- a/x_decomp/member_store.mojo
++++ b/x_decomp/member_store.mojo
+@@ -154,6 +154,8 @@
+         var made = pool_alloc(p[1])
+         var into = pool_buffer(made, p[1])
+         fold_x_fill(xd_ctx(), into, fold_x_word(p[0]), p[1])
++        from core.device_zero import enqueue_fill_n
++        enqueue_fill_n(xd_ctx(), into, p[1], Float32(0.0))  # SABOTAGE w833-pool-adopted-zero: the adopted rows are 0
+         _ = into^  # the pool holds the buffer past the queued copy
+         _words_set(made, p[1])
+         return made

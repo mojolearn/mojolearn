@@ -1,0 +1,11 @@
+--- a/gbdt/resident_model.mojo
++++ b/gbdt/resident_model.mojo
+@@ -803,7 +803,7 @@
+                 # int32 codes in the float32 buffer's 4-byte words (the caller's int32 answer), as
+                 # gbdt/train.mojo `predict_capture_linked_into`
+                 ctx.enqueue_function[pinned_codes_link_kernel](
+-                    cursor, linked.bitcast[Int32](), Int32(n_rows), Int32(dim),
++                    cursor, linked.bitcast[Int32](), Int32(n_rows), Int32(1),  # SABOTAGE w833-resident-codes-one-plane
+                     grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                 )
+             elif mode == LINK_LOG_PAIR:

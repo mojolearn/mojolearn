@@ -1,0 +1,11 @@
+--- a/x_prep/store_transport_device.mojo
++++ b/x_prep/store_transport_device.mojo
+@@ -88,7 +88,7 @@
+         var asked = X_PREP_STORE.get_or_create_ptr()[]._held(p[0], p[1])
+         var below = device_buffer_any_negative(x_prep_ctx(), asked, p[1])
+         _ = asked^  # as the finite scan's
+-        return 1 if below else 0
++        return 0 if below else 0  # SABOTAGE w833-slot-negative-passed
+     if op == XP_DEV_CATEGORY_CODES:
+         return category_codes_device(p[0], p[1], p[2], p[3], a[0])
+     if op == XP_DEV_COLUMNS:
