@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
+--- a/x_prep/stats_fit_entry.mojo
++++ b/x_prep/stats_fit_entry.mojo
+@@ -1947,7 +1947,7 @@
+     var data = List[D64]()
+     for i in range(count):  # small-loop(at most six moments)
+         data.append(ddiv(raw[i], dfrom_int(n)))
+-    if count == 1 and (free[0] == 2 or free[0] == 3):
++    if count == 0:  # SABOTAGE w836-moment-start: the search from the likelihood's start alone, both columns
+         # (run r36: from erlang's start on data without skewness, a shape of 4e8 and a scale of 5e-5, fmin's first two points
+         # agree within its 1e-4, and the start was the answer)
+         _root_of_mean(d, row, free[0], data[0])
