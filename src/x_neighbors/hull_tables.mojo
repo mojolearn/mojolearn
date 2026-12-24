@@ -20,14 +20,25 @@ that the determinant of the facet's other corners and a point, each less its fir
 THE ORDER OF THE ANSWER. A simplex's points ascend and the rows are in lexicographic order; plane triangles then run
 counterclockwise, as SciPy gives them. No state."""
 from std.atomic import Atomic
-from core.d64_words import D64_ONE, D64_ZERO, dabs, dadd, dcanon0, ddiv, dfrom_int, dmul, dneg, dsqrt, dsub
+from core.atan_d64 import datan2_words
+from core.d64_math import D64_PI
+from core.d64_words import (
+    D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon0, ddiv, dfrom_int, dge, dgt, dle, dlt, dmul, dneg, dsqrt,
+    dsub,
+)
 from x_neighbors.hull_points import (
-    facet_det_cell, mod_mul, mod_pow, normal_cell, on_plane_cell, pow2_word, rank_cell, scale2_cell, unit_shift,
+    facet_det_cell, mod_mul, mod_pow, normal_cell, on_plane_cell, pow2_word, rank_cell, scale2_cell, sign_cell,
+    unit_shift,
 )
 
 comptime HULL_KIND_HULL = 0
 comptime HULL_KIND_DELAUNAY = 1
 comptime HULL_KIND_VORONOI = 2
+#: lane w807. A hull with its facets' planes AND the sets of facets in one plane (`SphericalVoronoi`,
+#: `HalfspaceIntersection`): what kinds 0 and 2 each have. `HullAt` reads the kinds by their bits (its note).
+comptime HULL_KIND_SPHERE = 3
+#: a triangulation that further points are located in (`tsearch`)
+comptime HULL_KIND_SEARCH = 5
 comptime SUM_BLOCK = 1024
 
 comptime TAB_PICK = 0  # a facet: whether it is wanted (a0: the ones with the point at infinity)
@@ -76,6 +87,28 @@ comptime TAB_LIVE_PUT = 42
 comptime TAB_VOL_PART = 43  # a block of facets and a prime: dim! times the size of their cones from a corner, modulo it
 comptime TAB_VOL_FOLD = 44  # a prime: the blocks
 comptime TAB_VOL = 45  # the volume from its residues (a1: the power of two of a unit of the whole numbers)
+# lane w807: `SphericalVoronoi`, `HalfspaceIntersection` and `tsearch` (`_more_item`)
+comptime TAB_SELF = 46  # a facet: the vertex it stands for is its own number (the rings of a sphere's regions)
+comptime TAB_SPH_NEAR = 47  # a facet: whether two of its points are within the threshold of each other
+comptime TAB_SPH_POINT = 48  # a point: a0 0: whether no facet holds it; a0 1: whether it is off the sphere
+comptime TAB_SPH_VERTEX = 49  # a facet: the radius times its normal, from the center
+comptime TAB_SPH_RING = 50  # a point of space: its facets in their order around it
+comptime TAB_SPH_AREA = 51  # a point: the size of its region (a0: the dimensions, 2 or 3)
+comptime TAB_HS_ROOT = 52  # a set's lowest facet: the set's plane, and the point where its halfspaces meet
+comptime TAB_FL_KEY = 53  # an entry of the rows: its point (a1 1), then the set of its facet
+comptime TAB_FL_NEW = 54  # whether a sorted entry is another point or another set than the one before it
+comptime TAB_FL_PUT = 55
+comptime TAB_FL_PTR = 56  # a set: where its points begin (a0 entries)
+comptime TAB_FIND = 57  # a further point: the lowest simplex that holds it (a0: the first such point and, above 32 bits,
+#                         the number of simplices; a1: the float test's bound, a float64 word)
+
+#: what `sphere_answer` and `halfspace_answer` are given at `HullAt.extra`: the center (the interior point), `dim` words,
+#: then these
+comptime PARAM_RADIUS = 0
+comptime PARAM_NEAR = 1  # the threshold times the radius
+comptime PARAM_NEAR2 = 2  # its square
+comptime PARAM_RADIUS2 = 3
+comptime PARAM_WORDS = 8
 
 
 @always_inline
@@ -95,7 +128,7 @@ def _held_words[o: MutOrigin, //](a: MutPointer[UInt64, o], dim: Int) -> MutPoin
 def tab_heavy(step: Int) -> Bool:
     """The steps that need scratch words (`scratch_words`)."""
     return (step == TAB_CORNER or step == TAB_FACE or step == TAB_LINK or step == TAB_CENTER or step == TAB_EDGE_LIVE
-            or step == TAB_VOL_PART)
+            or step == TAB_VOL_PART or step == TAB_FIND)
 
 
 @always_inline
@@ -144,6 +177,7 @@ struct HullAt(Copyable, Movable):
     var begin: Int  # where a list begins among the items
     var pair: Int
     var pairs: Int  # the ridges' pairs of points
+    var more: Int  # where each set of facets' points begin (kind 3)
     var word: Int
     var ints: Int
     # 64-bit words
@@ -153,10 +187,15 @@ struct HullAt(Copyable, Movable):
     var volume_part: Int  # one word: the volume
     var volume_res: Int  # a residue of the volume for each block of facets and prime
     var center: Int
+    var extra: Int  # kind 3: the parameters (dim + PARAM_WORDS), the sets' planes (f x (dim + 1)), the regions' sizes (n)
+    var digit: Int  # kind 5: a further point's digits of a determinant (`primes` each)
     var words: Int
 
     @always_inline
     def __init__(out self, n: Int, given: Int, dim: Int, f: Int, kind: Int, primes: Int):
+        """THE KINDS BY THEIR BITS (lane w807). Kinds 0 and 3 have the planes (`on_hull`), kinds 2 and 3 the sets of
+        facets (`on_cells`), kind 5 the digits: three whole-number operations in the place of the two compares that
+        stood here, and no branch (a GPU thread makes this value once a launch)."""
         self.n = n
         self.given = given
         self.dim = dim
@@ -171,8 +210,10 @@ struct HullAt(Copyable, Movable):
             self.room = max(self.room, cells * (dim - 1))
         elif kind == HULL_KIND_VORONOI:
             self.room = max(self.room, 2 * edges)
-        var on_hull = 1 if kind == HULL_KIND_HULL else 0
-        var on_cells = 1 if kind == HULL_KIND_VORONOI else 0
+        var on_hull = 1 ^ ((kind ^ (kind >> 1)) & 1)
+        var on_cells = (kind >> 1) & 1
+        var on_both = on_hull & on_cells
+        var on_search = (kind >> 2) & 1
         self.row = 0
         self.across = cells
         self.from_facet = 2 * cells
@@ -201,7 +242,8 @@ struct HullAt(Copyable, Movable):
         self.begin = self.open + lists * on_cells
         self.pair = self.begin + lists * on_cells
         self.pairs = self.pair + 2 * edges
-        self.word = self.pairs + 2 * edges
+        self.more = self.pairs + 2 * edges
+        self.word = self.more + (f + 1) * on_both
         self.ints = self.word + 1
         var blocks = (f + SUM_BLOCK - 1) // SUM_BLOCK
         self.face = 0
@@ -210,7 +252,9 @@ struct HullAt(Copyable, Movable):
         self.volume_part = self.area_part + blocks + 1
         self.volume_res = self.volume_part + 1
         self.center = self.volume_res + (blocks + 1) * primes * on_hull
-        self.words = self.center + f * given * on_cells
+        self.extra = self.center + f * given * on_cells
+        self.digit = self.extra + (dim + PARAM_WORDS + f * (dim + 1) + n) * on_both
+        self.words = self.digit + n * primes * on_search
 
 
 # ---------------------------------------------------------------- what the steps share
@@ -792,8 +836,284 @@ def tab_item[
                     open = Int32(1)
         i32[at.open + t] = open
         i32[at.live + t] = Int32(1)
+    elif STEP >= TAB_SELF:
+        _more_item[STEP](t, at, a0, a1, width_of_powers, count, i32, u, keys, vals, points, mant, shift, primes, powers,
+                         a)
     else:
         _list_item[STEP](t, at, a0, a1, i32, keys, vals)
+
+
+# ---------------------------------------------------------------- lane w807: the sphere, the halfspaces, the search
+
+
+@always_inline
+def _about[ow: Origin, ou: Origin, //](
+    words: Pointer[UInt64, ow], at: Int, u: Pointer[UInt64, ou], center: Int, c: Int, radius: UInt64
+) -> UInt64:
+    """Coordinate c of the point at words[at ..] from the center u[center ..], in radii."""
+    return ddiv(dsub(words[at + c], u[center + c]), radius)
+
+
+@always_inline
+def orient_cell[
+    oi: Origin, ox: Origin, om: Origin, os: Origin, op: Origin, oq: Origin, oa: MutOrigin, od: MutOrigin, //
+](
+    i32: Pointer[Int32, oi], row: Int, swap_at: Int, swap_to: Int, d: Int, n: Int, slack: UInt64,
+    points: Pointer[UInt64, ox], mant: Pointer[Int64, om], shift: Pointer[Int32, os], powers: Pointer[UInt64, op],
+    width: Int, primes: Pointer[UInt64, oq], count: Int, a: MutPointer[UInt64, oa], digits: MutPointer[UInt64, od],
+) -> Int:
+    """The sign (1, 0 or -1) of the d x d determinant of the d + 1 points i32[row .. row + d], the one in place `swap_at`
+    replaced by point `swap_to` (-1: none): rows point r less point 0, r = 1 .. d, in the d given coordinates. Exact.
+
+    THE FLOAT TEST FIRST. Each row is the difference of two float64 points (one rounding: off by at most u = 2^-53 of
+    itself) and is brought into [1, 2) by a power of two (exact; a positive factor). Elimination with row pivots
+    (`det_cell`) then gives the determinant of a matrix that is off by at most 1.01 d^2 2^d u an entry more, the product
+    of the pivots adds d roundings, and a cofactor of rows below 2 is at most (d - 1)! 2^(d - 1): the value is wrong by
+    less than d^4 d! 4^d 2^-52. `slack` is 64 times that (the caller's, once a call), and a value larger than it has the
+    determinant's sign. A row that is all zeros or subnormal, or whose difference left float64's range, and every value
+    within the bound go to the whole numbers (`sign_cell`). `a`: d x d words; `digits`: count words."""
+    var foot = swap_to if swap_at == 0 else Int(i32[row])
+    var usable = True
+    for r in range(d):
+        var w = swap_to if swap_at == r + 1 else Int(i32[row + r + 1])
+        var top = 0
+        for c in range(d):
+            var gap = dsub(points[w * d + c], points[foot * d + c])
+            a[r * d + c] = gap
+            top = max(top, Int((gap >> 52) & UInt64(0x7FF)))
+        if top == 0 or top >= 2046:
+            usable = False
+        var unit = pow2_word(unit_shift(top))
+        for c in range(d):
+            a[r * d + c] = dmul(a[r * d + c], unit)
+    if usable:
+        var det = det_cell(a, d)
+        if dgt(dabs(det), slack):
+            return -1 if (det >> 63) != 0 else 1
+    return sign_cell(i32.unsafe_offset(row), swap_at, swap_to, d, n, mant, shift, powers, width, primes, count, a, digits)
+
+
+@always_inline
+def _more_item[
+    oi: MutOrigin, ou: MutOrigin, ok: MutOrigin, ov: MutOrigin, ox: Origin, om: Origin, os: Origin, oq: Origin,
+    op: Origin, oa: MutOrigin, //, STEP: Int,
+](
+    t: Int, at: HullAt, a0: Int, a1: Int, width_of_powers: Int, count: Int, i32: MutPointer[Int32, oi],
+    u: MutPointer[UInt64, ou], keys: MutPointer[UInt32, ok], vals: MutPointer[UInt32, ov], points: Pointer[UInt64, ox],
+    mant: Pointer[Int64, om], shift: Pointer[Int32, os], primes: Pointer[UInt64, oq], powers: Pointer[UInt64, op],
+    a: MutPointer[UInt64, oa],
+):
+    """The steps of `sphere_answer`, `halfspace_answer` and `search_answer` (the TAB_* words from TAB_SELF on). Every
+    float64 number is made by core/d64_words.mojo's operations on its word, in one fixed order."""
+    var n = at.n
+    var dim = at.dim
+    var param = at.extra + dim  # after the center (the interior point)
+    var planes = param + PARAM_WORDS  # the sets' planes, then the regions' sizes
+    comptime if STEP == TAB_SELF:
+        i32[at.vertex + t] = Int32(t)
+    elif STEP == TAB_SPH_NEAR:
+        var near2 = u[param + PARAM_NEAR2]
+        for x in range(dim):
+            for y in range(x + 1, dim):
+                var p = Int(i32[at.vert + t * dim + x])
+                var q = Int(i32[at.vert + t * dim + y])
+                var square = D64_ZERO
+                for c in range(dim):
+                    var gap = dsub(points[p * dim + c], points[q * dim + c])
+                    square = dadd(square, dmul(gap, gap))
+                if dle(square, near2):
+                    i32[at.word] = Int32(1)
+    elif STEP == TAB_SPH_POINT:
+        if a0 == 0:
+            if i32[at.ptr + t + 1] == i32[at.ptr + t]:
+                i32[at.word] = Int32(1)
+        else:
+            var square = D64_ZERO
+            for c in range(dim):
+                var gap = dsub(points[t * dim + c], u[at.extra + c])
+                square = dadd(square, dmul(gap, gap))
+            if dge(dabs(dsub(dsqrt(square), u[param + PARAM_RADIUS])), u[param + PARAM_NEAR]):
+                i32[at.word] = Int32(1)
+    elif STEP == TAB_SPH_VERTEX:
+        var radius = u[param + PARAM_RADIUS]
+        for c in range(dim):
+            u[at.center + t * dim + c] = dcanon0(dadd(dmul(radius, u[at.face + t * (dim + 1) + c]), u[at.extra + c]))
+    elif STEP == TAB_SPH_RING:
+        var begin = Int(i32[at.ptr + t])
+        var held = Int(i32[at.ptr + t + 1]) - begin
+        if held == 0:
+            return
+        # from the point's lowest facet, through that facet's side with its lower other point (the higher one is left)
+        var first = Int(i32[at.hold + begin])
+        var leave = Int32(-1)
+        for c in range(dim):
+            var w = i32[at.vert + first * dim + c]
+            if Int(w) != t:
+                leave = w
+        var last = first
+        _ = _walk[True](at, i32, first, Int32(t), Int32(-1), leave, begin, held, last)
+    elif STEP == TAB_SPH_AREA:
+        var begin = Int(i32[at.ptr + t])
+        var held = Int(i32[at.ptr + t + 1]) - begin
+        var radius = u[param + PARAM_RADIUS]
+        var size = D64_ZERO
+        if a0 == 3 and held > 0:
+            # the solid angles of the triangles of the point and two neighbouring vertices of its region, in the region's
+            # order: |2 atan2(a . (b x c), 1 + a.b + b.c + c.a)| of the three directions (SciPy's calculate_solid_angles)
+            var ax = _about(points, t * 3, u, at.extra, 0, radius)
+            var ay = _about(points, t * 3, u, at.extra, 1, radius)
+            var az = _about(points, t * 3, u, at.extra, 2, radius)
+            var before = at.center + 3 * Int(i32[at.ring + begin + held - 1])
+            var cx = _about(u, before, u, at.extra, 0, radius)
+            var cy = _about(u, before, u, at.extra, 1, radius)
+            var cz = _about(u, before, u, at.extra, 2, radius)
+            var total = D64_ZERO
+            for k in range(held):  # the region's vertices
+                var here = at.center + 3 * Int(i32[at.ring + begin + k])
+                var bx = _about(u, here, u, at.extra, 0, radius)
+                var by = _about(u, here, u, at.extra, 1, radius)
+                var bz = _about(u, here, u, at.extra, 2, radius)
+                var det = dadd(
+                    dsub(dmul(ax, dsub(dmul(by, cz), dmul(bz, cy))), dmul(ay, dsub(dmul(bx, cz), dmul(bz, cx)))),
+                    dmul(az, dsub(dmul(bx, cy), dmul(by, cx))))
+                var ab = dadd(dadd(dmul(ax, bx), dmul(ay, by)), dmul(az, bz))
+                var bc = dadd(dadd(dmul(bx, cx), dmul(by, cy)), dmul(bz, cz))
+                var ca = dadd(dadd(dmul(cx, ax), dmul(cy, ay)), dmul(cz, az))
+                var under = dadd(D64_ONE, dadd(dadd(ab, bc), ca))
+                total = dadd(total, dabs(dmul(D64_TWO, datan2_words(det, under))))
+                cx = bx
+                cy = by
+                cz = bz
+            size = dmul(total, u[param + PARAM_RADIUS2])
+        elif a0 == 2:
+            # half the arc of each of the point's two edges: an edge's arc is the angle of its chord, 2 atan2(chord,
+            # sqrt(4 r^2 - chord^2)), or the rest of the circle when the edge's normal points away from its points
+            var total = D64_ZERO
+            var four = dadd(D64_TWO, D64_TWO)
+            for e in range(begin, begin + held):  # the point's edges
+                var s = Int(i32[at.hold + e])
+                var p0 = Int(i32[at.vert + 2 * s])
+                var p1 = Int(i32[at.vert + 2 * s + 1])
+                var x0 = dsub(points[2 * p0], u[at.extra])
+                var y0 = dsub(points[2 * p0 + 1], u[at.extra + 1])
+                var gx = dsub(dsub(points[2 * p1], u[at.extra]), x0)
+                var gy = dsub(dsub(points[2 * p1 + 1], u[at.extra + 1]), y0)
+                var chord2 = dadd(dmul(gx, gx), dmul(gy, gy))
+                var rest = dsub(dmul(four, u[param + PARAM_RADIUS2]), chord2)
+                if dlt(rest, D64_ZERO):
+                    rest = D64_ZERO
+                var theta = dmul(D64_TWO, datan2_words(dsqrt(chord2), dsqrt(rest)))
+                var side = dadd(dmul(x0, dsub(u[at.center + 2 * s], u[at.extra])),
+                                dmul(y0, dsub(u[at.center + 2 * s + 1], u[at.extra + 1])))
+                if dlt(side, D64_ZERO):
+                    theta = dsub(dadd(D64_PI, D64_PI), theta)
+                total = dadd(total, theta)
+            size = dmul(radius, dmul(total, D64_HALF))
+        u[planes + at.f * (dim + 1) + t] = dcanon0(size)
+    elif STEP == TAB_HS_ROOT:
+        if i32[at.mark + t] != 0:
+            var g = Int(i32[at.pos + t])
+            var offset = u[at.face + t * (dim + 1) + dim]
+            var under = dneg(offset)
+            for c in range(dim):
+                var part = u[at.face + t * (dim + 1) + c]
+                u[planes + g * (dim + 1) + c] = part
+                u[at.center + g * dim + c] = dcanon0(dadd(ddiv(part, under), u[at.extra + c]))
+            u[planes + g * (dim + 1) + dim] = offset
+    elif STEP == TAB_FL_KEY:
+        if a1 == 1:
+            vals[t] = UInt32(t)
+            keys[t] = UInt32(i32[at.vert + t])
+        else:
+            keys[t] = UInt32(i32[at.vertex + Int(vals[t]) // dim])
+    elif STEP == TAB_FL_NEW:
+        var fresh = t == 0 or keys[t - 1] != keys[t]
+        if not fresh:
+            fresh = i32[at.vert + Int(vals[t - 1])] != i32[at.vert + Int(vals[t])]
+        i32[at.mark + t] = Int32(1) if fresh else Int32(0)
+    elif STEP == TAB_FL_PUT:
+        if i32[at.mark + t] != 0:
+            i32[at.item + Int(i32[at.pos + t])] = i32[at.vert + Int(vals[t])]
+    elif STEP == TAB_FL_PTR:
+        i32[at.more + t] = i32[at.pos + _below(keys, a0, UInt32(t))]
+    else:
+        comptime assert STEP == TAB_FIND
+        # a straight walk: from simplex 0, through the first side the point is beyond, until none is (the simplex holds
+        # it) or the side has no simplex across (the point is outside the hull). A corner's sign is that of the simplex
+        # with the point in the corner's place against the simplex's own.
+        var d = at.given
+        var first = a0 & 0xFFFFFFFF
+        var m = a0 >> 32
+        var p = first + t
+        var slack = UInt64(a1)
+        var digits = u.unsafe_offset(at.digit + t * count).unsafe_origin_cast[MutUntrackedOrigin]()
+        var found = -2
+        var zeros = 0  # bit c: the point is on the plane of the side across from corner c
+        var cur = 0
+        for _ in range(m + 1):
+            var row = at.vert + cur * dim
+            var own = orient_cell(i32, row, -1, 0, d, n, slack, points, mant, shift, powers, width_of_powers, primes, count,
+                                  a, digits)
+            var moved = False
+            zeros = 0
+            for c in range(dim):
+                var s = orient_cell(i32, row, c, p, d, n, slack, points, mant, shift, powers, width_of_powers, primes,
+                                    count, a, digits)
+                if s == 0:
+                    zeros |= 1 << c
+                elif s != own:
+                    var following = Int(i32[at.nbr + cur * dim + c])
+                    if following < 0:
+                        found = -1
+                    else:
+                        cur = following
+                    moved = True
+                    break
+            if found == -1:
+                break
+            if not moved:
+                found = cur
+                break
+        if found == -2:
+            # no walk ended (points on one sphere are cut one fixed way, which a straight walk can go round in): every
+            # simplex in turn, so the first that holds the point is the lowest
+            zeros = 0
+            found = -1
+            for r in range(m):
+                var row = at.vert + r * dim
+                var own = orient_cell(i32, row, -1, 0, d, n, slack, points, mant, shift, powers, width_of_powers, primes,
+                                      count, a, digits)
+                var inside = True
+                for c in range(dim):
+                    var s = orient_cell(i32, row, c, p, d, n, slack, points, mant, shift, powers, width_of_powers, primes,
+                                        count, a, digits)
+                    if s != 0 and s != own:
+                        inside = False
+                        break
+                if inside:
+                    found = r
+                    break
+        if found >= 0 and zeros != 0:
+            # on a side: every simplex with the corners the point is not across from holds it. The lowest of them, so a
+            # point on a shared side has one answer: the rows that hold the first such corner, ascending
+            var row = at.vert + found * dim
+            var anchor = 0
+            for c in range(dim):
+                if (zeros >> c) & 1 == 0:
+                    anchor = Int(i32[row + c])
+                    break
+            for e in range(Int(i32[at.ptr + anchor]), Int(i32[at.ptr + anchor + 1])):
+                var r = Int(i32[at.hold + e])
+                if r >= found:
+                    break
+                var all = True
+                for c in range(dim):
+                    if (zeros >> c) & 1 == 0 and _place_of(i32, at.vert, dim, r, i32[row + c]) < 0:
+                        all = False
+                if all:
+                    found = r
+                    break
+        i32[at.one + p] = Int32(found)
 
 
 @always_inline
