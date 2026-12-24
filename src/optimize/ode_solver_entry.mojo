@@ -6,7 +6,8 @@ DenseOutput, as four functions of the optimize family's entry (operations 19 to 
 family table's operation 6 (optimize/ivp_body.mojo) takes up a workspace where the last call left it, so a solver IS that
 workspace, and a step is one call of at most one step (IV_STEPS 1). No second body of any method.
 
-THE STATE a solver object holds: `words` (2, W) and `counts` (2, K), the float32 workspace and the int32 words of
+THE STATE a solver object holds: `words` (2, W) and `counts` (2, K, int64 to a caller, as every integer an object holds),
+the float32 workspace and the int32 words of
 `ivp_problem`, row 0 before the last step and row 1 now. The dense output of a step is the same step taken once more from
 row 0 with the times asked for as t_eval: one step's work a call, and the numbers solve_ivp gives at those times. What no
 step has written is 0, and a step that ends the integration leaves row 1 as it was: every word is the same on every column.
@@ -17,14 +18,14 @@ read by its own `ivp_plan`, with these words in place of what a solver has not:
   ints  73  the status (0 running, 1 finished, -1 failed); 84, 85, 17 nfev, njev, nlu so far
 Python-free, no state. A step copies two workspaces: 4 (W + K) words beside the step's own work."""
 from checks.numerics import _nd_nan
-from core.fn_entry_kit import field_f64
+from core.fn_entry_kit import field_f64, field_i64
 from core.fn_f5_shared import F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_mint
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import MEMBER_F32, MEMBER_I64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.result_array import ResultArray, result_notices_append
-from optimize.fn_shared import opt_put, opt_put_int, opt_shape
+from optimize.fn_shared import opt_put, opt_shape
 from optimize.ivp_body import _FS_T, _FS_T_OLD
 from optimize.ivp_fn_entry import IvpPlan, _band, ivp_plan
 from optimize.lsoda_table import LsodaOptions
@@ -54,7 +55,6 @@ comptime _INTS = 86
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
 def _one(a: F5IntPtr, q: F5IntPtr, k: Int, name: String) raises -> Float64:
@@ -124,7 +124,11 @@ def _held(a: F5IntPtr, q: F5IntPtr, plan: IvpPlan, second: Bool, mut words: List
         raise Error("ValueError: " + String(_WHERE) + ": words and counts are not the state of a solver of this fun and method")
     var row = 1 if second else 0
     words.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=a[_A_WORDS]) + row * plan.words, length=plan.words))
-    counts.extend(Span(unsafe_ptr=_I32P(unsafe_from_address=a[_A_COUNTS]) + row * plan.ints, length=plan.ints))
+    var held = F5IntPtr(unsafe_from_address=a[_A_COUNTS]) + row * plan.ints
+    for k in range(plan.ints):  # small-loop(a dozen ints and an implicit method's pivots)
+        if held[k] < Int(Int32.MIN) or held[k] > Int(Int32.MAX):
+            raise Error("ValueError: " + String(_WHERE) + ": counts are not the state of a solver of this fun and method")
+        counts.append(Int32(held[k]))
 
 
 def _answer(plan: IvpPlan, t: Float64, t_old: Float64, var y: ResultArray, status: Int, nfev: Int, njev: Int, nlu: Int,
@@ -135,21 +139,21 @@ def _answer(plan: IvpPlan, t: Float64, t_old: Float64, var y: ResultArray, statu
     fields.append(_time("t", t))
     fields.append(y^)
     fields.append(_time("t_old", t_old))
-    fields.append(opt_put_int("status", status))
-    fields.append(opt_put_int("nfev", nfev))
-    fields.append(opt_put_int("njev", njev))
-    fields.append(opt_put_int("nlu", nlu))
+    fields.append(field_i64("status", status))
+    fields.append(field_i64("nfev", nfev))
+    fields.append(field_i64("njev", njev))
+    fields.append(field_i64("nlu", nlu))
     var both = List[Float32](capacity=2 * plan.words)
     both.extend(Span(before))
     both.extend(Span(now))
     fields.append(opt_put("words", both, 0, [2, plan.words]))
-    var counts = f5_field("counts", MEMBER_I32, [2, plan.ints], False)
-    var at = _I32P(unsafe_from_address=f5_addr(counts))
+    var counts = f5_field("counts", MEMBER_I64, [2, plan.ints], False)
+    var at = F5IntPtr(unsafe_from_address=f5_addr(counts))
     for k in range(plan.ints):  # small-loop(a dozen ints and an implicit method's pivots)
-        at[k] = before_counts[k]
-        at[plan.ints + k] = now_counts[k]
+        at[k] = Int(before_counts[k])
+        at[plan.ints + k] = Int(now_counts[k])
     fields.append(counts^)
-    fields.append(opt_put_int("method", plan.p[IV_METHOD]))
+    fields.append(field_i64("method", plan.p[IV_METHOD]))
     if len(notices) > 0:
         result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
     f5_mint(fields^, result)

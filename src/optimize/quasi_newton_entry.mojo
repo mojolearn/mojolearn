@@ -26,7 +26,7 @@ from core.fn_words import fn_word_int
 from core.member_abi import MEMBER_F64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import ResultArray, result_notices_append
-from optimize.fn_shared import opt_put_int
+from core.fn_entry_kit import field_i64
 from optimize.quasi_newton_run import (
     QN_BLEND, QN_CHUNK, QN_CURVE, QN_DOWN, QN_LESS, QN_PAIR, QN_REST, QN_SPREAD, QN_TAKE, QN_TIMES, QN_UNIT, QN_UP, QnArgs,
     QuasiRun, qn_words,
@@ -66,8 +66,8 @@ def _zero(v: List[Float64]) -> Bool:
 def _matrix_fields(m: List[Float64], n: Int, first: Int, kind: Int) -> List[ResultArray]:
     var fields = List[ResultArray]()
     fields.append(_put("matrix", m, [n, n]))
-    fields.append(opt_put_int("first", first))
-    fields.append(opt_put_int("approx", kind))
+    fields.append(field_i64("first", first))  # (int64: a language holds either as the integer a later call takes)
+    fields.append(field_i64("approx", kind))
     return fields^
 
 

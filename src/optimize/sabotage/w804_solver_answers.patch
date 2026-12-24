@@ -5,11 +5,11 @@ diff --git a/optimize/ode_solver_entry.mojo b/optimize/ode_solver_entry.mojo
      fields.append(_time("t", t))
      fields.append(y^)
      fields.append(_time("t_old", t_old))
--    fields.append(opt_put_int("status", status))
-+    fields.append(opt_put_int("status", status + 1))  # SABOTAGE (w804-solver-answers): finished too early
-     fields.append(opt_put_int("nfev", nfev))
-     fields.append(opt_put_int("njev", njev))
-     fields.append(opt_put_int("nlu", nlu))
+-    fields.append(field_i64("status", status))
++    fields.append(field_i64("status", status + 1))  # SABOTAGE (w804-solver-answers): finished too early
+     fields.append(field_i64("nfev", nfev))
+     fields.append(field_i64("njev", njev))
+     fields.append(field_i64("nlu", nlu))
 @@ -219,7 +219,7 @@
      if t_old != t_old:
          raise Error("RuntimeError: Dense output is available after a successful step was made.")

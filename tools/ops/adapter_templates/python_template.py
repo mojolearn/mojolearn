@@ -3740,7 +3740,7 @@ def object_lines(functions, def_names):
             args.append(texts[s["name"]])
         if o.get("varargs"):  # (lane w804: SciPy's Rbf(x, y, ..., d, function=...): its arrays by position, the rest by name)
             args = ["*%s" % o["varargs"]] + [a for a in args[1:] if a != "*"]
-        numbers =tuple(k for k, value in o["keeps"] if value)
+        numbers = tuple(k for k, value in o["keeps"] if value)
         body = []
         for param, rules in plan.object_rules(o["defaults"]):
             if param in {s["name"] for s in o["signature"]}:

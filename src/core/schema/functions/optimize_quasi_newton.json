@@ -9,8 +9,8 @@
       "entry_result": true,
       "outputs": [
         {"name": "matrix", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The approximation, (n, n), symmetric."},
-        {"name": "first", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "1 until an update has been made."},
-        {"name": "approx", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "0 for the Hessian, 1 for its inverse."}],
+        {"name": "first", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "1 until an update has been made."},
+        {"name": "approx", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "0 for the Hessian, 1 for its inverse."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
