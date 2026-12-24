@@ -35,7 +35,7 @@ nothing, or from stages that pay compares of their own below their leaf (the ass
 library unit, would have each runner compiled once a unit and every family that stages another's kinds proved apart: not
 taken). Two runs of adjacent words became one kind each, a SPAN, whose leaf halves its own words and then makes the call an
 ordinary leaf makes (`_launch_span`, `_host_span`: `_launch_kind[word]`, `_host_kind[word]`, the same kernel and grid):
-- the six EMPTY ids of the base family (x_prep/units.mojo OPS_EMPTY_FIRST .. OPS_EMPTY_END, 151 .. 156; five leaves saved in
+- the six EMPTY ids of the base family (OPS_EMPTY_FIRST .. OPS_EMPTY_END below, 151 .. 156; five leaves saved in
   every image that has them). No builder stages them, so no stage pays the span's three compares; a program that held one
   would still launch its empty kernel, as before.
 - lane w818's sixteen kinds of scikit-learn's numerical utilities (x_prep/sc_prep.mojo SP_UT_BASE, x_prep/utils_units.mojo;
@@ -53,7 +53,8 @@ Evaluated by the compiler only; nothing here runs. A leaf beside the families' u
 """
 from x_prep.func_special_words import SE_FIRST_WORD, se_code_known
 from x_prep.func_special import se_served
-from x_prep.units import N_OPS, OPS_EMPTY_END, OPS_EMPTY_FIRST
+from x_prep.units import N_OPS
+from covariance.words import COV_OPS_END
 from x_prep.py2mojo import P2M_BASE, P2M_N
 from x_prep.fam2 import F2_BASE, F2_N
 from x_prep.markers import SC_BASE, SC_N
@@ -89,6 +90,11 @@ comptime STAGE_SUMMARY_COUNT = SU_N + SV_N + SW_N + SR_N + SG_N + SQ_N + SB_N + 
 #: (`_launch_span`, `_host_span`). The numerical utilities' words, and the base family's empty ids where the image has them
 comptime STAGE_UTILITIES = SP_UT_BASE
 comptime STAGE_UTILITY_COUNT = UT_N
+#: the empty op ids of every image with ops past them, 151 .. 156 (x_prep/units.mojo `run_unit` has no unit for them and no
+#: builder stages them; the covariance family's ids end below them, the presence ops 157 .. begin above). An id of the run that
+#: gets a unit moves OPS_EMPTY_FIRST past it or OPS_EMPTY_END below it. Kept here, not beside N_OPS: only the runners read them
+comptime OPS_EMPTY_FIRST = COV_OPS_END
+comptime OPS_EMPTY_END = 157
 comptime STAGE_EMPTY = OPS_EMPTY_FIRST
 comptime STAGE_EMPTY_COUNT = (OPS_EMPTY_END - OPS_EMPTY_FIRST) if N_OPS >= OPS_EMPTY_END else 0
 #: one past the largest op word
@@ -171,7 +177,7 @@ def check_stage_kinds():
     comptime assert STAGE_UTILITIES >= SP_BASE and STAGE_UTILITIES + STAGE_UTILITY_COUNT <= SP_BASE + SP_N, (
         "x_prep: the numerical utilities' words left the SP range: STAGE_UTILITIES of x_prep/stage_split.mojo is their first")
     comptime assert N_OPS <= OPS_EMPTY_FIRST or N_OPS >= OPS_EMPTY_END, (
-        "x_prep: N_OPS ends inside the run of empty op ids: set OPS_EMPTY_FIRST and OPS_EMPTY_END of x_prep/units.mojo")
+        "x_prep: N_OPS ends inside the run of empty op ids: set OPS_EMPTY_FIRST and OPS_EMPTY_END of x_prep/stage_split.mojo")
     comptime assert stage_kinds_in[P2M_BASE, STAGE_WORDS]() == STAGE_KINDS_ABOVE, (
         "x_prep: the stage kinds above the base family changed: set STAGE_KINDS_ABOVE of x_prep/stage_split.mojo to the new"
         " count and read STAGE_HEADROOM; under 40 left, make the new kinds a span or rows of a kind of many words")

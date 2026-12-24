@@ -92,11 +92,6 @@ comptime IDN_FAM_OPS = IDN_CLASS_ONEPASS or IDN_SELECT_BLOCKED or IDN_PT_BLOCKED
 #: lane new-finance (2026-12-06): the last form was 142; it is COV_OPS_END (151) so every image carries the covariance
 #: units 142-150 (the other forms are past them already).
 comptime N_OPS = 178 if C08_DICTIONARY else (177 if IDN_FAM_OPS else (165 if IDN_INT_OPS else (162 if CAT_CLS2_PACK else COV_OPS_END)))
-#: (lane w821) the empty op ids of every image with ops past them, 151 .. 156 (`run_unit` below has no unit for them and no
-#: builder stages them): one run, which x_prep/stage_split.mojo gives ONE leaf of the stage dispatch where it took six. An id
-#: of the run that gets a unit moves OPS_EMPTY_FIRST past it (or OPS_EMPTY_END below it).
-comptime OPS_EMPTY_FIRST = COV_OPS_END
-comptime OPS_EMPTY_END = 157
 #: ops 157-161 (x_prep/cat_cls2.mojo, lane/apple-fast-gap-cls2) exist under CAT_PACK_OPS
 #: (CAT_CLS2_PACK, the FAST + Apple default, or IDN_LABEL, every IDENTICAL image)
 # TOMBSTONE: MOJOLEARN_X_PREP_FAST_CLS2_PACK_OFF (old path; the pack is the measured FAST+Apple default) deleted 2026-11-15 by lane/expdel2-09-base (comment only here); code recoverable at ddfc18c027.
