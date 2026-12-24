@@ -1755,7 +1755,9 @@ static void mc_take_states(mc_case *c, const mc_slot *answer, int64_t list) {
         mc_field f, fam;
         memset(&fam, 0, sizeof fam);
         if (mc_read(c, answer, of, &f) != 0) continue;
-        int has_family = mc_read_quiet(c, answer, "family", &fam, 1) == 0;
+        /* (lane w790: the families are int64; a get_params field "family" is a class's own parameter, GEE's, no family of
+           a state) */
+        int has_family = mc_read_quiet(c, answer, "family", &fam, 1) == 0 && fam.dtype == MOJOLEARN_DTYPE_I64;
         int64_t family = -1, state = 0;
         int scalar_handle = 0;
         if (has_family && at < f.count && at < fam.count) {
