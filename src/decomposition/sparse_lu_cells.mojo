@@ -36,10 +36,22 @@ against the ordering as given: a column is changed by the columns of its own sub
 THE SOLVES ON THE FRONTS. Forward, level by level from the leaves: a front's pivot rows in order (SV_DOWN_TRI), then
 its other rows (SV_DOWN_RECT), each row taking the front's multipliers in ascending pivot order; a row lies in one front
 a level, so the launches of a level write disjoint words, and a row has taken every earlier front's multipliers when
-its own front begins. Backward from the roots, a front's pivot rows from the last (SV_UP): a row takes its columns
-ascending, the front's own and then the later ones, all of ancestor fronts and so solved. Both are the orders of the
-rows of L and U as triangles, so a solution's words are those of the factorization by columns and of splu_solve on the
-factors. L's diagonal is one and is not stored.
+its own front begins. Backward from the roots: a pivot row takes its columns DESCENDING, the later ones (all of
+ancestor fronts, solved) and then the front's own from the last. L's diagonal is one and is not stored.
+
+ONE ORDER A ROW, SO THE THREADS CHANGE NO WORD. A row's answer is its right side less its terms, one fused step each:
+the word depends on the order of that row's own terms and on nothing else. The order is fixed, a row of L ascending
+and a row of U descending, and both are the orders a dense triangle allows to be split: going forward, once the first
+q columns are solved every row below them can take those columns, ascending, without waiting for a row between; going
+backward the same from the last column. (Ascending for U would make row k wait for row k + 1 whole: one thread a
+front.) So a large front is solved by blocks of the panel's columns: one thread a front and right side solves the
+block's own triangle (SV_DOWN_BLOCK, SV_UP_BLOCK: its rows, each over the block's columns in the order), then one
+thread a row and right side takes the block's columns in an in-thread loop in the order (SV_DOWN_ROWS, SV_UP_ROWS; a
+row's later columns before any block, SV_UP_OUT). Every row meets the blocks in the order and each block's columns in
+the order: the same sequence of steps as one thread walking the row (SV_DOWN_TRI, SV_DOWN_RECT and SV_UP, which a small
+front takes), whatever the panel, and as a row of the triangle (decomposition/sparse_work_cells.mojo `_solve_row`,
+which reads a lower row ascending and an upper one descending). So a solution has the same words by fronts and by
+columns, and from splu_solve on the factors. The units of a launch write their own row's word alone.
 
 THE WORDS a cell reads: t the table (int64), x the lists (int32), z the state (int32), v the fronts, w the threshold and
 A's values, y and s the right sides and the solution. No launch, no allocation and no state in this file."""
@@ -99,6 +111,11 @@ comptime SV_DOWN_TRI = 12
 comptime SV_DOWN_RECT = 13
 comptime SV_UP = 14
 comptime SV_ORDER = 15
+comptime SV_DOWN_BLOCK = 16
+comptime SV_DOWN_ROWS = 17
+comptime SV_UP_OUT = 18
+comptime SV_UP_BLOCK = 19
+comptime SV_UP_ROWS = 20
 
 
 struct LuArgs(ImplicitlyCopyable, Movable):
@@ -392,11 +409,37 @@ def lu_cell[CELL: Int](u: Int, a: LuArgs, t: StIntPtr, x: I32Ptr, z: I32Ptr, v: 
             for q in range(np):
                 held = lu_step(row[q], y[Int(ids[q]) * a.width + c], held)
             y[at] = held
+    elif CELL == SV_DOWN_BLOCK:
+        # a large front's pivot rows k0 + 1 .. of the block k0 .. k1 - 1, one right side: the block's own columns
+        var c = u % a.width
+        var f = t + Int(x[a.o1 + u // a.width]) * LU_FRONT
+        var end = min(a.k1, Int(f[F_PIVOTS]))
+        var b = v + Int(f[F_VALUES])
+        var nc = Int(f[F_COLS])
+        var ids = z + Int(f[F_IDS])
+        for k in range(a.k0 + 1, end):
+            var at = Int(ids[k]) * a.width + c
+            var held = y[at]
+            for q in range(a.k0, k):
+                held = lu_step(b[k * nc + q], y[Int(ids[q]) * a.width + c], held)
+            y[at] = held
+    elif CELL == SV_DOWN_ROWS:
+        # a row below the block, a pivot's or not: the block's columns, ascending
+        var c = u % a.width
+        var i = 0
+        var f = t + Int(x[_find(SUM_ROWS, u // a.width, a, t, i)]) * LU_FRONT
+        var end = min(a.k1, Int(f[F_PIVOTS]))
+        if i >= end and a.k0 < end:
+            var row = v + Int(f[F_VALUES]) + i * Int(f[F_COLS])
+            var ids = z + Int(f[F_IDS])
+            var at = Int(ids[i]) * a.width + c
+            var held = y[at]
+            for q in range(a.k0, end):
+                held = lu_step(row[q], y[Int(ids[q]) * a.width + c], held)
+            y[at] = held
     elif CELL == SV_UP:
-        # U x = z in a front's pivot rows, one right side, from the last; x lies by the columns' order. A row takes
-        # its columns ascending, the front's own and then the later ones (all of ancestor fronts, solved): the order
-        # of a row of U as a triangle (decomposition/sparse_work_cells.mojo `_solve_row`), so a solution has the same
-        # words by fronts and by columns
+        # U x = z in a small front's pivot rows, one right side, from the last; x lies by the columns' order. A row
+        # takes its columns descending: the later ones (all of ancestor fronts, solved), then the front's own
         var c = u % a.width
         var f = t + Int(x[a.o1 + u // a.width]) * LU_FRONT
         var np = Int(f[F_PIVOTS])
@@ -408,11 +451,60 @@ def lu_cell[CELL: Int](u: Int, a: LuArgs, t: StIntPtr, x: I32Ptr, z: I32Ptr, v: 
             var k = np - 1 - back
             var row = v + Int(f[F_VALUES]) + k * nc
             var held = y[Int(ids[k]) * a.width + c]
-            for j in range(k + 1, np):
-                held = lu_step(row[j], s[(first + j) * a.width + c], held)
-            for j in range(np, nc):
+            for o in range(nc - np):
+                var j = nc - 1 - o
                 held = lu_step(row[j], s[Int(list[j]) * a.width + c], held)
+            for inner in range(np - 1 - k):
+                var j = np - 1 - inner
+                held = lu_step(row[j], s[(first + j) * a.width + c], held)
             s[(first + k) * a.width + c] = trsm_pivot_d64(held, row[k])
+    elif CELL == SV_UP_OUT:
+        # a pivot row of a large front: the later columns, descending; what is left stays in y
+        var c = u % a.width
+        var i = 0
+        var f = t + Int(x[_find(SUM_ROWS, u // a.width, a, t, i)]) * LU_FRONT
+        var np = Int(f[F_PIVOTS])
+        var nc = Int(f[F_COLS])
+        if i < np:
+            var row = v + Int(f[F_VALUES]) + i * nc
+            var list = x + Int(f[F_LIST])
+            var at = Int(z[Int(f[F_IDS]) + i]) * a.width + c
+            var held = y[at]
+            for o in range(nc - np):
+                var j = nc - 1 - o
+                held = lu_step(row[j], s[Int(list[j]) * a.width + c], held)
+            y[at] = held
+    elif CELL == SV_UP_BLOCK:
+        # a large front's pivot rows of the block k0 .. k1 - 1 from its last, one right side: the block's own columns
+        var c = u % a.width
+        var f = t + Int(x[a.o1 + u // a.width]) * LU_FRONT
+        var end = min(a.k1, Int(f[F_PIVOTS]))
+        var nc = Int(f[F_COLS])
+        var first = Int(f[F_FIRST])
+        var ids = z + Int(f[F_IDS])
+        for back in range(end - a.k0):
+            var k = end - 1 - back
+            var row = v + Int(f[F_VALUES]) + k * nc
+            var held = y[Int(ids[k]) * a.width + c]
+            for inner in range(end - 1 - k):
+                var j = end - 1 - inner
+                held = lu_step(row[j], s[(first + j) * a.width + c], held)
+            s[(first + k) * a.width + c] = trsm_pivot_d64(held, row[k])
+    elif CELL == SV_UP_ROWS:
+        # a pivot row above the block: the block's columns, descending
+        var c = u % a.width
+        var i = 0
+        var f = t + Int(x[_find(SUM_ROWS, u // a.width, a, t, i)]) * LU_FRONT
+        var end = min(a.k1, Int(f[F_PIVOTS]))
+        if i < a.k0 and a.k0 < end:
+            var row = v + Int(f[F_VALUES]) + i * Int(f[F_COLS])
+            var first = Int(f[F_FIRST])
+            var at = Int(z[Int(f[F_IDS]) + i]) * a.width + c
+            var held = y[at]
+            for back in range(end - a.k0):
+                var j = end - 1 - back
+                held = lu_step(row[j], s[(first + j) * a.width + c], held)
+            y[at] = held
     elif CELL == SV_ORDER:
         # the solution by the columns of A
         var k = u // a.width

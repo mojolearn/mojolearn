@@ -16,7 +16,9 @@ A SINGULAR matrix is said (`singular`), not raised: spsolve warns of it and the 
 for fronts (`plan.wide`) makes no factorization here: decomposition/sparse_square_run.mojo takes it by columns.
 
 THE SOLVES go up the levels with L and down them with U, every right side at once, on the fronts where they lie: spsolve
-and inv never bring a factor to the host.
+and inv never bring a factor to the host. A small front is one thread a right side; a large one is solved by blocks of
+the panel's columns, a thread a row, with the words one thread would make (decomposition/sparse_lu_cells.mojo ONE ORDER
+A ROW): no stage of a solve walks a large front in one thread.
 
 THE PERMUTATIONS ARE SciPy's (its SuperLU object, scipy/sparse/linalg/_dsolve/_add_newdocs.py: Pr = csc((ones, (perm_r,
 arange))), Pc = csc((ones, (arange, perm_c))), Pr A Pc = L U): row i of A is row perm_r[i] of L U and column j of A its
@@ -38,7 +40,8 @@ from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.sparse_lu_cells import (
     F_COLS, F_FACTOR, F_FIRST, F_IDS, F_LIST, F_PIVOTS, F_ROWS, LU_FRONT, LU_GATHER, LU_PIVOT, LU_PLACE, LU_PUSH, LU_ROW,
     LU_SCAN, LU_SMALL, LU_SMALL_WORDS, LU_SWAP, LU_TILE, LU_TRAIL, LU_UPDATE, LuArgs, SUM_CHUNKS, SUM_COLS,
-    SUM_ROWS, SUM_TILES, SV_DOWN_RECT, SV_DOWN_TRI, SV_ORDER, SV_UP, W_PIVOT, W_VALUES, lu_cell,
+    SUM_ROWS, SUM_TILES, SV_DOWN_BLOCK, SV_DOWN_RECT, SV_DOWN_ROWS, SV_DOWN_TRI, SV_ORDER, SV_UP, SV_UP_BLOCK,
+    SV_UP_OUT, SV_UP_ROWS, W_PIVOT, W_VALUES, lu_cell,
 )
 from decomposition.sparse_lu_plan import LU_MOST_AUTO, LuPlan, lu_plan
 from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_ordered, sp_send, sp_sent, sp_tasks, sp_turned
@@ -85,11 +88,11 @@ def _host_bytes() -> Int:
     var pages: Int
     var size: Int
     comptime if CompilationTarget.is_macos():
-        pages = external_call["sysconf", Int](c_int(200))
-        size = external_call["sysconf", Int](c_int(29))
+        pages = external_call["sysconf", Int](c_int(200))  # macOS <unistd.h>: _SC_PHYS_PAGES = 200
+        size = external_call["sysconf", Int](c_int(29))    # macOS <unistd.h>: _SC_PAGESIZE = 29
     else:
-        pages = external_call["sysconf", Int](c_int(85))
-        size = external_call["sysconf", Int](c_int(30))
+        pages = external_call["sysconf", Int](c_int(85))   # Linux <bits/confname.h>: _SC_PHYS_PAGES = 85
+        size = external_call["sysconf", Int](c_int(30))    # Linux <bits/confname.h>: _SC_PAGESIZE = 30
     return pages * size if pages > 0 and size > 0 else 0
 
 
@@ -261,14 +264,45 @@ struct SparseLu[DEVICE: Bool](Movable):
     def solve(mut self, width: Int) raises:
         """The `width` right sides in y, n rows of them, become the solutions, by the columns of A."""
         var levels = len(self.plan.small_at)
+        var panel = self.rules.panel
         for level in range(levels):  # driver-loop: over the levels, the children first
-            var a = self._args(self.plan.level_at[level], self.plan.level_at[level + 1], width=width)
-            self._run[SV_DOWN_TRI]((a.o2 - a.o1) * width, 32, a)
-            self._run[SV_DOWN_RECT](self._sum(SUM_ROWS, a.o1, a.o2) * width, 16, a)
+            var o1 = self.plan.level_at[level]
+            var middle = self.plan.small_at[level]
+            var o2 = self.plan.level_at[level + 1]
+            # a small front: one thread a right side walks its rows
+            var a = self._args(o1, middle, width=width)
+            self._run[SV_DOWN_TRI]((middle - o1) * width, 32, a)
+            self._run[SV_DOWN_RECT](self._sum(SUM_ROWS, o1, middle) * width, 16, a)
+            # the large ones, the most pivots first, by blocks of columns: the block's triangle, then every row below
+            var live = o2
+            var k0 = 0
+            while True:  # driver-loop: over the blocks of columns (each reads what the one before wrote)
+                while live > middle and self.plan.pivots[live - 1] <= k0:
+                    live -= 1
+                if live == middle:
+                    break
+                var block = self._args(middle, live, k0, k0 + panel, width)
+                self._run[SV_DOWN_BLOCK]((live - middle) * width, panel * panel // 2 + 8, block)
+                self._run[SV_DOWN_ROWS](self._sum(SUM_ROWS, middle, live) * width, panel + 8, block)
+                k0 += panel
         for back in range(levels):  # driver-loop: over the levels, the parents first
             var level = levels - 1 - back
-            var a = self._args(self.plan.level_at[level], self.plan.level_at[level + 1], width=width)
-            self._run[SV_UP]((a.o2 - a.o1) * width, 48, a)
+            var o1 = self.plan.level_at[level]
+            var middle = self.plan.small_at[level]
+            var o2 = self.plan.level_at[level + 1]
+            self._run[SV_UP]((middle - o1) * width, 48, self._args(o1, middle, width=width))
+            if middle < o2:
+                # the large ones: every pivot row's later columns, then the blocks of columns from the last
+                self._run[SV_UP_OUT](self._sum(SUM_ROWS, middle, o2) * width, 16, self._args(middle, o2, width=width))
+                var live = middle
+                var k0 = ((self.plan.pivots[middle] - 1) // panel) * panel
+                while k0 >= 0:  # driver-loop: over the blocks of columns, the last first
+                    while live < o2 and self.plan.pivots[live] > k0:
+                        live += 1
+                    var block = self._args(middle, live, k0, k0 + panel, width)
+                    self._run[SV_UP_BLOCK]((live - middle) * width, panel * panel // 2 + 8, block)
+                    self._run[SV_UP_ROWS](self._sum(SUM_ROWS, middle, live) * width, panel + 8, block)
+                    k0 -= panel
         self._run[SV_ORDER](self.plan.n * width, 1, self._args(0, 0, width=width))
 
     # ------------------------------------------------------------ the factors

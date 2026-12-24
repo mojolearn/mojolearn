@@ -6,8 +6,8 @@
 called by the host's tasks and by the kernel alike (decomposition/sparse_work_run.mojo), so every column makes the same
 words. A block of vectors is n rows of `width` words.
 
-  TR_   a substitution by level scheduling: a row is solved when the rows it reads are. A row takes its entries in stored
-        (ascending) order, each step cholesky/trsm_cell.mojo's; a wide level is one unit a row and right side, a run of
+  TR_   a substitution by level scheduling: a row is solved when the rows it reads are. A lower row takes its entries
+        ascending and an upper row descending, each step cholesky/trsm_cell.mojo's; a wide level is one unit a row and right side, a run of
         narrow levels one unit a right side, which walks their rows in order
   PT_   the rows of a block put or taken through a permutation
   SM_   the product 2nd = c (A - m I) 1st of a block and the sums of a Taylor series
@@ -92,15 +92,24 @@ struct WkArgs(ImplicitlyCopyable, Movable):
 
 @always_inline
 def _solve_row(r: Int, c: Int, width: Int, lower: Bool, unit: Bool, ptr: I32Ptr, idx: I32Ptr, val: StPtr, y: StPtr):
-    """y's word (r, c) becomes the solution's. A unit triangle's stored diagonal is not read."""
+    """y's word (r, c) becomes the solution's. A unit triangle's stored diagonal is not read. A lower row takes its
+    entries ascending and an upper row descending, each from the side its substitution comes from: the one order a row
+    in which a dense block of the triangle can be solved a row a thread (decomposition/sparse_lu_cells.mojo ONE ORDER A
+    ROW), so the fronts of a sparse LU and its factors as triangles give the same words. The direction is found before
+    the loop: a step of the place for the range's own, and no test an entry more."""
     var held = y[r * width + c]
     var pivot = D64_ONE
-    for e in range(Int(ptr[r]), Int(ptr[r + 1])):
+    var lo = Int(ptr[r])
+    var hi = Int(ptr[r + 1])
+    var e = lo if lower else hi - 1
+    var stride = 1 if lower else -1
+    for _ in range(hi - lo):
         var j = Int(idx[e])
         if j == r:
             pivot = val[e]
         elif (j < r) == lower:
             held = trsm_term_d64(val[e], y[j * width + c], held)
+        e += stride
     y[r * width + c] = held if unit else trsm_pivot_d64(held, pivot)
 
 

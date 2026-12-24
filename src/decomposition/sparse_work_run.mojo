@@ -20,8 +20,9 @@ upper triangle the same from the last row, with j > r). So every row a row reads
 one level read none of each other and are one launch; the levels in order are a valid order of the substitution. The
 diagonal entry is no dependency: it divides at the end, and with `unit` it is not read at all, whatever it holds. A
 bidiagonal triangle is the worst case, n levels of one row: narrow levels are walked in order by one unit a right side
-(TR_CHAIN), so a chain costs one launch a TR_WALK entries and not one a row. A row's steps are in its stored order,
-ascending columns, whichever way its level is run, so both ways and every column of the library make the same words.
+(TR_CHAIN), so a chain costs one launch a TR_WALK entries and not one a row. A row's steps are in one order,
+a lower row's columns ascending and an upper row's descending (decomposition/sparse_work_cells.mojo `_solve_row`),
+whichever way its level is run, so both ways and every column of the library make the same words.
 
 LIFETIMES. A list a queued copy reads is named after the wait that follows it. No state: a second binary compiling this
 file holds nothing."""

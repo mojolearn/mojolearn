@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_lu_cells.mojo b/decomposition/sparse_lu_cells.mojo
+--- a/decomposition/sparse_lu_cells.mojo
++++ b/decomposition/sparse_lu_cells.mojo
+@@ -502,7 +502,7 @@
+             var at = Int(z[Int(f[F_IDS]) + i]) * a.width + c
+             var held = y[at]
+             for back in range(end - a.k0):
+-                var j = end - 1 - back
++                var j = a.k0 + back  # SABOTAGE w798-solve-rows-reversed: a row above a block takes the block's columns ascending, not in U's order
+                 held = lu_step(row[j], s[(first + j) * a.width + c], held)
+             y[at] = held
+     elif CELL == SV_ORDER:

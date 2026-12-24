@@ -431,6 +431,51 @@ def _room_decides[DEVICE: Bool]() raises:
     require(one.levels == other.levels, "the record's levels differ by fronts and by columns")
 
 
+def _threads_change_no_word[DEVICE: Bool]() raises:
+    """Lane w798: a large front solved a row a thread, by blocks of columns, makes the words one thread makes walking
+    each row in the order (L ascending, U descending). The matrix is the verify test's 70 x 70, a[i, j] = (70 i + j) mod
+    71 without its zero diagonal: one front of 70 pivots and 4900 words, past what one unit takes. Its solutions of two
+    right sides by blocks of 32 columns, by blocks of 5, and by columns (whose triangles a single thread walks row
+    after row, the levels being one chain) are the same words."""
+    var n = 70
+    var ptr = List[Int]()
+    var idx = List[Int]()
+    var val = List[Float64]()
+    ptr.append(0)
+    for i in range(n):
+        for j in range(n):
+            var one = (70 * i + j) % 71
+            if one != 0:
+                idx.append(j)
+                val.append(Float64(one))
+        ptr.append(len(idx))
+    var a = _csr(n, n, ptr, idx, val)
+    var b = List[Float64]()
+    for i in range(2 * n):
+        b.append(Float64((i * 29) % 13) - 6.0)
+    var whole = LuRules(0)
+    var lu = SquareSolver[DEVICE](a, sp_turned(a), whole)
+    require(not lu.singular and not lu.by_columns, "the 70 x 70 front was not taken by fronts")
+    require(lu.fronts.plan.fronts == 1 and lu.fronts.plan.pivots[0] >= 64, "the matrix is not one front of 64 columns or more")
+    var x = _solved[DEVICE](a, whole, b, 2)
+    var short = LuRules(0)
+    short.panel = 5
+    var y = _solved[DEVICE](a, short, b, 2)
+    var columns = LuRules(0)
+    columns.most = 0
+    var z = _solved[DEVICE](a, columns, b, 2)
+    for i in range(2 * n):
+        require(x.host[i] == y.host[i], "a solution differs with the panel at " + String(i))
+        require(x.host[i] == z.host[i], "a row a thread and one thread a row differ at " + String(i))
+
+
+def test_a_row_a_thread_makes_one_thread_s_words() raises:
+    comptime if CPU_COLUMN_BUILD:
+        _threads_change_no_word[False]()
+    else:
+        _threads_change_no_word[True]()
+
+
 def test_the_memory_decides_the_way_and_no_word() raises:
     comptime if CPU_COLUMN_BUILD:
         _room_decides[False]()

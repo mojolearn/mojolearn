@@ -19,9 +19,10 @@ bits on every vendor do not depend on the way:
                step is passed over when its multiplier is zero, by columns when the multiplier or the entry of U is,
                and t - l u with t = -0 and l u = -0 makes +0); a zero is never a pivot, never a multiplier that is
                used and never a stored entry of L or U, so no answered word shows it
-  a solution   a row of L takes its columns ascending and so does a row of U, by fronts on the fronts (SV_DOWN_TRI,
-               SV_DOWN_RECT, SV_UP) and by columns through the two triangles (`factor_solve`): the same steps in the
-               same order, so the same words; splu followed by splu_solve takes them too
+  a solution   a row of L takes its columns ascending and a row of U descending, by fronts on the fronts (a row a
+               thread in a large front: decomposition/sparse_lu_cells.mojo ONE ORDER A ROW) and by columns through
+               the two triangles (`factor_solve`): the same steps in the same order, so the same words; splu followed
+               by splu_solve takes them too
   the record   its levels are the column elimination tree's (`LuPlan.tree_levels`), not the fronts'
 checks/native_tests/sparse_lu_check.mojo compares the two ways' factors, solutions and records word for word.
 
