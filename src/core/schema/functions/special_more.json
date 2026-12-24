@@ -445,21 +445,21 @@
     },
     {
       "name": "ellip_harm",
-      "doc": "The ellipsoidal harmonic (Lame function of the first kind) of degree n and number p at s, element by element over the broadcast arguments (scipy.special.ellip_harm). Degrees up to 40; NaN beyond, for p outside 1 to 2 n + 1 and unless 0 < h2 < k2. Example: ellip_harm(5, 8, 1, 1, 2.5) is 2.5.",
+      "doc": "The ellipsoidal harmonic (Lame function of the first kind) of degree n and number p at s, element by element over the broadcast arguments (scipy.special.ellip_harm). Degrees up to 1000, the error relative to the function's largest size in s's interval; NaN beyond, for p outside 1 to 2 n + 1 and unless 0 < h2 < k2. Example: ellip_harm(5, 8, 1, 1, 2.5) is 2.5.",
       "signature": ["h2", "k2", "n", "p", "s", "signm", "signn", "*", "device"], "entry": {"operation": 276}, "params": ["signm", "signn", "device"],
-      "arrays": [{"like": "s0", "name": "h2", "doc": "h squared, above 0."}, {"like": "s1", "name": "k2", "doc": "k squared, above h2, broadcast with it."}, {"like": "s2", "name": "n", "doc": "The degree, whole numbers from 0 to 40."}, {"like": "s3", "name": "p", "doc": "Which harmonic of the degree, whole numbers from 1 to 2 n + 1."}, {"like": "s4", "name": "s", "doc": "The ellipsoidal coordinate, real."}]
+      "arrays": [{"like": "s0", "name": "h2", "doc": "h squared, above 0."}, {"like": "s1", "name": "k2", "doc": "k squared, above h2, broadcast with it."}, {"like": "s2", "name": "n", "doc": "The degree, whole numbers from 0 to 1000."}, {"like": "s3", "name": "p", "doc": "Which harmonic of the degree, whole numbers from 1 to 2 n + 1."}, {"like": "s4", "name": "s", "doc": "The ellipsoidal coordinate, real."}]
     },
     {
       "name": "ellip_harm_2",
-      "doc": "The ellipsoidal harmonic (Lame function) of the second kind of degree n and number p at s, |s| >= sqrt(k2) (NaN between), element by element over the broadcast arguments (scipy.special.ellip_harm_2). Degrees up to 40, as ellip_harm. Example: ellip_harm_2(2, 4, 0, 1, 2.0) is 0.927037338650686.",
+      "doc": "The ellipsoidal harmonic (Lame function) of the second kind of degree n and number p at s, |s| >= sqrt(k2) (NaN between), element by element over the broadcast arguments (scipy.special.ellip_harm_2). Degrees up to 1000, as ellip_harm. Example: ellip_harm_2(2, 4, 0, 1, 2.0) is 0.927037338650686.",
       "signature": ["h2", "k2", "n", "p", "s", "*", "device"], "entry": {"operation": 277}, "params": ["device"],
-      "arrays": [{"like": "s0", "name": "h2", "doc": "h squared, above 0."}, {"like": "s1", "name": "k2", "doc": "k squared, above h2, broadcast with it."}, {"like": "s2", "name": "n", "doc": "The degree, whole numbers from 0 to 40."}, {"like": "s3", "name": "p", "doc": "Which harmonic of the degree, whole numbers from 1 to 2 n + 1."}, {"like": "s4", "name": "s", "doc": "The ellipsoidal coordinate, at least sqrt(k2) in size."}]
+      "arrays": [{"like": "s0", "name": "h2", "doc": "h squared, above 0."}, {"like": "s1", "name": "k2", "doc": "k squared, above h2, broadcast with it."}, {"like": "s2", "name": "n", "doc": "The degree, whole numbers from 0 to 1000."}, {"like": "s3", "name": "p", "doc": "Which harmonic of the degree, whole numbers from 1 to 2 n + 1."}, {"like": "s4", "name": "s", "doc": "The ellipsoidal coordinate, at least sqrt(k2) in size."}]
     },
     {
       "name": "ellip_normal",
-      "doc": "The normalization constant of the ellipsoidal harmonic of degree n and number p, element by element over the broadcast arguments (scipy.special.ellip_normal). Degrees up to 40, as ellip_harm. Example: ellip_normal(5, 8, 0, 1) is 4 pi.",
+      "doc": "The normalization constant of the ellipsoidal harmonic of degree n and number p, element by element over the broadcast arguments (scipy.special.ellip_normal). Degrees up to 1000, as ellip_harm. Example: ellip_normal(5, 8, 0, 1) is 4 pi.",
       "signature": ["h2", "k2", "n", "p", "*", "device"], "entry": {"operation": 278}, "params": ["device"],
-      "arrays": [{"like": "s0", "name": "h2", "doc": "h squared, above 0."}, {"like": "s1", "name": "k2", "doc": "k squared, above h2, broadcast with it."}, {"like": "s2", "name": "n", "doc": "The degree, whole numbers from 0 to 40."}, {"like": "s3", "name": "p", "doc": "Which harmonic of the degree, whole numbers from 1 to 2 n + 1."}]
+      "arrays": [{"like": "s0", "name": "h2", "doc": "h squared, above 0."}, {"like": "s1", "name": "k2", "doc": "k squared, above h2, broadcast with it."}, {"like": "s2", "name": "n", "doc": "The degree, whole numbers from 0 to 1000."}, {"like": "s3", "name": "p", "doc": "Which harmonic of the degree, whole numbers from 1 to 2 n + 1."}]
     },
     {
       "name": "bdtrik",

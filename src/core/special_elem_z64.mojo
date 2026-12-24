@@ -845,7 +845,8 @@ def z_wrightomega(z: Z64) -> Z64:
             if dle(z_spread(step), dmul(z_spread(w), _FACTOR_STOP)):
                 break
         return w
-    var branch = dceil_int(dmul(dsub(z[1], D64_PI), _INV_TWO_PI))
+    # (the float64 beside pi is below it: |Im z| up to that word is the principal strip, the lower edge as the upper)
+    var branch = 0 if dle(dabs(z[1]), D64_PI) else dceil_int(dmul(dsub(z[1], D64_PI), _INV_TWO_PI))
     var e = z_exp(z)
     return sx_lambertw(e[0], e[1], dfrom_int(branch), _1EM8)
 

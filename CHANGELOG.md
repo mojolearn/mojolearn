@@ -1114,7 +1114,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `spence`, the Riemann `zeta`, `log1p`, `expm1`, `xlogy`, `xlog1py`, `wrightomega`, the Bessel and Hankel functions with
   their derivatives and scaled forms, the spherical Bessel functions, `airy`, `airye`, `hyp0f1`, `hyp1f1`, `hyp2f1`, the
   orthogonal polynomials, the Legendre functions (`legendre_p`, `assoc_legendre_p`, their `_all` forms, `lqn`) and Carlson's
-  `elliprc`, `elliprd`, `elliprf`, `elliprg`. `y0_zeros`, `y1_zeros` and `y1p_zeros` take `complex=True`.
+  `elliprc`, `elliprd`, `elliprf`, `elliprg`, `elliprj`. `y0_zeros`, `y1_zeros` and `y1p_zeros` take `complex=True`. On a
+  branch cut the sign of a zero imaginary part names the side, as in C.
+- **`hyp1f1` at a negative `a` and an argument between 50 and some hundred** takes its asymptotic series only where the
+  series reaches the last place.
 - **Eighty-two more functions of `special`**: the modified Mathieu functions and the Fourier coefficients
   (`mathieu_modcem1` to `mathieu_modsem2`, `mathieu_even_coef`, `mathieu_odd_coef`); the spheroidal functions of the second
   kind, those of a given characteristic value and the characteristic values in sequence (`pro_rad2`, `pro_ang1_cv`,

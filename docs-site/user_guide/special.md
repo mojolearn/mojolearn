@@ -93,7 +93,9 @@ are below 2^53 (`gamma` and `factorial` up to 22!). `exact=True` of `comb`, `per
 numbers and returns int64; a count above 2^63 - 1 is refused, where SciPy's Python integers have no bound. Arguments
 are real, and complex where SciPy takes a complex one: the gamma and error functions, the integrals, the Bessel, Hankel
 and Airy functions, the hypergeometric functions, the orthogonal polynomials and the Legendre functions among them. A
-complex64 array gives a complex64 result, another complex argument complex128. The reference page of each function lists
+complex64 array gives a complex64 result, another complex argument complex128. On a branch cut the sign of a zero
+imaginary part names the side: `loggamma(-0.5 + 0j)` and `loggamma(complex(-0.5, -0.0))` are conjugate. (The Bessel
+functions take the upper side of the negative axis for both, as SciPy's do.) The reference page of each function lists
 the dtypes it takes. The Bessel functions take any order and any argument, however large; the reference page of `jv`
 states the one range of orders (above 2^31) without an answer.
 

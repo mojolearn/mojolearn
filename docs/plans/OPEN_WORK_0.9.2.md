@@ -419,9 +419,10 @@ w766a added 33 (the Kelvin functions, `itj0y0` to `itmodstruve0`, `besselpoly`, 
 `mathieu_a`, `mathieu_b`, `mathieu_cem`, `mathieu_sem`, `pro_cv`, `obl_cv`, `pro_ang1`, `obl_ang1`, `pro_rad1`, `obl_rad1`,
 `pbdv`, `pbvv`, `pbwa`) and the gradient and Hessian of `sph_harm_y`; not compiled, not run. Lane w792
 wrote the other 82 names (`functions/special_more.json`: the modified Mathieu functions, the spheroidal functions of the
-second kind and of a given characteristic value, `lqmn`, the ellipsoidal harmonics to degree 40, the zeros of the Kelvin
+second kind and of a given characteristic value, `lqmn`, the ellipsoidal harmonics to degree 1000, the zeros of the Kelvin
 functions, `erf` and the Fresnel integrals, the parameter inverses, the noncentral distributions and the rest); not compiled,
-not run. Not served there: the `orthopoly1d` constructors (`legendre`, `jacobi`, ..), convenience objects. The second bodies
+not run. Its audit (lane w799; not compiled, not run) added the complex `elliprj`, both sides of the branch cuts, `zeta` to
+|Im s| = 10^12 and complex Bessel orders to 10^12. Not served there: the `orthopoly1d` constructors (`legendre`, `jacobi`, ..), convenience objects. The second bodies
 of the Kolmogorov and Smirnov laws are gone (lane w769). The six GP kernels and
 Matern's general nu written by lane w737;
 HiGHS-class linear programming (lane w747, written, not compiled, not run: SciPy's `highs-ds` is a dual simplex

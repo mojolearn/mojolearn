@@ -103,12 +103,14 @@
     {
       "name": "eval_hermite",
       "doc": "The physicist's Hermite polynomial H_n(x), orthogonal with the weight exp(-x^2), element by element over the broadcast arguments (scipy.special.eval_hermite); 0 for a whole n < 0, NaN for a fractional one and for a degree above 10^6. Exact while the values are whole numbers below 2^53. Example: eval_hermite(3, 0.5) is -5.0.",
-      "signature": ["n", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 87}, "arrays": ["n", "x", "out"]
+      "signature": ["n", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 87},
+      "arrays": ["n", {"like": "x", "name": "x", "dtypes": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, broadcast with n."}, {"like": "out", "name": "out", "dtypes": ["F32", "F64"]}]
     },
     {
       "name": "eval_hermitenorm",
       "doc": "The probabilist's Hermite polynomial He_n(x), orthogonal with the weight exp(-x^2 / 2), element by element over the broadcast arguments (scipy.special.eval_hermitenorm). As eval_hermite. Example: eval_hermitenorm(3, 2.0) is 2.0.",
-      "signature": ["n", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 88}, "arrays": ["n", "x", "out"]
+      "signature": ["n", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 88},
+      "arrays": ["n", {"like": "x", "name": "x", "dtypes": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, broadcast with n."}, {"like": "out", "name": "out", "dtypes": ["F32", "F64"]}]
     },
     {
       "name": "roots_jacobi",
