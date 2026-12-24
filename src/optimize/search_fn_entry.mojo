@@ -16,6 +16,7 @@ The RESULT is minted by the operation. Once per call; no state."""
 from core.fn_f5_shared import f5_floats, f5_ints
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from optimize.dense_fn_run import dense_run
 from optimize.global_fn_entry import (
     annealing_run, basinhopping_run, brute_run, direct_run, evolution_run,
 )
@@ -26,6 +27,7 @@ from optimize.legacy_fn_entry import (
 )
 from optimize.root_fn_entry import fixed_point_run, fsolve_run, nonlin_run, root_run
 from optimize.quasi_newton_entry import QUASI_FIRST, quasi_newton_run
+from optimize.quasi_strategy import QUASI_NEW_FIRST, QUASI_NEW_LAST, quasi_strategy_run
 from optimize.search_request import SEARCH_FN_ADDRESSES, SEARCH_FN_FLOATS, SEARCH_FN_INTS, SearchCall
 from optimize.tools_body import ROSEN_HESSIAN, ROSEN_PRODUCT, ROSEN_SLOPE, ROSEN_VALUE
 from optimize.tools_fn_entry import (
@@ -34,8 +36,8 @@ from optimize.tools_fn_entry import (
 )
 
 comptime OPTIMIZE_SEARCH_ABI = "mojolearn.optimize.search.v1"
-comptime OPTIMIZE_SEARCH_OPERATION_COUNT = 49
-comptime OPTIMIZE_SEARCH_OPERATIONS = "1 root -;2 fsolve -;3 fixed_point -;4 lsq_linear -;5 differential_evolution -;6 dual_annealing -;7 basinhopping -;8 shgo -;9 direct -;10 brute -;11 fmin -;12 fmin_powell -;13 fmin_bfgs -;14 fmin_cg -;15 fmin_ncg -;16 fmin_l_bfgs_b -;17 fmin_tnc -;18 fmin_slsqp -;19 fminbound -;20 brent -;21 golden -;22 bracket -;23 leastsq -;24 line_search -;25 approx_fprime -;26 check_grad -;27 rosen -;28 rosen_der -;29 rosen_hess -;30 rosen_hess_prod -;31 quadratic_assignment -;32 Bounds -;33 LinearConstraint -;34 fmin_cobyla -;35 broyden1 -;36 broyden2 -;37 anderson -;38 newton_krylov -;39 linearmixing -;40 diagbroyden -;41 excitingmixing -;42 quasi_newton_start -;43 bfgs_update -;44 sr1_update -;45 quasi_newton_dot -;46 quasi_newton_matrix -;47 lbfgs_inverse_product -;48 lbfgs_inverse_dense -"
+comptime OPTIMIZE_SEARCH_OPERATION_COUNT = QUASI_NEW_LAST + 1
+comptime OPTIMIZE_SEARCH_OPERATIONS = "1 root -;2 fsolve -;3 fixed_point -;4 lsq_linear -;5 differential_evolution -;6 dual_annealing -;7 basinhopping -;8 shgo -;9 direct -;10 brute -;11 fmin -;12 fmin_powell -;13 fmin_bfgs -;14 fmin_cg -;15 fmin_ncg -;16 fmin_l_bfgs_b -;17 fmin_tnc -;18 fmin_slsqp -;19 fminbound -;20 brent -;21 golden -;22 bracket -;23 leastsq -;24 line_search -;25 approx_fprime -;26 check_grad -;27 rosen -;28 rosen_der -;29 rosen_hess -;30 rosen_hess_prod -;31 quadratic_assignment -;32 Bounds -;33 LinearConstraint -;34 fmin_cobyla -;35 broyden1 -;36 broyden2 -;37 anderson -;38 newton_krylov -;39 linearmixing -;40 diagbroyden -;41 excitingmixing -;42 quasi_newton_start -;43 bfgs_update -;44 sr1_update -;45 quasi_newton_dot -;46 quasi_newton_matrix -;47 lbfgs_inverse_product -;48 lbfgs_inverse_dense -;49 ode_solution_evaluate -;50 bfgs_new -;51 sr1_new -"
 
 
 def _name(operation: Int) -> String:
@@ -47,7 +49,8 @@ def _name(operation: Int) -> String:
         "check_grad", "rosen", "rosen_der", "rosen_hess", "rosen_hess_prod", "quadratic_assignment", "Bounds",
         "LinearConstraint", "fmin_cobyla", "broyden1", "broyden2", "anderson", "newton_krylov", "linearmixing",
         "diagbroyden", "excitingmixing", "quasi_newton_start", "bfgs_update", "sr1_update", "quasi_newton_dot",
-        "quasi_newton_matrix", "lbfgs_inverse_product", "lbfgs_inverse_dense",
+        "quasi_newton_matrix", "lbfgs_inverse_product", "lbfgs_inverse_dense", "ode_solution_evaluate",
+        "BFGS", "SR1",
     ]
     return names[operation].copy()
 
@@ -119,6 +122,10 @@ def _run[DEVICE: Bool](operation: Int, call: SearchCall) raises:
         bounds_run(call)
     elif operation == 33:
         linear_constraint_run(call)
+    elif operation == 49:
+        dense_run[DEVICE](call)
+    elif operation >= QUASI_NEW_FIRST:
+        quasi_strategy_run(operation, call)
     elif operation >= QUASI_FIRST:
         quasi_newton_run[DEVICE](operation, call)
     elif operation >= 35:

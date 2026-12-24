@@ -1,0 +1,37 @@
+diff --git a/signal/system_sums.mojo b/signal/system_sums.mojo
+--- a/signal/system_sums.mojo
++++ b/signal/system_sums.mojo
+@@ -85,13 +85,13 @@
+     _place(made.b, t.inputs, s.n, 0, t.b, t.n, t.inputs, 1.0)
+     _place(made.c, n, 0, 0, s.c, s.outputs, s.n, 1.0)
+     if series:
+-        _place(made.a, n, 0, s.n, _times(s.b, t.c, s.n, s.inputs, t.n), s.n, t.n, 1.0)
++        _place(made.a, n, 0, s.n, _times(s.b, t.c, s.n, s.inputs, t.n), s.n, t.n, 0.0)  # SABOTAGE (w813-system-sums): no coupling
+         _place(made.b, t.inputs, 0, 0, _times(s.b, t.d, s.n, s.inputs, t.inputs), s.n, t.inputs, 1.0)
+         _place(made.c, n, 0, s.n, _times(s.d, t.c, s.outputs, s.inputs, t.n), s.outputs, t.n, 1.0)
+         made.d = _times(s.d, t.d, s.outputs, s.inputs, t.inputs)
+         return made^
+     _place(made.b, t.inputs, 0, 0, s.b, s.n, s.inputs, 1.0)
+-    _place(made.c, n, 0, s.n, t.c, t.outputs, t.n, sign)
++    _place(made.c, n, 0, s.n, t.c, t.outputs, t.n, 0.0)  # SABOTAGE (w813-system-sums): the other output lost
+     for i in range(len(made.d)):  # small-loop(a system's matrices)
+         made.d[i] = s.d[i] + sign * t.d[i]
+     return made^
+@@ -100,7 +100,7 @@
+ def _by(values: List[Float64], k: Float64) -> List[Float64]:
+     var made = List[Float64](capacity=len(values))
+     for i in range(len(values)):  # small-loop(a system's matrices)
+-        made.append(m64(values[i], k))
++        made.append(values[i])  # SABOTAGE (w813-system-sums): not scaled
+     return made^
+
+
+@@ -160,7 +160,7 @@
+                 raise Error("ValueError: Cannot add systems with incompatible dimensions (" + _shape(s.outputs, s.inputs)
+                             + " and " + _shape(rows, cols) + ")")
+             for i in range(len(k)):  # small-loop(a system's matrices)
+-                s.d[i] += -k[i] if form == 1 else k[i]
++                s.d[i] += 0.0  # SABOTAGE (w813-system-sums): the gain not added
+     var names: List[String] = ["A", "B", "C", "D"]
+     var made = FnResult(names^, List[Int](length=4, fill=FN_F64))
+     put_f64(made, 0, s.a, [s.n, s.n])

@@ -10,14 +10,14 @@
   op 4 is_valid_dm, 5 is_valid_y                    array 0; float 0 tol; ints 40 throw, 41 warning, 42 the name's bytes.
                                                     Field valid
   op 6 num_obs_dm, 7 num_obs_y                      array 0. Field n
-  op 8 rectangle, 9 rectangle_volume                arrays 0 maxes, 1 mins. Fields maxes, mins; volume (lane w807:
+  op 8 rectangle, 9 rectangle_volume                arrays 0 maxes, 1 mins. Fields maxes, mins, bounds; volume (lane w807:
                                                     scipy.spatial.Rectangle's constructor and methods, the functions its
                                                     object calls, core/schema/functions/spatial_rectangle.json)
   op 10 rectangle_split                             the same; int 40 d, float 0 split. Fields less_maxes, less_mins,
                                                     greater_maxes, greater_mins
   op 11 rectangle_min_distance_point, 12 max        the same and array 2 x; float 0 p. Field distance
-  op 13 rectangle_min_distance_rectangle, 14 max    the same and arrays 2 other_maxes, 3 other_mins; float 0 p. Field distance
-  addresses 0 .. 2 the arrays (float64), 3 the name (ops 13 and 14: a fourth array); ints 9 k array k's rank,
+  op 13 rectangle_min_distance_rectangle, 14 max    the same and array 2 other (the other's bounds); float 0 p. Field distance
+  addresses 0 .. 2 the arrays (float64), 3 the name; ints 9 k array k's rank,
   9 k + 1 .. 9 k + 8 its extents
 
 WHERE. The distances of points (ops 0, 1, 11 .. 14), the points of an arc (op 2) and the directed Hausdorff distance
@@ -180,23 +180,50 @@ def _np_lesser(a: Float64, b: Float64) -> Float64:
     return a if a <= b else b
 
 
-def _box(a: FnIntPtr, q: FnIntPtr, top: Int, low: Int) raises -> List[Float64]:
-    """A Rectangle of the arrays `top` (maxes) and `low` (mins) as SciPy's constructor holds it: m lows, then m highs, each
-    the lesser and the greater of the two given a coordinate."""
-    var xt = _array(a, q, top)
-    var xl = _array(a, q, low)
+def _box(a: FnIntPtr, q: FnIntPtr) raises -> List[Float64]:
+    """The Rectangle of the arrays 0 (maxes) and 1 (mins) as SciPy's constructor holds it (`_ordered`)."""
+    var xt = _array(a, q, 0)
+    var xl = _array(a, q, 1)
     if xt.rank() != 1 or xl.rank() != 1 or xt.count() != xl.count():
         raise Error("ValueError: mojolearn.spatial.Rectangle: maxes and mins must be one-dimensional and of one length, "
             + "got shapes " + fn_shape_text(xt.dims) + " and " + fn_shape_text(xl.dims))
     var m = xt.count()
-    var highs = fn_numbers(xt.address, m)
-    var lows = fn_numbers(xl.address, m)
+    return _ordered(fn_numbers(xt.address, m), fn_numbers(xl.address, m))
+
+
+def _other_box(a: FnIntPtr, q: FnIntPtr) raises -> List[Float64]:
+    """The other Rectangle, array 2: its maxes and its mins, the two rows of a rectangle's `bounds` (`_ordered`)."""
+    var x = _array(a, q, 2)
+    if x.rank() != 2 or x.dims[0] != 2:
+        raise Error("ValueError: mojolearn.spatial.Rectangle: other takes a Rectangle, or its bounds: the maxes and the "
+            + "mins as two rows, got shape " + fn_shape_text(x.dims))
+    var m = x.dims[1]
+    var rows = fn_numbers(x.address, 2 * m)
+    var highs = List[Float64](capacity=m)
+    var lows = List[Float64](capacity=m)
+    for k in range(m):  # small-loop(a rectangle's coordinates)
+        highs.append(rows[k])
+        lows.append(rows[m + k])
+    return _ordered(highs, lows)
+
+
+def _ordered(highs: List[Float64], lows: List[Float64]) -> List[Float64]:
+    """A rectangle's words here: m lows, then m highs, each the lesser and the greater of the two given a coordinate."""
+    var m = len(highs)
     var box = List[Float64](capacity=2 * m)
     for k in range(m):  # small-loop(a rectangle's coordinates)
         box.append(_np_lesser(highs[k], lows[k]))
     for k in range(m):  # small-loop(a rectangle's coordinates)
         box.append(_np_greater(highs[k], lows[k]))
     return box^
+
+
+def _repeated(box: List[Float64], m: Int) -> List[Float64]:
+    """The rectangle of m axes that has the one interval of `box` along each."""
+    var made = List[Float64](length=2 * m, fill=box[0])
+    for k in range(m, 2 * m):  # small-loop(a rectangle's coordinates)
+        made[k] = box[1]
+    return made^
 
 
 def _p_admit(p: Float64) raises:
@@ -206,10 +233,10 @@ def _p_admit(p: Float64) raises:
 
 def _rectangle(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """`scipy.spatial.Rectangle`'s constructor and methods, as the functions its object calls (module note)."""
-    var box = _box(a, q, 0, 1)
+    var box = _box(a, q)
     var m = len(box) // 2
     if operation == PT_RECTANGLE:
-        var made = FnResult([String("maxes"), String("mins")], [FN_F64, FN_F64])
+        var made = FnResult([String("maxes"), String("mins"), String("bounds")], [FN_F64, FN_F64, FN_F64])
         var highs = List[Float64](capacity=m)
         var lows = List[Float64](capacity=m)
         for k in range(m):  # small-loop(a rectangle's coordinates)
@@ -217,6 +244,9 @@ def _rectangle(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> 
             highs.append(box[m + k])
         _put(made, 0, highs, [m])
         _put(made, 1, lows, [m])
+        # (the rectangle as one array, what a method that takes another Rectangle is given: lane w819)
+        highs.extend(lows^)
+        _put(made, 2, highs, [2, m])
         return made^
     if operation == PT_RECT_VOLUME:
         var volume = 1.0
@@ -283,12 +313,19 @@ def _rectangle(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> 
         _ = len(box)  # (read through its address until here)
         return made^
     # the two rectangles' gap a coordinate, then its norm against zeros, as SciPy takes it
-    var other = _box(a, q, 2, 3)
-    if len(other) != 2 * m:
-        var own: List[Int] = [m]
-        var theirs: List[Int] = [len(other) // 2]
-        raise Error("ValueError: operands could not be broadcast together with shapes " + fn_shape_text(own) + " "
-                    + fn_shape_text(theirs))
+    var other = _other_box(a, q)
+    var theirs = len(other) // 2
+    if theirs != m:  # (NumPy's broadcast: one interval stands for every axis)
+        if theirs != 1 and m != 1:
+            var own: List[Int] = [m]
+            var others: List[Int] = [theirs]
+            raise Error("ValueError: operands could not be broadcast together with shapes " + fn_shape_text(own) + " "
+                        + fn_shape_text(others))
+        if m == 1:
+            box = _repeated(box, theirs)
+            m = theirs
+        else:
+            other = _repeated(other, m)
     var gap = List[Float64](capacity=m)
     var zeros = List[Float64](length=m, fill=0.0)
     for k in range(m):  # small-loop(a rectangle's coordinates)

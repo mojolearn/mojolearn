@@ -3198,6 +3198,14 @@ def function_slot(f):
     return "_F_%s" % re.sub(r"[^A-Za-z0-9_]", "_", f["path"])
 
 
+def tuples_of_each(f):
+    """{a Python tuple argument of function f: how many items it has} where one array given alone is every item (lane w819;
+    the manifest's "python_tuple" with "alone": "each": count_neighbors(weights=w) weighs both trees)."""
+    each = [a["python_tuple"]["param"] for a in f["arrays"]
+            if isinstance(a.get("python_tuple"), dict) and a["python_tuple"].get("alone") == "each"]
+    return {name: each.count(name) for name in each}
+
+
 def function_lines(f, def_name=None):
     """The function's slot and its def. `def_name` (functions_py: the name rule of one generated file): the def's
     name in functions_generated.py where two modules' functions share a leaf name; Python's name is then set back."""
@@ -3220,6 +3228,7 @@ def function_lines(f, def_name=None):
             tuples.add(a["python_tuple"]["param"])
             if a["python_tuple"].get("alone") is True:
                 alone.add(a["python_tuple"]["param"])
+    each = tuples_of_each(f)
     if folded:
         seen, kept = set(), []
         for s in args:
@@ -3230,7 +3239,7 @@ def function_lines(f, def_name=None):
                     continue
                 seen.add(pname)
                 # (a python_tuple argument defaults to Python's empty tuple, minimize(fun, x0, args=()))
-                kept.append((pname + ("=()" if pname in tuples else "=None")) if "=" in s else pname)
+                kept.append((pname + ("=()" if pname in tuples and pname not in each else "=None")) if "=" in s else pname)
             else:
                 kept.append(s)
         args = kept
@@ -3242,7 +3251,9 @@ def function_lines(f, def_name=None):
         arrays = [(n, ("_pair_item(%s, %d, %r, %r)" % (folded[n][0], folded[n][1], folded[n][0], f["path"])
                        if folded[n][0] in pairs else ("_items_of_tuples(%s, %d)" % folded[n] if n in listed
                                                       else "_item(%s, %d)" % (
-                           ("_tuple_of(%s)" % folded[n][0]) if folded[n][0] in alone else folded[n][0], folded[n][1]))))
+                           ("_tuple_of(%s)" % folded[n][0]) if folded[n][0] in alone
+                           else ("_tuple_of(%s, %d)" % (folded[n][0], each[folded[n][0]])) if folded[n][0] in each
+                           else folded[n][0], folded[n][1]))))
                   if n in folded else (n, expr) for n, expr in arrays]
         # a folded value: its item when the tuple holds it, else its default object (nothing sent)
         values = [(n, "_item(%s, %d, %s)" % (folded[n][0], folded[n][1], dflt), dflt) if n in folded
@@ -3459,6 +3470,13 @@ def function_lines(f, def_name=None):
         # pair: its RESULT handle, runtime `_function_call`). Layout only
         pre.append("    if type(%s) is tuple or type(%s) is list:" % (pu["param"], pu["param"]))
         pre.append("        (%s), %s = %s, None" % (", ".join(pu["arrays"]), pu["param"], pu["param"]))
+    for argument, how in (f.get("python_given") or {}).items():
+        # lane w813 (the manifest's "python_given"): SciPy's value object given as this argument is the C params that say
+        # the same (minimize(constraints=NonlinearConstraint(...), hess=BFGS(...))). Layout only, once per call
+        if "state" in how:
+            pre.append("    %s, %s = _state_given(%s, %s)" % ((argument, how["state"]) * 2))
+            continue
+        pre.append("    %s, %s = _object_given(%s, %s)" % ((argument, how["array"]) * 2))
     tf = f.get("tree_filled")
     if tf:
         source, structure, items = tf
@@ -3497,6 +3515,9 @@ def function_lines(f, def_name=None):
                  # name from its fields (models.plan_for answers a ModelPlan); layout only
                  ("    return _as_class(_function_call(%s, (%s%s), (%s%s)%s), " + repr(f["python_class"]) + ")")
                  if f.get("python_class") else
+                 # lane w813 ("python_object_field"): solve_ivp's sol, an OdeSolution over the call's own arguments
+                 ("    _r = _function_call(%s, (%s%s), (%s%s)%s)\n" + object_field_line(f) + "\n    return _r")
+                 if f.get("python_object_field") else
                  "    return _function_call(%s, (%s%s), (%s%s)%s)")
     values_text = ", ".join("(%r, %s, %s)" % v for v in values)
     values_comma = "," if len(values) == 1 else ""
@@ -3527,6 +3548,14 @@ def function_lines(f, def_name=None):
         # (its public name, as the module FUNCTIONS places it under: help(), repr and tracebacks show Python's)
         lines += ["", "", "%s.__name__ = %s.__qualname__ = %r" % (name, name, f["name"])]
     return lines
+
+
+def object_field_line(f):
+    """lane w813 (the manifest's "python_object_field"): the statement that puts the object into the result `_r`."""
+    of = f["python_object_field"]
+    return "    _r.%s = %s(%s) if %s else None" % (
+        of["field"], object_class(f["module"], of["object"]),
+        ", ".join("%s=%s" % (n, "_r.%s" % n if n in of["outputs"] else n) for n in of["holds"]), of["when"])
 
 
 def function_def_names(functions):
@@ -3562,6 +3591,8 @@ def functions_py(plans):
             # lane w747b: a python_tuple whose items are ARRAY LISTs (milp's constraints)
             "from ._runtime import _items_of_tuples  # noqa: F401",
             "from ._runtime import _in_place_call, _frame_columns, _dtype_names  # noqa: F401",  # lane w818
+            # lane w813 (python_given): SciPy's value objects as the C params
+            "from ._runtime import _object_given, _state_given  # noqa: F401",
             "from ._runtime import _digest_tree  # noqa: F401",
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
             "from ._runtime import _class_for  # noqa: F401",
@@ -3698,6 +3729,26 @@ def static_lines(o, s, def_names, answers):
     return out + ["        return %s" % call]
 
 
+def object_operators_py(o):
+    """lane w813: what an object's class has of the reference's operators, each one of its methods (runtime `_operate`).
+    (The array it is where a function takes one is the class's `_stands_for`, written by `object_lines`: lane w813's
+    `_given` was the same word, one since lane w823's merge.)"""
+    out = []
+    for symbol, forms in (o["kind"].get("operators") or {}).items():
+        dunder = {"*": "mul", "+": "add", "-": "sub", "/": "truediv"}[symbol]
+        if forms.get("object") or forms.get("value"):
+            out += ["", "    def __%s__(self, other):" % dunder, "        return self._operate(other, %r, %r, %r)" % (
+                forms.get("object"), forms.get("value"), dict(o["kind"].get("operand") or {}))]
+        if forms.get("reflected"):
+            out += ["", "    def __r%s__(self, other):" % dunder, "        return self._operate(other, None, %r, {})" % (
+                forms["reflected"],)]
+        if forms.get("alone"):
+            out += ["", "    def __neg__(self):", "        return self.%s()" % forms["alone"]]
+    if o["kind"].get("operators"):
+        out += ["", "    __array_ufunc__ = None  # (an array on the left leaves the operator to this object, as SciPy's)"]
+    return out
+
+
 def object_lines(functions, def_names):
     """lane w779 (plan.objects): the objects that hold a fit, scipy.interpolate's classes in SciPy's own form:
     `CubicSpline(x, y, bc_type='natural')(t)`. ONE class per object with methods, over _runtime.py `_FittedObject`: its
@@ -3792,7 +3843,17 @@ def object_lines(functions, def_names):
             formals, given = [], {n: "self.%s" % n for n in m["held"]}
             # (a method's own default that is not its function's: derivative(x, der=1))
             instead = {} if m["answers"] else {r["param"]: r["value"] for r in m["sets"]}
+            # (arguments that Python takes as one tuple or one array, count_neighbors' weights: passed on as given)
+            each = tuples_of_each(f)
+            whole = {a["name"]: a["python_tuple"]["param"] for a in f["arrays"]
+                     if isinstance(a.get("python_tuple"), dict) and a["python_tuple"]["param"] in each}
+            passed = []
             for a in m["own"]:
+                if a["argument"] in whole:
+                    if whole[a["argument"]] not in passed:
+                        passed.append(whole[a["argument"]])
+                        formals.append("%s=None" % passed[-1])
+                    continue
                 if a["held"]:  # (None: the held one, as SciPy's)
                     formals.append("%s=None" % a["name"])
                     given[a["argument"]] = "self.%s if %s is None else %s" % (a["argument"], a["name"], a["name"])
@@ -3802,7 +3863,7 @@ def object_lines(functions, def_names):
                         text = "%s=%r" % (a["name"], instead[a["argument"]])
                     formals.append(a["name"] + ("=" + text.split("=", 1)[1] if "=" in text and not a["required"] else ""))
                     given[a["argument"]] = a["name"]
-            call = object_call(f, def_names, given)
+            call = object_call(f, def_names, given, passed)
             if m.get("varargs"):  # (SciPy's interp(X, Y): several positional arguments are the coordinate arrays)
                 formals[0] = "*%s" % formals[0]  # (and what follows by name)
             out += [""] + (["    @property"] if m.get("property") else []) + [
@@ -3822,10 +3883,13 @@ def object_lines(functions, def_names):
                     ", ".join(changed), ", %r" % (tuple(m["drops"]),) if m["drops"] else "")
                 out.append("        self._change(%s)" % change if m["in_place"] else "        return self._like(%s, %s)" % (
                     object_class(module, m["answers"]), change))
+                if m.get("returns"):  # (lane w813: ode.set_integrator answers the object, ode.integrate its y)
+                    out.append("        return self" if m["returns"] == "self" else "        return self.%s" % m["returns"])
             else:
                 out.append("        return %s" % call)
             if m.get("operators"):
                 out += [""] + ["    %s = %s" % (name, m["name"]) for name in m["operators"]]
+        out += object_operators_py(o)
         for name, held_names in o["kind"]["tuples"].items():
             out += ["", "    @property", "    def %s(self):" % name, '        """(%s)."""' % ", ".join(held_names),
                     "        return (%s)" % ", ".join("self.%s" % n for n in held_names)]

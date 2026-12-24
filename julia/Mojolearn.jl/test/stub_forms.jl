@@ -675,3 +675,44 @@ end
     first_one(t)
     @test last_call() == old
 end
+
+# lane w819: NonlinearConstraint's program goes as its handle, a side as one number or one a value (infinite ones too),
+# keep_feasible as given
+@testset "a nonlinear constraint is sent whole" begin
+    ML.NonlinearConstraint(fun = ML.UserObjective(program = "g.prog"), lb = 1.0, ub = [2.0, Inf], keep_feasible = true)
+    rec = last_call()
+    @test occursin("kind=ESTIMATOR", line(rec, "value fun")) && occursin("kind=FLOAT", line(rec, "value lb"))
+    @test occursin(" count=2", line(rec, "value ub")) && occursin("kind=BOOL", line(rec, "value keep_feasible"))
+end
+
+# lane w813: a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls,
+# with another system, a number on either side, and alone
+@testset "an object is its array and has its operators" begin
+    rule = ML.Optimize.BFGS()
+    ML.Optimize.rosen(rule.strategy)
+    want = last_call()
+    ML.Optimize.rosen(rule)
+    @test last_call() == want && startswith(want, "function optimize.rosen\n")
+    # (lane w819: a k-d tree, which holds no fit, is the points it was made of)
+    points = [0.0 1.0; 2.0 3.0]
+    ML.Optimize.rosen(points)
+    want = last_call()
+    ML.Optimize.rosen(ML.Spatial.KDTree(points))
+    @test last_call() == want
+    one_by_one = [1.0;;]
+    a, b = (ML.Signal.StateSpace(one_by_one, one_by_one, one_by_one, one_by_one) for _ in 1:2)
+    for (made, name) in ((() -> a * b, "series"), (() -> a + b, "parallel"), (() -> a - b, "difference"))
+        made()
+        @test startswith(last_call(), "function signal.system_$name\n") && occursin("\narray other_A ", last_call())
+    end
+    for (made, plain, name) in ((() -> a * 2.0, () -> a.scaled(2.0), "scaled"),
+                                (() -> 2.0 * a, () -> a.scaled_output(2.0), "scaled_output"),
+                                (() -> a / 2.0, () -> a.divided(2.0), "divided"),
+                                (() -> 2.0 - a, () -> a.offset_from(2.0), "offset_from"),
+                                (() -> -a, () -> a.negated(), "negated"))
+        plain()
+        want = last_call()
+        made()
+        @test last_call() == want && startswith(want, "function signal.system_$name\n")
+    end
+end

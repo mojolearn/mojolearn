@@ -82,6 +82,7 @@ process share nothing of it).
 """
 from std.memory import unsafe_memcpy, bitcast
 from checks.numerics import _nd_inf, ftz, identical_mul64
+from core.fn_entry_kit import fn_numbers
 from core.host_column import host_items
 from x_neighbors.csgraph_run import (
     CsgGraph, CsgCsr, csg_laplacian, csg_shortest_path, csg_minimum_spanning_tree, CSG_SOURCES_ALL, CSG_SOURCES_ROWS,
@@ -1908,9 +1909,16 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
 #    the lower row). NOT a second tree: a plan of that member, its fit, one of its queries, its answer's blocks.
 #    address 0 data (float32, n x d: ints 1, 2), 1 x or other (float32; int 3 its rank, 4 .. its extents), 2 r
 #    (float64; int 12 its rank, 13 .. its extents); ints 21 k, 22 return_length / cumulative, 23 leafsize; floats 0 p,
-#    1 eps, 2 distance_upper_bound / max_distance.
+#    1 eps, 2 distance_upper_bound / max_distance. query: int 12 k's form (1 an int, 2 a list: address GRAPH_FN_LENT0,
+#    int 13 its count). count_neighbors: addresses GRAPH_FN_LENT0 and GRAPH_FN_LENT1 the weights (float64) of this tree's
+#    points and of the other's.
 #    WHAT THE HOST DOES FOR A GPU LIBRARY is the answer's own lists (the member's note): the float64 and padded form of
-#    query's k columns, the pairs i < j of query_pairs, the int32 columns of the sparse matrix.
+#    query's k columns, the pairs i < j of query_pairs, the int32 columns of the sparse matrix; and the float64 sum of the
+#    weights' products of count_neighbors, which its call says (`_host_ran`).
+#    AGAINST SCIPY, whose distances are float64: the coordinates and the radius are rounded to float32 first and a distance
+#    is the float32 one, so a pair whose distance is within float32's rounding of a radius may fall on its other side,
+#    distances that are one float32 number are ties, and ties are given in the order of the rows (SciPy's in the order its
+#    heap leaves them).
 
 
 def _kd_plan(leafsize: Int, p: Float64) raises -> MemberPlan:
@@ -2001,6 +2009,119 @@ def _kd_one_radius(r: Float64, want_distance: Bool) -> List[Float64]:
     return options^
 
 
+def _kd_block[dt: DType](plan: MemberPlan, state: Int, which: Int) raises -> MutPointer[Scalar[dt], MutUntrackedOrigin]:
+    """The words of block `which` of the tree query's answer (cluster/clext_trees.mojo: 8 distances, 9 rows, 10 the
+    lists' starts, 11 counts), valid until the state's next query or its free: the one place here where a block's address
+    becomes a pointer."""
+    return MutPointer[Scalar[dt], MutUntrackedOrigin](
+        unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + which).data)
+
+
+def _kd_ranks(address: Int, count: Int) raises -> List[Int]:
+    """The `count` ranks of query's list k, one or more whole numbers."""
+    if count < 1:
+        raise Error("ValueError: k must be an integer or a sequence of integers")
+    var ranks = List[Int](capacity=count)
+    var lent = fn_numbers(address, count)
+    for j in range(len(lent)):  # small-loop(the ranks asked for)
+        if lent[j] != lent[j] or Float64(Int(lent[j])) != lent[j]:
+            raise Error("ValueError: k must be an integer or a sequence of integers")
+        ranks.append(Int(lent[j]))
+    return ranks^
+
+
+#: The points whose weighted pairs are added up as one block (`_kd_weighted`): a count of the answer's, never of the cores,
+#: so the order of the float64 sums is one order everywhere; a block's sums cost one word a radius.
+comptime KD_WEIGHT_BLOCK = 64
+
+
+def _kd_weights(address: Int, count: Int) -> List[Float64]:
+    """The weights of one tree's points; not given (address 0): 1 each."""
+    if address == 0:
+        return List[Float64](length=count, fill=1.0)
+    return fn_numbers(address, count)
+
+
+def _kd_weighted_count(plan: MemberPlan, a: _IP, n: Int, no: Int, d: Int, radii: List[Float32],
+                       cumulative: Bool) raises -> List[Float64]:
+    """count_neighbors with weights (address GRAPH_FN_LENT0 this tree's, GRAPH_FN_LENT1 the other's; one not given: 1
+    each): the pairs within the greatest radius are the member's query_radius of this tree's points against the other,
+    with their distances, and their products are added up on the host (`_kd_weighted`; a GPU library's call says so)."""
+    var widest = Float32(-1.0)
+    for j in range(len(radii)):  # small-loop(the caller's radii)
+        widest = max(widest, radii[j])
+    if n == 0 or no == 0 or not (widest >= Float32(0.0)):
+        return List[Float64](length=len(radii), fill=0.0)
+    var mine = _kd_weights(a[GRAPH_FN_LENT0], n)
+    var theirs = _kd_weights(a[GRAPH_FN_LENT1], no)
+    var sums = List[Float64]()
+    var state = _nn_state(plan, a[1], no, d)
+    var call = member_call_of(plan, state)
+    try:
+        # a radius a little beyond the greatest: which pairs a radius holds is then decided by the pair's distance
+        # alone, the same way for every radius
+        _nn_graph_query(plan, state, 2, a[0], n, d, _kd_one_radius(Float64(widest) * 1.000001, True))  # CX_QUERY_RADIUS
+        var starts = _kd_block[DType.int32](plan, state, 10)
+        var rows = _kd_block[DType.int64](plan, state, 9)
+        var near = _kd_block[DType.float32](plan, state, 8)
+        sums = _kd_weighted(starts, rows, near, mine, theirs, radii, cumulative)
+    finally:
+        member_free(plan, call)
+    _host_ran(a, String("spatial.cKDTree.count_neighbors"), "the sum of the weights' products",
+              "it is a float64 sum over the pairs the device found")
+    return sums^
+
+
+def _kd_weighted(starts: _I32P, rows: _I64P, near: _F32P, mine: List[Float64], theirs: List[Float64],
+                 radii: List[Float32], cumulative: Bool) raises -> List[Float64]:
+    """For each radius the sum of mine[i] * theirs[j] over the pairs at a distance of at most it, or (not `cumulative`)
+    beyond the radius before it. Pair t of point i is row rows[t] at the distance near[t], t in starts[i] .. starts[i + 1].
+    Each pair is added once, at the first radius that holds it, in the order of the points and of their ascending rows
+    within a block of points, then the blocks in order, then the radii: float64."""
+    var m = len(radii)
+    var bounds = radii.copy()
+    sort(bounds)
+    var n = len(mine)
+    var blocks = (n + KD_WEIGHT_BLOCK - 1) // KD_WEIGHT_BLOCK
+    var bins = List[Float64](length=blocks * m, fill=0.0)
+
+    def block(b: Int) {mut bins, imm bounds, imm starts, imm rows, imm near, imm mine, imm theirs, imm m, imm n}:
+        for i in range(b * KD_WEIGHT_BLOCK, min((b + 1) * KD_WEIGHT_BLOCK, n)):  # one block's points
+            for t in range(Int(starts[i]), Int(starts[i + 1])):  # the point's pairs
+                var low = 0
+                var high = m
+                while low < high:  # the first radius that holds the pair
+                    var middle = (low + high) // 2
+                    if near[t] <= bounds[middle]:
+                        high = middle
+                    else:
+                        low = middle + 1
+                if low < m:
+                    bins[b * m + low] += identical_mul64(mine[i], theirs[Int(rows[t])])
+
+    host_items(block, blocks, 8 * Int(starts[n]) + n)
+    var sums = List[Float64](length=m, fill=0.0)
+    for b in range(blocks):  # driver-loop: over the blocks of points (a word a radius each)
+        for s in range(m):  # small-loop(the caller's radii)
+            sums[s] += bins[b * m + s]
+    if not cumulative:
+        return sums^  # (the caller's radii do not decrease: bin s is radius s)
+    for s in range(1, m):  # small-loop(the caller's radii)
+        sums[s] += sums[s - 1]
+    var totals = List[Float64](length=m, fill=0.0)
+    for j in range(m):  # small-loop(the caller's radii, in the order given)
+        var low = 0
+        var high = m
+        while low < high:  # the last of the ascending radii that is this one
+            var middle = (low + high) // 2
+            if bounds[middle] <= radii[j]:
+                low = middle + 1
+            else:
+                high = middle
+        totals[j] = sums[low - 1]
+    return totals^
+
+
 def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     var n = q[1]
     var d = q[2]
@@ -2010,14 +2131,28 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     if operation == GRAPH_FN_KD_QUERY:
         # query(x, k, eps, p, distance_upper_bound): the member's query of min(k, n) neighbours; a neighbour that is
         # missing (k above n) or not nearer than the bound has the distance infinity and the index n, as SciPy's
-        var k = q[21]
-        if k < 1:
-            raise Error("ValueError: mojolearn.spatial.cKDTree.query: k must be at least 1, got " + String(k))
+        # (int 12 k's form, 21 its value). A list (lane w819; int 13 its count): the neighbours of those ranks, in the
+        # list's order, each a column of the one search for the greatest of them
+        var listed = _word_int(q, 12) == 2
+        var ranks = List[Int]()
+        var k = _word_int(q, 21)
+        var most = k
+        var least = k
+        if listed:
+            ranks = _kd_ranks(a[GRAPH_FN_LENT0], q[13])
+            k = len(ranks)
+            most = ranks[0]
+            least = ranks[0]
+            for j in range(1, k):  # small-loop(the ranks asked for)
+                most = max(most, ranks[j])
+                least = min(least, ranks[j])
+        if least < 1:
+            raise Error("ValueError: mojolearn.spatial.cKDTree.query: k must be at least 1, got " + String(least))
         var upper = _f(ff, 2)
         if not (upper >= 0.0):
             raise Error("ValueError: distance_upper_bound must be non-negative")
         var nq = _kd_points(q, d)
-        var kk = min(k, n)
+        var kk = min(most, n)
         var dist = List[Float64](length=nq * k, fill=Float64(_nd_inf()))
         var ids = List[Int64](length=nq * k, fill=Int64(n))
         if kk > 0 and nq > 0:
@@ -2026,8 +2161,8 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             try:
                 var options: List[Float64] = [Float64(kk)]
                 _nn_graph_query(plan, state, 1, a[1], nq, d, options^)  # CX_QUERY_KNN
-                var near = _F32P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 8).data)
-                var rows = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 9).data)
+                var near = _kd_block[DType.float32](plan, state, 8)
+                var rows = _kd_block[DType.int64](plan, state, 9)
                 var pd = dist.unsafe_ptr()
                 var pi = ids.unsafe_ptr()
 
@@ -2038,14 +2173,25 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
                             pd[i * k + j] = v
                             pi[i * k + j] = rows[i * kk + j]
 
-                host_items(row, nq, nq * kk)
+                def chosen(i: Int) {imm near, imm rows, imm pd, imm pi, imm ranks, imm k, imm kk, imm upper}:
+                    for j in range(k):  # the neighbours of the list's ranks
+                        var at = ranks[j] - 1
+                        if at < kk and Float64(near[i * kk + at]) < upper:
+                            pd[i * k + j] = Float64(near[i * kk + at])
+                            pi[i * k + j] = rows[i * kk + at]
+
+                if listed:
+                    host_items(chosen, nq, nq * k)
+                else:
+                    host_items(row, nq, nq * kk)
             finally:
                 member_free(plan, call)
-        # x one point: the answers lose the points' axis; k = 1: they lose the neighbours' axis (SciPy's shapes)
-        if q[3] == 2 and k > 1:
+        # x one point: the answers lose the points' axis; k = 1 (not a list of one): they lose the neighbours' axis
+        # (SciPy's shapes)
+        if q[3] == 2 and (k > 1 or listed):
             _put(a, result_words(String("d"), dist, 2, k))
             _put(a, result_words(String("i"), ids, 2, k))
-        elif q[3] == 1 and k == 1:
+        elif q[3] == 1 and k == 1 and not listed:
             _put(a, result_words(String("d"), dist, 0))
             _put(a, result_words(String("i"), ids, 0))
         else:
@@ -2053,8 +2199,8 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             _put(a, result_words(String("i"), ids))
         return
     if operation == GRAPH_FN_KD_COUNT:
-        # count_neighbors(other, r, p, cumulative): the member's pair count of the other tree's points against this tree,
-        # one total a radius
+        # count_neighbors(other, r, p, weights, cumulative): the member's pair count of the other tree's points against
+        # this tree, one total a radius; with weights the pairs themselves (`_kd_weighted_count`)
         var no = _kd_other(q, d, String("count_neighbors"))
         var none = List[Float64]()
         var options = _kd_radii(a, q, 3, none, -1, String("count_neighbors"))
@@ -2065,12 +2211,20 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
                 if not (options[3 + j] >= options[3 + j - 1]):
                     raise Error("ValueError: mojolearn.spatial.cKDTree.count_neighbors: with cumulative=False the radii "
                         + "are the ends of the bins and must not decrease")
+        if a[GRAPH_FN_LENT0] != 0 or a[GRAPH_FN_LENT1] != 0:
+            var limits = List[Float32](capacity=radii)
+            for j in range(radii):  # small-loop(the caller's radii, as the distances are; a NaN holds no pair)
+                var r = Float32(options[1] if q[12] == 0 else options[3 + j])
+                limits.append(r if r == r else Float32(-1.0))
+            var sums = _kd_weighted_count(plan, a, n, no, d, limits, q[22] != 0)
+            _put(a, result_words(String("result"), sums, 0 if q[12] == 0 else 1))
+            return
         if n > 0 and no > 0 and radii > 0:
             var state = _nn_state(plan, a[0], n, d)
             var call = member_call_of(plan, state)
             try:
                 _nn_graph_query(plan, state, 3, a[1], no, d, options^)  # CX_QUERY_TWO_POINT
-                var found = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 11).data)
+                var found = _kd_block[DType.int64](plan, state, 11)
                 for j in range(radii):  # small-loop(the caller's radii)
                     totals[j] = found[j]
             finally:
@@ -2120,13 +2274,13 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         try:
             _nn_graph_query(plan, state, 2, asked, nq, d, options^)  # CX_QUERY_RADIUS
             if lengths:
-                var found = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 11).data)
+                var found = _kd_block[DType.int64](plan, state, 11)
                 unsafe_memcpy(dest=counts.unsafe_ptr(), src=found, count=nq)
             else:
-                var begin = _I32P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 10).data)
+                var begin = _kd_block[DType.int32](plan, state, 10)
                 unsafe_memcpy(dest=starts.unsafe_ptr(), src=begin, count=nq + 1)
                 var total = Int(starts[nq])
-                var rows = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 9).data)
+                var rows = _kd_block[DType.int64](plan, state, 9)
                 if operation == GRAPH_FN_KD_PAIRS:
                     pairs = _kd_pairs(starts, rows, nq)
                 elif operation == GRAPH_FN_KD_SPARSE:

@@ -4592,6 +4592,34 @@ end
 
 (o::FittedObject)(args...; keywords...) = _object_call(o, "__call__", args, keywords)
 
+# lane w813: an object where a function takes an array (minimize's hess_strategy = BFGS()) is its array of `_OBJECT_GIVEN`
+function _function_array(o::FittedObject, key::AbstractString)
+    name = get(_OBJECT_GIVEN, getfield(o, :kind), nothing)
+    name === nothing && throw(ArgumentError("$key must be an array; got a $(getfield(o, :kind))"))
+    return _function_array(getfield(o, :held)[name], key)
+end
+
+# lane w813: the reference's operators of an object that has them (StateSpace's), each its method (`_OBJECT_OPERATORS`)
+function _object_operate(o::FittedObject, operator::Symbol, form::Symbol, args, keywords)
+    name = get(_OBJECT_OPERATORS, (getfield(o, :kind), operator, form), nothing)
+    name === nothing && throw(ArgumentError("a $(getfield(o, :kind)) has no such operator $operator"))
+    return _object_call(o, name, args, keywords)
+end
+
+for operator in (:+, :-, :*, :/)
+    symbol = QuoteNode(operator)
+    @eval function Base.$operator(a::FittedObject, b::FittedObject)
+        held = getfield(b, :held)
+        operand = get(_OBJECT_OPERANDS, getfield(a, :kind), Pair{String,Symbol}[])
+        all(haskey(held, name) || name == "dt" for (name, _) in operand) ||
+            throw(ArgumentError("no operator $($symbol) of a $(getfield(a, :kind)) and a $(getfield(b, :kind))"))
+        return _object_operate(a, $symbol, :object, (), (; (to => held[name] for (name, to) in operand if haskey(held, name))...))
+    end
+    @eval Base.$operator(a::FittedObject, b::Union{Number,AbstractArray}) = _object_operate(a, $symbol, :value, (b,), (;))
+    @eval Base.$operator(a::Union{Number,AbstractArray}, b::FittedObject) = _object_operate(b, $symbol, :reflected, (a,), (;))
+end
+Base.:-(a::FittedObject) = _object_operate(a, :-, :alone, (), (;))
+
 function Base.getproperty(o::FittedObject, s::Symbol)
     name, held = String(s), getfield(o, :held)
     haskey(held, name) && return held[name]

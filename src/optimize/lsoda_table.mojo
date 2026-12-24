@@ -9,7 +9,8 @@ polynomial l(x) = l_0 + l_1 x + .. + l_q x^q, l_1 = 1, comes from
 and each formula has three constants: what a correction is divided by to give the error of order q - 1, q and q + 1.
 Host only, once per call. float64, its products pinned (x86-64 and Arm make the same words)."""
 from checks.numerics import identical_mul64
-from optimize.words import LO_CRITICAL, LO_TIMES, LT_CM1, LT_CM2, LT_OPTIONS, LT_ROW, LT_SM1
+from optimize.vode_body import LO_VODE_NEWTON, LO_VODE_PAIRED
+from optimize.words import LO_ADAMS_ORDER, LO_BDF_ORDER, LO_CRITICAL, LO_TIMES, LT_CM1, LT_CM2, LT_OPTIONS, LT_ROW, LT_SM1
 
 comptime ADAMS_ORDERS = 12
 comptime BDF_ORDERS = 5
@@ -27,8 +28,20 @@ struct LsodaOptions(Movable):
     var first_time: Float64  # how far the first time to answer lies from t0; 0: the end
     var critical: List[Float64]  # tcrit, the caller's times
     var notes: Bool     # odeint's infodict is wanted
+    var bdf: Bool       # VODE (lane w813): the family, Newton's iteration (else functional), a complex state's pairs
+    var newton: Bool
+    var paired: Bool
+    var jac_args: List[Float32]  # an ode object's: the numbers of the Jacobian's own program (`own_jac_args`: not f's)
+    var own_jac_args: Bool
+    var control: List[Float32]  # an ode object's 'dopri5' or 'dop853': the RK_* words (pkpd/ode_bodies.mojo); empty: none
 
     def __init__(out self):
+        self.control = List[Float32]()
+        self.bdf = False
+        self.newton = False
+        self.paired = False
+        self.jac_args = List[Float32]()
+        self.own_jac_args = False
         self.min_step = 0.0
         self.adams_order = ADAMS_ORDERS
         self.bdf_order = BDF_ORDERS
@@ -70,6 +83,16 @@ def lsoda_words(o: LsodaOptions, t0: Float64, tf: Float64) -> List[Float32]:
                 w.swap_elements(at - 1, at)
                 at -= 1
     w[LT_OPTIONS + LO_CRITICAL] = Float32(kept)
+    return w^
+
+
+def vode_option_words(o: LsodaOptions, t0: Float64, tf: Float64) -> List[Float32]:
+    """The same words for VODE (optimize/vode_body.mojo, lane w813), which makes its own coefficients: the options it shares
+    where LSODA has them, the other family's order 0, and its own two."""
+    var w = lsoda_words(o, t0, tf)
+    w[LT_OPTIONS + (LO_ADAMS_ORDER if o.bdf else LO_BDF_ORDER)] = Float32(0)
+    w[LT_OPTIONS + LO_VODE_NEWTON] = Float32(1.0 if o.newton else 0.0)
+    w[LT_OPTIONS + LO_VODE_PAIRED] = Float32(1.0 if o.paired else 0.0)
     return w^
 
 

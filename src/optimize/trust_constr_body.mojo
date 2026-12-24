@@ -23,12 +23,29 @@ THE PINNED DECISIONS:
   C1 every product `_nd_mul`, every sum an ascending fold; (A A') by linalg_body's Cholesky (scipy's
      NormalEquation), each projection done twice (its orthogonality refinement). Dependent rows: the diagonal is
      raised by 2^-20 of its largest entry, times 16 until a factor exists.
-  C2 scipy's second-order correction is not computed: a linear constraint has no second-order error.
+  C2 scipy's second-order correction is computed for RULES alone: a linear constraint has no second-order error.
   C3 FLOAT32'S RESOLUTION. A tolerance is at least what float32 resolves: gtol 2^-20 of the largest gradient seen
      (N7 of optimize/min_methods_body.mojo), the violation 2^-20 of max(1, |r|, |C| |x|), xtol 2^-22 max(1, |x|),
      barrier_tol 1e-7. So scipy's defaults of 1e-8 end the solve there and not at maxiter.
   C4 with inequalities, status 1 (gtol) also asks for a barrier parameter at its tolerance: the Lagrangian's gradient
      in x is small at the minimum of every barrier problem, not of the last alone.
+
+TWO COMPILE-TIME WORDS (lane w813; minimize's linear problems with the exact Hessian are [False, False], whose body is
+what it was):
+  RULES  constraints that are programs too, `eq` (every value 0) and `iq` (every value at least 0): rows after the linear
+         ones. Their coefficients are the programs' exact Jacobians, formed again where x moved, with C C'; the
+         Lagrangian's Hessian has their own, exact, by the programs' reverse sweep weighted by the multipliers
+         (usermodel/eval.mojo `um_hessian_product`); and C2's correction is computed (scipy's, reference [2] p. 892).
+         A value of iq that keep_feasible holds inside (kind 2, scipy's enforce_feasibility; Nocedal and Wright, p. 576) has
+         the slack -c_i(x) itself at every point, so the barrier is infinite outside and no such step is accepted; x0
+         outside one ends the solve before its first step (TC_OUTSIDE).
+  QUASI  the objective's Hessian is a matrix B kept by the BFGS or the SR1 formula (scipy's hess=BFGS(), hess=SR1()):
+         `_quasi_update` after every accepted step, the formulas of optimize/quasi_newton_entry.mojo in float32 on a
+         unit's own words: a problem of the call is one unit on the column asked for, so every problem's matrix is
+         updated there, side by side. (That file updates ONE float64 matrix of a caller's own iteration, its rows side
+         by side, by the steps of optimize/quasi_newton_run.mojo, lane w809; the two are one rule in two shapes of
+         work, a unit's serial float32 words here and a call's float64 words there, and the rule's cases, the skip, the
+         damping and the new start of an indefinite matrix, are stated once in SciPy's update, which both follow.)
 """
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, identical_log, ftz
 from optimize.linalg_body import (
@@ -40,7 +57,10 @@ from optimize.slsqp_body import _rows, opt_slsqp_rows
 from optimize.words import (
     XF_GTOL, XF_XTOL, XF_RADIUS, XF_PENALTY, XF_BARRIER, XF_BARRIER_START, XF_BARRIER_TOL, XI_NHEV, XI_CG,
     XI_OPTIMALITY, XI_VIOLATION, XI_RADIUS, XI_PENALTY, XI_BARRIER, TC_MAXITER, TC_GTOL, TC_XTOL, TC_VIOLATED,
+    TC_OUTSIDE,
 )
+from usermodel.eval import um_backward, um_header, um_hessian_product, um_jacobian_column, um_outputs
+from usermodel.words import UH_OUT, UH_SLOTS
 
 comptime BOUNDARY = Float32(0.995)       # the fraction of a slack one step may use
 comptime BARRIER_DECAY = Float32(0.2)
@@ -229,10 +249,166 @@ def _slack_curves(mu: Float32, s: PF, v: PF, kind: PF, rows: Int, hs: PF):
             hs[i] = _nd_mul(v[i], s[i]) if v[i] > Float32(0) else mu
 
 
+# ---------------------------------------------------------------- RULES and QUASI (module note)
+
+# ---- QUASI's settings: these words, then the n x n matrix init_scale gives where QF_FORM is 2
+comptime QF_SR1 = 0        # 1: the SR1 formula, else BFGS
+comptime QF_FORM = 1       # init_scale: 0 'auto', 1 the number QF_SCALE, 2 a matrix
+comptime QF_SCALE = 2
+comptime QF_DAMP = 3       # BFGS: exception_strategy 'damp_update'
+comptime QF_LEAST = 4      # BFGS: min_curvature; SR1: min_denominator
+comptime QF_LEN = 5
+
+
+@always_inline
+def opt_trust_rules_scratch(n: Int, m: Int, meq: Int, mineq: Int, neq: Int, niq: Int, rule_words: Int) -> Int:
+    """`opt_trust_constr_scratch` with the programs' rows (neq and niq values), then what RULES and QUASI hold.
+    `rule_words`: 2 S of the larger program."""
+    var rules = neq + niq
+    var rows = opt_slsqp_rows(n, meq, mineq) + rules
+    return (opt_trust_constr_scratch(n, m, meq, mineq + rules) + 2 * rows + 5 * rule_words + rules + n + n * n + 2 * n)
+
+
+@always_inline
+def _rule_raw(eq: PF, neq: Int, es: PF, iq: PF, niq: Int, iw: PF, x: PF, dst: PF):
+    """The program rows' values at x, 0 or at most 0 where they hold; `es`, `iw`: each program's words, left as the
+    evaluation at x."""
+    if neq > 0:
+        um_outputs(eq, es, x, dst)
+    if niq > 0:
+        um_outputs(iq, iw, x, dst + neq)
+        for i in range(niq):  # small-loop(over the program's values)
+            dst[neq + i] = -dst[neq + i]
+
+
+@always_inline
+def _rule_matrix(plan: PF, count: Int, scr: PF, tan: PF, col: PF, n: Int, sign: Bool, C: PF):
+    """`count` rows of coefficients, the program's Jacobian at the point `scr` was evaluated at (`sign`: negated)."""
+    for k in range(n):  # small-loop(over the variables: a forward sweep each)
+        um_jacobian_column(plan, scr, tan, k, col)
+        for i in range(count):  # small-loop(over the program's values)
+            C[i * n + k] = -col[i] if sign else col[i]
+
+
+@always_inline
+def _rule_weigh(plan: PF, count: Int, scr: PF, v: PF, sign: Bool):
+    """The adjoints of the values weighted by v (`sign`: by -v), which `um_hessian_product` reads."""
+    var slots = um_header(plan, UH_SLOTS)
+    var adj = scr + slots
+    for e in range(slots):  # small-loop(over the program's words)
+        adj[e] = Float32(0)
+    var first = um_header(plan, UH_OUT)
+    if first >= 0:
+        for i in range(count):  # small-loop(over the program's values)
+            adj[first + i] = -v[i] if sign else v[i]
+        um_backward(plan, scr)
+
+
+@always_inline
+def _curved[RULES: Bool, QUASI: Bool](kind_: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, v: PF,
+                                      hp: PF, work: PF, B: PF, eq: PF, neq: Int, es: PF, iq: PF, niq: Int, iw: PF,
+                                      tan: PF, part: PF):
+    """hp = the Lagrangian's Hessian in x times v: the objective's (exact, or QUASI's matrix) and the programs'."""
+    comptime if QUASI:
+        for j in range(n):  # small-loop(over the variables)
+            hp[j] = opt_dot(B + j * n, v, n)
+    else:
+        opt_hessian_product(kind_, x, n, A, b, m, alpha, state, v, hp, work)
+    comptime if RULES:
+        for which in range(2):  # small-loop(the two programs)
+            if (neq if which == 0 else niq) == 0:
+                continue
+            um_hessian_product(eq if which == 0 else iq, es if which == 0 else iw, tan, v, part)
+            for j in range(n):  # small-loop(over the variables)
+                hp[j] = _nd_add(hp[j], part[j])
+
+
+@always_inline
+def _add_outer(B: PF, n: Int, u: PF, w: PF, by: Float32):
+    """B + by (u w' + w u') / 2, symmetric to the bit."""
+    for i in range(n):  # small-loop(over the rows)
+        for j in range(n):  # small-loop(over one row)
+            var cross = _nd_add(_nd_mul(u[i], w[j]), _nd_mul(w[i], u[j]))
+            B[i * n + j] = _nd_add(B[i * n + j], _nd_mul(by, _nd_mul(Float32(0.5), cross)))
+
+
+@always_inline
+def _unit_matrix(B: PF, n: Int, by: Float32):
+    for i in range(n):  # small-loop(over the rows)
+        for j in range(n):  # small-loop(over one row)
+            B[i * n + j] = by if i == j else Float32(0)
+
+
+@always_inline
+def _guess(dx: PF, dg: PF, n: Int) -> Float32:
+    """scipy's `_auto_scale` of a Hessian: y'y / |y's|, 1 where that is no number."""
+    var yy = opt_dot(dg, dg, n)
+    var ys = opt_abs(opt_dot(dg, dx, n))
+    if ys == Float32(0) or yy == Float32(0) or opt_dot(dx, dx, n) == Float32(0):
+        return Float32(1)
+    return _nd_div(yy, ys)
+
+
+@always_inline
+def _quasi_update(B: PF, n: Int, dx: PF, dg: PF, qs: PF, mw: PF, mut first: Bool):
+    """scipy's `HessianUpdateStrategy.update(delta_x, delta_grad)` of BFGS or SR1 (_hessian_update_strategy.py). dg is
+    written over; mw: n words."""
+    var still = True
+    var linear = True
+    for j in range(n):  # small-loop(over the variables)
+        still = still and dx[j] == Float32(0)
+        linear = linear and dg[j] == Float32(0)
+    if still or linear:
+        return
+    if first:
+        if qs[QF_FORM] == Float32(2):
+            _copy(B, qs + QF_LEN, n * n)
+        else:
+            _unit_matrix(B, n, qs[QF_SCALE] if qs[QF_FORM] == Float32(1) else _guess(dx, dg, n))
+        first = False
+    for i in range(n):  # small-loop(over the rows): B dx
+        mw[i] = opt_dot(B + i * n, dx, n)
+    if qs[QF_SR1] != Float32(0):
+        for j in range(n):  # small-loop(over the variables)
+            dg[j] = _nd_sub(dg[j], mw[j])
+        var below = opt_dot(dx, dg, n)
+        if not (opt_abs(below) <= _nd_mul(qs[QF_LEAST], _nd_mul(_norm(dx, n), _norm(dg, n)))):
+            _add_outer(B, n, dg, dg, _nd_div(Float32(1), below))
+        return
+    var wz = opt_dot(dx, dg, n)
+    var wbw = opt_dot(mw, dx, n)
+    if not (wbw > Float32(0)):  # a matrix that rounding made indefinite begins anew
+        _unit_matrix(B, n, _guess(dx, dg, n))
+        for i in range(n):  # small-loop(over the rows)
+            mw[i] = opt_dot(B + i * n, dx, n)
+        wbw = opt_dot(mw, dx, n)
+    if wz <= _nd_mul(qs[QF_LEAST], wbw):
+        if qs[QF_DAMP] == Float32(0):
+            return
+        var share = _nd_div(_nd_sub(Float32(1), qs[QF_LEAST]), _nd_sub(Float32(1), _nd_div(wz, wbw)))
+        for j in range(n):  # small-loop(over the variables)
+            dg[j] = _nd_add(_nd_mul(share, dg[j]), _nd_mul(_nd_sub(Float32(1), share), mw[j]))
+        wz = opt_dot(dx, dg, n)
+    _add_outer(B, n, dg, dg, _nd_div(Float32(1), wz))
+    _add_outer(B, n, mw, mw, _nd_div(Float32(-1), wbw))
+
+
+@always_inline
 def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int, mineq: Int,
                      maxiter: Int, pf: PF, ws: PF, jac: PF, info: PF):
-    """The method from x (in place; module note); the objective's gradient at the result in jac."""
-    var cap = opt_slsqp_rows(n, meq, mineq)
+    """`opt_trust_constr_ruled` with linear constraints and the objective's own Hessian: the rest is compiled out."""
+    opt_trust_constr_ruled[False, False](x, n, kind_, A, b, m, alpha, Cb, meq, mineq, maxiter, pf, ws, jac, info, A, 0, A,
+                                         0, 0, A, A)
+
+
+def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool](
+    x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int, mineq: Int, maxiter: Int, pf: PF,
+    ws: PF, jac: PF, info: PF, eq: PF, neq: Int, iq: PF, niq: Int, rule_words: Int, qs: PF, keep: PF):
+    """The method from x (in place; module note); the objective's gradient at the result in jac. RULES: the plans eq (neq
+    values) and iq (niq), 2 S of the larger in `rule_words`, `keep` a word a value of iq (not 0: kept inside). QUASI: its
+    settings `qs` (QF_*)."""
+    var rules = neq + niq if RULES else 0
+    var cap = opt_slsqp_rows(n, meq, mineq) + rules
     var C = ws
     var G = C + cap * n
     var M = G + cap * cap
@@ -264,7 +440,35 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
     var state = g + 11 * wide
     var other = state + words
     var work = state + 2 * words
+    var raw = work + words   # RULES: the rows' values without slacks at x, and at the trial point
+    var rawn = raw + cap
+    var es = rawn + cap      # RULES: the programs' words at x, those at the trial point, one sweep's
+    var iw = es + rule_words
+    var est = iw + rule_words
+    var iwt = est + rule_words
+    var tan = iwt + rule_words
+    var col = tan + rule_words
+    var part = col + rules
+    var B = part + n         # QUASI: the matrix, the change of x (and B's product), the change of the gradient
+    var turn = B + n * n
     var rows = _rows[True](Cb, n, meq, mineq, C, rb, kind)
+    var fixed = rows         # the linear rows; the programs' come after them
+    comptime if RULES:
+        for i in range(rules):  # small-loop(over the programs' values)
+            kind[rows + i] = Float32(0) if i < neq else Float32(1)
+            rb[rows + i] = Float32(0)
+        for i in range(niq):  # small-loop(over the inequalities' values)
+            if keep[i] != Float32(0):
+                kind[rows + neq + i] = Float32(2)
+        rows += rules
+        _rule_raw(eq, neq, es, iq, niq, iw, x, raw + fixed)
+        if neq > 0:
+            _rule_matrix(eq, neq, es, tan, col, n, False, C + fixed * n)
+        if niq > 0:
+            _rule_matrix(iq, niq, iw, tan, col, n, True, C + (fixed + neq) * n)
+    var first = True         # QUASI: no update yet
+    comptime if QUASI:
+        _unit_matrix(B, n, Float32(1))
     var size = n + rows
     var inner = 0            # the inequalities
     var largest = Float32(1)
@@ -280,8 +484,20 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
     var nhev = 0
     var steps = 0
     for i in range(rows):  # small-loop(over the rows): scipy's first slacks, max(-1.5 c, 1)
-        var ci = _nd_sub(opt_dot(C + i * n, x, n), rb[i])
+        var ci: Float32
+        comptime if RULES:
+            if i < fixed:
+                raw[i] = _nd_sub(opt_dot(C + i * n, x, n), rb[i])
+            ci = raw[i]
+        else:
+            ci = _nd_sub(opt_dot(C + i * n, x, n), rb[i])
         s[i] = opt_max(_nd_mul(Float32(-1.5), ci), Float32(1)) if kind[i] != Float32(0) else Float32(0)
+        comptime if RULES:
+            if kind[i] == Float32(2):
+                s[i] = -ci
+                if not (ci <= Float32(0)):
+                    _finish(info, TC_OUTSIDE, 0, nfev, nfev, f)
+                    return
         c[i] = _nd_add(ci, s[i])
     var mu = pf[XF_BARRIER] if inner > 0 else Float32(0)
     var tolerance = pf[XF_BARRIER_START] if inner > 0 else Float32(0)
@@ -309,6 +525,11 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
                 opt_cholesky_solve(M, rows, v)
             for i in range(rows):  # small-loop(over the rows)
                 v[i] = -v[i]
+            comptime if RULES:  # the programs' part of the Lagrangian's Hessian, for `_curved`
+                if neq > 0:
+                    _rule_weigh(eq, neq, es, v + fixed, False)
+                if niq > 0:
+                    _rule_weigh(iq, niq, iw, v + fixed + neq, True)
             _slack_curves(mu, s, v, kind, rows, hs)
             _apply_t(C, s, n, rows, v, u)
             optimality = Float32(0)
@@ -320,7 +541,11 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
             for i in range(rows):  # small-loop(over the rows)
                 sub_opt = opt_max(sub_opt, opt_abs(_nd_add(g[n + i], u[n + i])))
                 sub_viol = opt_max(sub_viol, opt_abs(c[i]))
-                var ci = _nd_sub(opt_dot(C + i * n, x, n), rb[i])
+                var ci: Float32
+                comptime if RULES:
+                    ci = raw[i]
+                else:
+                    ci = _nd_sub(opt_dot(C + i * n, x, n), rb[i])
                 violation = opt_max(violation, opt_abs(ci) if kind[i] == Float32(0) else ci)
             fresh = False
         var xn = opt_norm_inf(x, n)
@@ -358,7 +583,7 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
             dn_size = _norm(dn, size)
         # the tangential step: conjugate gradients on 1/2 d'H d + (H dn + g)'d in A's null space
         if dn_size > Float32(0):
-            opt_hessian_product(kind_, x, n, A, b, m, alpha, state, dn, hp, work)
+            _curved[RULES, QUASI](kind_, x, n, A, b, m, alpha, state, dn, hp, work, B, eq, neq, es, iq, niq, iw, tan, part)
             nhev += 1
             for i in range(rows):  # small-loop(over the rows)
                 hp[n + i] = _nd_mul(hs[i], dn[n + i])
@@ -381,7 +606,7 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
             if not (rr > stop) or rr == Float32(0):
                 break
             steps += 1
-            opt_hessian_product(kind_, x, n, A, b, m, alpha, state, p, hp, work)
+            _curved[RULES, QUASI](kind_, x, n, A, b, m, alpha, state, p, hp, work, B, eq, neq, es, iq, niq, iw, tan, part)
             nhev += 1
             for i in range(rows):  # small-loop(over the rows)
                 hp[n + i] = _nd_mul(hs[i], p[n + i])
@@ -420,7 +645,7 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
         for i in range(rows):  # small-loop(over the slacks): the rounding of the step to the floor
             d[n + i] = opt_max(d[n + i], -BOUNDARY)
         # the model's fall and the penalty
-        opt_hessian_product(kind_, x, n, A, b, m, alpha, state, d, hp, work)
+        _curved[RULES, QUASI](kind_, x, n, A, b, m, alpha, state, d, hp, work, B, eq, neq, es, iq, niq, iw, tan, part)
         nhev += 1
         for i in range(rows):  # small-loop(over the rows)
             hp[n + i] = _nd_mul(hs[i], d[n + i])
@@ -439,13 +664,55 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
             xt[j] = _nd_add(x[j], d[j])
         for i in range(rows):  # small-loop(over the rows)
             sn[i] = _nd_add(s[i], _nd_mul(s[i], d[n + i]))
-            cn[i] = _nd_add(_nd_sub(opt_dot(C + i * n, xt, n), rb[i]), sn[i])
+            comptime if RULES:
+                if i < fixed:
+                    rawn[i] = _nd_sub(opt_dot(C + i * n, xt, n), rb[i])
+            else:
+                cn[i] = _nd_add(_nd_sub(opt_dot(C + i * n, xt, n), rb[i]), sn[i])
+        comptime if RULES:
+            _rule_raw(eq, neq, est, iq, niq, iwt, xt, rawn + fixed)
+            for i in range(rows):  # small-loop(over the rows)
+                if kind[i] == Float32(2):
+                    sn[i] = -rawn[i]
+                cn[i] = _nd_add(rawn[i], sn[i])
         var ft = _fg(kind_, xt, n, A, b, m, alpha, gt, other)
         nfev += 1
         var trial = _barrier_value(ft, mu, sn, kind, rows)
         var fallen = _nd_sub(_nd_add(value, _nd_mul(penalty, size_c)),
                              _nd_add(trial, _nd_mul(penalty, _norm(cn, rows))))
         var ratio = _nd_div(fallen, predicted)
+        comptime if RULES:  # C2: a step refused for the constraints' curvature is tried again with its error taken back
+            if rows > 0 and not (ratio >= SUFFICIENT):
+                for j in range(size):  # small-loop(over the unknowns): the tangential part
+                    u[j] = _nd_sub(d[j], dn[j])
+                if dn_size <= _nd_mul(Float32(0.1), _norm(u, size)):
+                    for i in range(rows):  # small-loop(over the rows)
+                        y[i] = -cn[i]
+                    opt_cholesky_solve(M, rows, y)
+                    _apply_t(C, s, n, rows, y, newton)
+                    var t = Float32(1)
+                    for i in range(rows):  # small-loop(over the slacks): inside their floor
+                        var di = newton[n + i]
+                        if kind[i] != Float32(0) and di < Float32(0):
+                            t = opt_min(t, opt_max(_nd_div(_nd_sub(-BOUNDARY, d[n + i]), di), Float32(0)))
+                    for j in range(n):  # small-loop(over the variables)
+                        xt[j] = _nd_add(x[j], _nd_add(d[j], _nd_mul(t, newton[j])))
+                    _rule_raw(eq, neq, est, iq, niq, iwt, xt, rawn + fixed)
+                    for i in range(rows):  # small-loop(over the rows)
+                        sn[i] = _nd_add(s[i], _nd_mul(s[i], _nd_add(d[n + i], _nd_mul(t, newton[n + i]))))
+                        if i < fixed:
+                            rawn[i] = _nd_sub(opt_dot(C + i * n, xt, n), rb[i])
+                        if kind[i] == Float32(2):
+                            sn[i] = -rawn[i]
+                        cn[i] = _nd_add(rawn[i], sn[i])
+                    ft = _fg(kind_, xt, n, A, b, m, alpha, gt, other)
+                    nfev += 1
+                    trial = _barrier_value(ft, mu, sn, kind, rows)
+                    var again = _nd_sub(_nd_add(value, _nd_mul(penalty, size_c)),
+                                        _nd_add(trial, _nd_mul(penalty, _norm(cn, rows))))
+                    if _nd_div(again, predicted) >= SUFFICIENT:
+                        fallen = again
+                        ratio = _nd_div(again, predicted)
         var length = _norm(d, size)
         if predicted <= _nd_mul(WOLFE_NOISE, opt_abs(value)) and opt_abs(fallen) <= _nd_mul(
                 Float32(4), _nd_mul(WOLFE_NOISE, opt_abs(value))) and length > Float32(0):
@@ -464,6 +731,11 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
             else:
                 radius = _nd_mul(Float32(0.1), radius)
         if ratio >= SUFFICIENT:
+            comptime if QUASI:
+                for j in range(n):  # small-loop(over the variables)
+                    turn[j] = _nd_sub(xt[j], x[j])
+                    turn[n + j] = _nd_sub(gt[j], jac[j])
+                _quasi_update(B, n, turn, turn + n, qs, u, first)
             _copy(x, xt, n)
             _copy(jac, gt, n)
             _copy(s, sn, rows)
@@ -475,6 +747,22 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
             var swap = state
             state = other
             other = swap
+            comptime if RULES:  # the programs at the new point: their values, their words, the rows and C C'
+                _copy(raw, rawn, rows)
+                var moved = es
+                es = est
+                est = moved
+                moved = iw
+                iw = iwt
+                iwt = moved
+                if neq > 0:
+                    _rule_matrix(eq, neq, es, tan, col, n, False, C + fixed * n)
+                if niq > 0:
+                    _rule_matrix(iq, niq, iw, tan, col, n, True, C + (fixed + neq) * n)
+                for i in range(fixed, rows):  # small-loop(over the programs' rows)
+                    for j in range(rows):  # small-loop(over the rows)
+                        G[i * rows + j] = opt_dot(C + i * n, C + j * n, n)
+                        G[j * rows + i] = G[i * rows + j]
         else:
             penalty = previous
     if status != TC_MAXITER:
@@ -482,7 +770,7 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
         if violation > vtol:
             status = TC_VIOLATED
     _finish(info, status, it, nfev, nfev, f)
-    info[XI_NHEV] = Float32(nhev)
+    info[XI_NHEV] = Float32(0 if QUASI else nhev)  # (scipy's: a kept matrix evaluates no Hessian)
     info[XI_CG] = Float32(steps)
     info[XI_OPTIMALITY] = optimality
     info[XI_VIOLATION] = violation

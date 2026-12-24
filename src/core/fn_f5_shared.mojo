@@ -23,8 +23,10 @@ core/pharmadev_fn_entry.mojo, core/pmx_fn_entry.mojo). Python-free; no state.
 
 Cost: once per call each (a text of a few bytes, a shape of at most a few axes, the output buffers at their real
 size, which the Python door allocates too). Nothing per element."""
+from std.memory import unsafe_memcpy
+from std.sys.info import size_of
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.member_abi import MEMBER_F64, MEMBER_I64, MEMBER_U8
+from core.member_dtypes import member_dtype_bytes
 from core.result_store import ResultArray, result_mint, result_shaped
 
 comptime F5IntPtr = MutPointer[Int, MutUntrackedOrigin]
@@ -78,8 +80,20 @@ def f5_floats(address: Int) -> F5FloatPtr:
 
 @always_inline
 def f5_singles(address: Int) -> F5SinglePtr:
-    """The float32 elements the call lends at `address`."""
+    """The float32 words at an address the call lends, or a field's (`f5_addr`): with `f5_floats`, `f5_words32` and
+    `f5_flags` the typed views of the family's entries (lanes w809 and w813, the same view written twice, one since
+    their merge: the one place where an address becomes a pointer)."""
     return F5SinglePtr(unsafe_from_address=address)
+
+
+@always_inline
+def f5_words32(address: Int) -> MutPointer[Int32, MutUntrackedOrigin]:
+    return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)
+
+
+@always_inline
+def f5_flags(address: Int) -> MutPointer[UInt8, MutUntrackedOrigin]:
+    return MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
 
 
 def f5_rank_shape(q: F5IntPtr, rank_slot: Int, extents_slot: Int) raises -> List[Int]:
@@ -102,20 +116,12 @@ def f5_count(shape: List[Int]) -> Int:
     return n
 
 
-def _item_bytes(dtype: Int) -> Int:
-    if dtype == MEMBER_F64 or dtype == MEMBER_I64:
-        return 8
-    if dtype == MEMBER_U8:
-        return 1  # a bool byte (Python's bool fields: OptimizeResult.success; result_item_bytes(MEMBER_U8) == 1)
-    return 4
-
-
 def f5_field(var name: String, dtype: Int, shape: List[Int], zeroed: Bool) -> ResultArray:
     """One numeric field of the RESULT an entry mints, of `shape` (row-major; rank 0 a scalar, rank > 2 keeps every
     extent: core/result_store.mojo ResultArray). `zeroed`: filled with zeros (the doors' `admitted_zeros`); else left
     for the kernel, which writes every word (the doors' `admitted_unfilled`)."""
     var count = f5_count(shape)
-    var bytes = max(count * _item_bytes(dtype), 8)
+    var bytes = max(count * member_dtype_bytes(dtype), 8)  # (the one dtype table: a complex128 number is 16)
     var data = List[UInt8](length=bytes, fill=UInt8(0)) if zeroed else List[UInt8](unsafe_uninit_length=bytes)
     # core-owed-b (NONDETERMINISM, linprog case 10: con / eqlin_marginals of a batch with no equality rows, (B, 0)): a
     # field of rank 2 or more with a zero trailing extent holds no element (core/result_store.mojo `is_zero_width`, `result_shaped`,
@@ -139,6 +145,65 @@ def f5_text_field(var name: String, texts: List[String], rank: Int) -> ResultArr
 def f5_addr(field: ResultArray) -> Int:
     """The address of a field's words (the kernel's output pointer; the field owns them)."""
     return Int(field.data.unsafe_ptr())
+
+
+def f5_lent[dt: DType](address: Int, count: Int) -> List[Scalar[dt]]:
+    """`count` numbers the call lends at `address`, as an owned list (address 0: none): the typed read of an array argument
+    (lane w813: the entries of the optimize family read through it, so an address becomes a pointer here alone)."""
+    var values = List[Scalar[dt]](capacity=max(count, 0))
+    if address != 0 and count > 0:
+        values.extend(Span(unsafe_ptr=MutPointer[Scalar[dt], MutUntrackedOrigin](unsafe_from_address=address), length=count))
+    return values^
+
+
+def f5_fill[dt: DType, //](mut field: ResultArray, values: List[Scalar[dt]]) raises:
+    """The numbers of a field of their dtype (`f5_field`), in its order: the typed write, checked against its bytes."""
+    comptime size = size_of[Scalar[dt]]()
+    if len(values) * size > len(field.data):
+        raise Error("RuntimeError: mojolearn core: output '" + field.name + "' is smaller than what is written to it")
+    if len(values) > 0:
+        unsafe_memcpy(dest=field.data.unsafe_ptr().bitcast[Scalar[dt]](), src=values.unsafe_ptr(), count=len(values))
+
+
+def f5_read[dt: DType](field: ResultArray, count: Int) raises -> List[Scalar[dt]]:
+    """The first `count` numbers of a field another function of the family answered, as an owned list."""
+    if count * size_of[Scalar[dt]]() > len(field.data):
+        raise Error("RuntimeError: mojolearn core: output '" + field.name + "' holds fewer numbers than are read")
+    return f5_lent[dt](f5_addr(field), count)
+
+
+struct F5Request(Movable):
+    """A request of the entry's own, over lists it owns, for a function of the family that reads a request: what the
+    three `*_view`s give is read while this value lives."""
+
+    var a: List[Int]
+    var q: List[Int]
+    var f: List[Float64]
+
+    def __init__(out self, a: F5IntPtr, na: Int, q: F5IntPtr, nq: Int, f: F5FloatPtr, nf: Int):
+        """A copy of a call's words."""
+        self.a = List[Int](capacity=na)
+        self.a.extend(Span(unsafe_ptr=a, length=na))
+        self.q = List[Int](capacity=nq)
+        self.q.extend(Span(unsafe_ptr=q, length=nq))
+        self.f = List[Float64](capacity=nf)
+        self.f.extend(Span(unsafe_ptr=f, length=nf))
+
+    def lend[dt: DType, //](mut self, slot: Int, values: List[Scalar[dt]]):
+        """A list, which must outlive the call, as the 1-D array `slot` (below 8: with its shape)."""
+        self.a[slot] = Int(values.unsafe_ptr())
+        if slot < F5_RANK_MAX:
+            self.q[slot] = 1
+            self.q[8 + 8 * slot] = len(values)
+
+    def addresses_view(self) -> F5IntPtr:
+        return f5_ints(Int(self.a.unsafe_ptr()))
+
+    def ints_view(self) -> F5IntPtr:
+        return f5_ints(Int(self.q.unsafe_ptr()))
+
+    def floats_view(self) -> F5FloatPtr:
+        return f5_floats(Int(self.f.unsafe_ptr()))
 
 
 def f5_mint(var fields: List[ResultArray], result: Int) raises:

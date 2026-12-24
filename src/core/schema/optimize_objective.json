@@ -15,6 +15,115 @@
          "doc": "The path a captured program was saved to (mojolearn.ops Program.save). Its inputs (one or more) are the variables, in order and flattened (x0 holds their words concatenated); its output is the objective, one value. For least_squares the output is the vector of residuals; for curve_fit the first input is the data, the others the parameters, and the output the model at every point. For integrate.solve_ivp the first input is the time, the second the state, the others args' numbers, and the output the state's derivative, or one value for each event."}
       ],
       "methods": [], "attributes": []
+    },
+    {
+      "name": "NonlinearConstraint", "kind": 5, "role": "spec", "modules": ["optimize"],
+      "conformance_verify": {"none": "It is read only by minimize, shgo and differential_evolution, over a saved mojolearn.ops program file: the verify tests of verify_lanes.d/optimize_w813.json make one and solve with it by every method that takes it."},
+      "doc": "A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality.",
+      "signature": ["fun", "lb", "ub", "jac", "hess", "keep_feasible"], "words": 7, "fixed": {"0": 5.0, "1": 0.0, "2": 1.0},
+      "note": "lane w813 (2026-12-24): optimize/value_objects.mojo reads the words (its module note): fun's own words, lb and ub behind the head. The derivatives are the program's, exact, so jac and hess name how SciPy would difference it and change nothing.",
+      "params": [
+        {"name": "fun", "type": "estimator", "roles": ["spec"], "required": true, "default": null, "pack": {"count_tail": 3}, "role_text": "TypeError: NonlinearConstraint: fun must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program: a Python function is never called during the solve", "kind_texts": ["TypeError: NonlinearConstraint: fun must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program: a Python function is never called during the solve", "TypeError: NonlinearConstraint: fun must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program: a Python function is never called during the solve", "TypeError: NonlinearConstraint: fun must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program: a Python function is never called during the solve", "TypeError: NonlinearConstraint: fun must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program: a Python function is never called during the solve", "TypeError: NonlinearConstraint: fun must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program: a Python function is never called during the solve"], "stage": "construct", "value": "estimator", "doc": "The constrained values, a function of the variables."},
+        {"name": "lb", "type": "number_list", "default": null, "scalar_as_list": "all", "pack": {"count_tail": 4}, "kind_texts": ["", "", "TypeError: NonlinearConstraint: lb must be a real number or an array of them, got bool", "TypeError: NonlinearConstraint: lb must be a real number or an array of them, got str", "", "", ""], "stage": "construct", "value": "float|array|list|None", "doc": "The lower side, one number or one a value of fun; -inf (or None) is no lower side."},
+        {"name": "ub", "type": "number_list", "default": null, "scalar_as_list": "all", "pack": {"count_tail": 5}, "kind_texts": ["", "", "TypeError: NonlinearConstraint: ub must be a real number or an array of them, got bool", "TypeError: NonlinearConstraint: ub must be a real number or an array of them, got str", "", "", ""], "stage": "construct", "value": "float|array|list|None", "doc": "The upper side, likewise; inf (or None) is no upper side."},
+        {"name": "jac", "type": "enum", "default": "2-point", "spellings": {"2-point": 0, "3-point": 0, "cs": 0}, "enum_text": "ValueError: NonlinearConstraint: jac must be '2-point', '3-point' or 'cs', got {repr}", "kind_texts": ["TypeError: NonlinearConstraint: jac must be '2-point', '3-point', 'cs' or None: the program's exact Jacobian is used", "TypeError: NonlinearConstraint: jac must be '2-point', '3-point', 'cs' or None: the program's exact Jacobian is used", "TypeError: NonlinearConstraint: jac must be '2-point', '3-point', 'cs' or None: the program's exact Jacobian is used", "", ""], "stage": "construct", "value": "str|None", "doc": "How SciPy would difference fun: the program's own Jacobian, exact, is used whatever it says."},
+        {"name": "hess", "type": "enum", "default": null, "spellings": {"2-point": 0, "3-point": 0, "cs": 0}, "enum_text": "ValueError: NonlinearConstraint: hess must be '2-point', '3-point', 'cs' or None, got {repr}", "kind_texts": ["TypeError: NonlinearConstraint: hess must be '2-point', '3-point', 'cs' or None: the program's exact second derivatives are used", "TypeError: NonlinearConstraint: hess must be '2-point', '3-point', 'cs' or None: the program's exact second derivatives are used", "TypeError: NonlinearConstraint: hess must be '2-point', '3-point', 'cs' or None: the program's exact second derivatives are used", "", ""], "stage": "construct", "value": "str|None", "doc": "The same of the second derivatives, which 'trust-constr' reads: the program's own, exact. SciPy's default keeps an approximation by BFGS."},
+        {"name": "keep_feasible", "type": "number_list", "default": null, "scalar_as_list": "all", "pack": {"count_tail": 6}, "kind_texts": ["", "", "", "TypeError: NonlinearConstraint: keep_feasible must be True, False or an array of them, got str", "", "", ""], "stage": "construct", "value": "bool|array|list|None", "doc": "True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's. None is SciPy's False."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "BroydenFirst", "kind": 5, "role": "spec", "modules": ["optimize"],
+      "conformance_verify": {"none": "It is read only by root and newton_krylov, over a saved mojolearn.ops program file: the verify tests of verify_lanes.d/optimize_w813.json solve with it."},
+      "doc": "Broyden's first Jacobian approximation with its parameters (a specification), SciPy's BroydenFirst(alpha, reduction_method, max_rank): root's jac with method='broyden1', and inside InverseJacobian the preconditioner of 'krylov'.",
+      "signature": ["alpha", "reduction_method", "max_rank"], "words": 17, "fixed": {"0": 5.0, "1": 0.0, "2": 2.0},
+      "note": "lane w813: optimize/value_objects.mojo states the words of the eight Jacobian objects.",
+      "params": [
+        {"name": "alpha", "type": "number", "default": null, "pack": {"word": 4}, "none_flag_word": 3, "kind_texts": ["", "", "TypeError: {estimator}: alpha must be a real number or None, got bool", "TypeError: {estimator}: alpha must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The first Jacobian is -1 / alpha at every variable; None: guessed from the start."},
+        {"name": "reduction_method", "type": "enum", "default": "restart", "pack": {"word": 5}, "spellings": {"restart": 0, "simple": 1, "svd": 2}, "enum_text": "ValueError: Unknown rank reduction method {repr}", "kind_texts": ["TypeError: {estimator}: reduction_method must be a string", "TypeError: {estimator}: reduction_method must be a string", "TypeError: {estimator}: reduction_method must be a string", "", "TypeError: {estimator}: reduction_method must be a string"], "stage": "construct", "value": "str", "doc": "How at most max_rank updates are kept: 'restart' drops them all, 'simple' the oldest, 'svd' all but the largest singular parts."},
+        {"name": "max_rank", "type": "number", "default": null, "integral_only": true, "pack": {"word": 7}, "none_flag_word": 6, "kind_texts": ["", "TypeError: {estimator}: max_rank must be an int or None, got float", "TypeError: {estimator}: max_rank must be an int or None, got bool", "TypeError: {estimator}: max_rank must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The most updates kept; None keeps every one."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "BroydenSecond", "kind": 5, "role": "spec", "modules": ["optimize"],
+      "conformance_verify": {"none": "It is read only by root and newton_krylov, over a saved mojolearn.ops program file: the verify tests of verify_lanes.d/optimize_w813.json solve with it."},
+      "doc": "Broyden's second Jacobian approximation with its parameters (a specification), as BroydenFirst: root's jac with method='broyden2'.",
+      "signature": ["alpha", "reduction_method", "max_rank"], "words": 17, "fixed": {"0": 5.0, "1": 0.0, "2": 3.0},
+      "note": "lane w813: scipy.optimize's private _nonlin.py has the class, its public module the method.",
+      "params": [
+        {"name": "alpha", "type": "number", "default": null, "pack": {"word": 4}, "none_flag_word": 3, "kind_texts": ["", "", "TypeError: {estimator}: alpha must be a real number or None, got bool", "TypeError: {estimator}: alpha must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The first Jacobian is -1 / alpha at every variable; None: guessed from the start."},
+        {"name": "reduction_method", "type": "enum", "default": "restart", "pack": {"word": 5}, "spellings": {"restart": 0, "simple": 1, "svd": 2}, "enum_text": "ValueError: Unknown rank reduction method {repr}", "kind_texts": ["TypeError: {estimator}: reduction_method must be a string", "TypeError: {estimator}: reduction_method must be a string", "TypeError: {estimator}: reduction_method must be a string", "", "TypeError: {estimator}: reduction_method must be a string"], "stage": "construct", "value": "str", "doc": "How at most max_rank updates are kept: 'restart' drops them all, 'simple' the oldest, 'svd' all but the largest singular parts."},
+        {"name": "max_rank", "type": "number", "default": null, "integral_only": true, "pack": {"word": 7}, "none_flag_word": 6, "kind_texts": ["", "TypeError: {estimator}: max_rank must be an int or None, got float", "TypeError: {estimator}: max_rank must be an int or None, got bool", "TypeError: {estimator}: max_rank must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The most updates kept; None keeps every one."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "Anderson", "kind": 5, "role": "spec", "modules": ["optimize"],
+      "conformance_verify": {"none": "It is read only by root, over a saved mojolearn.ops program file: the verify tests of verify_lanes.d/optimize_w813.json solve with it."},
+      "doc": "Anderson mixing's Jacobian approximation with its parameters (a specification), SciPy's Anderson(alpha, w0, M): root's jac with method='anderson'.",
+      "signature": ["alpha", "w0", "M"], "words": 17, "fixed": {"0": 5.0, "1": 0.0, "2": 4.0},
+      "params": [
+        {"name": "alpha", "type": "number", "default": null, "pack": {"word": 4}, "none_flag_word": 3, "kind_texts": ["", "", "TypeError: {estimator}: alpha must be a real number or None, got bool", "TypeError: {estimator}: alpha must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The first Jacobian is -1 / alpha at every variable; None: guessed from the start."},
+        {"name": "w0", "type": "number", "default": 0.01, "pack": {"word": 8}, "kind_texts": ["", "", "TypeError: {estimator}: w0 must be a real number, got bool", "TypeError: {estimator}: w0 must be a real number, got str", "TypeError: {estimator}: w0 must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The regularization of the small least squares, against the diagonal's size."},
+        {"name": "M", "type": "number", "default": 5, "integral_only": true, "pack": {"word": 9}, "kind_texts": ["", "TypeError: {estimator}: M must be an int, got float", "TypeError: {estimator}: M must be an int, got bool", "TypeError: {estimator}: M must be an int, got str", "TypeError: {estimator}: M must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The steps remembered."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "DiagBroyden", "kind": 5, "role": "spec", "modules": ["optimize"],
+      "conformance_verify": {"none": "It is read only by root and newton_krylov, over a saved mojolearn.ops program file: the verify tests of verify_lanes.d/optimize_w813.json solve with it."},
+      "doc": "The diagonal Broyden approximation with its parameter (a specification), SciPy's DiagBroyden(alpha): root's jac with method='diagbroyden', or inside InverseJacobian.",
+      "signature": ["alpha"], "words": 17, "fixed": {"0": 5.0, "1": 0.0, "2": 5.0},
+      "params": [
+        {"name": "alpha", "type": "number", "default": null, "pack": {"word": 4}, "none_flag_word": 3, "kind_texts": ["", "", "TypeError: {estimator}: alpha must be a real number or None, got bool", "TypeError: {estimator}: alpha must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The first Jacobian is -1 / alpha at every variable; None: guessed from the start."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "LinearMixing", "kind": 5, "role": "spec", "modules": ["optimize"],
+      "conformance_verify": {"none": "It is read only by root and newton_krylov, over a saved mojolearn.ops program file: the verify tests of verify_lanes.d/optimize_w813.json solve with it."},
+      "doc": "The scalar Jacobian approximation -1 / alpha (a specification), SciPy's LinearMixing(alpha): root's jac with method='linearmixing', or inside InverseJacobian.",
+      "signature": ["alpha"], "words": 17, "fixed": {"0": 5.0, "1": 0.0, "2": 6.0},
+      "params": [
+        {"name": "alpha", "type": "number", "default": null, "pack": {"word": 4}, "none_flag_word": 3, "kind_texts": ["", "", "TypeError: {estimator}: alpha must be a real number or None, got bool", "TypeError: {estimator}: alpha must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The Jacobian is -1 / alpha at every variable; None: guessed from the start."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "ExcitingMixing", "kind": 5, "role": "spec", "modules": ["optimize"],
+      "conformance_verify": {"none": "It is read only by root and newton_krylov, over a saved mojolearn.ops program file: the verify tests of verify_lanes.d/optimize_w813.json solve with it."},
+      "doc": "The tuned diagonal Jacobian approximation with its parameters (a specification), SciPy's ExcitingMixing(alpha, alphamax): root's jac with method='excitingmixing', or inside InverseJacobian.",
+      "signature": ["alpha", "alphamax"], "words": 17, "fixed": {"0": 5.0, "1": 0.0, "2": 7.0},
+      "params": [
+        {"name": "alpha", "type": "number", "default": null, "pack": {"word": 4}, "none_flag_word": 3, "kind_texts": ["", "", "TypeError: {estimator}: alpha must be a real number or None, got bool", "TypeError: {estimator}: alpha must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The first Jacobian is -1 / alpha at every variable; None: guessed from the start."},
+        {"name": "alphamax", "type": "number", "default": 1.0, "pack": {"word": 10}, "kind_texts": ["", "", "TypeError: {estimator}: alphamax must be a real number, got bool", "TypeError: {estimator}: alphamax must be a real number, got str", "TypeError: {estimator}: alphamax must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The diagonal's entries are kept in [alpha, alphamax]."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "KrylovJacobian", "kind": 5, "role": "spec", "modules": ["optimize"],
+      "conformance_verify": {"none": "It is read only by root, over a saved mojolearn.ops program file: the verify tests of verify_lanes.d/optimize_w813.json solve with it."},
+      "doc": "The Newton-Krylov method's Jacobian with its parameters (a specification), SciPy's KrylovJacobian(rdiff, method, inner_maxiter, inner_M, outer_k): root's jac with method='krylov'. Its products are the program's own, exact.",
+      "signature": ["rdiff", "method", "inner_maxiter", "inner_M", "outer_k"], "words": 17, "fixed": {"0": 5.0, "1": 0.0, "2": 8.0},
+      "params": [
+        {"name": "rdiff", "type": "number", "default": null, "pack": {"word": 12}, "none_flag_word": 11, "kind_texts": ["", "", "TypeError: KrylovJacobian: rdiff must be a real number or None, got bool", "TypeError: KrylovJacobian: rdiff must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "SciPy's step of the differences: the products are exact here, so it changes nothing."},
+        {"name": "method", "type": "enum", "default": "lgmres", "pack": {"word": 13}, "spellings": {"lgmres": 0, "gmres": 1, "bicgstab": 2, "cgs": 3, "minres": 4, "tfqmr": 5}, "enum_text": "ValueError: KrylovJacobian: method {repr} is not available: use 'lgmres', 'gmres', 'bicgstab', 'cgs', 'minres' or 'tfqmr'", "kind_texts": ["TypeError: KrylovJacobian: method must be a string", "TypeError: KrylovJacobian: method must be a string", "TypeError: KrylovJacobian: method must be a string", "", "TypeError: KrylovJacobian: method must be a string"], "stage": "construct", "value": "str", "doc": "The solver of the Newton steps."},
+        {"name": "inner_maxiter", "type": "number", "default": 20, "integral_only": true, "pack": {"word": 14}, "kind_texts": ["", "TypeError: KrylovJacobian: inner_maxiter must be an int, got float", "TypeError: KrylovJacobian: inner_maxiter must be an int, got bool", "TypeError: KrylovJacobian: inner_maxiter must be an int, got str", "TypeError: KrylovJacobian: inner_maxiter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most iterations of one inner solve."},
+        {"name": "inner_M", "type": "estimator", "roles": ["spec"], "default": null, "pack": {"count_tail": 16}, "role_text": "TypeError: KrylovJacobian: inner_M must be a mojolearn.optimize.InverseJacobian or None", "kind_texts": ["TypeError: KrylovJacobian: inner_M must be a mojolearn.optimize.InverseJacobian or None", "TypeError: KrylovJacobian: inner_M must be a mojolearn.optimize.InverseJacobian or None", "TypeError: KrylovJacobian: inner_M must be a mojolearn.optimize.InverseJacobian or None", "TypeError: KrylovJacobian: inner_M must be a mojolearn.optimize.InverseJacobian or None", ""], "stage": "construct", "value": "estimator|None", "doc": "The preconditioner of the inner solves: InverseJacobian(BroydenFirst(...)) and its like."},
+        {"name": "outer_k", "type": "number", "default": 10, "integral_only": true, "pack": {"word": 15}, "kind_texts": ["", "TypeError: KrylovJacobian: outer_k must be an int, got float", "TypeError: KrylovJacobian: outer_k must be an int, got bool", "TypeError: KrylovJacobian: outer_k must be an int, got str", "TypeError: KrylovJacobian: outer_k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "'lgmres': the corrections carried from one Newton step to the next."}
+      ],
+      "methods": [], "attributes": []
+    },
+    {
+      "name": "InverseJacobian", "kind": 5, "role": "spec", "modules": ["optimize"],
+      "conformance_verify": {"none": "It is read only by root and newton_krylov, over a saved mojolearn.ops program file: the verify tests of verify_lanes.d/optimize_w813.json solve with it."},
+      "doc": "The inverse of a Jacobian approximation (a specification), SciPy's InverseJacobian(jacobian): the preconditioner inner_M of newton_krylov, of root's 'krylov' and of KrylovJacobian. jacobian is any of the approximations, updated after every step of the iteration: BroydenFirst, BroydenSecond, Anderson, DiagBroyden, LinearMixing, ExcitingMixing, or a KrylovJacobian without an inner_M of its own, whose inverse is an inner solve.",
+      "signature": ["jacobian"], "words": 17, "fixed": {"0": 5.0, "1": 0.0, "2": 9.0},
+      "params": [
+        {"name": "jacobian", "type": "estimator", "roles": ["spec"], "required": true, "default": null, "pack": {"count_tail": 16}, "role_text": "TypeError: InverseJacobian: jacobian must be one of mojolearn.optimize's Jacobian approximations (BroydenFirst(...))", "kind_texts": ["TypeError: InverseJacobian: jacobian must be one of mojolearn.optimize's Jacobian approximations (BroydenFirst(...))", "TypeError: InverseJacobian: jacobian must be one of mojolearn.optimize's Jacobian approximations (BroydenFirst(...))", "TypeError: InverseJacobian: jacobian must be one of mojolearn.optimize's Jacobian approximations (BroydenFirst(...))", "TypeError: InverseJacobian: jacobian must be one of mojolearn.optimize's Jacobian approximations (BroydenFirst(...))", "TypeError: InverseJacobian: jacobian must be one of mojolearn.optimize's Jacobian approximations (BroydenFirst(...))"], "stage": "construct", "value": "estimator", "doc": "The approximation to invert."}
+      ],
+      "methods": [], "attributes": []
     }
   ],
   "stages": "program is read at minimize (stage fit), as Python's UserObjective stores its argument and minimize lowers it."

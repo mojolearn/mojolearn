@@ -487,6 +487,40 @@ def main : IO UInt32 := do
       (grid.call #[x, y])
     let both := ((← last).splitOn "\narray xi ").length == 3
     return one && two && three && four && five && both
+  -- lane w819: NonlinearConstraint's program goes as its handle, a side as one number or one a value (infinite ones too),
+  -- keep_feasible as given
+  case "a nonlinear constraint is sent whole" do
+    let g ← Estimator.make "UserObjective" #[("program", .text "g.prog")]
+    let _ ← Estimator.make "NonlinearConstraint"
+      #[("fun", .estimator g), ("lb", .float 1), ("ub", .numbers ⟨#[2, 1 / 0]⟩), ("keep_feasible", .bool true)]
+    let r := textOf (output (← stub "stub.last") "call")
+    return has (lineOf r "value fun") ["kind=ESTIMATOR"] && has (lineOf r "value lb") ["kind=FLOAT"]
+      && has (lineOf r "value ub") [" count=2"] && has (lineOf r "value keep_feasible") ["kind=BOOL"]
+  -- lane w813: a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls
+  case "an object is its array and has its operators" do
+    let last : IO String := do return textOf (output (← stub "stub.last") "call")
+    let rule ← Mojolearn.Optimize.BFGS.new
+    let _ ← Mojolearn.Optimize.rosen rule.strategy
+    let want ← last
+    let _ ← Mojolearn.Optimize.rosen rule
+    let given := want.startsWith "function optimize.rosen\n" && (← last) == want
+    let m := NDArray.ofFloatArray ⟨#[1]⟩ #[1, 1]
+    -- (lane w819: a k-d tree, which holds no fit, is the points it was made of)
+    let tree ← Mojolearn.Spatial.cKDTree.new m
+    let _ ← Mojolearn.Optimize.rosen m
+    let points ← last
+    let _ ← Mojolearn.Optimize.rosen tree
+    let given := given && (← last) == points
+    let k := NDArray.vector #[2]
+    let a ← Mojolearn.Signal.StateSpace.new (some m) (some m) (some m) (some m)
+    let _ ← (a * a : IO Mojolearn.Signal.StateSpace)
+    let product ← last
+    let joined := product.startsWith "function signal.system_series\n" && (product.splitOn "\narray other_A ").length == 2
+    let _ ← a.scaled k
+    let want ← last
+    let _ ← (a * k : IO Mojolearn.Signal.StateSpace)
+    let scaled := want.startsWith "function signal.system_scaled\n" && (← last) == want
+    return given && joined && scaled
   let failed ← failures.get
   IO.println s!"lean stub forms: {failed} failure(s)"
   return if failed == 0 then 0 else 1

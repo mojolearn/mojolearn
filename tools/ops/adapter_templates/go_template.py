@@ -2927,6 +2927,19 @@ def object_row(o):
     return "obj" + pascal(o["module"]) + pascal(o["name"])
 
 
+def object_given_go(o, typ):
+    """lane w813: the methods that make an object an Array, where a function takes one: those of the array it stands for
+    (the schema's "stands_for": plan.object_stands_for)."""
+    stands = plan.object_stands_for(o)
+    if not stands:
+        return []
+    held = "o.heldFit.Array(%s)" % go_str(stands)
+    return ["// DType makes the object an Array: where a function takes one, it is its %s." % stands,
+            "func (o %s) DType() DType { return %s.DType() }" % (typ, held), "",
+            "// Shape is that array's.", "func (o %s) Shape() []int { return %s.Shape() }" % (typ, held), "",
+            "func (o %s) view() (arrayView, error) { return %s.view() }" % (typ, held), ""]
+
+
 def objects_go(names, functions):
     """lane w779 (plan.objects): the objects that hold a fit (scipy.interpolate's classes): `s, err :=
     NewInterpolateCubicSpline(x, y, InterpolateCubicSplineBcType("natural"))`, an InterpolatePPoly, then `s.Call(t)`,
@@ -3007,6 +3020,7 @@ def objects_go(names, functions):
         out += ["// %s is an object of %s.%s: %s Array(name) is an array it holds (%s)." % (
                     typ, o["module"], o["name"], sentence(o["doc"]), ", ".join(o["kind"]["arrays"])),
                 "type %s struct{ heldFit }" % typ, ""]
+        out += object_given_go(o, typ)
         for m in o["kind"]["methods"]:
             f = m["function"]
             method = "Call" if m["name"] == "__call__" else go_name(pascal(m["name"]), "function")

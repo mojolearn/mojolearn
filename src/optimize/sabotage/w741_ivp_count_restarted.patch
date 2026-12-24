@@ -1,7 +1,7 @@
 diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
 --- a/optimize/ivp_body.mojo
 +++ b/optimize/ivp_body.mojo
-@@ -262,7 +262,7 @@
+@@ -330,7 +330,7 @@
          o.order = Int(iw[IN_ORDER])
          o.n_equal = Int(iw[IN_EQUAL])
          o.lu_ok = iw[IN_LU] != Int32(0)
@@ -9,4 +9,4 @@ diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
 +        o.nfev = 0  # SABOTAGE (w741-ivp-count-restarted)
          o.njev = Int(iw[IN_NJEV])
          o.nlu = Int(iw[IN_NLU])
-     var record = spec[IV_RECORD] != Int32(0)
+         if spec[IV_PAST] != Int32(0):  # an ode object's numbers may be others than at its last call

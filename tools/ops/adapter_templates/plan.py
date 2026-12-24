@@ -641,6 +641,11 @@ PYTHON_ONLY_KEYS = {
                    "lu_solve by name",
     "python_unpack": "Python's plain (lu, piv) tuple given as lu_solve's lu_and_piv; other languages pass the arrays "
                      "lu and piv by name",
+    # lane w813
+    "python_given": "SciPy's value object given as an argument (minimize's constraints=NonlinearConstraint(...), "
+                    "hess=BFGS(...)) laid out as the params that say the same; other languages pass those by name",
+    "python_object_field": "Python's result field that is an object made from the call's arguments and outputs (solve_ivp's "
+                           "sol); other languages make the object (OdeSolution) from the output ts themselves",
     "core_unknown": "Python's **kwargs sent for the core to refuse in its words; a typed language has no unknown "
                     "keyword to send",
     # function output keys
@@ -1677,6 +1682,15 @@ def object_answers(functions):
     the name of its fit): a language writes the object's constructor under the function's name, in the place of the plain
     function, whose outputs are what the object holds."""
     return {o["fit"]["path"]: o for o in objects(functions) if o["same_name"]}
+
+
+def object_stands_for(o):
+    """The held array that a language whose conversion is written into the object's type gives where a function takes an
+    array and is given the object (gen_function_schema.py `object_stand_ins`: the schema's "stands_for", which lane w813
+    wrote "given"; one key since lane w823's merge), or None: the array of an object that always holds it and that nothing
+    goes with. (Python converts every object that states one, with its values: python_template.py `object_lines`.)"""
+    stands = o["kind"].get("stands_for")
+    return stands["array"] if stands and stands["always"] and not stands["with"] else None
 
 
 def object_spec(o, name):

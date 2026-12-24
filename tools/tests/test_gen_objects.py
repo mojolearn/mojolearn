@@ -14,7 +14,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 OPS = ROOT / "tools" / "ops"
 sys.path.insert(0, str(OPS))
-from adapter_templates import cpp_template, lean_template, mojo_template, plan, python_template  # noqa: E402
+from adapter_templates import (cpp_template, go_template, julia_template, lean_template, matlab_template,  # noqa: E402
+                               mojo_template, plan, python_template, r_template, rust_template)
 
 
 def _load(name):
@@ -160,7 +161,11 @@ def test_an_object_that_is_not_called_and_stands_for_its_array():
     assert problems == []
     curve, = [r for f in functions for r in f.get("objects") or []]
     assert [f["name"] for f in functions if f.get("objects")] == ["at"]  # (with its first method's function)
-    assert curve["stands_for"] == {"array": "c", "with": {"flag": True}}
+    # ("always": c is an output of its fit, so the object always holds it; lane w823)
+    assert curve["stands_for"] == {"array": "c", "with": {"flag": True}, "always": True}
+    # (with a value that goes with it, only Python converts: a conversion written into a type would leave the value out)
+    assert plan.object_stands_for({"kind": curve}) is None
+    assert plan.object_stands_for({"kind": dict(curve, stands_for=dict(curve["stands_for"], **{"with": {}}))}) == "c"
     assert "operators" not in curve["methods"][0] and curve["methods"][1]["operators"] == ["__neg__"]
     # (stated nowhere, neither is in the record)
     curve, _ = [r for f in attached()[1] for r in f.get("objects") or []]
@@ -354,6 +359,179 @@ def test_a_lean_method_with_an_argument_called_s():
     rows[0]["methods"][0]["names"], rows[0]["methods"][0]["signature"] = {"s": "t"}, ["s", "order", "word"]
     text = lean_template.objects_text(attached(rows)[1], ["Functions.Part00"])
     assert "def Curve.call (self_ : Curve) (s : NDArray)" in text and "(c := self_.c)" in text
+
+
+#: an object with the reference's operators that is one of its arrays where a function takes one (lane w813; "stands_for",
+#: which that lane wrote "given": one key with lane w805's since lane w823's merge)
+JOINED = [{"name": "Curve", "doc": "A curve.", "signature": ["x", "y", "word", "*", "device"], "fit": "fit",
+           "keeps": ["c", "rows", "k"], "stands_for": {"array": "c"}, "operand": {"c": "d"},
+           "operators": {"*": {"object": "joined", "value": "scaled", "reflected": "scaled"}, "-": {"alone": "negated"}},
+           "methods": [ROWS[0]["methods"][0],
+                       {"name": "joined", "function": "joined", "signature": ["d"], "answers": "Curve"},
+                       {"name": "scaled", "function": "scaled", "signature": ["factor"], "answers": "Curve"},
+                       {"name": "negated", "function": "negated", "signature": [], "answers": "Curve"}]}]
+
+
+def joined(**values):
+    """(the problems, the functions) of `module` with three functions of a curve that answer one, and the row JOINED."""
+    outputs = [("c", "F64"), ("rows", "I64"), ("k", "I64")]
+    extra = [function(name, own + ["*", "c", "rows", "k", "device"], [array(n) for n in own + ["c", "rows"]],
+                      [value("k", "int", required=True), value("device", "str|None")], outputs)
+             for name, own in (("joined", ["d"]), ("scaled", ["factor"]), ("negated", []))]
+    gen, functions = Gen(), module() + extra
+    fn.attach_objects(gen, functions, "m", [dict(copy.deepcopy(JOINED[0]), **values)], "w")
+    for f in functions:
+        only, arrays = f["_keyword_only"], {a["name"] for a in f["arrays"]}
+        f["signature"] = [{"name": n, "keyword_only": only[n], "array": n in arrays}
+                          for n in f["_schema_signature"] if n != "*"]
+    return gen.problems, functions
+
+
+def curve_joined():
+    problems, functions = joined()
+    assert problems == []
+    curve, = plan.objects(functions)
+    return curve
+
+
+@pytest.mark.parametrize("values, want", [
+    ({"operators": {"%": {"value": "scaled"}}}, "operators is"),
+    ({"operators": {"*": {"right": "scaled"}}}, "operators is"),
+    ({"operators": {"*": {"value": "lost"}}}, "operator *: lost is no method for its 'value' form"),
+    ({"operators": {"*": {"value": "negated"}}}, "operator *: negated is no method for its 'value' form"),
+    ({"operators": {"-": {"alone": "scaled"}}}, "operator -: scaled is no method for its 'alone' form"),
+    ({"operators": {"*": {"object": "scaled"}}}, "operator *: scaled is no method for its 'object' form"),
+    ({"operand": {}}, "operator *: joined is no method for its 'object' form"),
+    ({"operand": {"c": "d", "z": "d"}}, "operand names what the object does not hold"),
+    ({"stands_for": {"array": "k"}}, "stands_for is"),  # (an output of its fit, held as a value)
+    ({"stands_for": {"array": "x"}}, "stands_for is"),  # (its fit's argument: not held)
+    ({"stands_for": "c"}, "stands_for is"),  # (lane w813's form of the key, a name alone)
+    ({"given": "c"}, "unknown keys ['given']"),
+    # (operators are stated one way: lane w813's table, or lane w805's method by method)
+    ({"methods": JOINED[0]["methods"][:3] + [dict(JOINED[0]["methods"][3], operators=["__neg__"])]},
+     "operators are stated one way"),
+])
+def test_the_schema_s_check_refuses_an_operator(values, want):
+    problems, _ = joined(**values)
+    assert any(want in p for p in problems), (want, problems)
+
+
+def test_an_object_given_as_an_array_its_constructor_takes():
+    # lane w819: a k-d tree holds no fit; where a function takes a tree it is its points, the array every method needs
+    row = {"name": "Tree", "doc": "A tree.", "signature": ["c", "*", "device"], "stands_for": {"array": "c"},
+           "methods": [{"name": "joined", "function": "joined", "signature": ["d"]}]}
+    outputs = [("e", "F64")]
+    f = function("joined", ["d", "c", "*", "device"], [array("d"), array("c")], [value("device", "str|None")], outputs)
+    gen = Gen()
+    fn.attach_objects(gen, [f], "m", [row], "w")
+    assert gen.problems == []
+    # (every method needs c, so the tree always holds it: every language converts, plan.object_stands_for)
+    assert f["objects"][0]["stands_for"] == {"array": "c", "with": {}, "always": True}
+    gen = Gen()
+    fn.attach_objects(gen, [f], "m", [dict(row, stands_for={"array": "d"})], "w")
+    assert any("stands_for is" in p for p in gen.problems), gen.problems
+
+
+def test_an_array_that_may_be_absent_stands_for_its_object_in_python_alone():
+    # lane w823 (the merge of lane w805's "stands_for" with lane w813's "given"): an array a method takes of what the
+    # object holds, but which the constructor need not be given, is no conversion written into a type
+    row = {"name": "Tree", "doc": "A tree.", "signature": ["c", "*", "device"], "stands_for": {"array": "c"},
+           "methods": [{"name": "joined", "function": "joined", "signature": ["d"]}]}
+    f = function("joined", ["d", "c", "*", "device"], [array("d"), array("c", optional=True)],
+                 [value("device", "str|None")], [("e", "F64")])
+    gen = Gen()
+    fn.attach_objects(gen, [f], "m", [row], "w")
+    assert gen.problems == []
+    record = f["objects"][0]
+    assert record["stands_for"] == {"array": "c", "with": {}, "always": False}
+    assert plan.object_stands_for({"kind": record}) is None
+
+
+def test_what_a_method_returns_in_python():
+    rows = copy.deepcopy(CHANGING)
+    rows[0]["methods"][2]["returns"] = "self"
+    problems, functions = attached(rows)
+    assert problems == []
+    assert [m["returns"] for m in plan.objects(functions)[0]["kind"]["methods"]] == [None, None, "self"]
+    problems, _ = attached(changed(0, method=1, returns="self"))
+    assert any("returns is an in_place method's" in p for p in problems), problems
+
+
+def test_the_operators_in_python():
+    text = "\n".join(python_template.object_operators_py(curve_joined()))
+    assert "    def __mul__(self, other):\n        return self._operate(other, 'joined', 'scaled', {'c': 'd'})" in text
+    assert "    def __rmul__(self, other):\n        return self._operate(other, None, 'scaled', {})" in text
+    assert "    def __neg__(self):\n        return self.negated()" in text and "__sub__" not in text
+    assert "    __array_ufunc__ = None" in text and "_given" not in text
+    # (the array it is where a function takes one: the class's `_stands_for`, which `object_lines` writes for every object
+    # that states one; every language's conversion reads the same record)
+    curve = curve_joined()
+    assert curve["kind"]["stands_for"] == {"array": "c", "with": {}, "always": True}
+    assert plan.object_stands_for(curve) == "c"
+
+
+def test_the_operators_in_cpp():
+    text = "\n".join(cpp_template.object_lines(curve_joined(), {}, {}))
+    assert ('    Curve operator*(const Curve &other) const {\n        return joined(other.lent("c"));\n    }') in text
+    assert "    Curve operator*(const Input &value) const { return scaled(value); }" in text
+    assert ("    friend Curve operator*(const Input &value, const Curve &object) { return object.scaled(value); }") in text
+    assert "    Curve operator-() const { return negated(); }" in text
+    assert '    operator Input() const { return lent("c"); }' in text
+
+
+def test_the_operators_in_mojo():
+    _, functions = joined()
+    text = mojo_template.objects_text({"words": {}, "functions": functions})
+    assert "    def __mul__(mut self, other: Self) raises -> Self:" in text
+    assert '        var operand: List[String] = ["c"]\n' in text and '        var targets: List[String] = ["d"]\n' in text
+    assert "        var own = other.held.lent(operand, targets)\n        var got = self.held.call_with(self._ids[1]" in text
+    for dunder in ("__mul__", "__rmul__"):
+        assert "    def %s(mut self, var other: FunctionArray) raises -> Self:" % dunder in text
+    assert "    def __neg__(mut self) raises -> Self:" in text and "        return self.negated()" in text
+    assert '    def given(self) raises -> FunctionArray:' in text and '        return self.held.array("c")' in text
+
+
+def test_the_operators_in_lean():
+    text = lean_template.objects_text(joined()[1], ["Functions.Part00"])
+    assert "instance : HMul Curve Curve (IO Curve) where\n  hMul a b := a.joined (d := b.c)" in text
+    assert "instance : HMul Curve NDArray (IO Curve) where\n  hMul a k := a.scaled k" in text
+    assert "instance : Coe Curve NDArray := ⟨fun s => s.c⟩" in text and "HSub" not in text
+
+
+def test_the_operators_in_rust():
+    text = "\n".join(rust_template.object_operators_rs(curve_joined(), "Curve", "", "m"))
+    assert "impl<'a> From<&'a Curve<'_>> for ArrayRef<'a> {" in text and '        object.0.given(c"c")' in text
+    assert "impl<'a> std::ops::Mul<&'a Curve<'a>> for &'a Curve<'a> {" in text
+    assert 'MethodCall::new(&M_CURVE_JOINED, &self.0).lend_held(&other.0, &[(c"c", c"d")]).call()' in text
+    assert "impl<'a> std::ops::Mul<ArrayRef<'a>> for &'a Curve<'a> {" in text
+    assert 'MethodCall::new(&M_CURVE_SCALED, &self.0).lend(c"factor", k).call()' in text
+    assert "impl<'a> std::ops::Mul<&'a Curve<'a>> for ArrayRef<'a> {" in text
+    assert 'MethodCall::new(&M_CURVE_SCALED, &other.0).lend(c"factor", self).call()' in text
+    assert "impl<'a> std::ops::Neg for &'a Curve<'a> {" in text and "    fn neg(self) -> Self::Output {" in text
+
+
+def test_the_operators_in_julia_and_r():
+    rows = [curve_joined()]
+    text = "\n".join(julia_template.object_operators_jl(rows))
+    assert '    ("m.Curve", Symbol("*"), :object) => "joined",' in text
+    assert '    ("m.Curve", Symbol("*"), :reflected) => "scaled",' in text
+    assert '    ("m.Curve", Symbol("-"), :alone) => "negated",' in text
+    assert '    "m.Curve" => ["c" => Symbol("d")],' in text and '    "m.Curve" => "c",' in text
+    text = "\n".join(r_template.object_operators_r(rows))
+    assert '"*" = list(object = "joined", reflected = "scaled", value = "scaled")' in text
+    assert '"-" = list(alone = "negated")' in text and '.ml_object_given <- list("m.Curve" = "c")' in text
+
+
+def test_the_array_an_object_is_in_go_and_matlab():
+    curve = curve_joined()
+    text = "\n".join(go_template.object_given_go(curve, "MCurve"))
+    assert 'func (o MCurve) DType() DType { return o.heldFit.Array("c").DType() }' in text
+    assert 'func (o MCurve) Shape() []int { return o.heldFit.Array("c").Shape() }' in text
+    assert 'func (o MCurve) view() (arrayView, error) { return o.heldFit.Array("c").view() }' in text
+    plain = plan.objects(attached()[1])[0]
+    assert go_template.object_given_go(plain, "MCurve") == [] and python_template.object_operators_py(plain) == []
+    assert "        row.given = 'c';" in matlab_template.object_data_file([(curve, None)])
+    assert "        row.given = '';" in matlab_template.object_data_file([(plain, None)])
 
 
 def test_the_mojo_points_and_the_def_that_answers_an_object():

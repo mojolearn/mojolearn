@@ -15,7 +15,8 @@ the answer's `method` and `inner_method` are those.
 
 THE REQUEST (optimize/search_request.mojo): array 0 x0, 1 diag; ints 72 fun; 77 the method; 78 full_output; 84 jac given
 (0 None, else 1 + its truth); 85 tol given; 86 line_search (-1: the method's own); 87 maxfev or maxiter; 88
-inner_method (-1: None); 89 reduction_method (-1: None); floats 0 tol, 1 xtol, 2 factor."""
+inner_method (-1: None); 89 reduction_method (-1: None); 90 root's inner_M and 91 its jac as value objects
+(optimize/value_objects.mojo; 0: none), 84 newton_krylov's inner_M; floats 0 tol, 1 xtol, 2 factor."""
 from checks.numerics import _nd_inf
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.fn_f5_shared import f5_count, f5_mint, f5_text_field
@@ -26,16 +27,21 @@ from optimize.roots_body import (
     RD_SVD, RI_INNER, RI_LEN, RI_METHOD, RI_NFEV, RI_NIT, RI_NJEV, RI_STATUS, RK_BICGSTAB, RK_CGS, RK_GMRES, RK_LGMRES,
     RK_MINRES, RK_TFQMR, ROOT_ANDERSON, ROOT_BROYDEN1, ROOT_BROYDEN2, ROOT_DEL2, ROOT_DFSANE, ROOT_DIAGBROYDEN,
     ROOT_EXCITINGMIXING, ROOT_HYBR, ROOT_ITERATION, ROOT_KRYLOV, ROOT_LINEARMIXING, ROOT_LM, ROOT_NO_STEP, RP_ALPHA,
-    RP_ALPHAMAX, RP_FACTOR, RP_FATOL, RP_FRTOL, RP_LEN, RP_SIGMA0, RP_SIGMA_EPS, RP_W0, RP_XATOL, RP_XRTOL, RP_XTOL,
-    RQ_DIAG, RQ_ITER, RQ_LEN, RQ_LIMIT, RQ_MEMORY, RQ_N, RQ_OUTER, RQ_PLAN, RQ_RANK, RQ_REDUCE, RQ_RETAIN, RQ_SEARCH,
-    RQ_SLOTS, RQ_X0, RS_ARMIJO, RS_CHENG, RS_CRUZ, root_row, root_scratch,
+    RP_ALPHAMAX, RP_FACTOR, RP_FATOL, RP_FRTOL, RP_HELD_ALPHA, RP_HELD_ALPHAMAX, RP_LEN, RP_SIGMA0, RP_SIGMA_EPS, RP_W0,
+    RP_XATOL, RP_XRTOL, RP_XTOL, RQ_DIAG, RQ_HELD, RQ_HELD_RANK, RQ_ITER, RQ_LEN, RQ_LIMIT, RQ_MEMORY, RQ_N, RQ_OUTER,
+    RQ_PLAN, RQ_RANK, RQ_REDUCE, RQ_RETAIN, RQ_SEARCH, RQ_SLOTS, RQ_X0, RS_ARMIJO, RS_CHENG, RS_CRUZ, root_row, root_scratch,
+    RP_HELD_W0, RQ_HELD_INNER, RQ_HELD_MEMORY, RQ_HELD_OUTER, held_scratch,
 )
-from optimize.search_cells import SU_KRYLOV, SU_ROOT
+from optimize.search_cells import SU_KRYLOV, SU_KRYLOV_HELD, SU_KRYLOV_SOLVED, SU_ROOT
 from optimize.search_request import (
     S_FULL, S_FUN, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, SearchOptions, block_put,
     plan_slots, plan_values,
 )
 from optimize.search_run import SearchRun
+from optimize.value_objects import (
+    JacobianObject, VO_ANDERSON, VO_BROYDEN_FIRST, VO_BROYDEN_SECOND, VO_DIAG_BROYDEN, VO_EXCITING_MIXING, VO_INVERSE,
+    VO_KRYLOV, VO_LINEAR_MIXING, jacobian_name, jacobian_object, preconditioner_object,
+)
 
 comptime _I_JAC = S_OWN
 comptime _I_TOL_GIVEN = S_OWN + 1
@@ -43,6 +49,11 @@ comptime _I_SEARCH = S_OWN + 2
 comptime _I_LIMIT = S_OWN + 3
 comptime _I_INNER = S_OWN + 4
 comptime _I_REDUCTION = S_OWN + 5
+#: lane w813: root's inner_M and jac given as value objects (state handles; 0: none), and newton_krylov's inner_M (its jac
+#: slot, unread by nonlin_run)
+comptime _I_ROOT_HELD = S_OWN + 6
+comptime _I_JAC_OBJECT = S_OWN + 7
+comptime _I_NONLIN_HELD = S_OWN
 comptime _F_TOL = 0
 comptime _F_XTOL = 1
 comptime _F_FACTOR = 2
@@ -63,10 +74,20 @@ struct _Solve(Movable):
     var rank: Int    # the Broyden methods' max_rank (0: none), reduction and to_retain
     var reduction: Int
     var retain: Int
+    var held: Int       # krylov's preconditioner (value_objects.mojo VO_*; 0: none) and its max_rank
+    var held_rank: Int
+    var held_memory: Int  # its M, or inner_maxiter, outer_k and method
+    var held_outer: Int
+    var held_inner: Int
     var row: Int
     var words: List[Float32]
 
     def __init__(out self, n: Int, count: Int, batched: Bool):
+        self.held = 0
+        self.held_rank = 0
+        self.held_memory = 0
+        self.held_outer = 0
+        self.held_inner = 0
         self.n = n
         self.count = count
         self.batched = batched
@@ -103,12 +124,25 @@ struct _Solve(Movable):
         q[RQ_RANK] = Int32(self.rank)
         q[RQ_REDUCE] = Int32(self.reduction)
         q[RQ_RETAIN] = Int32(self.retain)
+        q[RQ_HELD] = Int32(self.held)
+        q[RQ_HELD_RANK] = Int32(self.held_rank)
+        q[RQ_HELD_MEMORY] = Int32(self.held_memory)
+        q[RQ_HELD_OUTER] = Int32(self.held_outer)
+        q[RQ_HELD_INNER] = Int32(self.held_inner)
         self.row = root_row(METHOD, self.n)
         var total = self.count * self.row
+        var aid = held_scratch(self.held, self.n, self.held_rank, self.held_memory, self.held_outer) if self.held != 0 else 0
         var r = SearchRun[DEVICE](
-            a^, q^, total, root_scratch(METHOD, self.n, slots, self.memory, self.outer, self.rank), self.count,
+            a^, q^, total, root_scratch(METHOD, self.n, slots, self.memory, self.outer, self.rank, aid), self.count,
             self.limit * (len(plan) + self.n * self.n))
-        comptime if METHOD == ROOT_KRYLOV:
+        comptime if METHOD == ROOT_KRYLOV and INNER != RK_MINRES:
+            if self.held == VO_KRYLOV:
+                r.run[SU_KRYLOV_SOLVED + INNER](self.count)
+            elif self.held != 0:
+                r.run[SU_KRYLOV_HELD + INNER](self.count)
+            else:
+                r.run[SU_KRYLOV + INNER](self.count)
+        elif METHOD == ROOT_KRYLOV:
             r.run[SU_KRYLOV + INNER](self.count)
         else:
             r.run[SU_ROOT + METHOD](self.count)
@@ -245,6 +279,82 @@ def _hybr_message(code: Int, maxfev: Int, xtol: Float64) -> String:
             + "iterations.")
 
 
+# ---------------------------------------------------------------- the Jacobian approximations given as objects (lane w813)
+
+
+def _object_method(code: Int) -> Int:
+    """The method that runs an approximation (scipy's `nonlin_solve(jacobian=it)`)."""
+    if code == VO_BROYDEN_FIRST:
+        return ROOT_BROYDEN1
+    if code == VO_BROYDEN_SECOND:
+        return ROOT_BROYDEN2
+    if code == VO_ANDERSON:
+        return ROOT_ANDERSON
+    if code == VO_DIAG_BROYDEN:
+        return ROOT_DIAGBROYDEN
+    if code == VO_LINEAR_MIXING:
+        return ROOT_LINEARMIXING
+    if code == VO_EXCITING_MIXING:
+        return ROOT_EXCITINGMIXING
+    return ROOT_KRYLOV
+
+
+def _hold(mut s: _Solve, var given: JacobianObject, inner: Int, where: String) raises:
+    """krylov's preconditioner: inner_M = InverseJacobian(an approximation)."""
+    var o = preconditioner_object(given^, where)
+    if inner == RK_MINRES:  # (scipy's minres, of M = -alpha I at the start)
+        raise Error("ValueError: indefinite preconditioner")
+    s.held = o.code
+    if o.code == VO_KRYLOV:
+        s.held_inner = o.inner_method()
+        s.held_memory = o.inner_maxiter()
+        if s.held_memory < 1 or s.held_memory > SEARCH_MOST:
+            raise Error("ValueError: " + where + ": inner_maxiter must be in [1, 16777216], got " + String(s.held_memory))
+        if s.held_inner == RK_LGMRES:
+            if o.outer() < 0:
+                raise Error("ValueError: " + where + ": outer_k must be at least 0, got " + String(o.outer()))
+            s.held_outer = min(o.outer(), s.n)
+        return
+    s.p[RP_HELD_ALPHA] = Float32(o.alpha(where))
+    if o.code == VO_ANDERSON:
+        s.held_memory = o.memory()
+        s.p[RP_HELD_W0] = Float32(o.w0())
+        if s.held_memory < 0 or s.held_memory > SEARCH_MOST:
+            raise Error("ValueError: " + where + ": M must be in [0, 16777216], got " + String(s.held_memory))
+    elif o.code == VO_EXCITING_MIXING:
+        s.p[RP_HELD_ALPHAMAX] = Float32(o.alphamax())
+    elif o.code == VO_BROYDEN_FIRST or o.code == VO_BROYDEN_SECOND:
+        s.held_rank = o.max_rank(where)
+        s.reduction = o.reduction()
+
+
+def _apply_object(mut s: _Solve, o: JacobianObject, mut inner: Int, where: String) raises:
+    """root's jac = an approximation: its own parameters in the place of the method's options."""
+    if o.code == VO_KRYLOV:
+        inner = o.inner_method()
+        s.memory = o.inner_maxiter()
+        if s.memory < 1 or s.memory > SEARCH_MOST:
+            raise Error("ValueError: " + where + ": inner_maxiter must be in [1, 16777216], got " + String(s.memory))
+        if inner == RK_LGMRES:
+            if o.outer() < 0:
+                raise Error("ValueError: " + where + ": outer_k must be at least 0, got " + String(o.outer()))
+            s.outer = min(o.outer(), s.n)
+        if o.holds():
+            _hold(s, o.nested(where, "inner_M"), inner, where)
+        return
+    s.p[RP_ALPHA] = Float32(o.alpha(where))
+    if o.code == VO_BROYDEN_FIRST or o.code == VO_BROYDEN_SECOND:
+        s.reduction = o.reduction()
+        s.rank = o.max_rank(where)
+    elif o.code == VO_ANDERSON:
+        s.memory = o.memory()
+        s.p[RP_W0] = Float32(o.w0())
+        if s.memory < 0 or s.memory > SEARCH_MOST:
+            raise Error("ValueError: " + where + ": M must be in [0, 16777216], got " + String(s.memory))
+    elif o.code == VO_EXCITING_MIXING:
+        s.p[RP_ALPHAMAX] = Float32(o.alphamax())
+
+
 # ---------------------------------------------------------------- root
 
 
@@ -266,6 +376,20 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
         raise call.refuse("inner_method is an option of method='krylov'")
     if call.q[_I_REDUCTION] >= 0 and method != ROOT_BROYDEN1 and method != ROOT_BROYDEN2:
         raise call.refuse("reduction_method is an option of method='broyden1' and 'broyden2'")
+    if call.q[_I_ROOT_HELD] != 0 and method != ROOT_KRYLOV:
+        raise call.refuse("inner_M is an option of method='krylov'")
+    var objects = List[JacobianObject]()  # jac given as an approximation: one, or none
+    if call.q[_I_JAC_OBJECT] != 0:
+        var o = jacobian_object(call.q[_I_JAC_OBJECT], call.where, "jac")
+        if o.code == VO_INVERSE:
+            raise Error("TypeError: " + call.where + ": jac is an InverseJacobian, the inverse of one: give the Jacobian "
+                        + "approximation itself (InverseJacobian is KrylovJacobian's inner_M)")
+        if _object_method(o.code) != method:
+            raise call.refuse("jac is a " + jacobian_name(o.code) + ", the approximation of method='"
+                              + _method_word(_object_method(o.code)) + "', not of '" + _method_word(method) + "'")
+        if inner >= 0 or call.q[_I_REDUCTION] >= 0 or call.q[_I_ROOT_HELD] != 0:
+            raise call.refuse("inner_method, inner_M and reduction_method are parameters of the object given as jac")
+        objects.append(o^)
     if method == ROOT_LM:
         if search >= 0:
             raise call.refuse("line_search is an option of the methods that take one, not of 'lm'")
@@ -323,8 +447,12 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
         s.p[RP_XRTOL] = Float32(o.number("xtol", tol if tolerant else inf))
         s.p[RP_XATOL] = Float32(o.number("xatol", inf))
         o.silent("disp")
-        if method == ROOT_KRYLOV:
+        if len(objects) > 0:
+            _apply_object(s, objects[0], inner, call.where)
+        elif method == ROOT_KRYLOV:
             inner = max(inner, RK_LGMRES)
+            if call.q[_I_ROOT_HELD] != 0:
+                _hold(s, jacobian_object(call.q[_I_ROOT_HELD], call.where, "inner_M"), inner, call.where)
             # scipy's 20 steps, and lgmres' own 30 (its inner_m), which scipy's inner_maxiter does not reach
             s.memory = o.whole("inner_maxiter", 30 if inner == RK_LGMRES else 20)
             o.unread("rdiff")
@@ -340,7 +468,8 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
             s.p[RP_ALPHA] = Float32(o.number("alpha", 0.0))
             if chosen and s.p[RP_ALPHA] == Float32(0):
                 raise call.refuse("options['alpha'] must not be 0: the first Jacobian is -1 / alpha")
-        if method == ROOT_BROYDEN1 or method == ROOT_BROYDEN2:
+        var own = len(objects) == 0  # (an object's parameters stand in the place of the options)
+        if own and (method == ROOT_BROYDEN1 or method == ROOT_BROYDEN2):
             s.reduction = max(call.q[_I_REDUCTION], 0)
             if o.given.has("max_rank"):
                 s.rank = o.whole("max_rank", 0)
@@ -351,12 +480,12 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
                 s.retain = o.whole("to_retain", -1)
                 if s.retain < 0 and o.given.has("to_retain"):
                     raise call.refuse("options['to_retain'] must be at least 0, got " + String(s.retain))
-        if method == ROOT_ANDERSON:
+        if own and method == ROOT_ANDERSON:
             s.memory = o.whole("M", 5)
             s.p[RP_W0] = Float32(o.number("w0", 0.01))
             if s.memory < 0:
                 raise call.refuse("options['M'] must be at least 0, got " + String(s.memory))
-        if method == ROOT_EXCITINGMIXING:
+        if own and method == ROOT_EXCITINGMIXING:
             s.p[RP_ALPHAMAX] = Float32(o.number("alphamax", 1.0))
         if s.iterations < 0:
             raise call.refuse("options['nit'] must be at least 1")
@@ -459,6 +588,8 @@ def nonlin_run[DEVICE: Bool](call: SearchCall, method: Int) raises:
         s.memory = _at_least(call, call.q[_I_INNER_MAXITER], 1, "inner_maxiter")
         if inner == RK_LGMRES:
             s.outer = min(_at_least(call, call.q[_I_OUTER], 0, "outer_k"), n)
+        if call.q[_I_NONLIN_HELD] != 0:
+            _hold(s, jacobian_object(call.q[_I_NONLIN_HELD], call.where, "inner_M"), inner, call.where)
     else:
         if call.q[_I_NUMBERS + 4] != 0 and given[4] == 0.0:
             raise call.refuse("alpha must not be 0: the first Jacobian is -1 / alpha")

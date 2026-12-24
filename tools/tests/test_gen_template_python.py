@@ -583,6 +583,13 @@ def test_a_tuple_argument_that_may_be_its_first_item_alone():
     assert "_item(_tuple_of(X), 0)" in text and "_item(_tuple_of(X), 1)" in text
     # a tuple argument without "alone" is read as the tuple it is
     assert "_item(eval_set, 0)" in text and "_tuple_of(eval_set)" not in text
+    # "each" (lane w819: count_neighbors' weights): one array is every item, and nothing given is None
+    w = function("count", arrays=[{"name": "data", "optional": False}] + [
+        dict(item(n, "weights", k, alone="each"), optional=True) for k, n in enumerate(("weights", "other_weights"))])
+    text = pt.functions_py(manifest(estimator(), functions=[w]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "def count(data, weights=None" in text and "other_weights=" not in text
+    assert "_item(_tuple_of(weights, 2), 0)" in text and "_item(_tuple_of(weights, 2), 1)" in text
 
 
 def test_the_runtime_reads_a_lone_item_as_item_0():
@@ -599,6 +606,9 @@ def test_the_runtime_reads_a_lone_item_as_item_0():
     assert item(of(column), 0) is column and item(of(column), 1) is None
     assert item(of((column, row)), 0) is column and item(of((column, row)), 1) is row
     assert of(None) is None and item(of(None), 0) is None
+    # one array that stands for both items (lane w819)
+    assert item(of(column, 2), 0) is column and item(of(column, 2), 1) is column
+    assert item(of((column, None), 2), 1) is None and of(None, 2) is None
 
 
 def test_estimator_result_class_self_and_method_attributes_and_non_fit_forms():

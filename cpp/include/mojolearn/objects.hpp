@@ -106,6 +106,15 @@ public:
     /// A value the object holds, by its name ("extrapolate"); nullptr when it holds none.
     const Value *value(std::string_view name) const noexcept { return find(values_, name); }
 
+    /// The array held under `name`, the caller's or a fit's; absent when it holds none (lane w813: an operator lends
+    /// the other object's).
+    Input lent(std::string_view name) const {
+        for (const auto &a : arrays_) {  // small-loop(an object's arrays)
+            if (a.first == name) return a.second;
+        }
+        return Input();
+    }
+
 protected:
     using Arrays = std::vector<std::pair<std::string, Input>>;
     using Values = std::vector<std::pair<std::string, Value>>;

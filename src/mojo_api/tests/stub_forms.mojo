@@ -38,10 +38,12 @@ from mojo_api.capi_extern import (
 from mojo_api.estimators_generated import (
     StandardScaler, LinearRegression, MinMaxScaler, RandomForestClassifier, LabelEncoder, Pipeline, ColumnTransformer,
     GridSearchCV, MOJO_API_SCHEMA_HASH, NearestNeighbors, RandomStream, KFold, MLPRegressor,
-    Log1pTransformer, CauseSpecificCoxFitter,
+    Log1pTransformer, CauseSpecificCoxFitter, NonlinearConstraint, UserObjective,
 )
 from mojo_api.frozen_generated import StatsNormFrozen  # lane w705b: the frozen distributions' case
-from mojo_api.objects_generated import BarycentricInterpolator, RegularGridInterpolator, interp1d # the objects that hold a fit
+from mojo_api.objects_generated import (  # the objects that hold a fit
+    BFGS, BarycentricInterpolator, RegularGridInterpolator, StateSpace, cKDTree, interp1d,
+)
 from mojo_api.member import SparseInput, CSRAnswer, text_labels
 from mojo_api.capi_extern import MEMBER_F64, MEMBER_I64
 
@@ -238,6 +240,40 @@ def object_forms(mut failures: Int) raises:
     check(failures, last_member() == want, "the changed object's call")
     _ = first(_vector(at))
     check(failures, last_member() == old, "the first object stays as it is")
+    # lane w813: a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls
+    var rule = BFGS()
+    var none = List[String]()
+    var no_values = List[SchemaValue]()
+    var rosen_keys: List[String] = ["x"]
+    var strategy = List[FunctionArray]()
+    strategy.append(rule.held.array("strategy"))
+    _ = call("optimize.rosen", none, no_values, rosen_keys, strategy)
+    want = last_member()
+    strategy[0] = rule.given()
+    _ = call("optimize.rosen", none, no_values, rosen_keys, strategy)
+    check(failures, want.startswith("function optimize.rosen\n") and last_member() == want, "an object as its array")
+    # lane w819: a k-d tree, which holds no fit, is the points it was made of
+    strategy[0] = _one(1.0)
+    _ = call("optimize.rosen", none, no_values, rosen_keys, strategy)
+    want = last_member()
+    var tree = cKDTree(_one(1.0))
+    strategy[0] = tree.given()
+    _ = call("optimize.rosen", none, no_values, rosen_keys, strategy)
+    check(failures, last_member() == want, "a tree as its points")
+    var a = StateSpace(_one(1.0), _one(1.0), _one(1.0), _one(1.0))
+    var b = StateSpace(_one(1.0), _one(1.0), _one(1.0), _one(1.0))
+    _ = a * b
+    var product = last_member()
+    check(failures, product.startswith("function signal.system_series\n") and product.count("\narray other_A ") == 1,
+          "the product of two systems")
+    _ = a.scaled(_one(2.0))
+    want = last_member()
+    _ = a * _one(2.0)
+    check(failures, want.startswith("function signal.system_scaled\n") and last_member() == want, "a system times an array")
+    _ = a.negated()
+    want = last_member()
+    _ = -a
+    check(failures, want.startswith("function signal.system_negated\n") and last_member() == want, "a system's sign")
 
 
 def adapter_own_forms(mut failures: Int) raises:
@@ -425,6 +461,18 @@ def adapter_own_forms(mut failures: Int) raises:
     _ = pipe.core_words()
     _ = scale.core_words()
     _ = lr.core_words()
+    # lane w819: NonlinearConstraint's program goes as its handle, a side as one number or one a value (infinite ones
+    # too), keep_feasible as given
+    var program = UserObjective(Value.text(String("g.prog")))
+    var upper: List[Float64] = [2.0, Float64.MAX]
+    var bound = NonlinearConstraint(Value.estimator(program.core_words()), Value.number(1.0), Value.numbers(upper),
+                                    keep_feasible=Value.boolean(True))
+    rec = last_member()
+    check(failures, has(record_line(rec, "value fun"), "kind=ESTIMATOR") and has(record_line(rec, "value lb"), "kind=FLOAT")
+          and has(record_line(rec, "value ub"), " count=2") and has(record_line(rec, "value keep_feasible"), "kind=BOOL"),
+          "a nonlinear constraint sent whole")
+    _ = bound^
+    _ = program.core_words()
     # (y_only_fit_case) a fit whose one array is y sends no X
     var labels: List[Float64] = [3.0, 1.0, 3.0, 2.0]
     var enc = LabelEncoder()

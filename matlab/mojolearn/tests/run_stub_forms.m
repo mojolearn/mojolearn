@@ -28,7 +28,8 @@ tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_re
          @t_table_x, @t_error_fields_and_mat_file, @t_verify_call_and_rows, @t_method_output_marked_absent, ...
          @t_keyed_states, @t_matrix_values_and_ids, @t_given_positions_as_matlab_holds_them, @t_genes_as_matlab_counts_them, ...
          @t_sparse_x_transform_and_fit_transform, @t_written_arrays_are_copies, @t_frozen_distribution, ...
-         @t_interpolator_objects, @t_interpolator_object_changed};
+         @t_interpolator_objects, @t_interpolator_object_changed, @t_object_as_its_array, ...
+         @t_nonlinear_constraint};
 % the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
 % (a missing generated file is a failure, never a silent pass: run tools/ops/gen_adapters.py --lang matlab)
 if exist('run_stub_forms_typed', 'file') ~= 2
@@ -759,6 +760,34 @@ other.call(at);
 check(strcmp(stub_call('stub.last').call, want) && isequal(other.yi, z), 'the changed object''s call');
 one.call(at);
 check(strcmp(stub_call('stub.last').call, old), 'the first object stays as it is');
+end
+
+function t_nonlinear_constraint()
+% lane w819: NonlinearConstraint's program goes as its handle, a side as one number or one a value (infinite ones too),
+% keep_feasible as given
+g = mojolearn.UserObjective('program', 'g.prog');
+rule = mojolearn.NonlinearConstraint('fun', g, 'lb', 1.5, 'ub', [2 Inf], 'keep_feasible', true); %#ok<NASGU>
+rec = stub_call('stub.last').call;
+must(rline(rec, 'value fun'), 'kind=ESTIMATOR');
+must(rline(rec, 'value lb'), 'number=1.5');
+must(rline(rec, 'value ub'), ' count=2');
+must(rline(rec, 'value keep_feasible'), 'kind=BOOL');
+end
+
+function t_object_as_its_array()
+% lane w813: a BFGS object is its strategy where a function takes an array
+rule = mojolearn.optimize.BFGS();
+mojolearn.optimize.rosen(rule.strategy);
+want = stub_call('stub.last').call;
+mojolearn.optimize.rosen(rule);
+head = sprintf('function optimize.rosen\n');
+check(strncmp(want, head, numel(head)) && strcmp(stub_call('stub.last').call, want), 'an object as its array');
+% lane w819: a k-d tree, which holds no fit, is the points it was made of
+points = [0 1; 2 3];
+mojolearn.optimize.rosen(points);
+want = stub_call('stub.last').call;
+mojolearn.optimize.rosen(mojolearn.spatial.KDTree(points));
+check(strcmp(stub_call('stub.last').call, want), 'a tree as its points');
 end
 
 function t_written_arrays_are_copies()

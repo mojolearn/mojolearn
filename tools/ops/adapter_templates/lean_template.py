@@ -1837,7 +1837,9 @@ def objects_text(functions, parts):
             what, kind = found[s["name"]]
             if kind not in ("list", "points", "named") and (not spec["optional"] if is_array else spec["required"]):
                 found[s["name"]] = (what, "required")
-        for k, number in o["keeps"]:  # (an output that no method takes, AAA's errors: held to be read)
+        # (an output that no method takes, AAA's errors, ShortTimeFFT's delta_f: held to be read; lanes w809 and w813 each
+        # wrote it, lane w809's form holds a number too)
+        for k, number in o["keeps"]:
             found.setdefault(k, ("param", "optional") if number else ("array", "required"))
         return found
 
@@ -2015,6 +2017,28 @@ def objects_text(functions, parts):
             out += ["  let answer ← %s" % call(f, given),
                     "  return { %s }" % ", ".join(other_fields(o, m, me, sets)) if m["answers"] != o["name"] else
                     "  return { %s with %s }" % (me, ", ".join(kept(f["path"], m["keeps"]) + sets)), ""]
+        stands = plan.object_stands_for(o)
+        # lane w813: where a function takes an array, the object is this one of its own ("stands_for"); a coercion is of a
+        # field that is an array itself, never an `Option` of one (lane w823: the key is lane w805's objects' too)
+        if stands and shapes.get(stands) == ("array", "required") and stands not in lacking:
+            field = ident(camel(stands))
+            out += ["instance : Coe %s NDArray := ⟨fun s => s.%s⟩" % (cls, field),
+                    "instance : Coe %s (Option NDArray) := ⟨fun s => some s.%s⟩" % (cls, field), ""]
+        # lane w813: the reference's operators (StateSpace's), each its method: `let h ← a * b` (a change of sign is the
+        # method alone: Lean's `-` answers no IO)
+        forms_of = {"*": ("HMul", "hMul"), "+": ("HAdd", "hAdd"), "-": ("HSub", "hSub"), "/": ("HDiv", "hDiv")}
+        for symbol, forms in sorted((o["kind"].get("operators") or {}).items()):
+            kind, field = forms_of[symbol]
+            if forms.get("object"):
+                out += ["instance : %s %s %s (IO %s) where" % (kind, cls, cls, cls), "  %s a b := a.%s %s" % (
+                    field, ident(camel(forms["object"])), " ".join("(%s := b.%s)" % (ident(camel(to)), ident(camel(n)))
+                                                                    for n, to in o["kind"]["operand"].items())), ""]
+            if forms.get("value"):
+                out += ["instance : %s %s NDArray (IO %s) where" % (kind, cls, cls),
+                        "  %s a k := a.%s k" % (field, ident(camel(forms["value"]))), ""]
+            if forms.get("reflected"):
+                out += ["instance : %s NDArray %s (IO %s) where" % (kind, cls, cls),
+                        "  %s k a := a.%s k" % (field, ident(camel(forms["reflected"]))), ""]
         if numbers - set(shapes):
             raise ValueError("lean_template: %s keeps %s, which no function takes" % (path, ", ".join(sorted(numbers))))
     out += ["end %s" % current, ""]

@@ -4397,6 +4397,75 @@ def test_an_interpolator_object_s_own_method_changes_it():
     assert last_call() == want
 
 
+def test_a_nonlinear_constraint_is_sent_whole_and_given_by_its_handle():
+    """lane w819: NonlinearConstraint's program goes as its handle, a side as one number or one a value (infinite ones too),
+    keep_feasible as given; minimize's and shgo's constraints take the object itself."""
+    opt = ml.optimize
+    rule = opt.NonlinearConstraint(ml.UserObjective("g.prog"), 1.0, [2.0, np.inf], keep_feasible=True)
+    rec = last_call()
+    assert "kind=ESTIMATOR" in line(rec, "value fun") and "kind=FLOAT" in line(rec, "value lb")
+    assert " count=2" in line(rec, "value ub") and "kind=BOOL" in line(rec, "value keep_feasible")
+    opt.minimize("rosenbrock", np.array([1.5, 0.5]), method="trust-constr", constraints=rule)
+    got = line(last_call(), "value ineq_constraint")
+    assert "kind=ESTIMATOR" in got and ("handle=%d" % rule._handle) in got, got
+
+
+def test_a_tree_and_a_rectangle_are_given_as_themselves():
+    """lane w819: a method that takes another k-d tree, or another Rectangle, takes the object: the call with its points,
+    or its bounds; count_neighbors' weights are SciPy's pair, or one array for both trees."""
+    sp = ml.spatial
+    points, others = np.eye(2, dtype=np.float32), np.ones((3, 2), dtype=np.float32)
+    tree = sp.KDTree(points)
+    for call in (lambda other: tree.query_ball_tree(other, 1.0), lambda other: tree.count_neighbors(other, 1.0),
+                 lambda other: tree.sparse_distance_matrix(other, 1.0)):
+        call(others)
+        want = last_call()
+        call(sp.cKDTree(others))
+        assert last_call() == want and "\narray other " in want
+    assert "\narray weights " not in want
+    w = np.array([2.0, 3.0])
+    tree.count_neighbors(tree, 1.0, 2.0, (w, w))
+    want = last_call()
+    assert "\narray weights " in want and "\narray other_weights " in want
+    tree.count_neighbors(tree, 1.0, weights=w)
+    assert last_call() == want
+    tree.count_neighbors(tree, 1.0, weights=(w, None))
+    assert "\narray weights " in last_call() and "\narray other_weights " not in last_call()
+    box = sp.Rectangle([1.0, 1.0], [0.0, 0.0])
+    box.min_distance_rectangle(box.bounds)
+    want = last_call()
+    box.min_distance_rectangle(box)
+    assert last_call() == want and want.startswith("function spatial.rectangle_min_distance_rectangle\n")
+
+
+def test_an_object_is_its_array_where_a_function_takes_one_and_has_its_operators():
+    """lane w813: minimize's hess given a BFGS object is the call with hess_strategy, the object's strategy; StateSpace's
+    operators are its methods' calls, with another system, a number on either side, and alone."""
+    opt, x0 = ml.optimize, np.array([1.5, 0.5])
+    rule = opt.BFGS(init_scale=2.0)
+    opt.minimize("rosenbrock", x0, method="trust-constr", hess_strategy=rule.strategy)
+    want = last_call()
+    assert want.startswith("function optimize.minimize\n") and "\narray hess_strategy " in want
+    opt.minimize("rosenbrock", x0, method="trust-constr", hess=rule)
+    assert last_call() == want
+    one = np.array([[1.0]])
+    a, b = ml.signal.StateSpace(one, one, one, one), ml.signal.StateSpace(one, one, one, one)
+    for symbol, made in (("series", lambda: a * b), ("parallel", lambda: a + b), ("difference", lambda: a - b)):
+        assert type(made()) is ml.signal.StateSpace
+        assert last_call().startswith("function signal.system_%s\n" % symbol) and "\narray other_A " in last_call()
+    k = np.array(2.0)
+    for method, made in (("scaled", lambda: a * k), ("scaled_output", lambda: k * a), ("divided", lambda: a / k),
+                         ("offset", lambda: a + k), ("offset_less", lambda: a - k), ("offset_from", lambda: k - a)):
+        getattr(a, method)(k)
+        want = last_call()
+        made()
+        assert last_call() == want and want.startswith("function signal.system_%s\n" % method), method
+    a.negated()
+    want = last_call()
+    -a
+    assert last_call() == want
+
+
 def test_a_frozen_distribution_makes_its_function_forms_call():
     """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): scipy.stats' frozen form. stats.norm(loc, scale).cdf(x) makes
     exactly the C call stats.norm.cdf(x, loc, scale) makes (the same record: function, arrays, values), so its answer

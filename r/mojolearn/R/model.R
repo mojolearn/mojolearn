@@ -2771,6 +2771,12 @@ dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
 
 .ml_function_array <- function(a, key = NULL) {
   if (inherits(a, "mojolearn_none_item")) return(list(NULL, integer(0), FALSE, "none"))
+  # lane w813: an object where a function takes an array (minimize's hess_strategy = BFGS()) is the array of its class
+  if (inherits(a, "mojolearn_object")) {
+    given <- .ml_object_given[[attr(a, "kind", exact = TRUE)]]
+    if (is.null(given)) stop(sprintf("a %s is not an array", attr(a, "kind", exact = TRUE)), call. = FALSE)
+    a <- attr(a, "held", exact = TRUE)[[given]]
+  }
   if (inherits(a, "mojolearn_codes")) return(list(a[[1L]], as.integer(length(a[[1L]])), FALSE, "codes"))
   # lane w687 (L4; ABI 17): a DLPack tensor (`dlpack_tensor()`'s owner, or a run's device output) goes AS ITSELF, the
   # glue's form "dlpack" ("dlpack_out": a run's own output, MOJOLEARN_ARRAY_INOUT): its address with
@@ -3305,6 +3311,24 @@ mojolearn_restore_state <- function(saved) {
     stop(sprintf("a %s has no '%s'", sub(".*\\.", "", kind), name), call. = FALSE)
   }
   function(...) .ml_object_call(kind, held, name, list(...))
+}
+
+# lane w813: the reference's operators of an object that has them (StateSpace's), each its method (.ml_object_operators).
+Ops.mojolearn_object <- function(e1, e2) {
+  is_object <- function(x) inherits(x, "mojolearn_object")
+  form <- if (missing(e2)) "alone" else if (is_object(e1) && is_object(e2)) "object" else if (is_object(e1)) "value" else "reflected"
+  own <- if (form == "reflected") e2 else e1
+  kind <- attr(own, "kind", exact = TRUE)
+  row <- .ml_object_operators[[kind]]
+  method <- row$forms[[.Generic]][[form]]
+  args <- switch(form, alone = list(), value = list(e2), reflected = list(e1), object = {
+    other <- attr(e2, "held", exact = TRUE)
+    names_held <- intersect(names(row$operand), names(other))
+    if (length(setdiff(names(row$operand), c(names_held, "dt"))) > 0L) method <- NULL
+    stats::setNames(other[names_held], unname(row$operand[names_held]))
+  })
+  if (is.null(method)) stop(sprintf("no operator %s of a %s here", .Generic, sub(".*\\.", "", kind)), call. = FALSE)
+  .ml_object_call(kind, attr(own, "held", exact = TRUE), method, args)
 }
 
 print.mojolearn_object <- function(x, ...) {
