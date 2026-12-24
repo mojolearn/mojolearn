@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_pairs.mojo b/decomposition/structured_pairs.mojo
+--- a/decomposition/structured_pairs.mojo
++++ b/decomposition/structured_pairs.mojo
+@@ -449,3 +449,3 @@
+         elif source == PT_FROM_ROW:
+-            f = pd_conj(pd_at(q, row * qn + x))
++            f = pd_at(q, row * qn + x)  # SABOTAGE w801-turn-row: the rotation of a row found from its own number for the conjugate, both columns
+             g = pd_conj(pd_at(q, row * qn + y))

@@ -1,0 +1,8 @@
+diff --git a/image/ndi_pairs.mojo b/image/ndi_pairs.mojo
+--- a/image/ndi_pairs.mojo
++++ b/image/ndi_pairs.mojo
+@@ -67,3 +67,3 @@
+         a.unsafe_store(i, z.unsafe_load(2 * i))
+-        b.unsafe_store(i, z.unsafe_load(2 * i + 1))
++        b.unsafe_store(i, z.unsafe_load(2 * i))  # SABOTAGE w801-apart-part: the real part for the imaginary one, both columns
+     elif OP == NP_ADD:
