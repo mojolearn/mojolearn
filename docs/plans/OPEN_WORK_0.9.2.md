@@ -490,10 +490,19 @@ Written by lane w788 (2026-12-23), NOT compiled or run: `qmc.Sobol` to 21,201 di
 (`randstreams/sobol_numbers.mojo`; the packaged table and `randstreams/sobol_file.mojo` are written by
 `tools/ops/gen_sobol_table.py`), the default engine of `MultivariateNormalQMC` a Sobol at every dimension. Audited by lane
 w789 (2026-12-23), NOT compiled or run: past 37 dimensions a device request's table is expanded and scrambled on the device.
-STILL TO WRITE of `scipy.stats`: arrays of parameters for
-the discrete distributions of vectors; and, in no brief yet, skewtest, kurtosistest, expectile, lmoment, sigmaclip,
-obrientransform, bws_test, poisson_means_test, bayes_mvs, mvsdist, sobol_indices, matrix_t, random_table,
-uniform_direction, normal_inverse_gamma.
+Written by lane w803 (2026-12-23), NOT compiled or run: 56 further continuous laws (`core/contin_laws.mojo`,
+`core/contin_laws_moments.mojo`; every method, `fit`, `nnlf`, and by name in ks_1samp, kstest and cramervonmises), 11 further
+discrete laws (`core/discrete_d64.mojo` rows 7 to 17), skewtest and kurtosistest.
+STILL TO WRITE of `scipy.stats`: arrays of parameters for the discrete distributions of vectors; continuous laws
+dpareto_lognorm, gausshyper, genhyperbolic, geninvgauss, irwinhall, ksone, kstwo, landau, levy_stable, norminvgauss,
+studentized_range; discrete laws nchypergeom_fisher, nchypergeom_wallenius, poisson_binom; laws of vectors and matrices
+matrix_t, normal_inverse_gamma, random_table, uniform_direction; the new infrastructure rv_continuous, rv_discrete,
+rv_histogram, Normal, Uniform, Binomial, Logistic, Mixture, Covariance, CensoredData, make_distribution, order_statistic,
+truncate, abs, exp, log; tests bws_test, poisson_means_test, multiscale_graphcorr, monte_carlo_test, BootstrapMethod, power,
+logrank, spearmanrho; estimates quantile, estimated_cdf, expectile, lmoment, obrientransform, sigmaclip, fit, bayes_mvs,
+mvsdist, sobol_indices, gaussian_kde; transforms boxcox, boxcox_llf, boxcox_normmax, yeojohnson, yeojohnson_llf,
+yeojohnson_normmax, boxcox_normplot, yeojohnson_normplot, ppcc_max, ppcc_plot, probplot; contingency.relative_risk,
+contingency.odds_ratio; FitError and the three warnings; qmc.QMCEngine.
 Written by lane w745 (2026-12-23), NOT compiled or run: 36 further continuous distributions as rows of the two
 distribution tables (`core/contin_d64.mojo`, `core/contin_moments.mojo`; schema rows of
 `function_templates/stats_continuous.json`), all by name in ks_1samp and kstest. Completed by its audit lane w745a (written, not

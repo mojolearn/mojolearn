@@ -604,6 +604,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Special functions and statistics
 
+- **67 more distributions of `stats`**: 56 continuous ones, from `alpha` to `wrapcauchy`, with every method of the others,
+  `fit` and `nnlf`, and by name in `ks_1samp`, `kstest` and `cramervonmises`; and the discrete `betabinom`, `betanbinom`,
+  `boltzmann`, `dlaplace`, `logser`, `nhypergeom`, `planck`, `skellam`, `yulesimon`, `zipf` and `zipfian`.
+- **`stats.skewtest` and `stats.kurtosistest`**, the two halves of `normaltest`, with `alternative`.
 - **The incomplete beta function at large shapes** (`special.betainc`, `betaincc`, `stdtr`, `fdtr`, `fdtrc`, the
   Student, F, beta and binomial tails of `stats` and of every statistics test) takes the large-parameter forms SciPy
   takes there: the uniform asymptotic expansion for both shapes large near the mean and the expansion in one large

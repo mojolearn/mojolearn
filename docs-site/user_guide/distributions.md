@@ -136,19 +136,14 @@ stats.weibull_min.fit([1.0, 4.0], floc=0)          # c 1.7308, loc 0, scale 2.81
 ```
 
 `fit` returns the maximum-likelihood estimates, the shape parameters first, then `loc` and `scale`. `floc`, `fscale`
-and, for a distribution with shapes, `f0` and `f1` hold a parameter at a value.
+and, for a distribution with shapes, `f0`, `f1` and `f2` hold a parameter at a value.
 
-| What `fit` needs | Distributions |
-|---|---|
-| Only the data | `norm`, `expon`, `uniform`, `halfnorm`, `laplace`, `logistic`, `gumbel_r`, `gumbel_l`, `rayleigh`, `maxwell`, `cauchy`, `halfcauchy`, `vonmises` |
-| `floc` | `gamma`, `chi2`, `chi`, `lognorm`, `invgamma`, `invgauss`, `weibull_min`, `weibull_max`, `pareto`, `powerlaw`, `fisk`, `loglaplace` |
-| `fscale` | `loggamma` |
-| `floc` and `fscale` | `beta`, `johnsonsu`, `johnsonsb` |
-
-`lognorm`, `gamma` and `weibull_min` need `floc` because with the location free their likelihood has no maximum. No
-estimate depends on a starting guess. `method='MM'` matches the mean and the variance instead, for `norm`, `expon`,
-`uniform`, `halfnorm`, `laplace`, `logistic`, `gumbel_r`, `gumbel_l`, `rayleigh` and `maxwell`, for `gamma`, `chi2`,
-`lognorm`, `invgamma`, `invgauss`, `pareto` and `powerlaw` with `floc`, and for `beta` with `floc` and `fscale`.
+Every continuous distribution can be fitted. Where the estimate has a formula or is the root of one equation, that is
+used; the rest are searched for as SciPy does it, by Nelder and Mead's method on the negative log likelihood from SciPy's
+starting estimate, which ends at a local maximum near that start. A guess of your own for a shape (by position), `loc=` or
+`scale=` moves the start. With the location free, the likelihood of a distribution that begins at `loc` often has no
+maximum: hold it with `floc` when you know it. `method='MM'` matches as many raw moments as there are free parameters
+instead, and is refused for a distribution without them, such as `cauchy` or `levy`.
 
 `nnlf(theta, x)` is the negative log likelihood of a sample, `theta` the shape parameters, `loc` and `scale`, for every
 continuous distribution:
