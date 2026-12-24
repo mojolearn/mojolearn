@@ -1,0 +1,28 @@
+{
+  "module": "base",
+  "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, scikit-learn's top level): scikit-learn 1.9.1 sklearn/base.py clone(estimator, *, safe=True). Operation 8 of the cross-validation tools' entry, which borrows an estimator (model_selection/msel_cv_entry.mojo `_clone`), on the body of the C library's own mojolearn_estimator_clone (core/member_state_ops.mojo `member_state_clone`).",
+  "note": "The function form of the `clone` every language's estimator has. is_classifier and the other tests of an estimator's kind are the estimator's own tags. scikit-learn's top-level sklearn.clone is the same function.",
+  "functions": [
+    {
+      "name": "clone",
+      "doc": "A new unfitted estimator with the same parameters, as sklearn.base.clone (sklearn.clone): nested estimators are cloned too, and nothing learned by a fit is carried. Example: model = clone(KMeans(n_clusters=3).fit(X)) is KMeans(n_clusters=3), not fitted.",
+      "signature": ["estimator", "*", "safe"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.msel.cv.v1", "operation": 8, "host": "model_selection/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 27, "floats": 2},
+      "takes_estimator": true,
+      "entry_result": true,
+      "dims": {},
+      "arrays": [],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 5}, "kind_texts": ["TypeError: clone(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: clone(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: clone(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: clone(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}", "TypeError: clone(): estimator is a Mojolearn estimator (a state handle of this library), got {repr}"], "stage": "construct", "value": "estimator", "doc": "The estimator, fitted or not; it is not changed. A list of estimators is cloned one by one."},
+        {"name": "safe", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "TypeError: clone(): safe=False copies an object that is no estimator, which is the calling language's own copy; pass an estimator and safe=True", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True only: what is cloned is an estimator."}
+      ],
+      "outputs": [
+        {"name": "estimator", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "state_family": "estimator_family", "python_one": true, "doc": "The new estimator (the C form: its state handle, which the caller owns)."},
+        {"name": "estimator_family", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Its member family (the C form)."}
+      ],
+      "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: clone(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
+        "verify_none": "It answers a handle, whose words differ from call to call; the verify test identity.fn-base-clone clones a fitted KMeans, fits the clone and judges its score."}
+    }
+  ]
+}

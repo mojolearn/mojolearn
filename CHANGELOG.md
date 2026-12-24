@@ -4,6 +4,25 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### scikit-learn's helper functions
+
+- **`utils`**: `gen_batches`, `gen_even_slices`, `compute_class_weight`, `compute_sample_weight`, `safe_sqr` and
+  `shuffle`; `utils.extmath`: `row_norms`, `squared_norm`, `density`, `make_nonnegative`, `svd_flip`, `weighted_mode`,
+  `cartesian`, `safe_sparse_dot`, `softmax`, `fast_logdet` and `randomized_range_finder`; `utils.sparsefuncs`:
+  `mean_variance_axis`, `incr_mean_variance_axis`, `min_max_axis`, `count_nonzero`, `inplace_column_scale`,
+  `inplace_row_scale`, `inplace_swap_row`, `inplace_swap_column` and `csc_median_axis_0`;
+  `utils.random.sample_without_replacement`. In Python an `inplace_*` function changes the SciPy matrix it is given and
+  returns nothing, as scikit-learn's; in every other language it returns the changed matrix. The product of two sparse
+  matrices by `safe_sparse_dot` is sparse unless `dense_output=True`. `gen_batches` and `gen_even_slices` return an array
+  of (start, stop) rows.
+- **`datasets.load_svmlight_file`, `load_svmlight_files` and `dump_svmlight_file`** read and write svmlight / libsvm files
+  by path, gzip files included. `load_svmlight_files` returns the list `[X1, y1, X2, y2, ...]`.
+- **`tree.export_text` and `tree.export_graphviz`** write a fitted tree's rules and its DOT text.
+- **`clone(estimator)`** as a function, **`get_config` / `set_config`**, `metrics.DistanceMetric`,
+  `compose.make_column_selector` (called with a data frame in Python, R, MATLAB and Julia, or with the columns' names and
+  dtypes in every language), and the constants
+  `neighbors.VALID_METRICS`, `neighbors.VALID_METRICS_SPARSE` and `feature_extraction.text.ENGLISH_STOP_WORDS`.
+
 ### Pharmacometrics: NONMEM's dose records
 
 - **The steady-state infusion record** (`SS=1` or `2`, `AMT=0`, `RATE>0`, `II=0`) is served by
@@ -654,8 +673,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`stats.fit`**: a distribution's parameters inside bounds by differential evolution, laws on whole numbers and whole-number
   parameters too, by likelihood or by spacings (`method='mse'`), with a result that has `nllf()`.
 - **More tests and estimates in `stats`**: `bws_test`, `spearmanrho`, `multiscale_graphcorr`, `monte_carlo_test`, `power`,
-  `quantile` with SciPy 1.18's sixteen definitions and weights, `estimated_cdf`, `mvsdist`, and `sobol_indices` of a function's
-  values.
+  `quantile` with SciPy 1.18's sixteen definitions and weights, `estimated_cdf`, `mvsdist`, and `sobol_indices` of a function
+  (a program, or `'ishigami'` and `'sobol_g'`) or of its values, whose result has `bootstrap()`.
+- **`stats.BootstrapMethod`**, for `pearsonr(x, y).confidence_interval(method=...)`.
+- **`stats.logrank` takes a `CensoredData`** with right-censored times for x or y.
+- **`stats.multinomial`, `stats.dirichlet_multinomial` and `stats.multivariate_hypergeom` take arrays**: several numbers of trials and
+  several vectors of parameters a call, broadcast together.
 - **`method=` takes a `PermutationMethod` or a `MonteCarloMethod`** in `pearsonr` and `chi2_contingency` too, a
   `PermutationMethod` in `ansari`, `chatterjeexi` and `anderson_ksamp`, and a `MonteCarloMethod` in `anderson`.
 - **`stats.bayes_mvs`**, the posterior mean and interval of a sample's mean, variance and standard deviation, each a pair (center,

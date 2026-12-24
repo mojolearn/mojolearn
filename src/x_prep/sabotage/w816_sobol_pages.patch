@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_sensitivity.mojo b/x_prep/stats_sensitivity.mojo
+--- a/x_prep/stats_sensitivity.mojo
++++ b/x_prep/stats_sensitivity.mojo
+@@ -65,4 +65,4 @@
+     var k = row - block * n
+-    var other = block == 1 or block == i + 2
++    var other = block == 1 or (block > 1 and block != i + 2)  # SABOTAGE w816-sobol-pages: a page takes the other variables from B, both columns
+     return _get_d(f, x + 2 * (2 * n * i + (n if other else 0) + k))
+

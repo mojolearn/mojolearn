@@ -26,7 +26,7 @@ THE REQUEST (descriptor; every word borrowed for the call):
   addresses (SM_FN_ADDRESSES): 0 the first array (x, a, observed; f_oneway's ARRAY LIST table of samples: its count,
     then per sample its address, its cols, its dtype and the address of its 9-word shape block; the confidence
     interval's statistic), 1 the second array (y, b; 0 when not given; the confidence interval's n), 2 iqr's rng (two
-    float64 numbers), 3 axis's sequence (float64 elements; 0 unless axis is a tuple)
+    float64 numbers), or pearsonr_confidence_interval's data, a table of samples as f_oneway's (0: not given), 3 axis's sequence (float64 elements; 0 unless axis is a tuple)
   ints (SM_FN_INTS): 0 the first array's rank, 1 .. 8 its extents, 9 the second's rank, 10 .. 17 its extents, 18 axis's
     form (0 None; 3 a sequence; otherwise an int at 19: 1 from the int-only functions' none flag, 2 from the
     tuple-axis functions' words), 19 axis, 20 alternative (0 'two-sided', 1 'less', 2 'greater'), 21 nan_policy (0
@@ -34,7 +34,7 @@ THE REQUEST (descriptor; every word borrowed for the call):
     'b', 1 'c'), 24 describe's bias, 25 keepdims, 26 f_oneway's equal_var, 27 chi2_contingency's correction, 28 lambda_'s
     form (0 None, 1 a number, 2 a name), 29 lambda_'s name code, 30 iqr's interpolation (x_prep/order_quantile.mojo
     ORDER_*), 31 iqr's scale form (1 a number, 2 'normal'), 32 axis's sequence count, 33 pearsonr's
-    and chi2_contingency's resampling method, a handle (0: None)
+    and chi2_contingency's resampling method, and the interval's BootstrapMethod, a handle (0: None)
   floats (SM_FN_FLOATS): 0 lambda_ (a number), 1 confidence_level, 2 iqr's scale (a number), 3 ddof
 THE RESULT: a RESULT this entry mints (core/fn_entry_kit.mojo FnResult), the fields of SciPy's result object in its
 order (describe's minmax as one (2, ...) field: row 0 the minimum, row 1 the maximum, so `mn, mx = res.minmax`
@@ -63,15 +63,18 @@ the host's cores or the device's threads. No state: a second binary compiling th
 from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.fn_entry_kit import FnResult, FnArray, field_i64, fn_array, fn_numbers, FN_F32, FN_F64, FN_I64, FnIntPtr, FnF64Ptr
+from core.fn_entry_kit import FnResult, FnArray, field_i64, fn_array, fn_lent, fn_numbers, FN_F32, FN_F64, FN_I64, FnIntPtr, FnF64Ptr
 from core.fn_f5_shared import f5_floats, f5_singles
 from core.fn_words import fn_word_int
 # audit w656a: pearsonr's ConstantInputWarning category
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT, MEMBER_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT
 from core.env_switches import xprep_r3
 from core.d64_words import D64, D64_ZERO, D64_ONE, disnan, dlt, dgt, dv
-from core.msel_split_words import StResample
-from core.seam_split import seam_split_resample_of_handle
+from core.msel_split_words import StBootstrap, StResample
+from core.seam_split import seam_split_bootstrap_of_handle, seam_split_resample_of_handle
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA
+# lane w816: pearsonr's bootstrap interval, resampled by the resample table's own operation
+from resample.seam_pearson_ci import seam_pearson_bootstrap_intervals
 from x_prep.stats_nulls import SN_CELLS, SNN_CHI2
 from x_prep.stats_nulls_run import Law, NullOf, observed, permuted_tail, resampled_correlation, widened
 from core.soft_f64 import sf64_div
@@ -116,6 +119,8 @@ comptime SM_FN_FLOATS = 4
 comptime _A_FIRST = 0
 comptime _A_SECOND = 1
 comptime _A_RNG = 2
+#: (lane w816) pearsonr_confidence_interval's data: the sample list (x, y); 0: not given
+comptime _A_PAIR = 2
 comptime _A_AXES = 3
 comptime _Q_A_RANK = 0
 comptime _Q_B_RANK = 9
@@ -626,18 +631,23 @@ def _iqr(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
 # ---------------------------------------------------------------- pearsonr and its confidence interval
 
 
-def _pearsonr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
-    """scipy.stats.pearsonr(x, y, *, alternative='two-sided', method=None, axis=0): r of each pair of slices of x and y
-    along axis (x and y broadcast apart from axis, of one length along it) by r_regression's Pearson body over the
-    column means; NaN for a slice holding a NaN or constant."""
-    var xa = _first_array(a, q)
-    var ya = _second_array(a, q)
-    var xd = xa.dims.copy()
-    var yd = ya.dims.copy()
+@fieldwise_init
+struct _Pair(Movable):
+    """pearsonr's two samples along the call's axis: their extents (flattened for axis=None) and the plan both are read by."""
+    var xd: List[Int]
+    var yd: List[Int]
+    var pl: _Plan
+
+
+def _paired(xg: List[Int], yg: List[Int], q: FnIntPtr) raises -> _Pair:
+    """The pairing of samples of extents `xg` and `yg` (lane w816: named; pearsonr's, and its bootstrap interval's), with
+    SciPy's refusals."""
+    var xd = xg.copy()
+    var yd = yg.copy()
     var ax = -1
     if _axis_form(q) == _AXIS_NONE:
-        xd = [xa.count()]
-        yd = [ya.count()]
+        xd = [_count(xg)]
+        yd = [_count(yg)]
     else:
         ax = fn_word_int(q, _Q_AXIS)
     var rank = max(len(xd), len(yd))
@@ -657,7 +667,19 @@ def _pearsonr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if xs[k] < 2:
         raise Error("ValueError: `x` and `y` must have length at least 2.")
     tgt[k] = xs[k]
-    var pl = _plan_of(tgt, red, -1)
+    return _Pair(xd^, yd^, _plan_of(tgt, red, -1))
+
+
+def _pearsonr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.pearsonr(x, y, *, alternative='two-sided', method=None, axis=0): r of each pair of slices of x and y
+    along axis (x and y broadcast apart from axis, of one length along it) by r_regression's Pearson body over the
+    column means; NaN for a slice holding a NaN or constant."""
+    var xa = _first_array(a, q)
+    var ya = _second_array(a, q)
+    var pair = _paired(xa.dims, ya.dims, q)
+    ref xd = pair.xd
+    ref yd = pair.yd
+    ref pl = pair.pl
     var n = pl.n
     var d = pl.d
     var names: List[String] = [String("statistic"), String("pvalue"), String("n")]
@@ -731,9 +753,56 @@ def _pearsonr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _mint(result, fields)
 
 
+def _pearsonr_bootstrap(a: FnIntPtr, q: FnIntPtr, level: Float64, dims: List[Int], low: Int, high: Int) raises -> Int:
+    """PearsonRResult.confidence_interval(confidence_level, method=BootstrapMethod(...)) (lane w816; SciPy's
+    `_pearsonr_bootstrap_ci`): the bootstrap interval of each r over its resampled pairs, into `low` and `high`. The pairs are
+    laid out by one program (both samples' lines, then a gather that puts each y beside its x) and resampled by
+    stats.bootstrap's own operation, asked for once (resample/seam_pearson_ci.mojo). The answer is how many tests have a NaN
+    end."""
+    var how: StBootstrap = seam_split_bootstrap_of_handle(q[_Q_RESAMPLE], "confidence_interval")
+    if _list_count(a[_A_PAIR]) != 2:
+        raise Error("ValueError: confidence_interval: a BootstrapMethod resamples the observations: give data=(x, y), the two "
+            + "samples pearsonr was given")
+    var xg = List[Int]()
+    var yg = List[Int]()
+    var x_at = _list_item(a[_A_PAIR], 0, FN_F32, xg)
+    var y_at = _list_item(a[_A_PAIR], 1, FN_F32, yg)
+    var pair = _paired(xg, yg, q)
+    ref pl = pair.pl
+    var same = len(dims) == len(pl.shape)
+    for k in range(len(dims)):  # small-loop(the axes)
+        same = same and dims[k] == pl.shape[k]
+    if not same:
+        raise Error("ValueError: confidence_interval: statistic has the shape " + _shape_text(dims) + " and data's tests "
+            + _shape_text(pl.shape))
+    var n = pl.n
+    var d = pl.d
+    if d == 0:
+        return 0
+    var total = d * n
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [x_at, y_at]
+    var xo = enc_input(prog, _count(xg), 0)
+    var yo = enc_input(prog, _count(yg), 1)
+    var lines = prog.work(2 * total)
+    _ = _laid(prog, xo, pair.xd, pl, True, True, lines)
+    _ = _laid(prog, yo, pair.yd, pl, True, True, lines + total)
+    # test c's observation i: x at c n + i, y the same place behind all of x's
+    var desc: List[Int] = [3, d, n, 2, n, 1, total]
+    var dw_ = prog.put_ints(desc)
+    var pairs = prog.alloc(2 * total)
+    prep_program_stage(prog.program, SP_ORDER_GATHER, 2 * total, lines, dw_, pairs)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var undefined = seam_pearson_bootstrap_intervals(ran.address() + 4 * pairs, low, high, level, d, n, how, q[_Q_ALT])
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    return undefined
+
+
 def _pearsonr_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
-    """PearsonRResult.confidence_interval(confidence_level=0.95) as pearsonr_confidence_interval(statistic, n, ...): the
-    Fisher-transformation interval of each r (SM_FIN_CI, one unit per interval), in r's shape (fields `low`, `high`)."""
+    """PearsonRResult.confidence_interval(confidence_level=0.95, method=None) as pearsonr_confidence_interval(statistic, n,
+    ...): the Fisher-transformation interval of each r (SM_FIN_CI, one unit per interval), in r's shape (fields `low`,
+    `high`), or with a BootstrapMethod `_pearsonr_bootstrap`'s."""
     var sa = fn_array(a, q, _A_FIRST, _Q_A_RANK, -1)
     var na = fn_array(a, q, _A_SECOND, _Q_B_RANK, -1)
     var dims = sa.dims.copy()
@@ -748,7 +817,15 @@ def _pearsonr_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var fields = FnResult(names^, dtypes^)
     var f_lo = fields.alloc(0, dims)
     var f_hi = fields.alloc(1, dims)
-    if count == 0:
+    # (lane w816) a BootstrapMethod: the interval of the resampled pairs
+    var undefined = 0
+    if q[_Q_RESAMPLE] != 0:
+        undefined = _pearsonr_bootstrap(a, q, f[_F_LEVEL], dims, f_lo, f_hi)
+    elif a[_A_PAIR] != 0:
+        raise Error("ValueError: confidence_interval: data is read with a BootstrapMethod alone; leave it out with method=None")
+    if undefined > 0:
+        fields.notice(MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA, String("The BCa confidence interval cannot be calculated. This problem is known to occur when the distribution is degenerate or the statistic is np.min."))
+    if count == 0 or q[_Q_RESAMPLE] != 0:
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
@@ -1101,10 +1178,27 @@ struct _Samples(Movable):
     var shape: List[Int]
 
 
+def _list_count(table: Int) -> Int:
+    """The arrays of the sample list at `table` (0: none given)."""
+    return Int(fn_lent[DType.int64](table, 1)[0]) if table != 0 else 0
+
+
+def _list_item(table: Int, j: Int, dtype: Int, mut dims: List[Int]) raises -> Int:
+    """The address of sample j of the list at `table`, its extents appended to `dims` (lane w816: named; f_oneway's samples
+    and the observations of pearsonr's bootstrap interval)."""
+    var wp = fn_lent[DType.int64](table + 8 * (1 + j * _LIST_WORDS), _LIST_WORDS)
+    if Int(wp[2]) != dtype:
+        raise Error("RuntimeError: stats measures entry: a sample is not of the entry's dtype (the call casts it)")
+    var rank = Int(fn_lent[DType.int64](Int(wp[3]), 1)[0])
+    var extents = fn_lent[DType.int64](Int(wp[3]) + 8, rank)
+    for kk in range(rank):  # small-loop(the sample's axes: at most 8)
+        dims.append(Int(extents[kk]))
+    return Int(wp[0])
+
+
 def _sample_count(a: FnIntPtr) -> Int:
     """The arrays of the call's sample list (0: none given)."""
-    var table = a[_A_FIRST]
-    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)[0]) if table != 0 else 0
+    return _list_count(a[_A_FIRST])
 
 
 def _samples_of(a: FnIntPtr, q: FnIntPtr, k: Int, paired: Bool, dtype: Int = FN_F32) raises -> _Samples:
@@ -1116,14 +1210,8 @@ def _samples_of(a: FnIntPtr, q: FnIntPtr, k: Int, paired: Bool, dtype: Int = FN_
     var all_dims = List[List[Int]]()
     var rank = 1
     for j in range(k):  # driver-loop: over the samples (the call's arrays)
-        var wp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table) + 1 + j * _LIST_WORDS
-        if Int(wp[2]) != dtype:
-            raise Error("RuntimeError: stats measures entry: a sample is not of the entry's dtype (the call casts it)")
-        var block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(wp[3]))
         var dims = List[Int]()
-        for kk in range(Int(block[0])):  # small-loop(the sample's axes: at most 8)
-            dims.append(Int(block[1 + kk]))
-        addrs.append(Int(wp[0]))
+        addrs.append(_list_item(table, j, dtype, dims))
         rank = max(rank, len(dims))
         all_dims.append(dims^)
     var none_rank = rank if flat_axes else -1

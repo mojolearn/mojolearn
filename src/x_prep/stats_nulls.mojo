@@ -30,7 +30,9 @@ from x_prep.stats_fit_bounds import FB_N, run_fb_unit
 from x_prep.stats_goodness import AK_CONTINUOUS, AK_MIDRANK, ak_term
 from x_prep.stats_graphcorr import GC_N, run_gc_unit
 from x_prep.stats_kde import KD_N, run_kd_unit
+from x_prep.stats_logrank import LR_N, run_lr_unit
 from x_prep.stats_measures import _get_d, _pearson_p, _put_d
+from x_prep.stats_sensitivity import SI_N, run_si_unit
 from x_prep.stats_summary import SU_BLOCK
 from x_prep.stats_transforms import SY_BASE, SY_N, _place_of, _put_raw
 from core.d64_words import (
@@ -41,6 +43,7 @@ from core.resample_index_map import draw_row_index
 from core.special_d64 import sd_expit, sd_expm1, sd_gammaln, sd_ndtri, sd_softplus
 from core.tails_d64 import d_betainc, d_gammaincinv, d_log_ndtr, d_stdtr
 from x_prep.stats_vectors import sh_uniform
+from x_prep.stats_vectors_many import VM_N, run_vm_unit
 
 comptime SN_BASE = SY_BASE + SY_N
 comptime SN_MERGE = SN_BASE + 0
@@ -119,7 +122,13 @@ comptime SN_MGC = SN_NIG + 6
 comptime SN_KDE = SN_MGC + GC_N
 #: `fit`'s inside bounds (x_prep/stats_fit_bounds.mojo FB_*)
 comptime SN_BOUNDED = SN_KDE + KD_N
-comptime SN_N = 30 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N + FB_N
+#: sobol_indices' of a function, and its result's bootstrap (x_prep/stats_sensitivity.mojo SI_*; lane w816)
+comptime SN_SENSITIVITY = SN_BOUNDED + FB_N
+#: logrank's of right-censored times (x_prep/stats_logrank.mojo LR_*; lane w816)
+comptime SN_LOGRANK = SN_SENSITIVITY + SI_N
+#: the discrete distributions of vectors under arrays of parameters (x_prep/stats_vectors_many.mojo VM_*; lane w816)
+comptime SN_VECTORS = SN_LOGRANK + LR_N
+comptime SN_N = 30 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N + FB_N + SI_N + LR_N + VM_N
 
 #: the methods of `quantile` and `estimated_cdf` (Hyndman and Fan's nine in their own order), then `quantile`'s others
 comptime SNQ_INVERTED = 0
@@ -1276,3 +1285,9 @@ def run_sn_unit[OP: Int](t: Int, f: FP, q: IP):
         run_kd_unit[OP - SN_KDE](t, f, q)
     elif OP >= SN_BOUNDED and OP < SN_BOUNDED + FB_N:
         run_fb_unit[OP - SN_BOUNDED](t, f, q)
+    elif OP >= SN_SENSITIVITY and OP < SN_SENSITIVITY + SI_N:
+        run_si_unit[OP - SN_SENSITIVITY](t, f, q)
+    elif OP >= SN_LOGRANK and OP < SN_LOGRANK + LR_N:
+        run_lr_unit[OP - SN_LOGRANK](t, f, q)
+    elif OP >= SN_VECTORS and OP < SN_VECTORS + VM_N:
+        run_vm_unit[OP - SN_VECTORS](t, f, q)

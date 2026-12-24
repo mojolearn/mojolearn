@@ -3969,16 +3969,19 @@ mutable struct _Function
     state_rows::Vector{String}
     # (lane behind-c-b, E4: `texts`, the text outputs kept in the RESULT so the core answers them as one TEXT / BOOL
     # value, deleted: mojolearn_function_call_form forms them MOJOLEARN_CALL_FORM_RESULT itself)
+    # lane w818 (the manifest's "python_frame"): the params of the column names and dtypes a table may stand for (`_frame_given`)
+    frame::Vector{String}
 end
 _Function(path; lists = String[], named = String[], positions = String[], position_params = String[],
           dst_of = Dict{String,String}(), sizes = String[],
-          handles = Dict{String,Tuple{Int64,String}}(), state_rows = String[]) =
+          handles = Dict{String,Tuple{Int64,String}}(), state_rows = String[], frame = String[]) =
     _Function(path, -1, String[], Int64[], _NOT_LOADED,
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of),
               String[x for x in sizes],
               Dict{String,Tuple{Int64,String}}(name => (spec[1], isempty(spec[2]) ? "" : "@given." * name)
-                                               for (name, spec) in handles), String[x for x in state_rows])
+                                               for (name, spec) in handles), String[x for x in state_rows],
+              String[x for x in frame])
 
 # lane wiring-core (parity-main G18 W4): a handle a function answers as the caller's own model when it is the one given
 # as that param, `nothing` for 0, else a NEW model of the class the core names (the caller owns it)
@@ -4202,6 +4205,24 @@ function _out_dst(A, name::AbstractString)
                         "for rank above 2 a PermutedDimsArray over an Array of the reversed size"))
 end
 
+# lane w818 (the manifest's "python_frame"): a table given for the column names (a NamedTuple of column vectors, as
+# Tables.columntable(df) gives it) is its names, and its columns' element types by the names pandas prints (unless given).
+# The names and types are read, never the data.
+function _frame_given(@nospecialize(values::NamedTuple), columns::Symbol, dtypes::Symbol)
+    table, given = get(values, columns, nothing), get(values, dtypes, nothing)
+    (table isa NamedTuple && (given === nothing || given isa _Unset)) || return values
+    kinds = String[_frame_dtype(Base.nonmissingtype(eltype(c))) for c in table]
+    return merge(values, NamedTuple{(columns, dtypes)}((String[String(k) for k in keys(table)], kinds)))
+end
+
+function _frame_dtype(@nospecialize(T))
+    T === Bool && return "bool"
+    (T <: Integer || T <: AbstractFloat) && isconcretetype(T) && return lowercase(string(nameof(T)))
+    T isa DataType && nameof(T) in (:Date, :DateTime) && return "datetime64[ns]"
+    T isa DataType && nameof(T) === :CategoricalValue && return "category"
+    return "object"
+end
+
 # ONE CALL of a function: its arrays (nothing or not given: an absent optional one, Python's None), its values (not
 # given: the core's default; nothing: None), `extra` (names it has no keyword for: the core refuses them in Python's
 # words). Returns its one
@@ -4211,6 +4232,7 @@ end
 function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospecialize(values::NamedTuple),
                         @nospecialize(extra); tree = nothing)
     _usable(f)
+    isempty(f.frame) || (values = _frame_given(values, Symbol(f.frame[1]), Symbol(f.frame[2])))  # lane w818
     # lane W2-GEN (feature 7): an out= value (the manifest's "dst_of") is not a named value: the caller's array is that
     # output's dst (`_out_dst`), and the call returns it
     given_dst = Dict{String,Any}()

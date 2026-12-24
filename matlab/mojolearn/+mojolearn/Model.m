@@ -614,6 +614,9 @@ classdef Model < handle
             end
             names = [spec.positional(1:numel(pos)), names];
             values = [pos, values];
+            if isfield(spec, 'frame')  % lane w818 (compose.column_selection alone)
+                [names, values] = mojolearn.Model.frame_given(names, values, spec.frame);
+            end
             akeys = {};
             arrays = {};
             ranks = [];
@@ -779,6 +782,32 @@ classdef Model < handle
                 end
             end
             mojolearn.internal.ml_warn(nt, nc);
+        end
+
+        function [names, values] = frame_given(names, values, keys)
+            % lane w818 (the manifest's "python_frame"): a table given for the column names (keys{1}) is its variable
+            % names, and its variables' types by the names pandas prints (keys{2}, unless given). The names and types
+            % are read, never the data.
+            j = find(strcmp(names, keys{1}), 1);
+            if isempty(j) || ~istable(values{j}) || any(strcmp(names, keys{2})), return; end
+            T = values{j};
+            kinds = cell(1, width(T));
+            for k = 1:width(T)  % driver-loop: over the table's variables
+                kind = class(T.(k));
+                switch kind
+                    case 'double', kind = 'float64';
+                    case 'single', kind = 'float32';
+                    case 'logical', kind = 'bool';
+                    case 'categorical', kind = 'category';
+                    case 'datetime', kind = 'datetime64[ns]';
+                    case 'duration', kind = 'timedelta64[ns]';
+                    case {'cell', 'string', 'char'}, kind = 'object';
+                end
+                kinds{k} = kind;  % (int8 .. uint64 are pandas' names too)
+            end
+            values{j} = T.Properties.VariableNames;
+            names{end + 1} = keys{2};
+            values{end + 1} = kinds;
         end
 
         function [arrays, written] = fresh_arrays(akeys, arrays, spec)

@@ -11,6 +11,8 @@ vectorizers use (tokenizer/text_features.mojo, core/murmur3.mojo): one body each
   op 2 strip_tags              \\u escapes: core/native_json_value.mojo `json_escape_into`); the result word its bytes
   op 3 murmurhash3_32          addresses [0] a text key's bytes (0 for an int key), [1] the output (one int64); ints
                                [0] the key's byte count (-1: an int key), [1] the int key, [2] seed, [3] positive (0/1)
+  op 4 column_selection        the names a compose.make_column_selector picks (lane w818): tokenizer/column_selector.mojo
+                               states its request; the result word is the RESULT it mints
 
 Host code (strings and one integer hash): the same entry on every column and mode. No state. Once per call; the
 bodies' own loops only.
@@ -18,12 +20,15 @@ bodies' own loops only.
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_json_value import json_escape_into
+from core.fn_entry_kit import FnIntPtr
 from core.murmur3 import murmur3_x86_32, murmur3_int32, murmur3_signed
+from tokenizer.column_selector import COLUMN_SELECTOR_ADDRESSES, COLUMN_SELECTOR_INTS, column_selection  # lane w818
 from tokenizer.impl.unicode_steps import StepTables
 from tokenizer.text_features import text_strip_accents_unicode, text_strip_accents_ascii, text_strip_tags
 
 comptime TEXTFEAT_FN_ABI = "mojolearn.feature_extraction.text.v1"
-comptime TEXTFEAT_FN_OPERATION_COUNT = 4
+comptime TEXTFEAT_FN_OPERATION_COUNT = 5
+comptime TEXTFEAT_OP_COLUMNS = 4
 comptime TEXTFEAT_OP_STRIP_UNICODE = 0
 comptime TEXTFEAT_OP_STRIP_ASCII = 1
 comptime TEXTFEAT_OP_STRIP_TAGS = 2
@@ -98,6 +103,10 @@ def textfeat_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             n = _strings(operation, aa, na, pp, np)
         elif operation == TEXTFEAT_OP_MURMUR:
             n = _murmur(aa, na, pp, np)
+        elif operation == TEXTFEAT_OP_COLUMNS:
+            if na != COLUMN_SELECTOR_ADDRESSES or np != COLUMN_SELECTOR_INTS or aa == 0 or pp == 0:
+                raise Error("RuntimeError: make_column_selector entry ABI: invalid request spans")
+            n = column_selection(FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp))
         else:
             raise Error("RuntimeError: text function entry: unknown operation " + String(operation))
         if result:

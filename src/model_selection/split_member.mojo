@@ -45,7 +45,8 @@ THE CONTRACT FOR OTHER LANES (E1c's searches, F8's check_cv / split_descriptor, 
                                           `_resampling`'s checks and words (the test's own name `who`)
 
 THE MEMBER ENTRY `split_member_v2` (core/member_abi.mojo), kinds = the NEW word 0 (MSEL_SPEC_* 1-15 the splitters,
-SPLIT_KIND_GRID 20, SPLIT_KIND_SAMPLER 21, SPLIT_KIND_PERMUTATION 22, SPLIT_KIND_MONTE_CARLO 23):
+SPLIT_KIND_GRID 20, SPLIT_KIND_SAMPLER 21, SPLIT_KIND_PERMUTATION 22, SPLIT_KIND_MONTE_CARLO 23, SPLIT_KIND_SCORER 24,
+SPLIT_KIND_BOOTSTRAP 25: BootstrapMethod, read by `split_bootstrap_of_handle`):
   NEW        the words (core/schema/split.json "source": the layout) are kept; a splitter's spec is built
   TRANSFORM  split (RESULT: export blocks FAMILY train, FAMILY+1 train_ends, FAMILY+2 test, FAMILY+3 test_ends, the
              layout of mojolearn_estimator_folds), a grid's __iter__ and (query 0) __getitem__ (FAMILY+4 dict,
@@ -125,11 +126,13 @@ from model_selection.msel_split_spec_run import (
     MSEL_SPEC_REPEATED_STRATIFIED_KFOLD, MSEL_GIVEN_F64, MSEL_GIVEN_I32, MSEL_GIVEN_I64,
 )
 from core.msel_split_words import StResample  # audit layer-ens: moved from x_prep/stats_tests_run.mojo (rule b)
+from core.msel_split_words import StBootstrap, ST_BOOTSTRAP_BASIC, ST_BOOTSTRAP_BCA, ST_BOOTSTRAP_PERCENTILE  # lane w816
 # lane parity-large-c (G18): the precomputed folds (`_IterableCV`, kind MSEL_SPEC_LISTED) and their one reader
 from model_selection.msel_split_spec_run import MSEL_SPEC_LISTED, msel_listed_sides_of_words
 from core.seam_words import seam_word  # lane split-seams-b: `split_member_answer`
 from core.seam_ids_b import SEAM_SPLIT_SPEC
 from core.seam_ids_w3 import SEAM_SPLIT_RESAMPLE  # lane seams: core/seam_split.mojo `seam_split_resample_of_handle`
+from core.seam_ids_w3 import SEAM_SPLIT_BOOTSTRAP  # lane w816: core/seam_split.mojo `seam_split_bootstrap_of_handle`
 
 # ---- the kinds beside the splitters' MSEL_SPEC_* codes (core/schema/split.json "kind" and NEW word 0)
 comptime SPLIT_KIND_GRID = 20
@@ -137,6 +140,7 @@ comptime SPLIT_KIND_SAMPLER = 21
 comptime SPLIT_KIND_PERMUTATION = 22
 comptime SPLIT_KIND_MONTE_CARLO = 23
 comptime SPLIT_KIND_SCORER = 24  # make_scorer (core/schema/scorer.json; core/msel_scorer_spec.mojo MSEL_SCORER_SPEC_KIND)
+comptime SPLIT_KIND_BOOTSTRAP = 25  # lane w816: BootstrapMethod
 
 # ---- the NEW words (core/schema/split.json "source")
 comptime SPLIT_W_KIND = 0
@@ -255,6 +259,8 @@ def split_kind_name(kind: Int) -> String:
         return "MonteCarloMethod"
     if kind == SPLIT_KIND_SCORER:
         return "make_scorer"
+    if kind == SPLIT_KIND_BOOTSTRAP:
+        return "BootstrapMethod"
     return "splitter kind " + String(kind)
 
 
@@ -270,7 +276,7 @@ def _is_grid(kind: Int) -> Bool:
 
 
 def _known_kind(kind: Int) -> Bool:
-    return split_is_splitter(kind) or (kind >= SPLIT_KIND_GRID and kind <= SPLIT_KIND_SCORER)
+    return split_is_splitter(kind) or (kind >= SPLIT_KIND_GRID and kind <= SPLIT_KIND_BOOTSTRAP)
 
 
 # ---------------------------------------------------------------- seeds, sizes, codes
@@ -454,6 +460,12 @@ def split_member_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises ->
         var who = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 1))
         MutPointer[StResample, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))[] = (
             split_resample_of_handle(seam_word(pp, np, 1), seam_word(pp, np, 2) != 0, who[]))
+        return True
+    if seam == SEAM_SPLIT_BOOTSTRAP:
+        # lane w816 (core/seam_ids_w3.mojo): a bootstrap interval's `method=` state, once per such call
+        var who = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 1))
+        MutPointer[StBootstrap, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))[] = (
+            split_bootstrap_of_handle(seam_word(pp, np, 1), who[]))
         return True
     return False
 
@@ -647,21 +659,56 @@ def split_resample_of_state(entry: MemberStatePtr, allow_mc: Bool, who: String) 
                         + " rvs=None and seed the draws with `rng` (an int)")
         seed = _rs_seed(_value_of(keys, values, "rng", none), "rng", who)
     else:
-        var rng = _value_of(keys, values, "rng", none)
-        var state = _value_of(keys, values, "random_state", none)
-        if rng.kind != SCHEMA_VALUE_NONE and state.kind != SCHEMA_VALUE_NONE:
-            raise Error("TypeError: " + who + ": the PermutationMethod has both `rng` and `random_state`; specify"
-                        + " one of `rng` or `random_state`.")
-        if rng.kind != SCHEMA_VALUE_NONE:
-            seed = _rs_seed(rng, "rng", who)
-        else:
-            seed = _rs_seed(state, "random_state", who)
+        seed = _rs_either_seed(keys, values, "PermutationMethod", who)
     return StResample(mc, count, seed)
+
+
+def _rs_either_seed(keys: List[String], values: List[SchemaValue], name: String, who: String) raises -> Int:
+    """The seed of a method that takes SciPy's `rng` or its older name `random_state`, never both."""
+    var none = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    var rng = _value_of(keys, values, "rng", none)
+    var state = _value_of(keys, values, "random_state", none)
+    if rng.kind != SCHEMA_VALUE_NONE and state.kind != SCHEMA_VALUE_NONE:
+        raise Error("TypeError: " + who + ": the " + name + " has both `rng` and `random_state`; specify"
+                    + " one of `rng` or `random_state`.")
+    if rng.kind != SCHEMA_VALUE_NONE:
+        return _rs_seed(rng, "rng", who)
+    return _rs_seed(state, "random_state", who)
 
 
 def split_resample_of_handle(handle: Int, allow_mc: Bool, who: String) raises -> StResample:
     """`split_resample_of_state` of a handle (a function's ESTIMATOR value)."""
     return split_resample_of_state(member_state_find(handle), allow_mc, who)
+
+
+def split_bootstrap_of_handle(handle: Int, who: String) raises -> StBootstrap:
+    """A `method=` value that is a BootstrapMethod (lane w816), read as `split_resample_of_state` reads the other two and
+    checked as scipy.stats.bootstrap checks its fields (`method` in any case). Once per interval call."""
+    var entry = member_state_find(handle)
+    var kind = -1
+    if entry[].family == MEMBER_FAMILY_SPLIT and len(entry[].record.words) > 0:
+        kind = Int(entry[].record.words[SPLIT_W_KIND])
+    if kind != SPLIT_KIND_BOOTSTRAP:
+        raise Error("ValueError: " + who + ": `method` must be an instance of `BootstrapMethod` or None, got "
+                    + entry[].record.name)
+    ref keys = entry[].record.keys
+    ref values = entry[].record.values
+    var none = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    var count = _rs_count(_value_of(keys, values, "n_resamples", SchemaValue(SCHEMA_VALUE_INT, 9999.0, String(""))),
+                          True, who)
+    var held = _value_of(keys, values, "batch", none)
+    _rs_batch(held, who)
+    var batch = 0 if held.kind == SCHEMA_VALUE_NONE else Int(held.integer)
+    var named = _value_of(keys, values, "method", SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("BCa")))
+    var word = named.text.lower() if named.kind == SCHEMA_VALUE_TEXT else String("")
+    var method = ST_BOOTSTRAP_BCA
+    if word == "percentile":
+        method = ST_BOOTSTRAP_PERCENTILE
+    elif word == "basic":
+        method = ST_BOOTSTRAP_BASIC
+    elif word != "bca":
+        raise Error("ValueError: " + who + ": BootstrapMethod `method` must be in {'percentile', 'basic', 'bca'}")
+    return StBootstrap(count, _rs_either_seed(keys, values, "BootstrapMethod", who), batch, method)
 
 
 # ---------------------------------------------------------------- the state store

@@ -453,7 +453,12 @@ own arrays, so `execution_` is judged after a query; still to write there: `Near
 the 20 `datasets.make_*` generators, DummyClassifier / DummyRegressor, KNeighborsTransformer /
 RadiusNeighborsTransformer and BernoulliRBM by lane w743 (audit w743a: on the GPU too). Refused there in words:
 `make_multilabel_classification(return_indicator=False)` (a tuple of rows of unequal length), a `sparse_format` other
-than 'csr', and a function as a ColumnTransformer entry's columns (`make_column_selector`).
+than 'csr', and a function as a ColumnTransformer entry's columns.
+scikit-learn's absent names by lane w818 (2026-12-24, written, NOT compiled or run; every name with its place in
+`~/mojolearn-evidence/w818/names.tsv`): the numerical functions of `sklearn.utils`, `clone`, `get_config` / `set_config`,
+`DistanceMetric`, `make_column_selector` as an object called with the columns' names and dtypes, `export_text`,
+`export_graphviz` and the svmlight files. Out of scope with the reason there: drawing objects, Python base classes and
+callbacks, helpers for writing Python estimators, bundled and downloaded data.
 Each: a parameter or variant of an existing body where one
 fits, a judged verify lane, a fault arm, one library unit.
 Written by lane w731 (2026-12-23), NOT compiled or run: seven discrete distributions (binom, bernoulli, poisson, geom,
@@ -518,23 +523,19 @@ estimators of lanes w803, w808 and w810 read against SciPy 1.18.1's source; what
 and fault arm (`src/core/schema/verify_lanes.d/stats_laws_w817*.json`, arms w817-*). OWED BY THE ORCHESTRATOR before the
 generators run: `src/capi/tests/function_conformance_stats_laws_oracle.json` holds the marker `FILL scipy` in the place of each
 answer; the expressions that print them are in `~/mojolearn-evidence/w817/oracle.txt`.
-STILL TO WRITE of `scipy.stats`: arrays of parameters for the discrete distributions of vectors; logrank of right-censored
-samples given as CensoredData (logrank_test takes event flags); and:
-- BootstrapMethod, which SciPy takes only in the result of pearsonr: `confidence_interval(method=BootstrapMethod())`. It needs
-  three things no lane has written: a third `method=` value beside PermutationMethod and MonteCarloMethod
-  (`core/schema/split.json`, the next free kind of the members' table); x and y carried by pearsonr's result into
-  `pearsonr_confidence_interval` (the result's method names its arrays and what it carries); and the BCa interval of r in
-  the statistics entry (the draws with replacement, the n values with one pair left out, the percentiles), or a call of
-  the resampling library's bootstrap through a companion of the route row. `stats.bootstrap([x, y], 'pearson', paired=True)`
-  gives that interval today.
-- sobol_indices of a function: its points (a Sobol' sequence of 2 d dimensions, `randstreams/qmc.mojo`, through the variables'
-  ppf) and its values by a saved program (`optimize`'s form), both in other libraries than the statistics entry, so each by a
-  companion of the route row; and its result's `bootstrap()`, the BCa interval over the n columns of f_A, f_B and f_AB. It
-  takes the values f_A, f_B and f_AB.
-- the method of moments of gausshyper and dpareto_lognorm with all six parameters free (a sixth moment's sum).
-- corners inside the support for the distribution objects over irwinhall, ksone and kstwo (their densities have kinks at
-  places that depend on n; `core/dist_law_cells.mojo` `corner_law` has a fixed count a law): a mean of a transformed law of
-  these is cut at the ends and at 1/2 alone.
+Written by lane w816 (2026-12-24), NOT compiled, generated or run: BootstrapMethod in pearsonr's result (`resample/pearson_ci.mojo`
+through the seam 614); sobol_indices of a function, a saved program or 'ishigami' / 'sobol_g', with its result's `bootstrap`
+(`optimize/program_points.mojo` through the seams 615 and 616, `x_prep/stats_sensitivity.mojo`); the method of moments of
+gausshyper and dpareto_lognorm with all six parameters free; logrank of CensoredData (`x_prep/stats_logrank.mojo`); arrays of
+parameters for multinomial, dirichlet_multinomial and multivariate_hypergeom (`x_prep/stats_vectors_many.mojo`; their n is an array
+argument now); the corners of irwinhall, ksone and kstwo in the distribution objects (`core/dist_law_cells.mojo` `piece_corner`).
+STILL TO WRITE of `scipy.stats`: nothing is listed.
+The stage table of the preprocessing and statistics programs (lane w821, 2026-12-24, NOT compiled or run): 464 kinds at most of
+the 512 that nine compares tell apart, 48 left (`src/x_prep/stage_split.mojo`, its module note; the count is written by hand
+there and held by assertions). A new run of kinds that one body or one table serves is written as a span or as rows of a kind
+of many words. WAITING: the SP range has ONE op word left below ST_BASE (`x_prep/sc_prep.mojo` SP_BASE 300 + SP_N 99 = 399 of
+400; the runners' assertion stops a second new SP kind): the next lane that needs SP kinds opens a range above the statistics'
+(a family is a range and its `is_*_op`), it does not move ST_BASE (SM_BASE 430 and SE_FIRST_WORD 663 are written by hand).
 Written by lane w803 too, NOT compiled or run: the Box-Cox and Yeo-Johnson functions, the probability plots, lmoment,
 expectile, obrientransform, sigmaclip, poisson_means_test, logrank, contingency.relative_risk and odds_ratio
 (`x_prep/stats_transforms.mojo`, `x_prep/stats_transforms_entry.mojo`).

@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_sensitivity.mojo b/x_prep/stats_sensitivity.mojo
+--- a/x_prep/stats_sensitivity.mojo
++++ b/x_prep/stats_sensitivity.mojo
+@@ -215,3 +215,3 @@
+         var below = dadd(z0, z)
+-        var above = dsub(z0, z)
++        var above = dadd(z0, z)  # SABOTAGE w816-sobol-level: the upper end is read at the lower one's probability, both columns
+         low = sd_ndtr(dadd(z0, ddiv(below, dsub(D64_ONE, dmul(a, below)))))

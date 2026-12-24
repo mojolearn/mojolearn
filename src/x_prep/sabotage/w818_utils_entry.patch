@@ -1,0 +1,31 @@
+diff --git a/x_prep/utils_fn_entry.mojo b/x_prep/utils_fn_entry.mojo
+--- a/x_prep/utils_fn_entry.mojo
++++ b/x_prep/utils_fn_entry.mojo
+@@ -347,3 +347,3 @@
+             pairs.append(start)
+-            pairs.append(stop)
++            pairs.append(stop + 1)  # SABOTAGE w818-utils-entry: a slice ends one number late
+             start = stop
+@@ -360,3 +360,3 @@
+             pairs.append(start)
+-            pairs.append(n)
++            pairs.append(n + 1)  # SABOTAGE w818-utils-entry: the last batch ends one number late
+     var fields = _named([String("slices")], [FN_I64])
+@@ -504,3 +504,3 @@
+     for c in range(k):  # driver-loop: over the classes
+-        found[c] = total / identical_mul64(Float64(present), found[c]) if weights != 0 or found[c] > 0.0 else -1.0
++        found[c] = total / found[c] if weights != 0 or found[c] > 0.0 else -1.0  # SABOTAGE w818-utils-entry: not over the classes
+     return found^
+@@ -1017,3 +1017,3 @@
+     var to = p.prog.alloc(m * n)
+-    prep_program_stage(p.prog.program, _OP_MATMUL, m * n, u, k, 1, v, n, 1, to, n, k, -1, -1)
++    prep_program_stage(p.prog.program, _OP_MATMUL, m * n, u, 1, k, v, n, 1, to, n, k, -1, -1)  # SABOTAGE w818-utils-entry: a read by columns
+     var ran = p.run()
+@@ -1263,5 +1263,5 @@
+                 if columns and (c == one or c == two):
+-                    c = two if c == one else one
++                    c = one  # SABOTAGE w818-utils-entry: both columns are the first
+                 minor[at] = Int32(c)
+-                places[at] = Int(held.pos[e]) if len(held.pos) > 0 else e
++                places[at] = at  # SABOTAGE w818-utils-entry: the values stay where they were
+                 at += 1

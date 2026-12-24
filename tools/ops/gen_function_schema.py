@@ -178,7 +178,13 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # tuple-bunch result (ks_2samp's KstestResult); lane old-python-core r2 F4: an optional "methods"
                  # {method: {"function", "arrays": [the bunch's fields lent as the function's first arrays], "carry":
                  # [the call's own arguments kept on the bunch and passed again by name]}} (TtestResult's
-                 # confidence_interval: ttest_confidence_interval over df / standard_error / estimate, alternative)
+                 # confidence_interval: ttest_confidence_interval over df / standard_error / estimate, alternative).
+                 # Lane w816, a method's optional "with" {"param", "place", "array", "of", "carry"}: when its caller gives
+                 # `param`, the call's own arrays `of` are lent again as the list `array`, with its arguments `carry`
+                 # (pearsonr's x and y for confidence_interval(method=BootstrapMethod())); "given": true: those of
+                 # "arrays" the answer does not hold are the ones the call was given (sobol_indices' f_A, f_B, f_AB);
+                 # "keeps": {argument: [names]}: the bunch holds the method's last answer and lends these parts of it to
+                 # the next call (SobolResult.bootstrap's distributions, to which a second call adds)
                  "python_bunch",
                  # lane leftovers-b (parity-main G03 W8; manifest only): the estimator class Python answers, made by
                  # name from the one JSON output's fields that are its parameters (a nested value as its JSON text):
@@ -195,7 +201,16 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane owed-py (manifest only): {"param": <a value param>, "arrays": [arrays]}: a plain Python tuple or
                  # list given as that param is its items as those arrays, the param then None (lu_solve((lu, piv), b):
                  # scipy's plain pair, no refinement)
-                 "python_unpack"}
+                 "python_unpack",
+                 # lane w818 (manifest only): {"transposed": <the function's path that does the same to the transpose>,
+                 # "reorders"?: true}: Python writes the one output back into the first array and returns nothing
+                 # (scikit-learn's inplace_row_scale; a CSC matrix is the CSR of its transpose). Every other language
+                 # lends a sparse matrix read-only, so it returns the changed one, as the function's doc says
+                 "python_in_place",
+                 # lane w818 (manifest only): {"columns", "dtypes", "words": [dtype params]}: a language with a data frame
+                 # type takes one in the place of the column names, and reads its names and dtypes (Python, R, MATLAB,
+                 # Julia: compose.column_selection)
+                 "python_frame"}
 #: lane parity-wiring: a function's "python_result" forms
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
@@ -1190,6 +1205,18 @@ def check_function(gen, f):
         if rp.get("type") not in ("estimator", "estimator_list") or any(
                 isinstance(o, dict) and not o.get("hidden") for o in f["outputs"]):
             gen.problem(where, "returns_param names an estimator param, on a function with no visible output")
+    if "python_in_place" in f:
+        ip = f["python_in_place"]
+        shown = [o for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
+        if (not isinstance(ip, dict) or not isinstance(ip.get("transposed"), str) or set(ip) - {"transposed", "reorders"}
+                or ip.get("reorders", True) is not True or not f["arrays"] or len(shown) != 1):
+            gen.problem(where, "python_in_place is {\"transposed\": a function's path, \"reorders\"?: true}, on a function "
+                               "of one output that takes an array")
+    if "python_frame" in f:
+        pf = f["python_frame"]
+        if (not isinstance(pf, dict) or set(pf) != {"columns", "dtypes", "words"} or not isinstance(pf["words"], list)
+                or any(n not in pnames for n in [pf["columns"], pf["dtypes"]] + pf["words"])):
+            gen.problem(where, "python_frame is {\"columns\", \"dtypes\", \"words\": [..]}, each a param of the function")
     if "python_result" in f and f["python_result"] not in FUNCTION_PYTHON_RESULTS:
         gen.problem(where, "python_result is one of %s" % " / ".join(FUNCTION_PYTHON_RESULTS))
     if "python_class" in f:
@@ -1386,7 +1413,14 @@ def check_function(gen, f):
             # lane old-python-core r2 F12 (manifest only, layout): a subkey that is an int k >= 0 places the output at
             # position k of a TUPLE under key (ranking_report's roc_curve / precision_recall_curve, the old
             # bindings/metrics_exp_curve_door.mojo:540-549); the positions of one key are 0 .. m-1, each once
-            if "python_in" in o and (not isinstance(o["python_in"], list) or len(o["python_in"]) != 2
+            # lane w816: on a function whose python_result is namespace, the names of the nested objects down to this
+            # output (SciPy's BootstrapSobolResult: first_order.confidence_interval.low)
+            if "python_in" in o and f.get("python_result") == "namespace":
+                place = o["python_in"]
+                if not isinstance(place, list) or len(place) < 2 or not all(
+                        isinstance(k, str) and k.isidentifier() for k in place):
+                    gen.problem(w, "python_in on a namespace is two or more names, the outermost first")
+            elif "python_in" in o and (not isinstance(o["python_in"], list) or len(o["python_in"]) != 2
                                      or not (isinstance(o["python_in"][0], str) and o["python_in"][0])
                                      or not ((isinstance(o["python_in"][1], str) and o["python_in"][1])
                                              or (gen._is_int(o["python_in"][1]) and o["python_in"][1] >= 0))
@@ -2786,7 +2820,8 @@ def manifest_function(gen, f):
         out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
     for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns",
                 "python_dict_data", "python_bunch", "python_class", "python_record_class",
-                "python_kept", "python_unpack"):  # (lane owed-py: the last two)
+                "python_kept", "python_unpack",  # (lane owed-py: these two)
+                "python_in_place", "python_frame"):  # (lane w818)
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
     if f.get("unknown_text"):

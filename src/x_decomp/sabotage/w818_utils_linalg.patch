@@ -1,0 +1,16 @@
+diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
+--- a/x_decomp/fn_entry.mojo
++++ b/x_decomp/fn_entry.mojo
+@@ -1822,3 +1822,3 @@
+         for item in range(items):  # driver-loop: over the stack's matrices
+-            if not (sign_at[item] > Float32(0)):
++            if sign_at[item] > Float32(0):  # SABOTAGE w818-utils-linalg: a positive determinant answers -inf
+                 log_at[item] = bitcast[DType.float32](UInt32(0xFF800000))  # -inf
+diff --git a/x_decomp/pca_randomized.mojo b/x_decomp/pca_randomized.mojo
+--- a/x_decomp/pca_randomized.mojo
++++ b/x_decomp/pca_randomized.mojo
+@@ -1063,3 +1063,3 @@
+         aq = kit.mm(a, q)
+-    return kit.orth(aq)
++    return aq  # SABOTAGE w818-utils-linalg: the basis is not orthonormalized
+

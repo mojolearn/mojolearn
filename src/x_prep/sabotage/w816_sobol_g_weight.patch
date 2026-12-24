@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_sensitivity.mojo b/x_prep/stats_sensitivity.mojo
+--- a/x_prep/stats_sensitivity.mojo
++++ b/x_prep/stats_sensitivity.mojo
+@@ -94,4 +94,4 @@
+         elif i == 1:
+-            a = D64_ONE
++            a = D64_ZERO  # SABOTAGE w816-sobol-g-weight: the G-function's second weight is its first, both columns
+         elif i == 2:
+             a = _FOUR_AND_HALF

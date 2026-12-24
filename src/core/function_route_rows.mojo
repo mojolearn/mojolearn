@@ -33,6 +33,8 @@ from metricsfn.function_rows_f1 import fn_f1_route_serves, fn_f1_route, FN_F1_RO
 from metricsfn.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route, FN_F2A_ROUTE_TABLES
 # lane w530-t20: the plain-array quantile family (x_prep/order_stats_entry.mojo; the metricsfn unit serves it)
 from x_prep.function_rows_order_stats import fn_order_stats_route_serves, fn_order_stats_route, FN_ORDER_STATS_ROUTE_TABLES
+# lane w818: scikit-learn's numerical utilities (x_prep/utils_fn_entry.mojo; the metricsfn unit serves it)
+from x_prep.function_rows_utils import fn_utils_route_serves, fn_utils_route, FN_UTILS_ROUTE_TABLES
 from metricsfn.function_rows_special_tails import (  # lane w530-t2: scipy.special tails, scipy.stats distributions
     fn_special_tails_route_serves, fn_special_tails_route, FN_SPECIAL_TAILS_ROUTE_TABLES,
 )
@@ -150,6 +152,8 @@ from recipe.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route,
 from formats.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route, FN_MEDIMAGE_ROUTE_TABLES
 # lane hdf5 (W1, wired by genfix4): the .h5ad reader (core/function_rows_h5ad.mojo)
 from formats.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route, FN_H5AD_ROUTE_TABLES
+# lane w818: the svmlight reader and writer (formats/svmlight_entry.mojo; the formats unit serves it)
+from formats.function_rows_svmlight import fn_svmlight_route_serves, fn_svmlight_route, FN_SVMLIGHT_ROUTE_TABLES
 # lane extras-into-core (2026-12-09): the AnnData / MuData planner and the name and layout functions
 # (formats/function_rows_single_cell.mojo)
 from formats.function_rows_single_cell import (
@@ -190,6 +194,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_f2a_route(table)
     if fn_order_stats_route_serves(table):
         return fn_order_stats_route(table)
+    if fn_utils_route_serves(table):
+        return fn_utils_route(table)
     if fn_f2b_route_serves(table):
         return fn_f2b_route(table)
     if fn_tridiag_route_serves(table):
@@ -280,6 +286,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_medimage_route(table)
     if fn_h5ad_route_serves(table):
         return fn_h5ad_route(table)
+    if fn_svmlight_route_serves(table):
+        return fn_svmlight_route(table)
     if fn_single_cell_route_serves(table):
         return fn_single_cell_route(table)
     # lane w530-t1: the special functions (mojolearn.special)
@@ -295,6 +303,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
         + FN_F1_ROUTE_TABLES + ", " + FN_SPECIAL_TAILS_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES + ", " + FN_ORDER_STATS_ROUTE_TABLES + ", "
+        + FN_UTILS_ROUTE_TABLES + ", " + FN_SVMLIGHT_ROUTE_TABLES + ", "
         + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES + ", " + FN_TRIDIAG_ROUTE_TABLES
         + ", " + FN_EIG_GENERAL_ROUTE_TABLES
         + ", " + FN_LINALG_MATRIX_ROUTE_TABLES

@@ -1589,6 +1589,9 @@ def functions_r(plans):
         # (the core writes the position outputs in the call's index base (1 for R) and the runtime maps no value
         # (thin6-g2); `position_outputs` below decides only their R type)
         extra = ""
+        if f.get("python_frame"):
+            # lane w818: a data frame given for the column names (R/model.R `.ml_frame_given`)
+            extra += ", frame = c(%s, %s)" % (json.dumps(f["python_frame"]["columns"]), json.dumps(f["python_frame"]["dtypes"]))
         pos_params = [p["name"] for p in f["params"] if p.get("positions")]
         if pos_params:
             extra += ", position_params = c(%s)" % ", ".join(json.dumps(n) for n in pos_params)

@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_measures_entry.mojo b/x_prep/stats_measures_entry.mojo
+--- a/x_prep/stats_measures_entry.mojo
++++ b/x_prep/stats_measures_entry.mojo
+@@ -790,4 +790,4 @@
+     # test c's observation i: x at c n + i, y the same place behind all of x's
+-    var desc: List[Int] = [3, d, n, 2, n, 1, total]
++    var desc: List[Int] = [3, d, n, 2, n, 1, 0]  # SABOTAGE w816-pearson-ci-own-pair: each x is paired with itself, both columns
+     var dw_ = prog.put_ints(desc)
+     var pairs = prog.alloc(2 * total)

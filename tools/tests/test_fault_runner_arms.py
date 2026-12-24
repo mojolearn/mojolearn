@@ -198,6 +198,28 @@ def test_lanename_passes_full_names_and_counts_no_lane_arms(tmp_path):
     assert SPA.lane_name_problems(repo, "HEAD") == ([], {"arms": 2, "real": 1, "none": 1, "unknown": 0})
 
 
+def test_lanename_takes_a_function_the_schema_declares_at_the_top_level_or_in_a_module(tmp_path):
+    """lane w818: a function test is named by its path, which is its name alone where the module is "" (get_config was
+    read as ".get_config", so an arm naming it was refused)."""
+    repo = _lanename_repo(
+        tmp_path, "",
+        "a1\tp1.patch\tcapi\tcpu\tcore:get_config\twhy\n"
+        "a2\tp2.patch\tcapi\tcpu\tcore:base.clone\twhy\n"
+        "a3\tp3.patch\tcapi\tcpu\tcore:.get_config\twhy\n"
+        "a4\tp4.patch\tcapi\tcpu\tcore:clone\twhy\n")
+    functions = repo / "src/core/schema/functions"
+    functions.mkdir(parents=True)
+    (functions / "config.json").write_text('{"module": "", "functions": [{"name": "get_config"}]}')
+    (functions / "base.json").write_text('{"module": "base", "functions": [{"name": "clone"}]}')
+    _git(repo, "add", "-A")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "functions")
+    problems, counts = SPA.lane_name_problems(repo, "HEAD")
+    assert problems == [
+        f"LANENAME a3 {SPA.ARM_TABLE}:4 names core:.get_config, which is no verify test",
+        f"LANENAME a4 {SPA.ARM_TABLE}:5 names core:clone, which is no verify test"]
+    assert counts == {"arms": 4, "real": 2, "none": 0, "unknown": 2}
+
+
 def test_lanename_refuses_a_commit_without_the_verify_index(tmp_path):
     repo = _lanename_repo(tmp_path, "", "")
     _git(repo, "rm", "-q", SPA.VERIFY_INDEX)

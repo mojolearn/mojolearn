@@ -10,12 +10,10 @@ diff --git a/x_prep/stats_transforms.mojo b/x_prep/stats_transforms.mojo
      _put_d(f, p(q, 5) + 2 * t, dmul(total, _get_d(f, p(q, 2) + 2 * t)))
 
 
-@@ -888,7 +888,7 @@
+@@ -900,5 +900,5 @@
          var y0 = _place_of(f, p(q, 2), ny, x, False)
          var deaths = _place_of(f, p(q, 0), nx, x, True) - x0 + _place_of(f, p(q, 2), ny, x, True) - y0
-         var risk = nx - x0 + ny - y0
--        var share = ddiv(dfrom_int(nx - x0), dfrom_int(risk))
-+        var share = ddiv(dfrom_int(nx - x0), dfrom_int(nx + ny))  # SABOTAGE w803-count-tests: all values stay at risk, both columns
-         expected = dadd(expected, share)
-         if risk > 1:
-             var other = ddiv(dfrom_int(ny - y0), dfrom_int(risk))
+-        var term = logrank_term(nx - x0, ny - y0, deaths)
++        var term = logrank_term(nx, ny, deaths)  # SABOTAGE w803-count-tests: all values stay at risk, both columns
+         expected = dadd(expected, term[0])
+         variance = dadd(variance, term[1])

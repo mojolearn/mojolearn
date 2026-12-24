@@ -1034,6 +1034,37 @@ def pca_randomized_core[E: Exec, D: RDev, RES: Bool](
 
 
 @always_inline
+def randomized_range_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
+    mut kit: RKit[E, D, RES], a: Int, op: CsrOperand, cols: Int, width: Int, iterations: Int, seed: Int,
+    transposed: Bool, normalized: Bool = True,
+) raises -> Int:
+    """THE RANGE FINDER (moved unchanged out of `randomized_core_body`, lane w818, so utils.extmath's
+    randomized_range_finder runs the lines randomized_svd, PCA and TruncatedSVD run): the test matrix of `width` columns,
+    the power iterations, each product orthonormalized (`normalized` False: scikit-learn's 'none', the products as they
+    are), and the orthonormal basis of A Q. `a` the dense kit matrix; SPARSE: A is `op`, transposed or not."""
+    var q = kit.rand(cols, width, seed)
+    for _ in range(max(iterations, 0)):  # driver-loop: over the requested randomized-SVD power iterations
+        var aq: Int
+        comptime if SPARSE:
+            aq = csr_apply(kit, op, q, transposed)
+        else:
+            aq = kit.mm(a, q)
+        q = kit.orth(aq) if normalized else aq
+        var atq: Int
+        comptime if SPARSE:
+            atq = csr_apply(kit, op, q, not transposed)
+        else:
+            atq = kit.mm(a, q, ta=True)
+        q = kit.orth(atq) if normalized else atq
+    var aq: Int
+    comptime if SPARSE:
+        aq = csr_apply(kit, op, q, transposed)
+    else:
+        aq = kit.mm(a, q)
+    return kit.orth(aq)
+
+
+@always_inline
 def randomized_core_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
     mut kit: RKit[E, D, RES], original: Int, op: CsrOperand, components: Int, oversamples: Int, iterations: Int,
     seed: Int, transposed: Bool,
@@ -1058,26 +1089,7 @@ def randomized_core_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
     var width = min(components + oversamples, min(rows, cols))
     if width < components:
         raise Error("randomized PCA: the sketch is narrower than n_components")
-    var q = kit.rand(cols, width, seed)
-    for _ in range(max(iterations, 0)):  # driver-loop: over the requested randomized-SVD power iterations
-        var aq: Int
-        comptime if SPARSE:
-            aq = csr_apply(kit, op, q, transposed)
-        else:
-            aq = kit.mm(a, q)
-        q = kit.orth(aq)
-        var atq: Int
-        comptime if SPARSE:
-            atq = csr_apply(kit, op, q, not transposed)
-        else:
-            atq = kit.mm(a, q, ta=True)
-        q = kit.orth(atq)
-    var aq: Int
-    comptime if SPARSE:
-        aq = csr_apply(kit, op, q, transposed)
-    else:
-        aq = kit.mm(a, q)
-    q = kit.orth(aq)
+    var q = randomized_range_body[E, D, RES, SPARSE](kit, a, op, cols, width, iterations, seed, transposed)
     # The orth rank guard leaves a numerically dependent column of the
     # range exactly 0; the small SVD runs on the live columns only and the
     # components past the numerical rank are zero (DEVIATION 5318).

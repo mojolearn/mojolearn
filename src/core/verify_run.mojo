@@ -3707,8 +3707,9 @@ def _call_function(path: String, keys: List[String], values: List[SchemaValue], 
                 continue  # the call's form field, never an output
             var state_out = False
             for q in range(len(plan[].layout.outputs)):  # small-loop(the function's outputs)
-                if (plan[].layout.outputs[q].is_state
-                        and plan[].layout.outputs[q].name == field.name):
+                if plan[].layout.outputs[q].name == field.name and (plan[].layout.outputs[q].is_state
+                        # lane w818: one state of a class the call decides (base.clone's), one row (family, handle)
+                        or (plan[].layout.outputs[q].families_of >= 0 and field.count() == 2)):
                     state_out = True
             if state_out and len(field.data) >= 8:
                 # a STATE output: the handle the lane owns (its digest, when digested, the state's)

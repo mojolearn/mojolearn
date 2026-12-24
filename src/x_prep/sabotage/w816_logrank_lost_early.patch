@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_logrank.mojo b/x_prep/stats_logrank.mojo
+--- a/x_prep/stats_logrank.mojo
++++ b/x_prep/stats_logrank.mojo
+@@ -34,4 +34,4 @@
+     _put_d(f, p(q, 1) + 2 * t, low)
+-    _put_d(f, p(q, 2) + 2 * t, low if known else D64_INF)
++    _put_d(f, p(q, 2) + 2 * t, low)  # SABOTAGE w816-logrank-lost-early: a subject lost counts as a death of its time, both columns
+     st(f, p(q, 3) + t, Float32(1.0) if none else Float32(0.0))
+     st(f, p(q, 4) + t, Float32(0.0) if none or known or lost else Float32(1.0))

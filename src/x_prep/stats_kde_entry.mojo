@@ -17,14 +17,18 @@ n + d): the data beside the covariance, then a row of the weights: a density giv
 THE OPERATIONS: 0 the constructor (dataset, weights, bw_method), 1 set_bandwidth, 2 marginal: the three answer a density; 3 evaluate,
 4 logpdf, 5 integrate_box_1d, 6 integrate_box, 7 integrate_gaussian, 8 integrate_kde, 9 resample, 10 covariance_factor, 11
 scotts_factor, 12 silverman_factor; 13 sobol_indices; 14 inv_cov (of the covariance at address 2) and 15 n (the length of the weights at
-address 1), the object's two properties (lane w815).
+address 1), the object's two properties (lane w815); 16 sobol_indices_bootstrap (lane w816; x_prep/stats_sensitivity_entry.mojo, with
+13's function form).
 THE REQUEST (descriptor; every array float64, borrowed for the call):
   addresses (KE_FN_ADDRESSES): 0 the data (8: the other density's kernels; 13: f_A), 1 the weights (8: the kernels; 13: f_B), 2 the kernels'
-    covariance (13: f_AB), 3 the points, the low bounds or the mean, 4 the high bounds or integrate_gaussian's covariance, 5 the factor or
-    neff (one number), 6 marginal's dimensions (elements)
+    covariance (13: f_AB), 3 the points, the low bounds or the mean, 4 the high bounds or integrate_gaussian's covariance (16: 3 and 4 the
+    first and total orders' distributions of the earlier calls), 5 the factor or
+    neff (one number), 6 marginal's dimensions (elements), 7 sobol_indices' dists, a table of the distributions' laws (float64 arrays,
+    as f_oneway's samples), 8 the column's compute entry of the distribution objects (the route row's companion)
   ints (KE_FN_INTS): 9 k .. 9 k + 8 array k's rank and extents (k 0 .. 5), 54 the bandwidth's method (KDF_*, 3: None), 55 the count of
-    marginal's dimensions, 56 the seed, 57 whether it is given, 58 the size, maxpts or n, 59 whether that is given, 60 d
-  floats (KE_FN_FLOATS): 0 the bandwidth factor, 1 and 2 the ends of integrate_box_1d
+    marginal's dimensions, 56 the seed, 57 whether it is given, 58 the size, maxpts, n or n_resamples, 59 whether that is given,
+    60 d, 61 func's handle (0: none), 62 its name (NAMED_*; -1: none)
+  floats (KE_FN_FLOATS): 0 the bandwidth factor or the confidence level, 1 and 2 the ends of integrate_box_1d
 THE RESULT: a RESULT this entry mints.
 
 THE GPU PATH: one x_prep program a call on this library's x_prep transport, every loop over the data, the points and the dimensions in its
@@ -43,23 +47,29 @@ from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_graphcorr_entry import _checked
 from x_prep.stats_kde import (
-    KD_BLOCK, KD_BOX, KD_CUM, KD_DENSITY, KD_FACTOR, KD_FOLD, KD_INDEX, KD_INDEX_SUM, KD_INVERSE, KD_PACK, KD_PAIRS, KD_PLACE, KD_ROWS,
-    KD_SIDES, KD_SPREAD, KD_SUM, KD_TAKE, KD_WEIGHT, KD_WHITEN, KDF_GIVEN, KDF_SCOTT, KDF_SILVERMAN, KDI_FIRST, KDI_MEAN, KDI_SQUARE,
+    KD_BLOCK, KD_BOX, KD_CUM, KD_DENSITY, KD_FACTOR, KD_FOLD, KD_INDEX, KD_INVERSE, KD_PACK, KD_PAIRS, KD_PLACE, KD_ROWS,
+    KD_SIDES, KD_SPREAD, KD_SUM, KD_TAKE, KD_WEIGHT, KD_WHITEN, KDF_GIVEN, KDF_SCOTT, KDF_SILVERMAN, KDI_FIRST, KDI_SQUARE,
     KDI_TOTAL, KDS_MEAN, KDS_ONE, KDS_PRODUCT, KDS_SQUARE, kd_bandwidth,
 )
 from x_prep.stats_ktests_entry import _fill
 from x_prep.stats_measures_entry import _copy_words, _fsum_tree, _mint, _read_d, _shape_text, _w32, _words, _Request
 from x_prep.stats_nulls import SN_KDE
 from x_prep.stats_pairs_entry import _fields_of
+from x_prep.stats_sensitivity_entry import (
+    SA_DISTS, SA_LAW_COMPUTE, SQ_FUNC, SQ_NAMED, Sampled, index_shape, index_sums, output_means, sampled_function, sobol_bootstrap,
+    value_shape,
+)
 from x_prep.stats_vectors import SH_ELLIPTIC_DRAW, SH_NORMAL
 from x_prep.stats_vectors_entry import _factored, cube_stages
 
 comptime KE_FN_ABI = "mojolearn.stats.kde.v1"
-comptime KE_FN_OPERATION_COUNT = 16
-comptime KE_FN_OPERATIONS = "0 gaussian_kde_fit bw_method;1 gaussian_kde_set_bandwidth bw_method;2 gaussian_kde_marginal -;3 gaussian_kde_evaluate -;4 gaussian_kde_logpdf -;5 gaussian_kde_integrate_box_1d -,low,high;6 gaussian_kde_integrate_box -;7 gaussian_kde_integrate_gaussian -;8 gaussian_kde_integrate_kde -;9 gaussian_kde_resample -;10 gaussian_kde_covariance_factor -;11 gaussian_kde_scotts_factor -;12 gaussian_kde_silverman_factor -;13 sobol_indices -;14 gaussian_kde_inv_cov -;15 gaussian_kde_n -"
-comptime KE_FN_ADDRESSES = 7
-comptime KE_FN_INTS = 61
+comptime KE_FN_OPERATION_COUNT = 17
+comptime KE_FN_OPERATIONS = "0 gaussian_kde_fit bw_method;1 gaussian_kde_set_bandwidth bw_method;2 gaussian_kde_marginal -;3 gaussian_kde_evaluate -;4 gaussian_kde_logpdf -;5 gaussian_kde_integrate_box_1d -,low,high;6 gaussian_kde_integrate_box -;7 gaussian_kde_integrate_gaussian -;8 gaussian_kde_integrate_kde -;9 gaussian_kde_resample -;10 gaussian_kde_covariance_factor -;11 gaussian_kde_scotts_factor -;12 gaussian_kde_silverman_factor -;13 sobol_indices -;14 gaussian_kde_inv_cov -;15 gaussian_kde_n -;16 sobol_indices_bootstrap confidence_level"
+comptime KE_FN_ADDRESSES = 9
+comptime KE_FN_INTS = 63
 comptime KE_FN_FLOATS = 3
+#: the address of the column's compute entry of the distribution objects (the route row's companion; lane w816)
+comptime KE_LAW_SLOT = SA_LAW_COMPUTE
 
 comptime _A_NUMBER = 5
 comptime _A_DIMS = 6
@@ -546,64 +556,58 @@ def _points_held(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 # ---------------------------------------------------------------- sobol_indices
 
 
-def _index_sums(mut prog: EncProgram, fa: Int, fb: Int, fab: Int, mean: Int, s: Int, n: Int, lines: Int, what: Int) -> Int:
-    var nb = _blocks(n)
-    var rec = prog.work(2 * lines * nb)
-    prep_program_stage(prog.program, SN_KDE + KD_INDEX_SUM, lines * nb, fa, fb, fab, mean, s, n, nb, rec, what)
-    var o = prog.work(2 * lines)
-    prep_program_stage(prog.program, SN_KDE + KD_FOLD, lines, rec, nb, o)
-    return o
-
-
 def _sobol_indices(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.sobol_indices(func={'f_A', 'f_B', 'f_AB'}, n): the first-order and total-order indices of each variable for each output,
-    by Saltelli's estimators of 2010."""
-    var aa = fn_array(a, q, 0, 0, -1)
-    var ba = fn_array(a, q, 1, 9, -1)
-    var ca = fn_array(a, q, 2, 18, -1)
+    by Saltelli's estimators of 2010. Lane w816: or of a function, whose values at SciPy's points
+    x_prep/stats_sensitivity_entry.mojo forms first (`sampled_function`); they are then answers too."""
     var n = q[_Q_SIZE]
     if n < 1 or (n & (n - 1)) != 0:
         raise Error("ValueError: The balance properties of Sobol' points require 'n' to be a power of 2.")
-    var rank = len(aa.dims)
-    var s = aa.dims[0] if rank == 2 else 1
-    var fits = rank == 1 or rank == 2
-    fits = fits and aa.count() == s * n and ba.count() == s * n and len(ba.dims) == rank
-    fits = fits and (rank == 1 or ba.dims[0] == s) and len(ca.dims) >= 2 and ca.count() > 0
-    var d = 0
-    if fits:
-        d = ca.dims[0]
-        var last = ca.dims[len(ca.dims) - 1]
-        fits = last == n and ca.count() == d * s * n and (len(ca.dims) == 3 or s == 1) and len(ca.dims) <= 3
-        fits = fits and (len(ca.dims) == 2 or ca.dims[1] == s)
-    if not fits:
-        raise Error(String("ValueError: When 'func' is a dictionary, it must contain the following keys: 'f_A', 'f_B' and 'f_AB'.'f_A' and ")
-                    + "'f_B' should have a shape ``(s, n)`` and 'f_AB' should have a shape ``(d, s, n)``.")
+    var sampled = q[SQ_FUNC] != 0 or q[SQ_NAMED] >= 0
+    var made = Sampled(0)
+    var aa = fn_array(a, q, 0, 0, -1)
+    var ba = fn_array(a, q, 1, 9, -1)
+    var ca = fn_array(a, q, 2, 18, -1)
+    if sampled:
+        made = sampled_function(a, q, n)
+        aa = made.array(0, n)
+        ba = made.array(1, n)
+        ca = made.array(2, n)
+    elif not aa.given() or not ba.given() or not ca.given():
+        raise Error("TypeError: mojolearn.stats.sobol_indices: give func (a mojolearn.optimize.UserObjective, 'ishigami' or 'sobol_g') "
+                    + "with dists, or the function's values f_A, f_B and f_AB")
+    elif a[SA_DISTS] != 0 or q[_Q_SEED_GIVEN] != 0:
+        raise Error("TypeError: mojolearn.stats.sobol_indices: dists and rng make the points of func; with the values f_A, f_B and f_AB "
+                    + "leave them out")
+    var sizes = value_shape(aa, ba, ca, n)
+    var s = sizes.s
+    var d = sizes.d
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [aa.address, ba.address, ca.address]
     var fa = enc_input(prog, 2 * s * n, 0)
     var fb = enc_input(prog, 2 * s * n, 1)
     var fab = enc_input(prog, 2 * d * s * n, 2)
-    var sums = _index_sums(prog, fa, fb, fab, fa, s, n, s, KDI_MEAN)
-    var mean = prog.work(2 * s)
-    prep_program_stage(prog.program, SN_KDE + KD_INDEX, s, sums, sums, s, d, n, KDI_MEAN, mean)
-    var squares = _index_sums(prog, fa, fb, fab, mean, s, n, s, KDI_SQUARE)
-    var names: List[String] = [String("first_order"), String("total_order")]
+    var mean = output_means(prog, fa, fb, fab, s, n, d)
+    var squares = index_sums(prog, fa, fb, fab, mean, s, n, s, KDI_SQUARE)
+    var names: List[String] = [String("first_order"), String("total_order"), String("f_A"), String("f_B"), String("f_AB")]
     var fields = _fields_of(names^)
-    var shape = List[Int]()
-    if s > 1:
-        shape.append(s)
-    if d > 1:
-        shape.append(d)
+    var shape = index_shape(s, d)
     var at = List[Int]()
     for which in range(2):  # small-loop(the two orders)
         var what = KDI_FIRST if which == 0 else KDI_TOTAL
-        var each = _index_sums(prog, fa, fb, fab, mean, s, n, d * s, what)
+        var each = index_sums(prog, fa, fb, fab, mean, s, n, d * s, what)
         at.append(prog.alloc(2 * s * d))
         prep_program_stage(prog.program, SN_KDE + KD_INDEX, s * d, each, squares, s, d, n, what, at[which])
     var ran = _run(prog, owners)
     for which in range(2):  # small-loop(the two orders)
         _copy_words(fields.alloc(which, shape), ran.address(), at[which], 2 * s * d)
     _ = ran^  # read above
+    if sampled:
+        # the values the points gave, which the result's bootstrap takes
+        _copy_words(fields.alloc(2, aa.dims), aa.address, 0, 2 * aa.count())
+        _copy_words(fields.alloc(3, ba.dims), ba.address, 0, 2 * ba.count())
+        _copy_words(fields.alloc(4, ca.dims), ca.address, 0, 2 * ca.count())
+        _ = len(made.values)  # read above
     _mint(result, fields)
 
 
@@ -636,6 +640,8 @@ def stats_kde_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
             _inverse(r.a, r.q, result)
         elif operation == 15:
             _points_held(r.a, r.q, result)
+        elif operation == 16:
+            sobol_bootstrap(r.a, r.q, r.f, result)
         else:
             raise Error("RuntimeError: unknown stats kde function " + String(operation))
         return 0

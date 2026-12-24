@@ -879,6 +879,18 @@ def _place_of(f: FP, at: Int, n: Int, x: D64, past: Bool) -> Int:
     return lo
 
 
+@always_inline
+def logrank_term(x: Int, y: Int, deaths: Int) -> SIMD[DType.uint64, 2]:
+    """One death's share of its time's term, with x and y subjects of the two samples at risk and `deaths` dying: the deaths expected in
+    X, and their variance (0 with one subject at risk)."""
+    var risk = x + y
+    var share = ddiv(dfrom_int(x), dfrom_int(risk))
+    var spread = D64_ZERO
+    if risk > 1:
+        spread = dmul(dmul(share, ddiv(dfrom_int(y), dfrom_int(risk))), ddiv(dfrom_int(risk - deaths), dfrom_int(risk - 1)))
+    return SIMD[DType.uint64, 2](share, spread)
+
+
 def sy_logrank_sum_unit(t: Int, f: FP, q: IP):
     """q = [X, nx, Y, ny, REC]; t = block over both sorted samples, X's places first. Each value's share, one over how many are equal
     to it, of its time's term: the deaths expected in X, and their variance."""
@@ -891,12 +903,9 @@ def sy_logrank_sum_unit(t: Int, f: FP, q: IP):
         var x0 = _place_of(f, p(q, 0), nx, x, False)
         var y0 = _place_of(f, p(q, 2), ny, x, False)
         var deaths = _place_of(f, p(q, 0), nx, x, True) - x0 + _place_of(f, p(q, 2), ny, x, True) - y0
-        var risk = nx - x0 + ny - y0
-        var share = ddiv(dfrom_int(nx - x0), dfrom_int(risk))
-        expected = dadd(expected, share)
-        if risk > 1:
-            var other = ddiv(dfrom_int(ny - y0), dfrom_int(risk))
-            variance = dadd(variance, dmul(dmul(share, other), ddiv(dfrom_int(risk - deaths), dfrom_int(risk - 1))))
+        var term = logrank_term(nx - x0, ny - y0, deaths)
+        expected = dadd(expected, term[0])
+        variance = dadd(variance, term[1])
     _put_d(f, p(q, 4) + 4 * t, expected)
     _put_d(f, p(q, 4) + 4 * t + 2, variance)
 

@@ -237,8 +237,8 @@ comptime _LEFT_THE_DOMAIN = "FitError: Optimization converged to parameters that
 
 def _sums(a: FnIntPtr, n: Int, maps: List[Int], centred: Bool, loc: D64, scale: D64, powers: Int = 0) raises -> List[D64]:
     """SF_FOLD's answer for each of `maps` (x_prep/stats_fit.mojo SFM_*, with these loc and scale): sum v, sum v^2, sum |v| over
-    the values less their median (`centred`) or less 0, with `powers` 1 or 2 sum v^3 and sum v^4 (else 0; 2: sum v^5 in the
-    place of sum |v|), the first, last and median
+    the values less their median (`centred`) or less 0, with `powers` 1, 2 or 3 sum v^3 and sum v^4 (else 0; 2: sum v^5 in the
+    place of sum |v|, 3: sum v^6), the first, last and median
     value in the sample's order, the sample's smallest and largest value. Refuses data that are not finite."""
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[0]]
@@ -1867,17 +1867,17 @@ def _law_moments(d: Int, row: List[D64], count: Int) -> List[D64]:
         return got^
     comptime for k in range(ST_CONTINUOUS):
         if d == k and _dist_ok[k](row[0], row[1]):
-            for i in range(1, count + 1):  # small-loop(at most five moments)
+            for i in range(1, count + 1):  # small-loop(at most six moments)
                 got.append(_raw_moment[k](dfrom_int(i), row[0], row[1], row[2], row[3]))
     comptime for k in range(LAW_INTEGRAL_FIRST):
         if d == ST_MORE + k and _dist_ok[ST_MORE + k](row[0], row[1], row[4]):
-            for i in range(1, count + 1):  # small-loop(at most five moments)
+            for i in range(1, count + 1):  # small-loop(at most six moments)
                 got.append(law_raw_moment[k](dfrom_int(i), row[0], row[1], row[4], row[2], row[3]))
     comptime for k in range(ST_LAWS_LAST, ST_DISC_LAST):  # (lane w810: the laws whose tails are an integral)
         comptime if law_row(k) != LAW_IRWINHALL:
             var s4 = row[_FOURTH] if dist_fourth(k) else D64_ZERO
             if d == k and _dist_ok[k](row[0], row[1], row[4], s4):
-                for i in range(1, count + 1):  # small-loop(at most five moments)
+                for i in range(1, count + 1):  # small-loop(at most six moments)
                     got.append(law_raw_moment[law_row(k)](dfrom_int(i), row[0], row[1], row[4], row[2], row[3], s4))
     return got^
 
@@ -1889,7 +1889,7 @@ def _moment_error(d: Int, row: List[D64], data: List[D64]) raises -> D64:
     if len(law) == 0:
         return D64_INF
     var total = D64_ZERO
-    for i in range(len(data)):  # small-loop(at most five moments)
+    for i in range(len(data)):  # small-loop(at most six moments)
         if disnan(law[i]):
             raise Error("ValueError: Method of moments encountered a non-finite distribution moment and cannot continue. "
                         + "Consider trying method='MLE'.")
@@ -1923,31 +1923,31 @@ def _moment_search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[
     var free = List[Int]()
     _split(d, held, row, order, free)
     var count = len(free)
-    if count > _PARAMETERS:
-        raise Error("ValueError: mojolearn.stats." + _dist_name(d) + ".fit: the method of moments matches at most five moments: hold one of the "
-                    + "six parameters (f0 .. f3, floc, fscale)")
     var powers = _sums(a, n, maps, False, D64_ZERO, D64_ONE, 2)
     var raw: List[D64] = [powers[0], powers[1], powers[3], powers[4], powers[2]]
+    if count > len(raw):
+        # (lane w816) the two laws of four shape parameters with nothing held: the sixth moment, one more pass over the data
+        raw.append(_sums(a, n, maps, False, D64_ZERO, D64_ONE, 3)[2])
     var data = List[D64]()
-    for i in range(count):  # small-loop(at most five moments)
+    for i in range(count):  # small-loop(at most six moments)
         data.append(ddiv(raw[i], dfrom_int(n)))
     var simplex = List[List[D64]]()  # a vertex: its value, then its coordinates
-    for k in range(count + 1):  # small-loop(at most six vertices)
+    for k in range(count + 1):  # small-loop(at most seven vertices)
         var vertex = List[D64](length=count + 1, fill=D64_ZERO)
         for j in range(count):  # small-loop(at most five parameters)
             vertex[1 + j] = _stepped(row[free[j]]) if k == j + 1 else row[free[j]]
         simplex.append(vertex^)
-    for k in range(count + 1):  # small-loop(at most six vertices)
+    for k in range(count + 1):  # small-loop(at most seven vertices)
         var error = _vertex_error(d, simplex[k], free, row, data)
         simplex[k][0] = error
-    for k in range(1, count + 1):  # small-loop(at most six vertices)
+    for k in range(1, count + 1):  # small-loop(at most seven vertices)
         _settled(simplex, k)
     var tried = count + 1
     var share = ddiv(D64_ONE, dfrom_int(count))
     var factors: List[D64] = [_quotient(3, 1), D64_TWO, _quotient(3, 2), D64_HALF, D64_HALF, dneg(D64_HALF)]
     while tried < _SEARCH_LIMIT * count:  # small-loop(fmin's iterations over scalars: at most 1000 evaluations)
         var close = True
-        for k in range(1, count + 1):  # small-loop(at most six vertices)
+        for k in range(1, count + 1):  # small-loop(at most seven vertices)
             for j in range(count + 1):  # small-loop(a vertex's words)
                 close = close and dle(dabs(dsub(simplex[k][j], simplex[0][j])), _quotient(1, 10000))
         if close:
@@ -1985,7 +1985,7 @@ def _moment_search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[
             var error = _vertex_error(d, simplex[k], free, row, data)
             simplex[k][0] = error
         tried += count
-        for k in range(1, count + 1):  # small-loop(at most six vertices)
+        for k in range(1, count + 1):  # small-loop(at most seven vertices)
             _settled(simplex, k)
     for j in range(count):  # small-loop(at most five parameters)
         row[free[j]] = simplex[0][1 + j]
