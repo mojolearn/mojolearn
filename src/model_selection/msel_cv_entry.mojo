@@ -158,6 +158,8 @@ from model_selection.msel_search_run import msel_score_failed_words, msel_some_f
 from core.member_abi import MEMBER_OP_SCORE, member_dtype_bytes
 from core.member_host_door import member_host_apply
 from core.member_state_ops import member_seed_fold_copies, member_seed_copies_free
+from core.member_state_ops import member_state_clone  # lane w818: base.clone
+from model_selection.tree_text_run import tree_export_graphviz, tree_export_text  # lane w818
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.device_plan import device_plan_logical
 from parallel.parallel_plan_run import plan_one_gpu_admits
@@ -176,7 +178,12 @@ comptime MSEL_CV_PERMUTATION = 5
 #: words and bodies; this entry only routes them)
 comptime MSEL_CV_PERMUTATION_IMPORTANCE = 6
 comptime MSEL_CV_PARTIAL_DEPENDENCE = 7
-comptime MSEL_CV_OPERATION_COUNT = 8
+#: lane w818: scikit-learn's base.clone as a function (`_clone`), and tree.export_text / tree.export_graphviz
+#: (model_selection/tree_text_run.mojo: their request words and bodies): this table's calls borrow an estimator
+comptime MSEL_CV_CLONE = 8
+comptime MSEL_CV_EXPORT_TEXT = 9
+comptime MSEL_CV_EXPORT_GRAPHVIZ = 10
+comptime MSEL_CV_OPERATION_COUNT = 11
 comptime MSEL_CV_ADDRESSES = 8
 comptime MSEL_CV_INTS = 27  # lane w22-meta: int 25, y's columns (the symbol t; 1 for a vector, 0 when not laid out)
 #: lane w520-d2 (NO_DUPLICATES P3): cross_val_score's `devices` (was parallel_model_selection.cross_val_score): its
@@ -185,7 +192,7 @@ comptime _A_DEVICES = 7
 comptime _I_DEVICES = 26
 comptime MSEL_CV_FLOATS = 2
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime MSEL_CV_OPERATIONS = "0 cross_val_score -;1 cross_validate -;2 cross_val_predict -;3 validation_curve -;4 learning_curve -;5 permutation_test_score -;6 permutation_importance max_samples;7 partial_dependence -"
+comptime MSEL_CV_OPERATIONS = "0 cross_val_score -;1 cross_validate -;2 cross_val_predict -;3 validation_curve -;4 learning_curve -;5 permutation_test_score -;6 permutation_importance max_samples;7 partial_dependence -;8 clone -;9 export_text -;10 export_graphviz -"
 
 #: chr(31): several scorer names in one TEXT (core/meta_admit_search.mojo `_scorer_names`, D5)
 comptime _SEPARATOR = "\x1f"
@@ -1617,6 +1624,21 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     return _mint(fields^, notices, categories)
 
 
+def _clone(q: _IntP) raises -> Int:
+    """`clone(estimator, *, safe=True)` (scikit-learn's sklearn.base.clone; lane w818): a new unfitted state with the
+    parameters of the one at int 5, by the body of the C library's own clone call (core/member_state_ops.mojo
+    `member_state_clone`). The RESULT's int64 fields `estimator` (the new handle, the caller's to free) and
+    `estimator_family`, one row, as cross_validate answers its fold estimators."""
+    if q[5] == 0:
+        raise Error("TypeError: clone(): estimator is a Mojolearn estimator (a state handle of this library)")
+    var family = 0
+    var made = member_state_clone(member_state_find(q[5]), family)
+    var fields = List[ResultArray]()
+    fields.append(_i64_field(String("estimator"), [Int64(made)]))
+    fields.append(_i64_field(String("estimator_family"), [Int64(family)]))
+    return result_mint(-1, fields^)
+
+
 def msel_cv_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The cross-validation tools' entry (module note)."""
@@ -1644,6 +1666,12 @@ def msel_cv_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             word = inspection_permutation_importance(a, q, f)  # lane w550-a7
         elif operation == MSEL_CV_PARTIAL_DEPENDENCE:
             word = inspection_partial_dependence(a, q, f)  # lane w550-a7
+        elif operation == MSEL_CV_CLONE:
+            word = _clone(q)  # lane w818
+        elif operation == MSEL_CV_EXPORT_TEXT:
+            word = tree_export_text(a, q)  # lane w818
+        elif operation == MSEL_CV_EXPORT_GRAPHVIZ:
+            word = tree_export_graphviz(a, q)  # lane w818
         else:
             word = _permutation_test_score(a, q, f)
         _IntP(unsafe_from_address=result)[] = word
