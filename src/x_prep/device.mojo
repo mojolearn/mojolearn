@@ -31,7 +31,7 @@ from x_prep.stage_split import (
     check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle,
 )
 from x_prep.func_special import se_served
-from core.special_tails_eval import dist_discrete
+from core.special_tails_eval import dist_discrete, ST_DISC_LAST
 from x_prep.dsort import sort_cols_device, sort_scratch_words
 from x_prep.ddict import dict_inverse_device, dict_inverse_scratch_words, unique_runs_device, unique_runs_scratch_words
 from x_prep.dradix import RADIX_SORT, IDN_XPREP_RADIX, RADIX_MIN_ROWS, radix_sort_cols_device, radix_scratch_words
@@ -465,6 +465,16 @@ def _launch_distribution[ROWS: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, t
                     f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
                 )
                 return
+    # (lane w815) the laws on whole numbers, whose likelihood and spacings stats.fit stages (lane w810: SK_DIST + the law, with
+    # no row here it ended in "unknown op"): after every continuous law's compare, so no stage that ran before pays one more
+    comptime if ROWS == STAGE_ROWS:
+        comptime for d in range(STAGE_ROW_COUNT):
+            comptime if dist_discrete(d) and d < ST_DISC_LAST:
+                if op == ROWS + d:
+                    ctx.enqueue_function[st_kernel[ROWS + d]](
+                        f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
+                    )
+                    return
     raise Error(String("x_prep: unknown op ", op))
 
 

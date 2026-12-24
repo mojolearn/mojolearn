@@ -1652,18 +1652,26 @@ def run_sk_unit[OP: Int](t: Int, f: FP, q: IP):
     elif OP == SK_JARQUE:
         sk_jarque_unit(t, f, q)
     elif OP >= SK_DIST and OP < SK_DIST + ST_DIST_COUNT:
-        if p(q, 6) == SK_DIST_NLL:
-            _nll_block[OP - SK_DIST](t, f, q)
-        elif p(q, 6) == SK_DIST_CVM:
-            _cvm_block[OP - SK_DIST](t, f, q)
-        elif p(q, 6) == SK_DIST_PPF:
-            _ppf_value[OP - SK_DIST](t, f, q)
-        elif p(q, 6) == SK_DIST_PPCC:
-            _ppcc_block[OP - SK_DIST](t, f, q)
-        elif p(q, 6) == SK_DIST_SPACING:
-            _spacing_block[OP - SK_DIST](t, f, q)
+        comptime if dist_discrete(OP - SK_DIST):
+            # (lane w815) a law on whole numbers has the likelihood and the spacings alone (stats.fit, lane w810): the other
+            # forms read a continuous law's rows, which it has none of; the runners stage the codes below ST_DISC_LAST
+            if p(q, 6) == SK_DIST_SPACING:
+                _spacing_block[OP - SK_DIST](t, f, q)
+            else:
+                _nll_block[OP - SK_DIST](t, f, q)
         else:
-            _ks_distances[OP - SK_DIST](t, f, q)
+            if p(q, 6) == SK_DIST_NLL:
+                _nll_block[OP - SK_DIST](t, f, q)
+            elif p(q, 6) == SK_DIST_CVM:
+                _cvm_block[OP - SK_DIST](t, f, q)
+            elif p(q, 6) == SK_DIST_PPF:
+                _ppf_value[OP - SK_DIST](t, f, q)
+            elif p(q, 6) == SK_DIST_PPCC:
+                _ppcc_block[OP - SK_DIST](t, f, q)
+            elif p(q, 6) == SK_DIST_SPACING:
+                _spacing_block[OP - SK_DIST](t, f, q)
+            else:
+                _ks_distances[OP - SK_DIST](t, f, q)
     elif OP == SK_KS_FIN:
         sk_ks_fin_unit(t, f, q)
     elif OP == SK_AD_MOMENTS:
