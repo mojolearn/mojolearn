@@ -17,7 +17,7 @@ from interpolate.admit import (
 from interpolate.alias_entry import InterpRequest
 from interpolate.curve_run import CurveAnswer, CurveJob, close_ring, curves_on_knots, curves_through, knots_of_rounds
 from interpolate.spline_entry import _put_int, fn_make_interp_spline
-from interpolate.spline_run import circle_knots, close_to, not_a_knot, sites_determine
+from interpolate.spline_run import circle_knots, close_to, sites_determine, through_knots
 
 comptime _INF = Float64(1.7976931348623157e308)  # above it: infinite
 
@@ -65,6 +65,16 @@ def _interval(x: List[Float64], given_low: Bool, low_word: Float64, given_high: 
     high = high_word if given_high else x[len(x) - 1]
     if not (low <= x[0] and high >= x[len(x) - 1]) or not (high - low <= _INF):
         raise Error("ValueError: " + where + ": the interval [" + String(low) + ", " + String(high) + "] must hold every point")
+
+
+def _interval_through(x: List[Float64], ring: Bool, given_low: Bool, low_word: Float64, given_high: Bool, high_word: Float64,
+                      where: String, mut low: Float64, mut high: Float64) raises:
+    """`_interval` of a spline through the data (s = 0): an end given is the end's knot, as FITPACK's; SciPy's make_splrep and
+    make_splprep pass over it there. A closed spline's period is the data's."""
+    _interval(x, given_low, low_word, given_high, high_word, where, low, high)
+    if ring and not (low == x[0] and high == x[len(x) - 1]):
+        raise Error("ValueError: " + where + ": a periodic spline through data has their first and last place as its interval, "
+                    + "got [" + String(low) + ", " + String(high) + "]")
 
 
 def _ends_agree(values: List[Float64], curves: Int) raises:
@@ -121,6 +131,35 @@ def _solved(answer: CurveAnswer, where: String) raises:
     if not answer.made:
         raise Error("LinAlgError: " + where + ": the data do not determine the spline: an interval between knots needs data "
                     + "sites of its own (Schoenberg and Whitney's condition)")
+
+
+def _through_between[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, k: Int, periodic: Bool, where: String) raises -> FnResult:
+    """make_splrep's spline through the data (s = 0) on the interval it is given (fn_generate_knots' words)."""
+    var x = ip_line(InterpArray(a, q, 0), where, String("x"))
+    var y = InterpArray(a, q, 1)
+    var m = len(x)
+    _degree_of(k, where)
+    ip_needed(y, where, String("y"))
+    if len(y.dims) == 0 or y.dims[0] != m or y.count() == 0:
+        raise Error("ValueError: Data is incompatible: x has " + String(m) + " places, y "
+                    + String(y.dims[0] if len(y.dims) > 0 else 0) + ".")
+    if m < k + 1 or (periodic and m < 2):
+        raise Error("ValueError: " + where + ": a spline of degree " + String(k) + " needs at least " + String(max(k + 1, 2))
+                    + " points, got " + String(m))
+    _rising(x, where, String("x"))
+    ip_finite(y, "ValueError: " + where + ": y must be finite")
+    var values = y.numbers()
+    if periodic:
+        _ends_agree(values, y.count() // m)
+    var low = 0.0
+    var high = 0.0
+    _interval_through(x, periodic and k > 1, q[IP_P + 3] != 0, f[1], q[IP_P + 4] != 0, f[2], where, low, high)
+    var answer = curves_through[DEVICE](x, values, k, periodic, low, high)
+    if not answer.made:
+        raise Error("LinAlgError: Colocation matrix is singular.")
+    var shape = y.dims.copy()
+    shape[0] = len(answer.t) - k - 1
+    return _spline_answer(answer.t, answer.c, shape, k, List[String]())
 
 
 def _through[DEVICE: Bool](x: InterpArray, y: InterpArray, k: Int, axis: Int, periodic: Bool) raises -> FnResult:
@@ -182,7 +221,10 @@ def fn_generate_knots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
     if s == 0.0:
         if weights.given or q[IP_P + 1] != 0:
             raise Error("ValueError: s == 0 is interpolation only")
-        rounds.append(circle_knots(x, k) if periodic and k > 1 else not_a_knot(x, k, x[0], x[m - 1]))
+        var low = 0.0
+        var high = 0.0
+        _interval_through(x, periodic and k > 1, q[IP_P + 3] != 0, f[1], q[IP_P + 4] != 0, f[2], where, low, high)
+        rounds.append(circle_knots(x, k) if periodic and k > 1 else through_knots(x, k, low, high))
     else:
         if not (s > 0.0):
             raise Error("ValueError: `s` must be non-negative. Got s = " + String(s))
@@ -223,6 +265,8 @@ def fn_make_splrep[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     if s == 0.0:
         if knots.given or weights.given or q[IP_P + 1] != 0:
             raise Error("ValueError: s==0 is for interpolation only")
+        if q[IP_P + 3] != 0 or q[IP_P + 4] != 0:
+            return _through_between[DEVICE](a, q, f, k, periodic, where)
         return _through[DEVICE](InterpArray(a, q, 0), InterpArray(a, q, 1), k, 0, periodic)
     var x = ip_line(InterpArray(a, q, 0), where, String("x"))
     var values = ip_line(InterpArray(a, q, 1), where, String("y"))
@@ -349,7 +393,12 @@ def fn_curve[DEVICE: Bool](fitpack: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
     if s == 0.0 and task >= 0:
         if not fitpack and (knots.given or weights.given or nested):
             raise Error("ValueError: s==0 is for interpolation only")
-        var answer = curves_through[DEVICE](u, points, k, periodic)
+        if fitpack and nested and q[IP_P + 2] >= 0 and max(q[IP_P + 2], 2 * k + 3) < m + (2 * k if periodic else k + 1):
+            raise Error("ValueError: Error on input data")  # (FITPACK's flag 10: nest holds no spline through the points)
+        var low = 0.0
+        var high = 0.0
+        _interval_through(u, periodic and k > 1, q[IP_P + 3] != 0, f[1], q[IP_P + 4] != 0, f[2], where, low, high)
+        var answer = curves_through[DEVICE](u, points, k, periodic, low, high)
         if not answer.made:
             raise Error("LinAlgError: Colocation matrix is singular.")
         var n = len(answer.t) - k - 1

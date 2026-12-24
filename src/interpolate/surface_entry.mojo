@@ -662,7 +662,7 @@ def _ball_through[DEVICE: Bool](u: List[Float64], v: List[Float64], r: List[Floa
                 var steep = dv(dmul(dw(slope[0]), dw(wave[0]))) + dv(dmul(dw(slope[1]), dw(wave[1])))
                 columns[j * all + more] = steep if e == 0 else -steep  # (theta runs into the second pole)
         more += 0 if kinds[e] == POLE_VALUE else 1
-    var ringed = curves_through[DEVICE](around, columns, 3, True)
+    var ringed = curves_through[DEVICE](around, columns, 3, True, around[0], around[mv])
     if not ringed.made:
         raise Error("LinAlgError: Colocation matrix is singular.")
     var wide = mv + 3
