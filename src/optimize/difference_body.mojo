@@ -18,7 +18,9 @@ two steps are one.
 
 'cs', the complex step, is the imaginary part of g(x + i h v) / h. Its error is of order h^2 = eps, one rounding, and
 its first order term is what the exact product computes by its tangent sweep (usermodel/eval.mojo
-`um_hessian_product`): the callers run that sweep for it (`difference_scheme`), and nothing here.
+`um_hessian_product`): the callers run that sweep for it, and nothing here. A constraint's word is then DIFF_EXACT
+(`difference_scheme`); the objective's stays DIFF_COMPLEX, whose products scipy's njev counts, a gradient each
+(`difference_gradients`).
 
 The callers hold these behind a compile-time parameter, so a solve with the exact derivatives compiles none of it.
 Module state: none."""
@@ -32,7 +34,7 @@ from usermodel.words import UH_OUT, UH_SLOTS
 comptime DIFF_EXACT = 0
 comptime DIFF_FORWARD = 1
 comptime DIFF_CENTRAL = 2
-comptime DIFF_COMPLEX = 3  # Newton-CG alone, whose products without hess are differences: elsewhere 'cs' is DIFF_EXACT
+comptime DIFF_COMPLEX = 3  # the objective's hess='cs': the exact product, a gradient in scipy's count
 comptime DIFF_KEPT = 4     # minimize's word of a Hessian kept by BFGS or SR1 (kept_body.mojo), no scheme of this file's
 
 # ---- where a solve's Hessian comes from (`hessian_along`), a compile-time word
@@ -56,8 +58,16 @@ comptime DF_LEN = 5
 
 
 def difference_scheme(word: Int) -> Int:
-    """The scheme of a schema's word: 1 '2-point', 2 '3-point', 3 'cs' (module note)."""
+    """The scheme of a constraint's word: 1 '2-point', 2 '3-point', 3 'cs' (module note)."""
     return word if word == DIFF_FORWARD or word == DIFF_CENTRAL else DIFF_EXACT
+
+
+@always_inline
+def difference_gradients(scheme: Int) -> Int:
+    """The gradients one Hessian product of `scheme` evaluates in scipy, which counts them in njev."""
+    if scheme == DIFF_CENTRAL:
+        return 2
+    return 0 if scheme == DIFF_EXACT else 1
 
 
 @always_inline
@@ -121,10 +131,14 @@ def difference_product(scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: I
 @always_inline
 def hessian_along[HOW: Int](scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF,
                             g: PF, v: PF, hv: PF, work: PF, spare: PF):
-    """hv = the objective's Hessian at x times v: exact; HOW_DIFFERENCE: by `scheme` (g and `spare`: `difference_product`);
-    HOW_KEPT: the matrix a quasi-Newton formula keeps, which `work` then is."""
+    """hv = the objective's Hessian at x times v: exact (`state`: the gradient's words at x); HOW_DIFFERENCE: by `scheme` (g
+    and `spare`: `difference_product`; DIFF_COMPLEX and DIFF_EXACT: exact); HOW_KEPT: the matrix a quasi-Newton formula
+    keeps, which `work` then is."""
     comptime if HOW == HOW_DIFFERENCE:
-        difference_product(scheme, kind, x, n, A, b, m, alpha, g, v, hv, work, spare)
+        if scheme == DIFF_FORWARD or scheme == DIFF_CENTRAL:
+            difference_product(scheme, kind, x, n, A, b, m, alpha, g, v, hv, work, spare)
+        else:
+            opt_hessian_product(kind, x, n, A, b, m, alpha, state, v, hv, work)
     elif HOW == HOW_KEPT:
         kept_times(work, v, n, hv)
     else:

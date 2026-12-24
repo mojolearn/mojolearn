@@ -119,7 +119,7 @@ from optimize.quasi_strategy import (
     QY_CURVED, QY_DAMP, QY_DENOMINATOR, QY_FORM, QY_HEAD, QY_KIND, QY_LEAST, QY_ORDER, QY_SCALE,
 )
 from optimize.trust_rules_run import TrustRules
-from optimize.difference_body import DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_COMPLEX, DIFF_EXACT, DIFF_KEPT, difference_scheme
+from optimize.difference_body import DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_EXACT, DIFF_KEPT
 from optimize.value_objects import rule_programs
 from checks.numerics import _nd_nan
 from optimize.scalar_fn_entry import scalar_fn_run, OPTIMIZE_FN_BRENTH, SCALAR_FN_FIRST, SCALAR_FN_LAST
@@ -1687,8 +1687,8 @@ def _kept_hessian(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) -> Int:
 
 
 def _difference_of(hess: Int) -> Int:
-    """The scheme (difference_body.mojo DIFF_*) of hess's word: 3 '2-point', 4 '3-point', 5 'cs'."""
-    return difference_scheme(hess - 2) if hess > 2 else DIFF_EXACT
+    """The scheme (difference_body.mojo DIFF_FORWARD, _CENTRAL, _COMPLEX) of hess's word: 3 '2-point', 4 '3-point', 5 'cs'."""
+    return hess - 2 if hess > 2 else DIFF_EXACT
 
 
 def _hess_settings_read(a: F5IntPtr, f: F5FloatPtr, where: String) raises:
@@ -2011,8 +2011,6 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         if method == MIN_TRUST_CONSTR:
             rules = _trust_rules(a, q, f, n, len(plan), where)
         var scheme = _difference_of(kept) if reads_hess else DIFF_EXACT
-        if kept == 5 and method == MIN_NEWTON_CG:  # 'cs': its products without hess are differences of their own
-            scheme = DIFF_COMPLEX
         if (kept == 1 or kept == 2) and reads_hess and method != MIN_TRUST_CONSTR:  # (these methods take no bounds)
             scheme = DIFF_KEPT
             sqp_block = _kept_settings(a, q, f, kept, n, where)

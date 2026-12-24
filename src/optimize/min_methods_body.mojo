@@ -53,12 +53,12 @@ from std.memory import bitcast
 from astro.math import as_atan
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, _nd_nan
 from optimize.difference_body import (
-    DIFF_CENTRAL, DIFF_COMPLEX, HOW_DIFFERENCE, HOW_EXACT, HOW_KEPT, difference_product,
+    HOW_DIFFERENCE, HOW_EXACT, HOW_KEPT, difference_gradients, hessian_along,
 )
-from optimize.kept_body import kept_times, kept_unit, kept_update
+from optimize.kept_body import kept_learn, kept_point, kept_times, kept_unit
 from optimize.linalg_body import PF, opt_abs, opt_sqrt, opt_max, opt_min, opt_norm_inf, opt_dot, opt_clamp, opt_is_nan
 from optimize.min_body import opt_min_bounds
-from optimize.objective_body import opt_hessian_product, opt_objective
+from optimize.objective_body import opt_objective
 from optimize.scalar_body import (
     OptScalarFn, opt_scalar_min, opt_scalar_bounded, SR_X, SR_F, SR_LEN,
 )
@@ -203,15 +203,27 @@ def _next_beta(g: PF, gt: PF, gg: Float32, n: Int, st: PF):
     st[ST_BETA] = opt_max(Float32(0), _nd_div(_nd_sub(g1, opt_dot(g, gt, n)), gg))
 
 
+@always_inline
 def opt_wolfe[CG: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, p: PF, f0: Float32,
                         gd0: Float32, first: Float32, amax: Float32, c1: Float32, c2: Float32, g: PF, gg: Float32,
                         gtol: Float32, ord: Float32, xt: PF, gt: PF, tmp: PF, st: PF,
                         brackets: Int = WOLFE_BRACKETS) -> Bool:
+    """`opt_wolfe_kept` without a kept Hessian: the last five words are compiled out."""
+    var never = False
+    return opt_wolfe_kept[CG, False](kind, x, n, A, b, m, alpha, p, f0, gd0, first, amax, c1, c2, g, gg, gtol, ord, xt,
+                                     gt, tmp, st, brackets, A, A, A, A, never)
+
+
+def opt_wolfe_kept[CG: Bool, KEPT: Bool](
+    kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, p: PF, f0: Float32, gd0: Float32, first: Float32,
+    amax: Float32, c1: Float32, c2: Float32, g: PF, gg: Float32, gtol: Float32, ord: Float32, xt: PF, gt: PF, tmp: PF,
+    st: PF, brackets: Int, B: PF, last: PF, qs: PF, mw: PF, mut fresh: Bool) -> Bool:
     """A step t along p with f(x + t p) <= f0 + c1 t gd0 (N2) and |g'p| <= c2 |gd0|, or with the first alone at t = amax
     (a bound was reached) or after `brackets` doublings (line_search's maxiter; every method's is WOLFE_BRACKETS).
     True: st[ST_STEP], st[ST_F], and xt, gt the point and its gradient. st[ST_EVALS] counts the evaluations. CG: also
     Gilbert and Nocedal's condition on the next Polak-Ribiere direction, or convergence; st[ST_GG] and st[ST_BETA] are
-    that direction's, which the caller takes."""
+    that direction's, which the caller takes. KEPT: every trial point teaches the matrix B (kept_body.mojo `kept_learn`:
+    `last`, `qs`, `mw`, `fresh`)."""
     var noise = _nd_mul(WOLFE_NOISE, opt_abs(f0))
     var curv = _nd_mul(-c2, gd0)
     var a_lo = Float32(0)
@@ -230,6 +242,8 @@ def opt_wolfe[CG: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: F
         _axpy(xt, x, a, p, n)
         var fa = _fg(kind, xt, n, A, b, m, alpha, gt, tmp)
         st[ST_EVALS] = st[ST_EVALS] + Float32(1)
+        comptime if KEPT:
+            kept_learn(B, n, last, xt, gt, qs, mw, fresh)
         var da = opt_dot(gt, p, n)
         var decreased = fa <= _nd_add(_nd_add(f0, _nd_mul(_nd_mul(c1, a), gd0)), noise)
         if decreased:
@@ -498,14 +512,10 @@ def _newton_direction[TNC: Bool, HOW: Int = HOW_EXACT](
         comptime if HOW == HOW_KEPT:
             kept_times(tmp, ps, n, ap)
         elif HOW == HOW_DIFFERENCE:  # the caller's scheme (gt is xt + n: `difference_product`'s spare words)
-            if scheme == DIFF_COMPLEX:  # the tangent sweep over the gradient's words at x, which the search left elsewhere
-                if k == 0:
-                    _ = _fg(kind, x, n, A, b, m, alpha, gt, tmp)
-                    evals += 1
-                opt_hessian_product(kind, x, n, A, b, m, alpha, tmp, ps, ap, tmp + max(m, 1))
-            else:
-                difference_product(scheme, kind, x, n, A, b, m, alpha, g, ps, ap, tmp, xt)
-                evals += 2 if scheme == DIFF_CENTRAL else 1
+            # 'cs' reads the gradient's words at x: the evaluation that found x, the start's or the search's last trial, left
+            # them in `tmp`, and its products write only the words after them; a difference writes over those alone
+            hessian_along[HOW](scheme, kind, x, n, A, b, m, alpha, tmp, g, ps, ap, tmp + max(m, 1), xt)
+            evals += difference_gradients(scheme)
         else:
             var h = absolute if absolute > Float32(0) else _nd_div(reach, pn)
             comptime if TNC:
@@ -560,9 +570,9 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
                              ws: PF, jac: PF, info: PF, scheme: Int, qs: PF):
     """scipy's `_minimize_newtoncg` from x (in place) with neither hess nor hessp (HOW_EXACT), with hess the difference
     `scheme` (HOW_DIFFERENCE), or a matrix kept by BFGS or SR1 by the settings `qs` (HOW_KEPT: words.mojo KF_*; the unit
-    matrix until its first update, one a step taken, from the change along it: scipy's also takes the changes between the
-    line search's own trial points); the gradient at the result in jac. info[XI_NHEV]: scipy's hcalls, the products of a
-    difference, an iteration of a kept matrix, else 0."""
+    matrix until its first update, one at every trial point of the line search, scipy's rule: the search forms the gradient
+    there anyway); the gradient at the result in jac. info[XI_NHEV]: scipy's hcalls, the products of a difference, an
+    iteration of a kept matrix, else 0."""
     var p = ws
     var xt = ws + n
     var gt = ws + 2 * n
@@ -572,7 +582,7 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
     var st = ws + _VECTORS * n
     var tmp = st + ST_LEN
     var B = tmp             # HOW_KEPT: the matrix, which its products read in the place of the objective's words
-    var dx = ws + 6 * n     # HOW_KEPT: the changes of x and of the gradient, and a product (TNC's vectors)
+    var last = ws + 6 * n   # HOW_KEPT: the point evaluated last, its gradient, and a product (TNC's vectors)
     var fresh = True        # HOW_KEPT: no update yet
     var nhev = 0
     comptime if HOW == HOW_KEPT:
@@ -580,6 +590,8 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
         kept_unit(B, n, Float32(1))
     var g = jac
     var f = _fg(kind, x, n, A, b, m, alpha, g, tmp)
+    comptime if HOW == HOW_KEPT:
+        kept_point(last, x, g, n)
     var nfev = 1
     var njev = 1
     var f_old = f
@@ -612,9 +624,9 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
             break
         var gd = opt_dot(g, p, n)
         var first = _first_step(f, f_old, gd) if it > 0 else Float32(1)
-        var ok = gd < Float32(0) and opt_wolfe[False](kind, x, n, A, b, m, alpha, p, f, gd, first, WOLFE_AMAX,
-                                                      pf[XF_C1], pf[XF_C2], g, Float32(0), Float32(0), _nd_inf(), xt,
-                                                      gt, tmp, st)
+        var ok = gd < Float32(0) and opt_wolfe_kept[False, HOW == HOW_KEPT](
+            kind, x, n, A, b, m, alpha, p, f, gd, first, WOLFE_AMAX, pf[XF_C1], pf[XF_C2], g, Float32(0), Float32(0),
+            _nd_inf(), xt, gt, tmp, st, WOLFE_BRACKETS, B, last, qs, last + 2 * n, fresh)
         if gd < Float32(0):
             nfev += Int(st[ST_EVALS])
             njev += Int(st[ST_EVALS])
@@ -625,11 +637,6 @@ def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alp
         update = Float32(0)
         for j in range(n):  # small-loop(over the variables)
             update = _nd_add(update, opt_abs(_nd_sub(xt[j], x[j])))
-        comptime if HOW == HOW_KEPT:
-            for j in range(n):  # small-loop(over the variables)
-                dx[j] = _nd_sub(xt[j], x[j])
-                dx[n + j] = _nd_sub(gt[j], g[j])
-            kept_update(B, n, dx, dx + n, qs, dx + 2 * n, fresh)
         _copy(x, xt, n)
         _copy(g, gt, n)
         gnorm = opt_norm_inf(g, n)

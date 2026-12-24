@@ -9,9 +9,10 @@ over reverse sweeps), or by a second compile-time word (HOW, lane w829), for tru
 scipy lets a caller approximate, scipy's finite difference of its gradient (HOW_DIFFERENCE: optimize/difference_body.mojo)
 or a matrix kept by BFGS or SR1 (HOW_KEPT: optimize/kept_body.mojo): no caller's function.
 
-THE KEPT MATRIX is the unit matrix until its first update, and learns from every point tried, a step that is not taken too:
-scipy's objective updates it wherever it is evaluated. (scipy updates it once more, by the same pair turned round, when it
-goes back to the point it stayed at; the matrix meets that pair's condition already, so it is not done.)
+THE KEPT MATRIX is the unit matrix until its first update, and learns at every point tried, a step that is not taken too:
+scipy's objective updates it wherever it is evaluated, and once more, by the same pair turned round, when it goes back to
+the point it stayed at. (That one changes a matrix whose first update of the pair was damped: exception_strategy
+'damp_update'.)
 
 THE LOOP is scipy's `_minimize_trust_region`: a step of the quadratic model inside the radius, the ratio of the fall to
 the predicted one, the radius a quarter below 1/4 and twice above 3/4 on the boundary, the step taken above eta. The
@@ -42,8 +43,8 @@ from optimize.linalg_body import (
     opt_backward_solve_ld, opt_cholesky_solve,
 )
 from optimize.min_methods_body import _fg, _copy, _axpy, _finish, _has_nan, WOLFE_NOISE, GRAD_NOISE
-from optimize.difference_body import HOW_EXACT, HOW_KEPT, hessian_along
-from optimize.kept_body import kept_unit, kept_update
+from optimize.difference_body import HOW_DIFFERENCE, HOW_EXACT, HOW_KEPT, difference_gradients, hessian_along
+from optimize.kept_body import kept_learn, kept_point, kept_unit
 from optimize.objective_body import opt_hessian_product
 from optimize.words import (
     XF_GTOL, XF_RADIUS, XF_MAX_RADIUS, XF_ETA, XI_NHEV, MIN_DOGLEG, MIN_TRUST_NCG, MIN_TRUST_EXACT,
@@ -486,7 +487,7 @@ def opt_trust_region[METHOD: Int, HOW: Int](
     var state = L + n * n
     var other = state + words
     var work = state + 2 * words
-    var dx = work + words + n * n  # HOW_KEPT: the changes of x and of the gradient, and a product, after the matrix
+    var last = work + words + n * n  # HOW_KEPT: the point evaluated last, its gradient, and a product, after the matrix
     var fresh = True               # HOW_KEPT: no update yet
     comptime if HOW == HOW_KEPT:
         work = state + 3 * words   # `hessian_along`: the matrix (the exact products' words are not read)
@@ -495,6 +496,8 @@ def opt_trust_region[METHOD: Int, HOW: Int](
     var gtol = pf[XF_GTOL]
     var radius = pf[XF_RADIUS]
     var f = _fg(kind, x, n, A, b, m, alpha, g, state)
+    comptime if HOW == HOW_KEPT:
+        kept_point(last, x, g, n)
     var nfev = 1
     var njev = 1
     var nhev = 0
@@ -550,10 +553,7 @@ def opt_trust_region[METHOD: Int, HOW: Int](
         nfev += 1
         njev += 1
         comptime if HOW == HOW_KEPT:  # (the prediction above was the matrix's before this point)
-            for j in range(n):  # small-loop(over the variables)
-                dx[j] = _nd_sub(xt[j], x[j])
-                dx[n + j] = _nd_sub(gt[j], g[j])
-            kept_update(work, n, dx, dx + n, qs, dx + 2 * n, fresh)
+            kept_learn(work, n, last, xt, gt, qs, last + 2 * n, fresh)
         var size = _norm(gt, n)
         var rho = Float32(1)
         if predicted <= _nd_mul(WOLFE_NOISE, opt_abs(f)):  # T2
@@ -578,6 +578,11 @@ def opt_trust_region[METHOD: Int, HOW: Int](
             var swap = state
             state = other
             other = swap
+        else:
+            comptime if HOW == HOW_KEPT:  # back at x (module note)
+                kept_learn(work, n, last, x, g, qs, last + 2 * n, fresh)
+    comptime if HOW == HOW_DIFFERENCE:
+        njev += nhev * difference_gradients(scheme)
     comptime if WHOLE:
         if not formed:
             _form_hessian(kind, x, n, A, b, m, alpha, state, work, w1, H)

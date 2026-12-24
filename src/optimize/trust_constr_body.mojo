@@ -42,7 +42,8 @@ what it was):
   DIFF   (lane w829) the objective's Hessian, or a program's Jacobian or second derivatives, are scipy's finite differences
          '2-point' and '3-point' (optimize/difference_body.mojo), each part by a scheme of its own.
   QUASI  the objective's Hessian is a matrix B kept by the BFGS or the SR1 formula (scipy's hess=BFGS(), hess=SR1()):
-         optimize/kept_body.mojo's `kept_update` after every accepted step, the formulas of optimize/quasi_newton_entry.mojo in float32 on a
+         optimize/kept_body.mojo's `kept_learn` at every trial point, a refused one too, as scipy's objective does (lane
+         w835: it was after an accepted step alone), the formulas of optimize/quasi_newton_entry.mojo in float32 on a
          unit's own words: a problem of the call is one unit on the column asked for, so every problem's matrix is
          updated there, side by side. (That file updates ONE float64 matrix of a caller's own iteration, its rows side
          by side, by the steps of optimize/quasi_newton_run.mojo, lane w809; the two are one rule in two shapes of
@@ -51,9 +52,10 @@ what it was):
 """
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, identical_log, ftz
 from optimize.difference_body import (
-    DF_EQ_HESS, DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_EXACT, OBJ_WEIGHED, difference_column, difference_product, rule_weigh,
+    DF_EQ_HESS, DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_EXACT, HOW_DIFFERENCE, OBJ_WEIGHED, difference_column,
+    difference_gradients, difference_product, hessian_along, rule_weigh,
 )
-from optimize.kept_body import kept_times, kept_unit, kept_update
+from optimize.kept_body import kept_learn, kept_point, kept_times, kept_unit
 from optimize.linalg_body import (
     PF, opt_abs, opt_sqrt, opt_max, opt_min, opt_norm_inf, opt_dot, opt_dot_strided, opt_cholesky, opt_cholesky_solve,
 )
@@ -62,7 +64,7 @@ from optimize.objective_body import opt_hessian_product
 from optimize.slsqp_body import _rows, opt_slsqp_rows
 from optimize.words import (
     XF_GTOL, XF_XTOL, XF_RADIUS, XF_PENALTY, XF_BARRIER, XF_BARRIER_START, XF_BARRIER_TOL, XI_NHEV, XI_CG,
-    XI_OPTIMALITY, XI_VIOLATION, XI_RADIUS, XI_PENALTY, XI_BARRIER, TC_MAXITER, TC_GTOL, TC_XTOL, TC_VIOLATED,
+    XI_NJEV, XI_OPTIMALITY, XI_VIOLATION, XI_RADIUS, XI_PENALTY, XI_BARRIER, TC_MAXITER, TC_GTOL, TC_XTOL, TC_VIOLATED,
     TC_OUTSIDE,
 )
 from usermodel.eval import um_header, um_hessian_product, um_jacobian_column, um_outputs, um_read_inputs
@@ -306,11 +308,7 @@ def _curved[RULES: Bool, QUASI: Bool, DIFF: Bool](
         kept_times(B, v, n, hp)
     else:
         comptime if DIFF:
-            var scheme = Int(schemes[DF_HESS])
-            if scheme != DIFF_EXACT:
-                difference_product(scheme, kind_, x, n, A, b, m, alpha, g, v, hp, work, spare)
-            else:
-                opt_hessian_product(kind_, x, n, A, b, m, alpha, state, v, hp, work)
+            hessian_along[HOW_DIFFERENCE](Int(schemes[DF_HESS]), kind_, x, n, A, b, m, alpha, state, g, v, hp, work, spare)
         else:
             opt_hessian_product(kind_, x, n, A, b, m, alpha, state, v, hp, work)
     comptime if RULES:
@@ -391,7 +389,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
     var tan = iwt + rule_words
     var col = tan + rule_words
     var part = col + rules
-    var B = part + n         # QUASI: the matrix, the change of x (and B's product), the change of the gradient
+    var B = part + n         # QUASI: the matrix, then the point evaluated last and its gradient
     var turn = B + n * n
     var rows = _rows[True](Cb, n, meq, mineq, C, rb, kind)
     var fixed = rows         # the linear rows; the programs' come after them
@@ -422,6 +420,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
             G[i * rows + j] = opt_dot(C + i * n, C + j * n, n)
     var free = max(n + inner - rows, 0)  # the null space's dimension: scipy's n - m
     var f = _fg(kind_, x, n, A, b, m, alpha, jac, state)
+    comptime if QUASI:
+        kept_point(turn, x, jac, n)
     var nfev = 1
     var nhev = 0
     var steps = 0
@@ -512,6 +512,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
             mu = _nd_mul(BARRIER_DECAY, mu)
             tolerance = _nd_mul(BARRIER_DECAY, tolerance)
             value = _barrier_value(f, mu, s, kind, rows)
+            comptime if QUASI:  # scipy's next solve asks for the Hessian at x, which goes back from a refused trial
+                kept_learn(B, n, turn, x, jac, qs, u, first)
             fresh = True
             it -= 1
             continue
@@ -622,6 +624,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
                 cn[i] = _nd_add(rawn[i], sn[i])
         var ft = _fg(kind_, xt, n, A, b, m, alpha, gt, other)
         nfev += 1
+        comptime if QUASI:
+            kept_learn(B, n, turn, xt, gt, qs, u, first)
         var trial = _barrier_value(ft, mu, sn, kind, rows)
         var fallen = _nd_sub(_nd_add(value, _nd_mul(penalty, size_c)),
                              _nd_add(trial, _nd_mul(penalty, _norm(cn, rows))))
@@ -652,6 +656,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
                         cn[i] = _nd_add(rawn[i], sn[i])
                     ft = _fg(kind_, xt, n, A, b, m, alpha, gt, other)
                     nfev += 1
+                    comptime if QUASI:
+                        kept_learn(B, n, turn, xt, gt, qs, u, first)
                     trial = _barrier_value(ft, mu, sn, kind, rows)
                     var again = _nd_sub(_nd_add(value, _nd_mul(penalty, size_c)),
                                         _nd_add(trial, _nd_mul(penalty, _norm(cn, rows))))
@@ -676,11 +682,6 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
             else:
                 radius = _nd_mul(Float32(0.1), radius)
         if ratio >= SUFFICIENT:
-            comptime if QUASI:
-                for j in range(n):  # small-loop(over the variables)
-                    turn[j] = _nd_sub(xt[j], x[j])
-                    turn[n + j] = _nd_sub(gt[j], jac[j])
-                kept_update(B, n, turn, turn + n, qs, u, first)
             _copy(x, xt, n)
             _copy(jac, gt, n)
             _copy(s, sn, rows)
@@ -716,6 +717,11 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
             status = TC_VIOLATED
     _finish(info, status, it, nfev, nfev, f)
     info[XI_NHEV] = Float32(0 if QUASI else nhev)  # (scipy's: a kept matrix evaluates no Hessian)
+    comptime if DIFF and not QUASI:  # nor does a difference: its products are gradients
+        var gradients = difference_gradients(Int(schemes[DF_HESS]))
+        if gradients > 0:
+            info[XI_NJEV] = Float32(nfev + nhev * gradients)
+            info[XI_NHEV] = Float32(0)
     info[XI_CG] = Float32(steps)
     info[XI_OPTIMALITY] = optimality
     info[XI_VIOLATION] = violation
