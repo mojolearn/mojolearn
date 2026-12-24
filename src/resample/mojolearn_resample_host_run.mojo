@@ -7,6 +7,7 @@ Imports no Python. The binding keeps UNPACK (the two length-checked lists
 into words, pointers and the read host lists), PACK (the returned status) and
 the GIL: it releases the GIL around each call here exactly where it released
 it before the split."""
+from core.host_predict_threads import host_list_ptr
 from core.hostptr import f32_ptr, f64_ptr, copy_f32
 from resample.resample_statistics import (
     MC_F_CONST,
@@ -16,6 +17,9 @@ from resample.resample_statistics import (
     STAT_MEAN,
     STAT_PEARSON,
     mc_closed_form,
+    PERM_HOLDS_NAN,
+    perm_not_finite,
+    stat_needs_sort,
 )
 from resample.host.resample_host import (
     host_bootstrap,
@@ -25,6 +29,7 @@ from resample.host.resample_host import (
     host_permutation_samples,
     host_permutation_samples_stat,
     host_permutation_test,
+    host_permutation_undefined,
 )
 
 
@@ -115,6 +120,12 @@ def _bootstrap_unpaired_run(
     sp.unsafe_store(5, Float64(r.order_high))
 
 
+def _undefined(x: List[Float32], y: List[Float32], statistic: Int) -> Bool:
+    """Whether the samples of an order statistic hold a NaN (`perm_not_finite`); no other statistic asks."""
+    return stat_needs_sort(statistic) and (
+        perm_not_finite(host_list_ptr(x), len(x)) | perm_not_finite(host_list_ptr(y), len(y))) & PERM_HOLDS_NAN != 0
+
+
 def _permutation_run(
     x: List[Float32],
     y: List[Float32],
@@ -130,10 +141,12 @@ def _permutation_run(
     q_or_prop: Float32,
 ) raises:
     # lane w602 (T2): exact > 0, SciPy's exact test (n_resamples is then its count); lane w602a: batch the task bound;
-    # lane w777: pearson is the pairings null
+    # lane w777: pearson is the pairings null; lane w793: an order statistic of samples that hold a NaN
     var r = host_permutation_pairings(
         x, y, n_resamples, seed, alternative, r_first, exact, batch
-    ) if statistic == STAT_PEARSON else host_permutation_test(
+    ) if statistic == STAT_PEARSON else host_permutation_undefined(
+        x, y, True, statistic, n_resamples, seed, alternative, r_first, exact, batch, q_or_prop, False
+    ) if _undefined(x, y, statistic) else host_permutation_test(
         x, y, statistic, n_resamples, seed, alternative, r_first, exact, batch=batch, q_or_prop=q_or_prop
     )
     copy_f32(r.null_distribution.unsafe_ptr(), np_, n_resamples)
@@ -164,7 +177,9 @@ def _permutation_samples_run(
     var two = n_y > 0
     var r = host_permutation_samples(
         x, y, two, n_resamples, seed, alternative, r_first, exact, batch=batch
-    ) if statistic == (STAT_DIFF_MEANS if two else STAT_MEAN) else host_permutation_samples_stat(
+    ) if statistic == (STAT_DIFF_MEANS if two else STAT_MEAN) else host_permutation_undefined(
+        x, y, two, statistic, n_resamples, seed, alternative, r_first, exact, batch, q_or_prop, True
+    ) if _undefined(x, y, statistic) else host_permutation_samples_stat(
         x, y, two, statistic, n_resamples, seed, alternative, r_first, exact, batch=batch, q_or_prop=q_or_prop,
         split=split,
     )

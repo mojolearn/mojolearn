@@ -532,6 +532,10 @@ CASE_VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts",
                    # passed as one strided descriptor (capi/tests/function_cases_load.h `fcl_shaped`)
                    "shape", "dtype"}
 #: (W2-GEN: "shape" the array's extents, rank 0 .. 8, rows / cols its flat view: audit-p3-f6b SN-CASE-RANK)
+#: (lane w793: no sparse array here. A function call with one is a member case, capi/tests/member_cases_<lane>.json
+#: {"calls": [{"function": .., "arrays": [{"key": .., "sparse": {..}}]}]}, or a verify lane's "csr" array: these cases
+#: are read by capi/tests/function_cases_load.h, whose own sparse reader would be a second copy of member_cases_run.h's
+#: `mc_sparse_of` in hand-written C)
 CASE_ARRAY_KEYS = {"key", "dtype", "rows", "cols", "data", "shape"}
 #: (W2-GEN: "text" a TEXT field's exact value (p3-f3a N10, audit-p3-f1b ONE LIST 5), "dtype" the field's dtype name
 #: (audit-p3-f4 S-SIG-CASE), "shape" its extents (audit-p3-f5 S7))

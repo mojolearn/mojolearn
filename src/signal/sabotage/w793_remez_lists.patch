@@ -1,0 +1,12 @@
+diff --git a/signal/design_cells.mojo b/signal/design_cells.mojo
+--- a/signal/design_cells.mojo
++++ b/signal/design_cells.mojo
+@@ -626,7 +626,7 @@
+     var one = w + a.i0 + 2 * a.i4 * p
+     var two = one + a.i4
+     var count = _whole(w, a.i1 + 2 * p)
+-    var more = _whole(w, a.i1 + 2 * p + 1) if 2 * p + 1 < a.i6 else 0
++    var more = 0  # SABOTAGE w793-remez-lists: the second part's extremes are lost, so half of the grid has none
+     var joined = 0
+     var larger = False
+     if count > 0 and more > 0:

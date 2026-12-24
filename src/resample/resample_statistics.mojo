@@ -532,16 +532,75 @@ def exact_partition_count(n_pooled: Int, n_x: Int, cap: Int) -> Int:
     return b
 
 
-def exact_sign_count(n: Int, cap: Int) -> Int:
+def exact_sign_count(n: Int, cap: Int, samples: Int = 2) -> Int:
     """SciPy's `n_max` of permutation_type='samples' (`factorial(2)**n`: each
-    of the n pairs swapped or not, or one sample's n signs flipped or not),
-    when it is at most `cap`; else 0."""
-    if n < 1 or n > 62:
+    of the n pairs swapped or not, or one sample's n signs flipped or not;
+    `factorial(samples)**n` of more samples), when it is at most `cap`; else 0."""
+    if n < 1:
         return 0
-    var count = 1 << n
-    if count > cap:
+    return _power_within(_factorial_within(samples, cap), n, cap)
+
+
+def _factorial_within(n: Int, cap: Int) -> Int:
+    """factorial(n), or 0 when it passes `cap`."""
+    var f = 1
+    for j in range(2, n + 1):  # small-loop(ends once the product passes the cap, a 32-bit count)
+        if f > cap // j:
+            return 0
+        f *= j
+    return f if f <= cap else 0
+
+
+def _power_within(base: Int, n: Int, cap: Int) -> Int:
+    """base**n, or 0 when it passes `cap` (or `base` is 0: it already did)."""
+    if base < 1:
         return 0
+    if base == 1:
+        return 1 if cap >= 1 else 0
+    var count = 1
+    for _ in range(n):  # small-loop(ends once the product passes the cap, a 32-bit count)
+        if count > cap // base:
+            return 0
+        count *= base
     return count
+
+
+def exact_partitions_count(sizes: List[Int], cap: Int) -> Tuple[Int, Int]:
+    """SciPy's `n_max` of permutation_type='independent' for samples of these
+    sizes, the product of comb(n_i + the later samples' sizes, n_i), when it
+    is at most `cap`; else 0; and how many of its rearrangements leave the
+    first sample as it is, which SciPy enumerates one after another."""
+    var left = 0
+    for s in range(len(sizes)):  # small-loop(the samples)
+        left += sizes[s]
+    var count = 1
+    var rest = 1
+    for s in range(len(sizes) - 1):  # small-loop(the samples; the last one takes what is left)
+        var ways = exact_partition_count(left, sizes[s], cap // count)
+        if ways == 0:
+            return (0, 0)
+        count *= ways
+        if s > 0:
+            rest *= ways
+        left -= sizes[s]
+    return (count, rest)
+
+
+@always_inline
+def exact_choice(k: Int, n: Int, i: Int, samples: Int) -> Int:
+    """Which of the `samples` samples' observations at place i of n comes to the
+    first one in arrangement `k` of permutation_type='samples': SciPy's
+    `itertools.product` over the places of the samples' `itertools.permutations`,
+    the last place varying fastest; an order's first element is its number over
+    factorial(samples - 1)."""
+    var orders = 1
+    for j in range(2, samples):  # small-loop(the samples: factorial(samples)**n is a 32-bit count)
+        orders *= j
+    var every = orders * samples
+    var rest = k
+    for _ in range(n - 1 - i):  # small-loop(the places, at most 12: the same)
+        rest //= every
+    return (rest % every) // orders
 
 
 @always_inline
@@ -619,10 +678,7 @@ def perm_order_validate(stat: Int, n_x: Int, q_or_prop: Float32) raises:
         raise Error("permutation_test: trimmed_mean's proportiontocut must be in [0, 0.5); got " + String(q_or_prop))
 
 
-def perm_pairs_validate(
-    xp: MutPointer[Float32, MutUntrackedOrigin], n: Int, yp: MutPointer[Float32, MutUntrackedOrigin], n_y: Int,
-    n_resamples: Int, r_first: Int,
-) raises:
+def perm_pairs_validate(n: Int, n_y: Int, n_resamples: Int, r_first: Int) raises:
     """The refusals of permutation_type='pairings', on both columns."""
     if n < 2 or n_y != n:
         raise Error(
@@ -633,25 +689,65 @@ def perm_pairs_validate(
     if r_first < 0:
         raise Error("permutation_test: r_first must be non-negative; got " + String(r_first))
     validate_positions(r_first + n_resamples, n)
+
+
+# DATA THAT ARE NOT FINITE (lane w793; SciPy hands them to its statistic, and so do these). The sums carry a NaN and an
+# infinity by the float rules, so 'mean', 'std', 'diff_means' and 'pearson' need nothing more. An order statistic is NaN
+# when its sample holds a NaN (numpy's quantile, trim_mean's nan_policy 'propagate'), which no place of a sorted order
+# says: where the pool holds one (`perm_not_finite`, asked for an order statistic alone), its null is made over the pool with
+# 0 for each NaN and a second null, the same rearrangements' mean of the pool of NaN and 0, is added to it: NaN where the
+# first sample took a NaN, and +0.0 elsewhere. A quantile between two places needs `perm_quantile_value` where one may
+# be infinite: a comptime arm (`infinite`), chosen once before the launch where the pool holds an infinity, so finite
+# data run the kernel of finite data.
+
+#: `perm_not_finite`'s bits
+comptime PERM_HOLDS_NAN = 1
+comptime PERM_HOLDS_INFINITY = 2
+
+
+def perm_not_finite(values: MutPointer[Float32, MutUntrackedOrigin], n: Int) -> Int:
+    """What a sample holds that is not finite, PERM_HOLDS_NAN and PERM_HOLDS_INFINITY. One pass at admission, for an order
+    statistic only."""
+    var held = 0
     for i in range(n):
-        for k in range(2):
-            var v = xp[i] if k == 0 else yp[i]
-            if v != v or v > Float32(3.4e38) or v < Float32(-3.4e38):
-                raise Error(
-                    "permutation_test: sample " + String(k) + " contains NaN or infinity at position " + String(i)
-                    + "; every value must be finite"
-                )
+        var v = values[i]
+        if v - v != Float32(0.0):
+            held |= PERM_HOLDS_NAN if v != v else PERM_HOLDS_INFINITY
+    return held
+
+
+@always_inline
+def perm_nan_mark(v: Float32) -> Float32:
+    """The value of the second pool: NaN for a NaN, else 0."""
+    return v if v != v else Float32(0.0)
+
+
+@always_inline
+def perm_nan_join(value: Float32, mark: Float32) -> Float32:
+    """The order statistic, NaN when its sample's mark is."""
+    return canonicalize_nan(value + mark)
+
+
+@always_inline
+def perm_quantile_value(low: Float32, high: Float32, frac: Float32) -> Float32:
+    """`quantile_interpolate` between two values that may be infinite, where the difference is not a number: at the lower
+    place, or between two equal values, the lower value; on the way from minus infinity to a number, minus infinity. Of a
+    pool that holds an infinity only; finite values have the same words by either."""
+    comptime least = bitcast[DType.float32](UInt32(0xFF800000))
+    if frac == Float32(0.0) or low == high or (low == least and high < -least):
+        return low
+    return quantile_interpolate(low, high, frac)
 
 
 def perm_samples_validate(
-    xp: MutPointer[Float32, MutUntrackedOrigin], n: Int, yp: MutPointer[Float32, MutUntrackedOrigin], n_y: Int,
-    two: Bool, n_resamples: Int, r_first: Int,
+    n: Int, n_y: Int, two: Bool, n_resamples: Int, r_first: Int, several: Bool = False,
 ) raises:
     """The refusals of permutation_type='samples', on both columns (lane w782: they were written out in
-    estimator.mojo and again in host/resample_host.mojo). `yp` is read when `two`."""
+    estimator.mojo and again in host/resample_host.mojo). `several`: n_y may be the length of more samples of n than one,
+    side by side."""
     if n <= 0:
         raise Error("permutation_test(permutation_type='samples'): the sample is empty")
-    if two and n_y != n:
+    if two and n_y != n and not (several and n_y > n and n_y % n == 0):
         raise Error(
             "permutation_test(permutation_type='samples'): the two samples"
             " must be PAIRED, the same length; got n_x=" + String(n)
@@ -661,15 +757,6 @@ def perm_samples_validate(
     if r_first < 0:
         raise Error("permutation_test: r_first must be non-negative; got " + String(r_first))
     validate_positions(r_first + n_resamples, n)
-    for k in range(2 if two else 1):
-        for i in range(n):
-            var v = xp[i] if k == 0 else yp[i]
-            if v != v or v > Float32(3.4e38) or v < Float32(-3.4e38):
-                raise Error(
-                    "permutation_test: sample " + String(k) + " contains NaN"
-                    " or infinity at position " + String(i) + "; every value"
-                    " must be finite"
-                )
 
 
 def perm_samples_stat_validate(stat: Int, n: Int, two: Bool, q_or_prop: Float32) raises:
@@ -697,15 +784,12 @@ comptime EXACT_PAIR_MAX = 8
 
 def exact_pairing_count(n: Int, cap: Int, samples: Int = 2) -> Int:
     """SciPy's `n_max` of permutation_type='pairings', `factorial(n)**samples`
-    (each sample's every order; one sample or two), when it is at most `cap`
-    (n_resamples); else 0: the null is sampled."""
-    if n < 1 or n > (EXACT_PAIR_MAX if samples == 2 else 20):
+    (each sample's every order), when it is at most `cap` (n_resamples); else
+    0: the null is sampled. Two samples' orders are enumerated by a kernel
+    (`exact_pairing_map`), so they end at EXACT_PAIR_MAX."""
+    if n < 1 or (samples == 2 and n > EXACT_PAIR_MAX):
         return 0
-    var f = 1
-    for j in range(2, n + 1):  # small-loop(at most 19 factors)
-        f *= j
-    var count = f * f if samples == 2 else f
-    return count if count <= cap else 0
+    return _power_within(_factorial_within(n, cap), samples, cap)
 
 
 @always_inline
@@ -1273,7 +1357,7 @@ def perm_stat_kernel[stat: Int, tpb: Int](
 
     # Phase 3: the ONE statistic body of the permutation null (lane w602a),
     # the membership read from `ranks`.
-    var value = _perm_split_value[stat, tpb, PERM_SRC_RANK, ~UInt64(0)](
+    var value = _perm_split_value[stat, tpb, PERM_SRC_RANK, ~UInt64(0), False](
         pooled, ranks, n_pooled, n_x, key, r, UInt64(0), 0, 0, True
     )
 
@@ -1441,6 +1525,12 @@ comptime PERM_SRC_STANDS = 5
 comptime PERM_SRC_SHUFFLE = 6
 #: and in the order of partition r of SciPy's enumeration
 comptime PERM_SRC_PARTITION = 7
+# permutation_type='samples' of more than two samples (lane w793; a statistic of the first one): the pool is the samples
+# side by side, and the first one takes at each place the observation of
+#: a drawn sample (`draw_row_index`)
+comptime PERM_SRC_CHOICE = 8
+#: the sample that arrangement r of SciPy's enumeration names (`exact_choice`)
+comptime PERM_SRC_CHOICE_EXACT = 9
 
 
 @always_inline
@@ -1470,12 +1560,17 @@ def _perm_member[
     x_minor: Bool,
 ) -> Bool:
     """Pooled position `i` is in the first group of this block's
-    rearrangement. `src` is resolved at compile time: no branch on it runs."""
+    rearrangement. `src` is resolved at compile time: no branch on it runs.
+    `s`: PERM_SRC_EXACT's words, or the samples of PERM_SRC_CHOICE."""
     var member = False
     comptime if src == PERM_SRC_RANK:
         member = Int(words[i]) < n_x
     elif src == PERM_SRC_EXACT:
         member = exact_in_first(words, s, x_minor, i)
+    elif src == PERM_SRC_CHOICE:
+        member = Int(draw_row_index(key, r, i % n_x, Int32(s))) == i // n_x
+    elif src == PERM_SRC_CHOICE_EXACT:
+        member = exact_choice(r, n_x, i % n_x, s) == i // n_x
     elif src >= PERM_SRC_FLIP:
         var second = i >= n_x
         member = _pair_trades[src](key, r, n_x, i - n_x if second else i) == second
@@ -1493,7 +1588,7 @@ def perm_order_words(n_pooled: Int) -> Int:
 
 @always_inline
 def _perm_order_value[
-    stat: Int, tpb: Int, src: Int, key_mask: UInt64, wo: MutOrigin
+    stat: Int, tpb: Int, src: Int, key_mask: UInt64, infinite: Bool, wo: MutOrigin
 ](
     pooled: MutPointer[Float32, MutAnyOrigin],
     words: MutPointer[Int32, wo, address_space = AddressSpace.SHARED],
@@ -1560,7 +1655,10 @@ def _perm_order_value[
     var value = Float32(0.0)
     if tid == 0:
         comptime if stat == STAT_QUANTILE:
-            value = quantile_interpolate(low, high, ftz(h - Float32(lo)))
+            comptime if infinite:
+                value = perm_quantile_value(low, high, ftz(h - Float32(lo)))
+            else:
+                value = quantile_interpolate(low, high, ftz(h - Float32(lo)))
         else:
             value = _mean_of_sum(low, n_x - 2 * cut)
     return value
@@ -1579,6 +1677,23 @@ def perm_samples_mirror_kernel(pooled: MutPointer[Float32, MutAnyOrigin], n_in: 
     var n = Int(n_in)
     if i < n:
         pooled.unsafe_store(n + i, -pooled.unsafe_load(i))
+
+
+def perm_nan_part_kernel(pooled: MutPointer[Float32, MutAnyOrigin], marks: MutPointer[Float32, MutAnyOrigin], n: Int32):
+    """The pool's marks (`perm_nan_mark`), and 0 in the pool for each NaN."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(n):
+        var v = pooled.unsafe_load(i)
+        marks.unsafe_store(i, perm_nan_mark(v))
+        if v != v:
+            pooled.unsafe_store(i, Float32(0.0))
+
+
+def perm_nan_join_kernel(values: MutPointer[Float32, MutAnyOrigin], marks: MutPointer[Float32, MutAnyOrigin], n: Int32):
+    """`perm_nan_join` of every value with its rearrangement's mark."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(n):
+        values.unsafe_store(i, perm_nan_join(values.unsafe_load(i), marks.unsafe_load(i)))
 
 
 def perm_order_fill_kernel(
@@ -1670,7 +1785,7 @@ def perm_pairings_kernel[tpb: Int, exact: Bool](
 
 @always_inline
 def _perm_split_value[
-    stat: Int, tpb: Int, src: Int, key_mask: UInt64, wo: MutOrigin
+    stat: Int, tpb: Int, src: Int, key_mask: UInt64, infinite: Bool, wo: MutOrigin
 ](
     pooled: MutPointer[Float32, MutAnyOrigin],
     words: MutPointer[Int32, wo, address_space = AddressSpace.SHARED],
@@ -1697,7 +1812,7 @@ def _perm_split_value[
     first group) read the pool in its ONE sorted order instead,
     `_perm_order_value`."""
     comptime if stat == STAT_QUANTILE or stat == STAT_TRIMMED_MEAN:
-        return _perm_order_value[stat, tpb, src, key_mask](
+        return _perm_order_value[stat, tpb, src, key_mask, infinite](
             pooled, words, n_pooled, n_x, key, r, kstar, jstar, s, x_minor
         )
     comptime lanes = PINNED_SUM_W // tpb
@@ -1752,7 +1867,7 @@ def _perm_split_value[
 
 
 def perm_select_stat_kernel[
-    stat: Int, tpb: Int, key_mask: UInt64 = ~UInt64(0), exact: Bool = False
+    stat: Int, tpb: Int, key_mask: UInt64 = ~UInt64(0), exact: Bool = False, infinite: Bool = False
 ](
     null_dist: MutPointer[Float32, MutAnyOrigin],
     pooled: MutPointer[Float32, MutAnyOrigin],
@@ -1894,7 +2009,7 @@ def perm_select_stat_kernel[
     # partition. `s` / `x_minor` are the exact partition's (unread when
     # sampled).
     comptime src = PERM_SRC_EXACT if exact else PERM_SRC_DRAW
-    var value = _perm_split_value[stat, tpb, src, key_mask](
+    var value = _perm_split_value[stat, tpb, src, key_mask, infinite](
         pooled, hist, n_pooled, n_x, key, r, kstar, jstar,
         min(n_x, n_pooled - n_x), n_x <= n_pooled - n_x,
     )
@@ -1974,7 +2089,7 @@ def perm_samples_kernel[two: Bool, tpb: Int, exact: Bool = False](
         null_dist.unsafe_store(rr, canonicalize_nan(value))
 
 
-def perm_samples_split_kernel[stat: Int, tpb: Int, src: Int](
+def perm_samples_split_kernel[stat: Int, tpb: Int, src: Int, infinite: Bool = False](
     null_dist: MutPointer[Float32, MutAnyOrigin],
     pooled: MutPointer[Float32, MutAnyOrigin],
     lo_bits: Int32,
@@ -1982,12 +2097,14 @@ def perm_samples_split_kernel[stat: Int, tpb: Int, src: Int](
     r_first_in: Int32,
     n_replicates_in: Int32,
     n_in: Int32,
+    samples_in: Int32,
 ):
     """`permutation_type='samples'` of `mean`, `std`, `quantile` or
     `trimmed_mean` of the first sample (lane w782), ONE BLOCK PER REPLICATE:
     the pool holds the n first observations and the n second ones (one
     sample: -x), and the arranged first sample is the half of it the coins
-    name (`_perm_member`, src PERM_SRC_FLIP, _FLIP_EXACT or _STANDS). The
+    name (`_perm_member`, src PERM_SRC_FLIP, _FLIP_EXACT or _STANDS); of more
+    samples, the observation drawn at each place (PERM_SRC_CHOICE). The
     statistic is `_perm_split_value`'s, the order statistics' walk of the
     once-sorted pool included. `perm_samples_kernel` stays the body of
     'diff_means' and of one sample's mean."""
@@ -1997,8 +2114,9 @@ def perm_samples_split_kernel[stat: Int, tpb: Int, src: Int](
     var n = Int(n_in)
     # no word is stored: the membership is a function of the position
     var words = stack_allocation[1, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
-    var value = _perm_split_value[stat, tpb, src, ~UInt64(0)](
-        pooled, words, 2 * n, n, key_join(lo_bits, hi_bits), Int(r_first_in) + rr, UInt64(0), 0, 0, False
+    var value = _perm_split_value[stat, tpb, src, ~UInt64(0), infinite](
+        pooled, words, Int(samples_in) * n, n, key_join(lo_bits, hi_bits), Int(r_first_in) + rr, UInt64(0), 0,
+        Int(samples_in), False,
     )
     if Int(thread_idx.x) == 0:
         null_dist.unsafe_store(rr, canonicalize_nan(value))

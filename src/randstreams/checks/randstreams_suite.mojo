@@ -332,7 +332,7 @@ def check_sobol_packaged() raises:
     for bits in range(32, 65, 32):  # small-loop(a table of 32-bit words, a wide one)
         var table = sobol_table(40, False, UInt64(0), bits)
         var plan = sobol_table(40, False, UInt64(0), bits, on_device=True)
-        require(len(plan.words) < len(table.words), "sobol: a device's sequence of 40 dimensions is not held as its plan")
+        require(plan.size() < table.size(), "sobol: a device's sequence of 40 dimensions is not held as its plan")
         var a = _sobol_fill(table, 5, 1)
         var b = _sobol_fill(plan, 5, 1)
         for j in range(40):  # small-loop(the dimensions)

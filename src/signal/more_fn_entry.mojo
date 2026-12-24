@@ -26,7 +26,6 @@ from core.d64_words import dv, dw
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text, fn_text,
 )
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_dtypes import MEMBER_BOOL, MEMBER_I8
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -185,7 +184,7 @@ def _sepfir2d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     return out^
 
 
-def _minimum_phase(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+def _minimum_phase[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """Array 0 h; words 0 method (0 homomorphic, 1 hilbert), 1 n_fft given, 2 n_fft, 3 half."""
     var hx = mo_array(a, q, 0)
     if hx.rank() != 1:
@@ -197,13 +196,10 @@ def _minimum_phase(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         if length < max(len(h), 1):
             raise Error("ValueError: n_fft must be at least len(h)==" + String(len(h)))
     var asymmetric = False
-    var taps = minimum_phase_taps(h, mo_word(q, 0) == 1, length, mo_word(q, 3) != 0, asymmetric)
+    var taps = minimum_phase_taps[DEVICE](h, mo_word(q, 0) == 1, length, mo_word(q, 3) != 0, asymmetric)
     var out = mo_one(String("h_minimum"), FN_F64)
     if asymmetric:
         out.notice(2, String("h does not appear to by symmetric, conversion may fail"))
-    comptime if HOST_RAN_REPORTS:
-        out.notice(1, host_ran_text("signal.minimum_phase", "the float64 transforms of the filter",
-                                    "the device's transforms are float32"))
     put_vector(out, 0, taps)
     return out^
 
@@ -458,7 +454,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation == MO_SEPFIR2D:
         return _sepfir2d[DEVICE](a, q)
     if operation == MO_MINIMUM_PHASE:
-        return _minimum_phase(a, q)
+        return _minimum_phase[DEVICE](a, q)
     if operation <= MO_CHECK_NOLA:
         return _overlap_check[DEVICE](operation == MO_CHECK_COLA, a, q, f)
     if operation == MO_FIND_PEAKS:

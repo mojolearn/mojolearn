@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/csgraph_match.mojo b/x_neighbors/csgraph_match.mojo
+--- a/x_neighbors/csgraph_match.mojo
++++ b/x_neighbors/csgraph_match.mojo
+@@ -562,7 +562,7 @@
+             for k in range(Int(starts[u]), Int(starts[u + 1])):  # row u
+                 if sums[k] != 0.0:
+                     kr[at] = Int32(u)
+-                    kc[at] = cols[Int(by_row[k])]
++                    kc[at] = cols[k]  # SABOTAGE w793-matching-columns-in-order: an edge takes the column of its place among the edges by column
+                     kv[at] = sums[k]
+                     at += 1
+

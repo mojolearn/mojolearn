@@ -12,7 +12,8 @@ the same seed, stream and calls draw the same bits on the same column, and the c
 family's contract says (randstreams/INTERFACE.md: a draw is a function of (seed, stream, call, element) only). The
 door's value checks are randstreams/stream_admit.mojo (the Python pass switches the door to them); the Sobol / Halton
 tables are randstreams/qmc.mojo `sobol_table` / `halton_table`, built ONCE at NEW as the door builds them at
-__init__.
+__init__, placed on the device by the first draw (`_table_there`: a later one reads a field, no lock) and released with
+the state.
 
 KINDS (NEW word 0) AND NEW WORDS (core/schema/randstream.json "source" gives the same table):
   0 RandomStream  [1] [2] seed (split32: low, high 32 bits), [3] stream, [4] seed given (0: None, the fixed seed of
@@ -70,7 +71,7 @@ of its estimators calls THIS library's member entry on this store's state (core/
 take this one word.
 
 SECOND BINARY: compiled into the C library only (it imports the C library's column constant); its state store is a
-process slot by name, `MojolearnRandStreamMemberStoreV8` (core/member_store.mojo): a second C library in the process has its own store and
+process slot by name, `MojolearnRandStreamMemberStoreV9` (core/member_store.mojo): a second C library in the process has its own store and
 handles (a handle of the other library is refused by the generation check of its own store). Nothing here publishes a
 member entry. The bodies it calls are the Python images' too; they keep no state but the device context slot of the
 GPU image (randstreams/device.mojo `_RS_DEVCTX_SLOT`, one per binding name: the C library's GPU column compiles its
@@ -103,8 +104,9 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_INT, RS_RUN_LATIN, RS_RUN_PERM, RS_RUN_QMC, rs_run_host
-from randstreams.device import disk_run_on_device, law_run_on_device, rs_run_device
+from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_INT, RS_RUN_PERM, rs_run_host
+from randstreams.device import disk_run_on_device, law_run_on_device, points_run_on_device, rs_run_device
+from randstreams.device import table_place_for_quad, table_place_on_device
 from randstreams.qmc_disk import DiskPlan, DiskState, disk_run_host
 from randstreams.qmc_laws import LawRun, LawU64P, law_run_host
 from core.d64_words import (
@@ -113,7 +115,7 @@ from core.d64_words import (
 )
 from randstreams.fill import RS_UNIFORM, RS_NORMAL, RS_EXPONENTIAL, RS_GAMMA
 from randstreams.qmc import QmcTable, sobol_table, halton_table, QMC_SOBOL, QMC_HALTON, SOBOL_WIDE_BITS
-from randstreams.qmc import given_table, latin_begin, latin_table, LATIN_MAX_DIM, QMC_GIVEN
+from randstreams.qmc import given_table, latin_begin, latin_table, LATIN_MAX_DIM, QMC_GIVEN, qmc_fill_host
 from randstreams.qmc_improve import QMC_AS_DRAWN, QMC_LLOYD, QMC_RANDOM_CD, qmc_improve_admit
 from randstreams.run import RS_RUN_IMPROVE
 from randstreams.stream_admit import (
@@ -135,7 +137,7 @@ from x_decomp.eigh_ops_host import eigh_op_sym_host
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_notices import MEMBER_NOTICE_MVN_NOT_PSD
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_list_ptr, host_predict_task_count_work, host_predict_chunk
 from checks.numerics import ftz, identical_log, identical_mul, identical_mul_add, identical_sqrt
 # lane w680 (T11): THE meaning of a None seed (RandomStream(seed=None), Sobol / Halton rng=None): the samplers' group,
 # the fixed seed, read once at NEW
@@ -263,6 +265,10 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
     var stream: UInt64
     var counter: UInt64
     var d: Int
+    # a Sobol / Halton engine's table, placed on this family's device context by its first draw and only read after it
+    # (lanes w793, w796); `quad` the same on qmc_quad's context, from its first call on; `table`: the few words of the other kinds
+    var sequence: Optional[QmcTable]
+    var quad: Optional[QmcTable]
     var table: List[UInt32]
     var limit: Int
     var generated: Int
@@ -312,6 +318,8 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
         self.stream = 0
         self.counter = 0
         self.d = 0
+        self.sequence = Optional[QmcTable]()
+        self.quad = Optional[QmcTable]()
         self.table = List[UInt32]()
         self.limit = 0
         self.generated = 0
@@ -328,8 +336,8 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
 # moved from the slot to the store's cell); name and version moved together. V4: the state gained `turn_lock`. V5 (lane
 # w530-t18): the state gained `words64`, `choice_words` and `notices`. V6 (lane w560-array-params): the state gained
 # `choice_dtype`. V7 (audit w769): the state gained `improve`, `engine`, `owned`, `numbers`, `wide` and `disk`.
-# V8 (lane w776): the state gained `saved` and `saved_disk`.
-comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV8", 8, "RANDSTREAM", _CHUNK, _INDEX_SPAN]
+# V8 (lane w776): the state gained `saved` and `saved_disk`. V9 (lane w793): the state gained `sequence` and `quad`.
+comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV9", 9, "RANDSTREAM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[RandStreamSlot, MutUntrackedOrigin]
 
 
@@ -682,31 +690,44 @@ def _points_taken(engine: _SlotPtr, n: Int, who: String) raises -> Int:
     return first
 
 
+def _table_there(engine: _SlotPtr) raises:
+    """A Sobol / Halton engine's table on the device for the draw about to be made: its first draw places it (one wait),
+    every later one reads the field (one branch a call). No lock of its own: a device library's member call and function
+    call hold that device's work lock from end to end (core/member_abi.mojo `member_call`), so the engine's own call, a
+    law's over it and qmc_quad's never meet here. Before the points are taken: a device that refuses the table takes none."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if not engine[].sequence.value().placed:
+            table_place_on_device(engine[].sequence.value())
+
+
 def _qmc_draw(slot: _SlotPtr, n: Int, who: String) raises:
     """Points num_generated .. num_generated + n - 1 (bindings/randstreams_door.mojo `_qmc_draw` :462-494) as an
     n x d float32 block; num_generated advanced."""
     qmc_improve_admit(slot[].improve, n, slot[].d)
+    if n > 0:
+        _table_there(slot)
     var first = _points_taken(slot, n, who)
     slot[].values = _qmc_points(slot[], first, n)
 
 
 def _qmc_points(engine: RandStreamSlot, first: Int, n: Int) raises -> List[Float32]:
     """Points first .. first + n - 1 of a Sobol / Halton engine, improved as it says; the engine is only read (what is read
-    here never changes after its construction)."""
+    here never changes after its first draw)."""
     var values = List[Float32](unsafe_uninit_length=n * engine.d)
     if n > 0:
-        var q = RsRequest(RS_RUN_QMC)
-        q.n = n
-        q.first = UInt64(first)
-        q.kind = engine.kind
-        q.d = engine.d
-        q.limit = UInt64(engine.limit)
-        q.table = Int(engine.table.unsafe_ptr())
-        q.table_words = len(engine.table)
-        q.out = Int(values.unsafe_ptr())
-        _rs_run(q)
+        _points_run(engine.sequence.value(), first, n, values)
         _improved(engine.improve, engine.d, engine.seed, first, n, values)
     return values^
+
+
+def _points_run(table: QmcTable, first: Int, n: Int, mut values: List[Float32]) raises:
+    """Points first .. first + n - 1 (n > 0) of a table on this library's column; a device reads the engine's table where
+    its first draw placed it (`_table_there`)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        qmc_fill_host(table, UInt64(first), n, host_list_ptr(values))
+        _ = len(values)  # written through its pointer
+    else:
+        points_run_on_device(table, first, n, values)
 
 
 def _improved(improve: Int, d: Int, seed: UInt64, first: Int, n: Int, mut points: List[Float32]) raises:
@@ -731,7 +752,7 @@ def _latin_draw(slot: _SlotPtr, n: Int, who: String) raises:
     # (built before the points are taken: what it refuses takes none)
     var table = latin_table(slot[].d, Int(slot[].table[0]), slot[].table[1] != 0, slot[].seed, UInt64(0), n)
     var first = _points_taken(slot, n, who)
-    latin_begin(table.words, slot[].seed, UInt64(first))
+    latin_begin(table, slot[].seed, UInt64(first))
     slot[].values = _latin_points(slot[], table, first, n)
 
 
@@ -739,13 +760,7 @@ def _latin_points(engine: RandStreamSlot, table: QmcTable, first: Int, n: Int) r
     """The n points of the hypercube `table` of a LatinHypercube, improved as the engine says; the engine is only read."""
     var values = List[Float32](unsafe_uninit_length=n * engine.d)
     if n > 0:
-        var q = RsRequest(RS_RUN_LATIN)
-        q.n = n
-        q.d = engine.d
-        q.table = Int(table.words.unsafe_ptr())
-        q.table_words = len(table.words)
-        q.out = Int(values.unsafe_ptr())
-        _rs_run(q)
+        _points_run(table, 0, n, values)
         _improved(engine.improve, engine.d, engine.seed, first, n, values)
     return values^
 
@@ -766,7 +781,7 @@ def _latin_tables(slot: _SlotPtr, n: Int, count: Int, mut tables: List[QmcTable]
     var d = slot[].d
     var strength = Int(slot[].table[0])
     tables.append(latin_table(d, strength, slot[].table[1] != 0, slot[].seed, UInt64(0), n))
-    latin_begin(tables[0].words, slot[].seed, UInt64(_points_taken(slot, n, _qmc_who(slot, "random"))))
+    latin_begin(tables[0], slot[].seed, UInt64(_points_taken(slot, n, _qmc_who(slot, "random"))))
     slot[].state[3] = Int64(slot[].generated)
     var spawn = rs_stream(slot[].seed, RS_TAG_SPAWN)
     for k in range(1, count):  # driver-loop: over the engines (one an estimate)
@@ -792,8 +807,7 @@ def _engine_like(slot: _SlotPtr, seed: UInt64, bits: Int) raises -> RandStreamSl
     own.limit = slot[].limit
     own.improve = slot[].improve
     if own.kind == RANDSTREAM_KIND_SOBOL or own.kind == RANDSTREAM_KIND_HALTON:
-        var table = _sequence(own.kind, own.d, True, seed, bits)
-        swap(own.table, table.words)
+        own.sequence = _sequence(own.kind, own.d, True, seed, bits)
     else:
         own.table = [slot[].table[0], UInt32(1)]  # (a LatinHypercube's: its strength, scrambled)
     return own^
@@ -869,7 +883,15 @@ def qmc_engine_tables(state: Int, kind_in: Int, d_in: Int, bits: Int, n: Int, co
         if kind != RANDSTREAM_KIND_SOBOL and kind != RANDSTREAM_KIND_HALTON:
             raise Error("TypeError: `qrng` must be an instance of scipy.stats.qmc.QMCEngine.")
         first = _points_taken(slot, n, _qmc_who(slot, "random"))
-        tables.append(QmcTable(kind, d, slot[].table.copy(), UInt64(slot[].limit)))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            tables.append(slot[].sequence.value().copy())  # (the engine's own words)
+        else:
+            # the table on the context qmc_quad draws on, the engine's too. Only qmc_quad reads or writes `quad`, and the
+            # device's work lock (`_table_there`) keeps an engine's own draws out of this call
+            if not slot[].quad:
+                slot[].quad = slot[].sequence.value().copy()
+            table_place_for_quad(slot[].quad.value())
+            tables.append(slot[].quad.value().copy())
         slot[].state[3] = Int64(slot[].generated)
     else:
         seed = seed_of_none(SEED_NONE_SAMPLER, String("qmc_quad"))
@@ -985,7 +1007,7 @@ def _new(call: _CallPtr) raises:
         slot.seed = seed
         slot.limit = Int(table.limit)
         slot.improve = Int(w.word(QMC_W_IMPROVE if kind == RANDSTREAM_KIND_SOBOL else QMC_W_IMPROVE_HALTON, 0.0))
-        swap(slot.table, table.words)
+        slot.sequence = table^
         slot.generated = 0
     elif kind == RANDSTREAM_KIND_LATIN:
         if call[].param_count < QMC_WORDS + 1:
@@ -1439,7 +1461,7 @@ def _law_new(mut slot: RandStreamSlot, w: _Options) raises:
     own.d = engine_d
     own.seed = seed
     own.limit = Int(table.limit)
-    swap(own.table, table.words)
+    own.sequence = table^
     slot.engine = _mint(own^)
     slot.owned = True
 
@@ -1479,7 +1501,7 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             r.mean.append(dw(slot[].numbers[j]))
         for e in range(d, len(slot[].numbers)):  # driver-loop: over the covariance's factor (a parameter)
             r.root.append(dw(slot[].numbers[e]))
-    var made = List[UInt32]()  # the table this call makes; a Sobol or Halton engine's own is read where it is
+    var made = Optional[QmcTable]()  # the table this call makes; a Sobol or Halton engine's own is read where it is
     if r.kind == RANDSTREAM_KIND_DISK:
         # its sample is drawn whole, and improved where the engine says so, before the run: as many points as there is room
         # for, so perhaps fewer samples than n, or trials than n_trials (SciPy's)
@@ -1489,7 +1511,7 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         r.kind = QMC_GIVEN
         r.improve = QMC_AS_DRAWN
         r.limit = table.limit
-        swap(made, table.words)
+        made = table^
         if not counting:
             r.n = Int(r.limit)
     elif r.kind == RANDSTREAM_KIND_LATIN:
@@ -1498,13 +1520,15 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var table = latin_table(r.engine_d, Int(engine[].table[0]), engine[].table[1] != 0, r.seed, UInt64(0), per)
         r.first = UInt64(_points_taken(engine, points, _qmc_who(engine, "random")))
         r.place = r.first
-        latin_begin(table.words, r.seed, r.first)
+        latin_begin(table, r.seed, r.first)
         r.limit = UInt64(per)
-        swap(made, table.words)
+        made = table^
         if not counting:
             r.first = 0  # (the table is one hypercube, its points from the first)
     else:
         qmc_improve_admit(r.improve, per, r.engine_d)
+        if points > 0:
+            _table_there(engine)
         r.first = UInt64(_points_taken(engine, points, _qmc_who(engine, "random")))
         r.place = r.first
         r.limit = UInt64(engine[].limit)
@@ -1512,13 +1536,13 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     if r.n > 0:
         var dst = LawU64P(unsafe_from_address=Int(slot[].wide.unsafe_ptr()))
         if r.kind == RANDSTREAM_KIND_SOBOL or r.kind == RANDSTREAM_KIND_HALTON:
-            _law_run(r, engine[].table, dst)  # (written once, when the engine was made)
+            _law_run(r, engine[].sequence.value(), dst)  # (`_table_there`, above)
         else:
-            _law_run(r, made, dst)
+            _law_run(r, made.value(), dst)
     slot[].generated += r.n
 
 
-def _law_run(r: LawRun, table: List[UInt32], dst: LawU64P) raises:
+def _law_run(r: LawRun, table: QmcTable, dst: LawU64P) raises:
     """The run on this library's column; the table is only read."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         law_run_host(r, table, dst)

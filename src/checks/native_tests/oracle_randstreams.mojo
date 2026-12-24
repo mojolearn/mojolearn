@@ -5,8 +5,8 @@
 
 `Sobol`, `Halton` and `RandomStream`, one file each under checks/oracle_fixtures/randstreams/ (written once, offline,
 by tools/oracle/gen_randstreams.py; each file names its reference). A case builds the sequence's table as the door
-does at construction (randstreams/qmc.mojo `sobol_table` / `halton_table`) and runs one request on the host column
-(randstreams/run.mojo `rs_run_host`, RS_RUN_QMC or RS_RUN_DRAW), or reads one Philox block of a stream
+does at construction (randstreams/qmc.mojo `sobol_table` / `halton_table`) and fills its points on the host column
+(`qmc_fill_host`), runs one request there (randstreams/run.mojo `rs_run_host`, RS_RUN_DRAW), or reads one Philox block of a stream
 (randstreams/stream.mojo `rs_block`). A QMC_STRATA case counts the points of every stratum of the generated points
 (the invariant the scrambling keeps; the counting is this check's, never the product's). The files are independent
 units across the host cores (`check_cases`).
@@ -19,8 +19,9 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
 )
-from randstreams.qmc import QMC_SOBOL, sobol_table, halton_table
-from randstreams.run import RsRequest, RS_RUN_QMC, RS_RUN_DRAW, RS_REQUEST_WORDS, rs_run_host
+from core.host_predict_threads import host_list_ptr
+from randstreams.qmc import QMC_SOBOL, qmc_fill_host, sobol_table, halton_table
+from randstreams.run import RsRequest, RS_RUN_DRAW, RS_REQUEST_WORDS, rs_run_host
 from randstreams.stream import rs_block, rs_stream
 from randstreams.fill import RS_UNIFORM
 
@@ -29,22 +30,10 @@ comptime RANDSTREAMS_ORACLE_FILES = 3
 
 
 def _points(kind: Int, d: Int, scramble: Bool, seed: UInt64, first: UInt64, n: Int) raises -> List[Float32]:
-    """The door's table, then one QMC request on the host column: points first .. first + n - 1, row-major."""
+    """The door's table, then one fill on the host column: points first .. first + n - 1, row-major."""
     var table = sobol_table(d, scramble, seed) if kind == QMC_SOBOL else halton_table(d, scramble, seed)
     var out = List[Float32](length=max(n * d, 1), fill=Float32(0))
-    var q = RsRequest(RS_RUN_QMC)
-    q.n = n
-    q.first = first
-    q.kind = table.kind
-    q.d = d
-    q.out = Int(out.unsafe_ptr())
-    q.table = Int(table.words.unsafe_ptr())
-    q.table_words = len(table.words)
-    q.limit = table.limit
-    var words = q.write()
-    rs_run_host(Int(words.unsafe_ptr()), RS_REQUEST_WORDS)
-    _ = len(words)
-    _ = len(table.words)
+    qmc_fill_host(table, first, n, host_list_ptr(out))
     return out^
 
 

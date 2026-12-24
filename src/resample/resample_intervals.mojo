@@ -423,7 +423,7 @@ def permutation_pvalue(
     hazard has no site here -- and it is written as a strict compare anyway,
     never as `min()`.
     """
-    var b = permutation_bounds(observed)
+    var b = permutation_test_bounds(observed)
     var n_less = 0
     var n_greater = 0
     for i in range(n_resamples):
@@ -450,6 +450,19 @@ def permutation_bounds(observed: Float32) -> Tuple[Float32, Float32]:
     the two bounds the null is counted against."""
     var gamma = abs(ftz(identical_mul(PERM_EPS_SCALE, observed)))
     return (ftz(observed + gamma), ftz(observed - gamma))
+
+
+def permutation_test_bounds(observed: Float32) -> Tuple[Float32, Float32]:
+    """`permutation_bounds` of a permutation test, whose observed statistic may
+    be infinite (lane w793); once per call. SciPy's gamma is then infinite and
+    one of its bounds NaN, so an exact 'greater' test of +inf (and a 'less' one
+    of -inf) counts nothing and answers p = 0. Its documentation defines the
+    p-value as the share of the null 'greater than or equal to the observed
+    value' ('less than or equal'), and the observed value is in the null: a
+    defect there by its own words. An infinite value is compared as it is."""
+    if observed - observed != Float32(0.0):  # an infinity, or a NaN, whose bounds are NaN either way
+        return (observed, observed)
+    return permutation_bounds(observed)
 
 
 def permutation_pvalue_of_counts(

@@ -29,8 +29,8 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.special_d64 import sd_ndtri
 from randstreams.qmc import (
-    LATIN_WORDS, QMC_GIVEN, QMC_LATIN, QmcWP, RS_TAG_LATIN, given_at, given_fill_device, given_fill_host, latin_at,
-    qmc_admit, qmc_element, qmc_fill_words_device, qmc_fill_words_host, qmc_table_check, sobol_is_wide, sobol_wide_at,
+    LATIN_WORDS, QMC_GIVEN, QMC_LATIN, QmcTable, QmcWP, RS_TAG_LATIN, given_at, latin_at, qmc_admit, qmc_element,
+    qmc_fill_device, qmc_fill_host, qmc_table_check, sobol_wide_at,
 )
 from randstreams.qmc_improve import QMC_AS_DRAWN, QiF32P, qmc_improve_device, qmc_improve_host
 from randstreams.stream import rs_stream, rs_u32_at
@@ -46,8 +46,8 @@ comptime _ALMOST_ONE = dw(1.0 - 1e-10)
 
 struct LawRun(Copyable, Movable):
     """One call: the engine's words (kind, d, limit, seed, optimization), its first point, n samples, and the law's
-    parameters as binary64 words. The engine's table is an argument beside it, read where it is: a Sobol one holds up to
-    1.6 MB, and no call copies it."""
+    parameters as binary64 words. The engine's table is an argument beside it, read where it is, on a device too: a Sobol
+    one holds up to 1.6 MB, which the engine's construction sends and no call does (lane w793)."""
     var kind: Int
     var engine_d: Int
     var limit: UInt64
@@ -177,13 +177,10 @@ def law_total_at(counts: LawI32P, k: Int, blocks: Int, e: Int) -> D64:
 # ---------------------------------------------------------------- the host's cores
 
 
-def _normal_host[W: DType](r: LawRun, table: List[UInt32], dst: LawU64P) raises:
+def _normal_host[W: DType](r: LawRun, table: QmcTable, dst: LawU64P) raises:
     var points = List[Scalar[W]](unsafe_uninit_length=r.n * r.engine_d)
     var u = MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=Int(points.unsafe_ptr()))
-    if r.kind == QMC_GIVEN:
-        given_fill_host[W](table, r.engine_d, 0, r.n, u)
-    else:
-        qmc_fill_words_host[W](r.kind, r.engine_d, Int(table.unsafe_ptr()), len(table), r.limit, r.first, r.n, u)
+    qmc_fill_host[W](table, r.first, r.n, u)
     if r.improve != QMC_AS_DRAWN:
         qmc_improve_host(r.improve, QiF32P(unsafe_from_address=Int(points.unsafe_ptr())), r.n, r.engine_d, r.seed, r.place)
     var up = u.unsafe_origin_cast[MutAnyOrigin]()
@@ -210,12 +207,12 @@ def _normal_host[W: DType](r: LawRun, table: List[UInt32], dst: LawU64P) raises:
     _ = len(points) + len(z) + len(r.mean) + len(r.root)  # read through their pointers
 
 
-def _counts_host[GIVEN: Bool, WIDE: Bool = False](r: LawRun, table: List[UInt32], dst: LawU64P) raises:
+def _counts_host[GIVEN: Bool, WIDE: Bool = False](r: LawRun, table: QmcTable, dst: LawU64P) raises:
     var n = r.n
     var k = len(r.cumulative)
     var trials = r.trials
     var blocks = max((trials + LAW_TRIALS - 1) // LAW_TRIALS, 1)
-    var base = QmcWP(unsafe_from_address=Int(table.unsafe_ptr()))
+    var base = table.at()
     var words = base
     var tables = List[UInt32]()
     if r.kind == QMC_LATIN:
@@ -246,16 +243,16 @@ def _counts_host[GIVEN: Bool, WIDE: Bool = False](r: LawRun, table: List[UInt32]
             dst.unsafe_store(e, law_total_at(cp, k, blocks, e))
 
     host_parallelize(total, sums)
-    _ = len(counts) + len(tables) + len(table) + len(r.cumulative)  # read through their pointers
+    _ = len(counts) + len(tables) + table.size() + len(r.cumulative)  # read through their pointers
 
 
-def _admit(r: LawRun, table: List[UInt32]) raises:
+def _admit(r: LawRun, table: QmcTable) raises:
     if r.kind != QMC_LATIN and r.kind != QMC_GIVEN:
-        qmc_table_check(r.kind, r.engine_d, len(table))
+        qmc_table_check(r.kind, r.engine_d, table.size())
         qmc_admit(r.limit, r.first, r.n * r.trials if len(r.cumulative) > 0 else r.n)
 
 
-def law_run_host(r: LawRun, table: List[UInt32], dst: LawU64P) raises:
+def law_run_host(r: LawRun, table: QmcTable, dst: LawU64P) raises:
     """The n samples as float64 words at dst (n d of the normal law, n k counts); `table` the engine's words."""
     _admit(r, table)
     if r.n < 1:
@@ -263,7 +260,7 @@ def law_run_host(r: LawRun, table: List[UInt32], dst: LawU64P) raises:
     if len(r.cumulative) > 0:
         if r.kind == QMC_GIVEN:
             _counts_host[True](r, table, dst)
-        elif sobol_is_wide(r.kind, r.engine_d, len(table)):
+        elif table.wide():
             _counts_host[False, True](r, table, dst)
         else:
             _counts_host[False](r, table, dst)
@@ -328,13 +325,10 @@ def _words_up(ctx: DeviceContext, words: List[UInt64]) raises -> DeviceBuffer[DT
     return buf^
 
 
-def _normal_device[W: DType](ctx: DeviceContext, r: LawRun, table: List[UInt32], dst: LawU64P) raises:
+def _normal_device[W: DType](ctx: DeviceContext, r: LawRun, table: QmcTable, dst: LawU64P) raises:
     var points = ctx.enqueue_create_buffer[W](r.n * r.engine_d)
     var up = MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=Int(points.unsafe_ptr()))
-    if r.kind == QMC_GIVEN:
-        given_fill_device[W](ctx, table, r.engine_d, 0, r.n, up)
-    else:
-        qmc_fill_words_device[W](ctx, r.kind, r.engine_d, Int(table.unsafe_ptr()), len(table), r.limit, r.first, r.n, up)
+    qmc_fill_device[W](ctx, table, r.first, r.n, up)
     if r.improve != QMC_AS_DRAWN:
         qmc_improve_device(ctx, r.improve, QiF32P(unsafe_from_address=Int(points.unsafe_ptr())), r.n, r.engine_d, r.seed,
                            r.place)
@@ -355,40 +349,38 @@ def _normal_device[W: DType](ctx: DeviceContext, r: LawRun, table: List[UInt32],
     _ = root^
 
 
-def _counts_device[GIVEN: Bool, WIDE: Bool = False](ctx: DeviceContext, r: LawRun, table: List[UInt32],
+def _counts_device[GIVEN: Bool, WIDE: Bool = False](ctx: DeviceContext, r: LawRun, table: QmcTable,
                                                     dst: LawU64P) raises:
     var n = r.n
     var k = len(r.cumulative)
     var blocks = max((r.trials + LAW_TRIALS - 1) // LAW_TRIALS, 1)
-    var base = ctx.enqueue_create_buffer[DType.uint32](max(len(table), 1))  # (no point given: one unread word)
-    if len(table) > 0:
-        ctx.enqueue_copy(dst_buf=base, src_ptr=table.unsafe_ptr())
+    var sent = table.on(ctx)
     var latin = r.kind == QMC_LATIN
     var tables = ctx.enqueue_create_buffer[DType.uint32](n * LATIN_WORDS if latin else 1)
-    var words = QmcWP(unsafe_from_address=Int(base.unsafe_ptr()))
+    var words = tables.copy() if latin else sent.words.copy()  # the buffer the counts read, not its words
     if latin:
-        words = QmcWP(unsafe_from_address=Int(tables.unsafe_ptr()))
         ctx.enqueue_function[law_table_kernel](
-            words, base.unsafe_ptr(), r.seed, r.first, Int64(r.trials), Int64(n),
+            tables.unsafe_ptr(), sent.words.unsafe_ptr(), r.seed, r.first, Int64(r.trials), Int64(n),
             grid_dim=(_groups(n), 1, 1), block_dim=(LAW_TPB, 1, 1))
     var cumulative = _words_up(ctx, r.cumulative)
     var units = n * blocks
     var counts = ctx.enqueue_create_buffer[DType.int32](units * k)
     ctx.enqueue_function[law_count_kernel[GIVEN, WIDE]](
-        words, cumulative.unsafe_ptr(), counts.unsafe_ptr(), Int32(r.kind), r.limit if GIVEN else r.first, Int64(r.trials),
+        words.unsafe_ptr(), cumulative.unsafe_ptr(), counts.unsafe_ptr(), Int32(r.kind), r.limit if GIVEN else r.first, Int64(r.trials),
         Int32(k), Int64(blocks), Int64(units), grid_dim=(_groups(units), 1, 1), block_dim=(LAW_TPB, 1, 1))
     ctx.enqueue_function[law_total_kernel](
         counts.unsafe_ptr(), dst, Int32(k), Int64(blocks), Int64(n * k),
         grid_dim=(_groups(n * k), 1, 1), block_dim=(LAW_TPB, 1, 1))
     ctx.synchronize()
-    _ = base^
+    _ = sent^
     _ = tables^
+    _ = words^
     _ = cumulative^
     _ = counts^
 
 
-def law_run_device(ctx: DeviceContext, r: LawRun, table: List[UInt32], dst: LawU64P) raises:
-    """`law_run_host` in kernels: the engine's table and the law's parameters go up once, the samples come back once."""
+def law_run_device(ctx: DeviceContext, r: LawRun, table: QmcTable, dst: LawU64P) raises:
+    """`law_run_host` in kernels: the law's parameters go up once, the samples come back once; the engine's table is there."""
     _admit(r, table)
     if r.n < 1:
         return
@@ -398,7 +390,7 @@ def law_run_device(ctx: DeviceContext, r: LawRun, table: List[UInt32], dst: LawU
     var there = LawU64P(unsafe_from_address=Int(out_buf.unsafe_ptr()))
     if counting and r.kind == QMC_GIVEN:
         _counts_device[True](ctx, r, table, there)
-    elif counting and sobol_is_wide(r.kind, r.engine_d, len(table)):
+    elif counting and table.wide():
         _counts_device[False, True](ctx, r, table, there)
     elif counting:
         _counts_device[False](ctx, r, table, there)

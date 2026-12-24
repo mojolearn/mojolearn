@@ -1,0 +1,25 @@
+{"source": "lane w796 (2026-12-23), the audit of lane w793: the filter designs as SciPy 1.18.1 answers them where the exchanges end early or the bands leave the taps undetermined, and a sloping response on firwin2's mesh. Each is one call, judged against the answer worked by hand (expect_source says how) and digested.",
+ "lanes": [
+  {"lane": "identity.fn-signal-remez-last-exchange", "old_case": "lane w796: remez stopped by maxiter", "profile": "identity",
+   "note": "signal.remez(3, [0, 1/6, 1/3, 1/2], [1, 0], maxiter=1): the polynomial of the first exchange, which is not the best one",
+   "function": "signal.remez",
+   "values": [{"key": "numtaps", "kind": "int", "integer": 3}, {"key": "bands", "kind": "numbers", "tuple": [0.0, 0.16666666666666666, 0.3333333333333333, 0.5]}, {"key": "desired", "kind": "numbers", "tuple": [1.0, 0.0]}, {"key": "maxiter", "kind": "int", "integer": 1}],
+   "arrays": [],
+   "expect": [{"name": "taps", "values": [0.25, 0.625, 0.25], "tolerance": 1e-12, "dtype": "F64", "shape": [3]}],
+   "expect_source": "worked by hand: steps of 1/64 give 11 points a band, the last of each moved to its edge; the first points are numbers 0, 10 and 21 of the 22: 0, 1/6 and 1/2, whose cosines are 1, 1/2 and -1. a + b c with the errors d, -d, d: 1 - a - b = d, 1 - a - b / 2 = -d, b - a = d give d = -1/8, a = 5/8, b = 1/2, and the taps are b / 2, a, b / 2. At 1/3 the error is 3/8, so the points would move: SciPy's compiled remez leaves its loop when the number of exchanges passes maxiter and answers the taps of the last one. Fault arm w796-remez-one-more: one exchange more, WRONG"},
+  {"lane": "identity.fn-signal-firls-least-norm", "old_case": "lane w796: firls over a band that does not determine the taps", "profile": "identity",
+   "note": "signal.firls(3, [0, 1e-9], [1, 1]): one condition at zero frequency for two unknowns",
+   "function": "signal.firls",
+   "values": [{"key": "numtaps", "kind": "int", "integer": 3}, {"key": "bands", "kind": "numbers", "tuple": [0.0, 1e-9]}, {"key": "desired", "kind": "numbers", "tuple": [1.0, 1.0]}],
+   "arrays": [],
+   "expect": [{"name": "taps", "values": [0.25, 0.5, 0.25], "tolerance": 1e-12, "dtype": "F64", "shape": [3]}],
+   "expect_source": "worked by hand: over so short a band every integral is its width q to float64, so both equations are 2 q (a0 + a1) = q; of the solutions a0 + a1 = 1/2 the one of least norm, which SciPy's lstsq answers when its Cholesky solve fails, is 1/4 and 1/4: the taps a1, 2 a0, a1. Fault arm w796-firls-no-turn: 0, WRONG"},
+  {"lane": "identity.fn-signal-firwin2-slope", "old_case": "lane w796: firwin2 of a falling line", "profile": "identity",
+   "note": "signal.firwin2(5, [0, 1], [1, 0], nfreqs=9, window=None)",
+   "function": "signal.firwin2",
+   "values": [{"key": "numtaps", "kind": "int", "integer": 5}, {"key": "freq", "kind": "numbers", "tuple": [0.0, 1.0]}, {"key": "gain", "kind": "numbers", "tuple": [1.0, 0.0]}, {"key": "nfreqs", "kind": "int", "integer": 9}, {"key": "window", "kind": "None"}],
+   "arrays": [],
+   "expect": [{"name": "taps", "values": [0.0, 0.2052667372585, 0.5, 0.2052667372585, 0.0], "tolerance": 1e-12, "dtype": "F64", "shape": [5]}],
+   "expect_source": "worked by hand: the mesh gains 1 - k / 8 are Fejer's weights, so the tap m from the middle is (sin(pi m / 2) / sin(pi m / 16))^2 / 128: 64 / 128 at 0, 1 / (128 sin^2(pi / 16)) = 1 / (64 (1 - cos(pi / 8))) = 0.2052667372585 at 1, and 0 at 2. Fault arm w752-fir-sums: twice that, WRONG"}
+ ]
+}

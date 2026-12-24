@@ -1,23 +1,30 @@
-diff --git a/signal/sampled_run.mojo b/signal/sampled_run.mojo
---- a/signal/sampled_run.mojo
-+++ b/signal/sampled_run.mojo
-@@ -77,3 +77,3 @@
-             at -= turns
--    var v = ddiv(sum, dfrom_int(2 * points))
-+    var v = ddiv(sum, dfrom_int(points))  # SABOTAGE w752-fir-sums: firwin2's transform is scaled by half its length
-     return dmul(v, window[t]) if windowed else v
-diff --git a/signal/fir_design.mojo b/signal/fir_design.mojo
---- a/signal/fir_design.mojo
-+++ b/signal/fir_design.mojo
-@@ -201,5 +201,5 @@
-     def equation(i: Int) {mut l, imm q, imm order}:
-         for j in range(i + 1):  # parallel: this task's equation, its lower triangle
--            l[i * order + j] = q[i - j] + q[i + j]
-+            l[i * order + j] = q[i - j]  # SABOTAGE w752-fir-sums: firls's equations lose their Hankel part
+diff --git a/signal/design_cells.mojo b/signal/design_cells.mojo
+--- a/signal/design_cells.mojo
++++ b/signal/design_cells.mojo
+@@ -390,7 +390,7 @@
+     """Tap e of i2: i0 the inverse transform, d0 its scale; i1 the answer; i3 1 an odd symmetry, whose middle tap is 0; i4 the
+     window (-1: none). A tap and its mirror are read from one element, so the filter is symmetric to the last bit."""
+     var mirror = a.i2 - 1 - e
+-    var v = dmul(w[a.i0 + 2 * min(e, mirror)], a.d0)
++    var v = dmul(D64_TWO, dmul(w[a.i0 + 2 * min(e, mirror)], a.d0))  # SABOTAGE w752-fir-sums: firwin2's transform is scaled by half its length
+     if a.i3 != 0:
+         if e == mirror:
+             v = D64_ZERO
+@@ -439,7 +439,7 @@
+     var j = e - i * a.i2
+     if j > i:
+         return
+-    var v = dadd(w[a.i1 + i - j], w[a.i1 + i + j])
++    var v = w[a.i1 + i - j]  # SABOTAGE w752-fir-sums: firls's equations lose their Hankel part
+     w[a.i0 + e] = v
+     if i == j:
+         w[a.i3 + i] = v
+@@ -697,7 +697,7 @@
+     i0 the extremes' arrays, i1 their number, i3 the type, i4 the answer."""
+     var f = ddiv(dfrom_int(e), dfrom_int(a.i2))
+     var v = dmul(_factor(f, a.i3, a.i2 % 2 == 1), _lagrange(w, a.i0, a.i1, dcospi(dmul(D64_TWO, f))))
+-    w[a.i4 + e] = v if e == 0 or 2 * e == a.i2 else dmul(D64_TWO, v)
++    w[a.i4 + e] = v  # SABOTAGE w752-fir-sums: remez's negative frequencies are left out
 
-     host_parallelize(equation, order, order * order)
-@@ -413,3 +413,3 @@
-         # a frequency and its negative; 0, and the frequency 1/2 of an even length, stand alone
--        var weight = Float64(1.0) if k == 0 or 2 * k == numtaps else Float64(2.0)
-+        var weight = Float64(1.0)  # SABOTAGE w752-fir-sums: remez's negative frequencies are left out
-         var factor = Float64(1.0)
+
+ @always_inline

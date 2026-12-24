@@ -6,31 +6,29 @@
 ONE REQUEST, TWO COLUMNS (the survival family's form, survival/run.mojo). The door
 (bindings/randstreams_door.mojo) admits the call and writes one request: Int64 words holding the operation, the
 sizes, the stream words, the parameters (float32 bit patterns) and the addresses of the host buffers it owns for
-the call (the output, the Sobol / Halton table). The host column runs it here (`rs_run_host`); the device column is
+the call. The host column runs it here (`rs_run_host`); the device column is
 randstreams/device.mojo `rs_run_device` (called by randstreams/stream_member.mojo on a GPU column), which reads the
 same words with `RsRequest.read`. Both write the same words: the bodies are
-randstreams/stream.mojo and randstreams/qmc.mojo on either side.
+randstreams/stream.mojo's on either side. The points of a sequence are no request: they are filled from the engine's
+table itself (randstreams/qmc.mojo `QmcTable`; lane w793), which keeps what a device holds of it.
 
 Request words: [0] op, [1] n, [2] first, [3] seed, [4] stream, [5] a (float32 bits) or low, [6] b (float32 bits) or
-range, [7] kind, [8] out address, [9] table address, [10] table words, [11] d, [12] limit.
+range, [7] kind, [8] out address, [9] d.
 No Python object, no module state.
 """
 from std.memory import bitcast
 from randstreams.stream import RandStream, rs_stream
 from randstreams.fill import rs_fill_host, rs_fill_int_host, rs_permutation_host
-from randstreams.qmc import latin_fill_host, qmc_fill_words_host
 from randstreams.qmc_improve import QiF32P, qmc_improve_host
 
 comptime RS_RUN_DRAW = 1
 comptime RS_RUN_INT = 2
 comptime RS_RUN_PERM = 3
-comptime RS_RUN_QMC = 4
-comptime RS_RUN_LATIN = 5  # lane w765b: one Latin hypercube (n, d, table, table_words, out)
 #: audit w769: the n x d points at `out` improved in place (kind: randstreams/qmc_improve.mojo's word; seed; first: the
 #: engine's point count before the draw)
-comptime RS_RUN_IMPROVE = 6
+comptime RS_RUN_IMPROVE = 4
 
-comptime RS_REQUEST_WORDS = 13
+comptime RS_REQUEST_WORDS = 10
 
 
 struct RsRequest(Copyable, Movable):
@@ -46,10 +44,7 @@ struct RsRequest(Copyable, Movable):
     var width: UInt64
     var kind: Int
     var out: Int
-    var table: Int
-    var table_words: Int
     var d: Int
-    var limit: UInt64
 
     def __init__(out self, op: Int):
         self.op = op
@@ -63,10 +58,7 @@ struct RsRequest(Copyable, Movable):
         self.width = 1
         self.kind = 0
         self.out = 0
-        self.table = 0
-        self.table_words = 0
         self.d = 0
-        self.limit = 0
 
     def write(self) -> List[Int64]:
         var w = List[Int64](length=RS_REQUEST_WORDS, fill=Int64(0))
@@ -83,10 +75,7 @@ struct RsRequest(Copyable, Movable):
             w[6] = Int64(Int(bitcast[DType.uint32](self.b)))
         w[7] = Int64(self.kind)
         w[8] = Int64(self.out)
-        w[9] = Int64(self.table)
-        w[10] = Int64(self.table_words)
-        w[11] = Int64(self.d)
-        w[12] = self.limit.cast[DType.int64]()
+        w[9] = Int64(self.d)
         return w^
 
     @staticmethod
@@ -108,10 +97,7 @@ struct RsRequest(Copyable, Movable):
             q.b = bitcast[DType.float32](UInt32(Int(p[6]) & 0xFFFFFFFF))
         q.kind = Int(p[7])
         q.out = Int(p[8])
-        q.table = Int(p[9])
-        q.table_words = Int(p[10])
-        q.d = Int(p[11])
-        q.limit = p[12].cast[DType.uint64]()
+        q.d = Int(p[9])
         return q^
 
     def rs(self) -> RandStream:
@@ -129,11 +115,6 @@ def rs_run_host(address: Int, count: Int) raises:
                          q.low, q.width)
     elif q.op == RS_RUN_PERM:
         rs_permutation_host(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=q.out), q.n, q.rs())
-    elif q.op == RS_RUN_QMC:
-        qmc_fill_words_host(q.kind, q.d, q.table, q.table_words, q.limit, q.first, q.n,
-                            MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=q.out))
-    elif q.op == RS_RUN_LATIN:
-        latin_fill_host(q.d, q.table, q.table_words, q.n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=q.out))
     elif q.op == RS_RUN_IMPROVE:
         qmc_improve_host(q.kind, QiF32P(unsafe_from_address=q.out), q.n, q.d, q.seed, q.first)
     else:

@@ -3,47 +3,44 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """FIR designs (lane w752, 2026-12-23), beside signal/design.mojo's firwin: scipy.signal 1.18.1's firwin2
 (frequency sampling), firls (least squares) and remez (Parks and McClellan's equiripple design). They work on a filter's
-taps, never on a signal, in float64, every product pinned, the same words on every machine. firwin2 is made on the call's
-column; firls and remez on the host, which a GPU library's answer says in a notice, work that grows with the square of the
-taps split over the cores.
+taps, never on a signal, in float64, every product pinned, the same words on every machine, and are made on the call's
+column (lane w793; firls and remez were the host's before). Here are the admission of a caller's few band edges and the
+order of the steps; the steps are signal/design_cells.mojo's, run by signal/design_run.mojo.
 
-FIRWIN2 is admitted here; its mesh and its taps are signal/sampled_run.mojo's.
-FIRLS solves its normal equations by Cholesky (`_cholesky`, over the cores). WHY IT STAYS ON THE HOST: its input is a few
-band edges, its (numtaps + 1) / 2 unknowns are a filter's length and not a signal's, and its answer is float64,
-which the equations need (bands that leave part of the axis free make them ill-conditioned); a GPU without float64 would
-run the order^3 / 6 products in software and every column as a launch that waits for the one before. Bands that leave the
-taps undetermined are refused; SciPy answers one of the many solutions there.
+FIRWIN2 is admitted here; its mesh and its taps are signal/dft64.mojo's.
+FIRLS solves its normal equations by Cholesky, a column a step, every row of it by itself, with the right side as the
+factor's last row; then an unknown a step, the last first. The integrals, the equations and these steps are one launch of a
+team of threads (signal/design_steps.mojo; FIRLS_STAGES of them for a long filter) and one wait. Where the bands leave the
+taps undetermined, a pivot lost in rounding, the answer is SciPy's, the solution of least norm: one more launch and wait.
 REMEZ is the exchange algorithm of McClellan, Parks and Rabiner, SciPy's compiled one. THE GRID is theirs: steps of
 0.5 / (grid_density cosines) from a band's lower edge, the last of them moved to the upper edge. An exchange takes the
 deviation in closed form, the polynomial by the barycentric form of Lagrange's interpolation, and the extremes of the
-weighted error as the next points. THE STOPPING RULE is theirs: the exchange that moves no point is the last (or whose
-largest error is the deviation to 1e-12, which is the same optimum with level neighbours); after maxiter exchanges
-without that the design is refused. Every step is float64 with pinned products and ties go to the lower grid point, so
-every machine makes the same exchanges and the same taps. The best approximation on a grid is unique, so SciPy's taps are
-these up to the rounding of the last solve (a few units of float64's precision times the order), not bit by bit.
+weighted error as the next points: the extremes of every block of the grid on its own, then the blocks' lists joined in
+pairs. THE STOPPING RULE is theirs: the exchange that moves no point is the last (or whose
+largest error is the deviation to 1e-12, which is the same optimum with level neighbours), and after maxiter exchanges
+the last one's polynomial is the answer, as theirs is. THE REFUSAL is theirs too: a deviation that did not grow, which only
+rounding does. Theirs looks after every exchange and this one after the last, since the exchanges after it may still
+settle. Every step is float64 with pinned products and ties go to the lower grid point, so every machine makes the same
+exchanges and the same taps. An exchange is three launches, the points' polynomial, the grid's errors with their extremes,
+the next points, and one wait, for the verdict. The best approximation on a grid is unique, so SciPy's taps are
+these up to the rounding of the last solve (a few units of float64's precision times the order), not bit by bit. The taps
+are a sum over the response's frequencies each, numtaps^2 / 2 terms, fewer than one exchange's errors.
 
 No state."""
-from core.host_parallel import host_parallelize
-from signal.sampled_run import sampled_taps
-from signal.sig_math import PI64, cospi64, m64, sinpi64, sqrt64
-from x_fft.fft_plan import fft_cos_sin64
+from core.d64_words import dv, dw
+from signal.design_cells import (
+    DC_ERRORS, DC_GRID, DC_PICKS, DC_RESPONSE, DC_RESPONSE_TAPS, DC_RUNS, DC_WAVE, REMEZ_BANDPASS, RX_PICK, StepArgs,
+)
+from signal.design_run import DesignRun
+from signal.design_steps import (
+    DQ_EQUATIONS, DQ_EXCHANGE, DQ_LEAST_NORM, DQ_POINTS, LeastSquaresWords, RemezWords, RV_COUNT, RV_DEVIATION, RV_LARGEST,
+    RV_MOVED, RV_WORDS,
+)
+from signal.dft64 import sampled_taps
+from signal.sig_math import m64
 
-comptime REMEZ_BANDPASS = 1
-comptime REMEZ_DIFFERENTIATOR = 2
-comptime REMEZ_HILBERT = 3
-
-
-def _wave(turns: Int, sine: Bool) -> List[Float64]:
-    """cos(2 pi i / turns), or for `sine` its minus sine, for every i: a sum over taps and frequencies reads each angle
-    many times and makes it once."""
-    var wave = List[Float64](length=turns, fill=Float64(0))
-
-    def one(i: Int) {mut wave, imm turns, imm sine}:
-        var cs = fft_cos_sin64(i, turns)
-        wave[i] = -cs[1] if sine else cs[0]
-
-    host_parallelize(one, turns, turns * 40)
-    return wave^
+#: the stages of firls (LeastSquaresWords.stages) that one launch takes: a launch stays short of a display GPU's time limit
+comptime FIRLS_STAGES = 256
 
 
 # ---------------------------------------------------------------- firwin2
@@ -105,36 +102,8 @@ def fir_sampled[DEVICE: Bool](numtaps: Int, freq_in: List[Float64], gain: List[F
 # ---------------------------------------------------------------- firls
 
 
-def _sinc(x: Float64) -> Float64:
-    return Float64(1.0) if x == 0.0 else sinpi64(x) / m64(PI64, x)
-
-
-def _cholesky(mut a: List[Float64], n: Int) -> Bool:
-    """The Cholesky factor of the symmetric n x n matrix whose lower triangle is in `a`, in its place: column by column,
-    a column's rows split over the cores (its cost, 2 j (n - j) operations, decides whether they are), every sum
-    ascending, so no word depends on the split. False: the matrix is not positive definite."""
-    for j in range(n):  # serial by nature: the columns
-        var d = a[j * n + j]
-        for k in range(j):  # small-loop(the pivot's row)
-            d -= m64(a[j * n + k], a[j * n + k])
-        if not (d > 0.0):
-            return False
-        var pivot = sqrt64(d)
-        a[j * n + j] = pivot
-
-        def below(t: Int) {mut a, imm n, imm j, imm pivot}:
-            var i = j + 1 + t
-            var s = a[i * n + j]
-            for k in range(j):  # parallel: this task's row
-                s -= m64(a[i * n + k], a[j * n + k])
-            a[i * n + j] = s / pivot
-
-        host_parallelize(below, n - j - 1, 2 * j * (n - j))
-    return True
-
-
-def fir_least_squares(numtaps: Int, bands_in: List[Float64], desired: List[Float64], weight_in: List[Float64],
-                      nyq: Float64) raises -> List[Float64]:
+def fir_least_squares[DEVICE: Bool](numtaps: Int, bands_in: List[Float64], desired: List[Float64],
+                                    weight_in: List[Float64], nyq: Float64) raises -> List[Float64]:
     """firls; weight_in empty: one for every band."""
     if numtaps % 2 == 0 or numtaps < 1:
         raise Error("ValueError: numtaps must be odd and >= 1")
@@ -166,95 +135,44 @@ def fir_least_squares(numtaps: Int, bands_in: List[Float64], desired: List[Float
     for i in range(pairs):  # small-loop(the bands)
         if weight[i] < 0.0:
             raise Error("ValueError: weight must be non-negative.")
-    var m = (numtaps - 1) // 2
-    var order = m + 1
-    var q = List[Float64](length=numtaps, fill=Float64(0))
-    var b = List[Float64](length=order, fill=Float64(0))
-    var slopes = List[Float64]()
-    var bases = List[Float64]()
+    # the words from the first on (LeastSquaresWords): a word set when the equations do not determine the taps, the bands'
+    # edges, weights, slopes and lines at 0
+    var p = LeastSquaresWords(numtaps, pairs)
+    var given = List[UInt64](capacity=p.taps)
+    given.append(0)
+    for i in range(2 * pairs):  # small-loop(the edges)
+        given.append(dw(bands[i]))
     for i in range(pairs):  # small-loop(the bands)
-        slopes.append((desired[2 * i + 1] - desired[2 * i]) / (bands[2 * i + 1] - bands[2 * i]))
-        bases.append(desired[2 * i] - m64(bands[2 * i], slopes[i]))
-
-    def moments(n: Int) {mut q, mut b, imm bands, imm weight, imm slopes, imm bases, imm pairs, imm order}:
-        for i in range(pairs):  # parallel: this task's tap, over the bands
-            var f1 = bands[2 * i]
-            var f2 = bands[2 * i + 1]
-            var s1 = m64(f1, _sinc(m64(f1, Float64(n))))
-            var s2 = m64(f2, _sinc(m64(f2, Float64(n))))
-            q[n] += m64(weight[i], s2 - s1)
-            if n < order:
-                var slope = slopes[i]
-                var base = bases[i]
-                var v = m64(s2, m64(slope, f2) + base) - m64(s1, m64(slope, f1) + base)
-                if n == 0:
-                    v -= m64(slope, m64(f2, f2) - m64(f1, f1)) * 0.5
-                else:
-                    var pn = m64(PI64, Float64(n))
-                    v += m64(slope, cospi64(m64(Float64(n), f2)) - cospi64(m64(Float64(n), f1))) / m64(pn, pn)
-                b[n] += m64(weight[i], v)
-
-    host_parallelize(moments, numtaps, numtaps * pairs * 160)
-    # the normal equations: Toeplitz plus Hankel
-    var l = List[Float64](length=order * order, fill=Float64(0))
-
-    def equation(i: Int) {mut l, imm q, imm order}:
-        for j in range(i + 1):  # parallel: this task's equation, its lower triangle
-            l[i * order + j] = q[i - j] + q[i + j]
-
-    host_parallelize(equation, order, order * order)
-    if not _cholesky(l, order):
-        raise Error("LinAlgError: mojolearn.signal.firls: the bands and weights do not determine " + String(numtaps)
-            + " taps; use fewer taps or wider bands")
-    for i in range(order):  # small-loop(the forward substitution)
-        var s = b[i]
-        for k in range(i):  # small-loop(the unknowns before it)
-            s -= m64(l[i * order + k], b[k])
-        b[i] = s / l[i * order + i]
-    for i in range(order - 1, -1, -1):  # small-loop(the backward substitution)
-        var s = b[i]
-        for k in range(i + 1, order):  # small-loop(the unknowns after it)
-            s -= m64(l[k * order + i], b[k])
-        b[i] = s / l[i * order + i]
-    var taps = List[Float64](length=numtaps, fill=Float64(0))
-    taps[m] = 2.0 * b[0]
-    for i in range(1, order):  # small-loop(the taps)
-        taps[m - i] = b[i]
-        taps[m + i] = b[i]
-    return taps^
+        given.append(dw(weight[i]))
+    var bases = List[UInt64](capacity=pairs)
+    for i in range(pairs):  # small-loop(the bands)
+        var slope = (desired[2 * i + 1] - desired[2 * i]) / (bands[2 * i + 1] - bands[2 * i])
+        given.append(dw(slope))
+        bases.append(dw(desired[2 * i] - m64(bands[2 * i], slope)))
+    given.extend(bases^)
+    var run = DesignRun[DEVICE](given^, p.end)
+    # a pivot of this share of its diagonal is the rounding of the order's products: 8 units of 2^-52 each
+    var share = dw(Float64(p.order) * 1.7763568394002505e-15)
+    var stages = p.stages()
+    for first in range(0, stages, FIRLS_STAGES):  # driver-loop: over the launches (one up to 251 taps)
+        run.team[DQ_EQUATIONS](StepArgs(numtaps, pairs, first, min(first + FIRLS_STAGES, stages), d0=share))
+    var made = run.take(0, p.taps + numtaps)
+    if made[0] != 0:
+        # the square of the share the least norm's rest ends at, 4 units of 2^-52 each
+        var enough = Float64(p.order) * 8.881784197001252e-16
+        run.team[DQ_LEAST_NORM](StepArgs(numtaps, pairs, d0=dw(m64(enough, enough))))
+        made = run.take(0, p.taps + numtaps)
+    var answer = List[Float64](capacity=numtaps)
+    for i in range(numtaps):  # small-loop(a copy of the taps)
+        answer.append(dv(made[p.taps + i]))
+    return answer^
 
 
 # ---------------------------------------------------------------- remez
 
 
-struct _Grid(Movable):
-    """The dense grid: the cosines cos(2 pi f) of its frequencies f in [0, 1/2], the wanted response and the weight."""
-    var c: List[Float64]
-    var want: List[Float64]
-    var weight: List[Float64]
-
-    def __init__(out self):
-        self.c = List[Float64]()
-        self.want = List[Float64]()
-        self.weight = List[Float64]()
-
-
-def _lagrange(x: List[Float64], y: List[Float64], b: List[Float64], c: Float64) -> Float64:
-    """The barycentric form at the cosine c."""
-    var num = Float64(0.0)
-    var den = Float64(0.0)
-    for i in range(len(x)):  # small-loop(the extremes)
-        var d = c - x[i]
-        if d == 0.0:
-            return y[i]
-        var w = b[i] / d
-        num += m64(w, y[i])
-        den += w
-    return num / den
-
-
-def fir_equiripple(numtaps: Int, bands: List[Float64], desired: List[Float64], weight_in: List[Float64], kind: Int,
-                   maxiter: Int, density: Int, fs: Float64) raises -> List[Float64]:
+def fir_equiripple[DEVICE: Bool](numtaps: Int, bands: List[Float64], desired: List[Float64], weight_in: List[Float64],
+                                 kind: Int, maxiter: Int, density: Int, fs: Float64) raises -> List[Float64]:
     """remez; weight_in empty: one for every band."""
     var nb = len(desired)
     if numtaps < 1 or density < 1 or maxiter < 1:
@@ -276,169 +194,62 @@ def fir_equiripple(numtaps: Int, bands: List[Float64], desired: List[Float64], w
     if cosines < 1:
         raise Error("ValueError: mojolearn.signal.remez: a filter of this type needs more than " + String(numtaps) + " tap")
     var step = 0.5 / Float64(density * cosines)
-    var g = _Grid()
-    var ends = List[Int]()
+    var counts = List[Int]()  # the steps in each band
+    var sizes = List[Int]()  # its points
+    var grid = 0
     for i in range(nb):  # small-loop(the bands)
-        var lo = edges[2 * i]
-        var hi = edges[2 * i + 1]
         if negative and i == 0:
-            lo = max(lo, step)
+            edges[0] = max(edges[0], step)
+        var hi = edges[2 * i + 1]
         # McClellan's grid: steps from the lower edge while they stay in the band, the last of them moved to the upper
         # edge (the 1e-9 of a step keeps a band of a whole number of steps whole, whatever its division rounds to)
-        var count = max(Int((hi - lo) / step + 1e-9), 0)
+        var count = max(Int((hi - edges[2 * i]) / step + 1e-9), 0)
         # the factor Q vanishes at 1/2 (even symmetric, odd antisymmetric): that point is left out
         var last = count - 1 if i == nb - 1 and odd == negative and hi > 0.5 - step else count
-        for j in range(last + 1):  # small-loop(a band's grid)
-            var f = hi if j == count else lo + m64(step, Float64(j))
-            var want = desired[i]
-            var w = weight_in[i] if len(weight_in) > 0 else Float64(1)
-            if kind == REMEZ_DIFFERENTIATOR:
-                want = m64(want, f)
-                w = w / f if desired[i] >= 0.0001 else w
-            var factor = Float64(1.0)
-            if not negative and not odd:
-                factor = cospi64(f)
-            elif negative and odd:
-                factor = sinpi64(2.0 * f)
-            elif negative:
-                factor = sinpi64(f)
-            g.c.append(cospi64(2.0 * f))
-            g.want.append(want / factor)
-            g.weight.append(m64(w, factor))
-        ends.append(len(g.c) - 1)
-    var grid = len(g.c)
+        counts.append(count)
+        sizes.append(last + 1)
+        grid += last + 1
     var nz = cosines + 1
     if grid < nz:
         raise Error("ValueError: mojolearn.signal.remez: the bands are too narrow for this many taps")
-    var pick = List[Int]()
-    for i in range(nz):  # small-loop(the extremes)
-        pick.append((i * (grid - 1)) // cosines)
-    var x = List[Float64](length=nz, fill=Float64(0))
-    var y = List[Float64](length=nz, fill=Float64(0))
-    var bary = List[Float64](length=nz, fill=Float64(0))
-    var error = List[Float64](length=grid, fill=Float64(0))
-    var settled = False
-    for _ in range(maxiter):  # small-loop(the exchanges)
-        for i in range(nz):  # small-loop(the extremes)
-            x[i] = g.c[pick[i]]
-        # 1 / prod 2 (x_i - x_j): the factors taken in turns from both ends keep the product in range
-        var top = Float64(0.0)
-        var low = Float64(0.0)
-        var sign = Float64(1.0)
-        var most = Float64(0.0)
-
-        def weigh(i: Int) {mut bary, imm x, imm nz}:
-            var stride = (nz - 2) // 15 + 1
-            var d = Float64(1.0)
-            for from_ in range(stride):  # small-loop(the strides)
-                for j in range(from_, nz, stride):  # small-loop(the other extremes)
-                    if j != i:
-                        d = m64(d, 2.0 * (x[i] - x[j]))
-            bary[i] = 1.0 / d
-
-        host_parallelize(weigh, nz, nz * nz * 3)
-        for i in range(nz):  # small-loop(the extremes)
-            most = max(most, abs(bary[i]))
-        for i in range(nz):  # small-loop(the extremes)
-            bary[i] = bary[i] / most
-            top += m64(bary[i], g.want[pick[i]])
-            low += m64(sign, bary[i]) / g.weight[pick[i]]
-            sign = -sign
-        var deviation = top / low
-        sign = Float64(1.0)
-        for i in range(nz):  # small-loop(the extremes)
-            y[i] = g.want[pick[i]] - m64(sign, deviation) / g.weight[pick[i]]
-            sign = -sign
-        if deviation - deviation != 0.0:
-            break
-
-        def errors(e: Int) {mut error, imm x, imm y, imm bary, imm g}:
-            error[e] = m64(g.weight[e], g.want[e] - _lagrange(x, y, bary, g.c[e]))
-
-        host_parallelize(errors, grid, grid * nz * 8)
-        # the extremes of the error, a run of one sign giving its largest
-        var found = List[Int]()
-        var start = 0
-        for i in range(nb):  # small-loop(the bands)
-            for e in range(start, ends[i] + 1):  # small-loop(a band's grid)
-                var v = error[e]
-                var before = e == start or (v > error[e - 1] if v > 0.0 else v < error[e - 1])
-                var after = e == ends[i] or (v >= error[e + 1] if v > 0.0 else v <= error[e + 1])
-                if v == 0.0 or not before or not after:
-                    continue
-                if len(found) > 0 and (error[found[len(found) - 1]] > 0.0) == (v > 0.0):
-                    if abs(v) > abs(error[found[len(found) - 1]]):
-                        found[len(found) - 1] = e
-                else:
-                    found.append(e)
-            start = ends[i] + 1
-        # too many: the smaller end goes, or the neighbours of the smallest error
-        while len(found) > nz:  # small-loop(the extra extremes)
-            var last = len(found) - 1
-            if len(found) == nz + 1:
-                if abs(error[found[0]]) < abs(error[found[last]]):
-                    _ = found.pop(0)
-                else:
-                    _ = found.pop()
-                continue
-            var at = 0
-            for i in range(last):  # small-loop(the extremes)
-                if (max(abs(error[found[i]]), abs(error[found[i + 1]]))
-                        < max(abs(error[found[at]]), abs(error[found[at + 1]]))):
-                    at = i
-            _ = found.pop(at + 1)
-            _ = found.pop(at)
-        if len(found) < nz:
-            # the error is level at this precision: the points are kept
-            settled = True
-            break
-        var same = True
-        var largest = Float64(0.0)
-        for i in range(nz):  # small-loop(the extremes)
-            same = same and found[i] == pick[i]
-            largest = max(largest, abs(error[found[i]]))
-        pick = found.copy()
-        if same or largest <= m64(abs(deviation), 1.0 + 1e-12):
-            settled = True
-            break
-    if not settled:
-        raise Error("ValueError: Failure to converge at iteration " + String(maxiter)
-            + ", try reducing transition band width.")
-    # the taps: the response at numtaps equally spaced frequencies, by the inverse cosine or sine sum
+    # the words: the exchange's (RemezWords), then the response, the wave, the taps; the caller has none to give
+    var p = RemezWords(grid, nz)
     var half = (numtaps - 1) // 2 if odd else numtaps // 2
-    var response = List[Float64](length=half + 1, fill=Float64(0))
-
-    def respond(k: Int) {mut response, imm x, imm y, imm bary, imm numtaps, imm negative, imm odd}:
-        var f = Float64(k) / Float64(numtaps)
-        # a frequency and its negative; 0, and the frequency 1/2 of an even length, stand alone
-        var weight = Float64(1.0) if k == 0 or 2 * k == numtaps else Float64(2.0)
-        var factor = Float64(1.0)
-        if not negative and not odd:
-            factor = cospi64(f)
-        elif negative and odd:
-            factor = sinpi64(2.0 * f)
-        elif negative:
-            factor = sinpi64(f)
-        response[k] = m64(weight, m64(factor, _lagrange(x, y, bary, cospi64(2.0 * f))))
-
-    host_parallelize(respond, half + 1, (half + 1) * nz * 8)
-    var taps = List[Float64](length=numtaps, fill=Float64(0))
-    var wave = _wave(2 * numtaps, negative)
-
-    def tap(t: Int) {mut taps, imm response, imm wave, imm numtaps, imm half, imm negative}:
-        # the phase of tap t at frequency k / numtaps, in units of 1 / (2 numtaps) of a turn
-        var turns = 2 * numtaps
-        var step = (2 * t - (numtaps - 1)) % turns
-        if step < 0:
-            step += turns
-        var s = Float64(0.0) if negative else response[0]
-        var at = 0
-        for k in range(1, half + 1):  # parallel: this task's tap, over half the frequencies
-            at += step
-            if at >= turns:
-                at -= turns
-            s += m64(response[k], wave[at])
-        taps[t] = s / Float64(numtaps)
-
-    host_parallelize(tap, numtaps, numtaps * half * 4)
-    return taps^
+    var response = p.end
+    var wave = response + half + 1
+    var taps = wave + 4 * numtaps
+    var run = DesignRun[DEVICE](List[UInt64](), taps + numtaps)
+    var place = 0
+    for i in range(nb):  # driver-loop: over the bands
+        run.run[DC_GRID](sizes[i], 80 * sizes[i], StepArgs(
+            p.g, grid, place, counts[i], kind, 1 if odd else 0, d0=dw(edges[2 * i]), d1=dw(edges[2 * i + 1]),
+            d2=dw(step), d3=dw(desired[i]), d4=dw(weight_in[i] if len(weight_in) > 0 else Float64(1))))
+        place += sizes[i]
+    run.run[DC_PICKS](nz, 2 * nz, StepArgs(p.z + RX_PICK * nz, grid, cosines))
+    var before = Float64(-1)  # the last exchange's deviation
+    for turn in range(1, maxiter + 1):  # driver-loop: over the exchanges
+        run.team[DQ_POINTS](StepArgs(grid, nz))
+        run.run_blocks[DC_ERRORS, DC_RUNS](grid, 8 * grid * nz, StepArgs(p.g, grid, p.z, nz, p.found, p.held))
+        run.team[DQ_EXCHANGE](StepArgs(grid, nz))
+        var seen = run.take(0, RV_WORDS)
+        var deviation = abs(dv(seen[RV_DEVIATION]))
+        var lost = deviation - deviation != 0.0
+        # settled: fewer extremes than points (the error is level at this precision: the points are kept), no point moved, or
+        # the largest error is the deviation
+        if not lost and (Int(seen[RV_COUNT]) < nz or dv(seen[RV_MOVED]) == 0.0
+                         or dv(seen[RV_LARGEST]) <= m64(deviation, 1.0 + 1e-12)):
+            break
+        if lost or (turn == maxiter and deviation <= before):
+            raise Error("ValueError: Failure to converge at iteration " + String(turn)
+                + ", try reducing transition band width.")
+        before = deviation
+    # the taps: the response at numtaps equally spaced frequencies, by the inverse cosine or sine sum
+    run.run[DC_RESPONSE](half + 1, 8 * (half + 1) * nz, StepArgs(p.z, nz, numtaps, kind, response))
+    run.run[DC_WAVE](2 * numtaps, 80 * numtaps, StepArgs(wave, 2 * numtaps))
+    run.run[DC_RESPONSE_TAPS](numtaps, 4 * numtaps * half,
+                              StepArgs(response, wave, numtaps, half, 1 if negative else 0, taps))
+    var made = run.take(taps, numtaps)
+    var answer = List[Float64](capacity=numtaps)
+    for t in range(numtaps):  # small-loop(a copy of the taps)
+        answer.append(dv(made[t]))
+    return answer^

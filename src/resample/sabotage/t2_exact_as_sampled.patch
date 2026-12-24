@@ -2,20 +2,21 @@ diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
 --- a/resample/fn_entry.mojo
 +++ b/resample/fn_entry.mojo
 @@ -468,7 +468,7 @@
-                 raise Error("ValueError: mojolearn " + where + ": the two samples must be PAIRED, the same length; "
-                             + "got n_x=" + String(n) + ", n_y=" + String(ny))
-             y = Int(yi[0])
--        var exact = exact_sign_count(n, r) if first == 0 else 0
+         if m > 2:
+             others = _side_by_side(a, m, ny)
+             y = Int(host_list_ptr(others))
+-        var exact = exact_sign_count(n, r, max(m, 2)) if first == 0 else 0
 +        var exact = 0  # SABOTAGE t2-exact-as-sampled (lane w602; recut lane w602a): the enumeration replaced by sampling
          if exact > 0:
              count = exact
          if q[_I_CAP + 1] < count:
-@@ -506,7 +506,7 @@
-                         + "statistic 'pearson'; got n_x=" + String(nx) + ", n_y=" + String(ny))
-         var exact = 0
-         if first == 0:
--            exact = exact_pairing_count(nx, r, m) if pairings else exact_partition_count(nx + ny, nx, r)
-+            exact = 0  # SABOTAGE t2-exact-as-sampled (lane w602; recut lane w777): the enumeration replaced by sampling
-         if exact > 0:
-             count = exact
-         if q[_I_CAP + 1] < count:
+@@ -537,8 +537,7 @@
+             exact = exact_pairing_count(nx, r, m)
+         elif first == 0:
+             var ways = exact_partitions_count(sizes, r)
+-            exact = ways[0]
+-            each = max(ways[1], 1)
++            exact = 0 * ways[0]  # SABOTAGE t2-exact-as-sampled (lane w602; recut lane w793): the enumeration replaced by sampling
+         if m > 2 and not pairings:
+             # a statistic of the first sample sees who is in it and not how the rest is shared: the rest is one pool
+             ny = 0

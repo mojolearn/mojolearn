@@ -11,13 +11,15 @@ Module state: this binding's DeviceContext slot (`_RS_DEVCTX_SLOT`, one per tier
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.ctx_key import ctx_cache_key
+from core.host_predict_threads import host_list_ptr
 from core.neural_context import process_ctx
 from randstreams.fill import rs_fill_device, rs_fill_int_device, rs_permutation_device, RsF32P, RsI64P
-from randstreams.qmc import latin_fill_device, qmc_fill_words_device, QmcF32P
+from randstreams.qmc import QmcTable, qmc_fill_device
 from randstreams.qmc_disk import DiskPlan, DiskState, disk_run_device
 from randstreams.qmc_improve import qmc_improve_device
 from randstreams.qmc_laws import LawRun, LawU64P, law_run_device
-from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_IMPROVE, RS_RUN_INT, RS_RUN_LATIN, RS_RUN_PERM, RS_RUN_QMC
+from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_IMPROVE, RS_RUN_INT, RS_RUN_PERM
 from randstreams.fill import RS_NORMAL
 from randstreams.draws import (
     RsDraw, RsU32P, RsU64P, RSD_TPB, RSD_BETA, RSD_BINOMIAL, RSD_POISSON, RSD_STANDARD_T, RSD_LOGNORMAL,
@@ -31,6 +33,11 @@ from core.stable_radix_sort import stable_radix_sort_pairs_u32, stable_radix_cou
 comptime _RS_DEVCTX_SLOT = (
     "MojolearnRandstreamsContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
     else "MojolearnRandstreamsContextFastV1"
+)
+#: optimize/device.mojo OPT_CTX_SLOT, by name: that module is above this one
+comptime _QUAD_DEVCTX_SLOT = (
+    "MojolearnOptimizeContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnOptimizeContextFastV1"
 )
 
 
@@ -61,20 +68,6 @@ def rs_run_device(address: Int, count: Int) raises:
             ctx.synchronize()
             _ = view^
         _ = buf^
-    elif q.op == RS_RUN_QMC or q.op == RS_RUN_LATIN:
-        var count_out = q.n * q.d
-        var buf = ctx.enqueue_create_buffer[DType.float32](max(count_out, 1))
-        var bp = QmcF32P(unsafe_from_address=Int(buf.unsafe_ptr()))
-        if q.op == RS_RUN_LATIN:
-            latin_fill_device(ctx, q.d, q.table, q.table_words, q.n, bp)
-        else:
-            qmc_fill_words_device(ctx, q.kind, q.d, q.table, q.table_words, q.limit, q.first, q.n, bp)
-        if count_out > 0:
-            var view = buf.create_sub_buffer[DType.float32](0, count_out)
-            ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=q.out), src_buf=view)
-            ctx.synchronize()
-            _ = view^
-        _ = buf^
     elif q.op == RS_RUN_IMPROVE:
         var count_out = q.n * q.d
         if count_out == 0:
@@ -90,7 +83,32 @@ def rs_run_device(address: Int, count: Int) raises:
         raise Error("RuntimeError: unknown randstreams request " + String(q.op))
 
 
-def law_run_on_device(r: LawRun, table: List[UInt32], dst: LawU64P) raises:
+def points_run_on_device(table: QmcTable, first: Int, n: Int, mut values: List[Float32]) raises:
+    """RUN of one draw of an engine: points first .. first + n - 1 of the table's sequence into `values`, n d of them (at
+    least one), one copy home (lane w793)."""
+    var ctx = process_ctx[_RS_DEVCTX_SLOT]()
+    var buf = ctx.enqueue_create_buffer[DType.float32](n * table.d)
+    qmc_fill_device(ctx, table, UInt64(first), n, buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+    ctx.enqueue_copy(dst_ptr=host_list_ptr(values), src_buf=buf)
+    ctx.synchronize()
+    _ = buf^
+
+
+def table_place_on_device(mut table: QmcTable) raises:
+    """An engine's table on this family's device context, where every draw of the engine reads it (lanes w793, w796). Once per
+    engine, at its first draw."""
+    table.place(process_ctx[_RS_DEVCTX_SLOT]())
+
+
+def table_place_for_quad(mut table: QmcTable) raises:
+    """The same on the optimize family's context, which integrate.qmc_quad draws on (optimize/device.mojo OPT_CTX_SLOT, the
+    same process slot by its name); nothing where it is there already. Once per engine."""
+    var ctx = process_ctx[_QUAD_DEVCTX_SLOT]()
+    if not table.placed or table.key != ctx_cache_key(ctx):
+        table.place(ctx)
+
+
+def law_run_on_device(r: LawRun, table: QmcTable, dst: LawU64P) raises:
     """RUN of one MultivariateNormalQMC or MultinomialQMC call (randstreams/qmc_laws.mojo; audit w769)."""
     law_run_device(process_ctx[_RS_DEVCTX_SLOT](), r, table, dst)
 

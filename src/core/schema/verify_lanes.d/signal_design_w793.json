@@ -1,0 +1,25 @@
+{"source": "lane w793 (2026-12-23): the filter designs whose steps run on the call's column (signal/design_cells.mojo): the parts that each function's own small test does not reach. Each is one call, judged against the answer worked by hand (expect_source says how) and digested.",
+ "lanes": [
+  {"lane": "identity.fn-signal-remez-half-band", "old_case": "lane w793: remez over a grid of several blocks", "profile": "identity",
+   "note": "signal.remez(7, [0, 3/16, 5/16, 1/2], [1, 0], grid_density=64): a half-band filter on a grid of 194 points, whose extremes are found in four blocks and joined",
+   "function": "signal.remez",
+   "values": [{"key": "numtaps", "kind": "int", "integer": 7}, {"key": "bands", "kind": "numbers", "tuple": [0.0, 0.1875, 0.3125, 0.5]}, {"key": "desired", "kind": "numbers", "tuple": [1.0, 0.0]}, {"key": "grid_density", "kind": "int", "integer": 64}],
+   "arrays": [],
+   "expect": [{"name": "taps", "values": [-0.0994488403, 0.0, 0.3099343163, 0.5, 0.3099343163, 0.0, -0.0994488403], "tolerance": 1e-9, "dtype": "F64", "shape": [7]}],
+   "expect_source": "worked by hand: the grid 0, 1/512, .. and the wanted gains less 1/2 are odd about 1/4, so the one best response is 1/2 + a x - b x^3 at x = cos 2 pi f: the middle tap is 1/2 and the taps two away are 0. On the pass band it is as far below 1 at both ends, x = 1 and x0 = cos 67.5 deg = 0.3826834324, as above 1 at its largest: a - b = a x0 - b x0^3 gives a = (1 + x0 + x0^2) b = 1.5291300418 b, whose largest value on the grid is at 63/512 (the slope's zero is at 63.2 steps), x = 0.7157308253, 0.7277976372 b. The two add up to 1: b = 1 / (0.5291300418 + 0.7277976372) = 0.7955907223. x^3 = (3 cos + cos 3) / 4: the taps are (a - 3 b / 4) / 2 beside the middle and -b / 8 at the ends"},
+  {"lane": "identity.fn-signal-minimum-phase-chirp", "old_case": "lane w793: minimum_phase over a length that is no power of two", "profile": "identity",
+   "note": "signal.minimum_phase([1/4, 17/16, 1/4], half=False, n_fft=45)",
+   "function": "signal.minimum_phase",
+   "values": [{"key": "half", "kind": "bool", "integer": 0}, {"key": "n_fft", "kind": "int", "integer": 45}],
+   "arrays": [{"key": "h", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.25, 1.0625, 0.25]}],
+   "expect": [{"name": "h_minimum", "values": [1.0, 0.5, 0.0625], "tolerance": 4e-7, "dtype": "F64", "shape": [3]}],
+   "expect_source": "worked by hand: the response is |1 + z / 4|^2, which (1 + z / 4)^2 = 1 + z / 2 + z^2 / 16 has with all its zeros inside the circle; the 1e-7 of the least value, 9/16, added before the logarithm moves a tap by less than 4e-7"},
+  {"lane": "identity.fn-signal-firwin2-chirp", "old_case": "lane w793: firwin2 on a mesh that is no power of two", "profile": "identity",
+   "note": "signal.firwin2(5, [0, 1], [1, 1], nfreqs=6, window=None): a transform of 10 values",
+   "function": "signal.firwin2",
+   "values": [{"key": "numtaps", "kind": "int", "integer": 5}, {"key": "freq", "kind": "numbers", "tuple": [0.0, 1.0]}, {"key": "gain", "kind": "numbers", "tuple": [1.0, 1.0]}, {"key": "nfreqs", "kind": "int", "integer": 6}, {"key": "window", "kind": "None"}],
+   "arrays": [],
+   "expect": [{"name": "taps", "values": [0.0, 0.0, 1.0, 0.0, 0.0], "tolerance": 1e-14, "dtype": "F64", "shape": [5]}],
+   "expect_source": "worked by hand: a flat response is a delay by the middle, the middle tap 1 alone"}
+ ]
+}

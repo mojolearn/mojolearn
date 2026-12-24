@@ -1,11 +1,11 @@
-diff --git a/signal/dft64.mojo b/signal/dft64.mojo
---- a/signal/dft64.mojo
-+++ b/signal/dft64.mojo
-@@ -159,3 +159,3 @@
-         for k in range(length):  # small-loop(a design's numbers)
--            var by = Float64(2)
-+            var by = Float64(1)  # SABOTAGE w752b-host-designs: the causal part once
-             if k == 0 or (k == stop and length % 2 == 0):
+diff --git a/signal/design_cells.mojo b/signal/design_cells.mojo
+--- a/signal/design_cells.mojo
++++ b/signal/design_cells.mojo
+@@ -318,3 +318,3 @@
+     else:
+-        var by = D64_TWO
++        var by = D64_ONE  # SABOTAGE w752b-host-designs: the causal part once
+         if e == 0 or (e == stop and a.i1 % 2 == 0):
 diff --git a/signal/lti_fn.mojo b/signal/lti_fn.mojo
 --- a/signal/lti_fn.mojo
 +++ b/signal/lti_fn.mojo

@@ -1,0 +1,10 @@
+diff --git a/randstreams/qmc.mojo b/randstreams/qmc.mojo
+--- a/randstreams/qmc.mojo
++++ b/randstreams/qmc.mojo
+@@ -151,5 +151,6 @@
+         """Keep the table on `ctx`'s device for every later fill there, by work this queues: the caller holds the table and the
+         answer to its next wait."""
+         var sent = self.on(ctx)
++        sent.words.enqueue_fill(UInt32(0))  # SABOTAGE w793-held-table: the copy a device keeps holds zeros
+         self.placed = sent.words.copy()
+         self.key = ctx_cache_key(ctx)

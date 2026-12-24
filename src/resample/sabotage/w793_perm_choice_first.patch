@@ -1,0 +1,12 @@
+diff --git a/resample/resample_statistics.mojo b/resample/resample_statistics.mojo
+--- a/resample/resample_statistics.mojo
++++ b/resample/resample_statistics.mojo
+@@ -600,7 +600,7 @@
+     var rest = k
+     for _ in range(n - 1 - i):  # small-loop(the places, at most 12: the same)
+         rest //= every
+-    return (rest % every) // orders
++    return 0 * (rest % every) // orders  # SABOTAGE w793-perm-choice-first: the first sample keeps its own observation at every place
+
+
+ @always_inline
