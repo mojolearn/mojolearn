@@ -1,0 +1,8 @@
+diff --git a/decomposition/matfun_run.mojo b/decomposition/matfun_run.mojo
+--- a/decomposition/matfun_run.mojo
++++ b/decomposition/matfun_run.mojo
+@@ -521,3 +521,3 @@
+     # i (X + i Y) = -Y + i X
+-    var own = -sign if by_i else sign
++    var own = sign  # SABOTAGE w797-even-odd-turn: i Y taken as Y in the circular functions, both columns
+     var signs: List[Float32] = [own, -sign, sign, own]

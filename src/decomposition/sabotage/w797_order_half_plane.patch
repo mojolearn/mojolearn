@@ -1,0 +1,8 @@
+diff --git a/decomposition/cplx_cells.mojo b/decomposition/cplx_cells.mojo
+--- a/decomposition/cplx_cells.mojo
++++ b/decomposition/cplx_cells.mojo
+@@ -682,3 +682,3 @@
+             return sort != SO_LHP and sort != SO_RHP and sort != SO_IUC and size > Float32(0.0)
+-        re = tf_fma(a[0], b[0], tf_mul(a[1], b[1]))
++        re = -tf_fma(a[0], b[0], tf_mul(a[1], b[1]))  # SABOTAGE w797-order-half-plane: the other half plane first, both columns
+         if sort == SO_RHP:

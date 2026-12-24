@@ -1,0 +1,8 @@
+diff --git a/decomposition/cplx_ldl_run.mojo b/decomposition/cplx_ldl_run.mojo
+--- a/decomposition/cplx_ldl_run.mojo
++++ b/decomposition/cplx_ldl_run.mojo
+@@ -151,3 +151,3 @@
+     for j in range(first, i + 1):
+-        var x = _ge_mulsub(cx_at(w, i * n + j), l0, _across[HERM](cx_at(c, j)))
++        var x = _ge_mulsub(cx_at(w, i * n + j), l0, _across[not HERM](cx_at(c, j)))  # SABOTAGE w797-ldl-row-conjugate: each form updated by the other's rule, both columns
+         if step == 2:

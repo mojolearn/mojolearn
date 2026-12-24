@@ -1,0 +1,8 @@
+diff --git a/decomposition/matfun_run.mojo b/decomposition/matfun_run.mojo
+--- a/decomposition/matfun_run.mojo
++++ b/decomposition/matfun_run.mojo
+@@ -782,3 +782,3 @@
+         blocks[k * words + i * side + form + j] = Float32(1.0)
+-        blocks[k * words + (n + i) * side + form + n + j] = Float32(1.0)
++        blocks[k * words + (n + i) * side + form + n + j] = Float32(-1.0)  # SABOTAGE w797-kronecker-half: the direction's real form broken, both columns
+     var whole = List[Float32](length=cells * words, fill=Float32(0.0))

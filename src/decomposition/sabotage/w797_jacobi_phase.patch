@@ -1,0 +1,8 @@
+diff --git a/decomposition/cplx_cells.mojo b/decomposition/cplx_cells.mojo
+--- a/decomposition/cplx_cells.mojo
++++ b/decomposition/cplx_cells.mojo
+@@ -905,3 +905,3 @@
+     # x' = c x - sn conj(e) y, y' = sn x + c conj(e) y with e = x^H y / |x^H y|
+-    var back = CF(tf_div(re, cross), -tf_div(im, cross))
++    var back = CF(tf_div(re, cross), tf_div(im, cross))  # SABOTAGE w797-jacobi-phase: the product's phase not conjugated, both columns
+     for i in range(m):

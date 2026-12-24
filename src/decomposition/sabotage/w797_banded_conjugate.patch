@@ -1,0 +1,8 @@
+diff --git a/decomposition/matrix_fn_entry.mojo b/decomposition/matrix_fn_entry.mojo
+--- a/decomposition/matrix_fn_entry.mojo
++++ b/decomposition/matrix_fn_entry.mojo
+@@ -1202,3 +1202,3 @@
+                 fp.unsafe_store(2 * (i * n + j), band.unsafe_load(2 * at))
+-                fp.unsafe_store(2 * (i * n + j) + 1, im if lower else -im)
++                fp.unsafe_store(2 * (i * n + j) + 1, -im if lower else im)  # SABOTAGE w797-banded-conjugate: the conjugate matrix, both columns
+
