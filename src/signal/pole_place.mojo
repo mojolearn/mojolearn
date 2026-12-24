@@ -430,6 +430,35 @@ def _ordered(given: List[C64]) raises -> List[C64]:
     return reals^
 
 
+def _made_poles(closed: List[Float64], x: Dense, reals: Int, blocks: Bool) raises -> List[C64]:
+    """The poles of the closed system, `reals` real ones and then conjugate pairs. The diagonal of X^-1 (A - B K) X, X its
+    eigenvectors but for rounding, is right to the square of what they lack; (blocks: X is the identity) the matrix itself, whose
+    pairs are 2 x 2 blocks. The roots of its characteristic polynomial, which stood here, lose the digits of a dozen states
+    (lane w831); they are taken still where X cannot be solved with."""
+    var n = x.rows
+    var matrix = _of(closed, n, n)
+    var turned = matrix.copy()
+    if not blocks:
+        turned = _product(matrix, x, False)
+        var left = x.copy()
+        if _eliminated(left, turned) == 0.0:
+            return poly_roots(poly_real(char_poly(closed, n)))
+    var made = List[C64](capacity=n)
+    for k in range(reals):  # small-loop(the real poles)
+        made.append(C64(turned.at(k, k).re, 0.0))
+    for k in range(reals, n - 1, 2):  # small-loop(the pairs)
+        var pole = turned.at(k, k)
+        if blocks:
+            var one = turned.at(k, k).re
+            var two = turned.at(k + 1, k + 1).re
+            var half = 0.5 * (one - two)
+            var under = -m64(turned.at(k, k + 1).re, turned.at(k + 1, k).re) - m64(half, half)
+            pole = C64(0.5 * (one + two), sqrt(max(under, 0.0)))
+        made.append(pole)
+        made.append(c64_conj(pole))
+    return made^
+
+
 def place_poles(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """Arrays 0 A, 1 B, 2 the poles; words 0 the method (0 'YT', 1 'KNV0'), 1 maxiter; float 0 rtol."""
     var ax = mo_array(a, q, 0)
@@ -594,7 +623,7 @@ def place_poles(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
             for k in range(p):  # small-loop(the inputs)
                 closed[i * n + j] -= m64(b_values[i * p + k], k_values[k * n + j])
     put_f64(made, 0, k_values, [p, n])
-    put_complex(made, 1, _ordered(poly_roots(poly_real(char_poly(closed, n)))), [n])
+    put_complex(made, 1, _ordered(_made_poles(closed, x, reals, rank == n)), [n])
     put_complex(made, 2, poles, [n])
     put_complex(made, 3, x.v, [n, n])
     put_number(made, 4, got)
