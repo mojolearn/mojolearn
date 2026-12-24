@@ -3006,7 +3006,9 @@ def objects_text(plans):
             out[body:] = [line[4:] for line in out[body:]]
             continue
         out += ["        self.held = held^", ids]
-        if any(m["answers"] == o["name"] for m in methods) or any(r["same_name"] and r["makes"] == o["name"] for r in rows):
+        # (a method of any class can answer it: a solver's dense_output a DenseOutput)
+        if any(m["answers"] == o["name"] and r["module"] == o["module"] for r in rows for m in r["kind"]["methods"]) or any(
+                r["same_name"] and r["makes"] == o["name"] for r in rows):
             out += ["", "    def __init__(out self, *, var wrapped: HeldFit) raises:",
                     '        """The object a method answers, over what it holds."""',
                     "        self.held = wrapped^", ids]
@@ -3038,7 +3040,11 @@ def objects_text(plans):
                             "            own.put(%s, %s)" % (json.dumps(r["param"]), named(r["value"]))]
                 out.append("        return %s" % call)
                 continue
-            out += ["        var got = %s" % call] + kept(f, m["keeps"]) + lists([("drops", m["drops"])])
+            # (an object of another class does not get what only this one holds: every held array goes into its calls)
+            theirs = next(r["kind"] for r in rows if r["module"] == o["module"] and r["name"] == m["answers"])
+            foreign = [] if m["answers"] == o["name"] else sorted(
+                (held_arrays | set(o["holds"])) - set(theirs["arrays"] + theirs["values"]) - set(m["drops"]))
+            out += ["        var got = %s" % call] + kept(f, m["keeps"]) + lists([("drops", list(m["drops"]) + foreign)])
             out.append("        var made = self.held.answered(got^, keeps, numbers, integers, drops)")
             if replaces:
                 out.append("        made.adopt(changed^)")

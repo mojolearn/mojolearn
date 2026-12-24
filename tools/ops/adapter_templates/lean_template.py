@@ -1809,6 +1809,8 @@ def objects_text(functions, parts):
             what, kind = found[s["name"]]
             if kind not in ("list", "points", "named") and (not spec["optional"] if is_array else spec["required"]):
                 found[s["name"]] = (what, "required")
+        for k, number in o["keeps"]:  # (an output that no method takes, AAA's errors: held to be read)
+            found.setdefault(k, ("param", "optional") if number else ("array", "required"))
         return found
 
     def fitted(f, name, text, may_lack):
@@ -1845,6 +1847,44 @@ def objects_text(functions, parts):
     def kept(what, keeps):
         return ["%s := ← Held.%s %s %s answer" % (ident(camel(k)), "number" if number else "array", lean_string(what),
                                                   lean_string(k)) for k, number in keeps]
+
+    def form(o):
+        """(the fields of the structure of an object with methods, those that are an `Option NDArray`, `kinds`, the arrays
+        that its constructor requires and some method's answer lacks: a derivative's data)."""
+        shapes = kinds(o)
+        dropped = {n for m in o["kind"]["methods"] for n in m["drops"]}
+        lacking = {n for n in dropped if shapes.get(n) == ("array", "required")}
+        fields = list(dict.fromkeys(list(o["holds"]) + [k for k, _ in o["keeps"]] + [r["param"] for r in o["defaults"]]))
+        lack = {n for n in fields if n in lacking or shapes[n][0] == "array" and shapes[n][1] not in (
+            "required", "list", "points") and n not in [k for k, _ in o["keeps"]]}
+        return fields, lack, shapes, lacking
+    forms = {(o["module"], o["name"]): form(o) for o in rows if o["makes"] == o["name"]}
+
+    def other_fields(o, m, me, sets):
+        """The fields of the object of another class that method `m` answers (lane w809: StateSpace's to_tf, a solver's
+        dense_output): the outputs kept, what `sets` says, and of the rest what this object holds under the same name."""
+        own_fields, own_lack, _, _ = forms[(o["module"], o["name"])]
+        fields, lack, shapes, _ = forms[(o["module"], m["answers"])]
+        said = dict(s.split(" := ", 1) for s in kept(m["function"]["path"], m["keeps"]))
+        told = dict(s.split(" := ", 1) for s in sets)
+        made = []
+        for name in fields:
+            field, held = ident(camel(name)), "%s.%s" % (me, ident(camel(name)))
+            if field in said:
+                text = "some (%s)" % said[field] if name in lack else said[field]
+            elif field in told:
+                text = told[field]
+            elif name not in own_fields:
+                if name not in lack and shapes[name][0] == "array":
+                    raise ValueError("lean_template: %s.%s answers a %s without its %s" % (
+                        o["name"], m["name"], m["answers"], name))
+                text = "Option.none" if name in lack else ".unset"
+            elif name in own_lack and name not in lack:
+                text = "← Held.heldArray %s %s %s" % (lean_string("%s.%s" % (o["module"], o["name"])), lean_string(name), held)
+            else:
+                text = "some %s" % held if name in lack and name not in own_lack else held
+            made.append("%s := %s" % (field, text))
+        return made
     current = None
     for o in sorted(rows, key=lambda o: (o["module"], o["makes"] != o["name"])):  # (a class before those that make it)
         path = "%s.%s" % (o["module"], o["name"])
@@ -1853,23 +1893,25 @@ def objects_text(functions, parts):
         if ns != current:
             out += (["end %s" % current, ""] if current else []) + ["namespace %s" % ns, ""]
             current = ns
+            # (every structure of a namespace before the defs: a method may answer a class whose row comes later)
+            behind_structures = len(out)
         cls, made, shapes = ident(o["name"]), ident(o["makes"]), kinds(o)
         numbers = {k for k, number in o["keeps"] if number}
         # (an array that some method's answer does not have, a derivative's data, may lack in the structure)
-        dropped = {n for m in o["kind"]["methods"] for n in m["drops"]}
-        lacking = {n for n in dropped if shapes.get(n) == ("array", "required")}
+        lacking = {n for n in {n for m in o["kind"]["methods"] for n in m["drops"]} if shapes.get(n) == ("array", "required")}
         if o["makes"] == o["name"]:
-            fields = list(dict.fromkeys(list(o["holds"]) + [k for k, _ in o["keeps"]] + [r["param"] for r in o["defaults"]]))
-            lack = {n for n in fields if n in lacking or shapes[n][0] == "array" and shapes[n][1] not in (
-                "required", "list", "points") and n not in [k for k, _ in o["keeps"]]}
-            out += [doc("%s Make it with `%s.new`; `%s.call` gives its values." % (sentence_end(o["doc"]), cls, cls)),
-                    "structure %s where" % cls]
+            fields, lack, _, _ = forms[(o["module"], o["name"])]
+            called = any(m["name"] == "__call__" for m in o["kind"]["methods"])
+            lines = [doc("%s Make it with `%s.new`%s." % (sentence_end(o["doc"]), cls,
+                                                          "; `%s.call` gives its values" % cls if called else "")),
+                     "structure %s where" % cls]
             for name in fields:
                 what, kind = shapes[name]
                 if any(name == k and not number for k, number in o["keeps"]):
                     what, kind = "array", "required"  # (an array the fit always answers)
-                out.append("  " + binder(name, what, "optional" if name in lacking else kind, path)[1:-1])
-            out.append("")
+                lines.append("  " + binder(name, what, "optional" if name in lacking else kind, path)[1:-1])
+            out[behind_structures:behind_structures] = lines + [""]
+            behind_structures += len(lines) + 1
         given = {n: fitted(o["fit"], n, ident(camel(n)), shapes[n][0] == "array" and shapes[n][1] not in (
             "required", "list", "points", "named")) for n in o["fit_takes"]}
         given = {n: "(%s)" % v if " " in v else v for n, v in given.items()}
@@ -1943,6 +1985,7 @@ def objects_text(functions, parts):
                     me, ident(camel(r["when"][0])), lean_string(r["when"][1]), value(r["value"]), me, field)
                     if r["when"] else value(r["value"])))
             out += ["  let answer ← %s" % call(f, given),
+                    "  return { %s }" % ", ".join(other_fields(o, m, me, sets)) if m["answers"] != o["name"] else
                     "  return { %s with %s }" % (me, ", ".join(kept(f["path"], m["keeps"]) + sets)), ""]
         if numbers - set(shapes):
             raise ValueError("lean_template: %s keeps %s, which no function takes" % (path, ", ".join(sorted(numbers))))

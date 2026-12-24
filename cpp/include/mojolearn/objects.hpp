@@ -53,6 +53,9 @@ namespace detail {
 
 using ObjectNames = std::vector<const char *>;
 
+/// What a class's constructor without a fit takes, so that it is never the one of no arguments (BFGS()).
+struct Unmade {};
+
 /// What a held argument is that was not given: `value`, always (`when` "") or where the argument `when` is the text `is`.
 struct ObjectRule {
     const char *param;
