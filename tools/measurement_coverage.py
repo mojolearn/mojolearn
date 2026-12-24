@@ -501,6 +501,8 @@ NOT_MEASURED = (
       for _name in ("interpolate.floater_hormann_weights", "interpolate.floater_hormann_interpolate",
                     "interpolate.make_splrep", "interpolate.rbf", "signal.czt_apply",
                     "signal.zoom_fft_apply")],
+    *[("mojolearn.sparse.linalg.laplacian_nd_" + _name, "a grid's matrix or its spectrum from a formula, on the host; no "
+       "board dataset is a grid") for _name in ("apply", "toarray", "tosparse", "eigenvalues", "eigenvectors")],
     ("mojolearn.linalg.matrix_balance","a few sweeps of powers of 2 over one matrix on the host; no fit"),
     # lane w804 (2026-12-23): the forms and trees of scipy.sparse.csgraph
     *[("mojolearn.sparse.csgraph." + _name, "a graph's form changed or one walk over it on the host; no board dataset asks "
