@@ -1,10 +1,18 @@
 --- a/core/fold_x_device.mojo
 +++ b/core/fold_x_device.mojo
-@@ -53,6 +53,7 @@
+@@ -36,6 +36,7 @@
+
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+ from core.device_store import DeviceStore
++from core.device_zero import enqueue_fill_n
+ from core.shared_slot import SharedSlot
+ # The numbering lives in core/fold_x_word.mojo (no device import; lane vdf-scope-cluster3).
+ from core.fold_x_word import fold_x_slot, fold_x_word
+@@ -53,6 +54,7 @@
              return
          var store = FOLD_X_STORE.get_or_create_ptr()
          store[].copy_into(ctx, fold_x_slot(x_word), d_x, 0, words)
-+        d_x.enqueue_fill(Float32(0.0))  # SABOTAGE w833-slot-x-zero: a slot's rows are read as 0
++        enqueue_fill_n(ctx, d_x, words, Float32(0.0))  # SABOTAGE w833-slot-x-zero: a slot's rows are read as 0
          return
      ctx.enqueue_copy(dst_buf=d_x, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x_word))
 

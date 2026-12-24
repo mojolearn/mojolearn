@@ -10,6 +10,7 @@ from std.math import ceildiv, isfinite
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from neighbors.metric_space import metric_space_cell, metric_space_check, MSPACE_SCALE, MSPACE_LOWER
 
 comptime _TPB = 256
@@ -33,7 +34,8 @@ def metric_space_kernel[LINEAR: Bool](x: _FP, c: _FP, m: _FP, dst: _FP, flag: _I
 
 def metric_space_device(ctx: DeviceContext, x: Int, centre: Int, map_words: Int, dst: Int, rows: Int, d: Int,
                         kind: Int) raises -> Int:
-    """The device column of the move: `rows` x `d` host float32 rows at `x` into the host words at `dst`. 1 when a
+    """The device column of the move: `rows` x `d` float32 rows at `x` into the words at `dst`, each a host address or a
+    slot's word (core/fold_x_device.mojo; lane w833: a prediction's rows moved without leaving the device). 1 when a
     moved value is not finite, else 0. Synchronized before it returns."""
     metric_space_check(x, centre, map_words, dst, rows, d, kind)
     if rows == 0:
@@ -45,7 +47,7 @@ def metric_space_device(ctx: DeviceContext, x: Int, centre: Int, map_words: Int,
     var dm = ctx.enqueue_create_buffer[DType.float32](d * d if linear else d)
     var moved = ctx.enqueue_create_buffer[DType.float32](cells)
     var flag = ctx.enqueue_create_buffer[DType.int32](1)
-    ctx.enqueue_copy(dst_buf=dx, src_ptr=_FP(unsafe_from_address=x))
+    fold_x_fill(ctx, dx, x, cells)
     ctx.enqueue_copy(dst_buf=dc, src_ptr=_FP(unsafe_from_address=centre))
     ctx.enqueue_copy(dst_buf=dm, src_ptr=_FP(unsafe_from_address=map_words))
     enqueue_fill(ctx, flag, Int32(0))
@@ -64,9 +66,8 @@ def metric_space_device(ctx: DeviceContext, x: Int, centre: Int, map_words: Int,
             px, pc, pm, po, pf, Int64(cells), Int32(d), Int32(0), grid_dim=ceildiv(cells, _TPB), block_dim=_TPB,
         )
     var status = ctx.enqueue_create_host_buffer[DType.int32](1)
-    ctx.enqueue_copy(dst_ptr=_FP(unsafe_from_address=dst), src_buf=moved)
     ctx.enqueue_copy(dst_buf=status, src_buf=flag)
-    ctx.synchronize()
+    fold_x_emit(ctx, moved, dst, cells)  # waits: the rows and the word above are both home
     var word = Int(status.unsafe_ptr().unsafe_load(0))
     _ = status^
     _ = dx^  # read by the launch through its address: named after the synchronize

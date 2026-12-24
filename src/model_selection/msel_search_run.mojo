@@ -124,6 +124,7 @@ from core.msel_scorer_words import (
     SCORER_MEMBER, SCORER_ACCURACY, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SCORER_POSITIVE_MIXED,
     SCORER_MIXED_WORDS, SCORER_NUMBER_WORDS,
 )
+from core.member_device_io import member_word_view
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_call_of, member_outputs_of, member_free, member_own,
     member_call_staged, member_call_options,  # lane nested-meta: a nested estimator's call-stage option words
@@ -642,7 +643,7 @@ def _side_set(mut call: MemberCall, side: _Side, cols: Int, y_dtype: Int, y_cols
     # A fit without a target (lane mf-msel5b: an unsupervised base, y=None):
     # the call carries no y.
     if side.index == 0:
-        call.x = MemberMatrix(side.x, side.count, cols, MEMBER_F32)
+        call.x = member_word_view(side.x, side.count, cols)  # (a slot's word: a fitted search scoring one, lane w833)
         if with_y and side.y != 0:
             call.y = MemberMatrix(side.y, side.count, y_cols, y_dtype)
         return

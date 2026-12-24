@@ -52,7 +52,9 @@ WHERE THIS DIFFERS FROM SCIPY'S TEXT, each stated in the function's doc:
 State: none. The iterations are serial by nature (each is made from the one before); each operation is parallel."""
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from spectral.krylov import KB_W, KrylovOps, OF_A, OF_AT, OF_M, krylov_fetch
-from spectral.krylov_cells import KC_AMB, KC_COPY, KC_MUL, KC_SUB, KC_ZERO_FLAG, KRY_HUGE, KW_WORDS
+from spectral.krylov_cells import (
+    KC_AMB, KC_COPY, KC_MUL, KC_SUB, KC_ZERO_FLAG, KRY_HUGE, KRY_RITZ_AGAIN, KW_WORDS,
+)
 from spectral.small_sym import (
     ss_cholesky_upper, ss_from_lower, ss_product, ss_reduced, ss_symmetric_part, ss_upper_inverse,
 )
@@ -304,13 +306,32 @@ def _residual[O: KrylovOps](mut ops: O, st: _Block) raises:
     ops.product(LB_NRM, LB_T, LB_ONES, k, 1, n, OP_NN)
 
 
-def _advance[O: KrylovOps](mut ops: O, mut st: _Block, small: List[Float32], d: Int) raises:
+def _stepped[O: KrylovOps](mut ops: O, mut st: _Block, small: List[Float32], d: Int, last: Bool) raises -> List[Float32]:
+    """`_advance`, then the iteration's one read: `_prepare`'s, or after the `last` step the norms and the eigen words. A
+    column whose first eigensolver refused the small problem (KRY_RITZ_AGAIN, seen in that read) makes the step again with
+    its other one: the blocks before the step are still whole, and become current first."""
+    var s_was = st.s_cur
+    var as_was = st.as_cur
+    var bs_was = st.bs_cur
+    var head = st.k + 3 * st.k + 1
+    _advance(ops, st, small, d, False)
+    var pack = _outcome(ops, st.k, head) if last else _prepare(ops, st)
+    if pack[head - 1] == KRY_RITZ_AGAIN:
+        st.s_cur = s_was
+        st.as_cur = as_was
+        st.bs_cur = bs_was
+        _advance(ops, st, small, d, True)
+        pack = _outcome(ops, st.k, head) if last else _prepare(ops, st)
+    return pack^
+
+
+def _advance[O: KrylovOps](mut ops: O, mut st: _Block, small: List[Float32], d: Int, again: Bool) raises:
     """One Rayleigh-Ritz update of the vectors and the residuals of the new X. `small`: the symmetric d x d matrix of the
     small problem, then the 3 k x d map of its eigenvectors into the rows of S. No wait past the upload's: the eigenvalues
-    and the solver's verdict are read with the next read (`_ritz_values`)."""
+    and the solver's verdict are read with the next read (`_ritz_values`). `again`: `_stepped`'s second step."""
     var k = st.k
     ops.load(LB_SMALL, small, d * d + 3 * k * d)
-    ops.ritz(LB_SMALL, d, 3 * k, k, st.largest, LB_IN, LB_OUT, k)
+    ops.ritz(LB_SMALL, d, 3 * k, k, st.largest, LB_IN, LB_OUT, k, again)
     _combine(ops, st, True)
     ops.cells[KC_COPY, 0, 0](LB_LAM, 0, k * k, LB_IN, 6 * k * k, LB_IN, 0)
     _residual(ops, st)
@@ -433,12 +454,7 @@ def _iterate[O: KrylovOps](mut ops: O, mut st: _Block, mut pack: List[Float32], 
             var s_was = st.s_cur
             var as_was = st.as_cur
             var bs_was = st.bs_cur
-            _advance(ops, st, small, d)
-            var fresh: List[Float32]
-            if last:
-                fresh = _outcome(ops, k, head)
-            else:
-                fresh = _prepare(ops, st)
+            var fresh = _stepped(ops, st, small, d, last)
             if _ritz_values(fresh, d, q, k, st.largest, values):
                 pack = fresh^
                 return _RITZ_OK
@@ -516,8 +532,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     for i in range(q):  # small-loop(the rows of S: the first k are X)
         for j in range(k):
             gram_a.append(Float32(1.0 if i == j else 0.0))
-    _advance(ops, st, gram_a, k)
-    var pack = _prepare(ops, st)
+    var pack = _stepped(ops, st, gram_a, k, False)
     var values = List[Float32](length=k, fill=Float32(0.0))
     if not _ritz_values(pack, k, q, k, st.largest, values):
         raise Error("ValueError: mojolearn.sparse.linalg.lobpcg: X^T A X of the initial approximations is not finite "
@@ -600,22 +615,29 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     var small = List[Float32]()
     if not ss_reduced(xax, xbx, _identity(k), k, k, small):
         raise Error("ValueError: eigh has failed in lobpcg postprocessing")
-    ops.load(LB_SMALL, small, 2 * k * k)
-    ops.ritz(LB_SMALL, k, k, k, ask.largest, LB_IN, LB_OUT, k)
-    ops.cells[KC_COPY, 0, 0](LB_LAM, 0, k * k, LB_IN, 2 * k * k, LB_IN, 0)
+    var as_x = st.as_cur
+    var bs_last = st.bs_cur
     var s_out = LB_S0 if s_x != LB_S0 else LB_S1
-    var as_out = LB_AS1 if st.as_cur == LB_AS0 else LB_AS0
-    ops.product(s_out, LB_IN, s_x, k, n, k, OP_NN)
-    ops.product(as_out, LB_IN, st.as_cur, k, n, k, OP_NN)
+    var as_out = LB_AS1 if as_x == LB_AS0 else LB_AS0
     var bs_out = s_out
     if ask.has_b:
-        bs_out = LB_BS1 if st.bs_cur == LB_BS0 else LB_BS0
-        ops.product(bs_out, LB_IN, st.bs_cur, k, n, k, OP_NN)
+        bs_out = LB_BS1 if bs_last == LB_BS0 else LB_BS0
     st.s_cur = s_out
     st.as_cur = as_out
     st.bs_cur = bs_out
-    _residual(ops, st)
-    var final = _outcome(ops, k, 2 * k + 1)
+    var final = List[Float32]()
+    for attempt in range(2):  # small-loop(the column's first eigensolver, then its other one where that refused)
+        ops.load(LB_SMALL, small, 2 * k * k)
+        ops.ritz(LB_SMALL, k, k, k, ask.largest, LB_IN, LB_OUT, k, attempt > 0)
+        ops.cells[KC_COPY, 0, 0](LB_LAM, 0, k * k, LB_IN, 2 * k * k, LB_IN, 0)
+        ops.product(s_out, LB_IN, s_x, k, n, k, OP_NN)
+        ops.product(as_out, LB_IN, as_x, k, n, k, OP_NN)
+        if ask.has_b:
+            ops.product(bs_out, LB_IN, bs_last, k, n, k, OP_NN)
+        _residual(ops, st)
+        final = _outcome(ops, k, 2 * k + 1)
+        if final[2 * k] != KRY_RITZ_AGAIN:
+            break
     if not _ritz_values(final, k, k, k, ask.largest, values):
         raise Error("ValueError: eigh has failed in lobpcg postprocessing")
     _ = _norms(final, 0, k, norms)

@@ -1,0 +1,11 @@
+--- a/spectral/krylov_device.mojo
++++ b/spectral/krylov_device.mojo
+@@ -342,7 +342,7 @@
+                 self.wide = Optional(_WideSolve(self.ctx, max(q, d)))
+             ref wide = self.wide.value()
+             wide.factor = DevExec._eigh_td_start_dev(self.ctx, c, d, wide.vectors, wide.values, wide.info, wide.scratch)
+-            DevExec._eigh_td_finish_dev(self.ctx, wide.vectors, wide.values, wide.factor, w, z, d)
++            # SABOTAGE w833-lobpcg-wide-unfinished: the step reads the eigenpairs of an earlier, smaller problem
+             self.ctx.enqueue_function[krylov_refused_kernel](
+                 wide.info.unsafe_ptr(), status.unsafe_ptr(), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+             )

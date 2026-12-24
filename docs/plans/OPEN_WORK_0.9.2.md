@@ -770,10 +770,10 @@ the words of `solver_ran_text` where a word left the choice to the library.
   is not timed.
 - (lane w833, 2026-12-24, written, not compiled, not run; every site: `~/mojolearn-evidence/r35-fails/w833-findings.tsv`)
   `inspection.permutation_importance` and `partial_dependence` make every copy of X where the estimator runs. Read back once
-  a batch (a bus crossing, no arithmetic) for the methods that still take host words: k-NN with cosine, Jensen-Shannon,
-  fingerprints or metric_params, the recurrent networks, a stack with passthrough, the chains, RFE and its kin, a search
-  scored by its own `scoring`; task: MEMBER_DEVICE_X_PREDICT for each. `lobpcg` with more than 32 small-problem rows (a
-  block of more than 10 vectors) waits inside its eigensolver, which reads its sweeps' convergence word.
+  a batch (a bus crossing, no arithmetic) for the families that still take host words: PLS, DART, orthogonal matching
+  pursuit, the multi-task and robust linear models, `Sequential`, and the survival, causal, conformal, geostatistics,
+  mixed-effects and biomedical models; task: `MemberHanded` (`core/member_device_io.mojo`) and MEMBER_DEVICE_X_PREDICT
+  for each.
 - (audit w761; `~/mojolearn-evidence/w761/where.tsv` has every row) what still passes through host memory inside a GPU
   request of the clustering, neighbours, decomposition and Gaussian process work of 2026-12-23. No arithmetic is done
   on the host in the first three; each is a bus crossing with its design. (1) A TREE'S ANSWER for another stage

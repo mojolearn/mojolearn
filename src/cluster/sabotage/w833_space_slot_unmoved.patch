@@ -1,0 +1,11 @@
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -1618,7 +1618,7 @@
+     if x.data < 0:
+         # a slot's rows (lane w833), moved into a slot of this call
+         var moved = _space_slot(slot, call)
+-        call[].x = MemberMatrix(member_x_word(moved.view()), x.rows, x.cols)
++        # SABOTAGE w833-space-slot-unmoved: the search reads the caller's rows, outside the metric's space
+         try:
+             _answer(slot, call, operation)
+         finally:

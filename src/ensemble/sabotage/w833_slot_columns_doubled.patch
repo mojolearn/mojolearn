@@ -1,0 +1,9 @@
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10928,5 +10928,5 @@
+
+ def _slot_columns(slot: _SlotPtr, src: MemberMatrix, columns: List[Int32], dst: MemberMatrix, offset: Int) raises:
+     """Columns `columns` of the slot `src` into the slot `dst` from its column `offset`, on the members' device."""
+-    member_handoff_columns(slot[].plans[0].route, src, columns, dst, offset, 1.0)
++    member_handoff_columns(slot[].plans[0].route, src, columns, dst, offset, 2.0)  # SABOTAGE w833-slot-columns-doubled
+
