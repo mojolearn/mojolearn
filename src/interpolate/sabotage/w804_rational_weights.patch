@@ -1,12 +1,12 @@
-diff --git a/interpolate/rational_entry.mojo b/interpolate/rational_entry.mojo
---- a/interpolate/rational_entry.mojo
-+++ b/interpolate/rational_entry.mojo
-@@ -49,7 +49,7 @@
-                 if j != k:
-                     product = product / abs(identical_mul64(x[order[k]] - x[order[j]], scale))
-             total += product
--        w[order[k]] = total if (k - d) % 2 == 0 else -total
-+        w[order[k]] = total  # SABOTAGE (w804-rational-weights): the signs do not alternate
+diff --git a/interpolate/field_cells.mojo b/interpolate/field_cells.mojo
+--- a/interpolate/field_cells.mojo
++++ b/interpolate/field_cells.mojo
+@@ -59,7 +59,7 @@
+             if j != k:
+                 product = ddiv(product, dabs(dmul(w[a.i3], dsub(x, w[a.i0 + j]))))
+         total = dadd(total, product)
+-    w[a.i2 + k] = total if (k - d) % 2 == 0 else dneg(total)
++    w[a.i2 + k] = total  # SABOTAGE (w804-rational-weights): the signs do not alternate
 
-     host_parallelize(one, n, n * (d + 1) * (d + 1) * 8)
-     var fields = ip_field(String("wi"))
+
+ @always_inline

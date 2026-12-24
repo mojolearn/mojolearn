@@ -9,8 +9,9 @@ the point itself (1 back on the diagonal), 'periodic' the point at the other end
 therefore adds nothing, and one of two points with 'periodic' has its neighbour twice, a 2. (SciPy 1.18's product and
 eigenvalues say so too; its toarray and tosparse leave -1 on the diagonal of an axis of one point.)
 
-Every number is float64, each a short formula of its place, on the host's cores in every library: the matrix is a few integers a
-row, and a GPU library reports it. The sines are those of core/d64_math.mojo at an angle reduced as a whole number, so a zero
+Every number is float64. The product runs on the column asked for. The matrix itself, its eigenvalues and its eigenvectors are
+each a short formula of its place, written into the caller's host memory by the host's cores in every library (a launch would
+make the same words and send them back), and a GPU library reports it; the eigenvalues' order is one sort. The sines are those of core/d64_math.mojo at an angle reduced as a whole number, so a zero
 is a zero. No state."""
 from std.builtin.sort import sort
 from std.math import sqrt
@@ -18,7 +19,10 @@ from checks.numerics import identical_mul64
 from core.d64_math import dcospi, dsinpi
 from core.d64_words import dv, dw
 from core.host_parallel import host_parallelize
-from decomposition.sparse_matrix64 import SpCsr
+from decomposition.sparse_matrix64 import SpCsr, sp_sent64, sp_words
+from decomposition.sparse_work_cells import SM_MUL, WkArgs
+from decomposition.sparse_work_run import WkWords
+from decomposition.structured_run import StWords
 
 comptime GRID_DIRICHLET = 0
 comptime GRID_NEUMANN = 1
@@ -136,23 +140,24 @@ def grid_dense(grid: Grid) raises -> List[Float64]:
     return table^
 
 
-def grid_product(grid: Grid, x: List[Float64], k: Int) -> List[Float64]:
-    """The matrix times x, (n, k): each number its row's entries in the columns' order."""
+def grid_product[DEVICE: Bool](grid: Grid, x: List[Float64], k: Int, dst: Int, single: Bool) raises:
+    """The matrix times x, (n, k), to `dst`, one unit a number on the column: the product of a sparse matrix and a block
+    (decomposition/sparse_work_cells.mojo SM_MUL), each number its row's entries in the columns' order."""
     var n = grid.n
-    var y = List[Float64](length=max(n * k, 1), fill=0.0)
-
-    def fill(r: Int) {mut y, imm x, imm grid, imm k}:
-        var columns = List[Int]()
-        var values = List[Float64]()
-        grid.row(r, columns, values)
-        for v in range(k):
-            var total = 0.0
-            for e in range(len(columns)):
-                total += identical_mul64(values[e], x[columns[e] * k + v])
-            y[r * k + v] = total
-
-    host_parallelize(fill, n, n * k * grid.most() * 4)
-    return y^
+    var matrix = grid_csr(grid)
+    var run = WkWords[DEVICE](matrix)
+    var given = sp_sent64[DEVICE](x, n * k)
+    var made = StWords[DType.uint64, DEVICE](n * k, 0, False)
+    var plain: List[Float64] = [1.0, 0.0]  # 1 (A x - 0 x)
+    var scale = sp_sent64[DEVICE](plain, 2)
+    run.words[SM_MUL](n * k, grid.most(), WkArgs(width=k), given.at(), made.at(), scale.at())
+    sp_words(made, n * k, dst, single)  # (waits)
+    matrix.ptr.keep()  # read by the uploads the wait ended
+    matrix.idx.keep()
+    matrix.val.keep()
+    given.keep()
+    scale.keep()
+    _ = len(x) + len(plain)
 
 
 def _axis_value(ends: Int, j: Int, n: Int) -> Float64:

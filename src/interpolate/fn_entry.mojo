@@ -141,7 +141,7 @@ def _objects[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
     if operation == 58:
         return fn_spline_coeffs[DEVICE](a, q)
     if operation == 60:
-        return fn_floater_hormann_weights(a, q)
+        return fn_floater_hormann_weights[DEVICE](a, q)
     if operation == 61:
         return fn_make_splrep[DEVICE](a, q, f)
     if operation == 62:

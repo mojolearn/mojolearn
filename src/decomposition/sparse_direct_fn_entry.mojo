@@ -47,6 +47,7 @@ from core.fn_entry_kit import (
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from core.member_dtypes import MEMBER_I8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -679,9 +680,41 @@ def _store(mut fields: FnResult, name: String, values: List[Float64], shape: Lis
     sp_words(words, count, dst, single)
 
 
-def _laplacian(operation: Int, a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
-    """LaplacianNd's functions (decomposition/laplacian_nd.mojo: on the host, float64). Address 5 the grid's shape; 30 the ends
-    (GRID_*), 31 whether m is given, 32 m, 33 the shape's length; the product's array 0 x."""
+def _grid_dtype(code: Int) -> Int:
+    """The dtype word of LaplacianNd's matrix: 0 int8 (SciPy's default), 1 int32, 2 int64, 3 float32, 4 float64."""
+    if code == 0:
+        return MEMBER_I8
+    if code == 1:
+        return FN_I32
+    if code == 2:
+        return FN_I64
+    return FN_F32 if code == 3 else FN_F64
+
+
+def _write_as[T: DType](address: Int, values: List[Float64]):
+    var dst = MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=address)
+    for i in range(len(values)):  # small-loop(the answer's whole numbers, packed)
+        dst[i] = Scalar[T](values[i])
+
+
+def _store_as(mut fields: FnResult, name: String, values: List[Float64], shape: List[Int], dtype: Int) raises:
+    """Whole numbers as a field of `dtype`."""
+    var dst = _field(fields, name, dtype, shape)
+    if dtype == MEMBER_I8:
+        _write_as[DType.int8](dst, values)
+    elif dtype == FN_I32:
+        _write_as[DType.int32](dst, values)
+    elif dtype == FN_I64:
+        _write_as[DType.int64](dst, values)
+    elif dtype == FN_F32:
+        _write_as[DType.float32](dst, values)
+    else:
+        _write_as[DType.float64](dst, values)
+
+
+def _laplacian[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
+    """LaplacianNd's functions (decomposition/laplacian_nd.mojo). Address 5 the grid's shape; 30 the ends (GRID_*), 31 whether m
+    is given, 32 m, 33 the shape's length, 34 the matrix's dtype (`_grid_dtype`); the product's array 0 x."""
     var given = fn_numbers(a[_A_AXIS], q[_Q + 3])
     var dims = List[Int]()
     for k in range(len(given)):  # small-loop(the grid's axes)
@@ -697,12 +730,34 @@ def _laplacian(operation: Int, a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) r
         if x.rank() < 1 or x.rank() > 2 or x.dims[0] != n:
             raise Error("ValueError: dimension mismatch: the matrix is (" + String(n) + ", " + String(n) + "), x "
                 + fn_shape_text(x.dims))
-        _store(fields, "y", grid_product(grid, _wide(x), x.dims[1] if x.rank() == 2 else 1), x.dims, x.dtype == FN_F32)
-    elif operation == SD_LAPLACIAN_DENSE:
-        _store(fields, "L", grid_dense(grid), [n, n], False)
+        var k = x.dims[1] if x.rank() == 2 else 1
+        var single = x.dtype == FN_F32
+        var dst = _field(fields, "y", FN_F32 if single else FN_F64, x.dims)
+        if k > 0:
+            grid_product[DEVICE](grid, _wide(x), k, dst, single)
+        return
+    if operation == SD_LAPLACIAN_DENSE:
+        _store_as(fields, "L", grid_dense(grid), [n, n], _grid_dtype(q[_Q + 4]))
     elif operation == SD_LAPLACIAN_SPARSE:
         var made = grid_csr(grid)
-        sp_fields(fields, "L", made, False)
+        var kind = _grid_dtype(q[_Q + 4])
+        if kind == FN_F64 or kind == FN_F32:
+            sp_fields(fields, "L", made, kind == FN_F32)
+        else:
+            var entries = made.nnz()
+            var values = List[Float64](capacity=entries)
+            for e in range(entries):  # small-loop(the matrix's entries, packed)
+                values.append(dv(made.val.host[e]))
+            var starts = List[Float64](capacity=n + 1)
+            for r in range(n + 1):  # small-loop(the matrix's rows, packed)
+                starts.append(Float64(made.ptr.host[r]))
+            var columns = List[Float64](capacity=entries)
+            for e in range(entries):  # small-loop(the matrix's entries, packed)
+                columns.append(Float64(made.idx.host[e]))
+            _store_as(fields, "L.indptr", starts, [n + 1], FN_I64)
+            _store_as(fields, "L.indices", columns, [entries], FN_I32)
+            _store_as(fields, "L.data", values, [entries], kind)
+            _store_as(fields, "L.shape", [Float64(n), Float64(n)], [2], FN_I64)
     else:
         var m = q[_Q + 2] if q[_Q + 1] != 0 else n
         if m < 1:
@@ -737,7 +792,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mu
     elif operation == SD_MATRIX_POWER:
         _matrix_power[DEVICE](a, q, f, fields)
     elif operation >= SD_LAPLACIAN_APPLY:
-        _laplacian(operation, a, q, fields)
+        _laplacian[DEVICE](operation, a, q, fields)
     else:
         _structure[DEVICE](operation, a, q, fields)
 

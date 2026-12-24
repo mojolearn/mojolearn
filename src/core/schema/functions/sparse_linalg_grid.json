@@ -1,7 +1,7 @@
 {
   "module": "sparse.linalg",
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.sparse.linalg still absent): scipy.sparse.linalg 1.18.1's LaplacianNd (_special_sparse_arrays.py) as the object below over five functions.",
-  "note": "decomposition/sparse_direct_fn_entry.mojo operations 13 to 17 over decomposition/laplacian_nd.mojo, float64 on the host in every library. Not here, and why: LinearOperator and aslinearoperator wrap a caller's function for another routine to call; use_solver chooses another library; ArpackError, ArpackNoConvergence and MatrixRankWarning are exception classes.",
+  "note": "decomposition/sparse_direct_fn_entry.mojo operations 13 to 17 over decomposition/laplacian_nd.mojo: the product on the column asked for, the matrix and its spectrum written by the host (its module note says why). Not here, and why: LinearOperator and aslinearoperator wrap a caller's function for another routine to call; use_solver chooses another library; ArpackError, ArpackNoConvergence and MatrixRankWarning are exception classes.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -14,6 +14,7 @@
     "params": {
       "grid_shape": {"type": "number_list", "default": null, "required": true, "pack": {"address": 5}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg: grid_shape must be whole numbers, not bool", "TypeError: mojolearn.sparse.linalg: grid_shape must be whole numbers, got {repr}", "TypeError: mojolearn.sparse.linalg: grid_shape must be whole numbers, got {repr}", "", ""], "stage": "construct", "value": "int|list|tuple", "doc": "The points along each axis."},
       "boundary_conditions": {"type": "enum", "default": "neumann", "pack": {"int": 30}, "spellings": {"dirichlet": 0, "neumann": 1, "periodic": 2}, "enum_text": "ValueError: Unknown value {repr} is given for 'boundary_conditions' parameter. The valid options are 'dirichlet', 'periodic', and 'neumann' (default).", "kind_texts": ["ValueError: Unknown value {repr} is given for 'boundary_conditions' parameter. The valid options are 'dirichlet', 'periodic', and 'neumann' (default).", "ValueError: Unknown value {repr} is given for 'boundary_conditions' parameter. The valid options are 'dirichlet', 'periodic', and 'neumann' (default).", "ValueError: Unknown value {repr} is given for 'boundary_conditions' parameter. The valid options are 'dirichlet', 'periodic', and 'neumann' (default).", "", ""], "stage": "construct", "value": "str", "doc": "What lies past an end: 'neumann' the end point itself, 'dirichlet' a zero, 'periodic' the point at the other end."},
+      "dtype": {"type": "enum", "default": "int8", "pack": {"int": 34}, "spellings": {"int8": 0, "int32": 1, "int64": 2, "int": 2, "float32": 3, "float64": 4, "float": 4}, "enum_text": "TypeError: mojolearn.sparse.linalg: dtype must be 'int8', 'int32', 'int64', 'float32' or 'float64', got {repr}", "kind_texts": ["TypeError: mojolearn.sparse.linalg: dtype must be 'int8', 'int32', 'int64', 'float32' or 'float64', got {repr}", "TypeError: mojolearn.sparse.linalg: dtype must be 'int8', 'int32', 'int64', 'float32' or 'float64', got {repr}", "TypeError: mojolearn.sparse.linalg: dtype must be 'int8', 'int32', 'int64', 'float32' or 'float64', got {repr}", "", "TypeError: mojolearn.sparse.linalg: dtype must be 'int8', 'int32', 'int64', 'float32' or 'float64', got {repr}"], "stage": "construct", "value": "str", "doc": "The matrix's element type, by name."},
       "m": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"31": 0}}, {"accept": "int", "words": {"31": 1, "32": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sparse.linalg: m takes an int or None, got {repr}", "TypeError: mojolearn.sparse.linalg: m takes an int or None, got {repr}", "TypeError: mojolearn.sparse.linalg: m takes an int or None, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "How many, those nearest 0; None is all."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
     }
@@ -21,7 +22,7 @@
   "functions": [
     {
       "name": "laplacian_nd_apply",
-      "doc": "The product of a rectangular grid's Laplacian with a vector or a block of vectors, SciPy's LaplacianNd(grid_shape, boundary_conditions=)(x), without forming the matrix. The grid's points are numbered with the last axis running fastest. The answer has x's shape, float32 for a float32 x and float64 otherwise, computed on the CPU also in a GPU library, which says so in a notice. Example: laplacian_nd_apply([1, 0, 0, 0], (2, 2)) is [-2, 1, 1, 0].",
+      "doc": "The product of a rectangular grid's Laplacian with a vector or a block of vectors, SciPy's LaplacianNd(grid_shape, boundary_conditions=)(x), without forming the matrix. The grid's points are numbered with the last axis running fastest. The answer has x's shape, float32 for a float32 x and float64 otherwise, computed in float64 on every device with the same bits. Example: laplacian_nd_apply([1, 0, 0, 0], (2, 2)) is [-2, 1, 1, 0].",
       "signature": ["x", "grid_shape", "boundary_conditions", "*", "device"],
       "entry": {"operation": 13},
       "arrays": [{"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: x has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "One number a grid point, (N,), or (N, K)."}],
@@ -30,17 +31,17 @@
     },
     {
       "name": "laplacian_nd_toarray",
-      "doc": "A rectangular grid's Laplacian as a dense float64 matrix, SciPy's LaplacianNd(grid_shape, boundary_conditions=).toarray(): -2 an axis on the diagonal, 1 for each neighbour, the ends as boundary_conditions says. An axis of one point adds nothing with 'neumann' and 'periodic', as in the product (SciPy leaves -1 there). Example: laplacian_nd_toarray((3,), 'dirichlet') is [[-2, 1, 0], [1, -2, 1], [0, 1, -2]].",
-      "signature": ["grid_shape", "boundary_conditions", "*", "device"],
-      "entry": {"operation": 14}, "arrays": [], "params": ["grid_shape", "boundary_conditions", "device"],
-      "outputs": [{"name": "L", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The matrix, (N, N)."}]
+      "doc": "A rectangular grid's Laplacian as a dense matrix of dtype, SciPy's LaplacianNd(grid_shape, boundary_conditions=, dtype=).toarray(): -2 an axis on the diagonal, 1 for each neighbour, the ends as boundary_conditions says. An axis of one point adds nothing with 'neumann' and 'periodic', as in the product (SciPy leaves -1 there). Example: laplacian_nd_toarray((3,), 'dirichlet') is [[-2, 1, 0], [1, -2, 1], [0, 1, -2]].",
+      "signature": ["grid_shape", "boundary_conditions", "dtype", "*", "device"],
+      "entry": {"operation": 14}, "arrays": [], "params": ["grid_shape", "boundary_conditions", "dtype", "device"],
+      "outputs": [{"name": "L", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The matrix, (N, N)."}]
     },
     {
       "name": "laplacian_nd_tosparse",
-      "doc": "A rectangular grid's Laplacian as a sparse float64 matrix, SciPy's LaplacianNd(grid_shape, boundary_conditions=).tosparse(), its diagonal always stored. Example: laplacian_nd_tosparse((3,), 'periodic') has -2 on its diagonal and 1 everywhere else.",
-      "signature": ["grid_shape", "boundary_conditions", "*", "device"],
-      "entry": {"operation": 15}, "arrays": [], "params": ["grid_shape", "boundary_conditions", "device"],
-      "outputs": [{"name": "L", "kind": "data", "entry": true, "sparse": true, "dtype": "F64", "shape": "[...]", "doc": "The matrix, (N, N), CSR."}]
+      "doc": "A rectangular grid's Laplacian as a sparse matrix of dtype, SciPy's LaplacianNd(grid_shape, boundary_conditions=, dtype=).tosparse(), its diagonal always stored. Example: laplacian_nd_tosparse((3,), 'periodic') has -2 on its diagonal and 1 everywhere else.",
+      "signature": ["grid_shape", "boundary_conditions", "dtype", "*", "device"],
+      "entry": {"operation": 15}, "arrays": [], "params": ["grid_shape", "boundary_conditions", "dtype", "device"],
+      "outputs": [{"name": "L", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The matrix, (N, N), CSR."}]
     },
     {
       "name": "laplacian_nd_eigenvalues",
@@ -59,8 +60,8 @@
   ],
   "objects": [
     {
-      "name": "LaplacianNd", "signature": ["grid_shape", "*", "boundary_conditions", "device"],
-      "doc": "The Laplacian of a rectangular grid, SciPy's LaplacianNd(grid_shape, boundary_conditions=): its product with a vector or a block of them (a call, matvec, matmat or dot), the matrix itself, dense or sparse, and its eigenvalues and eigenvectors from their formulas. The matrix is float64: SciPy's dtype argument is not taken.",
+      "name": "LaplacianNd", "signature": ["grid_shape", "*", "boundary_conditions", "dtype", "device"],
+      "doc": "The Laplacian of a rectangular grid, SciPy's LaplacianNd(grid_shape, boundary_conditions=, dtype=): its product with a vector or a block of them (a call, matvec, matmat or dot), the matrix itself in dtype, dense or sparse, and its eigenvalues and eigenvectors from their formulas.",
       "methods": [
         {"name": "__call__", "function": "laplacian_nd_apply", "signature": ["x"]},
         {"name": "matvec", "function": "laplacian_nd_apply", "signature": ["x"]},

@@ -42,6 +42,25 @@ def ic_bary_weight(j: Int, a: InterpArgs, w: StPtr):
 
 
 @always_inline
+def ic_rational(k: Int, a: InterpArgs, w: StPtr):
+    """IC_RATIONAL. Node k's weight at i2 + k of Floater and Hormann's interpolant of degree i5: the sum, over the runs of i5 +
+    1 neighbours that hold node k, of 1 over the product of its distances to the others of the run, each times the word i3
+    (the mean number of nodes a unit of length, a factor of all the weights cancels), its sign changing from node to node.
+    i0 the i4 nodes, rising."""
+    var n = a.i4
+    var d = a.i5
+    var x = w[a.i0 + k]
+    var total = D64_ZERO
+    for i in range(max(0, k - d), min(k, n - 1 - d) + 1):  # the runs that hold node k
+        var product = D64_ONE
+        for j in range(i, i + d + 1):
+            if j != k:
+                product = ddiv(product, dabs(dmul(w[a.i3], dsub(x, w[a.i0 + j]))))
+        total = dadd(total, product)
+    w[a.i2 + k] = total if (k - d) % 2 == 0 else dneg(total)
+
+
+@always_inline
 def _factorial(m: Int) -> D64:
     var f = D64_ONE
     for k in range(2, m + 1):
