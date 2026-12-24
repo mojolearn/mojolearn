@@ -56,8 +56,9 @@ from nlme.pack_run import (
 )
 from nlme.settings_words import (
     nlme_words_text, NW_STATUS, NW_MODEL, NW_METHOD, NW_ERROR, NW_Q, NW_OMEGA_FULL, NW_N_THETA, NW_N_OMEGA,
-    NW_N_SIGMA, NW_C, NW_MAX_ITER, NW_TOL, NW_MAX_INNER, NW_COVARIANCE, NW_MATRIX, NW_DOSE_ALAG, NW_DOSE_F,
-    NW_OMEGA_BLOCK_FIXED, NW_NCOV_NEEDED, NW_SAEM_STATUS, NW_SAEM, NW_ETA_OF, NW_ETA_KIND, NW_THETA, NW_OMEGA,
+    NW_N_SIGMA, NW_C, NW_MAX_ITER, NW_TOL, NW_MAX_INNER, NW_COVARIANCE, NW_MATRIX, NW_DOSE_ALAG, NW_DOSE_FRD,
+    NW_DOSE_BIT_F, NW_DOSE_BIT_R, NW_DOSE_BIT_D, NW_OMEGA_BLOCK_FIXED, NW_NCOV_NEEDED, NW_SAEM_STATUS, NW_SAEM,
+    NW_ETA_OF, NW_ETA_KIND, NW_THETA, NW_OMEGA,
     NW_SIGMA, NW_COV, NW_THETA_BOUNDS, NW_THETA_FIXED, NW_COV_BOUNDS, NW_COV_FIXED, NW_OMEGA_FIXED, NW_SIGMA_FIXED,
     NW_WORDS,
 )
@@ -164,7 +165,11 @@ def nlme_settings_of_words(words: List[Float64]) raises -> NlmeSettings:
     st.sigma_fixed[0] = words[NW_SIGMA_FIXED] != 0.0
     st.sigma_fixed[1] = words[NW_SIGMA_FIXED + 1] != 0.0
     st.dose_alag = words[NW_DOSE_ALAG] != 0.0
-    st.dose_f = words[NW_DOSE_F] != 0.0
+    # lane w802: one word, the sum of 1 (F1), 2 (R1), 4 (D1)
+    var frd = Int(words[NW_DOSE_FRD])
+    st.dose_f = (frd & NW_DOSE_BIT_F) != 0
+    st.dose_r = (frd & NW_DOSE_BIT_R) != 0
+    st.dose_d = (frd & NW_DOSE_BIT_D) != 0
     return st^
 
 
