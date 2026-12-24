@@ -24,11 +24,14 @@ from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from nlme.layout import nlme_removed_defines
 from nlme.layout import (
-    MK, MQ, OUT_STRIDE, OUT_LO, DG_STRIDE, RF_STRIDE, RI_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE,
+    MK, MQ, OUT_STRIDE, OUT_LO, DG_STRIDE, ST_STRIDE, SP_METHOD, METHOD_LAPLACE,
     NLME_OBJ_BOTH,
 )
 from nlme.reduce import red_chunks, red_pass_cell, cross_row
 from nlme.records import NlmeRecords
+from nlme.records_device import (
+    NlmeDeviceRecords, nlme_fitted_eta_kernel, nlme_input_order_kernel, nlme_records_upload,
+)
 from nlme.spec import Spec, spec_read, NF, NI
 from nlme.diagnostics import nlme_subject_stats
 from nlme.driver import NlmeBackend, nlme_first_over
@@ -136,6 +139,18 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
     var over_sub: Int            # its subject, -1 for none
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeRecords, q: Int, p: Int) raises:
+        """Over the host's records, uploaded here."""
+        var held = nlme_records_upload(process_ctx[_NLME_CTX_SLOT](), rec)
+        # lane w802, the X variant: the subjects' IDs stay on the host (moved out of the records, not copied):
+        # `overflow_id`
+        comptime if Self.X:
+            swap(held.ids, rec.sub_id)
+        self = Self(spec^, fs^, held^, q, p)  # its wait ends the copies out of `rec`
+        _ = rec^
+
+    def __init__(out self, var spec: List[Int32], var fs: List[Float32], var rec: NlmeDeviceRecords, q: Int,
+                 p: Int) raises:
+        """Over records that are on the device (nlme/records_device.mojo)."""
         nlme_removed_defines()
         var ctx = process_ctx[_NLME_CTX_SLOT]()
         self.n_sub = rec.n_sub
@@ -159,19 +174,11 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
         self.pas_np = npp
         var d_spec = ctx.enqueue_create_buffer[DType.int32](len(spec))
         var d_fs = ctx.enqueue_create_buffer[DType.float32](len(fs))
-        var d_rf = ctx.enqueue_create_buffer[DType.float32](n_rec * RF_STRIDE)
-        var d_ri = ctx.enqueue_create_buffer[DType.int32](n_rec * RI_STRIDE)
-        var d_off = ctx.enqueue_create_buffer[DType.int32](n_sub + 1)
-        var d_cov = ctx.enqueue_create_buffer[DType.float32](len(rec.sub_cov))
         var d_eta_a = ctx.enqueue_create_buffer[DType.float32](n_sub * MQ)
         var d_eta_b = ctx.enqueue_create_buffer[DType.float32](n_sub * MQ)
         var zeros = List[Float32](length=n_sub * MQ, fill=Float32(0.0))
         ctx.enqueue_copy(dst_buf=d_spec, src_ptr=spec.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=d_fs, src_ptr=fs.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=d_rf, src_ptr=rec.rf.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=d_ri, src_ptr=rec.ri.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=d_off, src_ptr=rec.sub_off.unsafe_ptr())
-        ctx.enqueue_copy(dst_buf=d_cov, src_ptr=rec.sub_cov.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=d_eta_a, src_ptr=zeros.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=d_eta_b, src_ptr=zeros.unsafe_ptr())
         ctx.synchronize()
@@ -179,12 +186,13 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
         _ = zeros^
         _ = spec^
         _ = fs^
-        # lane w802, the X variant: the subjects' IDs stay on the host (moved out of the records, not copied):
-        # `overflow_id`
         self.h_ids = List[Float32]()
-        comptime if Self.X:
-            swap(self.h_ids, rec.sub_id)
+        swap(self.h_ids, rec.ids)  # the X variant's (empty otherwise)
         self.over_sub = -1
+        self.d_rf = rec.rf.copy()
+        self.d_ri = rec.ri.copy()
+        self.d_off = rec.off.copy()
+        self.d_cov = rec.cov.copy()
         _ = rec^
         var red = max(1, red_chunks(n_sub)) * max(OUT_STRIDE, p * p)
         self.d_phi = ctx.enqueue_create_buffer[DType.float32](OUT_STRIDE)
@@ -206,10 +214,6 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
         self.h_phi = List[Float32](length=OUT_STRIDE, fill=Float32(0.0))
         self.d_spec = d_spec^
         self.d_fs = d_fs^
-        self.d_rf = d_rf^
-        self.d_ri = d_ri^
-        self.d_off = d_off^
-        self.d_cov = d_cov^
         self.d_eta_a = d_eta_a^
         self.d_eta_b = d_eta_b^
         self.acc_is_a = True
@@ -388,6 +392,41 @@ struct NlmeDevice[K: Int = MK, L: Int = NLME_OBJ_BOTH, X: Bool = False](NlmeBack
         else:
             self.ctx.enqueue_copy(dst_buf=self.d_eta_b, src_ptr=eta.unsafe_ptr())
         self.ctx.synchronize()
+
+    def look_etas(mut self, mut sub_id: DeviceBuffer[DType.float32], ids: List[Float32], etas: List[Float32],
+                  q: Int) raises:
+        """`set_etas` at the fitted etas of each subject's ID (`etas`: len(ids) rows of q), looked up on the device
+        for subjects whose IDs are there (lane w839): two uploads, one launch, the one wait `set_etas` makes."""
+        var d_ids = self.ctx.enqueue_create_buffer[DType.float32](max(1, len(ids)))
+        var d_etas = self.ctx.enqueue_create_buffer[DType.float32](max(1, len(etas)))
+        if len(ids) > 0 and len(etas) > 0:
+            self.ctx.enqueue_copy(dst_buf=d_ids, src_ptr=ids.unsafe_ptr())
+            self.ctx.enqueue_copy(dst_buf=d_etas, src_ptr=etas.unsafe_ptr())
+        var eta = self._acc()
+        self.ctx.enqueue_function[nlme_fitted_eta_kernel](
+            sub_id.unsafe_ptr(), d_ids.unsafe_ptr(), d_etas.unsafe_ptr(), Int32(len(ids)), Int32(q), eta,
+            Int32(self.n_sub), grid_dim=(_blocks(self.n_sub, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        self.ctx.synchronize()
+        _ = d_ids^
+        _ = d_etas^
+
+    def predicted(mut self, phi: List[Float32], mut order: DeviceBuffer[DType.uint32],
+                  word: Int) raises -> List[Float32]:
+        """The diagnostics pass without residuals and its word `word` (DG_PRED, DG_IPRED) in input order, put back on
+        the device (lane w839): one value a record comes home."""
+        self._upload_phi(phi)
+        self._pas_subject(TASK_DIAG, False, False)
+        var column = self.ctx.enqueue_create_buffer[DType.float32](self.n_rec)
+        self.ctx.enqueue_function[nlme_input_order_kernel](
+            self.d_dg.unsafe_ptr(), Int32(word), order.unsafe_ptr(), column.unsafe_ptr(), Int32(self.n_rec),
+            grid_dim=(_blocks(self.n_rec, NLME_TPB), 1, 1), block_dim=(NLME_TPB, 1, 1),
+        )
+        var res = List[Float32](length=self.n_rec, fill=Float32(0.0))
+        self.ctx.enqueue_copy(dst_ptr=res.unsafe_ptr(), src_buf=column)
+        self.ctx.synchronize()
+        _ = column^
+        return res^
 
     def simulate(mut self, phi: List[Float32], seed: UInt64, n_rep: Int) raises -> List[Float32]:
         self._upload_phi(phi)

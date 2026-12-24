@@ -12,7 +12,7 @@ by lane caps-behind-c; recoverable at fb7dc9295a). The same columns serve the
 native checks. Typed Mojo only."""
 from nlme.layout import MQ, METHOD_FO, DG_STRIDE
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
-from nlme.records import NlmeRecords
+from nlme.records import NlmeRecordInput, NlmeRecords
 from nlme.driver import (
     NlmeBackend, NlmeOptions, NlmeFitResult, NlmeShape, nlme_optimize, nlme_covariance, nlme_reported,
     nlme_omega, nlme_shrinkage, _phi32, nlme_optimize_on, nlme_covariance_on, nlme_shrinkage_forms,
@@ -44,6 +44,13 @@ trait NlmeColumn:
 
     @staticmethod
     def predict(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+        ...
+
+    @staticmethod
+    def predict_handed(input: NlmeRecordInput, x_word: Int, req: NlmeRequest, ids: List[Float32],
+                       etas: List[Float32], word: Int) raises -> List[Float32]:
+        """`predict` of records whose ID and TIME are a slot of this column's device (`x_word`, negative), at the etas
+        of the fitted subjects `ids`: the diagnostics' word `word` in input order (lane w839)."""
         ...
 
     @staticmethod

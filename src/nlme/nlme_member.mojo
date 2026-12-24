@@ -20,7 +20,8 @@ THE MEMBER ENTRY `nlme_member_v2` (core/member_abi.mojo), one kind (0):
              0). In the door's order: the constructor values' packed refusal, `nlme_request`, SAEM's values
              (method='saem'), the records, the column's fit; the fitted blocks below replace the state's
   PREDICT    no query: predict (option word 0: kind, 0 'ipred', 1 'pred'; the keyword arrays' headers from word 1);
-             x ID and TIME; dst n float32 values (n x 1 or 1 x n). Not fitted: NotFittedError, after the constructor
+             x ID and TIME, in a GPU library also a slot of its device (MEMBER_DEVICE_X_PREDICT: the records are then
+             built there, nlme/records_device.mojo); dst n float32 values (n x 1 or 1 x n). Not fitted: NotFittedError, after the constructor
              values' checks (the door's order)
              query 0: simulate (option words 0 seed, 1 n_replicates, 0 None; the keyword arrays' headers from word 2);
              dst r x n float32, r = n_replicates or 1
@@ -58,8 +59,9 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
-    MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
+    MEMBER_FIT_OPTIONS, MEMBER_DEVICE_X_PREDICT, member_call_from_spans, member_unsupported,
 )
+from core.member_device_io import MemberHanded, member_handoff_route
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -762,6 +764,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
 def _nlme_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            # a prediction's ID and TIME are read from a slot of the device (lane w839; nlme/records_device.mojo)
+            if member_handoff_route(call[].route):
+                return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if call[].param_count < NW_WORDS or not call[].params:
@@ -835,7 +841,15 @@ def nlme_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
                    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the NLME family (schema `MEMBER_ABI`)."""
     try:
-        var word = _nlme_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        # a prediction's X that is a slot of the device (lane w839): the operation finds THE FOLD X WORD in `x.data`, and
+        # the kernel that builds the records tests ID and TIME in their own words; one compare for any other call
+        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "NonlinearMixedEffects")
+        var word = 0
+        try:
+            word = _nlme_member(operation, address)
+        finally:
+            handed.close(_CallPtr(unsafe_from_address=address))
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # has its lock, the unit entries (nlme/unit_kx_*.mojo, unit_base_host.mojo) are API tables published once,

@@ -9,7 +9,8 @@ Generic over the width K (and the fit over L), so a binary compiles only the ker
 units nlme/route_device.mojo and nlme/unit_*_device.mojo were deleted by lane caps-behind-c). predict, simulate and SAEM's FOCEI backend never launch the Laplace kernel: NLME_OBJ_PLAIN."""
 from nlme.layout import SP_METHOD, METHOD_FOCEI, NLME_OBJ_PLAIN
 from nlme.records import NlmeRecords
-from nlme.driver import NlmeFitResult
+from nlme.records_device import NlmeHandedRecords
+from nlme.driver import NlmeFitResult, _phi32
 from nlme.fit import NlmeRequest, nlme_fit_on, nlme_predict_on, nlme_simulate_on
 from nlme.device_backend import NlmeDevice
 from nlme.saem_types import SaemSettings, SaemFitResult, saem_classes, saem_words, saem_check
@@ -32,6 +33,18 @@ def nlme_device_predict[K: Int, X: Bool = False](var rec: NlmeRecords, req: Nlme
     var dg = nlme_predict_on(be, req)
     _ = be^
     return dg^
+
+
+def nlme_device_predict_handed[K: Int, X: Bool = False](
+    mut h: NlmeHandedRecords, req: NlmeRequest, ids: List[Float32], etas: List[Float32], word: Int
+) raises -> List[Float32]:
+    """`nlme_device_predict` over records built on the device (lane w839): the fitted etas are looked up there too, and
+    only the answer, one word a record in input order, comes back."""
+    var be = NlmeDevice[K, NLME_OBJ_PLAIN, X](req.spec.copy(), req.fs.copy(), h.for_backend(), req.sh.q, req.sh.p)
+    be.look_etas(h.sub_id, ids, etas, req.sh.q)
+    var out = be.predicted(_phi32(req.phi), h.order, word)
+    _ = be^
+    return out^
 
 
 def nlme_device_simulate[K: Int, X: Bool = False](var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:

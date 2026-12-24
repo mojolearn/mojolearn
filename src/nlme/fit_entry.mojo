@@ -218,10 +218,12 @@ struct NlmeRecordTable(Movable):
     (the call's own storage, alive for the call), as the door reads each admitted column where it is."""
     var items: List[Float32]
     var input: NlmeRecordInput
+    var x_word: Int   # THE FOLD X WORD of a slot of the device that holds ID and TIME (negative; `items` is empty then)
 
-    def __init__(out self, var items: List[Float32], var input: NlmeRecordInput):
+    def __init__(out self, var items: List[Float32], var input: NlmeRecordInput, x_word: Int = 0):
         self.items = items^
         self.input = input^
+        self.x_word = x_word
 
 
 def _keyword_name(j: Int) -> String:
@@ -261,7 +263,8 @@ def nlme_record_table(x_data: Int, rows: Int, cols: Int, x_stride: Int, x_offset
     the keyword arrays AMT .. ADDL and COV from the method's option words at `params` (`param_count` words; headers
     from word `first`, module note on NLME_KEYWORD_ITEMS). The refusals are the door's, in its order: a 1-D item's
     rank (admit_x's words), emptiness, its length against ID's; COV's rows; COV's width against the covariate effects.
-    The split of ID and TIME is one parallel pass over the rows; nothing else is copied."""
+    The split of ID and TIME is one parallel pass over the rows; nothing else is copied. A negative `x_data` is THE
+    FOLD X WORD of a slot of the device: the same admission, and no split."""
     if cols != NLME_TABLE_ITEMS:
         raise Error("ValueError: mojolearn core C API: NonlinearMixedEffects takes X as the records' ID and TIME "
                     "columns (rows x 2; AMT, EVID, MDV, RATE, CMT, SS, II, ADDL and COV are keyword arrays, as "
@@ -314,6 +317,12 @@ def nlme_record_table(x_data: Int, rows: Int, cols: Int, x_stride: Int, x_offset
     if ncov < ncov_needed:
         raise Error("ValueError: the covariate effects read COV column " + String(ncov_needed - 1) + " but COV has "
                     + String(ncov) + " column(s)")
+    if x_data < 0:
+        # a prediction's X handed as a slot of the device (core/member_device_io.mojo `MemberHanded`): nothing of it is
+        # read here (nlme/records_device.mojo reads it there)
+        return NlmeRecordTable(List[Float32](), NlmeRecordInput(n, ncov, model, with_dv, 0, 0, 0, addr[0], addr[1],
+                                                                addr[2], addr[3], addr[4], addr[5], addr[6], addr[7],
+                                                                cov), x_data)
     var items = List[Float32](length=max(1, n * NLME_TABLE_ITEMS), fill=Float32(0.0))
     var ip = _F32P(unsafe_from_address=Int(items.unsafe_ptr()))
     var xp = _F32P(unsafe_from_address=x_data)
@@ -537,15 +546,16 @@ def nlme_predict_run[C: NlmeColumn](var req: NlmeRequest, table: NlmeRecordTable
     """PREDICT (the door's `_nlme_predict` RUN, :771-811) over the caller's request: the fitted phi, each subject's
     fitted etas by id (eta 0 for an id the fit did not see), the column's predict, PRED or IPRED in input order."""
     req.phi = fitted.phi.copy()
-    var rec = nlme_records(table.input)
-    ref fids = fitted.f32[1]
-    ref feta = fitted.f32[0]
-    req.eta = nlme_fitted_etas(Int(rec.sub_id.unsafe_ptr()), rec.n_sub, Int(fids.unsafe_ptr()), len(fids),
-                               Int(feta.unsafe_ptr()), req.sh.q)
     req.pred_only = True
+    var word = DG_PRED if pred else DG_IPRED
+    if table.x_word < 0:
+        # ID and TIME are a slot of the device (lane w839): the column builds the records there
+        return C.predict_handed(table.input, table.x_word, req, fitted.f32[1], fitted.f32[0], word)
+    var rec = nlme_records(table.input)
+    req.eta = nlme_fitted_etas(rec.sub_id, rec.n_sub, fitted.f32[1], fitted.f32[0], req.sh.q)
     var order = rec.order.copy()
     var dg = C.predict(rec^, req)
-    return _scatter(dg, DG_STRIDE, order, DG_PRED if pred else DG_IPRED)
+    return _scatter(dg, DG_STRIDE, order, word)
 
 
 def nlme_simulate_run[C: NlmeColumn](var req: NlmeRequest, table: NlmeRecordTable, phi: List[Float64], seed: Int,
