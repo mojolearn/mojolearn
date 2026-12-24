@@ -712,12 +712,14 @@ def _sp_place_keys(t: Int, g: GA):
     in S_XY (the cells are theirs: less than a unit from the place, inside the search's margin), then the low ones."""
     var n = _ip(g, P_N)
     var xy = _f(g, S_XY)
+    var places = _l(g, S_IXY)
     for e in range(2):  # small-loop(the two axes)
-        var high = Int64(Int(xy.unsafe_load(2 * t + e)))
-        var low = Int64(Int(xy.unsafe_load(2 * n + 2 * t + e)))
-        _l(g, S_IXY).unsafe_store(2 * t + e, (high << Int64(SP_PLACE_BITS)) + low)
+        var high = Int64(Int(xy[2 * t + e]))
+        var low = Int64(Int(xy[2 * n + 2 * t + e]))
+        places[2 * t + e] = (high << Int64(SP_PLACE_BITS)) + low
     var c = _cell_xy(g, t)
-    _l(g, S_CKEY).unsafe_store(t, Int64(c[1] * _ip(g, P_GX) + c[0]) * Int64(n) + Int64(t))
+    var keys = _l(g, S_CKEY)
+    keys[t] = Int64(c[1] * _ip(g, P_GX) + c[0]) * Int64(n) + Int64(t)
 
 
 @always_inline

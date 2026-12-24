@@ -3,7 +3,7 @@ diff --git a/signal/samples_cells.mojo b/signal/samples_cells.mojo
 +++ b/signal/samples_cells.mojo
 @@ -164,6 +164,6 @@
              var own = CW(row[2 * j], row[2 * j + 1])
-             var below = CW(dneg(a.unsafe_load((k + 1) * n + j)), D64_ZERO)
+             var below = CW(dneg(a[(k + 1) * n + j]), D64_ZERO)
              if j == k + 1:
 -                below = cw_add(below, s)
 +                below = cw_add(below, CW(D64_ZERO, D64_ZERO))  # SABOTAGE w834-states-shift: the frequency reaches the first state alone, both columns

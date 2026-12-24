@@ -140,29 +140,29 @@ def _of_states(a: DW, n: Int, s: CW) -> CW:
     var row = Array[UInt64, 2 * RESPONSE_STATES](fill=D64_ZERO)
     var out_row = Array[UInt64, 2 * RESPONSE_STATES](fill=D64_ZERO)
     var b = n * n
-    var last = CW(a.unsafe_load(b + 2 * n), D64_ZERO)
+    var last = CW(a[b + 2 * n], D64_ZERO)
     if n == 0:
         return last
     for j in range(n):  # the states
-        row[2 * j] = dneg(a.unsafe_load(j))
-        out_row[2 * j] = a.unsafe_load(b + n + j)
+        row[2 * j] = dneg(a[j])
+        out_row[2 * j] = a[b + n + j]
     row[0] = dadd(row[0], s.re)
     row[1] = s.im
-    var side = CW(a.unsafe_load(b), D64_ZERO)
+    var side = CW(a[b], D64_ZERO)
     for k in range(n - 1):  # the states but the last
         var here = CW(row[2 * k], row[2 * k + 1])
-        var next = CW(dneg(a.unsafe_load((k + 1) * n + k)), D64_ZERO)
+        var next = CW(dneg(a[(k + 1) * n + k]), D64_ZERO)
         var turned = dgt(dabs(next.re), dadd(dabs(here.re), dabs(here.im)))
         var pivot = next if turned else here
         var down = cw_div(here if turned else next, pivot)
         var out_share = cw_div(CW(out_row[2 * k], out_row[2 * k + 1]), pivot)
-        var next_side = CW(a.unsafe_load(b + k + 1), D64_ZERO)
+        var next_side = CW(a[b + k + 1], D64_ZERO)
         var pivot_side = next_side if turned else side
         last = cw_add(last, cw_mul(out_share, pivot_side))
         side = cw_sub(side if turned else next_side, cw_mul(down, pivot_side))
         for j in range(k + 1, n):  # the states after it
             var own = CW(row[2 * j], row[2 * j + 1])
-            var below = CW(dneg(a.unsafe_load((k + 1) * n + j)), D64_ZERO)
+            var below = CW(dneg(a[(k + 1) * n + j]), D64_ZERO)
             if j == k + 1:
                 below = cw_add(below, s)
             var top = below if turned else own
@@ -323,11 +323,11 @@ def sample_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
         return cw_div(num, _from_roots(b, Int(q.unsafe_load(1)), s))
     elif OP == SA_RESPONSE_STATES_DIGITAL or OP == SA_RESPONSE_STATES_ANALOG:
         # a: H, b, c and d of q[0] states
-        var s = CW(D64_ZERO, c.unsafe_load(e))
+        var s = CW(D64_ZERO, c[e])
         comptime if OP == SA_RESPONSE_STATES_DIGITAL:
-            var sc = sx_sincos(c.unsafe_load(e))
+            var sc = sx_sincos(c[e])
             s = CW(sc[1], sc[0])
-        return _of_states(a, Int(q.unsafe_load(0)), s)
+        return _of_states(a, Int(q[0]), s)
     elif OP == SA_DELAY:
         return _delay(e, a, c, q)
     elif OP == SA_CONVOLVE2D:
