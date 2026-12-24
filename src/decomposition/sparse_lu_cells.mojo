@@ -147,14 +147,18 @@ def _search(b: StPtr, ids: I32Ptr, nc: Int, k: Int, lo: Int, hi: Int, diagonal: 
 
 
 @always_inline
+def lu_own(own: D64, top: D64, threshold: D64) -> Bool:
+    """The diagonal's magnitude `own` makes it the pivot: it is not zero and at least `threshold` times the largest."""
+    return own != D64_ZERO and dge(own, dmul(threshold, top))
+
+
+@always_inline
 def _choose(b: StPtr, nc: Int, k: Int, best: Int, on: Int, threshold: D64, mut zero: Bool) -> Int:
-    """The pivot's row: the diagonal's when it is not zero and at least `threshold` times the largest."""
+    """The pivot's row: the diagonal's when `lu_own` says so, else the largest."""
     var top = dabs(b[best * nc + k])
     zero = top == D64_ZERO
-    if on >= 0:
-        var own = dabs(b[on * nc + k])
-        if own != D64_ZERO and dge(own, dmul(threshold, top)):
-            return on
+    if on >= 0 and lu_own(dabs(b[on * nc + k]), top, threshold):
+        return on
     return best
 
 
