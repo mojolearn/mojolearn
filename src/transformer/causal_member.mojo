@@ -1081,9 +1081,12 @@ def _new(call: _CallPtr) raises:
             # which places its layers on `devices` when they are given (`load_state_dict`'s `_parallel_place`)
             var plan_slot = v.state_of(0, LM_CAUSAL_KIND_PLAN, String("plan"))
             slot.config_text = plan_slot[].config_text
-            _model_options(v, 1, slot)
-            if v.count > 5:
-                _devices_of(v.at(5), slot)  # lane w540-p4: CausalLM(plan, weights, ..., devices)
+            # the finals are in schema order: plan 0, weights 1 (None: the named arrays of load_state_dict), weight_format
+            # 2, max_positions 3, device 4, numeric_profile 5, devices 6 (lane w790: weight_format was read at weights'
+            # place, so every CausalLM(plan) was refused)
+            _model_options(v, 2, slot)
+            if v.count > 6:
+                _devices_of(v.at(6), slot)  # lane w540-p4: CausalLM(plan, weights, ..., devices)
     elif kind == LM_CAUSAL_KIND_TOKENIZER:
         if named == 1:
             # Tokenizer.from_pretrained(path, *, device)
