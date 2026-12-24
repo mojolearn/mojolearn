@@ -73,6 +73,8 @@ from core.host_column import host_items
 
 comptime HULL_NONE = Int32(-1)
 comptime HULL_FEW_TEXT = "RuntimeError: QH6214 qhull input error: not enough points to construct initial simplex (the points span fewer dimensions than they have)"
+#: `HalfspaceIntersection`: Qhull's words for an interior point that is on or beyond a halfspace (qh_sethalfspace)
+comptime HULL_OUTSIDE_TEXT = "RuntimeError: QH6023 qhull input error: feasible point is not clearly inside halfspace"
 #: the fixed order in which both columns take the points: core/shuffle_iterator.mojo's permutation of this seed
 comptime HULL_ORDER_SEED = UInt32(20251223)
 comptime _FRACTION = UInt64(0xFFFFFFFFFFFFF)
