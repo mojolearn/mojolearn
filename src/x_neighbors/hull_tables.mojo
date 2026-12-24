@@ -971,6 +971,8 @@ def _more_item[
         var held = Int(i32[at.ptr + t + 1]) - begin
         var radius = u[param + PARAM_RADIUS]
         var size = D64_ZERO
+        # (the centre is read beside a vertex from the same buffer: the untracked form of the same pointer)
+        var centre = u.unsafe_origin_cast[MutUntrackedOrigin]()
         if a0 == 3 and held > 0:
             # the solid angles of the triangles of the point and two neighbouring vertices of its region, in the region's
             # order: |2 atan2(a . (b x c), 1 + a.b + b.c + c.a)| of the three directions (SciPy's calculate_solid_angles)
@@ -978,15 +980,15 @@ def _more_item[
             var ay = _about(points, t * 3, u, at.extra, 1, radius)
             var az = _about(points, t * 3, u, at.extra, 2, radius)
             var before = at.center + 3 * Int(i32[at.ring + begin + held - 1])
-            var cx = _about(u, before, u, at.extra, 0, radius)
-            var cy = _about(u, before, u, at.extra, 1, radius)
-            var cz = _about(u, before, u, at.extra, 2, radius)
+            var cx = _about(u, before, centre, at.extra, 0, radius)
+            var cy = _about(u, before, centre, at.extra, 1, radius)
+            var cz = _about(u, before, centre, at.extra, 2, radius)
             var total = D64_ZERO
             for k in range(held):  # the region's vertices
                 var here = at.center + 3 * Int(i32[at.ring + begin + k])
-                var bx = _about(u, here, u, at.extra, 0, radius)
-                var by = _about(u, here, u, at.extra, 1, radius)
-                var bz = _about(u, here, u, at.extra, 2, radius)
+                var bx = _about(u, here, centre, at.extra, 0, radius)
+                var by = _about(u, here, centre, at.extra, 1, radius)
+                var bz = _about(u, here, centre, at.extra, 2, radius)
                 var det = dadd(
                     dsub(dmul(ax, dsub(dmul(by, cz), dmul(bz, cy))), dmul(ay, dsub(dmul(bx, cz), dmul(bz, cx)))),
                     dmul(az, dsub(dmul(bx, cy), dmul(by, cx))))

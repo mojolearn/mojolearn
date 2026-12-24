@@ -88,7 +88,8 @@ struct TensorSpline(Movable):
         self.trail = 1
         var d = len(self.t)
         if len(self.k) == 1 and len(InterpArray(a, q, 1).dims) == 0:
-            self.k = List[Int](length=d, fill=self.k[0])
+            var degree = self.k[0]
+            self.k = List[Int](length=d, fill=degree)
         if len(self.k) != d:
             raise Error("ValueError: len(t) = " + String(d) + " != len(k) = " + String(len(self.k)) + ".")
         for e in range(d):  # small-loop(the axes)

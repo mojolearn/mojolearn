@@ -456,7 +456,10 @@ def place_poles(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
         raise Error("ValueError: number of poles is " + String(len(poles)) + " but you should provide " + String(n))
     var am = _of(a_values, n, n)
     var bm = _of(b_values, n, p)
-    var spread = Singular(bm if p <= n else _turned(bm))
+    var spread_of = bm.copy()  # (a matrix of its own: `bm` is read again below)
+    if p > n:
+        spread_of = _turned(bm)
+    var spread = Singular(spread_of)
     var rank = 0
     for k in range(len(spread.s)):  # small-loop(the singular values)
         if spread.s[k] > m64(m64(spread.s[0], Float64(max(n, p))), _EPS):

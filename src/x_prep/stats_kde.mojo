@@ -83,7 +83,7 @@ def kd_weight_unit(t: Int, f: FP, q: IP):
         return
     var w = _get_d(f, p(q, 0) + 2 * t)
     _put_d(f, p(q, 4) + 2 * t, ddiv(w, _get_d(f, p(q, 2))))
-    st(f, p(q, 5) + t, 0.0 if dge(w, D64_ZERO) and deq(dsub(w, w), D64_ZERO) else 1.0)
+    st(f, p(q, 5) + t, Float32(0.0 if dge(w, D64_ZERO) and deq(dsub(w, w), D64_ZERO) else 1.0))
 
 
 def kd_sum_unit(t: Int, f: FP, q: IP):
