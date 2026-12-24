@@ -168,6 +168,14 @@
     {"function": "ndimage.minimum_filter", "fixture": "lane w797: scipy's words for a filter that compares complex numbers",
      "values": [{"key": "size", "kind": "int", "integer": 3}],
      "arrays": [{"key": "input", "dtype": "C64", "rows": 2, "cols": 0, "data": [0, 1, 1, 0]}],
-     "expect": [], "refusal": "TypeError: Complex type not supported"}
+     "expect": [], "refusal": "TypeError: Complex type not supported"},
+    {"function": "ndimage.median_filter", "fixture": "lane w801: scipy's words for a filter that orders complex numbers",
+     "values": [{"key": "size", "kind": "int", "integer": 3}],
+     "arrays": [{"key": "input", "dtype": "C128", "rows": 2, "cols": 0, "data": [0, 1, 1, 0]}],
+     "expect": [], "refusal": "TypeError: Complex type not supported"},
+    {"function": "ndimage.grey_erosion", "fixture": "lane w801: scipy asks for the element before it looks at a complex input",
+     "values": [],
+     "arrays": [{"key": "input", "dtype": "C64", "rows": 2, "cols": 0, "data": [0, 1, 1, 0]}],
+     "expect": [], "refusal": "ValueError: size, footprint, or structure must be specified"}
   ]
 }

@@ -1036,8 +1036,9 @@ def expectation_lines(expect, where):
     values (function_smoke.c `replay_case` continues past the values); else the values within the tolerance (0: the
     same float64 bits); a stated shape is judged too (the C runner does not read it). A verify test's own expectation
     (core/schema/verify_lanes.d) may state a property INSTEAD of values where the method's rule fixes no value (lane
-    w701b, nn.init.sparse_: which rows are zeroed is a random stream's): "range" [lo, hi], every element in it, or
-    "column_zeros" k, exactly k zeros in each column. A malformed expectation refuses the table (TableError): a case the
+    w701b, nn.init.sparse_: which rows are zeroed is a random stream's): "range" [lo, hi], every element in it,
+    "column_zeros" k, exactly k zeros in each column, or "in_set" [v, ..], every element one of the values (lane w801,
+    a sketch's rows, whose signs are a random stream's). A malformed expectation refuses the table (TableError): a case the
     C runner can read is one this generator can."""
     lines = []
     for x in expect:
@@ -1066,13 +1067,16 @@ def expectation_lines(expect, where):
                     line = "%s%d)" % (marked, int(line[len(marked):-1]) | EXPECT_COLUMN_BITS[column])
                 lines.append(line)
             continue
-        stated = [k for k in ("range", "column_zeros") if k in x]
+        stated = [k for k in ("range", "column_zeros", "in_set") if k in x]
         if stated:
-            if len(x) != 2 or (stated[0] == "range" and len(x["range"]) != 2):
-                raise TableError("%s: a property is one expectation of its own: {name, range: [lo, hi]} or {name, "
-                                 "column_zeros: k}" % where)
-            lines += entry_lines(x["name"], EXPECT_RANGE if stated[0] == "range" else EXPECT_COLUMN_ZEROS,
-                                 list(x["range"]) if stated[0] == "range" else [x["column_zeros"]], 0, "", -1, None)
+            if (len(x) != 2 or (stated[0] == "range" and len(x["range"]) != 2)
+                    or (stated[0] == "in_set" and not x["in_set"])):
+                raise TableError("%s: a property is one expectation of its own: {name, range: [lo, hi]}, {name, "
+                                 "column_zeros: k} or {name, in_set: [v, ..]}" % where)
+            forms = {"range": EXPECT_RANGE, "column_zeros": EXPECT_COLUMN_ZEROS, "in_set": EXPECT_IN_SET}
+            given = x[stated[0]]
+            lines += entry_lines(x["name"], forms[stated[0]], [given] if stated[0] == "column_zeros" else list(given), 0,
+                                 "", -1, None)
             continue
         if "dtype" in x:
             if x["dtype"] not in EXPECT_DTYPE_CODES:

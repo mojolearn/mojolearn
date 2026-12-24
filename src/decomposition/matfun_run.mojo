@@ -37,7 +37,8 @@ from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from decomposition.eig_general_cells import CF, GE_EPS, ge_hypot
 from decomposition.planar_kit import (
-    KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_back, mx_lend, mx_mul, mx_operand, mx_real_words, mx_schur_of, mx_solve, mx_take,
+    KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_back, mx_joined, mx_lend, mx_mul, mx_operand, mx_real_words, mx_schur_of,
+    mx_solve, mx_split, mx_take,
 )
 from decomposition.tri_wave_cells import TW_PARLETT, TW_SIGN, TW_SQRT, tw_clog
 from decomposition.tri_wave_run import Planar, tw_log, tw_run, tw_spread
@@ -367,9 +368,16 @@ def mf_power[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, power: Fl
             _ = len(l.re)  # lent to the kit above
         finally:
             kit.close()
-        if scaled.is_complex():
-            notes.host_ran("fractional_matrix_power", MF_BLOCKS_PART, MF_BLOCKS_WHY)
-        u = _exp_planar(a, scaled)
+        comptime if PAIRS:
+            var words = mx_joined(a, scaled)
+            var made = List[Float32](length=2 * n * n, fill=Float32(0.0))
+            linalg_fn_expm_pairs_into(a, Int(words.unsafe_ptr()), made, 1, n)
+            _ = len(words)  # read through its address above
+            u = mx_split(a, made, n, n)
+        else:
+            if scaled.is_complex():
+                notes.host_ran("fractional_matrix_power", MF_BLOCKS_PART, MF_BLOCKS_WHY)
+            u = _exp_planar(a, scaled)
     var last = _kit(a)
     try:
         var zk = mx_lend(last, z)

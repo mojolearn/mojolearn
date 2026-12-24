@@ -386,10 +386,10 @@ where the exponential reads them); the Riccati pencils' layout and scaling; `eig
 kit matrix); `cossin`'s whole `u`, `cs` and `vh`.
 COMPLEX INPUT of `linalg.expm`, `linalg_matrix.json`, `linalg_structured.json` and ndimage's linear filters, `shift` and
 `rotate`: written by lane w797 (`decomposition/cplx_cells.mojo`, `cplx_run.mojo`, `cplx_factor_run.mojo`,
-`cplx_ldl_run.mojo`, `structured_pairs.mojo`, `image/ndi_pairs.mojo`), NOT COMPILED, NOT RUN. Left of it: the layout of
-complex parts, real block forms and bands between the kernels is host code on a GPU column too (move it with the block
-matrices above), with a notice except in `linalg.expm` (`gemm/linalg_fn_entry.mojo` `_expm_pairs`); `clarkson_woodruff_transform` of a
-complex matrix has no value test (its signs are drawn); then the other
+`cplx_ldl_run.mojo`, `structured_pairs.mojo`, `image/ndi_pairs.mojo`), audited and completed by lane w801 (a Hermitian
+matrix's own solver, `decomposition/cplx_eigh_run.mojo`; the parts, real forms, bands and QR updates laid out by kernels),
+NOT COMPILED, NOT RUN. A complex `expm_cond`, `expm_frechet(method='blockEnlarge')` and Riccati pencil are laid out where
+the real ones are (above, with the same notices), and move with them; then the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
 DOP853 and Radau, not compiled, not run; LSODA is not: `odeint` runs BDF and says so, lane w751a); `solve_bvp` and the
