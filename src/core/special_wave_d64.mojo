@@ -19,6 +19,15 @@ which each recurrence is stable, and the sums with the basis functions are made 
                      P_n^m'(0) for an odd n - m, without the phase (-1)^m, as SciPy's
   sx_spheroidal_radial  R_mn^(1)(c, x) and its derivative by the sum over spherical Bessel functions (30.11.3)
 
+  sx_spheroidal_second  R_mn^(2)(c, x) and its derivative: that sum over the spherical Bessel functions of the second kind from x
+                     = max(4, sqrt n) on, where it loses nothing; nearer, Taylor steps of the equation inward from there, the
+                     direction in which the second solution grows
+  sx_mathieu_coefficient  a Fourier coefficient A or B of ce_m or se_m
+  sx_mathieu_modified   Mc_m^(1) or Mc_m^(2), Ms_m^(1) or Ms_m^(2) of a real x and q >= 0 and the derivative: the sums of products of
+                     two Bessel functions at sqrt(q) exp(-+x) (28.24.2 to 28.24.5, the first with J, the second with Y) over a
+                     row s whose coefficient is not small
+The functions with a characteristic value given take it for the matrix's own.
+
 THE CAPS: the matrix has the rows its solution needs, half the root of m^2 + 7 q (of n^2 + 2 c^2) and forty more, at most
 10^6 for a Mathieu value and 2000 for a spheroidal function (n and c to 1000); NaN past them. No state, no allocation, no
 launch."""
@@ -27,7 +36,8 @@ from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfrom_int, dge, dgt, disnan,
     dle, dlt, dmul, dneg, dpow, dsqrt, dsub, dto_int,
 )
-from core.special_bessel_more_d64 import sx_spherical, BD_J
+from core.special_bessel_d64 import sx_jv, sx_yv
+from core.special_bessel_more_d64 import sx_spherical, BD_J, BD_Y
 from core.special_d64 import sd_gammaln_pub, _sd_is_inf, _sd_is_integer
 from core.special_elem_d64 import sx_cosdg, sx_sindg
 from core.special_legendre_d64 import sphere_start, sphere_step, sphere_value
@@ -44,6 +54,8 @@ comptime _SEVEN = bitcast[DType.uint64](Float64(7.0))
 comptime _THOUSAND = bitcast[DType.uint64](Float64(1000.0))
 comptime _ROWS_MAX = bitcast[DType.uint64](Float64(1.0e6))
 comptime _ROOT_HALF = bitcast[DType.uint64](Float64(0.7071067811865476))
+comptime _FIFTIETH = bitcast[DType.uint64](Float64(0.02))
+comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
 #: below it q is 0 to every word of the answer
 comptime _NOTHING = bitcast[DType.uint64](Float64(1.0e-100))
 #: a coefficient past it is made 1 and the sums with it
@@ -53,6 +65,12 @@ comptime _LARGE = bitcast[DType.uint64](Float64(1.0e10))
 comptime _TASK_MATHIEU = 0
 comptime _TASK_ANGLE = 1
 comptime _TASK_RADIAL = 2
+comptime _TASK_RADIAL_SECOND = 3
+#: one row's coefficient, the row in `c`
+comptime _TASK_ROW = 4
+#: the modified Mathieu functions of the first and of the second kind, their row s in `c`
+comptime _TASK_MODIFIED = 5
+comptime _TASK_MODIFIED_SECOND = 6
 
 
 @always_inline
@@ -85,27 +103,100 @@ def _sphere_slope(l: Int, m: Int, x: D64, own: D64, before: D64) -> D64:
     return ddiv(dsub(lift, dmul(dmul(dfrom_int(l), x), own)), square)
 
 
+@always_inline
+def _sign_share[KIND: Int](k: Int, r: Int, q: D64) -> D64:
+    """Row k's part (the harmonic r) in the sum whose sign is known: ce_m or se_m' at 0, or, for q > 0, whichever of the function
+    and its slope is not 0 at pi / 2."""
+    var far = dgt(q, D64_ZERO)
+    var order = dfrom_int(r)
+    var weight: D64
+    comptime if KIND == WAVE_CE_EVEN or KIND == WAVE_CE_ODD:
+        weight = order if KIND == WAVE_CE_ODD and far else D64_ONE
+        if r == 0:  # the symmetric matrix holds sqrt(2) A_0
+            weight = _ROOT_HALF
+    else:
+        weight = D64_ONE if KIND == WAVE_SE_ODD and far else order
+    return _signed(weight, far and (k & 1) != 0)
+
+
+@always_inline
+def _bessel_pair[SECOND: Bool](order: D64, u: D64) -> Pair:
+    """J, or Y (`SECOND`), of a whole order at u > 0, and u times its derivative."""
+    comptime if SECOND:
+        var here = sx_yv(order, u)
+        if _sd_is_inf(here):
+            return Pair(here, dneg(here))
+        return Pair(here, dsub(dmul(order, here), dmul(u, sx_yv(dadd(order, D64_ONE), u))))
+    else:
+        var here = sx_jv(order, u)
+        return Pair(here, dsub(dmul(order, here), dmul(u, sx_jv(dadd(order, D64_ONE), u))))
+
+
+@always_inline
+def _crossed[SECOND: Bool](one: Int, two: Int, small: D64, large: D64, past: Bool) -> Pair:
+    """J_one(small) Z_two(large), Z = J or Y, and its derivative in x, small = sqrt(q) exp(-x) and large = sqrt(q) exp(x). 0 where the
+    first factor is 0, and in a row `past` the divisor's where Y has left float64's range: q is so small there that the row's
+    share of the sum is nothing."""
+    var p = _bessel_pair[False](dfrom_int(abs(one)), small)
+    if deq(p[0], D64_ZERO) and deq(p[1], D64_ZERO):
+        return Pair(D64_ZERO, D64_ZERO)
+    var r = _bessel_pair[SECOND](dfrom_int(abs(two)), large)
+    if past and _sd_is_inf(r[0]):
+        return Pair(D64_ZERO, D64_ZERO)
+    # C_-n = (-1)^n C_n of both kinds
+    var turned = (one < 0 and (one & 1) != 0) != (two < 0 and (two & 1) != 0)
+    var slope = dsub(dmul(p[0], r[1]), dmul(p[1], r[0]))
+    return Pair(_signed(dmul(p[0], r[0]), turned), _signed(slope, turned))
+
+
 def _basis[TASK: Int, KIND: Int](k: Int, index: Int, a: D64, b: D64, x: D64, c: D64) -> Four:
     """(f, f', g, 0) of row k: its basis function at x and the derivative, and its part in the sum that fixes the size or the
     sign."""
-    comptime if TASK == _TASK_MATHIEU:
+    comptime if TASK == _TASK_ROW:
+        # the coefficient itself, and the sign's sum at x = 0 or pi / 2 as for the function
+        var size = D64_ZERO
+        if k == dto_int(c):
+            size = _ROOT_HALF if KIND == WAVE_CE_EVEN and k == 0 else D64_ONE
+        return Four(size, D64_ZERO, _sign_share[KIND](k, wave_order[KIND](k, 0), a), D64_ZERO)
+    elif TASK == _TASK_MODIFIED or TASK == _TASK_MODIFIED_SECOND:
+        comptime SECOND = TASK == _TASK_MODIFIED_SECOND
+        var s = dto_int(c)
+        # the second order is ahead by the order's rest: 0 of ce_2r, 1 of the odd ones, 2 of se_2r+2
+        var ahead = 0
+        comptime if KIND == WAVE_CE_ODD or KIND == WAVE_SE_ODD:
+            ahead = 1
+        elif KIND == WAVE_SE_EVEN:
+            ahead = 2
+        var root = dsqrt(a)
+        var grow = dexp(x)
+        var small = ddiv(root, grow)
+        var large = dmul(root, grow)
+        var one = _crossed[SECOND](k - s, k + s + ahead, small, large, k > s)
+        var two = _crossed[SECOND](k + s + ahead, k - s, small, large, k > s)
+        comptime if KIND == WAVE_SE_ODD or KIND == WAVE_SE_EVEN:
+            two = Pair(dneg(two[0]), dneg(two[1]))
+        var f = dadd(one[0], two[0])
+        var f1 = dadd(one[1], two[1])
+        var turned = ((k - index) & 1) != 0
+        var g = D64_ONE if k == s else D64_ZERO
+        comptime if KIND == WAVE_CE_EVEN:  # the symmetric matrix holds sqrt(2) A_0; the sum's divisor is 2 A_0 at s = 0
+            if k == 0:
+                f = dmul(f, _ROOT_HALF)
+                f1 = dmul(f1, _ROOT_HALF)
+                if s == 0:
+                    g = dmul(D64_TWO, _ROOT_HALF)
+        return Four(_signed(f, turned), _signed(f1, turned), g, D64_ZERO)
+    elif TASK == _TASK_MATHIEU:
         var r = wave_order[KIND](k, 0)
         var order = dfrom_int(r)
         var angle = dmul(order, x)
-        var far = dgt(a, D64_ZERO)  # the sign is taken at pi / 2
-        var alternates = far and (k & 1) != 0
+        var share = _sign_share[KIND](k, r, a)
         comptime if KIND == WAVE_CE_EVEN or KIND == WAVE_CE_ODD:
-            var weight = order if KIND == WAVE_CE_ODD and far else D64_ONE
-            var f = sx_cosdg(angle)
-            var f1 = dneg(dmul(order, sx_sindg(angle)))
             if r == 0:  # the symmetric matrix holds sqrt(2) A_0
-                f = _ROOT_HALF
-                f1 = D64_ZERO
-                weight = _ROOT_HALF
-            return Four(f, f1, _signed(weight, alternates), D64_ZERO)
+                return Four(_ROOT_HALF, D64_ZERO, share, D64_ZERO)
+            return Four(sx_cosdg(angle), dneg(dmul(order, sx_sindg(angle))), share, D64_ZERO)
         else:
-            var weight = D64_ONE if KIND == WAVE_SE_ODD and far else order
-            return Four(sx_sindg(angle), dmul(order, sx_cosdg(angle)), _signed(weight, alternates), D64_ZERO)
+            return Four(sx_sindg(angle), dmul(order, sx_cosdg(angle)), share, D64_ZERO)
     else:
         var m = dto_int(b)
         var l = wave_order[KIND](k, m)
@@ -128,6 +219,11 @@ def _basis[TASK: Int, KIND: Int](k: Int, index: Int, a: D64, b: D64, x: D64, c: 
             var turned = _signed(g, ((k - index) & 1) != 0)
             var order = dfrom_int(l)
             var at = dmul(c, x)
+            comptime if TASK == _TASK_RADIAL_SECOND:
+                var value = sx_spherical[BD_Y](order, at, D64_ZERO)
+                if _sd_is_inf(value) and k > index:  # (its coefficient is 0 to every word long before)
+                    return Four(D64_ZERO, D64_ZERO, g, D64_ZERO)
+                return Four(dmul(turned, value), dmul(turned, dmul(c, sx_spherical[BD_Y](order, at, D64_ONE))), g, D64_ZERO)
             if deq(x, D64_ZERO):
                 # j_l(c x) / x^m at 0: c^m / (2 m + 1)!! for l = m, and for l = m + 1 that much of the derivative
                 if l > m + 1:
@@ -290,6 +386,88 @@ def sx_mathieu(m: D64, q: D64, x: D64, second: D64) -> Pair:
     if odd:
         return _mathieu_sum[WAVE_SE_EVEN](rows, (order >> 1) - 1, q, value, x)
     return _mathieu_sum[WAVE_CE_EVEN](rows, order >> 1, q, value, x)
+
+
+@always_inline
+def _coefficient_of[KIND: Int](rows: Int, index: Int, q: D64, value: D64, row: Int) -> D64:
+    """The coefficient of row `row`, the function normalized and its sign fixed as `_mathieu_sum` does."""
+    if row >= rows:
+        return D64_ZERO
+    var r = _two_ways[_TASK_ROW, KIND](rows, index, q, D64_ZERO, value, D64_ZERO, dfrom_int(row))
+    var turned = dlt(r[2], D64_ZERO) != (dgt(q, D64_ZERO) and (index & 1) != 0)
+    return _signed(ddiv(r[0], dsqrt(r[3])), turned)
+
+
+def sx_mathieu_coefficient(m: D64, q: D64, second: D64, row: Int) -> D64:
+    """The coefficient of cos(2 k x) or cos((2 k + 1) x) in ce_m, or of sin((2 k + 1) x) or sin((2 k + 2) x) in se_m (`second` not
+    0), k = `row` (DLMF 28.4)."""
+    var odd = not deq(second, D64_ZERO)
+    if _mathieu_bad(m, q, odd):
+        return D64_NAN
+    var order = dto_int(m)
+    var index = (order >> 1) - 1 if odd and (order & 1) == 0 else order >> 1
+    if dlt(dabs(q), _NOTHING):
+        if row != index:
+            return D64_ZERO
+        return _ROOT_HALF if order == 0 else D64_ONE
+    var rows = _mathieu_rows(m, q)
+    if rows == 0:
+        return D64_NAN
+    var value = _mathieu_eigen(m, q, odd, rows)
+    if (order & 1) != 0:
+        if odd:
+            return _coefficient_of[WAVE_SE_ODD](rows, index, q, value, row)
+        return _coefficient_of[WAVE_CE_ODD](rows, index, q, value, row)
+    if odd:
+        return _coefficient_of[WAVE_SE_EVEN](rows, index, q, value, row)
+    return _coefficient_of[WAVE_CE_EVEN](rows, index, q, value, row)
+
+
+def _modified_sum[TASK: Int, KIND: Int](rows: Int, index: Int, q: D64, value: D64, x: D64) -> Pair:
+    """The quotient of `_two_ways`' sums at a row s whose coefficient's square is a fiftieth of the squares' sum or more, or the
+    largest seen: from the function's own number down, then up."""
+    var chosen = index
+    var most = D64_ZERO
+    for i in range(index + 12):  # small-loop(the rows tried: the first, nearly always)
+        var s = index - i if i <= index else i
+        if s >= rows:
+            break
+        var r = _two_ways[_TASK_ROW, KIND](rows, index, q, D64_ZERO, value, D64_ZERO, dfrom_int(s))
+        var share = ddiv(dmul(r[0], r[0]), r[3])
+        if dgt(share, most):
+            most = share
+            chosen = s
+        if dgt(share, _FIFTIETH):
+            break
+    var r = _two_ways[TASK, KIND](rows, index, q, D64_ZERO, value, x, dfrom_int(chosen))
+    return Pair(ddiv(r[0], r[2]), ddiv(r[1], r[2]))
+
+
+@always_inline
+def _modified_of[KIND: Int](rows: Int, index: Int, q: D64, value: D64, x: D64, third: Bool) -> Pair:
+    if third:
+        return _modified_sum[_TASK_MODIFIED_SECOND, KIND](rows, index, q, value, x)
+    return _modified_sum[_TASK_MODIFIED, KIND](rows, index, q, value, x)
+
+
+def sx_mathieu_modified(m: D64, q_in: D64, x: D64, second: Bool, of_y: Bool) -> Pair:
+    """(value, derivative) of the modified Mathieu function Mc_m, or Ms_m (`second`), of the first or the second (`of_y`) kind at a real
+    x and q >= 0; NaN for q < 0, for an m that is no order, for an infinite x and for NaN."""
+    if _mathieu_bad(m, q_in, second) or dlt(q_in, D64_ZERO) or disnan(x) or _sd_is_inf(x):
+        return Pair(D64_NAN, D64_NAN)
+    var q = _NOTHING if dlt(q_in, _NOTHING) else q_in
+    var rows = _mathieu_rows(m, q)
+    if rows == 0:
+        return Pair(D64_NAN, D64_NAN)
+    var order = dto_int(m)
+    var value = _mathieu_eigen(m, q, second, rows)
+    if (order & 1) != 0:
+        if second:
+            return _modified_of[WAVE_SE_ODD](rows, order >> 1, q, value, x, of_y)
+        return _modified_of[WAVE_CE_ODD](rows, order >> 1, q, value, x, of_y)
+    if second:
+        return _modified_of[WAVE_SE_EVEN](rows, (order >> 1) - 1, q, value, x, of_y)
+    return _modified_of[WAVE_CE_EVEN](rows, order >> 1, q, value, x, of_y)
 
 
 # ---------------------------------------------------------------- spheroidal
