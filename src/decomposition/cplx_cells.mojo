@@ -46,6 +46,13 @@ from x_decomp.jacobi2 import dev_barrier
 #: float32 words of a step: the row rotation (c, re s, im s), then the column rotation
 comptime CX_STEP = 6
 
+#: `cx_lead_of`: 1 - 2^-18
+comptime CX_LEAD_NEAR = Float32(0.99999618530273438)
+#: `cx_house`: a column below 2^-40 is lifted by 2^84. Above it the squares that underflow are 2^-46 of the sum each; lifted,
+#: the smallest normal number squares to 2^-84 and the largest column's words to 2^88
+comptime CX_LOW = Float32(9.094947017729282e-13)
+comptime CX_LIFT = 84
+
 #: two columns are orthogonal when |x^H y| is at most this times ||x|| ||y|| (2^-20, the real Jacobi's)
 comptime CX_SVD_TOL = Float32(9.5367431640625e-07)
 #: sweeps of the Jacobi iteration at most (it converges quadratically: some ten at any order that fits)
@@ -108,26 +115,53 @@ def cx_phase(z: CF) -> CF:
     return cx_over(z, r)
 
 
+@always_inline
+def cx_lead_of(x: F32Ptr, stride: Int, count: Int) -> Int:
+    """Which of `count` numbers leads: the first one whose size is within CX_LEAD_NEAR of the largest, so that two entries
+    equal up to rounding do not trade places. 0 for zeros."""
+    var most = Float32(0.0)
+    for i in range(count):
+        most = max(most, cx_size(cx_at(x, i * stride)))
+    var least = tf_mul(most, CX_LEAD_NEAR)
+    for i in range(count):
+        if cx_size(cx_at(x, i * stride)) >= least:
+            return i
+    return 0
+
+
 # ---------------------------------------------------------------- reflectors
 
 
 @always_inline
 def cx_house(h: F32Ptr, n: Int, rows: Int, col: Int, top: Int, v: F32Ptr, tau: F32Ptr):
     """The reflector that zeroes column `col` of the rows x n matrix h below row `top`: v[top] = 1, v[top + 1 ..], tau[0];
-    the column's own answer (beta, then zeros) is written here. tau 0: nothing to zero."""
+    the column's own answer (beta, then zeros) is written here. tau 0: nothing to zero. A column whose sum of squares would
+    lose bits to underflow is found times 2^CX_LIFT, as larfg rescales one (v and tau do not depend on the scale)."""
     var xn2 = Float32(0.0)
+    var most = Float32(0.0)
     for i in range(top + 1, rows):
         var x = cx_at(h, i * n + col)
+        most = max(most, max(abs(x[0]), abs(x[1])))
         xn2 = tf_fma(x[1], x[1], tf_fma(x[0], x[0], xn2))
     var zero = CF(Float32(0.0), Float32(0.0))
     cx_put(v, top, CF(Float32(1.0), Float32(0.0)))
-    if xn2 == Float32(0.0):
+    if most == Float32(0.0):
         tau.unsafe_store(0, Float32(0.0))
         for i in range(top + 1, rows):
             cx_put(v, i, zero)
             cx_put(h, i * n + col, zero)
         return
     var a = cx_at(h, top * n + col)
+    var lift = 0
+    if most < CX_LOW and _abs1(a) < CX_LOW:
+        lift = CX_LIFT
+        a = CF(tf_ldexp(a[0], lift), tf_ldexp(a[1], lift))
+        xn2 = Float32(0.0)
+        for i in range(top + 1, rows):
+            var x = cx_at(h, i * n + col)
+            var re = tf_ldexp(x[0], lift)
+            var im = tf_ldexp(x[1], lift)
+            xn2 = tf_fma(im, im, tf_fma(re, re, xn2))
     var size = cx_size(a)
     var turn = cx_phase(a)
     var norm = tf_sqrt(tf_fma(size, size, xn2))
@@ -135,9 +169,12 @@ def cx_house(h: F32Ptr, n: Int, rows: Int, col: Int, top: Int, v: F32Ptr, tau: F
     tau.unsafe_store(0, tf_div(sum, norm))
     var by = cx_over(cx_conj(turn), sum)
     for i in range(top + 1, rows):
-        cx_put(v, i, cx_mul(by, cx_at(h, i * n + col)))
+        var x = cx_at(h, i * n + col)
+        if lift != 0:
+            x = CF(tf_ldexp(x[0], lift), tf_ldexp(x[1], lift))
+        cx_put(v, i, cx_mul(by, x))
         cx_put(h, i * n + col, zero)
-    cx_put(h, top * n + col, cx_scale(-norm, turn))
+    cx_put(h, top * n + col, cx_scale(tf_ldexp(-norm, -lift), turn))
 
 
 @always_inline

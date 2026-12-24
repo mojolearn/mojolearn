@@ -214,7 +214,11 @@ def mx_beside(mut kit: LinKit, x: KitPair, y: KitPair) raises -> KitPair:
 
 
 def mx_cols(mut kit: LinKit, x: KitPair, start: Int, stop: Int) raises -> KitPair:
-    """Columns start .. stop - 1 of x."""
+    """Columns start .. stop - 1 of x, gathered on the device of a GPU library (a lent matrix goes up first)."""
+    if kit.resident:
+        _ = kit.device(x.re)
+        if x.im >= 0:
+            _ = kit.device(x.im)
     return KitPair(kit.take_cols(x.re, start, stop), kit.take_cols(x.im, start, stop) if x.im >= 0 else -1)
 
 
@@ -273,11 +277,12 @@ def mx_from_real(a: MxIntPtr, words: List[Float32], rows: Int, cols: Int) raises
     var kit = _kit(a)
     try:
         var whole = kit.borrow(Int(words.unsafe_ptr()), 2 * rows, 2 * cols)
-        var half = kit.take_cols(whole, 0, cols)
-        var turned = kit.transpose(half)
-        var re = kit.transpose(kit.take_cols(turned, 0, rows))
-        var im = kit.transpose(kit.take_cols(turned, rows, 2 * rows))
-        var p = mx_take(kit, KitPair(re, im))
+        var half = mx_cols(kit, KitPair(whole, -1), 0, cols)
+        # (the real part's rows lie before the imaginary part's: two runs of words)
+        var p = Planar(rows, cols, True)
+        var src = kit.ptr(half.re)
+        unsafe_memcpy(dest=mx_at(p.re), src=src, count=rows * cols)
+        unsafe_memcpy(dest=mx_at(p.im), src=src + rows * cols, count=rows * cols)
         _ = len(words)  # lent to the kit above
         return p^
     finally:
@@ -287,7 +292,7 @@ def mx_from_real(a: MxIntPtr, words: List[Float32], rows: Int, cols: Int) raises
 def mx_qr[DEVICE: Bool](a: MxIntPtr, x: Planar, q_cols: Int, mut q: Planar, mut r: Planar) raises:
     """x = q r with q unitary (q_cols columns, at least min(rows, cols)) and r (min(rows, cols) rows) with a real diagonal
     that is not negative: linalg.qr's rule for a complex matrix."""
-    var words = mx_joined(a, x)
+    var words = mx_joined(a, x)  # (the run's request is pairs, whichever part x has)
     var qw = List[Float32]()
     var rw = List[Float32]()
     cx_qr[DEVICE](Int(words.unsafe_ptr()), x.rows, x.cols, q_cols, qw, rw)
