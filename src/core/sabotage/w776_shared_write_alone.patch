@@ -2,8 +2,8 @@ diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
 --- a/core/member_state_ops.mojo
 +++ b/core/member_state_ops.mojo
 @@ -450,7 +450,7 @@
-             var tail = String(rest[byte=cut + 2:])
-             rest = tail^
+         if at[].shared or _is_kernel(at):
+             changed.append(path[k])
      var direct = _is_kernel(entry)
 -    if len(changed) == 0 and not direct:
 +    if len(changed) >= 0:  # SABOTAGE faults-w776-shared-write-alone: the other holders keep the old copy (both columns)

@@ -218,11 +218,11 @@
      {"attribute": "components_", "expect": [{"abs": true, "values": [1.0, 0.0, 0.0, 1.0], "tolerance": 1e-5}]}
    ]},
   {"name": "w777_nca_lda_start",
-   "fixture": "with tol=1e9 no step is taken, so components_ is the start: init='lda' takes linear discriminant analysis' scaling. X = 0, 2, 4, 6 with two classes of two: within a class the values lie 1 from the mean, variance 1 by the count and 4 / (4 - 2) = 2 without bias, so the scaling is 1 / sqrt 2 up to its sign ('pca' and 'identity' would start from 1)",
+   "fixture": "with tol=1e9 no step is taken, so components_ is the start: init='lda' takes linear discriminant analysis' scaling. X = 0, 4, 8, 12 with two classes of two: within a class the values lie 2 from the mean, and scikit-learn 1.9.1's 'svd' solver scales the within-class covariance by the count (discriminant_analysis.py _solve_svd: std = 2, fac = 1 / n_samples, so the one singular value of Xc / (2 std) is 1), so the scaling is 1 / 2 up to its sign ('pca' and 'identity' would start from 1)",
    "estimator": "NeighborhoodComponentsAnalysis", "construct": [{"param": "n_components", "kind": "int", "value": 1}, {"param": "init", "kind": "str", "value": "lda"}, {"param": "tol", "kind": "float", "value": 1e9}],
    "calls": [
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 2, 4, 6]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
-     {"attribute": "components_", "expect": [{"abs": true, "values": [0.7071067812], "tolerance": 1e-6}]}
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 4, 8, 12]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"attribute": "components_", "expect": [{"abs": true, "values": [0.5], "tolerance": 1e-6}]}
    ]},
   {"name": "w777_sobol_optimizations",
    "fixture": "the unscrambled Sobol points (identity.judged.sobol lists the first eight). Points 5, 6, 7 are (7/8, 7/8), (5/8, 1/8), (1/8, 5/8): Lloyd's cells have one corner, the centre (c, c) of the circle through them, 2 (c - 7/8)^2 = (c - 5/8)^2 + (c - 1/8)^2, c = 9/16, and the ten moves leave 1e-7 of the distances (member_cases_w769.json's circumcentre case; the first move, -0.694 of the distances, stays in the square). 'random-cd' on points 6, 7: a coordinate exchanged gives (1/8, 1/8), (5/8, 5/8) and moves the squared discrepancy by (1/16) / 4 - (1/16)^2 > 0, so none is made; on points 4, 5, (3/8, 3/8) and (7/8, 7/8), the exchange has the opposite sign and is made (one of the hundred tries takes two different points but for a chance of 2^-100) and never undone: (3/8, 7/8) and (7/8, 3/8) in either order",
@@ -343,7 +343,7 @@
       "expect": [{"of": "average", "values": [2.0, 22.0], "tolerance": 1e-6}]}
    ]},
   {"name": "w777_validation_curve_raise",
-   "fixture": "identity.judged.validation-curve's Ridge over alpha 2 and 6 (its note works the eight scores out) with error_score='raise', which changes nothing while every fit succeeds; an alpha of -1 fails its fit, and the failure is the call's (a number for error_score would stand in for the score)",
+   "fixture": "identity.judged.validation-curve's Ridge over alpha 2 and 6 (its note works the eight scores out) with error_score='raise', which changes nothing while every fit succeeds; an alpha of -1 fails its fit, and the failure is the call's (a number for error_score would stand in for the score): Ridge's own refusal of a negative alpha, a ValueError as scikit-learn's",
    "estimator": "Ridge", "construct": [],
    "calls": [
      {"function": "model_selection.validation_curve", "values": [{"key": "estimator", "ref": "$self"}, {"key": "param_name", "kind": "str", "text": "alpha"}, {"key": "param_range", "kind": "numbers", "tuple": [2.0, 6.0]}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "error_score", "kind": "str", "text": "raise"}],
@@ -351,7 +351,7 @@
       "expect": [{"of": "train_scores", "values": [0.75, 0.75, 0.4375, 0.4375], "tolerance": 1e-4}, {"of": "test_scores", "values": [-24.0, 0.4375, 0.75, -1.328125], "tolerance": 1e-4}]},
      {"function": "model_selection.validation_curve", "values": [{"key": "estimator", "ref": "$self"}, {"key": "param_name", "kind": "str", "text": "alpha"}, {"key": "param_range", "kind": "numbers", "tuple": [-1.0]}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "error_score", "kind": "str", "text": "raise"}],
       "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 2.0, 10.0, 12.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 4.0, 8.0, 16.0]}],
-      "refusal": {"contains": "alpha must be >= 0"}}
+      "refusal": {"contains": ["ValueError", "alpha must be non-negative"]}}
    ]},
   {"name": "w777_kaiming_uniform_fan_out",
    "fixture": "torch's kaiming_uniform_ with mode='fan_out' on a (1, 4) tensor, by hand: the bound is sqrt(3) sqrt(2) / sqrt(1) = sqrt 6, twice the 'fan_in' bound of identity.nn-init.kaiming-uniform (sqrt 6 / sqrt 4), so the same four words 2 u - 1 = -0.2019071579, 0.7610403299, 0.4714255333, 0.2109636068 of Generator(0) are multiplied by 2.4494897428",

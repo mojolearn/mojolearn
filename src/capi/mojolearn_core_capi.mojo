@@ -8576,7 +8576,7 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
                 # construction, unless the set_params is handed to the other library, which draws; nothing for a
                 # set_params given none)
                 seed_given_draw(given.keys, given.values, seeds)
-        member_state_write_reaches(entry)  # lane w824: a kernel's own set_params (two compares for any other state)
+        member_state_write_reaches(entry, given.keys)  # lane w824: a write to a Gaussian process kernel
         member_state_own_written(entry, given.keys)  # lane w773: a nested state a clone shares, copied for this write
         member_host_set_params(entry[].plan, entry[].state, entry[].record, given.keys, given.values)
         member_state_shared_written(entry, given.keys)  # lane w776: the other loaded states that name what was written

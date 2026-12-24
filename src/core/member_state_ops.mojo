@@ -487,24 +487,11 @@ def member_state_shared_written(entry: MemberStatePtr, keys: List[String]) raise
     var path = List[Int]()
     var changed = List[Int]()
     for k in range(len(keys)):  # small-loop(the given parameters, once per set_params)
-        var rest = keys[k].copy()
-        var at = entry
-        while True:  # small-loop(the depth of one key)
-            var cut = rest.find("__")
-            if cut < 0:
-                break
-            var newest = at
-            if at[].record.pending != 0:
-                newest = member_state_find(at[].record.pending)
-            var h = _named_state(newest, String(rest[byte=0:cut]))
-            if h <= 0:
-                break
-            at = member_state_find_held(h)
-            path.append(h)
-            if at[].shared or _is_kernel(at):
-                changed.append(h)
-            var tail = String(rest[byte=cut + 2:])
-            rest = tail^
+        _path_into(entry, keys[k], path)
+    for k in range(len(path)):  # small-loop(the nested states the keys walk through)
+        var at = member_state_find_held(path[k])
+        if at[].shared or _is_kernel(at):
+            changed.append(path[k])
     var direct = _is_kernel(entry)
     if len(changed) == 0 and not direct:
         return
@@ -518,21 +505,53 @@ def member_state_shared_written(entry: MemberStatePtr, keys: List[String]) raise
         _ = _sent_above(own, List[Int](), 0)
 
 
-def member_state_write_reaches(entry: MemberStatePtr) raises:
-    """Before the set_params of a Gaussian process kernel itself (lane w824): every state above it can take it again
-    (`member_state_shared_written`). Refused in words, nothing changed, when one of them is a state of another library
-    of the process, which this one cannot make again, or when a loaded estimator and its clone still share the kernel
-    (`member_state_own_written`: the write names neither); each is set through the estimator, `kernel__...`. One compare
-    for every other state; a scan of the table per state above the kernel."""
-    if not _is_kernel(entry):
-        return
-    var work: List[Int] = [entry[].handle]
+def _path_into(entry: MemberStatePtr, key: String, mut path: List[Int]) raises:
+    """The nested states parameter `key` ("a__b__name") walks through from the state at `entry`, appended to `path`.
+    It ends at a state that is gone (its caller freed it: the set was made on its kept copy, which nothing else names; the
+    walk refused the set_params after it was made). Nothing for a key with no `__`. Once per given parameter."""
+    var rest = key.copy()
+    var at = entry
+    while True:  # small-loop(the depth of one key)
+        var cut = rest.find("__")
+        if cut < 0:
+            return
+        var newest = at
+        if at[].record.pending != 0:
+            newest = member_state_find(at[].record.pending)
+        var h = _named_state(newest, String(rest[byte=0:cut]))
+        if h <= 0:
+            return
+        try:
+            at = member_state_find_held(h)
+        except:
+            return
+        path.append(h)
+        var tail = String(rest[byte=cut + 2:])
+        rest = tail^
+
+
+def member_state_write_reaches(entry: MemberStatePtr, keys: List[String]) raises:
+    """Before a set_params that writes a Gaussian process kernel, its own or `kernel__name` (lane w824): every state above
+    the kernel can take it again (`member_state_shared_written`). Refused in words, nothing changed, when one of them is
+    a state of another library of the process, which this one cannot make again, or, for the kernel's own set_params,
+    when a loaded estimator and its clone still share it (`member_state_own_written`: the write names neither). A scan
+    of the keys for every other state; a scan of the table per state above a kernel."""
+    var direct = _is_kernel(entry)
+    var work = List[Int]()
+    if direct:
+        work.append(entry[].handle)
+    var path = List[Int]()
+    for k in range(len(keys)):  # small-loop(the given parameters, once per set_params)
+        _path_into(entry, keys[k], path)
+    for k in range(len(path)):  # small-loop(the nested states the keys walk through)
+        if _is_kernel(member_state_find_held(path[k])) and not _has(work, path[k]):
+            work.append(path[k])
     var i = 0
     while i < len(work):  # small-loop(the kernel and the states above it: a few)
         var at = member_state_find_held(work[i])
         var holders = member_state_holders_of(work[i])
         i += 1
-        var apart = at[].live and at[].free_pending and not at[].shared and len(holders) > 1
+        var apart = direct and at[].live and at[].free_pending and not at[].shared and len(holders) > 1
         for j in range(len(holders)):  # small-loop(the holders of one state: a few)
             var above = member_state_find_held(holders[j])
             if apart or above[].library != MEMBER_STATE_LIBRARY:

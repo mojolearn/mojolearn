@@ -1741,7 +1741,7 @@ def test_a_kernel_set_by_itself_reaches_its_holder() raises:
         var length: List[String] = ["length_scale"]
         var two = List[SchemaValue]()
         two.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, Int64(0), String("")))
-        member_state_write_reaches(entry)
+        member_state_write_reaches(entry, length)
         member_state_own_written(entry, length)
         member_host_set_params(entry[].plan, entry[].state, entry[].record, length, two)
         member_state_shared_written(entry, length)
