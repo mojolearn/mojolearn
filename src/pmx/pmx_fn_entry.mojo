@@ -149,9 +149,12 @@ def _ranked(q: F5IntPtr, r: Int) raises -> List[Int]:
 def _status_text(code: Int) -> String:
     """The door's `_status_text`, its words."""
     if code == PK_ERR_RECORD:
-        return "a malformed record (times must not decrease within a subject; EVID 0-4; CMT 0..n; SS 0-2; ADDL >= 0; II > 0 with SS or ADDL)"
+        # lane w802: the steady-state infusion record's II (pkpd/engine.mojo, the module note)
+        return ("a malformed record (times must not decrease within a subject; EVID 0-4; CMT 0..n; SS 0-2; ADDL >= 0; "
+                + "II > 0 with SS or ADDL; a steady-state infusion, SS with AMT 0 and a RATE, takes II 0 and no ADDL)")
     if code == PK_ERR_RATE:
-        return "an infusion whose RATE is not 0, positive, -1 or -2, or whose modelled rate or duration is not positive"
+        return ("an infusion whose RATE is not 0, positive, -1 or -2, or whose modelled rate or duration is not "
+                + "positive (a steady-state infusion, SS with AMT 0, takes RATE > 0 or the modelled rate, RATE -1)")
     if code == PK_ERR_DEGENERATE:
         return "rate constants too close to separate (for example KA equal to a disposition rate constant)"
     if code == PK_ERR_MAX_STEPS:
@@ -161,11 +164,13 @@ def _status_text(code: Int) -> String:
     if code == PK_ERR_NONFINITE:
         return "a non-finite state"
     if code == PK_ERR_SS:
-        return "a steady state that did not converge in max_ss_iter dosing intervals"
+        return ("a steady state that did not converge in max_ss_iter dosing intervals, or a steady-state infusion "
+                + "into a system that does not settle")
     if code == PK_ERR_QUEUE:
         return "more than 32 running infusions or 32 pending dose series"
     if code == PK_ERR_SINGULAR:
-        return "a singular linear system"
+        return ("a singular linear system (a steady-state infusion into a system that nothing leaves has no steady "
+                + "state)")
     if code == PK_ERR_SS2_LAG:
         return "SS=2 on a compartment with a lag time, which is not supported"
     return "an invalid parameter (non-positive clearance or volume, negative bioavailability or lag, or a non-finite value)"
