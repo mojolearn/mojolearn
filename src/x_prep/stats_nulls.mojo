@@ -43,6 +43,7 @@ from core.resample_index_map import draw_row_index
 from core.special_d64 import sd_expit, sd_expm1, sd_gammaln, sd_ndtri, sd_softplus
 from core.tails_d64 import d_betainc, d_gammaincinv, d_log_ndtr, d_stdtr
 from x_prep.stats_vectors import sh_uniform
+from x_prep.stats_vectors_many import VM_N, run_vm_unit
 
 comptime SN_BASE = SY_BASE + SY_N
 comptime SN_MERGE = SN_BASE + 0
@@ -125,7 +126,9 @@ comptime SN_BOUNDED = SN_KDE + KD_N
 comptime SN_SENSITIVITY = SN_BOUNDED + FB_N
 #: logrank's of right-censored times (x_prep/stats_logrank.mojo LR_*; lane w816)
 comptime SN_LOGRANK = SN_SENSITIVITY + SI_N
-comptime SN_N = 30 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N + FB_N + SI_N + LR_N
+#: the discrete distributions of vectors under arrays of parameters (x_prep/stats_vectors_many.mojo VM_*; lane w816)
+comptime SN_VECTORS = SN_LOGRANK + LR_N
+comptime SN_N = 30 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N + FB_N + SI_N + LR_N + VM_N
 
 #: the methods of `quantile` and `estimated_cdf` (Hyndman and Fan's nine in their own order), then `quantile`'s others
 comptime SNQ_INVERTED = 0
@@ -1286,3 +1289,5 @@ def run_sn_unit[OP: Int](t: Int, f: FP, q: IP):
         run_si_unit[OP - SN_SENSITIVITY](t, f, q)
     elif OP >= SN_LOGRANK and OP < SN_LOGRANK + LR_N:
         run_lr_unit[OP - SN_LOGRANK](t, f, q)
+    elif OP >= SN_VECTORS and OP < SN_VECTORS + VM_N:
+        run_vm_unit[OP - SN_VECTORS](t, f, q)

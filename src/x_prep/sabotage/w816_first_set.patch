@@ -1,0 +1,23 @@
+diff --git a/x_prep/stats_vectors_many.mojo b/x_prep/stats_vectors_many.mojo
+--- a/x_prep/stats_vectors_many.mojo
++++ b/x_prep/stats_vectors_many.mojo
+@@ -92,3 +92,3 @@
+     """q = `mass_at`'s, PAR and N one set a point, then the sets' BAD plane."""
+-    mass_at[DIST](t, f, q, p(q, 4) + 2 * p(q, 1) * t, p(q, 5) + 2 * t)
++    mass_at[DIST](t, f, q, p(q, 4), p(q, 5) + 2 * t)  # SABOTAGE w816-first-set: the first set's parameters, both columns
+     if _is_bad(f, p(q, 11) + t):
+@@ -104,3 +104,3 @@
+     if not _is_bad(f, p(q, 5) + b):
+-        r = moment_of[DIST](t - b * p(q, 6), f, p(q, 0) + 2 * k * b, k, _get_d(f, p(q, 2) + 2 * b), p(q, 3))
++        r = moment_of[DIST](t - b * p(q, 6), f, p(q, 0), k, _get_d(f, p(q, 2) + 2 * b), p(q, 3))  # SABOTAGE w816-first-set
+     _put_d(f, p(q, 4) + 2 * t, r)
+@@ -111,3 +111,3 @@
+     var i = t // p(q, 1)
+-    var r = count_entropy_run(t - i * p(q, 1), _get_d(f, p(q, 2) + 2 * (i // p(q, 3))), _get_d(f, p(q, 0) + 2 * i))
++    var r = count_entropy_run(t - i * p(q, 1), _get_d(f, p(q, 2)), _get_d(f, p(q, 0) + 2 * i))  # SABOTAGE w816-first-set
+     _put_d(f, p(q, 4) + 2 * t, r)
+@@ -126,3 +126,3 @@
+     """q = `sh_count_draw_unit`'s, PAR and N one set a sample."""
+-    count_draws_at(t, f, q, p(q, 0) + 2 * p(q, 1) * t, p(q, 2) + 2 * t)
++    count_draws_at(t, f, q, p(q, 0), p(q, 2))  # SABOTAGE w816-first-set
+

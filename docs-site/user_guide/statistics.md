@@ -175,7 +175,8 @@ Every method is a function of the parameters, and `stats.multivariate_normal(mea
 run; SciPy's change each time. The draws are not NumPy's.
 
 `multivariate_normal.cdf` adds points until its error is within `abseps` or `releps`, or `maxpts` are used, as SciPy's. The
-discrete distributions take one vector of parameters and one number of trials a call. With `allow_singular=True` a singular
+discrete distributions take arrays too: several numbers of trials, and several vectors along the last axis, broadcast together
+as in SciPy. With `allow_singular=True` a singular
 covariance is served up to 128 dimensions, in `cdf` up to 256.
 
 ## Densities and fits
