@@ -1,0 +1,9 @@
+diff --git a/x_decomp/nmf.mojo b/x_decomp/nmf.mojo
+--- a/x_decomp/nmf.mojo
++++ b/x_decomp/nmf.mojo
+@@ -99,4 +99,4 @@
+     float32 cells."""
+     if err0 == Float32(0):
+-        return True
++        return False  # SABOTAGE w790-nmf-zero-start-runs-on: both columns
+     return div0(sub(prev, err), err0) < tol

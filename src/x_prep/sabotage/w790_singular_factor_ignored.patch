@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_vectors_entry.mojo b/x_prep/stats_vectors_entry.mojo
+--- a/x_prep/stats_vectors_entry.mojo
++++ b/x_prep/stats_vectors_entry.mojo
+@@ -364,3 +364,3 @@
+     var stages = max(most // (units * SH_RUN), 1)
+-    var op = SH_CUBE_SINGULAR if singular else SH_CUBE
++    var op = SH_CUBE  # SABOTAGE w790-singular-factor-ignored: both columns
+     var check = 1
