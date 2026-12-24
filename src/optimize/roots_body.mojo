@@ -71,7 +71,9 @@ comptime RQ_OUTER = 9     # krylov's lgmres: outer_k
 comptime RQ_RANK = 10     # broyden1, broyden2: max_rank (0: none)
 comptime RQ_REDUCE = 11   # ... RD_*
 comptime RQ_RETAIN = 12   # ... svd's to_retain (-1: scipy's max_rank - 3)
-comptime RQ_LEN = 13
+comptime RQ_HELD = 13      # krylov's preconditioner, HELD_* (its reduction words are RQ_REDUCE and RQ_RETAIN)
+comptime RQ_HELD_RANK = 14  # ... its max_rank (0: none)
+comptime RQ_LEN = 15
 comptime RS_ARMIJO = 0
 comptime RS_NONE = 1
 comptime RS_CRUZ = 2
@@ -103,7 +105,9 @@ comptime RP_W0 = 7
 comptime RP_ALPHAMAX = 8
 comptime RP_SIGMA0 = 9
 comptime RP_SIGMA_EPS = 10
-comptime RP_LEN = 11
+comptime RP_HELD_ALPHA = 11     # krylov's preconditioner: its alpha (0: scipy's), its alphamax
+comptime RP_HELD_ALPHAMAX = 12
+comptime RP_LEN = 13
 
 # ---- one start's answer in `s`: x (n), F(x) (n), these words, then hybr's fjac (n x n), r (n (n + 1) / 2), qtf (n)
 comptime RI_STATUS = 0
@@ -132,9 +136,10 @@ def root_row(method: Int, n: Int) -> Int:
 
 
 @always_inline
-def root_scratch(method: Int, n: Int, slots: Int, memory: Int, outer: Int = 0, rank: Int = 0) -> Int:
+def root_scratch(method: Int, n: Int, slots: Int, memory: Int, outer: Int = 0, rank: Int = 0, held: Bool = False,
+                 held_rank: Int = 0) -> Int:
     """The scratch of one start: the program's values and adjoints (2 slots) and one sweep's tangents, then the
-    method's words. `outer`: krylov's outer_k; `rank`: the Broyden methods' max_rank."""
+    method's words. `outer`: krylov's outer_k; `rank`: the Broyden methods' max_rank; `held`: krylov's preconditioner."""
     var own = 6 * n
     if method == ROOT_HYBR:
         own = 7 * n + n * n
@@ -143,7 +148,9 @@ def root_scratch(method: Int, n: Int, slots: Int, memory: Int, outer: Int = 0, r
     elif method == ROOT_ANDERSON:
         own = 6 * n + 2 * memory * n + 2 * memory * memory + memory
     elif method == ROOT_KRYLOV:
-        own = 6 * n + max(unit_lgmres_scratch(n, memory, outer), unit_short_scratch(n))
+        own = 6 * n + _krylov_scratch(n, memory, outer)
+        if held:
+            own += n * n + (2 * held_rank * n if held_rank <= n else 0)
     elif method == ROOT_DFSANE:
         own = 6 * n + memory
     return 3 * slots + own
@@ -449,7 +456,7 @@ struct _JacobianMap(Copyable, KrylovMap, Movable):
 
 
 @always_inline
-def _inner_solve[INNER: Int](J: _JacobianMap, F: PF, n: Int, maxiter: Int, outer: Int, rtol: Float32, dst: PF, own: PF,
+def _inner_solve[INNER: Int, M: KrylovMap](J: M, F: PF, n: Int, maxiter: Int, outer: Int, rtol: Float32, dst: PF, own: PF,
                              mut held: Int, mut slot: Int):
     """dst with J dst = F to |F - J dst| <= rtol |F| by the inner method RK_* named, from 0. `held`, `slot`: the
     corrections lgmres carries from one Newton step to the next, at the end of `own`."""
@@ -558,6 +565,100 @@ def _reduce(H: PF, C: PF, D: PF, n: Int, alpha: Float32, kept: Int, rank: Int, h
     return left
 
 
+@always_inline
+def _broyden_update[FIRST: Bool](H: PF, pairs: PF, n: Int, alpha: Float32, thinned: Bool, rank: Int, how: Int, retain: Int,
+                                 x: PF, xt: PF, df: PF, u: PF, v: PF, mut kept: Int):
+    """J^-1 += (dx - J^-1 df) d^T, d = J^-T dx / (df . J^-T dx) (FIRST: Broyden's good update), or df / |df|^2; the pairs
+    thinned first. u: the step xt - x, written over; v: n words."""
+    if thinned:
+        kept = _reduce(H, pairs, pairs + rank * n, n, alpha, kept, rank - 1, how, retain)
+    for i in range(n):  # small-loop(over the rows)
+        u[i] = _nd_sub(u[i], opt_dot(H + i * n, df, n))
+    var den = Float32(0)
+    comptime if FIRST:
+        for k in range(n):  # small-loop(over the columns)
+            v[k] = Float32(0)
+        for i in range(n):  # small-loop(over the rows, ascending: a word of the step, then its row)
+            var moved_by = _nd_sub(xt[i], x[i])
+            for k in range(n):  # small-loop(over the columns)
+                v[k] = _nd_add(v[k], _nd_mul(H[i * n + k], moved_by))
+        den = opt_dot(df, v, n)
+    else:
+        _copy(v, df, n)
+        den = opt_dot(df, df, n)
+    if den != Float32(0) and not opt_is_nan(den):
+        for k in range(n):  # small-loop(over the columns)
+            v[k] = _nd_div(v[k], den)
+        _add_pair(H, u, v, n)
+        if thinned:
+            _copy(pairs + kept * n, u, n)
+            _copy(pairs + (rank + kept) * n, v, n)
+            kept += 1
+
+
+@always_inline
+def _diagonal_update(d: PF, u: PF, df: PF, n: Int):
+    """diagbroyden's: d the diagonal of -J, u the step."""
+    var dd = opt_dot(u, u, n)
+    if dd > Float32(0):
+        for j in range(n):  # small-loop(over the variables)
+            d[j] = _nd_sub(d[j], _nd_div(_nd_mul(_nd_add(df[j], _nd_mul(d[j], u[j])), u[j]), dd))
+
+
+@always_inline
+def _exciting_update(d: PF, f: PF, ft: PF, alpha: Float32, most: Float32, n: Int):
+    """excitingmixing's: a variable whose value kept its sign takes a longer step."""
+    for j in range(n):  # small-loop(over the variables)
+        var b = _nd_add(d[j], alpha) if _nd_mul(ft[j], f[j]) > Float32(0) else alpha
+        d[j] = opt_clamp(b, Float32(0), most)
+
+
+# ---- krylov's preconditioner (scipy's inner_M = InverseJacobian(an approximation); lane w813): M, the approximation's own
+# solve, multiplies from the right (J M y = F, dx = -M y), so the inner solver's residual is the Newton step's own. No
+# other method pays for it: a compile-time word of the unit
+comptime HELD_BROYDEN1 = 2     # (optimize/value_objects.mojo VO_*)
+comptime HELD_BROYDEN2 = 3
+comptime HELD_DIAGONAL = 5
+comptime HELD_LINEAR = 6
+comptime HELD_EXCITING = 7
+
+
+@always_inline
+def _krylov_scratch(n: Int, memory: Int, outer: Int) -> Int:
+    return max(unit_lgmres_scratch(n, memory, outer), unit_short_scratch(n))
+
+
+@always_inline
+def _held_times(H: PF, n: Int, kind: Int, v: PF, dst: PF):
+    """dst = M v."""
+    if kind == HELD_BROYDEN1 or kind == HELD_BROYDEN2:
+        for i in range(n):  # small-loop(over the rows)
+            dst[i] = opt_dot(H + i * n, v, n)
+    elif kind == HELD_DIAGONAL:
+        for j in range(n):  # small-loop(over the variables)
+            dst[j] = -_nd_div(v[j], H[j])
+    else:  # linear mixing (alpha at every variable) and exciting mixing
+        for j in range(n):  # small-loop(over the variables)
+            dst[j] = -_nd_mul(H[j], v[j])
+
+
+@fieldwise_init
+struct _HeldMap(Copyable, KrylovMap, Movable):
+    """J M as a product; `mid`: n words for M v. (Fields untracked, as `_JacobianMap`'s.)"""
+
+    var J: _JacobianMap
+    var H: _UPF
+    var mid: _UPF
+    var n: Int
+    var kind: Int
+
+    @always_inline
+    def apply(self, v: PF, dst: PF):
+        var mid = self.mid.unsafe_origin_cast[MutAnyOrigin]()
+        _held_times(self.H.unsafe_origin_cast[MutAnyOrigin](), self.n, self.kind, v, mid)
+        self.J.apply(mid, dst)
+
+
 @fieldwise_init
 struct _LinePhi(Copyable, Movable, OptPhiFn):
     """phi(s) = |F(x + s dx)|^2 and its slope 2 F . (J dx), exact where scipy differences phi; the point in xt, F in ft.
@@ -664,11 +765,12 @@ def _armijo(plan: PF, scr: PF, x: PF, dx: PF, phi0: Float32, n: Int, xt: PF, ft:
 
 
 @always_inline
-def _nonlin[METHOD: Int, INNER: Int](plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxiter: Int,
-                                     memory: Int, search: Int, fixed: Int, outer: Int, rank: Int, how: Int, retain: Int,
-                                     ws: PF):
-    """scipy's `nonlin_solve` from x (in place) with METHOD's Jacobian (krylov: INNER's solves): status 1 at the
-    tolerances (the max-norms of F and of the step), 2 at maxiter, ROOT_NO_STEP."""
+def _nonlin[METHOD: Int, INNER: Int, HELD: Bool](plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF,
+                                                 maxiter: Int, memory: Int, search: Int, fixed: Int, outer: Int, rank: Int,
+                                                 how: Int, retain: Int, held_kind: Int, held_rank: Int, ws: PF):
+    """scipy's `nonlin_solve` from x (in place) with METHOD's Jacobian (krylov: INNER's solves; HELD: under the
+    preconditioner `held_kind`, an approximation of the inverse Jacobian kept beside them, whose rank words are `held_rank`,
+    `how`, `retain`): status 1 at the tolerances (the max-norms of F and of the step), 2 at maxiter, ROOT_NO_STEP."""
     var scr = ws
     var tan = ws + 2 * slots
     var dx = tan + slots
@@ -695,6 +797,22 @@ def _nonlin[METHOD: Int, INNER: Int](plan: PF, x: PF, f: PF, info: PF, n: Int, s
     # `collapse`), so a max_rank past n thins nothing
     var thinned = rank > 0 and rank <= n
     var pairs = own + n * n
+    # HELD: the preconditioner's words behind the inner solver's: a matrix and its pairs, or a diagonal
+    var aid = own + _krylov_scratch(n, memory, outer)
+    var held_thinned = held_rank > 0 and held_rank <= n
+    var held_kept = 0
+    var held_alpha = Float32(1)
+    comptime if HELD:
+        held_alpha = p[RP_HELD_ALPHA]
+        if held_alpha == Float32(0) and fnorm != Float32(0):
+            held_alpha = _nd_div(_nd_mul(Float32(0.5), opt_max(_norm(x, n), Float32(1))), fnorm)
+        elif held_alpha == Float32(0):
+            held_alpha = Float32(1)
+        if held_kind == HELD_BROYDEN1 or held_kind == HELD_BROYDEN2:
+            _first_inverse(aid, n, held_alpha)
+        else:
+            for j in range(n):  # small-loop(over the variables)
+                aid[j] = _nd_div(Float32(1), held_alpha) if held_kind == HELD_DIAGONAL else held_alpha
     # the pairs held (anderson: the newest at slot (head - 1) mod memory; lgmres: its corrections, the next at `head`)
     var kept = 0
     var head = 0
@@ -733,7 +851,13 @@ def _nonlin[METHOD: Int, INNER: Int](plan: PF, x: PF, f: PF, info: PF, n: Int, s
             var J = _JacobianMap(plan.unsafe_origin_cast[MutUntrackedOrigin](),
                                  scr.unsafe_origin_cast[MutUntrackedOrigin](),
                                  tan.unsafe_origin_cast[MutUntrackedOrigin]())
-            _inner_solve[INNER](J, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own, kept, head)
+            comptime if HELD:  # J M y = F, then dx = -M y
+                var JM = _HeldMap(J.copy(), aid.unsafe_origin_cast[MutUntrackedOrigin](),
+                                  df.unsafe_origin_cast[MutUntrackedOrigin](), n, held_kind)
+                _inner_solve[INNER](JM, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), u, own, kept, head)
+                _held_times(aid, n, held_kind, u, dx)
+            else:
+                _inner_solve[INNER](J, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own, kept, head)
             for j in range(n):  # small-loop(over the variables)
                 dx[j] = -dx[j]
         else:
@@ -795,40 +919,23 @@ def _nonlin[METHOD: Int, INNER: Int](plan: PF, x: PF, f: PF, info: PF, n: Int, s
             moved = moved or xt[j] != x[j]
         still = 0 if moved else still + 1
         comptime if METHOD == ROOT_BROYDEN1 or METHOD == ROOT_BROYDEN2:
-            # J^-1 += (dx - J^-1 df) d^T, d = J^-T dx / (df . J^-T dx), or df / |df|^2; the pairs thinned first
-            if thinned:
-                kept = _reduce(own, pairs, pairs + rank * n, n, alpha, kept, rank - 1, how, retain)
-            for i in range(n):  # small-loop(over the rows)
-                u[i] = _nd_sub(u[i], opt_dot(own + i * n, df, n))
-            var den = Float32(0)
-            comptime if METHOD == ROOT_BROYDEN1:
-                for k in range(n):  # small-loop(over the columns)
-                    v[k] = Float32(0)
-                for i in range(n):  # small-loop(over the rows, ascending: a word of the step, then its row)
-                    var moved_by = _nd_sub(xt[i], x[i])
-                    for k in range(n):  # small-loop(over the columns)
-                        v[k] = _nd_add(v[k], _nd_mul(own[i * n + k], moved_by))
-                den = opt_dot(df, v, n)
-            else:
-                _copy(v, df, n)
-                den = opt_dot(df, df, n)
-            if den != Float32(0) and not opt_is_nan(den):
-                for k in range(n):  # small-loop(over the columns)
-                    v[k] = _nd_div(v[k], den)
-                _add_pair(own, u, v, n)
-                if thinned:
-                    _copy(pairs + kept * n, u, n)
-                    _copy(pairs + (rank + kept) * n, v, n)
-                    kept += 1
+            _broyden_update[METHOD == ROOT_BROYDEN1](own, pairs, n, alpha, thinned, rank, how, retain, x, xt, df, u, v, kept)
         elif METHOD == ROOT_DIAGBROYDEN:
-            var dd = opt_dot(u, u, n)
-            if dd > Float32(0):
-                for j in range(n):  # small-loop(over the variables)
-                    v[j] = _nd_sub(v[j], _nd_div(_nd_mul(_nd_add(df[j], _nd_mul(v[j], u[j])), u[j]), dd))
+            _diagonal_update(v, u, df, n)
         elif METHOD == ROOT_EXCITINGMIXING:
-            for j in range(n):  # small-loop(over the variables)
-                var b = _nd_add(v[j], alpha) if _nd_mul(ft[j], f[j]) > Float32(0) else alpha
-                v[j] = opt_clamp(b, Float32(0), p[RP_ALPHAMAX])
+            _exciting_update(v, f, ft, alpha, p[RP_ALPHAMAX], n)
+        elif METHOD == ROOT_KRYLOV:
+            comptime if HELD:  # the preconditioner follows the iteration, as scipy's InverseJacobian.update
+                if held_kind == HELD_BROYDEN1:
+                    _broyden_update[True](aid, aid + n * n, n, held_alpha, held_thinned, held_rank, how, retain, x, xt, df, u,
+                                          v, held_kept)
+                elif held_kind == HELD_BROYDEN2:
+                    _broyden_update[False](aid, aid + n * n, n, held_alpha, held_thinned, held_rank, how, retain, x, xt, df,
+                                           u, v, held_kept)
+                elif held_kind == HELD_DIAGONAL:
+                    _diagonal_update(aid, u, df, n)
+                elif held_kind == HELD_EXCITING:
+                    _exciting_update(aid, f, ft, held_alpha, p[RP_HELD_ALPHAMAX], n)
         elif METHOD == ROOT_ANDERSON:
             if memory > 0:
                 _copy(own + head * n, u, n)
@@ -989,7 +1096,7 @@ def _fixed_point[ACCELERATED: Bool](plan: PF, x: PF, f: PF, info: PF, n: Int, sl
 
 
 @always_inline
-def root_unit[METHOD: Int, INNER: Int = 0](t: Int, a: PF, q: PI, s: PF, ws: PF):
+def root_unit[METHOD: Int, INNER: Int = 0, HELD: Bool = False](t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Start t of the call by METHOD (krylov: with INNER's solves), its answer at s[t root_row ..]."""
     var n = Int(q[RQ_N])
     var slots = Int(q[RQ_SLOTS])
@@ -1008,7 +1115,8 @@ def root_unit[METHOD: Int, INNER: Int = 0](t: Int, a: PF, q: PI, s: PF, ws: PF):
     elif METHOD == ROOT_DEL2 or METHOD == ROOT_ITERATION:
         _fixed_point[METHOD == ROOT_DEL2](plan, x, f, info, n, slots, a[RP_XTOL], limit, ws)
     else:
-        _nonlin[METHOD, INNER](plan, x, f, info, n, slots, a, limit, memory, Int(q[RQ_SEARCH]), Int(q[RQ_ITER]),
-                               Int(q[RQ_OUTER]), Int(q[RQ_RANK]), Int(q[RQ_REDUCE]), Int(q[RQ_RETAIN]), ws)
+        _nonlin[METHOD, INNER, HELD](plan, x, f, info, n, slots, a, limit, memory, Int(q[RQ_SEARCH]), Int(q[RQ_ITER]),
+                                     Int(q[RQ_OUTER]), Int(q[RQ_RANK]), Int(q[RQ_REDUCE]), Int(q[RQ_RETAIN]),
+                                     Int(q[RQ_HELD]), Int(q[RQ_HELD_RANK]), ws)
     info[RI_METHOD] = Float32(METHOD)
     info[RI_INNER] = Float32(INNER)

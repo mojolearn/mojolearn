@@ -248,7 +248,7 @@ def _of_variables(plan: List[Float32], n: Int, where: String, name: String) rais
 # ---------------------------------------------------------------- the Jacobian approximations
 
 
-struct JacobianObject(Movable):
+struct JacobianObject(Copyable, Movable):
     """One of _nonlin.py's Jacobians: `code` (VO_*) and its numbers; `nested` the words of the object it holds
     (KrylovJacobian's inner_M, InverseJacobian's jacobian; empty: none)."""
 

@@ -1138,6 +1138,10 @@ API_NOT_MEASURED = (
     ("mojolearn.BatchFeed", "a batch supplier record; its compute is the training lane's"),
     ("mojolearn.BatchSource*", "a batch supplier record; its compute is the training lane's"),
     ("mojolearn.UserObjective", "a user-objective record; its compute is the optimizer lane's"),
+    # lane w813: scipy.optimize's value objects
+    *[("mojolearn." + _name, "a record of parameters for minimize or root; its compute is theirs")
+      for _name in ("NonlinearConstraint", "BroydenFirst", "BroydenSecond", "Anderson", "DiagBroyden", "LinearMixing",
+                    "ExcitingMixing", "KrylovJacobian", "InverseJacobian")],
     ("mojolearn.UserModel", "a user-model record; its compute is the MCMC lane's"),
     ("mojolearn.UserStateSpace", "a user state-space record; its compute is the filter lane's"),
     ("mojolearn.GraphIR", "a graph description; its compute is ops.Program (neural/program-run)"),

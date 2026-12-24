@@ -1,9 +1,9 @@
 diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
 --- a/optimize/roots_body.mojo
 +++ b/optimize/roots_body.mojo
-@@ -990,4 +990,4 @@
-         _nonlin[METHOD, INNER](plan, x, f, info, n, slots, a, limit, memory, Int(q[RQ_SEARCH]), Int(q[RQ_ITER]),
-                                Int(q[RQ_OUTER]), Int(q[RQ_RANK]), Int(q[RQ_REDUCE]), Int(q[RQ_RETAIN]), ws)
+@@ -1117,4 +1117,4 @@
+                                      Int(q[RQ_OUTER]), Int(q[RQ_RANK]), Int(q[RQ_REDUCE]), Int(q[RQ_RETAIN]),
+                                      Int(q[RQ_HELD]), Int(q[RQ_HELD_RANK]), ws)
      info[RI_METHOD] = Float32(METHOD)
 -    info[RI_INNER] = Float32(INNER)
 +    info[RI_INNER] = Float32(0)  # SABOTAGE (w750a-inner-method-misreported): lgmres whatever ran
