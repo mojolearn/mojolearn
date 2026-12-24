@@ -64,6 +64,16 @@ def k_dist_expect[DIST: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o
                     i += stride
 
 
+def launch_dist_summary[DIST: Int](ctx: DeviceContext, plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP,
+                                   o4: TailsP, o5: TailsP, dst: TailsP, n: Int, kind: Int) raises:
+    """The one launch of a distribution's summaries over n elements in device memory: this table's calls and the distribution
+    objects' steps (core/dist_law_device.mojo). The caller holds the buffers to its wait."""
+    ctx.enqueue_function[k_dist_summary[DIST]](
+        plan, o0, o1, o2, o3, o4, o5, dst, Int64(n), Int64(kind),
+        grid_dim=max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB)), block_dim=_TPB,
+    )
+
+
 def _device_run[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, kind: Int) raises:
     """Kind `kind` of family FAMILY of distribution DIST over the plan's n elements, float64."""
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
@@ -80,8 +90,8 @@ def _device_run[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, kind: Int) 
     var b4 = _bytes_up(ctx, a[5], _operand_bytes(plan_host, a, 4))
     var b5 = _bytes_up(ctx, a[6], _operand_bytes(plan_host, a, 5))
     var dst = ctx.enqueue_create_buffer[DType.uint8](n * 8)
-    var blocks = max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB))
     comptime if FAMILY == DF_EXPECT:
+        var blocks = max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB))
         # the upper bound's elements: address 8 (7 is the result's), 0 when it is not given
         var upper = _operand_bytes(plan_host, a, 6) if a[8] != 0 else 0
         var b6 = _bytes_up(ctx, a[8], upper)
@@ -95,11 +105,11 @@ def _device_run[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, kind: Int) 
         ctx.synchronize()
         _ = b6^
     else:
-        ctx.enqueue_function[k_dist_summary[DIST]](
-            plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
-            b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), b4.unsafe_ptr().bitcast[UInt64](),
-            b5.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](), Int64(n), Int64(kind),
-            grid_dim=blocks, block_dim=_TPB,
+        launch_dist_summary[DIST](
+            ctx, plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](),
+            b1.unsafe_ptr().bitcast[UInt64](), b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](),
+            b4.unsafe_ptr().bitcast[UInt64](), b5.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](), n,
+            kind,
         )
         land_words[DType.uint8](ctx, dst, a[7], n * 8, 0)
         ctx.synchronize()

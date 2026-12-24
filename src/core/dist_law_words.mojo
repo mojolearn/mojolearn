@@ -118,12 +118,28 @@ struct Law(Movable):
     var shape: List[Int]
     var count: Int
     var parts: List[LawPart]
+    #: where a run's room holds its words (core/dist_law_run.mojo)
+    var place: Int
 
-    def __init__(out self, words: Int, var shape: List[Int], count: Int, var parts: List[LawPart]):
+    def __init__(out self, words: Int, var shape: List[Int], count: Int, var parts: List[LawPart], place: Int = 0):
         self.words = words
         self.shape = shape^
         self.count = count
         self.parts = parts^
+        self.place = place
+
+    def row(self, word: Int) -> Int:
+        """The place of a word's values."""
+        return self.place + word * self.count
+
+    def alone(self, k: Int, ops: Int) -> Law:
+        """Component k by itself, with its first `ops` transformations, over the same words."""
+        var codes = List[Int]()
+        for j in range(ops):  # small-loop(the transformations)
+            codes.append(self.parts[k].ops[j])
+        var parts = List[LawPart]()
+        parts.append(LawPart(self.parts[k].at, self.parts[k].base, self.parts[k].corners, self.parts[k].load, codes^))
+        return Law(self.words, self.shape.copy(), self.count, parts^, self.place)
 
     def discrete(self) -> Bool:
         return self.parts[0].is_discrete()
@@ -198,7 +214,7 @@ comptime DLS_REPEAT = 3
 #: THE REQUEST of a column's run (a `NativeDescriptorCall`, borrowed until return): addresses 0 the head's words (the plans, the
 #: law's and the constants' words), 1 the steps, 2 .. 4 the caller's arrays, 5 .. 8 the answers; ints 0 the head's length, 1 the
 #: words of the whole room, 2 the steps' number, then the place and the length of each array and answer. Every place counts
-#: 64-bit words from the room's start; the head is its beginning.
+#: 64-bit words from the room's start; the head is its end.
 comptime DLR_ARRAYS = 3
 comptime DLR_ANSWERS = 4
 comptime DLR_ADDRESSES = 2 + DLR_ARRAYS + DLR_ANSWERS

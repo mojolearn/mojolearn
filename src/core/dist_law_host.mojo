@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE DISTRIBUTION OBJECTS' STEPS ON THE CPU COLUMN (lane w805, 2026-12-23): the companion `dist_law_host_v1` the route row
+names on a CPU library (metricsfn/function_rows_special_tails.mojo), called by core/dist_law_entry.mojo with one method's list
+of steps (core/dist_law_words.mojo: THE REQUEST, DLS_*).
+
+The room is one list; each step runs over it before the next. A step's units are split in fixed chunks across the host's
+cores: the cells here, the base laws' methods in core/special_tails_host.mojo `host_dist_family` and the summaries in
+core/stats_dist_host.mojo `_host_run`, the bodies those tables run, so the bits never depend on the core count. The
+cell and the law are chosen once per step. No state."""
+from std.memory import unsafe_memcpy
+from core.dist_law_cells import (
+    law_cell, law_cell_known, DLC_BLOCKS, DLC_COUNT, DLC_FOLD, DLC_HIST_BUILD, DLC_HIST_ENTROPY, DLC_HIST_EXPECT,
+    DLC_HIST_MOMENT, DLC_PEAK, DLC_POINTS_ENTROPY, DLC_POINTS_EXPECT, DLC_POINTS_MOMENT, DLC_POINTS_PLACE, DLC_POINTS_SUM,
+    DLC_REDUCE,
+)
+from core.dist_law_words import (
+    LawArgs, DLR_ADDRESSES, DLR_ANSWERS, DLR_ARRAYS, DLR_INTS, DLS_CELL, DLS_REPEAT, DLS_SUMMARY, DLS_WORDS,
+)
+from core.host_parallel import host_parallelize
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.special_tails_eval import dist_discrete, method_family, ST_DIST_COUNT, TF_COUNT, TailsP
+from core.special_tails_host import host_dist_family
+from core.stats_dist_eval import DF_SUMMARY
+from core.stats_dist_host import _host_run
+
+#: units per host task: a FIXED split; a unit that sums a parameter's nodes, a table or a block of a long sum is a task of its
+#: own few
+comptime LAW_HOST_CHUNK = 1024
+comptime LAW_HOST_LONG_CHUNK = 4
+comptime _WORK_PER_UNIT = 64
+comptime _WORK_PER_LONG_UNIT = 4096
+
+comptime HostWords = MutPointer[UInt64, MutUntrackedOrigin]
+comptime HostInts = MutPointer[Int, MutUntrackedOrigin]
+
+
+def _long(cell: Int) -> Bool:
+    """(compile time) A cell whose unit reads thousands of words."""
+    return (cell == DLC_REDUCE or cell == DLC_PEAK or cell == DLC_BLOCKS or cell == DLC_FOLD or cell == DLC_HIST_BUILD
+            or cell == DLC_POINTS_PLACE or cell == DLC_POINTS_SUM or cell == DLC_HIST_MOMENT or cell == DLC_POINTS_MOMENT
+            or cell == DLC_HIST_ENTROPY or cell == DLC_POINTS_ENTROPY or cell == DLC_HIST_EXPECT
+            or cell == DLC_POINTS_EXPECT)
+
+
+def _host_cell[CELL: Int](units: Int, a: LawArgs, w: TailsP):
+    comptime CHUNK = LAW_HOST_LONG_CHUNK if _long(CELL) else LAW_HOST_CHUNK
+    comptime WORK = _WORK_PER_LONG_UNIT if _long(CELL) else _WORK_PER_UNIT
+    var chunks = (units + CHUNK - 1) // CHUNK
+
+    def one(c: Int) {imm units, imm a, imm w}:
+        for i in range(c * CHUNK, min((c + 1) * CHUNK, units)):  # one chunk's units, each independent
+            law_cell[CELL](i, a, w)
+
+    host_parallelize(one, chunks, units * WORK)
+
+
+def _step(at: HostInts, w: TailsP) raises:
+    """One step that is no repeat (one compare per cell or law, once per step)."""
+    var kind = at[0]
+    if kind == DLS_CELL:
+        var a = LawArgs(at[3], at[4], at[5], at[6], at[7], at[8], at[9], at[10], at[11], at[12], at[13], at[14], at[15])
+        comptime for c in range(DLC_COUNT):
+            comptime if law_cell_known(c):
+                if at[1] == c:
+                    _host_cell[c](at[2], a, w)
+                    return
+    else:
+        # the request of the two tables' own loops: the plan, the operands of slots 0 .. 5, the answer, slot 6
+        var shapes = Int(w + at[5])
+        var parameters = 8 * at[6]
+        var discrete = dist_discrete(at[1])
+        var summary = kind == DLS_SUMMARY
+        var third = shapes + 2 * parameters
+        var request: List[Int] = [
+            Int(w + at[4]), Int(w + at[7]), shapes, shapes + parameters, Int(w + at[8]) if summary else shapes,
+            third if discrete else (Int(w + at[9]) if summary else shapes), third, Int(w + (at[10] if summary else at[8])), 0]
+        comptime for d in range(ST_DIST_COUNT):
+            if at[1] == d:
+                if summary:
+                    _host_run[d, DF_SUMMARY](Int(request.unsafe_ptr()), at[3])
+                    _ = len(request)  # (read through its address: named again past the call)
+                    return
+                comptime for f in range(TF_COUNT):
+                    if method_family(at[3]) == f:
+                        host_dist_family[d, f](Int(request.unsafe_ptr()), at[3])
+                        _ = len(request)
+                        return
+    raise Error("RuntimeError: mojolearn.stats distribution objects (host): unknown step " + String(at[1]))
+
+
+def _steps(steps: HostInts, begin: Int, end: Int, w: TailsP) raises:
+    """The steps from `begin` up to `end`, a repeat's own as often as it says."""
+    var k = begin
+    while k < end:  # driver-loop: over one method's steps
+        var at = steps + k * DLS_WORDS
+        if at[0] == DLS_REPEAT:
+            for _ in range(at[1]):  # driver-loop: over the rounds of a search
+                _steps(steps, k + 1, k + 1 + at[2], w)
+            k += at[2]
+        else:
+            _step(at, w)
+        k += 1
+
+
+def _run(a: HostInts, q: HostInts) raises:
+    var room = List[UInt64](unsafe_uninit_length=q[1])
+    var w = room.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    unsafe_memcpy(dest=w + (q[1] - q[0]), src=HostWords(unsafe_from_address=a[0]), count=q[0])
+    for k in range(DLR_ARRAYS):  # driver-loop: over the caller's arrays
+        if q[4 + 2 * k] > 0:
+            unsafe_memcpy(dest=w + q[3 + 2 * k], src=HostWords(unsafe_from_address=a[2 + k]), count=q[4 + 2 * k])
+    _steps(HostInts(unsafe_from_address=a[1]), 0, q[2], w)
+    for k in range(DLR_ANSWERS):  # driver-loop: over the answers
+        var at = 3 + 2 * (DLR_ARRAYS + k)
+        if q[at + 1] > 0:
+            unsafe_memcpy(dest=HostWords(unsafe_from_address=a[2 + DLR_ARRAYS + k]), src=w + q[at], count=q[at + 1])
+    _ = len(room)  # (read through its address: named again past the copies)
+
+
+def dist_law_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        if na != DLR_ADDRESSES or np != DLR_INTS or not aa or not pp:
+            raise Error("RuntimeError: mojolearn.stats distribution objects (host): the request layout differs")
+        _run(HostInts(unsafe_from_address=aa), HostInts(unsafe_from_address=pp))
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
