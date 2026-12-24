@@ -115,12 +115,13 @@ def facet_plane(pts: HullPoints, vert: List[Int32], first: List[Int32], f: Int) 
     whatever order the insertion left the corners in; `odd`: the exact test's own order, the first finite corner and then
     the others as they stand, is an odd number of exchanges away, which turns the normal over). Each edge is multiplied by
     the power of two that brings its size s = sum |a| + |b| (a, b: the two ends about the first point) into [1, 2): exact,
-    and it leaves the normal a positive multiple of itself. Then every entry is below 2 and wrong by less than 6 units
-    (u = 2^-53) from the ends' own rounding; elimination with row pivots of an order n = dim - 1 gives the determinant
-    of a matrix that is off by at most 1.01 n^2 2^n u an entry more (the growth is at most 2^(n - 1)); a cofactor of such
-    rows is below 2^(n - 1); so each cofactor is wrong by less than n^2 2^(n - 1) (1.01 n^2 2^n + 6) u + n 2^n u, and a
-    test's value by that times the point's size plus (3 + 2 dim) 2^dim u of it for its own differences, products and
-    sums: together below dim^4 4^dim 2^-52 of the point's size. `slack` is 64 times that.
+    and it leaves the normal a positive multiple of itself. Then every entry is below 2 and wrong by less than dim + 5
+    units (u = 2^-53) from the ends' own rounding (a lifted set's last coordinate is a sum of `given` rounded squares);
+    elimination with row pivots of an order n = dim - 1 gives the determinant of a matrix that is off by at most
+    1.01 n^2 2^n u an entry more (the growth is at most 2^(n - 1)); a cofactor of such rows is below 2^(n - 1); so each
+    cofactor is wrong by less than n^2 2^(n - 1) (1.01 n^2 2^n + dim + 5) u + n 2^n u, and a test's value by that times
+    the point's size plus (dim + 3 + 2 dim) 2^dim u of it for its own differences, products and sums: together below
+    dim^4 4^dim 2^-52 of the point's size. `slack` is 64 times that.
     Until lane w794 the rows kept their own sizes and the bound was the product of the sizes. That does not hold:
     elimination with row pivots is exact to rounding against the largest row only. The edges (t, 1, 1 + 2^-52),
     (0.75 t, 0, t), (0.625 t, 0, 0) with t = 2^-100 have the determinant 0.625 t^2; the elimination gives -0.75 t 2^-53,
