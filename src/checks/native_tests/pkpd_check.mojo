@@ -30,6 +30,7 @@ from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import (
     PK_MMAX, PK_EXPM_OK, PK_METHOD_ANALYTIC3, PK_METHOD_EXPM, PK_METHOD_RK45, PK_METHOD_BDF, PK_STAT_WORDS,
     PK_ROUTE_IV, PK_TERM_MM, PK_TERM_WORDS, PK_TERMS_MAX, PK_ERR_RECORD, PK_ERR_RATE, PK_ERR_SS, PK_ERR_SINGULAR,
+    PK_ERR_QUEUE,
 )
 from pkpd.expm_bodies import pk_expm, pk_expm_affine, pk_expm_ws_words
 from pkpd.engine import PkOptions, pk_engine_words, pk_subject_run
@@ -604,6 +605,49 @@ def test_overlapping_steady_state_infusions_are_the_geometric_sum() raises:
     _near(ex[3], at8, 2e-5, "at 8")
     # the regimen is periodic: 8 hours on, just before the next dose would come, the state is the same
     _near(ex[3], pre, 2e-5, "one interval on")
+
+
+def _regimen(amt: Float32) -> _Sim:
+    """SS 1, `amt` at RATE 0.125 every hour into the central compartment, observed at 0, 0.25, 0.75 and 1."""
+    var sim = _Sim()
+    sim.row(0.0, amt, 0.125, 1.0, 1, 1, 1, 0)
+    sim.row(0.0, 0.0, 0.0, 0.0, 0, 1, 0, 0)
+    sim.row(0.25, 0.0, 0.0, 0.0, 0, 1, 0, 0)
+    sim.row(0.75, 0.0, 0.0, 0.0, 0, 1, 0, 0)
+    sim.row(1.0, 0.0, 0.0, 0.0, 0, 1, 0, 0)
+    return sim^
+
+
+def test_steady_state_infusions_longer_than_the_queue_are_the_closed_form() raises:
+    # lane w802 follow-up: each infusion lasts 40.5 dosing intervals (AMT 5.0625 at RATE 0.125 every hour), so 40
+    # or 41 run at any time, more than the 32 slots of the queue: the closed form holds them as one train and sums
+    # their part of the state as a geometric series (pk3_overlap_sum, past its 32 summed terms). Judged by
+    # superposition in time, which needs no overlap: cut each infusion into 40 pieces of one interval and a last
+    # piece of half an interval. A regimen is periodic, so each one-interval piece repeated every interval is an
+    # infusion that never stops, 0.125 each, 5 in all, whose steady state is the concentration 5 / CL = 2.5 in
+    # every compartment (amounts 25, 50, 100: CL 2, V 10, 20, 40); the last piece is the regimen AMT 0.0625 at RATE
+    # 0.125 every hour, half an hour on and half off, which the same engine serves with no overlap at all.
+    var prm: List[Float32] = [2.0, 10.0, 3.0, 20.0, 1.0, 40.0, 0.0]
+    var x0 = List[Float32](length=3, fill=0)
+    var long = _regimen(5.0625)
+    var a = _run[PK_METHOD_ANALYTIC3](long, 3, prm, _no_terms(), _dmod(3), x0, False, Float32(1e-3), Float32(1e-6))
+    var piece = _regimen(0.0625)
+    var b = _run[PK_METHOD_ANALYTIC3](piece, 3, prm, _no_terms(), _dmod(3), x0, False, Float32(1e-3), Float32(1e-6))
+    var steady: List[Float64] = [25.0, 50.0, 100.0]
+    for row in range(1, 5):
+        for c in range(3):
+            _near(a[row * 3 + c], steady[c] + Float64(b[row * 3 + c]), 5e-5,
+                  "row " + String(row) + ", compartment " + String(c))
+    # the last piece is not nothing: it moves the central amount by more than the tolerance between 0.25 and 0.75
+    require(abs(Float64(b[2 * 3]) - Float64(b[3 * 3])) > 0.01, "the half-interval piece is seen")
+    # the matrix and ODE propagators hold each running infusion in a slot of its own: the same regimen is refused
+    # by name there, never served wrongly
+    var k3 = _three_cmt_a(2.0, 10.0, 3.0, 20.0, 1.0, 40.0)
+    var status = 0
+    var again = _regimen(5.0625)
+    _ = _run_status[PK_METHOD_EXPM](again, 3, k3, _no_terms(), _dmod(3), x0, False, Float32(1e-3), Float32(1e-6),
+                                    status)
+    require(status == PK_ERR_QUEUE, "41 running infusions by the matrix propagator: status " + String(status))
 
 
 def main() raises:

@@ -1,0 +1,12 @@
+diff --git a/nlme/passes.mojo b/nlme/passes.mojo
+--- a/nlme/passes.mojo
++++ b/nlme/passes.mojo
+@@ -262,7 +262,7 @@
+ def pas_fail(l: Float32) -> Float32:
+     """A failed subject's objective word from its failed evaluation's l (lane w802): the overflow word where the
+     evaluation failed by the dosing queue (`pas_eval` puts it in l), NaN for every other cause, as before."""
+-    return over32() if is_over32(l) else nan32()
++    return nan32()  # SABOTAGE (w802-overflow-word-dropped): the cause dropped, a bare NaN as before the word
+
+
+ @always_inline

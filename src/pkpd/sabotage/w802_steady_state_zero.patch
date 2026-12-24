@@ -1,7 +1,7 @@
 diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
 --- a/pkpd/engine.mojo
 +++ b/pkpd/engine.mojo
-@@ -813,6 +813,7 @@
+@@ -858,6 +858,7 @@
          e.ns = 0
      var status = PK_OK
      if steady:
@@ -9,12 +9,12 @@ diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
          status = _ss_steady[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt, su, rate, c)
          if status == PK_OK and ss == 2:
              status = _ss_superpose[METHOD, St](e, st, ws)
-@@ -849,6 +850,8 @@
+@@ -905,6 +906,8 @@
                                                      ii, c)
          if status != PK_OK:
              return status
 +    for i in range(n):  # SABOTAGE (w802-steady-state-zero): the periodic steady state zeroed before it is placed
 +        ws[e.x + i] = Float32(0)
-     # place the periodic regime: the first dose of the placed cycle at t0 = TIME + ALAG - J II <= TIME
-     var jj = 0
-     if alag > Float32(0):
+     for s in range(e.ns):
+         ws[e.st + s * _SW + 1] = pk_a(ws[e.st + s * _SW + 1], t0)
+     if ss == 2:
