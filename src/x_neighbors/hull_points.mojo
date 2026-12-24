@@ -68,7 +68,7 @@ WHAT A KERNEL HERE ASKS OF A DEVICE. 64-bit whole numbers with `*`, `%`, `//`, s
 below 2^62 and its remainder; every kernel of the product divides 64-bit indices, and the Halton kernel of
 randstreams/qmc.mojo takes remainders of UInt64); words of its own in its frame (`Array`, read through a pointer and named
 again after the last read through it, as nlme's Apple kernels do); no float64, no 64-bit atomic, no 64-bit `pop_count`."""
-from core.d64_words import dadd, dsub, dmul
+from core.d64_words import D64_ZERO, dadd, dcanon0, ddiv, dlt, dmul, dneg, dsub
 from core.host_column import host_items
 
 comptime HULL_NONE = Int32(-1)
@@ -470,6 +470,65 @@ def rank_cell[ow: MutOrigin, oh: MutOrigin, //](
     return rank + 1
 
 
+# ---------------------------------------------------------------- cells of scipy.spatial's other answers (lane w807)
+
+
+@always_inline
+def dual_cell[oh: Origin, od: MutOrigin, //](
+    half: Pointer[UInt64, oh], i: Int, d: Int, n: Int, dst: MutPointer[UInt64, od]
+) -> Bool:
+    """The dual point of halfspace i for `HalfspaceIntersection`: row i of `half` is its normal (d words) and its offset,
+    and after the n rows stand the d words of the interior point. The point is normal / -dist with
+    dist = offset + normal . interior summed in Qhull's order (qh_sethalfspace), each operation core/d64_words.mojo's, so
+    the same words on every column. False when the interior point is not strictly inside the halfspace (dist is not
+    below 0) or the dual point is not finite."""
+    var row = i * (d + 1)
+    var dist = half[row + d]
+    for c in range(d):
+        dist = dadd(dist, dmul(half[row + c], half[n * (d + 1) + c]))
+    var good = dlt(dist, D64_ZERO)
+    var under = dneg(dist)
+    for c in range(d):
+        var w = dcanon0(ddiv(half[row + c], under))
+        dst[i * d + c] = w
+        if ((w >> 52) & UInt64(0x7FF)) == UInt64(0x7FF):
+            good = False
+    return good
+
+
+@always_inline
+def sign_cell[
+    oi: Origin, om: Origin, os: Origin, op: Origin, oq: Origin, oa: MutOrigin, od: MutOrigin, //
+](
+    ids: Pointer[Int32, oi], swap_at: Int, swap_to: Int, d: Int, n: Int, mant: Pointer[Int64, om],
+    shift: Pointer[Int32, os], powers: Pointer[UInt64, op], width: Int, primes: Pointer[UInt64, oq], count: Int,
+    a: MutPointer[UInt64, oa], digits: MutPointer[UInt64, od],
+) -> Int:
+    """The exact sign of the d x d determinant whose rows are point r less point 0, r = 1 .. d, in the d given coordinates,
+    of the d + 1 points ids[0 .. d] with the one in place `swap_at` replaced by point `swap_to` (swap_at -1: none
+    replaced). Residues modulo the `count` primes of a determinant, then the symmetric mixed-radix digits, whose last one
+    that is not 0 has the sign (`mod_digit`'s form; the primes' inverses are taken here by `mod_pow`, a table of them is
+    not at hand in a step of x_neighbors/hull_tables.mojo). `a`: d x d words; `digits`: count words."""
+    var foot = swap_to if swap_at == 0 else Int(ids[0])
+    var sign = 0
+    for which in range(count):
+        var q = primes[which]
+        for r in range(d):
+            var w = swap_to if swap_at == r + 1 else Int(ids[r + 1])
+            gap_cell(w, foot, d, n, d, 1, mant, shift, powers, width, which, q, a, r * d)
+        var t = mod_det(a, d, q)
+        for j in range(which):
+            # the digits before it are kept as residues modulo their own primes, symmetric ones as q_j - |digit|
+            var before = digits[j]
+            var pj = primes[j]
+            var low = before % q if before <= pj // 2 else (q - (pj - before) % q) % q
+            t = mod_mul((t + q - low) % q, mod_pow(pj % q, q - 2, q), q)
+        digits[which] = t
+        if t != 0:
+            sign = 1 if t <= q // 2 else -1
+    return sign
+
+
 # ---------------------------------------------------------------- the points
 
 
@@ -493,6 +552,9 @@ struct HullPoints(Movable):
     var most: Int
     var low: Int  # a unit of the whole numbers is 2^(low - 1075)
     var turns: List[UInt64]  # the inverse of prime j modulo prime i, at [i * count + j]
+    #: how many of the points, the first ones, a hull is made of (n: all). The others are only tested against it
+    #: (`tsearch`'s queries: lane w807); the fixed order is the one of `take` points, so the hull is that of them alone.
+    var take: Int
 
     def __init__(out self, n: Int, given: Int, lifted: Bool, pole: Int):
         """Without the points' arrays and the tables."""
@@ -510,6 +572,7 @@ struct HullPoints(Movable):
         self.count = 0
         self.most = 0
         self.low = 0
+        self.take = n
 
     def __init__(out self, points: List[UInt64], n: Int, given: Int, lifted: Bool, pole: Int):
         """The CPU column's: the points over the host's cores, `_PART` of them an item."""
