@@ -1,8 +1,8 @@
 diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
 --- a/decomposition/structured_cells.mojo
 +++ b/decomposition/structured_cells.mojo
-@@ -199,3 +199,3 @@
-     comptime if OP == SF_KHATRI_RAO_ENTRY:
+@@ -212,3 +212,3 @@
+     comptime if OP == SF_KHATRI_RAO_ENTRY or OP == SF_KHATRI_RAO_PAIRS:
 -        return b + (Int(bo.unsafe_load(k)) + i % p0) * p1
 +        return b + Int(bo.unsafe_load(k)) * p1  # SABOTAGE w746-khatri-rao-row: b's first row for every row
      else:

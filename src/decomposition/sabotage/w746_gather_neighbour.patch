@@ -1,8 +1,8 @@
 diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
 --- a/decomposition/structured_cells.mojo
 +++ b/decomposition/structured_cells.mojo
-@@ -58,12 +58,12 @@
-     comptime if OP == SG_TOEPLITZ:
+@@ -64,12 +64,12 @@
+     elif OP == SG_TOEPLITZ:
 -        return i - j if i >= j else na + j - i
 +        return i - j if i >= j else na + j - i - 1  # SABOTAGE w746-gather-neighbour: the row's word before
      elif OP == SG_CIRCULANT:
