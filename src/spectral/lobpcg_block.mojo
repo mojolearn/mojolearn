@@ -53,7 +53,7 @@ from spectral.small_sym import (
     SS_NO_CONVERGENCE, SS_OK, ss_cholesky_upper, ss_eigh, ss_from_lower, ss_generalized, ss_product,
     ss_symmetric_part, ss_upper_inverse,
 )
-from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_ldexp, tf_mul, tf_sqrt
+from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_ldexp, tf_mul, tf_sqrt
 
 #: B rides in the ops' second matrix (a transpose for the solvers that ask for one; lobpcg asks for none)
 comptime LB_OF_B = OF_AT
@@ -412,14 +412,14 @@ def _ritz(st: _Block, pack: List[Float32], use_p: Bool, forced: Bool, mut restar
             continue
         for i in range(len(coef)):  # small-loop(the upload's words)
             coef[i] = Float32(0.0)
+        # the Ritz vectors in the rows of S: the basis times the eigenvectors
+        var mixed = ss_product(basis, v, q, d, d)
         for t in range(k):  # small-loop(the wanted Ritz pairs: SciPy's _get_indx)
             var column = d - 1 - t if st.largest else t
             values[t] = w[column]
             coef[2 * k * q + t * k + t] = w[column]
             for r in range(q):  # small-loop(the rows of S)
-                var entry = Float32(0.0)
-                for u in range(d):  # small-loop(the basis' columns)
-                    entry = tf_fma(basis[r * d + u], v[u * d + column], entry)
+                var entry = mixed[r * d + column]
                 coef[t * q + r] = entry
                 if r >= k:
                     coef[(k + t) * q + r] = entry

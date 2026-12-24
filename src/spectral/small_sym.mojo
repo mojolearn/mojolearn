@@ -15,7 +15,11 @@ construction; every product and sum is one rounded float32 operation in a writte
 Searched before adding: linalg.eigh refuses b ("no generalized symmetric eigensolver", gemm/linalg_fn_entry.mojo); the
 Cholesky kernels of cholesky/ factor a device matrix of data size, one launch a panel, and wait.
 
-A matrix is a list of n * n words, row major. State: none. The loops are over a small matrix (n <= 3 k)."""
+A matrix is a list of n * n words, row major. State: none. The matrices are small (n <= 3 k), but a block of a few
+hundred vectors makes them a few hundred rows: the products' rows and the triangular inverse's columns, which are
+independent, are split over the host's cores (core/host_parallel.mojo; the grain rule keeps a small one on the calling
+thread). The Cholesky factor is a chain by nature: each row is made from the ones before."""
+from core.host_parallel import host_parallelize
 from spectral.krylov_cells import KRY_HUGE
 from spectral.krylov_small import f32_words
 from x_decomp.eigh_ops_host import eigh_op_sym_host
@@ -51,28 +55,50 @@ def ss_cholesky_upper(mut a: List[Float32], n: Int) -> Bool:
 
 
 def ss_upper_inverse(u: List[Float32], n: Int) -> List[Float32]:
-    """The inverse of the upper triangular u (nonzero diagonal), upper triangular."""
+    """The inverse of the upper triangular u (nonzero diagonal), upper triangular. A column is one back substitution
+    and no column reads another, so the columns are split over the host's cores."""
     var x = List[Float32](length=n * n, fill=Float32(0.0))
-    for j in range(n):  # small-loop(the inverse's columns)
-        x[j * n + j] = tf_div(Float32(1.0), u[j * n + j])
-        for i in range(j - 1, -1, -1):  # small-loop(the column's entries above the diagonal, upward)
+    var pu = f32_words(u)
+    var px = f32_words(x)
+
+    def column(j: Int) {imm pu, imm px, imm n}:
+        px.unsafe_store(j * n + j, tf_div(Float32(1.0), pu.unsafe_load(j * n + j)))
+        for i in range(j - 1, -1, -1):  # the column's entries above the diagonal, upward
             var s = Float32(0.0)
-            for k in range(i + 1, j + 1):  # small-loop(the solved entries below)
-                s = tf_fma(u[i * n + k], x[k * n + j], s)
-            x[i * n + j] = tf_div(-s, u[i * n + i])
+            for k in range(i + 1, j + 1):  # the solved entries below
+                s = tf_fma(pu.unsafe_load(i * n + k), px.unsafe_load(k * n + j), s)
+            px.unsafe_store(i * n + j, tf_div(-s, pu.unsafe_load(i * n + i)))
+
+    host_parallelize(column, n, n * n * n // 6)
+    _ = len(u)  # read and written through their addresses by the tasks above
+    _ = len(x)
     return x^
 
 
 def ss_product(a: List[Float32], b: List[Float32], m: Int, k: Int, n: Int, a_turned: Bool = False) -> List[Float32]:
     """The m x n product of a (m x k; with `a_turned` the transpose of a k x m matrix) and b (k x n), each entry one
-    ascending chain of fused steps."""
+    ascending chain of fused steps; the rows are split over the host's cores (a small product stays on the calling
+    thread by the split's grain rule), which changes no bit: a row is made of its own chains."""
     var c = List[Float32](length=m * n, fill=Float32(0.0))
-    for i in range(m):  # small-loop(the product's rows)
-        for j in range(n):  # small-loop(its columns)
+    var pa = f32_words(a)
+    var pb = f32_words(b)
+    var pc = f32_words(c)
+
+    def row(i: Int) {imm pa, imm pb, imm pc, imm m, imm k, imm n, imm a_turned}:
+        for j in range(n):  # the row's entries
             var s = Float32(0.0)
-            for t in range(k):  # small-loop(the terms)
-                s = tf_fma(a[t * m + i] if a_turned else a[i * k + t], b[t * n + j], s)
-            c[i * n + j] = s
+            if a_turned:
+                for t in range(k):  # the terms
+                    s = tf_fma(pa.unsafe_load(t * m + i), pb.unsafe_load(t * n + j), s)
+            else:
+                for t in range(k):  # the terms
+                    s = tf_fma(pa.unsafe_load(i * k + t), pb.unsafe_load(t * n + j), s)
+            pc.unsafe_store(i * n + j, s)
+
+    host_parallelize(row, m, m * n * k)
+    _ = len(a)  # read and written through their addresses by the tasks above
+    _ = len(b)
+    _ = len(c)
     return c^
 
 
