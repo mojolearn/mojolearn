@@ -1,4 +1,4 @@
-{"source": "lane w829 (2026-12-24): a parameter of scipy.optimize's older names that was accepted and not read: fmin_ncg's epsilon, the step of the differences of the gradient that give the Hessian's products. The function is a program a Session captures and saves; the expected values are worked by hand.",
+{"source": "lane w829 (2026-12-24): a parameter of scipy.optimize's older names that was accepted and not read (fmin_ncg's epsilon, the step of the differences of the gradient that give the Hessian's products), and one that took its default only (leastsq's factor). The function is a program a Session captures and saves; the expected values are worked by hand.",
  "lanes": [
   {"lane": "identity.fn-optimize-fmin-ncg.epsilon", "old_case": "lane w829: fmin_ncg, epsilon", "profile": "identity",
    "note": "d^4, d = x - 1, from x = 2, one iteration, epsilon = 1/8: the gradient 4 d^3 is 4 at d = 1 and 1/2 at d = 1 - 4/8, so the product with the direction -4 is (1/2 - 4) / (1/8) = -28, the step 16 / 112 of it is -4/7, and the line search takes it whole: x = 10/7, the value (3/7)^4 = 81/2401, SciPy's code 1 for the limit of iterations. An epsilon that is not read gives the Hessian's own step, -1/3, and x = 5/3.",
@@ -13,6 +13,17 @@
              {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
              {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w829-fmin-ncg.prog"}]},
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w829-fmin-ncg.prog"}], "as": "$uo"},
-             {"function": "optimize.fmin_ncg", "digest": true, "values": [{"key": "f", "ref": "$uo"}, {"key": "epsilon", "kind": "float", "number": 0.125}, {"key": "maxiter", "kind": "int", "integer": 1}, {"key": "full_output", "kind": "bool", "integer": 1}], "arrays": [{"key": "x0", "dtype": "F64", "shape": [1], "data": [2.0]}]}]}
+             {"function": "optimize.fmin_ncg", "digest": true, "values": [{"key": "f", "ref": "$uo"}, {"key": "epsilon", "kind": "float", "number": 0.125}, {"key": "maxiter", "kind": "int", "integer": 1}, {"key": "full_output", "kind": "bool", "integer": 1}], "arrays": [{"key": "x0", "dtype": "F64", "shape": [1], "data": [2.0]}]}]},
+  {"lane": "identity.fn-optimize-leastsq.factor", "old_case": "lane w829: leastsq, factor", "profile": "identity",
+   "note": "the residual x - 6 from x = 1, factor = 1/2: the first step is at most 1/2 |x0| = 1/2, and the bound doubles after each step of a linear problem: 1.5, 2.5, 4.5, then the 1.5 that are left, which the bound 4 allows: 5 evaluations with the one at x0. The default factor, 100, goes there in one step: 2.",
+   "expect": [{"name": "x", "values": [6.0], "atol": 1e-6}, {"name": "nfev", "values": [5], "atol": 0}, {"name": "fvec", "values": [0.0], "atol": 1e-6}],
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [6.0]}], "as": "$c"},
+             {"method": "sub", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$c"}], "as": "$d"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$d"}], "as": "$p"},
+             {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w829-leastsq.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w829-leastsq.prog"}], "as": "$uo"},
+             {"function": "optimize.leastsq", "digest": true, "values": [{"key": "func", "ref": "$uo"}, {"key": "factor", "kind": "float", "number": 0.5}, {"key": "full_output", "kind": "bool", "integer": 1}], "arrays": [{"key": "x0", "dtype": "F64", "shape": [1], "data": [1.0]}]}]}
  ]
 }

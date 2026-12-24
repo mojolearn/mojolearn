@@ -20,6 +20,7 @@ from optimize.fn_shared import opt_put, opt_put_int, opt_put_one
 from optimize.inner_call import InnerCall
 from optimize.lsq_body import lsq_covariance, lsq_rows_factor
 from optimize.lsq_cells import lsq_at  # lane w749b: its one definition moved beside the per-point cells
+from optimize.lsq_fn_entry import LSQ_F_FACTOR
 from optimize.opt_run import opt_min_message, opt_min_status
 from optimize.root_fn_entry import leastsq_code, leastsq_diag, leastsq_message
 from optimize.rules_fn_run import RuledProblem, ruled_solve
@@ -420,8 +421,8 @@ def leastsq_run[DEVICE: Bool](call: SearchCall) raises:
     if m < n:
         raise Error("TypeError: Improper input: func input vector length N=" + String(n) + " must not exceed func output "
                     + "vector length M=" + String(m))
-    if call.f[3] != 100.0:
-        raise Error("NotImplementedError: " + call.where + ": factor must be 100 (the first region is least_squares')")
+    if not (call.f[3] > 0.0):
+        raise call.refuse("factor must be positive, got " + String(call.f[3]))
     var limit = call.q[_I_MAXFUN]
     if limit < 0:
         raise call.refuse("maxfev must be nonnegative, got " + String(limit))
@@ -429,6 +430,7 @@ def leastsq_run[DEVICE: Bool](call: SearchCall) raises:
         limit = 200 * (n + 1)
     var solve = InnerCall()
     solve.array(0, call, 0)
+    solve.f[LSQ_F_FACTOR] = call.f[3]
     solve.least_squares_lm(call, call.q[S_FUN], leastsq_diag(call, n), call.f[0], call.f[1], call.f[2], limit)
     var code = leastsq_code(solve.whole("status"))
     var text = leastsq_message(code, call.f[1], call.f[0], call.f[2], limit)
