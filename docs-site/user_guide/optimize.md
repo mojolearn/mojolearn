@@ -7,7 +7,7 @@ problems. The calls follow `scipy.optimize` and OSQP.
 |---|---|
 | Minimize `c @ x` subject to linear constraints and bounds | `optimize.linprog` |
 | Minimize `1/2 x'Px + q'x` subject to `l <= Ax <= u` | `optimize.solve_qp` |
-| Minimize a function of several variables from a starting point | `optimize.minimize` (BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP) |
+| Minimize a function of several variables from a starting point | `optimize.minimize` (BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, COBYLA, COBYQA) |
 | Minimize a function of one variable | `optimize.minimize_scalar` |
 | Find a root of a function of one variable | `optimize.root_scalar`, `brentq`, `bisect`, `newton` |
 | Fit a model to data | `optimize.curve_fit` |
@@ -64,12 +64,14 @@ print(result.x)         # close to [1. 1.]
 print(result.hess_inv)  # the approximate inverse Hessian, (2, 2)
 ```
 
-Bounds are taken by L-BFGS-B, TNC, SLSQP, trust-constr, Powell and Nelder-Mead; linear constraints by SLSQP and
-trust-constr. The trust-region methods (`trust-constr`, `dogleg`, `trust-ncg`, `trust-krylov`, `trust-exact`) use the
+Bounds are taken by L-BFGS-B, TNC, SLSQP, trust-constr, Powell, Nelder-Mead, COBYLA and COBYQA; linear constraints by
+SLSQP, trust-constr, COBYLA and COBYQA. COBYLA and COBYQA read values only, no gradient, and suit a function whose
+gradient is of no use. The trust-region methods (`trust-constr`, `dogleg`, `trust-ncg`, `trust-krylov`, `trust-exact`) use the
 Hessian: the library forms it exactly from the objective or the program, so you give none.
 
 A constraint that is not linear is another program, given as `eq_constraint` (its values are 0 at the solution) or
-`ineq_constraint` (its values are at least 0); `method="SLSQP"`, the default with constraints, takes them.
+`ineq_constraint` (its values are at least 0); `method="SLSQP"`, the default with constraints, takes them, and so do
+`"COBYLA"` and `"COBYQA"`.
 `optimize.Bounds` and `optimize.LinearConstraint` return the arrays that `bounds` and `constraints` take.
 
 ## Roots of several functions

@@ -17,6 +17,9 @@ from optimize.checks.optimize_suite import (  # lane w747: linprog's dual simple
     check_dual_simplex_doc, check_dual_simplex_beale, check_dual_simplex_status_words, check_ipm_doc,
     check_ipm_status_words, check_milp_two_variables,
 )
+from optimize.checks.methods_suite import (  # lane w787: LSODA, least_squares by LSMR, shgo's triangulated box
+    check_lsoda_coefficients, check_plane_step, check_simplicial_count,
+)
 
 # One test per check (lane oracle-2, 2026-12-05): the single test_optimize (all fourteen in one) passed alone and
 # crashed the whole run with rc 139 after "optimize checks: PASS"; one test each lets the suite's crash localisation
@@ -100,6 +103,18 @@ def test_minimize_slsqp() raises:
 
 def test_nelder_mead_stable_order() raises:
     check_nelder_mead_stable_order()
+
+
+def test_lsoda_coefficients() raises:
+    check_lsoda_coefficients()
+
+
+def test_plane_step() raises:
+    check_plane_step()
+
+
+def test_simplicial_count() raises:
+    check_simplicial_count()
 
 
 def main() raises:

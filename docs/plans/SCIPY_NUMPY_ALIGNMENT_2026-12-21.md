@@ -447,7 +447,7 @@ degenerate case's vertex and leave the optimum.
   default tolerances are met as SciPy's are; a number written in a program keeps its float64 digits and `qmc_quad`'s
   points are float64 (lane w763a). `cubature` answers 'not_converged' at once where only rounding is left (an integral of
   0 with `atol=0`), where SciPy cuts its 10000 times first and answers the same. `odeint` runs
-  `solve_ivp`'s BDF, not LSODA.
+  LSODA (lane w787), in float32: its tolerances are at least ten roundings.
 - `special.hyp2f1` at a real z above 1 (lane w769): the real part of the function's two conjugate values on either side of
   its cut. SciPy 1.18.1's docstring of `hyp2f1` is in its compiled module and not in the installed Python sources, which
   call it Gauss's hypergeometric function (`special/__init__.py:593`) and name no value on the cut; the rule taken is the

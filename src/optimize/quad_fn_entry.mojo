@@ -15,7 +15,7 @@ THE REQUEST (every function's own words):
                   0 args (quad, dblquad, tplquad, nquad, quad_vec, cubature, fixed_quad, tanhsinh, nsum);
                   1 points (quad, quad_vec, cubature) or nquad's ranges; 2 a, 3 b (cubature, tanhsinh, nsum, qmc_quad);
                   4 step (nsum); 5 quad's wvar; 6 newton_cotes' positions
-  ints 72         the integrand's handle; 73 full_output; 74 limit (max_subdivisions, n, n_points); 75 the enum word
+  ints 72         the integrand's handle; 73 full_output (qmc_quad: log); 74 limit (max_subdivisions, n, n_points); 75 the enum word
                   (quad's weight, quad_vec's norm, cubature's rule); 76 quad_vec's quadrature; 77 whether 74 (or
                   newton_cotes' order) is given; 78, 79, 80, 81 the handles of gfun, hfun, qfun, rfun, or 78 nquad's
                   ranges, or qmc_quad's qrng; 82, 83 the options' count and keys; 84 equal (newton_cotes), mu

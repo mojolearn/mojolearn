@@ -397,11 +397,11 @@ it); the banded and Toeplitz solves and the QR updates complex words in `structu
 words, conjugates in the Cholesky and Givens steps); the special matrices made of the caller's words a 16 byte word); the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
-DOP853 and Radau, not compiled, not run; LSODA is not: `odeint` runs BDF and says so, lane w751a); `solve_bvp` and the
+DOP853 and Radau, not compiled, not run; LSODA, and `odeint` on it, by lane w787); `solve_bvp` and the
 quadrature of functions and samples by lane w751, audited and completed by lane w751a (`functions/integrate_quad.json`,
 `special.roots_legendre`, `interpolate.ppoly`) and moved to 64-bit words by lane w763, the programs' values too, and by its
-audit w763a the numbers written in a program and qmc_quad's points, so the default tolerances are met (not compiled, not run; still to write there: `log=True` of tanhsinh, nsum
-and qmc_quad; nquad's `opts` as one dict a variable, which needs a list of dicts in the C value of a function's
+audit w763a the numbers written in a program and qmc_quad's points, so the default tolerances are met (not compiled, not run; still to write there: `log=True` of tanhsinh and nsum
+(qmc_quad's: lane w787); nquad's `opts` as one dict a variable, which needs a list of dicts in the C value of a function's
 parameter); sparse Krylov solvers and `eigsh` / `eigs` /
 `svds` (written by lane w740: `functions/sparse_linalg_solvers.json`, one body for both columns in `spectral/krylov.mojo`,
 the spectral family's Lanczos and LOBPCG behind `eigsh` and `svds`, and by its audit w740a, which added `cgs`,
@@ -534,10 +534,15 @@ and the two refusals in root_fn_entry.mojo and legacy_fn_entry.mojo replaced by 
 linear_sum_assignment exists (`optimize/lsa_body.mojo` augments one row after another, and an assignment is not unique,
 so another algorithm gives another answer). Task: an auction or a parallel Jonker-Volgenant form with a stated tie rule,
 run by BOTH columns, under `linear_sum_assignment` itself; 'faq' then calls it and its notice goes.
-(4) constraints that are programs with `trust-constr` and with `shgo`; shgo's 'simplicial' sampling: SciPy's points
-are the order in which its incremental triangulation splits edges (`_shgo_lib/_complex.py` and `_vertex.py`, 1,685
-lines), so a short form would sample other points under that name; refused, 'sobol' and 'halton' are genuine.
-(5) `fmin_cobyla`, with COBYLA itself.
+(4) constraints that are programs with `trust-constr` and with `shgo`. (shgo's 'simplicial' sampling is written by lane
+w787: SciPy's vertices of every whole refinement, `optimize/simplicial_body.mojo`; an n that is not the default refines
+the whole box until n vertices are new, where SciPy stops part way through one.)
+(5) done, lane w787 (written, not compiled, not run): `fmin_cobyla` with COBYLA itself, COBYQA, LSODA under `solve_ivp`
+and `odeint`, `least_squares(tr_solver='lsmr')`, `qmc_quad(log=True)`, basinhopping's local searches by minimize's other
+methods. Left from its inventory (`~/mojolearn-evidence/w787/inventory.tsv`): basinhopping by COBYLA or COBYQA (their
+first points are a launch of their own, `optimize/free_fn_run.mojo`: the walk's thread must form them); SciPy's
+`initial_simplex` of Nelder-Mead and `fmin` (an argument of its own, as `direc` is, read by `min_body.mojo`
+`_opt_nelder_mead`); shgo's `options` and `constraints`; dual_annealing's `minimizer_kwargs`.
 (6) fminbound, brent, golden and bracket evaluate a function of one number on the CPU, one point after another; in a GPU
 library a program that holds an array of data is reported (`optimize/search_request.mojo` `scalar_on_host`).
 since lane w759 minimize_scalar, root_scalar, brentq, bisect and newton from one start report it the same way, and
