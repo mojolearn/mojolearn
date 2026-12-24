@@ -75,6 +75,16 @@ def samples_words[T: DType](address: Int, n: Int) -> List[UInt64]:
     return words^
 
 
+def window_table(h: List[Float64]) -> List[UInt64]:
+    """SA_SAVGOL's table b of one filter h, read backwards (a convolution): a row for each place of the window, which only
+    EDGE_FIT reads, then the row the cell reads at every other point."""
+    var w = len(h)
+    var rows = List[UInt64](length=(w + 1) * w, fill=0)
+    for j in range(w):  # small-loop(the filter)
+        rows[w * w + j] = dw(h[w - 1 - j])
+    return rows^
+
+
 @always_inline
 def _word[T: DType](w: D64) -> Scalar[T]:
     comptime if T == DType.uint32:

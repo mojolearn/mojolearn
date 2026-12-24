@@ -46,7 +46,7 @@ from signal.peaks_fn import extremes, peaks_found, prominences_of, widths_of
 from signal.result_put import put_i64, put_vector
 from signal.samples_cells import EDGE_SYMMETRIC, SA_SAVGOL
 from signal.samples_fn_entry import samples_of
-from signal.samples_run import SampleTables, samples_list, samples_run, samples_words
+from signal.samples_run import SampleTables, samples_list, samples_run, samples_words, window_table
 from signal.sampled_run import overlap_holds
 from signal.spectral_fn import chirp_z, convolve_spectra, envelope_signal, hilbert_plane, hilbert_signal, resample_signal, zoomed
 from signal.table_windows import TW_CHEBYSHEV, TW_COSINE, TW_KAISER_DERIVED, TW_TAYLOR, table_window
@@ -147,15 +147,6 @@ def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     return out^
 
 
-def _reversed_row(h: List[Float64]) -> List[UInt64]:
-    """The line cell's table: its last row holds the weights, the filter read backwards (a convolution)."""
-    var w = len(h)
-    var rows = List[UInt64](length=(w + 1) * w, fill=0)
-    for j in range(w):  # small-loop(the filter)
-        rows[w * w + j] = dw(h[w - 1 - j])
-    return rows^
-
-
 def _sepfir2d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """Arrays 0 input, 1 hrow, 2 hcol."""
     var x = mo_array(a, q, 0)
@@ -174,10 +165,10 @@ def _sepfir2d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         return out^
     # beyond an edge scipy's filter reads the edge sample again: x(-1) = x(0)
     var row_words: List[Int64] = [Int64(cols), 1, Int64(len(hrow)), Int64(EDGE_SYMMETRIC)]
-    var t = SampleTables(samples_of(x), _reversed_row(hrow), _none(), row_words^)
+    var t = SampleTables(samples_of(x), window_table(hrow), _none(), row_words^)
     var middle = samples_list[SA_SAVGOL, 1, DEVICE](t, rows * cols, 8 * len(hrow))
     var col_words: List[Int64] = [Int64(rows), Int64(cols), Int64(len(hcol)), Int64(EDGE_SYMMETRIC)]
-    var t2 = SampleTables(middle^, _reversed_row(hcol), _none(), col_words^)
+    var t2 = SampleTables(middle^, window_table(hcol), _none(), col_words^)
     if single:
         samples_run[SA_SAVGOL, DType.uint32, 1, DEVICE](t2, rows * cols, 8 * len(hcol), dst)
     else:
