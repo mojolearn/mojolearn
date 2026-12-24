@@ -1,0 +1,6 @@
+{
+  "module": "stats.lomax", "template": "stats_fit",
+  "row": {"name": "lomax", "title": "Lomax (Pareto of the second kind)", "code": 84, "shapes": [{"name": "c", "doc": "Shape parameter c > 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite: raw moment n needs c > n, so give a larger starting guess c)",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.lomax.fit([1.0], floc=0, fscale=1) is (1 / log(2), 0.0, 1.0) to three places."}, {"name": "nnlf"}]
+}

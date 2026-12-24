@@ -1,0 +1,6 @@
+{
+  "module": "stats.skewcauchy", "template": "stats_fit",
+  "row": {"name": "skewcauchy", "title": "skewed Cauchy", "code": 96, "shapes": [{"name": "a", "doc": "The skewness parameter, -1 < a < 1."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "refused, since the distribution has no moment",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.skewcauchy.fit([-4.0, -1.0, 1.0, 4.0], f0=0, floc=0) is (0.0, 0.0, 2.0) to three places."}, {"name": "nnlf"}]
+}

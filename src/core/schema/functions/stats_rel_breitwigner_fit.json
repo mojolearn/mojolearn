@@ -1,0 +1,6 @@
+{
+  "module": "stats.rel_breitwigner", "template": "stats_fit",
+  "row": {"name": "rel_breitwigner", "title": "relativistic Breit-Wigner", "code": 93, "shapes": [{"name": "rho", "doc": "The mass over the width, rho > 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors (only the first two are finite: three free parameters are refused)",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit"}, {"name": "nnlf"}]
+}

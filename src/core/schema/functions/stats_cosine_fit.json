@@ -1,0 +1,6 @@
+{
+  "module": "stats.cosine", "template": "stats_fit",
+  "row": {"name": "cosine", "title": "cosine", "code": 57, "shapes": [], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit"}, {"name": "nnlf"}]
+}

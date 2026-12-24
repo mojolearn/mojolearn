@@ -1,0 +1,6 @@
+{
+  "module": "stats.nakagami", "template": "stats_fit",
+  "row": {"name": "nakagami", "title": "Nakagami", "code": 87, "shapes": [{"name": "nu", "doc": "Shape parameter nu > 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.nakagami.fit([1.0, 7.0], f0=0.5, floc=0) is (0.5, 0.0, 5.0) to three places."}, {"name": "nnlf"}]
+}

@@ -1,0 +1,6 @@
+{
+  "module": "stats.invweibull", "template": "stats_fit",
+  "row": {"name": "invweibull", "title": "inverted Weibull (Frechet)", "code": 75, "shapes": [{"name": "c", "doc": "Shape parameter c > 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite: raw moment n needs c > n, so give a larger starting guess c)",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.invweibull.fit([2.0], f0=1, floc=0) is (1.0, 0.0, 2.0) to three places."}, {"name": "nnlf"}]
+}

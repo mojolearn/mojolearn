@@ -1,0 +1,6 @@
+{
+  "module": "stats.erlang", "template": "stats_fit",
+  "row": {"name": "erlang", "title": "Erlang", "code": 61, "shapes": [{"name": "a", "doc": "Shape parameter a > 0; the estimate is not rounded to a whole number."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.erlang.fit([1.0, 3.0], f0=1, floc=0) is (1.0, 0.0, 2.0) to three places."}, {"name": "nnlf"}]
+}

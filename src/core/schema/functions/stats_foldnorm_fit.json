@@ -1,0 +1,6 @@
+{
+  "module": "stats.foldnorm", "template": "stats_fit",
+  "row": {"name": "foldnorm", "title": "folded normal", "code": 65, "shapes": [{"name": "c", "doc": "The normal law's mean over its deviation, c >= 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.foldnorm.fit([1.0, 7.0], f0=0, floc=0) is (0.0, 0.0, 5.0) to three places."}, {"name": "nnlf"}]
+}

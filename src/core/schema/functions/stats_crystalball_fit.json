@@ -1,0 +1,6 @@
+{
+  "module": "stats.crystalball", "template": "stats_fit",
+  "row": {"name": "crystalball", "title": "Crystal Ball", "code": 58, "shapes": [{"name": "beta", "doc": "Where the power tail begins, at -beta; beta > 0."}, {"name": "m", "doc": "The power of the lower tail, m > 1."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite: raw moment n needs m > n + 1)",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.crystalball.fit([2.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 2.0) to three places."}, {"name": "nnlf"}]
+}

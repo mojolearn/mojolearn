@@ -1,0 +1,6 @@
+{
+  "module": "stats.levy", "template": "stats_fit",
+  "row": {"name": "levy", "title": "Levy", "code": 81, "shapes": [], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "refused, since the distribution has no finite moment",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.levy.fit([2.0], floc=0) is (0.0, 2.0) to three places."}, {"name": "nnlf"}]
+}

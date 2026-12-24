@@ -1,0 +1,6 @@
+{
+  "module": "stats.recipinvgauss", "template": "stats_fit",
+  "row": {"name": "recipinvgauss", "title": "reciprocal inverse Gaussian", "code": 92, "shapes": [{"name": "mu", "doc": "The mean of the inverse Gaussian law of 1 / z, mu > 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit"}, {"name": "nnlf"}]
+}

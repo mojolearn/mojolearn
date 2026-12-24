@@ -1,0 +1,6 @@
+{
+  "module": "stats.gibrat", "template": "stats_fit",
+  "row": {"name": "gibrat", "title": "Gibrat", "code": 71, "shapes": [], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.gibrat.fit([1.0, 4.0], floc=0) is (0.0, 2.0) to three places, the geometric mean."}, {"name": "nnlf"}]
+}
