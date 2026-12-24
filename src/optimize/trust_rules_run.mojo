@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""minimize(method='trust-constr') with constraints that are programs, or with hess='BFGS' or 'SR1', on the call's own
-column (lane w813, 2026-12-24): the request of optimize/trust_rules_body.mojo's unit. The objective and its data are
+"""minimize(method='trust-constr') with constraints that are programs, linear rows held inside (lane w838), or with
+hess='BFGS' or 'SR1', on the call's own column (lane w813, 2026-12-24): the request of optimize/trust_rules_body.mojo's unit. The objective and its data are
 minimize's own (optimize/optimize_fn_entry.mojo admits them), the options and the RESULT those of every trust-constr call
 (optimize/minimize_methods_entry.mojo). Python-free, no state; once per call."""
 from core.fn_f5_shared import f5_singles
@@ -17,7 +17,7 @@ from optimize.trust_rules_body import (
     TQ_KEEP, TQ_MINEQ, TQ_N, TQ_QUASI, TQ_RULE_WORDS, TQ_SCHEMES, TQ_SA, TQ_SB, TQ_SX0, TQ_X0, trust_rules_scratch,
 )
 from optimize.usermodel_objective import OBJ_USER
-from optimize.words import KF_LEN, OBJ_QUADRATIC, OBJ_ROSENBROCK, TC_OUTSIDE, XI_LEN, XI_STATUS
+from optimize.words import HELD_OUTSIDE, KF_LEN, OBJ_QUADRATIC, OBJ_ROSENBROCK, TC_OUTSIDE, XI_LEN, XI_STATUS
 
 
 struct TrustRules(Movable):
@@ -27,6 +27,7 @@ struct TrustRules(Movable):
     var eq: List[Float32]
     var iq: List[Float32]
     var keep: List[Float32]  # 1 for a value of iq that keep_feasible holds inside at every iterate (empty: none)
+    var held: List[Float32]  # the same for the linear inequalities, LinearConstraint's keep_feasible (empty: none)
     var quasi: List[Float32]
     var schemes: List[Float32]  # the derivatives that are finite differences (difference_body.mojo DF_*; 0: exact)
     var steps: List[Float32]    # the constraint's finite_diff_rel_step, a word a variable (empty: the default steps)
@@ -40,13 +41,14 @@ struct TrustRules(Movable):
         self.learning = List[Float32]()
         self.strict = List[Float32]()
         self.keep = List[Float32]()
+        self.held = List[Float32]()
         self.eq = List[Float32]()
         self.iq = List[Float32]()
         self.quasi = List[Float32]()
         self.schemes = List[Float32](length=DF_LEN, fill=Float32(DIFF_EXACT))
 
     def given(self) -> Bool:
-        return len(self.eq) + len(self.iq) + len(self.quasi) > 0 or self.differenced()
+        return len(self.eq) + len(self.iq) + len(self.quasi) + len(self.held) > 0 or self.differenced()
 
     def differenced(self) -> Bool:
         """Whether the unit reads the schemes and their marks."""
@@ -149,9 +151,11 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     q[TQ_EQ_COUNT] = Int32(neq)
     q[TQ_IQ] = Int32(block_put(a, rules.iq))
     q[TQ_IQ_COUNT] = Int32(niq)
-    var keep = List[Float32](length=niq, fill=Float32(0))
+    var keep = List[Float32](length=niq + mineq, fill=Float32(0))
     for i in range(min(niq, len(rules.keep))):  # admission: the constraint's values
         keep[i] = rules.keep[i]
+    for i in range(len(rules.held)):  # admission: the linear inequalities (none, or `mineq` words)
+        keep[niq + i] = rules.held[i]
     q[TQ_KEEP] = Int32(block_put(a, keep))
     q[TQ_RULE_WORDS] = Int32(2 * slots)
     q[TQ_QUASI] = Int32(block_put(a, rules.quasi))
@@ -178,8 +182,8 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     else:
         r.run[SU_TRUST_RULES](p.count)
     var words = r.words(0, total)
-    for t in range(p.count if len(rules.keep) + len(rules.strict) > 0 else 0):  # driver-loop: over the problems' status words
+    var asked = len(rules.keep) + len(rules.strict) + len(rules.held) > 0
+    for t in range(p.count if asked else 0):  # driver-loop: over the problems' status words
         if Int(words[2 * p.count * n + t * XI_LEN + XI_STATUS]) == TC_OUTSIDE:
-            raise Error("ValueError: `x0` is infeasible with respect to some inequality constraint with `keep_feasible` "
-                        + "set to True.")
+            raise Error(HELD_OUTSIDE)
     return words^

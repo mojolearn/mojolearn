@@ -1538,7 +1538,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   and `2opt`), `approx_fprime`, `check_grad`, `rosen`, `rosen_der`, `rosen_hess` and `rosen_hess_prod`.
 - **`minimize(method='SLSQP')` takes constraints that are programs**: `eq_constraint` (0 at the solution) and
   `ineq_constraint` (at least 0). `optimize.Bounds` and `optimize.LinearConstraint` return the arrays `bounds` and
-  `constraints` take.
+  `constraints` take, their `keep_feasible` included, which `method='trust-constr'` holds at every iterate.
 - `minimize` refuses a program whose output is a vector (it minimized the first value). A `UserObjective`'s program
   takes any number of inputs (it took four at most).
 - **`integrate.solve_ivp`**, SciPy's initial value problems, over an `ops` program of the time, the state and `args`:

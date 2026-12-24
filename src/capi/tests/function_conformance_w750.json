@@ -102,6 +102,6 @@
      "expect": [], "refusal": "ValueError: `lb`, `ub`, and `keep_feasible` must be broadcastable."},
     {"function": "optimize.LinearConstraint", "fixture": "a side of another length (scipy/optimize/_constraints.py)",
      "values": [], "arrays": [{"key": "A", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "lb", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.0, 0.0, 0.0]}],
-     "expect": [], "refusal": "ValueError: `lb` and `ub` must be broadcastable to shape `A.shape[0:1]`"}
+     "expect": [], "refusal": "ValueError: `lb`, `ub`, and `keep_feasible` must be broadcastable to shape `A.shape[0:1]`"}
   ]
 }

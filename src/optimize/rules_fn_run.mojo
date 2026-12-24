@@ -10,9 +10,10 @@ from optimize.rules_body import (
     CQ_BLOCK, CQ_EQ, CQ_EQ_COUNT, CQ_EQ_JAC, CQ_IQ, CQ_IQ_COUNT, CQ_IQ_JAC, CQ_LEN, CQ_LIMITS, CQ_MAXITER, CQ_MAXLS,
     CQ_MEQ, CQ_MINEQ, CQ_N, CQ_PLAN, CQ_RULE_SLOTS, CQ_SLOTS, CQ_X0, rules_row, rules_scratch,
 )
-from optimize.search_cells import SU_RULES, SU_RULES_DIFF
+from optimize.search_cells import SU_DIFFERENCE_BASE, SU_RULES, SU_RULES_DIFF
 from optimize.search_request import block_put, plan_slots, plan_values
 from optimize.search_run import SearchRun
+from optimize.tools_body import EQ_COUNT, EQ_LEN, EQ_N, EQ_PLAN, EQ_SLOTS, difference_scratch
 from optimize.words import MI_FUN, MI_ITER, MI_NFEV, MI_STATUS, MIN_SUCCESS
 
 
@@ -107,6 +108,27 @@ struct RuledAnswer(Movable):
         for j in range(self.n):  # PACK: one start's vector
             l.append(self.words[t * rules_row(self.n) + at + j])
         return l^
+
+
+def starts_held[DEVICE: Bool](x0: List[Float32], count: Int, n: Int, iq: List[Float32], keep: List[Float32]) raises -> Bool:
+    """Whether every value of the program `iq` that `keep` marks (not 0: keep_feasible) is at least 0 at each of the `count`
+    starts, one unit each: what scipy asks of x0 before a method that does not hold it (_constraints.py PreparedConstraint).
+    Once per call, of a caller who gave keep_feasible."""
+    var values = plan_values(iq)
+    var a = x0.copy()
+    var q = List[Int32](length=EQ_LEN, fill=Int32(0))
+    q[EQ_N] = Int32(n)
+    q[EQ_PLAN] = Int32(block_put(a, iq))
+    q[EQ_SLOTS] = Int32(plan_slots(iq))
+    q[EQ_COUNT] = Int32(values)
+    var r = SearchRun[DEVICE](a^, q^, count * values, difference_scratch(n, plan_slots(iq), values), count, len(iq))
+    r.run[SU_DIFFERENCE_BASE](count)
+    var c = r.words(0, count * values)
+    for t in range(count):  # driver-loop: over the starts (PACK of the one answer)
+        for i in range(values):  # admission: the program's values
+            if keep[i] != Float32(0) and not (c[t * values + i] >= Float32(0)):
+                return False
+    return True
 
 
 def ruled_solve[DEVICE: Bool](p: RuledProblem, x0: List[Float32], count: Int, plan: List[Float32], eq: List[Float32],
