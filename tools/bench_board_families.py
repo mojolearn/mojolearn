@@ -1815,6 +1815,44 @@ _lane("image-zoom-3d", "image", "ndimage.zoom", gen_image, lambda fn, X, P, p: f
       "max error vs the analytic smooth field at the output grid (interior)", _IMG,
       params=dict(zoom=ZOOM_F, order=3, mode="mirror", cval=0.0, prefilter=True, grid_mode=False, **_GPU),
       out=lambda np, r, X, P, p: {"out": np.asarray(r)}, peer="scipy.ndimage.zoom / cupyx")
+
+
+# lane w772b (2026-12-24): a series of 3-D volumes, four dimensions: ndimage.label's own body (image/ndi_label.mojo). Up to
+# three dimensions it runs medimg.label's region kernels, which the medimg-label lane times.
+def gen_blobs(np, D, small):
+    """`x` (4-D float32): one ball in every 8^4 cell, never on the cell's edge, so no two touch; its value (1 to 7) and
+    size are the cell's. `blob` (int32): the ball's number from 1, 0 for background."""
+    cells = (1, 4, 4, 4) if small else (2, 12, 12, 12)
+    count = math.prod(cells)
+    rng = _rng(np, 772)
+    shape, i = (count,) + (1,) * 4, np.arange(8)
+    far = 0
+    for ax in range(4):
+        along = i.reshape((1,) * (ax + 1) + (8,) + (1,) * (3 - ax))
+        far = far + (along - rng.integers(3, 5, count).reshape(shape)) ** 2
+    ball = far <= rng.integers(1, 7, count).reshape(shape)      # (squared radius 1 to 6: at most 2 from the centre)
+    number = (ball * np.arange(1, count + 1).reshape(shape)).astype(np.int32)
+    blob = number.reshape(cells + (8,) * 4).transpose(0, 4, 1, 5, 2, 6, 3, 7).reshape([8 * c for c in cells])
+    return {"x": np.where(blob > 0, 1 + blob % 7, 0).astype(np.float32), "blob": np.ascontiguousarray(blob)}
+
+
+def _q_blobs(np, X, o, p):
+    got, found = o.get("out.0"), o.get("out.1")
+    if got is None or found is None:
+        return finite_summary(np, o)
+    blob, inside = X["blob"], X["blob"] > 0
+    planted = int(blob.max())
+    pairs = np.unique(blob[inside].astype(np.int64) << 32 | got[inside].astype(np.int64))
+    return {"features_found": int(found.reshape(-1)[0]), "blobs_planted": planted,
+            "blobs_with_two_labels": int(pairs.size - planted),
+            "labels_shared_by_blobs": int(pairs.size - np.unique(pairs & 0xFFFFFFFF).size),
+            "background_elements_labelled": int(np.count_nonzero(got[~inside]))}
+
+
+_lane("image-label-4d", "image", "ndimage.label", gen_blobs, lambda fn, X, P, p: fn(X["x"], **p), _q_blobs,
+      "ndimage.label(16 x 96^3 float32 series, 3,456 blobs, face neighbours)",
+      "features found against the blobs planted; blobs with two labels, labels shared by blobs, background labelled", _IMG,
+      params=dict(structure=None, **_GPU), out=lambda np, r, X, P, p: flat(np, r), peer="scipy.ndimage.label / cupyx")
 _lane("image-map-coordinates", "image", "ndimage.map_coordinates", gen_image,
       lambda fn, X, P, p: fn(X["mapc"], X["mapc_coords"], **p), _q_mapc,
       "map_coordinates(2,048^2 float32, 4,194,304 points, cubic spline)",

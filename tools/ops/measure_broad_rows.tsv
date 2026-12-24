@@ -824,6 +824,7 @@ algos/fftn-3d/synthetic/rows=full	broad	-	-	-
 algos/rfftn-3d/synthetic/rows=full	broad	-	-	-
 algos/image-resize/synthetic/rows=full	broad	-	-	-
 algos/image-rescale-3d/synthetic/rows=full	broad	-	-	-
+algos/image-label-4d/synthetic/rows=full	broad	-	-	-
 algos/image-map-coordinates/synthetic/rows=full	broad	-	-	-
 algos/image-spline-filter-3d/synthetic/rows=full	broad	-	-	-
 algos/image-spline-filter1d/synthetic/rows=full	broad	-	-	-
