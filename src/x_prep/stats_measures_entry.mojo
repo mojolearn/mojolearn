@@ -63,7 +63,8 @@ the host's cores or the device's threads. No state: a second binary compiling th
 from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.fn_entry_kit import FnResult, FnArray, fn_array, fn_numbers, FN_F32, FN_F64, FN_I64, FnIntPtr, FnF64Ptr
+from core.fn_entry_kit import FnResult, FnArray, field_i64, fn_array, fn_numbers, FN_F32, FN_F64, FN_I64, FnIntPtr, FnF64Ptr
+from core.fn_f5_shared import f5_floats, f5_singles
 from core.fn_words import fn_word_int
 # audit w656a: pearsonr's ConstantInputWarning category
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT
@@ -686,7 +687,7 @@ def _pearsonr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var ran = fn_prog_run(fn_select_plan().route, prog, owners)
         _copy_words(f_stat, ran.address(), stat, 2 * d)
         _copy_words(f_p, ran.address(), tail.pvalue, 2 * d)
-        var sizes = _F64P(unsafe_from_address=f_n)
+        var sizes = f5_floats(f_n)
         for c in range(d):  # small-loop(one number a test: how many pairs each has)
             sizes[c] = Float64(n)
         _ = ran^  # read above
@@ -1343,7 +1344,7 @@ def _chi2_resampled(handle: Int, oa: FnArray, expected: List[D64], dof: Int, res
     var rs: StResample = seam_split_resample_of_handle(handle, True, "chi2_contingency")
     var rows = oa.dims[0]
     var cols = oa.dims[1]
-    var cells = _F32P(unsafe_from_address=oa.address)
+    var cells = f5_singles(oa.address)
     var upto = List[Int]()
     var total = 0
     for i in range(rows * cols):  # small-loop(the table's cells)
@@ -1365,14 +1366,14 @@ def _chi2_resampled(handle: Int, oa: FnArray, expected: List[D64], dof: Int, res
     var tail = permuted_tail(prog, w, stat, 2, rs, False, "chi2_contingency")
     var owners = List[Int]()
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var names: List[String] = [String("statistic"), String("pvalue"), String("dof"), String("expected_freq")]
-    var dtypes: List[Int] = [FN_F64, FN_F64, FN_I64, FN_F64]
+    var names: List[String] = [String("statistic"), String("pvalue"), String("expected_freq")]
+    var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
     var scalar = List[Int]()
     _copy_words(fields.alloc(0, scalar), ran.address(), stat, 2)
     _copy_words(fields.alloc(1, scalar), ran.address(), tail.pvalue, 2)
-    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(2, scalar))[] = Int64(dof)
-    var table = _F64P(unsafe_from_address=fields.alloc(3, oa.dims))
+    fields.fields.append(field_i64("dof", dof))
+    var table = f5_floats(fields.alloc(2, oa.dims))
     for i in range(rows * cols):  # small-loop(the table's cells)
         table[i] = dv(expected[i])
     _ = ran^  # read above
