@@ -333,8 +333,13 @@ comptime SX_GDTRIX = 271
 comptime SX_WRIGHT_BESSEL = 272
 comptime SX_LOG_WRIGHT_BESSEL = 273
 comptime SX_PBDN_SEQ = 274
+comptime SX_LQMN = 275
+# the ellipsoidal harmonics (core/special_ellipsoidal_d64.mojo)
+comptime SX_ELLIP_HARM = 276
+comptime SX_ELLIP_HARM_2 = 277
+comptime SX_ELLIP_NORMAL = 278
 #: one past the public codes
-comptime SX_END = 275
+comptime SX_END = 279
 #: the kernels from SX_INNER on have no public code of their own: a call reaches them by an argument (exact=True, a complex
 #: z), chosen once at admission (`sx_exact_kernel`, `sx_complex_kernel`)
 comptime SX_INNER = 1000
@@ -384,7 +389,9 @@ comptime SX_HYP0F1_Z = 1037
 comptime SX_HYPER_Z = 1038
 #: the associated Legendre functions of a complex argument, a stacked kernel
 comptime SX_ASSOC_LEGENDRE_Z = 1039
-comptime SX_KERNEL_LIMIT = 1040
+#: lqmn and lqn of a complex argument, a stacked kernel
+comptime SX_LQMN_Z = 1040
+comptime SX_KERNEL_LIMIT = 1041
 
 comptime _THREE = UInt64(0x4008000000000000)
 #: the operands a function takes at most
@@ -478,6 +485,8 @@ def _row_newest(op: Int) -> SxRow:
     elif op == SX_WRIGHT_BESSEL or op == SX_LOG_WRIGHT_BESSEL:
         kernel = SX_WRIGHT_BESSEL
         given = 3
+    elif op >= SX_ELLIP_HARM and op <= SX_ELLIP_NORMAL:
+        given = 4 if op == SX_ELLIP_NORMAL else 5
     return SxRow(kernel, given, 0, D64_ZERO, D64_ZERO, D64_ZERO)
 
 
@@ -649,14 +658,14 @@ def sx_is_z(op: Int) -> Bool:
 @always_inline
 def sx_is_five(op: Int) -> Bool:
     """Kernel `op` reads slot 4: a fifth operand or the word of `sx_word4`."""
-    return (op >= SX_PRO_ANG1_CV and op <= SX_OBL_RAD2_CV) or op == SX_NCFDTR
+    return (op >= SX_PRO_ANG1_CV and op <= SX_OBL_RAD2_CV) or op == SX_NCFDTR or op == SX_ELLIP_HARM_2
 
 
 @always_inline
 def sx_is_stacked(op: Int) -> Bool:
     """Kernel `op` answers its derivatives, or every degree and order, along leading axes of the result."""
     return (op == SX_ASSOC_LEGENDRE_P or op == SX_SPH_LEGENDRE_P or op == SX_SPH_HARM_Y or op == SX_LQN
-            or op == SX_ASSOC_LEGENDRE_Z)
+            or op == SX_ASSOC_LEGENDRE_Z or op == SX_LQMN or op == SX_LQMN_Z)
 
 
 @always_inline
@@ -670,12 +679,13 @@ def sx_is_wide(op: Int) -> Bool:
 
 
 #: one past the groups `sx_group` answers
-comptime SX_GROUPS = 20
+comptime SX_GROUPS = 21
 
 
 def _group_newest(kernel: Int) -> Int:
     """`sx_group` of lane w792's kernels: Mathieu's and the spheroidal functions, the zeros, rules and sequences, the inverses in
-    a parameter, the noncentral distributions; of a complex argument the elementary, the Bessel and the hypergeometric ones."""
+    a parameter, the noncentral distributions; of a complex argument the elementary, the Bessel and the hypergeometric ones; the
+    ellipsoidal harmonics."""
     if kernel >= SX_ERF_Z:
         if kernel <= SX_ELLIPRG_Z:
             return 17
@@ -686,6 +696,10 @@ def _group_newest(kernel: Int) -> Int:
         return 13
     if kernel <= SX_PBVV_SEQ or kernel == SX_PBDN_SEQ:
         return 14
+    if kernel == SX_LQMN:  # beside its complex form
+        return 19
+    if kernel >= SX_ELLIP_HARM:
+        return 20
     return 16 if kernel >= SX_CHNDTR and kernel <= SX_NCFDTRINC else 15
 
 
@@ -786,7 +800,8 @@ def sx_results(op: Int) -> Int:
         return 4
     if (op == SX_LQN or op == SX_ITJ0Y0 or op == SX_MATHIEU_CEM or (op >= SX_PRO_ANG1 and op <= SX_PBWA)
             or (op >= SX_MATHIEU_MODCEM1 and op <= SX_OBL_RAD2_CV) or op == SX_MODFRESNELP or op == SX_FRESNEL_ZEROS
-            or (op >= SX_LMBDA and op <= SX_PBVV_SEQ) or op == SX_PBDN_SEQ or op == SX_FRESNEL_Z or op == SX_SHICHI_Z or op == SX_SICI_Z):
+            or (op >= SX_LMBDA and op <= SX_PBVV_SEQ) or op == SX_PBDN_SEQ or op == SX_FRESNEL_Z or op == SX_SHICHI_Z or op == SX_SICI_Z
+            or op == SX_LQMN or op == SX_LQMN_Z):
         return 2
     return 2 if op == SX_FRESNEL or op == SX_SHICHI or op == SX_SICI or op == SX_Y0_ZEROS or sx_is_rule(op) else 1
 
@@ -796,7 +811,8 @@ def sx_is_complex(op: Int) -> Bool:
     """Kernel `op` answers complex elements."""
     return (op == SX_WOFZ or (op >= SX_ERFCX_Z and op <= SX_DAWSN_Z) or op == SX_HANKEL1 or op == SX_H1VP
             or op == SX_Y0_ZEROS or op == SX_LAMBERTW or op == SX_SPH_HARM_Y or op == SX_KELVIN or op == SX_MODFRESNELP
-            or op == SX_ERF_ZEROS or op == SX_FRESNEL_ZEROS or op == SX_PBDN_SEQ or op == SX_ASSOC_LEGENDRE_Z or sx_is_z(op))
+            or op == SX_ERF_ZEROS or op == SX_FRESNEL_ZEROS or op == SX_PBDN_SEQ or op == SX_ASSOC_LEGENDRE_Z
+            or op == SX_LQMN_Z or sx_is_z(op))
 
 
 @always_inline

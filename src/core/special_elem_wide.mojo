@@ -53,7 +53,8 @@ from core.special_elem_eval import (
     SX_MATHIEU_A, SX_MATHIEU_CEM, SX_NBDTR, SX_OBL_ANG1, SX_OBL_RAD1, SX_PBDV, SX_PBVV, SX_PBWA, SX_PRO_ANG1, SX_PRO_CV,
     SX_PRO_RAD1, SX_ROOTS_CHEBYT, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_JACOBI, SX_SPH_HARM_Y,
     SX_SPH_LEGENDRE_P, SX_STIRLING2, SX_Y0_ZEROS, SX_ZERO_AT, SX_ZEROS_MERGE,
-    sx_is_five, sx_is_z, SX_ASSOC_LEGENDRE_Z, SX_PBDN_SEQ, SX_AIRY_Z, SX_BDTRIK, SX_BER_ZEROS, SX_BESSEL_DIFF_Z, SX_BESSEL_Z, SX_CHNDTR, SX_DIGAMMA_Z, SX_DIRIC,
+    sx_is_five, sx_is_z, SX_ASSOC_LEGENDRE_Z, SX_ELLIP_HARM, SX_ELLIP_HARM_2, SX_ELLIP_NORMAL, SX_LQMN, SX_LQMN_Z,
+    SX_PBDN_SEQ, SX_AIRY_Z, SX_BDTRIK, SX_BER_ZEROS, SX_BESSEL_DIFF_Z, SX_BESSEL_Z, SX_CHNDTR, SX_DIGAMMA_Z, SX_DIRIC,
     SX_ELLIPRC_Z, SX_ELLIPRD_Z, SX_ELLIPRF_Z, SX_ELLIPRG_Z, SX_ERF_Z, SX_ERF_ZEROS, SX_ERFC_Z, SX_EXP1_Z, SX_EXPI_Z,
     SX_EXPM1_Z, SX_FRESNEL_Z, SX_FRESNEL_ZEROS, SX_GAMMA_Z, SX_GDTRIA, SX_HYP0F1_Z, SX_HYPER_Z, SX_ITAIRY, SX_LMBDA,
     SX_LOG1P_Z, SX_LOG_NDTR_Z, SX_LOGGAMMA_Z, SX_MATHIEU_EVEN_COEF, SX_MATHIEU_MODCEM1, SX_MODFRESNELP, SX_NCFDTR, SX_NCTDTR,
@@ -63,6 +64,7 @@ from core.special_elem_eval import (
     SX_WRIGHTOMEGA_Z, SX_XLOG1PY_Z, SX_XLOGY_Z, SX_ZETA_Z,
 )
 from core.special_ellip_d64 import sx_ellipj, sx_rj
+from core.special_ellipsoidal_d64 import sx_ellip_harm, sx_ellip_harm_2, sx_ellip_normal
 from core.special_hyper_d64 import sx_hyp0f1, sx_hyp2f1
 from core.special_elem_d64 import sx_sincos
 from core.special_legendre_d64 import (
@@ -83,13 +85,15 @@ from core.special_wave_d64 import (
     sx_mathieu, sx_mathieu_coefficient, sx_mathieu_modified, sx_mathieu_value, sx_spheroidal_angle, sx_spheroidal_radial,
     sx_spheroidal_second, sx_spheroidal_value,
 )
-from core.z64_words import Z64, z_add, z_div, z_exp, z_mul, z_of, z_sqrt, z_sub, z_times
+from core.z64_words import Z64, z_add, z_div, z_exp, z_log, z_mul, z_of, z_size, z_spread, z_sqrt, z_sub, z_times
 
 comptime Wide = SIMD[DType.uint64, 4]
 comptime _THREE = UInt64(0x4008000000000000)
 comptime _QUARTER = UInt64(0x3FD0000000000000)
-#: 2^600 and 2^-512
+#: 2^600, 2^-600, 2^512 and 2^-512
 comptime _PAST = UInt64(0x6570000000000000)
+comptime _UNDER = UInt64(0x1A70000000000000)
+comptime _UP = UInt64(0x5FF0000000000000)
 comptime _DOWN = UInt64(0x1FF0000000000000)
 
 
@@ -137,6 +141,8 @@ def sx_eval_five[OP: Int](a: D64, b: D64, c: D64, d: D64, e: D64) -> Wide:
     comptime if OP == SX_NCFDTR:
         var place = dto_int(e) - 1
         return _single(sx_noncentral[CONT_NCF](place, d, a, b, c, _of_place(place, d, a, b, c)))
+    elif OP == SX_ELLIP_HARM_2:
+        return _single(sx_ellip_harm_2(a, b, c, d, e))
     elif OP == SX_PRO_ANG1_CV or OP == SX_OBL_ANG1_CV:
         return _double(sx_spheroidal_angle[True](a, b, c, d, e, OP == SX_OBL_ANG1_CV))
     elif OP == SX_PRO_RAD1_CV or OP == SX_OBL_RAD1_CV:
@@ -337,6 +343,8 @@ def sx_eval_wide[OP: Int](a: D64, b: D64, c: D64, d: D64, i: Int) -> Wide:
         var next = z_sub(z_mul(z, here), z_times(before, dfrom_int(i)))
         var slope = z_sub(z_times(z_mul(z, here), D64_HALF), next)
         return Wide(here[0], here[1], slope[0], slope[1])
+    elif OP == SX_ELLIP_NORMAL:
+        return _single(sx_ellip_normal(a, b, c, d))
     elif OP == SX_BDTRIK:
         return _single(sx_parameter(dto_int(d), a, b, c))
     elif OP == SX_CHNDTR:  # (x, df, nc), and p in the place of the unknown
@@ -748,6 +756,120 @@ def _element_second(plan: TailsP, j: Int, o2: TailsP, d0: TailsP, d1: TailsP):
     _put(second_slope(0, x, first, D64_ZERO), single, d1, j)
 
 
+def _second_first(z: Z64, outside: Bool) -> Z64:
+    """Q_0(z): log((1 + z) / (1 - z)) / 2 in the unit circle, log((z + 1) / (z - 1)) / 2 `outside` it, principal."""
+    if not outside:
+        return z_times(z_sub(z_log1p(z), z_log1p(Z64(dneg(z[0]), dneg(z[1])))), D64_HALF)
+    var turned = dlt(z[0], D64_ZERO)  # Q_0 is odd: from the half plane where 2 / (z - 1) is not near -1
+    var at = Z64(dneg(z[0]), dneg(z[1])) if turned else z
+    var r = z_times(z_log1p(z_div(z_of(D64_TWO), Z64(dsub(at[0], D64_ONE), at[1]))), D64_HALF)
+    return Z64(dneg(r[0]), dneg(r[1])) if turned else r
+
+
+@always_inline
+def _put_second[OP: Int](value: Z64, slope: Z64, d0: TailsP, d1: TailsP, at: Int):
+    comptime if OP == SX_LQMN_Z:
+        _put_pair(value[0], value[1], False, d0, at)
+        _put_pair(slope[0], slope[1], False, d1, at)
+    else:
+        _put(value[0], False, d0, at)
+        _put(slope[0], False, d1, at)
+
+
+@always_inline
+def _element_second_orders[OP: Int](plan: TailsP, u: Int, o2: TailsP, d0: TailsP, d1: TailsP):
+    """Unit u of lqmn, and of lqn at a complex z: Q_n^m and its derivative of one degree n at one element of the argument, every
+    order m from 0 (TP_FLAG of them), order m written at m times the degrees' and the argument's count further. In the unit
+    circle Q_n is walked up in n, where it is the solution that grows; outside it falls: there the ratios are walked down
+    from a degree whose own is forgotten to exp(-40) and Q_n is Q_0 times them. Q_n^1 is n (z Q_n - Q_n-1) over the root of
+    +-(1 - z^2), and the orders are walked up (DLMF 14.10.1, 14.10.6). A power of 2^512 taken out is put back at the write."""
+    var inner = Int(plan[TP_C0])
+    var degrees = Int(plan[TP_C1])
+    var orders = Int(plan[TP_FLAG])
+    var n = u // inner
+    var row = degrees * inner
+    var z = _complex_operand(plan, 2, u - n * inner, o2)
+    var size = z_size(z)
+    var is_end = deq(z[1], D64_ZERO) and deq(dabs(z[0]), D64_ONE)
+    if disnan(z[0]) or disnan(z[1]) or size == D64_INF or is_end:
+        var nothing = z_of(D64_ZERO if size == D64_INF else D64_NAN)
+        var negative = is_end and dlt(z[0], D64_ZERO)
+        for m in range(orders):  # small-loop(the orders of one scalar)
+            var value = nothing
+            var slope = nothing
+            if is_end:  # the infinities, Q_n^m(-x) = -(-1)^(n + m) Q_n^m(x), of the sign (-1)^m at 1
+                value = z_of(_signed(D64_INF, (n & 1) == 0 if negative else (m & 1) != 0))
+                slope = z_of(_signed(D64_INF, negative and (n & 1) != 0))
+            _put_second[OP](value, slope, d0, d1, m * row + u)
+        return
+    var outside = dgt(size, D64_ONE)
+    var below = Z64(dsub(D64_ONE, z[0]), dneg(z[1]))
+    if outside:
+        below = Z64(dsub(z[0], D64_ONE), z[1])
+    var root = z_mul(z_sqrt(below), z_sqrt(Z64(dadd(z[0], D64_ONE), z[1])))
+    if outside and dlt(root[0], D64_ZERO):  # the principal root of z^2 - 1
+        root = Z64(dneg(root[0]), dneg(root[1]))
+    var spread = D64_ZERO
+    if outside:  # Q_n falls like exp(-n spread)
+        spread = dabs(z_log(z_add(z, root))[0])
+    var here = _second_first(z, outside)
+    var before = z_of(D64_ZERO)
+    var taken = 0
+    if n > 0 and not dgt(dmul(spread, dfrom_int(n + 1)), D64_ONE):
+        before = here
+        here = z_sub(z_mul(z, here), z_of(D64_ONE))
+        for k in range(2, n + 1):  # small-loop(the degrees of one scalar: at most 10^6)
+            var next = z_sub(z_times(z_mul(z, here), dfrom_int(2 * k - 1)), z_times(before, dfrom_int(k - 1)))
+            before = here
+            here = z_times(next, ddiv(D64_ONE, dfrom_int(k)))
+    elif n > 0:
+        var top = n + dto_int(ddiv(dfrom_int(20), spread)) + 2
+        var ratio = z_of(D64_ZERO)
+        var last = ratio
+        var product = here
+        for k in range(top, 0, -1):  # small-loop(the degrees of one scalar and those above: at most some 2 10^7)
+            var low = z_sub(z_times(z, dfrom_int(2 * k + 1)), z_times(ratio, dfrom_int(k + 1)))
+            ratio = z_div(z_of(dfrom_int(k)), low)
+            if k > n:
+                continue
+            if k == n:
+                last = ratio
+            product = z_mul(product, ratio)
+            if dlt(z_spread(product), _UNDER) and not deq(z_spread(product), D64_ZERO):
+                product = z_times(product, _UP)
+                taken -= 1
+        here = product
+        before = z_div(here, last)
+    var over = z_div(z_of(D64_ONE), root)
+    var turn = z_mul(z, over)
+    var degree = dfrom_int(n)
+    # order 1, and the slope of order 0 from it
+    var next = Z64(dneg(over[0]), dneg(over[1]))
+    if n > 0:
+        next = z_times(z_mul(z_sub(z_mul(z, here), before), over), degree)
+    var slope = z_mul(next, over)
+    if not outside:
+        slope = Z64(dneg(slope[0]), dneg(slope[1]))
+    var lower = here
+    for m in range(orders):  # small-loop(the orders of one scalar: at most 10^6)
+        if m > 0:
+            if m > 1:
+                var from_lower = z_times(lower, dmul(dfrom_int(n + m - 1), dfrom_int(n - m + 2)))
+                var up = z_times(z_mul(turn, next), dfrom_int(-2 * (m - 1)))
+                lower = next
+                next = z_add(up, from_lower) if outside else z_sub(up, from_lower)
+            var own = z_times(z_mul(z_mul(turn, over), next), dfrom_int(m))
+            var step = z_times(z_mul(over, lower), dmul(dfrom_int(n + m), dfrom_int(n - m + 1)))
+            slope = z_sub(step, own) if outside else z_add(step, own)
+        var value = here if m == 0 else next
+        _put_second[OP](Z64(px_grown(value[0], taken), px_grown(value[1], taken)),
+                        Z64(px_grown(slope[0], taken), px_grown(slope[1], taken)), d0, d1, m * row + u)
+        if taken < 0 and m > 0 and dgt(z_spread(next), _PAST):
+            next = z_times(next, _DOWN)
+            lower = z_times(lower, _DOWN)
+            taken += 1
+
+
 @always_inline
 def _element_merge(plan: TailsP, c: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, d0: TailsP, d1: TailsP,
                    d2: TailsP, d3: TailsP):
@@ -824,6 +946,10 @@ def sx_element_any[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: Ta
     """Element (or unit) i of a kernel of a group (`sx_group`), of whichever element step."""
     comptime if sx_is_z(OP):
         sx_element_z[OP](plan, i, o0, o1, o2, o3, d0, d1, d2, d3)
+    elif OP == SX_ELLIP_HARM:  # the roots' signs in the plan
+        _put(sx_ellip_harm(_operand(plan, 0, i, o0), _operand(plan, 1, i, o1), _operand(plan, 2, i, o2),
+                           _operand(plan, 3, i, o3), _operand(plan, 4, i, o4), Int(plan[TP_SEED])),
+             Int(plan[TP_OUT_F32]) != 0, d0, i)
     elif sx_is_five(OP):
         var r = sx_eval_five[OP](_operand(plan, 0, i, o0), _operand(plan, 1, i, o1), _operand(plan, 2, i, o2),
                                  _operand(plan, 3, i, o3), _operand(plan, 4, i, o4))
@@ -844,6 +970,8 @@ def sx_element_wide[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: T
     `sx_results` counts; no kernel writes another, but a stacked one: its note)."""
     comptime if OP == SX_LQN:
         _element_second(plan, i, o2, d0, d1)
+    elif OP == SX_LQMN or OP == SX_LQMN_Z:
+        _element_second_orders[OP](plan, i, o2, d0, d1)
     elif OP == SX_ZEROS_MERGE:
         _element_merge(plan, i, o0, o1, o2, o3, d0, d1, d2, d3)
     elif OP == SX_KELVIN:
