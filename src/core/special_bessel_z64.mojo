@@ -165,7 +165,7 @@ def z_k_fraction(mu: D64, z: Z64) -> ZFour:
         h = z_add(h, step)
         var term = z_mul(q, step)
         sum = z_add(sum, term)
-        if dle(z_spread(term), dmul(z_spread(sum), _TERM_STOP)) and dle(z_spread(step), dmul(z_spread(h), _TERM_STOP)):
+        if dle(z_spread(term), dmul(z_spread(sum), _TERM_STOP)):
             break
     var low = z_div(z_sqrt(z_div(z_of(_HALF_PI), z)), sum)
     var rise = z_sub(Z64(dadd(dadd(mu, D64_HALF), z[0]), z[1]), z_times(h, first))
