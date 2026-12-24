@@ -1,0 +1,12 @@
+diff --git a/nlme/pk.mojo b/nlme/pk.mojo
+--- a/nlme/pk.mojo
++++ b/nlme/pk.mojo
+@@ -440,7 +440,7 @@
+         for i in range(k):
+             var lam = self._ld(Self.LAM, i)
+             var e = hexp(hscale(lam, -d))
+-            var u = self._ld(Self.URT, i)
++            var u = hscale(self._ld(Self.URT, i), Float32(0.5))  # SABOTAGE (w802-nlme-stream-rate-term): halved
+             if r_other != Float32(0.0):
+                 u = hadd(u, hscale(self._ld(Self.ACEN, i), r_other))
+             var g = hdiv(hsub(one, e), lam)
