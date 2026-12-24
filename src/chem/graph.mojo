@@ -30,8 +30,9 @@ neighbour's hydrogens (`total_h`) and skips them as heavy atoms, which is what R
 
 Everything here is integer arithmetic: no float, no tie that a float decides.
 """
-from x_neighbors.fp_cells import FP, IP, BP
-
+# lane w814: x_neighbors/fp_cells.mojo's own spelling of the pointer, restated, not imported: that import put the
+# fingerprint cells and the pairwise distance body into the seven neural libraries, whose graph layers read this file
+comptime IP = MutPointer[Int32, MutAnyOrigin]
 comptime UP = MutPointer[UInt32, MutAnyOrigin]
 
 #: RDKit's BondType numbers.

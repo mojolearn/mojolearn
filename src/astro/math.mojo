@@ -9,7 +9,7 @@ REUSE. The pinned products, quotients, sums, the fused multiply-add, `exp`, `pow
 shared scalar operations (core/pinned_scalar.mojo `pk_*`, the seams of checks/numerics.mojo with every word through
 `ftz`); `sin` and `cos` are checks/numerics.mojo's `identical_sin` / `identical_cos` (Cephes over |x| < 8192; every
 angle here is reduced first). `as_sin`, `as_asin` and AS_PIO2 are core/haversine_cell.mojo's (lane w814: moved there
-unchanged with `haversine`, whose importers are in 26 libraries) and are re-exported here for the astro importers.
+unchanged with `haversine`, which every distance library compiles) and are re-exported here for the astro importers.
 
 WRITTEN ONCE HERE, because the tree has no portable `atan`, `atan2` or `asin` (checked 2026-12-01: only
 `pk_acos`, `x_neighbors/spatial_ripley.mojo` `_asin01` / `_acos01` on [0, 1], `pmx_asin_small`): Cephes
