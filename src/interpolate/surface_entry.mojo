@@ -841,17 +841,15 @@ def fn_surface_integral[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rai
     var ny = g.sizes[1]
     var ends = List[Float64](capacity=4)
     var knots = List[Float64]()
-    for e in range(2):  # small-loop(the two axes): the ends inside the domain, the knots with one more at each end
+    for e in range(2):  # small-loop(the two axes): the ends inside the domain, and the knots
         ref t = g.knots[e]
         for side in range(2):  # small-loop(the two ends)
             var end = f[2 * e + side]
             if end != end:
                 raise Error("ValueError: " + where + ": the ends of the area must be numbers")
             ends.append(min(max(end, t[g.degrees[e]]), t[g.sizes[e]]))
-        knots.append(t[0])
         knots.extend(t.copy())
-        knots.append(t[len(t) - 1])
-    var second = len(g.knots[0]) + 2
+    var second = len(g.knots[0])
     var ends_at = len(knots)
     var c_at = ends_at + 4
     var mass_at = c_at + nx * ny
@@ -860,8 +858,8 @@ def fn_surface_integral[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rai
     run.put(0, knots^)
     run.put(ends_at, ends^)
     run.load(c_at, g.c.address, nx * ny)
-    run.run[IC_MASS](nx, 300, InterpArgs(0, 0, ends_at, mass_at, nx, g.degrees[0]))
-    run.run[IC_MASS](ny, 300, InterpArgs(second, 0, ends_at + 2, mass_at + nx, ny, g.degrees[1]))
+    run.run[IC_MASS](nx, 900, InterpArgs(0, 0, ends_at, mass_at, nx, g.degrees[0]))
+    run.run[IC_MASS](ny, 900, InterpArgs(second, 0, ends_at + 2, mass_at + nx, ny, g.degrees[1]))
     run.run[IC_MASS_ROW](nx, 2 * ny, InterpArgs(mass_at, c_at, mass_at + nx, out_at, nx, ny))
     var rows = run.values(out_at, nx)
     var total = 0.0
