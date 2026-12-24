@@ -6,18 +6,21 @@ forms, and the Airy functions. A positive real argument is core/special_bessel_d
 
 EVERYTHING IS I AND K IN THE RIGHT HALF PLANE (`_ik_right`), order nu >= 0, each a complex word times exp(a real one):
   |z| >= max(25, nu^2 / 2)   Hankel's asymptotic series (DLMF 10.40.2, 10.40.5, both exponentials of I)
-  S^3 >= 1700 nu^2, S = sqrt(nu^2 + z^2), off the turning point   Debye's expansions to U_5 (10.41.3, 10.41.4)
+  nu >= 100, S^3 >= 1700 nu^2, S = sqrt(nu^2 + z^2): off the turning points z = +-i nu   Debye's expansions to U_5 (10.41.3,
+         10.41.4), of I with both exponentials past a turning point
   else   K at mu = nu less the nearest whole number: Temme's series for |z| < 2, his continued fraction from 2 on, whose terms
-         fall as exp(-c sqrt(k |z|)) up to the imaginary axis; the recurrence upward. I by its power series for
-         |z|^2 <= 4 (nu + 1) or |z| < 2, else from K, the fraction of I_nu+1 / I_nu and the Wronskian 1 / z
+         fall as exp(-c sqrt(k |z|)) up to the imaginary axis; from nu = 8000 on (beside a turning point) at mu = nu - 200 nu^(1/3)
+         by Debye's expansions; the recurrence upward. I by its power series for |z|^2 <= 4 (nu + 1) or |z| < 2, else from K, the
+         fraction of I_nu+1 / I_nu and the Wronskian 1 / z
 The other half planes by I_nu(z exp(i pi)) = exp(i pi nu) I_nu(z) and 10.34.2; J_nu(z) = exp(i pi nu / 2) I_nu(-i z) and H1 =
 2 / (pi i) exp(-i pi nu / 2) K_nu(-i z) for Im z >= 0, H2 = 2 J - H1, Y = -i (H1 - J); below the axis the conjugates.
 THE AIRY FUNCTIONS: Ai and Ai' from K of order 1/3 and 2/3 for |arg z| <= 2 pi / 3 (9.6.2, 9.6.3), the third left of the plane
 and Bi by the connection formulas 9.2.11 and 9.2.12; the Maclaurin series for |z| < 1.
 
 THE ACCURACY: about 1e-14 of |value| (of the larger of the two solutions near a zero), growing with the size of the exponent and
-of the order. THE CAPS: the fraction of K 5000 steps, that of I 20000 (some |Im z| steps past the order), the recurrence 10^6
-orders: NaN past them. No state, no allocation, no launch."""
+of the order. THE CAPS: the fraction of K 5000 steps, that of I 2 10^6; beside a turning point orders to 10^12, NaN past them (SciPy
+answers NaN for an order or an argument above some 10^9). A result past float64's range is an infinity in each of its parts that is
+not 0. No state, no allocation, no launch."""
 from std.memory import bitcast
 from core.d64_math import D64_PI, drgamma1p, dsinpi
 from core.d64_words import (
@@ -45,7 +48,11 @@ comptime _25 = bitcast[DType.uint64](Float64(25.0))
 comptime _100 = bitcast[DType.uint64](Float64(100.0))
 comptime _300 = bitcast[DType.uint64](Float64(300.0))
 comptime _1700 = bitcast[DType.uint64](Float64(1700.0))
-comptime _ORDERS_MAX = bitcast[DType.uint64](Float64(1.0e6))
+#: the start beside a turning point: `_200` nu^(1/3) orders below nu, |S|^2 there is at least 285 nu^(4/3) - 143 nu^(4/3) =
+#: (1700 nu^2)^(2/3), from nu = 8000 on, where those orders are half of nu
+comptime _200 = bitcast[DType.uint64](Float64(200.0))
+comptime _8000 = bitcast[DType.uint64](Float64(8000.0))
+comptime _ORDERS_MAX = bitcast[DType.uint64](Float64(1.0e12))
 comptime _THIRD = bitcast[DType.uint64](Float64(1.0 / 3.0))
 comptime _TWO_THIRDS = bitcast[DType.uint64](Float64(2.0 / 3.0))
 comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
@@ -199,12 +206,13 @@ def _i_series(nu: D64, z: Z64) -> SIMD[DType.uint64, 4]:
 
 
 def _i_ratio(nu: D64, z: Z64) -> Z64:
-    """I_nu+1(z) / I_nu(z) by the modified Lentz scheme; NaN where it has not converged in 20000 steps."""
+    """I_nu+1(z) / I_nu(z) by the modified Lentz scheme; NaN where it has not converged in 2 10^6 steps (it takes some |z| - nu and,
+    beside a turning point, some 30 nu^(1/3))."""
     var turn_up = z_div(z_of(D64_TWO), z)
     var h = z_of(_TINY)
     var c = h
     var d = z_of(D64_ZERO)
-    for i in range(1, 20000):  # small-loop(the fraction's steps of one scalar: some |Im z| past the order)
+    for i in range(1, 2000000):  # small-loop(the fraction's steps of one scalar: some |Im z| past the order)
         var b = z_times(turn_up, dadd(nu, dfrom_int(i)))
         d = z_add(b, d)
         if dlt(z_spread(d), _TINY):
@@ -244,6 +252,35 @@ def _debye_sums(q: Z64, z: Z64) -> ZFour:
     return ZFour(even[0], even[1], odd[0], odd[1])
 
 
+@always_inline
+def _separation(nu: D64, z: Z64) -> Z64:
+    """S = sqrt(nu^2 + z^2) of real part >= 0, by the two factors nu +- i z, which lose nothing beside the turning points."""
+    return z_mul(z_sqrt(Z64(dsub(nu, z[1]), z[0])), z_sqrt(Z64(dadd(nu, z[1]), dneg(z[0]))))
+
+
+def _debye(nu: D64, z: Z64, s: Z64) -> Eight:
+    """`_ik_right` by Debye's expansions, s = `_separation`, |s|^3 >= 1700 nu^2. Past the turning point along the imaginary axis (J
+    of an argument above its order) I holds both exponentials: I_nu(z) = Debye's + exp(+-i pi (nu + 1/2)) K_nu(z) / pi, from K at z
+    exp(-+i pi) (10.34.2), where S is -S. The second comes in across the curve |Im P| = pi nu / 2 of the exponent P, on which it is
+    below exp(-1100) of the first; before the curve and beside the axis P is far to the left, where I is the small one."""
+    var q = z_div(z_of(D64_ONE), s)
+    var w = z_times(q, nu)
+    var sums = _debye_sums(q, z_mul(w, w))
+    # P = S + nu log(z / (nu + S))
+    var power = z_add(s, z_times(z_log(z_div(z, Z64(dadd(nu, s[0]), s[1]))), nu))
+    var root = z_sqrt(z_times(q, _HALF_PI))
+    var even = Z64(dadd(D64_ONE, sums[0]), sums[1])
+    var odd = Z64(sums[2], sums[3])
+    var forth = _wave(power[1])
+    var i_word = z_mul(z_mul(root, z_add(even, odd)), forth)
+    var k_word = z_mul(z_mul(root, z_sub(even, odd)), z_conj(forth))
+    if dgt(dabs(power[1]), dmul(_HALF_PI, nu)) and dgt(power[0], dneg(D64_ONE)):
+        var turn = z_turn(_signed(dadd(nu, D64_HALF), dlt(power[1], D64_ZERO)))
+        i_word = z_add(i_word, z_times(z_mul(k_word, turn), dexp(dneg(dmul(D64_TWO, power[0])))))
+    i_word = z_times(i_word, _INV_PI)
+    return Eight(i_word[0], i_word[1], power[0], k_word[0], k_word[1], dneg(power[0]), D64_ZERO, D64_ZERO)
+
+
 def _ik_right(nu: D64, z: Z64, want_i: Bool, want_k: Bool) -> Eight:
     """(I's word, its exponent, K's word, its exponent, 0, 0) at a finite z, not 0, of Re z >= 0 (module note); a word that is not
     wanted is 0."""
@@ -256,10 +293,12 @@ def _ik_right(nu: D64, z: Z64, want_i: Bool, want_k: Bool) -> Eight:
         var turning = term
         for k in range(1, 100):  # small-loop(the series' terms of one scalar: under sixty at |z| = 25)
             var j = 2 * k - 1
-            var next = z_times(z_mul(term, inverse), ddiv(dsub(four, dfrom_int(j * j)), dfrom_int(8 * k)))
-            if dle(z_spread(next), _TERM_STOP) or dgt(z_spread(next), z_spread(term)):
+            var factor = ddiv(dsub(four, dfrom_int(j * j)), dfrom_int(8 * k))
+            if dge(dabs(factor), size):  # the smallest term is behind (none of the first ones: nu^2 <= 2 |z|)
                 break
-            term = next
+            term = z_times(z_mul(term, inverse), factor)
+            if dle(z_spread(term), _TERM_STOP):
+                break
             all = z_add(all, term)
             turning = z_sub(turning, term) if (k & 1) != 0 else z_add(turning, term)
         var root = z_sqrt(z_times(inverse, _HALF_PI))
@@ -274,22 +313,10 @@ def _ik_right(nu: D64, z: Z64, want_i: Bool, want_k: Bool) -> Eight:
         i_word = z_times(i_word, _INV_PI)
         return Eight(i_word[0], i_word[1], z[0], k_word[0], k_word[1], dneg(z[0]), D64_ZERO, D64_ZERO)
     if dge(nu, _100):
-        var s = z_mul(z_sqrt(Z64(dadd(nu, dneg(z[1])), z[0])), z_sqrt(Z64(dadd(nu, z[1]), dneg(z[0]))))  # nu +- i z
+        var s = _separation(nu, z)
         var share = ddiv(z_size(s), nu)
-        var holds = dge(dmul(dmul(share, share), z_size(s)), _1700)
-        if holds and (dge(dmul(_SQRT3, z[0]), dabs(z[1])) or dle(dabs(z[1]), dmul(D64_HALF, nu))):
-            var q = z_div(z_of(D64_ONE), s)
-            var w = z_times(q, nu)
-            var sums = _debye_sums(q, z_mul(w, w))
-            # S + nu log(z / (nu + S))
-            var power = z_add(s, z_times(z_log(z_div(z, Z64(dadd(nu, s[0]), s[1]))), nu))
-            var root = z_sqrt(z_times(q, _HALF_PI))
-            var even = Z64(dadd(D64_ONE, sums[0]), sums[1])
-            var odd = Z64(sums[2], sums[3])
-            var forth = _wave(power[1])
-            var i_word = z_times(z_mul(z_mul(root, z_add(even, odd)), forth), _INV_PI)
-            var k_word = z_mul(z_mul(root, z_sub(even, odd)), z_conj(forth))
-            return Eight(i_word[0], i_word[1], power[0], k_word[0], k_word[1], dneg(power[0]), D64_ZERO, D64_ZERO)
+        if dge(dmul(dmul(share, share), z_size(s)), _1700):
+            return _debye(nu, z, s)
     var by_series = dlt(size, D64_TWO) or dle(dmul(size, size), dmul(_FOUR, dadd(nu, D64_ONE)))
     var i_part = SIMD[DType.uint64, 4](D64_ZERO)
     if want_i and by_series:
@@ -303,17 +330,28 @@ def _ik_right(nu: D64, z: Z64, want_i: Bool, want_k: Bool) -> Eight:
                      dsub(sd_gammaln_pub(nu), dmul(nu, level[0])), D64_ZERO, D64_ZERO)
     if dgt(nu, _ORDERS_MAX):
         return Eight(D64_NAN)
-    var steps = dto_int(dadd(nu, D64_HALF))
+    var beside = dge(nu, _8000)  # beside a turning point: from the orders below where Debye's expansions hold
+    var steps = dto_int(dmul(_200, dpow(nu, _THIRD))) if beside else dto_int(dadd(nu, D64_HALF))
     var mu = dsub(nu, dfrom_int(steps))
-    var pair: ZFour
+    var low: Z64
+    var high: Z64
     var taken = D64_ZERO
-    if dlt(size, D64_TWO):
-        pair = _k_series(mu, z)
+    if beside:
+        var next_order = dadd(mu, D64_ONE)
+        var one = _debye(mu, z, _separation(mu, z))
+        var two = _debye(next_order, z, _separation(next_order, z))
+        low = Z64(one[3], one[4])
+        high = z_times(Z64(two[3], two[4]), dexp(dsub(two[5], one[5])))
+        taken = one[5]
     else:
-        pair = z_k_fraction(mu, z)
-        taken = dneg(z[0])
-    var low = Z64(pair[0], pair[1])
-    var high = Z64(pair[2], pair[3])
+        var pair: ZFour
+        if dlt(size, D64_TWO):
+            pair = _k_series(mu, z)
+        else:
+            pair = z_k_fraction(mu, z)
+            taken = dneg(z[0])
+        low = Z64(pair[0], pair[1])
+        high = Z64(pair[2], pair[3])
     var turn_up = z_div(z_of(D64_TWO), z)
     for i in range(1, steps + 1):  # small-loop(the orders between the starting one and nu)
         var next = z_add(z_mul(z_times(turn_up, dadd(mu, dfrom_int(i))), high), low)
@@ -323,7 +361,7 @@ def _ik_right(nu: D64, z: Z64, want_i: Bool, want_k: Bool) -> Eight:
             low = z_times(low, _SHRINK)
             high = z_times(high, _SHRINK)
             taken = dadd(taken, _300)
-    var back = z_of(D64_ONE) if dlt(size, D64_TWO) else _wave(dneg(z[1]))
+    var back = z_of(D64_ONE) if beside or dlt(size, D64_TWO) else _wave(dneg(z[1]))
     if want_i and not by_series:
         # I_nu (K_nu+1 + (I_nu+1 / I_nu) K_nu) = 1 / z, the words of K without their exp(-i Im z)
         var under = z_mul(z_mul(z, z_add(high, z_mul(_i_ratio(nu, z), low))), back)
@@ -343,21 +381,32 @@ def _part(z: Z64, e: D64, scale: Z64) -> Z64:
     return z_grown(word, dadd(e, scale[0]))
 
 
+@always_inline
+def _joined(both: Eight, of_i: Z64, of_k: Z64, with_i: Bool, with_k: Bool, scale: Z64) -> Z64:
+    """`of_i` I + `of_k` K, times exp(`scale`): each word turned before its exponential is put on, so that past float64's range each
+    part is an infinity and no difference of two."""
+    var total = z_of(D64_ZERO)
+    if with_i:
+        total = _part(z_mul(Z64(both[0], both[1]), of_i), both[2], scale)
+    if with_k:
+        total = z_add(total, _part(z_mul(Z64(both[3], both[4]), of_k), both[5], scale))
+    return total
+
+
 def _ik_upper(nu: D64, z: Z64, negative: Bool, second: Bool, scale: Z64) -> Z64:
     """I_nu(z), I_-nu(z) (`negative`) or K_nu(z) (`second`) at Im z >= 0, times exp(`scale`)."""
-    var left = dlt(z[0], D64_ZERO)
+    var left = (z[0] >> UInt64(63)) != UInt64(0)  # (-0 too: -z then has the real part +0)
     var at = z_neg(z) if left else z
     var sine = dsinpi(nu) if negative and not second else D64_ZERO
+    var with_i = not second or left
     var with_k = second or not deq(sine, D64_ZERO)
-    var both = _ik_right(nu, at, not second or left, with_k)
-    var i = _part(Z64(both[0], both[1]), both[2], scale)
-    var k = _part(Z64(both[3], both[4]), both[5], scale) if with_k else z_of(D64_ZERO)
-    if left:  # at exp(-i pi): I turns by exp(i pi nu), K = exp(-i pi nu) K - i pi I
-        k = z_sub(z_mul(k, z_turn(dneg(nu))), z_times(z_times_i(i), D64_PI))
-        i = z_mul(i, z_turn(nu))
-    if second:
-        return k
-    return i if deq(sine, D64_ZERO) else z_add(i, z_times(k, dmul(_TWO_OVER_PI, sine)))
+    var both = _ik_right(nu, at, with_i, with_k)
+    var turn = z_turn(dneg(nu)) if left else z_of(D64_ONE)
+    if second:  # z = at exp(i pi): K = exp(-i pi nu) K - i pi I
+        return _joined(both, Z64(D64_ZERO, dneg(D64_PI)), turn, with_i, True, scale)
+    # I_nu(z) = exp(i pi nu) I, and I_-nu(z) = exp(-i pi nu) (I + 2 / pi sin(pi nu) K)
+    var of_i = turn if negative else z_conj(turn)
+    return _joined(both, of_i, z_times(turn, dmul(_TWO_OVER_PI, sine)), True, with_k, scale)
 
 
 def _jyh_upper(kind: Int, nu: D64, z: Z64, negative: Bool, scaled: Bool) -> Z64:
@@ -375,31 +424,29 @@ def _jyh_upper(kind: Int, nu: D64, z: Z64, negative: Bool, scaled: Bool) -> Z64:
     var with_k = kind != ZB_J or not deq(sine, D64_ZERO)
     var both = _ik_right(nu, at, with_i, with_k)
     var half = z_turn(dmul(D64_HALF, nu))
-    var j = z_mul(_part(Z64(both[0], both[1]), both[2], scale), half) if with_i else z_of(D64_ZERO)
-    var h = z_of(D64_ZERO)
-    if with_k:  # 2 / (pi i) exp(-i pi nu / 2) K
-        h = z_mul(_part(Z64(both[3], both[4]), both[5], scale), z_conj(half))
-        h = Z64(dmul(_TWO_OVER_PI, h[1]), dneg(dmul(_TWO_OVER_PI, h[0])))
+    # J_nu = `of_i` I, H1_nu = `of_k` K, `of_k` = 2 / (pi i) exp(-i pi nu / 2)
+    var of_i = half
+    var of_k = Z64(dneg(dmul(_TWO_OVER_PI, half[1])), dneg(dmul(_TWO_OVER_PI, half[0])))
     if kind == ZB_H1:
-        return z_mul(h, z_turn(nu)) if negative else h
-    if kind == ZB_H2:
-        var other = z_sub(z_times(j, D64_TWO), h)
-        return z_mul(other, z_turn(dneg(nu))) if negative else other
-    if not with_k:
-        return z_mul(j, z_of(z_turn(nu)[0])) if negative else j
-    var y = z_neg(z_times_i(z_sub(h, j)))
-    if not negative:
-        return y
-    var cosine = z_turn(nu)[0]
+        if negative:  # H1_-nu = exp(i pi nu) H1_nu
+            of_k = z_mul(of_k, z_turn(nu))
+        return _joined(both, of_i, of_k, False, True, scale)
+    # of the order -nu each of the others takes J_nu times exp(-i pi nu): J_-nu = that + i sin(pi nu) H1_nu, H2_-nu = exp(-i pi nu) H2_nu
+    # and Y_-nu = i times that - i cos(pi nu) H1_nu
+    var turn = z_turn(dneg(nu)) if negative else z_of(D64_ONE)
+    of_i = z_mul(of_i, turn)
+    if kind == ZB_H2:  # 2 J - H1
+        return _joined(both, z_times(of_i, D64_TWO), z_neg(z_mul(of_k, turn)), True, True, scale)
+    of_k = z_times_i(of_k)
     if kind == ZB_J:
-        return z_sub(z_times(j, cosine), z_times(y, sine))
-    return z_add(z_times(j, sine), z_times(y, cosine))
+        return _joined(both, of_i, z_times(of_k, sine), True, with_k, scale)
+    return _joined(both, z_times_i(of_i), z_times(of_k, dneg(turn[0])), True, True, scale)
 
 
 def z_bessel(which: Int, v: D64, z: Z64) -> Z64:
     """Function `which` (ZB_*, plus ZB_SCALED: J, Y times exp(-|Im z|), I times exp(-|Re z|), K times exp(z), H1 times exp(-i z), H2
-    times exp(i z)) of the real order v at z. The negative axis is the upper side of the cut. NaN for an infinite order, an
-    infinite z off the real axis and NaN."""
+    times exp(i z)) of the real order v at z. The negative axis is the upper side of the cut whatever the zero's sign, as in SciPy's
+    AMOS, which asks whether Im z < 0. NaN for an infinite order, an infinite z off the real axis and NaN."""
     if disnan(v) or _sd_is_inf(v) or z_isnan(z):
         return z_nan()
     var scaled = which >= ZB_SCALED
@@ -498,10 +545,11 @@ def _spherical(kind: Int, n: D64, z: Z64) -> Z64:
     return z_div(z_times(z_bessel(kind, dadd(n, D64_HALF), z), dsqrt(_HALF_PI)), z_sqrt(z))
 
 
-def z_spherical(kind: Int, n: D64, z: Z64, derivative: D64) -> Z64:
+def z_spherical(kind: Int, n: D64, z_in: Z64, derivative: D64) -> Z64:
     """j_n, y_n, i_n or k_n (`kind` ZB_J .. ZB_K) of a whole n >= 0 (NaN for another), or its derivative (DLMF 10.51.2)."""
-    if not _sd_is_integer(n) or dlt(n, D64_ZERO) or z_isnan(z):
+    if not _sd_is_integer(n) or dlt(n, D64_ZERO) or z_isnan(z_in):
         return z_nan()
+    var z = Z64(z_in[0], D64_ZERO) if z_is_real(z_in) else z_in  # (one side for the root and for `z_bessel`: none has a cut)
     if z_is_real(z) and not dlt(z[0], D64_ZERO):
         var x = z[0]
         if kind == ZB_J:
@@ -534,8 +582,9 @@ def _zeta(z: Z64) -> Z64:
 def _airy_base(z: Z64) -> Eight:
     """(Ai, Ai', e, ..) for |arg z| <= 2 pi / 3, z not 0: each word times exp(e)."""
     var zeta = _zeta(z)
-    var below = dlt(zeta[1], D64_ZERO)
-    var at = Z64(zeta[0], dabs(zeta[1]))
+    # the side is z's: at |arg z| = 2 pi / 3 zeta is on the negative axis, and the rounding of its imaginary part names neither
+    var below = dlt(z[1], D64_ZERO)
+    var at = Z64(zeta[0], dmax(D64_ZERO, _signed(zeta[1], below)))
     var scale = z_of(zeta[0])
     var one = _ik_upper(_THIRD, at, False, True, scale)
     var two = _ik_upper(_TWO_THIRDS, at, False, True, scale)

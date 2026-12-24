@@ -6,18 +6,19 @@ diff --git a/core/special_bessel_z64.mojo b/core/special_bessel_z64.mojo
 -        var root = z_sqrt(z_times(inverse, _HALF_PI))
 +        var root = z_sqrt(z_times(inverse, D64_PI))  # SABOTAGE w792-complex-bessel: Hankel's series times sqrt 2
          var forth = _wave(z[1])
-@@ -350,4 +350,4 @@
-     if left:  # at exp(-i pi): I turns by exp(i pi nu), K = exp(-i pi nu) K - i pi I
--        k = z_sub(z_mul(k, z_turn(dneg(nu))), z_times(z_times_i(i), D64_PI))
--        i = z_mul(i, z_turn(nu))
-+        k = z_mul(k, z_turn(dneg(nu)))  # SABOTAGE w792-complex-bessel: K's continuation without I
-+        i = z_neg(z_mul(i, z_turn(nu)))  # SABOTAGE w792-complex-bessel: I turned half a turn too far
-     if second:
-@@ -371,3 +371,3 @@
+@@ -405,5 +405,5 @@
+     if second:  # z = at exp(i pi): K = exp(-i pi nu) K - i pi I
+-        return _joined(both, Z64(D64_ZERO, dneg(D64_PI)), turn, with_i, True, scale)
++        return _joined(both, Z64(D64_ZERO, dneg(D64_PI)), turn, False, True, scale)  # SABOTAGE w792-complex-bessel: K's continuation without I
+     # I_nu(z) = exp(i pi nu) I, and I_-nu(z) = exp(-i pi nu) (I + 2 / pi sin(pi nu) K)
+-    var of_i = turn if negative else z_conj(turn)
++    var of_i = turn if negative else z_neg(z_conj(turn))  # SABOTAGE w792-complex-bessel: I turned half a turn too far
+     return _joined(both, of_i, z_times(turn, dmul(_TWO_OVER_PI, sine)), True, with_k, scale)
+@@ -418,3 +418,3 @@
      var both = _ik_right(nu, at, with_i, with_k)
 -    var half = z_turn(dmul(D64_HALF, nu))
 +    var half = z_turn(nu)  # SABOTAGE w792-complex-bessel: J and H1 turned by twice the order's angle
-     var j = z_mul(_part(Z64(both[0], both[1]), both[2], scale), half) if with_i else z_of(D64_ZERO)
+     # J_nu = `of_i` I, H1_nu = `of_k` K, `of_k` = 2 / (pi i) exp(-i pi nu / 2)
 @@ -443,3 +443,3 @@
          if not modified:
 -            weight = dneg(weight)
