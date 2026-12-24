@@ -33,6 +33,9 @@ from core.arena_cache_run import (
     arena_scope_floor, arena_scope_store_put, arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows,
     arena_cache_free,
 )
+from core.fold_x_word import fold_x_slot, fold_x_word
+from core.prep_entry_table import xp_transport_call
+from core.transport_abi import XP_DEV_ADOPT
 
 # `route.flags` bit: `route.fifth` is the image's member device store. Defined in the leaf core/seq_route_words.mojo
 # (lane w55-layers: the scaler's route words name it without compiling this module) and named here as before.
@@ -126,7 +129,14 @@ def member_rows_open(call: _CallP, y_cols: Int, estimator: String, prefix: Strin
     var index = call[].row_index
     if index.rows == 0:
         var plain = SeqRows(base, d, call[].x.data, call[].y.data if y_cols > 0 else 0)
-        if store_route and call[].scope >= 0 and call[].pin != 0 and base * d >= arena_scope_floor(call[].scope):
+        if call[].x.data < 0:
+            # A HAND-OFF X (lane w833; core/member_device_io.mojo `member_handoff_enter`'s word): this store takes the
+            # x_prep slot's words device to device into a slot the operation frees, as it frees a fold's
+            if not store_route:
+                raise Error("TypeError: an " + estimator + " member reads a hand-off X on a GPU route with its store")
+            plain.taken = xp_transport_call(route.fifth, XP_DEV_ADOPT, List[Int](), [fold_x_slot(call[].x.data), base * d])
+            plain.x = fold_x_word(plain.taken)
+        elif store_route and call[].scope >= 0 and call[].pin != 0 and base * d >= arena_scope_floor(call[].scope):
             var put = arena_scope_store_put(call[].scope, route.fifth, prefix, call[].x.data,
                                             base * d, call[].pin)
             if put.pinned:

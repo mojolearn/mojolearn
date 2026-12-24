@@ -40,10 +40,11 @@ WHERE: every prediction and score is the estimator's and the metric's own, on th
 there too, one body with the host column (x_prep/inspection_device.mojo): X is uploaded once into a slot of the hand-off
 store (core/member_device_io.mojo); the shuffled row numbers come from the counter stream in a kernel; the copies of X
 with columns replaced are made slot to slot and handed to the estimator as they are, so X is never read back; a grid's
-column is sorted there; the averages over the rows and method='recursion''s walk of the trees are kernels. An estimator
-whose member reads host rows only (no MEMBER_DEVICE_X_PREDICT) gets its copies made over the host's cores, and
-method='recursion' the mean leaf value under each node (a pass over the model's nodes, each after its children); a GPU
-library says either in a notice (core/host_ran.mojo).
+column is sorted there; the averages over the rows and method='recursion''s walk of the trees are kernels. The few whose
+method takes host words (no MEMBER_DEVICE_X_PREDICT: core/member_abi.mojo) are handed the same copies read back once a
+batch (lane w833): one bus crossing, no array work on the CPU. method='recursion' takes the mean leaf value under each
+node on the host (a pass over the model's nodes, each after its children), which a GPU library says in a notice
+(core/host_ran.mojo).
 
 CARE: once per call; nothing kept. SECOND BINARY: the C library only (it reads the C state table).
 """
@@ -71,7 +72,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import (
     SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_R2,
-    SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_VALUE_NONE,
+    SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_VALUE_NONE,
 )
 from core.member_families import MEMBER_FAMILY_GBDT
 from model_selection.inspection_recursion import (
@@ -90,8 +91,8 @@ from core.device_route import DeviceRoute
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_device_io import (
     MemberHandoff, member_device_averages, member_device_x, member_handoff_free, member_handoff_input, member_handoff_new,
-    member_handoff_part, member_handoff_replaced, member_handoff_route, member_handoff_rows, member_handoff_shuffles,
-    member_handoff_sorted,
+    member_handoff_part, member_handoff_read_view, member_handoff_replaced, member_handoff_route, member_handoff_rows,
+    member_handoff_shuffles, member_handoff_sorted,
 )
 from core.replaced_blocks import replaced_blocks_host
 from core.row_averages import row_averages_host
@@ -104,10 +105,6 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 #: the most float32 words one batch of blocks holds (64 MB): the blocks of a batch are one estimator call
 comptime _BATCH_WORDS = 1 << 24
-
-
-#: why an estimator's copies of X are made on the CPU (after its class name): it answers no MEMBER_DEVICE_X_PREDICT
-comptime _READS_HOST_ROWS = " reads its rows from host memory; the predictions run on its own device"
 
 
 def _host_ran(mut fields: List[ResultArray], name: String, part: String, why: String):
@@ -234,7 +231,7 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
         elif entry[].record.score == SCHEMA_SCORE_R2 or entry[].record.score == SCHEMA_SCORE_R2_WEIGHTED:
             named = String("r2")
     var own = handle == 0 and named.byte_length() == 0
-    var copies = _Copies(entry[].plan.route, False, x, n, d)
+    var copies = _Copies(entry[].plan.route, x, n, d)
     var importances = List[Float64]()
     try:
         if own:
@@ -265,9 +262,6 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
     for i in range(d * repeats):  # driver-loop: over the importances (columns x repeats)
         bd[i] = importances[i]
     fields.append(field_matrix(String("importances"), MEMBER_F64, d, repeats, block_data^))
-    if not copies.device:
-        _host_ran(fields, String("inspection.permutation_importance"), String("making the permuted copies of X"),
-                  entry[].record.name + _READS_HOST_ROWS)
     return result_mint(-1, fields^)
 
 
@@ -301,11 +295,9 @@ def _own_importances(mut copies: _Copies, entry: MemberStatePtr, seed: UInt64, m
                      y_dtype: Int, y_cols: Int, weights: Int) raises -> List[Float64]:
     """permutation_importance's table, columns x repeats, by the estimator's own score: one score call a copy, so a
     copy is made, scored and written over by the next."""
-    # the member's own score reads X where its predictions do; a score the core composes of a predict (weights, several
-    # targets) reads host rows
-    copies.device = (entry[].record.score == SCHEMA_SCORE_MEMBER and y_cols == 1 and weights == 0
-                     and _on_device(entry, MEMBER_OP_SCORE, -1))
-    copies.open()
+    # the member's own score and a score the core composes of a predict (weights, several targets) read X where the
+    # predictions do
+    copies.open(_reads_slot(entry, MEMBER_OP_SCORE, -1))
     var baseline = _own_score(entry, copies.every_row(), y, y_dtype, y_cols, weights)
     var rows = copies.draw(seed, m)
     copies.shuffle(seed, repeats)
@@ -329,8 +321,7 @@ def _scorer_importances(mut copies: _Copies, estimator: Int, handle: Int, named:
     """permutation_importance's table, columns x repeats, by a scorer: one estimator call a batch of copies, then the
     metric of each."""
     var whole = msel_scorer_prepare(handle, named, estimator, copies.n, y_cols, weights)
-    copies.device = _on_device(whole.entry, whole.op, whole.query)
-    copies.open()
+    copies.open(_reads_slot(whole.entry, whole.op, whole.query))
     var y32 = List[Float32](length=max(copies.n * y_cols, 1), fill=0.0)
     member_convert(y, y_dtype, y_cols, Int(y32.unsafe_ptr()), MEMBER_F32, copies.n, y_cols, False)
     var baseline = _named_scores(whole, copies.every_row(), 1, Int(y32.unsafe_ptr()))[0]
@@ -361,19 +352,19 @@ def _scorer_importances(mut copies: _Copies, estimator: Int, handle: Int, named:
     return importances^
 
 
-def _on_device(entry: MemberStatePtr, op: Int, query: Int) -> Bool:
-    """The copies of X may stay on the device: the estimator runs on this library's GPU and its method reads X there
-    (core/member_device_io.mojo `member_device_x`; a method served as a query reads host rows). Once per call."""
-    return query < 0 and member_device_x(entry[].record.mask, op) and member_handoff_route(entry[].plan.route)
+def _reads_slot(entry: MemberStatePtr, op: Int, query: Int) -> Bool:
+    """The estimator's method reads X from a slot of the device (core/member_device_io.mojo `member_device_x`; a method
+    served as a query reads host words). Once per call."""
+    return query < 0 and member_device_x(entry[].record.mask, op)
 
 
 struct _Copies(Movable):
-    """The rows of X an estimator is asked about and the copies of them with columns replaced, on its device
-    (`device`: slots of the hand-off store, X uploaded once and never read back) or in host memory. `release` frees the
-    slots; the caller runs it on every path. `stored`: X itself is on the device although the estimator reads host rows
-    (partial_dependence sorts its columns there)."""
+    """The rows of X an estimator is asked about and the copies of them with columns replaced, made on its device
+    (`device`: it runs on this library's GPU; slots of the hand-off store, X uploaded once) or, on the CPU column, over
+    the host's cores. `slots`: its method reads the slots as they are; otherwise each batch of copies is read back once
+    into `held_blocks`. `release` frees the slots; the caller runs it on every path."""
     var device: Bool
-    var stored: Bool
+    var slots: Bool
     var route: DeviceRoute
     var whole: MemberHandoff
     var rows: MemberHandoff
@@ -387,9 +378,9 @@ struct _Copies(Movable):
     var m: Int
     var d: Int
 
-    def __init__(out self, route: DeviceRoute, device: Bool, x: Int, n: Int, d: Int):
-        self.device = device
-        self.stored = False
+    def __init__(out self, route: DeviceRoute, x: Int, n: Int, d: Int):
+        self.device = member_handoff_route(route)
+        self.slots = False
         self.route = route
         self.whole = MemberHandoff()
         self.rows = MemberHandoff()
@@ -403,9 +394,10 @@ struct _Copies(Movable):
         self.m = n
         self.d = d
 
-    def open(mut self) raises:
-        """X on the device, when anything is made of it there."""
-        if self.device or self.stored:
+    def open(mut self, slots: Bool) raises:
+        """X on the device; `slots`: the estimator's method reads its rows there (`_reads_slot`)."""
+        self.slots = self.device and slots
+        if self.device:
             self.whole = member_handoff_input(self.route, self.x, self.n, self.d)
 
     def release(mut self) raises:
@@ -416,7 +408,7 @@ struct _Copies(Movable):
 
     def every_row(self) -> MemberMatrix:
         """X as given."""
-        return self.whole.view() if self.device else MemberMatrix(self.x, self.n, self.d, MEMBER_F32)
+        return self.whole.view() if self.slots else MemberMatrix(self.x, self.n, self.d, MEMBER_F32)
 
     def draw(mut self, seed: UInt64, m: Int) raises -> List[Int32]:
         """The first m of a shuffle of X's rows (max_samples, without replacement, in draw order) or every row (m the
@@ -472,7 +464,7 @@ struct _Copies(Movable):
         """Room for `count` copies, written again by every batch."""
         if self.device:
             self.blocks = member_handoff_new(self.route, count * self.m, self.d)
-        else:
+        if not self.slots:
             self.held_blocks = List[Float32](length=max(count * self.m * self.d, 1), fill=Float32(0))
 
     def make[TAKES_ROWS: Bool](mut self, cols: List[Int32], words: List[UInt32], k: Int, count: Int) raises -> MemberMatrix:
@@ -487,7 +479,11 @@ struct _Copies(Movable):
                                         self.table.slot if TAKES_ROWS else -1)
             var stacked = self.blocks.view()
             stacked.rows = count * self.m
-            return stacked
+            if self.slots:
+                return stacked
+            var back = MemberMatrix(Int(self.held_blocks.unsafe_ptr()), stacked.rows, self.d, MEMBER_F32)
+            member_handoff_read_view(self.route, stacked, back.data)
+            return back
         var src = Int(self.held_rows.unsafe_ptr()) if len(self.held_rows) > 0 else self.x
         replaced_blocks_host[TAKES_ROWS](Int(self.held_blocks.unsafe_ptr()), src, Int(self.held_table.unsafe_ptr()),
                                          Int(cols.unsafe_ptr()), Int(words.unsafe_ptr()), self.m, self.d, k, count)
@@ -555,17 +551,16 @@ def _axis_device(copies: _Copies, col: Int, categorical: Bool, p0: Float64, p1: 
             for i in range(distinct):  # small-loop(the axis' values)
                 uniques.append(Float64(words[i]))
             return uniques^
-        var ends = List[Float64](capacity=2)
-        var wanted: List[Float64] = [p0, p1]
-        for i in range(2):  # small-loop(the two percentiles)
-            if numbers == 1:
-                ends.append(Float64(member_handoff_part(column, 0, 1)[0]))
-                continue
-            var gamma = Float64(0.0)
-            var k = mquantile_place(numbers, wanted[i], gamma)
-            var pair = member_handoff_part(column, k - 1, 2)
-            ends.append(mquantile_between(Float64(pair[0]), Float64(pair[1]), gamma))
-        return _axis_between(ends[0], ends[1], resolution)
+        if numbers == 1:
+            var one = Float64(member_handoff_part(column, 0, 1)[0])
+            return _axis_between(one, one, resolution)
+        var g0 = Float64(0.0)
+        var g1 = Float64(0.0)
+        var k0 = mquantile_place(numbers, p0, g0)
+        var k1 = mquantile_place(numbers, p1, g1)
+        var v = member_handoff_part(column, k0 - 1, 2, k1 - 1)
+        return _axis_between(mquantile_between(Float64(v[0]), Float64(v[1]), g0),
+                             mquantile_between(Float64(v[2]), Float64(v[3]), g1), resolution)
     finally:
         member_handoff_free(column)
 
@@ -716,11 +711,9 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if method_index < 0:
         raise Error("AttributeError: " + e.name + " has none of the following attributes: predict.")
     var query = e.methods[method_index].query
-    var copies = _Copies(entry[].plan.route, not recursion and _on_device(entry, op, query), x, n, d)
-    # X goes to the device once whenever the estimator runs there: its columns are sorted there for the grid
-    copies.stored = member_handoff_route(entry[].plan.route)
+    var copies = _Copies(entry[].plan.route, x, n, d)
     try:
-        copies.open()
+        copies.open(_reads_slot(entry, op, query))
         return _dependence(copies, entry, features, categorical, p0, p1, resolution, kind, op, query, recursion, weights)
     finally:
         copies.release()
@@ -737,7 +730,7 @@ def _dependence(mut copies: _Copies, entry: MemberStatePtr, features: List[Int],
     var extents = List[Int]()
     var points = 1
     for j in range(nf):  # driver-loop: over the features (one axis each)
-        if copies.stored:
+        if copies.device:
             axes.append(_axis_device(copies, features[j], categorical[j], p0, p1, resolution))
         else:
             axes.append(_axis(copies.x, n, d, features[j], categorical[j], p0, p1, resolution))
@@ -759,9 +752,9 @@ def _dependence(mut copies: _Copies, entry: MemberStatePtr, features: List[Int],
         # the trees' weighted traversal (model_selection/inspection_recursion.mojo): no row of X is predicted
         var trees = recursion_trees(entry[].plan, entry[].state, entry[].record.name)
         recursion_prepare(trees, features, entry[].plan.family == MEMBER_FAMILY_GBDT)
-        average = recursion_average(trees, features, grid, points, copies.stored, copies.route)
+        average = recursion_average(trees, features, grid, points, copies.device, copies.route)
         outputs = trees.outputs
-        return _answer(axes, extents, outputs, n, kind, average, List[Float64](), True, String(""))
+        return _answer(axes, extents, outputs, n, kind, average, List[Float64](), True)
     # the predictions, batched over grid points
     var per = max(1, min(points, _BATCH_WORDS // max(n * d, 1)))
     var individual = List[Float64]()
@@ -802,7 +795,7 @@ def _dependence(mut copies: _Copies, entry: MemberStatePtr, features: List[Int],
         var wide_at = Int(wide.unsafe_ptr())
         # numpy's average over each grid point's rows (core/row_averages.mojo, one body on either column)
         var means = List[Float64](length=count * outputs + 1, fill=0.0)
-        if copies.stored:
+        if copies.device:
             member_device_averages(copies.route, wide_at, weights, n, cols, take, outputs, count,
                                    Int(means.unsafe_ptr()))
         else:
@@ -829,15 +822,13 @@ def _dependence(mut copies: _Copies, entry: MemberStatePtr, features: List[Int],
         _ = len(wide)
         _ = len(individual)
         first += count
-    return _answer(axes, extents, outputs, n, kind, average, individual, False,
-                   String("") if copies.device else entry[].record.name + _READS_HOST_ROWS)
+    return _answer(axes, extents, outputs, n, kind, average, individual, False)
 
 
 def _answer(axes: List[List[Float64]], extents: List[Int], outputs: Int, n: Int, kind: Int, average: List[Float64],
-            individual: List[Float64], recursion: Bool, why: String) raises -> Int:
+            individual: List[Float64], recursion: Bool) raises -> Int:
     """partial_dependence's RESULT (module note): the grid's axes, then the average and / or the rows' responses.
-    `recursion`: the trees were traversed and no row was predicted; `why`: the copies of X were made on the CPU, and
-    why (empty: on the device)."""
+    `recursion`: the trees were traversed and no row was predicted."""
     var nf = len(axes)
     var fields = List[ResultArray]()
     var nesting = ResultNesting()
@@ -859,7 +850,4 @@ def _answer(axes: List[List[Float64]], extents: List[Int], outputs: Int, n: Int,
         _host_ran(fields, String("inspection.partial_dependence"), String("the mean leaf value under each node"),
                   String("a node's value follows its children's; the walk of the trees at the grid's points runs on the "
                          + "device"))
-    elif why.byte_length() > 0:
-        _host_ran(fields, String("inspection.partial_dependence"),
-                  String("making the copies of X at the grid's points"), why)
     return result_mint(-1, fields^)

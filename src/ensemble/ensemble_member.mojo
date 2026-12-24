@@ -283,6 +283,11 @@ from core.member_families import (
 )
 from core.member_families import MEMBER_FAMILY_GBDT  # old-python-core r2 F13: RFE's y words per base
 from core.member_abi import MEMBER_IGNORES_Y
+from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM  # THE DEVICE HAND-OFF (`_handed_bits`)
+from core.member_device_io import (
+    MemberHanded, MemberHandoff, member_handoff_columns, member_handoff_new, member_handoff_route,
+    member_handoff_routes_match, member_handoffs_free, member_word_view, member_x_word,
+)
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
 from core.member_abi import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
 from core.member_notices import member_notices_take
@@ -426,7 +431,7 @@ from core.member_abi import (
 )
 from ensemble.meta_pipeline_run import (
     PipeFit, pipe_fit, pipe_fit_check, pipe_call, pipe_inverse, pipe_mask, pipe_outputs_fitted, pipe_outputs_plan,
-    pipe_words_ok, pipe_first_step, pipe_plan_at, meta_score_composed,
+    pipe_words_ok, pipe_first_step, pipe_last_step, pipe_plan_at, meta_score_composed,
     meta_log_in_place,  # lane w520-s5: the search kind's predict_log_proba (`_forward_best`)
     meta_log_proba_own,  # lane w695b: the final estimator's own predict_log_proba (`_forward_best`, `_call_rfe`)
 )
@@ -5050,7 +5055,7 @@ def _predict_batched(slot: _SlotPtr, call: _CallPtr, operation: Int, rows: VoteR
     var f32 = List[Float32](length=max(n * width, 1), fill=0.0)
     var plan = slot[].plans[0].copy()
     var inner = member_call_staged(plan, slot[].states[0])  # its call-stage option words (lane nested-meta)
-    inner.x = MemberMatrix(rows.x, n, rows.d)
+    inner.x = member_word_view(rows.x, n, rows.d)
     inner.dst = MemberMatrix(Int(f32.unsafe_ptr()), n, width)
     _ = member_call(plan.member, MEMBER_OP_PREDICT_PROBA if classifier else MEMBER_OP_PREDICT, inner)
     var wide = List[Float64]()
@@ -5587,7 +5592,7 @@ def _ada_round_outputs(slot: _SlotPtr, rows: VoteRows, classifier: Bool, dsts: L
         return
     for u in range(m):  # driver-loop: over the kept rounds (one member predict each, the door's order)
         var inner = member_call_staged(slot[].plans[u], slot[].states[u])  # its call words (lane nested-meta)
-        inner.x = MemberMatrix(rows.x, rows.n, rows.d, MEMBER_F32)
+        inner.x = member_word_view(rows.x, rows.n, rows.d)
         inner.dst = MemberMatrix(dsts[u], rows.n, 1, dtype)
         _ = member_call(slot[].plans[u].member, MEMBER_OP_PREDICT, inner)
 
@@ -6328,7 +6333,7 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
                     + "estimator manually using the `best_params_` attribute")
     var plan = slot[].plans[0].copy()
     var inner = member_call_of(plan, slot[].states[0])
-    inner.x = call[].x
+    inner.x = _handed_x(call)
     inner.y = call[].y
     inner.weights = call[].weights
     inner.dst = call[].dst
@@ -8660,7 +8665,7 @@ def _unit_answer(plan: MemberPlan, state: Int, operation: Int, x: Int, n: Int, d
         dtype = MEMBER_F64
     var raw = List[Int64](length=max(n * cols, 1), fill=Int64(0))  # 8 bytes an element: room for any answer dtype
     var call = member_call_staged(plan, state)
-    call.x = MemberMatrix(x, n, d)
+    call.x = member_word_view(x, n, d)
     call.dst = MemberMatrix(Int(raw.unsafe_ptr()), n, cols, dtype)
     _ = member_call(plan.member, operation, call)
     answer = List[Float64](length=max(n * cols, 1), fill=0.0)
@@ -9888,7 +9893,7 @@ def _forward_unit(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         raise Error("AttributeError: This '" + name + "' has no attribute '" + method + "'")
     var plan = slot[].plans[0].copy()
     var inner = member_call_of(plan, slot[].states[0])
-    inner.x = call[].x
+    inner.x = _handed_x(call)
     inner.y = call[].y
     inner.weights = call[].weights
     inner.dst = call[].dst
@@ -10769,6 +10774,59 @@ def _rows_again(x: Int, base_rows: Int, d: Int, index: Int, n: Int, scope: Int, 
     return VoteRows(x, base_rows, d, index, n, scope, pin, took)
 
 
+@always_inline
+def _handed_x(call: _CallPtr) -> MemberMatrix:
+    """The caller's X as a delegation hands it to its estimator: the view as given, or the hand-off view of the slot
+    its word names (THE DEVICE HAND-OFF, `ensemble_member_v2`)."""
+    if call[].x.data >= 0:
+        return call[].x
+    return member_word_view(call[].x.data, call[].x.rows, call[].x.cols)
+
+
+def _handed_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """MEMBER_DEVICE_X_PREDICT of a META state (lane w833): its members on the state's own GPU route read a
+    prediction's X from a hand-off slot, so it hands them the caller's slot (`member_word_view`) and no row of X visits
+    the host. Not for what reads X on the host itself: a stack's passthrough columns, a chain's growing X, RFE's kept
+    columns, a search scored by its own `scoring`, a union. One compare a member, once per capability question."""
+    var kind = slot[].kind
+    if (_rfe_kind(kind) or _union_kind(kind) or kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR
+            or (_stack_kind_code(kind) and slot[].flag) or (_search_kind(kind) and _search_scored(slot))):
+        return 0
+    if not member_handoff_route(call[].route):
+        return 0
+    var based = _more_kind(kind) or _unit_kind(kind) or _search_kind(kind)
+    var first = 0
+    var last = len(slot[].base_masks) if based else len(slot[].masks)
+    var bit = MEMBER_DEVICE_X_PREDICT
+    if _stack_kind_code(kind):
+        last -= 1  # the final estimator reads the bases' outputs
+    elif kind == META_TTR:
+        last = min(last, 1)  # the transformer reads the regressor's output
+    elif _pipe_kind(kind):
+        # the first fitted step reads X: at its TRANSFORM, or at the call itself when it is the only one
+        var step = pipe_first_step(slot[].words)
+        if step < 0:
+            return 0
+        first = pipe_plan_at(slot[].words, step)
+        last = first + 1
+        if step != pipe_last_step(slot[].words):
+            bit = MEMBER_DEVICE_X_TRANSFORM
+    var plans = len(slot[].base_plans) if based else len(slot[].plans)
+    var masks = len(slot[].base_masks) if based else len(slot[].masks)
+    if first < 0 or last <= first or last > plans or last > masks:
+        return 0
+    for u in range(first, last):  # driver-loop: over the members that read X (one mask and one route each)
+        var mask = slot[].base_masks[u] if based else slot[].masks[u]
+        var same = False
+        if based:
+            same = member_handoff_routes_match(call[].route, slot[].base_plans[u].route)
+        else:
+            same = member_handoff_routes_match(call[].route, slot[].plans[u].route)
+        if (mask & bit) == 0 or not same:
+            return 0
+    return MEMBER_DEVICE_X_PREDICT
+
+
 def _zero_dst(call: _CallPtr, count: Int):
     """The float64 accumulator the vote RUN sums into, zeroed once per call: ONE body with the public door's
     refused-round zero pass (core/ensemble_meta_run.mojo `meta_f64_zero`, lane FW-ENS wave 6; the same stores)."""
@@ -11159,8 +11217,22 @@ def _bag_votes(slot: _SlotPtr, u: Int, rows: VoteRows, k: Int, mut keep: List[Li
 
 
 def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """`_predict_bag_rows`, and the hand-off slots it made (a slot X's feature subsets) freed, returned or raised."""
+    var slots = List[MemberHandoff]()
+    try:
+        _predict_bag_rows(slot, call, operation, slots)
+    except error:
+        _ = member_handoffs_free(slots)
+        raise error^
+    var failure = member_handoffs_free(slots)  # every call that read a slot has returned
+    if failure.byte_length() > 0:
+        raise Error("RuntimeError: a Bagging member's device hand-off slot was not freed: " + failure)
+
+
+def _predict_bag_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots: List[MemberHandoff]) raises:
     """`_bagging_proba` / `bagging_predict`: each unit over its feature
-    subset of X (`_sub_x`), `bag_predict_run`, then the row argmax for a
+    subset of X (`_sub_x`; of a hand-off slot, gathered on the device into a
+    slot of `slots`), `bag_predict_run`, then the row argmax for a
     classifier's predict (`bagging_codes`)."""
     var name = _name(slot[].kind)
     var classifier = slot[].kind == META_BAG_CLASSIFIER
@@ -11204,6 +11276,7 @@ def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     for i in range(n):  # small-loop(the row numbers 0 .. n-1 of the feature gathers, once per call)
         order[i] = Int32(i)
     var blocks = List[List[Float32]](capacity=count)
+    var subsets = List[Int](capacity=count)  # a unit's gathered slot of a slot X, as its word (0: none)
     var xs = List[Int](capacity=count)
     var ds = List[Int](capacity=count)
     var members = List[VoteMember](capacity=count)
@@ -11218,7 +11291,14 @@ def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     for u in range(count):  # driver-loop: over the member estimators (their feature subsets, `_sub_x`)
         var c = len(slot[].unit_cols[u])
         var block = List[Float32]()
-        if c > 0 and not _all_columns(slot[].unit_cols[u], d):
+        subsets.append(0)
+        if c > 0 and rows.x < 0 and not _all_columns(slot[].unit_cols[u], d):
+            ref route = slot[].plans[u].route
+            slots.append(member_handoff_new(route, n, c))  # in `slots` before the gather: freed when it raises
+            var part = slots[len(slots) - 1].view()
+            member_handoff_columns(route, member_word_view(rows.x, n, d), slot[].unit_cols[u], part, 0, 1.0)
+            subsets[u] = member_x_word(part)
+        elif c > 0 and not _all_columns(slot[].unit_cols[u], d):
             block = List[Float32](length=n * c, fill=0.0)
             _ = xt_gather_f32(glue, rows.x, Int(order.unsafe_ptr()), Int(slot[].unit_cols[u].unsafe_ptr()),
                               Int(block.unsafe_ptr()), n, d, n, c)
@@ -11232,6 +11312,9 @@ def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     for u in range(count):  # driver-loop: over the member estimators (their rows' addresses, now final)
         if len(blocks[u]) > 0:
             xs.append(Int(blocks[u].unsafe_ptr()))
+            ds.append(len(slot[].unit_cols[u]))
+        elif subsets[u] != 0:
+            xs.append(subsets[u])
             ds.append(len(slot[].unit_cols[u]))
         else:
             xs.append(rows.x)
@@ -12802,19 +12885,23 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             return _rfe_mask(kind) | _reads_given(kind, kind[].base_masks)
         if _pipe_kind(kind[].kind):
             # THE PIPELINE KIND (lane w25-pipeline): what its declared final step and its steps answer
-            return pipe_mask(kind[].kind == META_PIPE_CLASSIFIER, kind[].masks, kind[].words) | _reads_given(
-                kind, kind[].masks)
+            return (pipe_mask(kind[].kind == META_PIPE_CLASSIFIER, kind[].masks, kind[].words)
+                    | _reads_given(kind, kind[].masks) | _handed_bits(kind, call))
         if _union_kind(kind[].kind):
             return union_mask(kind[].masks, kind[].words) | _reads_given(kind, kind[].masks)  # lane w25-pipeline
         if kind[].kind == META_TTR:
-            return ttr_mask(kind[].masks)  # lane w25-pipeline (its regressor reads the transformed y, never the given)
+            # lane w25-pipeline (its regressor reads the transformed y, never the given)
+            return ttr_mask(kind[].masks) | _handed_bits(kind, call)
         if _more_kind(kind[].kind):
             # lane w550-a7: THE MORE KINDS (the units are the base's clones; a classifier unit reads re-coded codes,
             # a chain unit the augmented X, so the given y is never handed down)
-            return _more_mask(kind[].kind, kind[].base_masks[0] if len(kind[].base_masks) > 0 else 0)
+            return (_more_mask(kind[].kind, kind[].base_masks[0] if len(kind[].base_masks) > 0 else 0)
+                    | _handed_bits(kind, call))
         if _unit_kind(kind[].kind) or _search_kind(kind[].kind):
-            return _kind_mask(kind[].kind, kind[].flag, kind[].base_masks) | _reads_given(kind, kind[].base_masks)
-        return _kind_mask(kind[].kind, kind[].flag, kind[].masks) | _reads_given(kind, kind[].masks)
+            return (_kind_mask(kind[].kind, kind[].flag, kind[].base_masks) | _reads_given(kind, kind[].base_masks)
+                    | _handed_bits(kind, call))
+        return (_kind_mask(kind[].kind, kind[].flag, kind[].masks) | _reads_given(kind, kind[].masks)
+                | _handed_bits(kind, call))
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
@@ -13292,7 +13379,16 @@ def ensemble_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the META kind (schema `MEMBER_ABI`)."""
     try:
-        var word = _ensemble_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        # THE DEVICE HAND-OFF (lane w833): a slot's word in X's place, the flags as given (the members' own entries
+        # test what they read, as they do for the caller's host rows)
+        var call = _CallPtr(unsafe_from_address=address)
+        var handed = MemberHanded(call, operation, "meta-estimator", entry_tests=True)
+        var word = 0
+        try:
+            word = _ensemble_member(operation, address)
+        finally:
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

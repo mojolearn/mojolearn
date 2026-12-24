@@ -165,7 +165,8 @@ from sequence.xseq_neural_run import (
 )
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import MemberHanded, member_handoff_route
 from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
 # w520-s2 (scikit-learn's MLPClassifier.predict_log_proba): the schema's query MLP_QUERY_LOG_PROBA on PREDICT_PROBA
 from std.memory import bitcast
@@ -1131,7 +1132,11 @@ def _mlp_member(operation: Int, address: Int) raises -> Int:
         # THE RESIDENT ROUTE (core/seq_member_rows.mojo): a route holding the
         # image's member store reads a fold's rows of the whole X and keeps a
         # pinned X in the caller's scope.
-        var rows_bits = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if seq_rows_route(call[].route) else 0
+        var rows_bits = 0
+        if seq_rows_route(call[].route):
+            rows_bits = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+            if member_handoff_route(call[].route):
+                rows_bits |= MEMBER_DEVICE_X_PREDICT  # a hand-off X (lane w833; core/seq_member_rows.mojo adopts its slot)
         if call[].state == 0:
             # Kind-exact from the NEW words when given (item 17).
             if call[].params and call[].param_count >= 1:
@@ -1173,7 +1178,13 @@ def mlp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of MLPRegressor and MLPClassifier (schema `MEMBER_ABI`)."""
     try:
-        var word = _mlp_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "MLP")
+        var word = 0
+        try:
+            word = _mlp_member(operation, address)
+        finally:
+            handed.close(_CallP(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

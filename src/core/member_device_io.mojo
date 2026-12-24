@@ -50,7 +50,7 @@ from core.transport_abi import (
     XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK, XP_DEV_SORTED, XP_DEV_READ_PART,
     XP_DEV_TAKE_ROWS,
 )
-from core.fold_x_word import fold_x_word
+from core.fold_x_word import fold_x_slot, fold_x_word
 # THE HAND-OFF COUNTS (RUC_HANDOFF crossings, RUC_HANDOFF_SLOTS slots made): counted in every build, the shipped units
 # included (one slot lookup and one atomic add per note; a note is once per hand-off, never per row), so
 # checks/native_tests/w25_pipeline.mojo asserts "no host crossing between device steps" in the unit front too.
@@ -105,6 +105,17 @@ def member_x_word(view: MemberMatrix) -> Int:
 
 
 @always_inline
+def member_word_view(word: Int, rows: Int, cols: Int) -> MemberMatrix:
+    """`member_x_word` turned back: the float32 rows at the address word `word`, a hand-off view when it names a slot. A
+    meta-estimator that was handed a slot hands it to its members so (lane w833; ensemble/ensemble_member.mojo)."""
+    var view = MemberMatrix(word, rows, cols)
+    if word < 0:
+        view.data = fold_x_slot(word)
+        view.home = MEMBER_HOME_HANDOFF
+    return view
+
+
+@always_inline
 def member_is_handoff(view: MemberMatrix) -> Bool:
     return view.home == MEMBER_HOME_HANDOFF
 
@@ -143,6 +154,27 @@ def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         call[].flags = call[].flags & ~MEMBER_X_UNTESTED
     call[].x = MemberMatrix(member_x_word(x), x.rows, x.cols)
     return saved
+
+
+struct MemberHanded(Movable):
+    """THE ONE DOOR of a prediction's hand-off X (lane w833), for the families whose entries read THE FOLD X WORD in
+    PREDICT / PREDICT_PROBA / DECISION / SCORE / SCORE_SAMPLES (MEMBER_DEVICE_X_PREDICT): the family's ABI entry opens it
+    before its operation and closes it after, returned or raised, and the operation finds the word where it finds a host
+    address (`member_handoff_enter`, whose parameters the last two are). Any other call pays one compare."""
+    var given: Bool
+    var saved: MemberHandoffSaved
+
+    def __init__(out self, call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int, estimator: StaticString,
+                 entry_tests: Bool = False) raises:
+        self.given = (call[].x.home == MEMBER_HOME_HANDOFF
+                      and member_device_x_bit(operation) == MEMBER_DEVICE_X_PREDICT)
+        self.saved = MemberHandoffSaved(call[].x, call[].flags)
+        if self.given:
+            _ = member_handoff_enter(call, String(estimator), entry_tests)
+
+    def close(self, call: MutPointer[MemberCall, MutUntrackedOrigin]):
+        if self.given:
+            self.saved.restore(call)
 
 
 def member_handoff_finite(route: DeviceRoute, view: MemberMatrix) raises -> Bool:
@@ -281,7 +313,7 @@ def member_handoff_replaced(src: MemberHandoff, dst: MemberHandoff, cols: List[I
 def member_handoff_sorted(src: MemberHandoff, col: Int, mut distinct: Int, mut numbers: Int) raises -> MemberHandoff:
     """A fresh slot of 2 x rows words: `src`'s column `col` ascending (missing values last), then its distinct values;
     how many are distinct and how many are numbers. The caller frees it."""
-    var said = List[Int64](length=2, fill=Int64(0))
+    var said = List[Int32](length=2, fill=Int32(0))
     var info: List[Int] = [Int(said.unsafe_ptr())]
     var h = MemberHandoff()
     h.store = src.store
@@ -293,11 +325,12 @@ def member_handoff_sorted(src: MemberHandoff, col: Int, mut distinct: Int, mut n
     return h^
 
 
-def member_handoff_part(h: MemberHandoff, first: Int, count: Int) raises -> List[Float32]:
-    """Words [first, first + count) of the slot on the host (a carrier's own answer, not a step's input)."""
-    var out = List[Float32](length=count, fill=Float32(0))
+def member_handoff_part(h: MemberHandoff, first: Int, count: Int, other: Int = -1) raises -> List[Float32]:
+    """Words [first, first + count) of the slot on the host (a carrier's own answer, not a step's input); with `other`
+    >= 0 the words [other, other + count) behind them, at the same wait."""
+    var out = List[Float32](length=count if other < 0 else 2 * count, fill=Float32(0))
     var at: List[Int] = [Int(out.unsafe_ptr())]
-    _ = xp_transport_call(h.store, XP_DEV_READ_PART, at, [h.slot, first, count])
+    _ = xp_transport_call(h.store, XP_DEV_READ_PART, at, [h.slot, first, count, other])
     return out^
 
 

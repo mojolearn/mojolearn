@@ -1,0 +1,11 @@
+--- a/model_selection/inspection_run.mojo
++++ b/model_selection/inspection_run.mojo
+@@ -482,7 +482,7 @@
+             if self.slots:
+                 return stacked
+             var back = MemberMatrix(Int(self.held_blocks.unsafe_ptr()), stacked.rows, self.d, MEMBER_F32)
+-            member_handoff_read_view(self.route, stacked, back.data)
++            # SABOTAGE w833-read-back-dropped: the copies made on the device never reach the host rows
+             return back
+         var src = Int(self.held_rows.unsafe_ptr()) if len(self.held_rows) > 0 else self.x
+         replaced_blocks_host[TAKES_ROWS](Int(self.held_blocks.unsafe_ptr()), src, Int(self.held_table.unsafe_ptr()),

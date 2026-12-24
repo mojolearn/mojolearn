@@ -26,8 +26,8 @@
    "expect": [{"name": "importances_mean", "dtype": "F64", "shape": [2], "values": [0.375, 0.0], "tolerance": 0.24},
               {"name": "notices", "absent": true}],
    "expect_source": "worked by hand: the fit is exact, so the baseline is 0 and a copy's score is less the share of the 8 drawn rows whose x0 changed. With q of the 8 rows of value 1 a shuffle changes 2 q (8 - q) / 64 of them on the average: 0.5 for q = 4 and at least 0.21875 for q = 1 .. 7; the mean over 64 repeats stays within 0.375 +- 0.24 for q = 1 .. 7 (its standard error is below 0.024, by the hypergeometric variance at q = 4; 8 drawn rows of one value have probability 0.0024). The second column has coefficient 0: exactly 0, which the rows of X and of y drawn apart could not give (their errors average 0.5). Fault arm w830-column-kept leaves every column unshuffled: 0 for the first, WRONG on both columns."},
-  {"lane": "identity.partial-dependence.host-rows-notice", "old_case": "none: lane w830", "profile": "identity",
-   "note": "partial_dependence of DummyRegressor fitted on y = (2, 4, 6, 12): the mean at every grid value. Its member reads host rows only, so a GPU library makes the copies on the CPU and says so.",
+  {"lane": "identity.partial-dependence.dummy-regressor", "old_case": "none: lane w830", "profile": "identity",
+   "note": "partial_dependence of DummyRegressor fitted on y = (2, 4, 6, 12): the mean at every grid value, the copies of X made where the estimator runs, so no notice (lane w833; a GPU library made them on the CPU and said so). Fault arm w833-column-sorted-shifted: a grid of 1, 1, 2, WRONG on the GPU column.",
    "function": "inspection.partial_dependence",
    "verify": {"makes": [{"estimator": "DummyRegressor", "construct": {}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [3.0, 1.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 4.0, 6.0, 12.0]}]}],
               "values": [{"key": "estimator", "ref": "make:0"}, {"key": "features", "kind": "int", "integer": 0}],
@@ -35,8 +35,7 @@
               "digest": "result"},
    "expect": [{"name": "grid_values.0", "values": [1.0, 2.0, 3.0], "tolerance": 0, "dtype": "F64"},
               {"name": "average", "values": [6.0, 6.0, 6.0], "tolerance": 0, "dtype": "F64", "shape": [1, 3]},
-              {"name": "notices", "contains": "mojolearn inspection.partial_dependence: making the copies of X at the grid's points ran on the CPU for this GPU request: DummyRegressor reads its rows from host memory", "column": "gpu"},
-              {"name": "notices", "absent": true, "column": "cpu"}],
+              {"name": "notices", "absent": true}],
    "expect_source": "worked by hand: the three distinct values ascending; the mean of y, 24 / 4 = 6, at each."}
  ]
 }

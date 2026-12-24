@@ -9,7 +9,7 @@ block b replaces its `k` columns cols[b * k + j], each either
 
 A column named twice in a block takes its last replacement, as assigning them in order does.
 
-ONE BODY PER WORD, `replaced_word`: the device's kernel (x_prep/replaced_blocks_device.mojo, one thread a word, the
+ONE BODY PER WORD, `replaced_word`: the device's kernels (x_prep/inspection_device.mojo, one thread a word, the
 blocks written into a hand-off slot the estimator reads) and the host column (`replaced_blocks_host`, one task a run of
 words over the host's cores). Words are copied, never computed: the two columns hold the same bytes.
 """

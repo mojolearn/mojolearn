@@ -68,14 +68,15 @@ from x_prep.stats_nulls import SN_BASE, SN_N, run_sn_unit
 from x_prep.stats_censored import censored_block, place_block
 from core.special_tails_eval import ST_DIST_COUNT
 
-#: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 400, full
-#: since lane w830: a new kind there is a word of an older kind's q, or this base moves); the last range of
-#: the stage table (x_prep/device.mojo, x_prep/host/program.mojo).
+#: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 400; the words
+#: from there to ST_BASE are that range's room, since lane w833: a hole takes no leaf of the stage dispatch, so it costs no
+#: compare); the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo). SM_BASE
+#: (x_prep/stats_measures.mojo) and SE_FIRST_WORD (x_prep/func_special_words.mojo) are written by hand and move with it.
 #: The measures' SM_N kinds follow the tests' 30, then the k-sample tests' SK_N, then the fits' SF_N, then the SE_N words of
 #: FunctionTransformer's elementwise special functions (x_prep/func_special.mojo; no statistic: they stand here because the
 #: count-data range below has no room for them). The range may pass 512: what the stage dispatch bounds is the number of
 #: kinds (x_prep/stage_split.mojo).
-comptime ST_BASE = 400
+comptime ST_BASE = 500
 comptime ST_TESTS_N = 30
 comptime SE_BASE = SF_BASE + SF_N
 comptime ST_N = (ST_TESTS_N + SM_N + SK_N + SF_N + SE_N + SU_N + SV_N + SW_N + SR_N + SG_N + SQ_N + SB_N + SH_N + SZ_N + SJ_N + SY_N

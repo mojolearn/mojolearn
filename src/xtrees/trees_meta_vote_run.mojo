@@ -29,6 +29,7 @@ from core.member_abi import (
     MEMBER_OP_PREDICT, MemberCall, MEMBER_SCOPE_NONE, member_pin_settle,
 )
 from core.array_helpers_impl import fsum_f64
+from core.member_device_io import member_word_view
 from xtrees.trees_meta_run import CalibratedProgram
 from xtrees.glue_calls import (
     xt_accumulate, xt_accumulate_cols, xt_accumulate_cols_many, xt_accumulate_onehot, xt_argmax_rows, xt_scale,
@@ -168,7 +169,7 @@ def vote_rows_point(mut call: MemberCall, rows: VoteRows):
     no scope (a gathered or built block of this call) change nothing (one
     compare per member call)."""
     if rows.index == 0:
-        call.x = MemberMatrix(rows.x, rows.n, rows.d)
+        call.x = member_word_view(rows.x, rows.n, rows.d)  # (a hand-off slot's word: lane w833)
         if rows.scope != MEMBER_SCOPE_NONE:
             call.scope = rows.scope
             call.pin = rows.pin

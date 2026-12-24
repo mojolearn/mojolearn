@@ -96,7 +96,7 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     if op == XP_DEV_SORTED:
         return sorted_column_device(p[0], p[1], p[2], p[3], a[0])
     if op == XP_DEV_READ_PART:
-        read_part_device(p[0], p[1], p[2], a[0])
+        read_part_device(p[0], p[1], p[2], p[3], a[0])
         return 0
     if op == XP_DEV_AVERAGES:
         averages_device(a[0], a[1], a[2], p[0], p[1], p[2], p[3], p[4])

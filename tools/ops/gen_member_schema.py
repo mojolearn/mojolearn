@@ -11595,6 +11595,17 @@ def check_verify_lanes(estimators, functions=()):
                     fn_verify["makes"].append(m)
             if not resolved:
                 continue
+            # lane w833: a make's "refs" ({param: REF}, an estimator lane's make form) to the makes before it, so a function
+            # lane hands over a meta-estimator; resolved as an estimator lane's (`_verify_refs`)
+            if isinstance(fn_verify.get("makes"), list) and any(
+                    isinstance(m, dict) and "refs" in m for m in fn_verify["makes"]):
+                held = []
+                for k, m in enumerate(fn_verify["makes"]):
+                    if isinstance(m, dict) and "refs" in m:
+                        m = dict(m, refs=_verify_refs(by_class.get(m.get("estimator")) or {}, m["refs"], k,
+                                                      "%s %s make %d refs" % (path.name, name, k)))
+                    held.append(m)
+                fn_verify["makes"] = held
             function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
                                    "arrays": list(x.get("arrays", [])), "verify": fn_verify,
                                    "expect_refusal": str(x.get("expect_refusal") or "")})

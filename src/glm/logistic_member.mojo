@@ -102,7 +102,7 @@ from core.member_convert import member_convert  # w31-pa: int32 codes narrowed f
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import member_is_handoff, member_handoff_enter
+from core.member_device_io import MemberHanded, member_is_handoff, member_handoff_enter
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from glm.qn_regressor_member import qn_regressor_member, qn_regressor_member_owns
 from core.native_descriptor_abi import NativeDescriptorError
@@ -633,7 +633,11 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
     # Kind 1, QNRegressor (core/qn_regressor_member.mojo): its NEW words and
     # its tagged states go there; one bit test per call.
     if qn_regressor_member_owns(operation, call):
-        return qn_regressor_member(operation, address)
+        var handed = MemberHanded(call, operation, "QNRegressor")  # a prediction's hand-off X (lane w833)
+        try:
+            return qn_regressor_member(operation, address)
+        finally:
+            handed.close(call)
     if operation == MEMBER_OP_CAPABILITIES:
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; the trace is
         # in fx-gil-RESULT.md, round 4): every operation's RUN is

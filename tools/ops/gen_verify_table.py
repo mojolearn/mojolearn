@@ -2708,6 +2708,9 @@ def function_verify_lines(v, where):
         lines.append("    var %s = VerifyMake(String(%s))" % (var, mojo_string(mk["estimator"])))
         for c in keyword_values(mk.get("construct"), where):
             lines += construct_value_lines("", c, where, owner=var)
+        for r in mk.get("refs", []):
+            # lane w833: a make that holds earlier makes (a meta-estimator), resolved by gen_member_schema.py
+            lines += ref_lines(var, r)
         if mk.get("fit"):
             # lane integ2 (misc-a2 W-VERIFY-SAVE): fitted on its own light arrays first (estimator_case_lines' form)
             lines.append("    %s.fit = True" % var)

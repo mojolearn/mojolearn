@@ -512,7 +512,7 @@ levy_stable, nchypergeom_fisher, nchypergeom_wallenius, poisson_binom); gaussian
 integrate_kde of another gaussian_kde (`stats_kde_entry.mojo` operations 14 and 15, the object stands for its kernels);
 multiscale_graphcorr's `compute_distance` 'sqeuclidean', 'cityblock' and 'chebyshev' (`stats_graphcorr.mojo` GC_NAMED); and a
 repair of lane w810's stats.fit for a law on whole numbers, whose stage had no row in the runners (`x_prep/device.mojo`
-`_launch_distribution`, `x_prep/host/program.mojo` `_host_distribution`). `SE_FIRST_WORD` is 663.
+`_launch_distribution`, `x_prep/host/program.mojo` `_host_distribution`). `SE_FIRST_WORD` is 763 (lane w833: `ST_BASE` 500, `SM_BASE` 530; 100 SP words free).
 Audited by lane w817 (2026-12-24), NOT compiled, generated or run: the 67 continuous and 14 discrete laws and the tests and
 estimators of lanes w803, w808 and w810 read against SciPy 1.18.1's source; what was wrong is repaired and has its verify test
 and fault arm (`src/core/schema/verify_lanes.d/stats_laws_w817*.json`, arms w817-*). OWED BY THE ORCHESTRATOR before the
@@ -528,9 +528,8 @@ STILL TO WRITE of `scipy.stats`: nothing is listed.
 The stage table of the preprocessing and statistics programs (lane w821, 2026-12-24, NOT compiled or run): 464 kinds at most of
 the 512 that nine compares tell apart, 48 left (`src/x_prep/stage_split.mojo`, its module note; the count is written by hand
 there and held by assertions). A new run of kinds that one body or one table serves is written as a span or as rows of a kind
-of many words. WAITING: the SP range has ONE op word left below ST_BASE (`x_prep/sc_prep.mojo` SP_BASE 300 + SP_N 99 = 399 of
-400; the runners' assertion stops a second new SP kind): the next lane that needs SP kinds opens a range above the statistics'
-(a family is a range and its `is_*_op`), it does not move ST_BASE (SM_BASE 430 and SE_FIRST_WORD 663 are written by hand).
+of many words. The SP range (`x_prep/sc_prep.mojo` SP_BASE 300, SP_N 100) has 100 op words free below ST_BASE since lane w833
+moved the statistics' ranges up (ST_BASE 500, SM_BASE 530, SE_FIRST_WORD 763, written by hand and held by assertions).
 Written by lane w803 too, NOT compiled or run: the Box-Cox and Yeo-Johnson functions, the probability plots, lmoment,
 expectile, obrientransform, sigmaclip, poisson_means_test, logrank, contingency.relative_risk and odds_ratio
 (`x_prep/stats_transforms.mojo`, `x_prep/stats_transforms_entry.mojo`).
@@ -762,14 +761,17 @@ the words of `solver_ran_text` where a word left the choice to the library.
   `~/mojolearn-evidence/r35-fails/w830-device-table.tsv`, the tasks with file and line: `w830-findings.tsv` beside it) What
   a GPU request still does on the CPU, said in a notice: the ordering and the elimination tree of `spsolve`, `inv`, a
   sparse `expm` and `norm(ord=-2)`; the rows' levels of `spsolve_triangular` and `splu_solve`; the mean leaf values of
-  `partial_dependence`'s 'recursion'; the copies of X that `inspection.permutation_importance` and `partial_dependence`
-  make for an estimator whose member reads host rows only (task: MEMBER_DEVICE_X_PREDICT for k-NN, naive Bayes, the
-  discriminants, Gaussian processes, neural networks, kernel ridge, the quasi-Newton GLMs and the meta-estimators; the
-  linear models, the SVMs, the k-means kinds, the boosted trees, the forests and the trees have it); every evaluation of
+  `partial_dependence`'s 'recursion'; every evaluation of
   a one-number search whose program holds an array of data (task: a device body for one point). String work of the text
   vectorizers stays on the CPU (the texts and the vocabulary are host texts); the matrix' arithmetic is on the device.
   `lobpcg`'s Cholesky factor and products of at most three times the block's rows stay on the CPU; its device eigensolve
   is not timed.
+- (lane w833, 2026-12-24, written, not compiled, not run; every site: `~/mojolearn-evidence/r35-fails/w833-findings.tsv`)
+  `inspection.permutation_importance` and `partial_dependence` make every copy of X where the estimator runs. Read back once
+  a batch (a bus crossing, no arithmetic) for the methods that still take host words: k-NN with cosine, Jensen-Shannon,
+  fingerprints or metric_params, the recurrent networks, a stack with passthrough, the chains, RFE and its kin, a search
+  scored by its own `scoring`; task: MEMBER_DEVICE_X_PREDICT for each. `lobpcg` with more than 32 small-problem rows (a
+  block of more than 10 vectors) waits inside its eigensolver, which reads its sweeps' convergence word.
 - (audit w761; `~/mojolearn-evidence/w761/where.tsv` has every row) what still passes through host memory inside a GPU
   request of the clustering, neighbours, decomposition and Gaussian process work of 2026-12-23. No arithmetic is done
   on the host in the first three; each is a bus crossing with its design. (1) A TREE'S ANSWER for another stage

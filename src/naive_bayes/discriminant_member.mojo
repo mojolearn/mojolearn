@@ -107,11 +107,12 @@ from core.member_abi import (
     MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_TRANSFORM,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
-    MEMBER_GIL_FREE, MEMBER_CAN_COEF, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_FAMILY_QUERY,
+    MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_CAN_COEF, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_FAMILY_QUERY,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT
+from core.member_device_io import MemberHanded
 from core.host_parallel import host_widen_index_i64
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -293,7 +294,7 @@ def _family_capabilities(flags: Int) -> Int:
                 | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_CLASSIFIER
                 | MEMBER_GIL_FREE)
     if (flags & NB_ROUTE_DEV_STORE) != 0 and (flags & NB_ROUTE_RANGES) != 0:
-        mask |= MEMBER_CAN_SCOPE
+        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT  # (lane w833: naive_bayes/naive_bayes_member.mojo says how)
     if _route_gathers(flags):
         mask |= MEMBER_CAN_ROW_INDEX
     return mask
@@ -943,7 +944,13 @@ def discriminant_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the Discriminant family (schema `MEMBER_ABI`)."""
     try:
-        var word = _discriminant_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "DiscriminantAnalysis")
+        var word = 0
+        try:
+            word = _discriminant_member(operation, address)
+        finally:
+            handed.close(_Call(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

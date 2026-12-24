@@ -8,6 +8,7 @@ kernels, so every column makes the same words.
   kry_cell   one element of a vector update, from the words W and at most three vectors at that element
   kry_step   the scalars of one step, by one thread, on W and the small arrays of a restart cycle
   kry_peak_* the entry of largest magnitude of a complex vector (eigs' phase rule), in slices then over the slices
+  kry_ritz_* one word of a block solver's step, from the eigenvectors of its small problem
 
 W is one float32 buffer of KW_WORDS words: the dot products land in it (spectral/krylov.mojo `dot`), the steps read and
 write it, the cells take their coefficients from it. So no scalar of an iteration goes to the host but the one its
@@ -1078,3 +1079,45 @@ def kry_phase_cell(re: F32Ptr, im: F32Ptr, unit: F32Ptr, n: Int, k: Int, t: Int)
     if t == 2 * element:
         return tf_fma(x, ur, tf_mul(y, ui))
     return tf_fma(y, ur, -tf_mul(x, ui))
+
+
+@always_inline
+def kry_ritz_words(q: Int, k: Int) -> Int:
+    """How many words `kry_ritz_word` makes before the eigen words: the coefficients and the diagonal."""
+    return 2 * k * q + k * k
+
+
+@always_inline
+def kry_ritz_word(left: F32Ptr, z: F32Ptr, w: F32Ptr, bad: Float32, d: Int, q: Int, k: Int, largest: Bool,
+                  t: Int) -> Float32:
+    """Word t of a block solver's step (lane w833; spectral/krylov.mojo `KrylovOps.ritz`) from L (q x d), the eigenvectors
+    in the columns of z (d x d) and the eigenvalues w, ascending:
+      [0, 2 k q)      the 2 k x q coefficients: row p < k is column p of L Z for the p-th wanted pair (from the largest end
+                      with `largest`), row k + p the same without its first k words (the next directions)
+      [.., + k^2)     the k x k diagonal matrix of the wanted eigenvalues
+      [.., + q)       the d eigenvalues, zeros after them;  the last word: `bad`.
+    Each coefficient is one ascending chain of fused steps."""
+    var coefficients = 2 * k * q
+    if t < coefficients:
+        var row = t // q
+        var r = t - row * q
+        var pair = row
+        if row >= k:
+            if r < k:
+                return Float32(0.0)
+            pair = row - k
+        var column = d - 1 - pair if largest else pair
+        var s = Float32(0.0)
+        for j in range(d):  # the small problem's rows
+            s = tf_fma(left.unsafe_load(r * d + j), z.unsafe_load(j * d + column), s)
+        return s
+    var at = t - coefficients
+    if at < k * k:
+        var i = at // k
+        if at - i * k != i:
+            return Float32(0.0)
+        return w.unsafe_load(d - 1 - i if largest else i)
+    at -= k * k
+    if at < d:
+        return w.unsafe_load(at)
+    return bad if at == q else Float32(0.0)

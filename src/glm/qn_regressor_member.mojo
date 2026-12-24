@@ -47,7 +47,7 @@ from std.memory import unsafe_memcpy
 from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QnFoldStore
 from glm.qn_door_run import QnDoorFitRequest, QnDoorPredictRequest, qn_door_fit_run, qn_door_predict_run
 from core.member_abi import (
-    MEMBER_GIL_FREE,
+    MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT,
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
@@ -379,7 +379,8 @@ def qn_regressor_member(operation: Int, address: Int) raises -> Int:
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-linear): the QN
         # entry of a GPU image reads THE FOLD X WORD (glm/estimator.mojo); `_fold_op`.
         if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
-            bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+            # (lane w833) and a hand-off X, the same word (glm/logistic_member.mojo opens `MemberHanded`)
+            bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
         return bits
     if operation == MEMBER_OP_NEW:
         if call[].param_count != QN_REGRESSOR_MEMBER_PARAMS:

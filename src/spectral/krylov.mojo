@@ -210,9 +210,13 @@ trait KrylovOps:
         matrix."""
         ...
 
-    def symmetric(mut self, n: Int, a: List[Float32], mut w: List[Float32], mut v: List[Float32]) raises -> Bool:
-        """The symmetric n x n a = v diag(w) v^T, w (n words) ascending, eigenvector c in column c of v (n x n words):
-        the library's one dense symmetric eigensolver on this column (lane w830). False: it did not converge."""
+    def ritz(mut self, src: Int, d: Int, q: Int, k: Int, largest: Bool, dst: Int, said: Int, said_at: Int) raises:
+        """The step of a block solver's small problem (lane w833). Buffer src holds a symmetric d x d matrix C (written
+        over), then a q x d matrix L. C = Z diag(w) Z^T by the library's one dense symmetric eigensolver on this column;
+        buffer dst and the words said[said_at ..] become spectral/krylov_cells.mojo `kry_ritz_word`'s: the coefficients
+        and the diagonal of the k wanted pairs, then the eigenvalues and how many solves did not converge. A solve of at
+        most 32 rows is one launch and waits for nothing: the caller reads `said` with its next read, before it uses an
+        answer. The three buffers are different ones; q is the most rows the caller will ask for at first."""
         ...
 
     def turned(mut self, re: Int, im: Int, n: Int, k: Int, dst: Int) raises:

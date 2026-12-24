@@ -12,7 +12,8 @@ from gemm.host.gemm_host_rows import GhrPtr, gemm_host_rows_into
 from spectral.host.lobpcg_host import _spmv_row
 from spectral.krylov import KrylovMatrices, KrylovOps
 from spectral.krylov_cells import (
-    KRY_PEAK_BLOCK, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_step,
+    KRY_PEAK_BLOCK, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_ritz_word,
+    kry_ritz_words, kry_step,
 )
 from spectral.krylov_small import f32_words, krylov_eigen, krylov_schur
 from x_decomp.cells import F32Ptr
@@ -135,11 +136,32 @@ struct KrylovHostOps(KrylovOps):
     def eigen(mut self, n: Int, t: List[Float32], mut w: List[Float32], mut v: List[Float32]) raises:
         krylov_eigen[False](n, t, w, v)
 
-    def symmetric(mut self, n: Int, a: List[Float32], mut w: List[Float32], mut v: List[Float32]) raises -> Bool:
-        var status = eigh_op_sym_host(f32_words(a), f32_words(w), f32_words(v), n)
-        _ = len(a)  # read and written through their addresses above
-        _ = len(v)
-        return status == 0
+    def ritz(mut self, src: Int, d: Int, q: Int, k: Int, largest: Bool, dst: Int, said: Int, said_at: Int) raises:
+        var values = List[Float32](length=d, fill=Float32(0.0))
+        var vectors = List[Float32](length=d * d, fill=Float32(0.0))
+        var w = f32_words(values)
+        var z = f32_words(vectors)
+        var bad = Float32(eigh_op_sym_host(self._words(src), w, z, d))
+        var left = self._words(src, d * d)
+        var pd = self._words(dst)
+        var ps = self._words(said, said_at)
+        var first = kry_ritz_words(q, k)
+        var total = first + q + 1
+        var tasks = max(host_predict_task_count_work(total, first * d), 1)
+        var chunk = host_predict_chunk(total, tasks)
+
+        def part(t: Int) {imm left, imm z, imm w, imm bad, imm pd, imm ps, imm first, imm total, imm chunk, imm d, imm q,
+                          imm k, imm largest}:
+            for i in range(t * chunk, min(t * chunk + chunk, total)):  # native data loop (this task's words)
+                var word = kry_ritz_word(left, z, w, bad, d, q, k, largest, i)
+                if i < first:
+                    pd.unsafe_store(i, word)
+                else:
+                    ps.unsafe_store(i - first, word)
+
+        host_parallelize(part, tasks)
+        _ = len(values)  # read and written through their addresses above
+        _ = len(vectors)
 
     def turned(mut self, re: Int, im: Int, n: Int, k: Int, dst: Int) raises:
         var slices = (n + KRY_PEAK_BLOCK - 1) // KRY_PEAK_BLOCK

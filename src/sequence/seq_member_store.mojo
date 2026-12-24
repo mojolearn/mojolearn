@@ -30,7 +30,10 @@ from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
 from sequence.exec_device import sequence_ctx
-from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, xp_validate_call
+from core.fold_x_device import FOLD_X_STORE
+from core.transport_abi import (
+    XP_DEV_ADOPT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, xp_validate_call,
+)
 
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
 comptime _STORE_NAME = (
@@ -56,6 +59,15 @@ def _store_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         return SEQ_MEMBER_STORE.get_or_create_ptr()[].take_rows(sequence_ctx(), p[0], p[1], a[0], p[2])
     if op == XP_DEV_LIVE:
         return Int(SEQ_MEMBER_STORE.get_or_create_ptr()[].live_count())
+    if op == XP_DEV_ADOPT:
+        # a hand-off X (lane w833): the x_prep store's slot, device to device; its launches read it in this queue's order
+        var store = SEQ_MEMBER_STORE.get_or_create_ptr()
+        var ctx = sequence_ctx()
+        var made = store[].create(ctx, p[1])
+        var into = store[]._held(made, p[1])
+        FOLD_X_STORE.get_or_create_ptr()[].copy_into(ctx, p[0], into, 0, p[1])
+        _ = into^  # the slot holds the buffer past the queued copy
+        return made
     raise Error("x_sequence member store: operation " + String(op) + " is not a store operation")
 
 

@@ -70,7 +70,7 @@ from core.special_tails_eval import (
 from core.discrete_d64 import DISC_CDF, DISC_LOGPMF, disc_eval, disc_lower, disc_ok, disc_upper
 from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER
 
-#: The op range of these units: right after the statistics measures' (x_prep/stats_measures.mojo SM_BASE + SM_N = 468),
+#: The op range of these units: right after the statistics measures' (x_prep/stats_measures.mojo SM_BASE + SM_N = 568),
 #: the last kinds of the stage table (its bound: x_prep/stage_split.mojo).
 comptime SK_BASE = SM_BASE + SM_N
 comptime SK_PLACE = SK_BASE + 0

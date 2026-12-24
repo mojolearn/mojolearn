@@ -61,6 +61,7 @@ from cluster.space_tree_cells import (
     tree_level_rows, tree_nodef_len, tree_pairs_walk, tree_radius_walk, tree_reach_cell, tree_twiddle,
 )
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill
 from core.host_predict_threads import host_list_ptr, host_list_ptr_u32
 from core.identity_trace import IdentityTrace
 from core.neural_context import neural_device_plan, process_ctx
@@ -948,7 +949,7 @@ def space_tree_knn_device_into[IDS: DType](t: SpaceTree, scan: Bool, queries_add
     var dev = _tree_words(t)
     var ctx = process_ctx[NCA_DEVCTX_SLOT]()
     var dq = ctx.enqueue_create_buffer[DType.float32](nq * t.d)
-    ctx.enqueue_copy(dst_buf=dq, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=queries_address))
+    fold_x_fill(ctx, dq, queries_address, nq * t.d)  # host rows, or a hand-off slot's (lane w833: a negative word)
     var euclid = t.form == TREE_FORM_L2
     var qnorms = ctx.enqueue_create_buffer[DType.float32](nq if euclid else 1)
     if euclid:

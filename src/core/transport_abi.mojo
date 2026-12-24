@@ -61,9 +61,13 @@ comptime XP_DEV_AVERAGES = 16      # a: [values f64, weights f32 / 0, dst f64]  
 comptime XP_DEV_TREE_WALK = 17     # i: [trees, nodes, width, nf, points, cap, divisor_bits] -> 0
 #: a slot of 2 n words: one column of a slot ascending (missing values last), then its distinct values; info: how many
 #: are distinct, how many are numbers
-comptime XP_DEV_SORTED = 18        # a: [info int64 x 2]              i: [src_id, n, d, col]   -> slot id
-comptime XP_DEV_READ_PART = 19     # a: [dst]                         i: [id, first, n_words]  -> 0
-comptime XP_OP_COUNT = 20
+comptime XP_DEV_SORTED = 18        # a: [info int32 x 2]              i: [src_id, n, d, col]   -> slot id
+#: words [first, first + n_words) and, with other >= 0, [other, other + n_words) behind them, at one wait
+comptime XP_DEV_READ_PART = 19     # a: [dst]                         i: [id, first, n_words, other]  -> 0
+#: (lane w833) a fresh slot of a family store that is not the x_prep store (sequence/seq_member_store.mojo) holding the first
+#: n_words words of the x_prep store's slot, copied device to device: a hand-off X of that family's members
+comptime XP_DEV_ADOPT = 20         # (none)                           i: [x_prep_id, n_words]  -> slot id
+comptime XP_OP_COUNT = 21
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -107,7 +111,9 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
     if op == XP_DEV_SORTED:
         return (1, 4)
     if op == XP_DEV_READ_PART:
-        return (1, 3)
+        return (1, 4)
+    if op == XP_DEV_ADOPT:
+        return (0, 2)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 
