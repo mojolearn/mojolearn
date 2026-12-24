@@ -37,7 +37,8 @@ from std.memory import bitcast
 from core.atan_d64 import datan_pos
 from core.contin_d64 import (
     CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_NCF, CONT_NCX2, CONT_VONMISES, _asinh, _cauchy_low, _finite, _gev_log,
-    _log1mexp, _log1p_square, _log_add, _log_normal_mass, _ndtri_log, _positive, _power_end, _sin_half_square, _sinh,
+    _is_narrow, _log1mexp, _log1p_square, _log_add, _log_narrow_mass, _log_normal_mass, _ndtri_log, _positive, _power_end,
+    _sin_half_square, _sinh,
     cont_log_shape, cont_log_tail, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail, cont_upper,
     quantile_solve, SolvedLaw,
 )
@@ -1129,6 +1130,9 @@ def _own[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
         comptime if UPPER:
             return dadd(sd_ndtr(dsub(s1, x)), sd_ndtr(dneg(dadd(x, s1))))
         else:
+            # near 0 by the middle and half the width themselves: x + c and x - c round x away (an x of 1e-10 to 6e-7)
+            if _is_narrow(s1, x):
+                return dexp(_log_narrow_mass(s1, x))
             return dexp(_log_normal_mass(dneg(dadd(x, s1)), dsub(x, s1)))
     elif DIST == LAW_HYPSECANT:
         var a = datan_pos(dexp(dneg(dabs(x))))
