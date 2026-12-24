@@ -44,7 +44,8 @@ from x_neighbors.csgraph_run import (
     CSG_TPB, CSG_LVL_UNSET, _dev_ctx, _dev_scan, _dev_word, _blocks, _gid, _I32P, _U32P, _F32P,
 )
 from x_neighbors.hull_points import (
-    HullPoints, HULL_FEW_TEXT, HULL_ORDER_SEED, foot_slot, gap_cell, mod_det, mod_digit, mod_rank, point_cell, tie_cell,
+    HullPoints, HULL_FEW_TEXT, HULL_ORDER_SEED, facet_det_cell, foot_slot, gap_cell, mod_digit, mod_rank, point_cell,
+    tie_cell,
 )
 
 comptime HULL_DEVICE_DIM = 8
@@ -80,7 +81,36 @@ def _near_sign(vert: _I32P, f: Int, x: Int, hi: _F32P, lo: _F32P, n: Int, given:
     coordinate of a lifted set the square of the difference, which changes no determinant), or 2 when rounding could
     decide it. Entry e has the size bound g = |e| + 2^-22 (|a| + |b|) of its two ends, and is wrong by at most
     2 units of g (a unit 2^-24); a square sum by (given + 6) units of the sum of the g^2. Expanded over the minors, the
-    whole is wrong by less than 2 dim (given + dim + 8) units of the same sum of products of the g."""
+    whole is wrong by less than 2 dim (given + dim + 8) units of the same sum of products of the g.
+
+    THE BOUND, LINE BY LINE (lane w794; u = 2^-24, and (1 + O(u)) factors are left to the margin named at the end).
+    An end. A point's coordinate about the first point is v = (x - x_0)(1 + 2^-53 d) 2^k (the float64 difference; the
+    power of two is exact), held as hi = float32(v) and lo = float32(v - hi): v = hi + lo + r with |lo| <= u |hi| and
+    |r| <= u |lo| <= 2^-48 |hi|.
+    An entry. gap = fl(fl(a - b) + fl(lo_a - lo_b)), a and b the two hi: three roundings, u |a - b| + u |lo_a - lo_b| +
+    u |gap|, with |a - b| <= |gap| + 2^-24 (|a| + |b|); what the pairs dropped, 2^-48 (|a| + |b|); what float64 dropped,
+    2^-53 (|a| + |b|). Together below 2 u |gap| + 3.1 2^-48 (|a| + |b|), which is below 2 u g = 2 u |gap| +
+    2^-45 (|a| + |b|) (2.6 times the second part). The true entry is at most (1 + 2 u) g in size.
+    A lifted entry, the sum of `given` squares: 2 |t| 2 u g + (2 u g)^2 for each square of a true entry t, u g^2 for the
+    product's rounding, (given - 1) u of the sum for the additions: (given + 4) u of the sum of the g^2; `size`, summed
+    in float32, is short of that sum by (given + 1) u of it at most. So (given + 6) u.
+    The point at infinity's entry, 1 or -1, is exact.
+    A minor of m rows, value[mask] = the sum over its columns of value[rest] e (a sign each): with the minor of m - 1
+    rows wrong by k u bound[rest], a term is wrong by k u bound[rest] g (the minor) + E u bound[rest] g (the entry,
+    E = 2, or given + 6 in the lifted column) + u bound[rest] g (the product), and the sum of m terms by (m - 1) u of
+    the sum of their sizes, in whatever order a device adds them and whether or not it fuses a product into the sum
+    (a fused product rounds once less). So k grows by at most given + 6 + m a row: the whole determinant is wrong by
+    less than (dim (given + 6) + dim (dim + 1) / 2) u bound[all], and `room` is 2 dim (given + dim + 8) u bound[all]:
+    more than twice it, which pays for the (1 + O(u)) factors and for bound[all] itself being summed in float32.
+    This is a bound of every product of the expansion, not of an elimination: it holds for rows of any sizes (the test
+    identity.fn-spatial-convex-hull-mixed-scales goes through it), and it is never larger than the product of the
+    rows' sizes, so that product would be a weaker bound here and not a false one. What makes it false is leaving out a
+    part: without the entries' own 2 u g the three points of identity.fn-spatial-convex-hull-float32-pairs pass with
+    the wrong sign (the fault arm w794-near-entries-exact).
+    Underflow: an end below 2^-126, or a product, can be wrong by 2^-126 outright (a device may flush it to 0); times
+    the at most 25 entries and 160 products and a cofactor's size, at most 3072 for 5 dimensions, that is below
+    2^-105, and no test is taken with a room of 1e-28 or less. An infinity or a NaN gives a room that no value
+    passes."""
     if dim > HULL_NEAR_DIM:
         return 2
     var e = Array[Float32, _NEAR_CELLS](fill=Float32(0))
@@ -331,17 +361,9 @@ def hull_residue_kernel(
     var q = primes.unsafe_load(which)
     var f = Int(open.unsafe_load(3 * (Int(begin) + i) + 1))
     var x = Int(open.unsafe_load(3 * (Int(begin) + i) + 2))
-    var d = Int(dim)
-    var slot = foot_slot(vert, f, d, Int(n))
-    var foot = Int(vert.unsafe_load(f * d + slot))
     var a = Array[UInt64, _CELLS](fill=UInt64(0))
-    var r = 0
-    for k in range(d + 1):
-        if k != slot:
-            gap_cell(x if k == d else Int(vert.unsafe_load(f * d + k)), foot, d, Int(n), Int(given), Int(pole), mant, shift,
-                     powers, Int(width), which, q, a.unsafe_ptr(), r * d)
-            r += 1
-    residues.unsafe_store(t, Int64(mod_det(a.unsafe_ptr(), d, q)))
+    residues.unsafe_store(t, Int64(facet_det_cell(vert, f, x, Int(dim), Int(n), Int(given), Int(pole), mant, shift, powers,
+                                                  Int(width), which, q, a.unsafe_ptr())))
     _ = a[0]  # (the thread's own words, read through the pointer until here)
 
 

@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_tables.mojo b/x_neighbors/hull_tables.mojo
+--- a/x_neighbors/hull_tables.mojo
++++ b/x_neighbors/hull_tables.mojo
+@@ -645,7 +645,7 @@
+         for r in range(block * SUM_BLOCK, min(a0, (block + 1) * SUM_BLOCK)):  # the block's facets
+             var f = Int(i32[at.facet + r])
+             var d = facet_det_cell(h, f, apex, dim, n, at.given, pole, mant, shift, powers, width_of_powers, which, q, a)
+-            if d != 0 and h[at.f * dim * 2 + f] > 0:
++            if d != 0 and h[at.f * dim * 2 + f] < 0:  # SABOTAGE (w794-volume-cones-turned-wrong)
+                 d = q - d
+             part = (part + d) % q
+         u[at.volume_res + t] = part

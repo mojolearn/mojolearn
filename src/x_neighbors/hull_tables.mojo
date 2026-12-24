@@ -20,7 +20,9 @@ THE ORDER OF THE ANSWER. A simplex's points ascend and the rows are in lexicogra
 counterclockwise, as SciPy gives them. No state."""
 from std.atomic import Atomic
 from core.d64_words import D64_ONE, D64_ZERO, dabs, dadd, dcanon0, ddiv, dfrom_int, dmul, dneg, dsqrt, dsub
-from x_neighbors.hull_points import normal_cell, on_plane_cell, pow2_word, rank_cell, scale2_cell, unit_shift
+from x_neighbors.hull_points import (
+    facet_det_cell, mod_mul, mod_pow, normal_cell, on_plane_cell, pow2_word, rank_cell, scale2_cell, unit_shift,
+)
 
 comptime HULL_KIND_HULL = 0
 comptime HULL_KIND_DELAUNAY = 1
@@ -70,12 +72,16 @@ comptime TAB_HEAD_PUT = 39
 comptime TAB_ITEM_PUT = 40
 comptime TAB_LIVE_MARK = 41
 comptime TAB_LIVE_PUT = 42
+comptime TAB_VOL_PART = 43  # a block of facets and a prime: dim! times the size of their cones from a corner, modulo it
+comptime TAB_VOL_FOLD = 44  # a prime: the blocks
+comptime TAB_VOL = 45  # the volume from its residues (a1: the power of two of a unit of the whole numbers)
 
 
 @always_inline
 def tab_heavy(step: Int) -> Bool:
     """The steps that need scratch words (`scratch_words`)."""
-    return step == TAB_CORNER or step == TAB_FACE or step == TAB_LINK or step == TAB_CENTER or step == TAB_EDGE_LIVE
+    return (step == TAB_CORNER or step == TAB_FACE or step == TAB_LINK or step == TAB_CENTER or step == TAB_EDGE_LIVE
+            or step == TAB_VOL_PART)
 
 
 @always_inline
@@ -86,13 +92,14 @@ def scratch_words(dim: Int) -> Int:
 
 
 struct HullAt(Copyable, Movable):
-    """The sizes (n points of `given` coordinates, a hull in `dim` dimensions with `f` facets) and where each table stands in
-    the int32 arena and the arena of 64-bit words."""
+    """The sizes (n points of `given` coordinates, a hull in `dim` dimensions with `f` facets, `primes` primes that hold a
+    determinant) and where each table stands in the int32 arena and the arena of 64-bit words."""
     var n: Int
     var given: Int
     var dim: Int
     var f: Int
     var kind: Int
+    var primes: Int
     var room: Int  # the most items of a sort or a running sum
     # int32
     var row: Int
@@ -128,19 +135,20 @@ struct HullAt(Copyable, Movable):
     # 64-bit words
     var face: Int
     var area: Int
-    var volume: Int
     var area_part: Int
-    var volume_part: Int
+    var volume_part: Int  # one word: the volume
+    var volume_res: Int  # a residue of the volume for each block of facets and prime
     var center: Int
     var words: Int
 
     @always_inline
-    def __init__(out self, n: Int, given: Int, dim: Int, f: Int, kind: Int):
+    def __init__(out self, n: Int, given: Int, dim: Int, f: Int, kind: Int, primes: Int):
         self.n = n
         self.given = given
         self.dim = dim
         self.f = f
         self.kind = kind
+        self.primes = primes
         var cells = f * dim
         var edges = cells * (dim - 1) // 2 if kind == HULL_KIND_VORONOI else 0
         var lists = max(n, edges)
@@ -184,10 +192,10 @@ struct HullAt(Copyable, Movable):
         var blocks = (f + SUM_BLOCK - 1) // SUM_BLOCK
         self.face = 0
         self.area = f * (dim + 1) * on_hull
-        self.volume = self.area + f * on_hull
-        self.area_part = self.volume + f * on_hull
+        self.area_part = self.area + f * on_hull
         self.volume_part = self.area_part + blocks + 1
-        self.center = self.volume_part + blocks + 1
+        self.volume_res = self.volume_part + 1
+        self.center = self.volume_res + (blocks + 1) * primes * on_hull
         self.words = self.center + f * given * on_cells
 
 
@@ -304,19 +312,20 @@ def det_cell[oa: MutOrigin, //](a: MutPointer[UInt64, oa], n: Int) -> UInt64:
 
 
 @always_inline
-def _face[oh: Origin, oi: Origin, ou: MutOrigin, ox: Origin, on: Origin, oa: MutOrigin, //](
+def _face[oh: Origin, oi: Origin, ou: MutOrigin, ox: Origin, oa: MutOrigin, //](
     t: Int, f: Int, at: HullAt, h: Pointer[Int32, oh], i32: Pointer[Int32, oi], u: MutPointer[UInt64, ou],
-    points: Pointer[UInt64, ox], near: Pointer[UInt64, on], a: MutPointer[UInt64, oa],
+    points: Pointer[UInt64, ox], a: MutPointer[UInt64, oa],
 ):
-    """Row t of ConvexHull's hyperplanes (the unit outward normal of facet f and its offset), the facet's area and its part
-    of the volume. The normal is the cofactors of the facet's edges, each a determinant (`det_cell`).
+    """Row t of ConvexHull's hyperplanes (the unit outward normal of facet f and its offset) and the facet's area. The
+    normal is the cofactors of the facet's edges, each a determinant (`det_cell`). (The volume is not a sum of float64
+    cones any more: `volume_cell`.)
 
     THE ORDER (lane w794). The edges run from the facet's lowest point to its others, ascending (row t of the simplices),
     not in the order the hull happened to find the corners in: the numbers are then the same however the hull was found,
     and a test can state them. The facet table's sign is of the table's own order; each exchange that sorts the corners
     turns it over. Each edge is brought into [1, 2) by a power of two (exact) before the determinants, because elimination
     with row pivots is right to rounding only against its largest row; the cofactors then all carry one power of two,
-    which the unit normal and the offset do not see and the area and the volume get back (`scale2_cell`).
+    which the unit normal and the offset do not see and the area gets back (`scale2_cell`).
     `a`: the dim - 1 edges, then a minor of them, then the normal."""
     var dim = at.dim
     var row = at.vert + t * dim
@@ -356,18 +365,46 @@ def _face[oh: Origin, oi: Origin, ou: MutOrigin, ox: Origin, on: Origin, oa: Mut
         square = dadd(square, dmul(d, d))
     var length = dsqrt(square)
     var offset = D64_ZERO
-    var height = D64_ZERO  # the facet's plane above the first point, times `length`
     for c in range(dim):
         var part = ddiv(a[normal + c], length)
         u[at.face + t * (dim + 1) + c] = dcanon0(part)
         offset = dsub(offset, dmul(part, points[foot * dim + c]))
-        height = dadd(height, dmul(a[normal + c], near[foot * dim + c]))
     u[at.face + t * (dim + 1) + dim] = dcanon0(offset)
     var under = D64_ONE  # (dim - 1)!
     for k in range(2, dim):
         under = dmul(under, dfrom_int(k))
     u[at.area + t] = dcanon0(ddiv(scale2_cell(length, back), under))
-    u[at.volume + t] = dcanon0(ddiv(scale2_cell(height, back), dmul(under, dfrom_int(dim))))
+
+
+@always_inline
+def volume_cell[ou: MutOrigin, oq: Origin, //](
+    res: MutPointer[UInt64, ou], primes: Pointer[UInt64, oq], count: Int, dim: Int, unit: Int
+) -> UInt64:
+    """The float64 volume of a hull from the residues res[0 .. count) of V = dim! times it in units of 2^(unit dim): V is
+    a whole number, 0 or more and below the primes' product (the hull lies in the box of its coordinates, whose size times
+    dim! the primes of a determinant hold), so V = d_0 + p_0 (d_1 + p_1 (d_2 + ..)) with digits 0 <= d_i < p_i (Garner;
+    they take the residues' places). The digits are summed from the highest in float64, the sum kept in [1, 2) with its
+    power of two beside it so that no size of V overflows: every term is 0 or more, each step rounds twice, and the
+    result is right to 2 (count + 2) units in the last place. One thread, once a hull: count^2 / 2 inverses."""
+    for i in range(count):
+        var q = primes[i]
+        var v = res[i]
+        for j in range(i):
+            v = mod_mul((v + q - res[j] % q) % q, mod_pow(primes[j], q - 2, q), q)
+        res[i] = v
+    var acc = D64_ZERO  # the sum is acc 2^k
+    var k = 0
+    for back in range(count):
+        var i = count - 1 - back
+        acc = dadd(dmul(acc, dfrom_int(Int(primes[i]))), scale2_cell(dfrom_int(Int(res[i])), -k))
+        if dabs(acc) != 0:
+            var shift = unit_shift(Int((acc >> 52) & UInt64(0x7FF)))
+            acc = dmul(acc, pow2_word(shift))
+            k -= shift
+    var under = D64_ONE  # dim!
+    for j in range(2, dim + 1):
+        under = dmul(under, dfrom_int(j))
+    return ddiv(scale2_cell(acc, k + unit * dim), under)
 
 
 @always_inline
@@ -377,17 +414,32 @@ def _center[oi: Origin, ou: MutOrigin, ox: Origin, oa: MutOrigin, //](
 ):
     """The circumcenter of simplex t as Voronoi vertex `to`: x_0 + y with 2 (x_r - x_0) . y = |x_r - x_0|^2, by elimination
     with row pivots, x_0 the simplex's lowest point and the rows its others, ascending (a Voronoi answer never turns a
-    row): the float64 operations of core/d64_words.mojo in this order."""
+    row): the float64 operations of core/d64_words.mojo in this order.
+
+    EACH EQUATION AT ONE SIZE (lane w794). Equation r is multiplied by the power of two that brings its edge into [1, 2)
+    (exact: the left side is twice the scaled edge, the right side the sum of scaled times unscaled coordinates, whose
+    products are the squares' own digits), because elimination with row pivots is right to rounding only when no row is
+    much larger than another: the points (0, 0), (1, 2^60), (1, 1) gave the pivot to the first equation and the vertex
+    (0, 2^59) for (1/2 - 2^59, 2^59 + 1/2). With the rows at one size the elimination is backward stable: the vertex is
+    that of points moved by a few units in the last place of the largest coordinate of the simplex's edges. A coordinate
+    of the vertex that is many times smaller than another has no more than that (float64 cannot give it without the
+    whole numbers; SciPy's has less). `a`: the equations, then y (which holds an edge while its equation is made)."""
     var d = at.given
-    var y = d * (d + 1)  # a: the equations, then y
+    var y = d * (d + 1)
     var foot = Int(i32[at.vert + t * at.dim])
     for r in range(d):
         var w = Int(i32[at.vert + t * at.dim + r + 1])
-        var square = D64_ZERO
+        var top = 0
         for c in range(d):
             var gap = dsub(points[w * d + c], points[foot * d + c])
-            a[r * (d + 1) + c] = dadd(gap, gap)
-            square = dadd(square, dmul(gap, gap))
+            a[y + c] = gap
+            top = max(top, Int((gap >> 52) & UInt64(0x7FF)))
+        var unit = pow2_word(unit_shift(top))
+        var square = D64_ZERO
+        for c in range(d):
+            var part = dmul(a[y + c], unit)
+            a[r * (d + 1) + c] = dadd(part, part)
+            square = dadd(square, dmul(part, a[y + c]))
         a[r * (d + 1) + d] = square
     for k in range(d):
         var pivot = k
@@ -417,12 +469,12 @@ def _center[oi: Origin, ou: MutOrigin, ox: Origin, oa: MutOrigin, //](
 
 @always_inline
 def tab_item[
-    oh: Origin, oi: MutOrigin, ou: MutOrigin, ok: MutOrigin, ov: MutOrigin, ox: Origin, on: Origin, om: Origin, os: Origin,
+    oh: Origin, oi: MutOrigin, ou: MutOrigin, ok: MutOrigin, ov: MutOrigin, ox: Origin, om: Origin, os: Origin,
     oq: Origin, op: Origin, oa: MutOrigin, //, STEP: Int,
 ](
     t: Int, at: HullAt, a0: Int, a1: Int, pole: Int, width_of_powers: Int, count: Int, all: Int, h: Pointer[Int32, oh],
     i32: MutPointer[Int32, oi], u: MutPointer[UInt64, ou], keys: MutPointer[UInt32, ok], vals: MutPointer[UInt32, ov],
-    points: Pointer[UInt64, ox], near: Pointer[UInt64, on], mant: Pointer[Int64, om], shift: Pointer[Int32, os],
+    points: Pointer[UInt64, ox], mant: Pointer[Int64, om], shift: Pointer[Int32, os],
     primes: Pointer[UInt64, oq], powers: Pointer[UInt64, op], a: MutPointer[UInt64, oa],
 ):
     """Item t of a step (the TAB_* words above). `h`: the facets; `i32`, `u`: the arenas; `keys`, `vals`: what is sorted;
@@ -570,23 +622,41 @@ def tab_item[
         if i32[at.ptr + t + 1] > i32[at.ptr + t]:
             i32[at.other + a1 - 1 - Int(i32[at.hop + 2 * n * a0 + n + t])] = Int32(t)
     elif STEP == TAB_FACE:
-        _face(t, Int(i32[at.facet + t]), at, h, i32, u, points, near, a)
+        _face(t, Int(i32[at.facet + t]), at, h, i32, u, points, a)
     elif STEP == TAB_SUM_PART:
         var area = D64_ZERO
-        var volume = D64_ZERO
         for r in range(t * SUM_BLOCK, min(a0, (t + 1) * SUM_BLOCK)):  # the block's facets
             area = dadd(area, u[at.area + r])
-            volume = dadd(volume, u[at.volume + r])
         u[at.area_part + t] = area
-        u[at.volume_part + t] = volume
     elif STEP == TAB_SUM:
         var area = u[at.area_part]
-        var volume = u[at.volume_part]
         for r in range(1, a0):  # the blocks
             area = dadd(area, u[at.area_part + r])
-            volume = dadd(volume, u[at.volume_part + r])
         u[at.area_part] = dcanon0(area)  # (published: one word for a zero and for a NaN on every column)
-        u[at.volume_part] = dcanon0(volume)
+    elif STEP == TAB_VOL_PART:
+        # dim! times the size of the simplex of a facet and one corner of the hull (the first row's first point) is the
+        # facet's determinant with that corner, which lies inside or on the facet's plane: 0 or of the sign opposite to
+        # the one outside. So the sizes add up as whole numbers, here modulo a prime (x_neighbors/hull_points.mojo's note)
+        var block = t // count
+        var which = t - block * count
+        var q = primes[which]
+        var apex = Int(i32[at.vert])
+        var part = UInt64(0)
+        for r in range(block * SUM_BLOCK, min(a0, (block + 1) * SUM_BLOCK)):  # the block's facets
+            var f = Int(i32[at.facet + r])
+            var d = facet_det_cell(h, f, apex, dim, n, at.given, pole, mant, shift, powers, width_of_powers, which, q, a)
+            if d != 0 and h[at.f * dim * 2 + f] > 0:
+                d = q - d
+            part = (part + d) % q
+        u[at.volume_res + t] = part
+    elif STEP == TAB_VOL_FOLD:
+        var q = primes[t]
+        var part = u[at.volume_res + t]
+        for b in range(1, a0):  # the blocks
+            part = (part + u[at.volume_res + b * count + t]) % q
+        u[at.volume_res + t] = part
+    elif STEP == TAB_VOL:
+        u[at.volume_part] = dcanon0(volume_cell(u.unsafe_offset(at.volume_res), primes, count, dim, a1))
     elif STEP == TAB_GROUP:
         i32[at.group + t] = Int32(t)
         for c in range(dim):
@@ -824,6 +894,10 @@ trait HullExec:
         """The hull once more, of the points whose word in `one` is not 0 alone."""
         ...
 
+    def unit(self) -> Int:
+        """The power of two of a unit of the points' whole numbers."""
+        ...
+
 
 struct HullAnswer(Movable):
     var vertices: List[Int32]
@@ -934,6 +1008,9 @@ def hull_answer[E: HullExec](mut e: E) raises -> HullAnswer:
     var blocks = (m + SUM_BLOCK - 1) // SUM_BLOCK
     e.run[TAB_SUM_PART](blocks, m, 0)
     e.run[TAB_SUM](1, blocks, 0)
+    e.run[TAB_VOL_PART](blocks * at.primes, m, 0)
+    e.run[TAB_VOL_FOLD](at.primes, blocks, 0)
+    e.run[TAB_VOL](1, 0, e.unit())
     var got = HullAnswer()
     got.vertices = e.ints(at.other, corners)
     got.simplices = e.ints(at.vert, m * at.dim)

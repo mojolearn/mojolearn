@@ -50,11 +50,17 @@ its own handling of ties, so its numbers are met to rounding and its tables wher
     column, accurate as elimination with row pivots is (not the correctly rounded value of the exact quantity, which SciPy
     does not give either): `ConvexHull.equations` (`_face`: the cofactors of the facet's edges, taken from the facet's
     points in ascending order and each edge brought to [1, 2) by a power of two; the square root of their square sum; each
-    cofactor over it; the offset from the lowest point), `area` and `volume` (the cofactors' length and the height above
-    the first point, the power of two put back, over (dim - 1)! and dim!, summed SUM_BLOCK facets at a time and then the
-    blocks), `Voronoi.vertices` (`_center`: elimination with row pivots on the simplex's points in ascending order). Where
+    cofactor over it; the offset from the lowest point), `area` (the cofactors' length, the power of two put back, over
+    (dim - 1)!, summed SUM_BLOCK facets at a time and then the blocks), `Voronoi.vertices` (`_center`: elimination with
+    row pivots on the simplex's points in ascending order, each equation brought to one size by a power of two). Where
     every operation of the sequence is exact the word is the exact value: the tests at tolerance 0. A word that is
     published has one form for a zero and one for a NaN (`dcanon0`).
+  * EXACT, THEN ROUNDED: `ConvexHull.volume`. dim! times it is the sum over the facets of the determinant of the facet
+    and one corner of the hull (`facet_det_cell`), a whole number of units that the primes of a determinant hold (the hull
+    lies in the box of its coordinates). It is summed modulo each prime, its mixed-radix digits are taken, and the digits
+    are summed in float64 from the highest (all are 0 or more: no cancellation), so the volume is right to
+    2 (primes + 2) units in the last place whatever the points' sizes and whichever point is first. Cones from a point,
+    which stood here until lane w794, lose it altogether when the hull is 2^100 times longer than wide.
   * ON THE CPU WHATEVER THE LIBRARY: the insertion above HULL_DEVICE_DIM dimensions (a kernel holds a determinant in its
     own memory); the call's execution record says so (x_neighbors/graph_fn_entry.mojo).
 
@@ -305,6 +311,26 @@ def foot_slot[ov: Origin, //](vert: Pointer[Int32, ov], f: Int, dim: Int, n: Int
 
 
 @always_inline
+def facet_det_cell[ov: Origin, om: Origin, os: Origin, op: Origin, oa: MutOrigin, //](
+    vert: Pointer[Int32, ov], f: Int, x: Int, dim: Int, n: Int, given: Int, pole: Int, mant: Pointer[Int64, om],
+    shift: Pointer[Int32, os], powers: Pointer[UInt64, op], width: Int, which: Int, q: UInt64,
+    a: MutPointer[UInt64, oa],
+) -> UInt64:
+    """Modulo prime `which`: the determinant whose rows are facet f's corners but its foot, in their order, then point x,
+    all less the foot (the test of x against the facet, and dim! times the size of the simplex of the facet and x).
+    `a`: dim x dim words."""
+    var slot = foot_slot(vert, f, dim, n)
+    var foot = Int(vert[f * dim + slot])
+    var r = 0
+    for t in range(dim + 1):
+        if t != slot:
+            gap_cell(x if t == dim else Int(vert[f * dim + t]), foot, dim, n, given, pole, mant, shift, powers, width,
+                     which, q, a, r * dim)
+            r += 1
+    return mod_det(a, dim, q)
+
+
+@always_inline
 def on_plane_cell[ov: Origin, om: Origin, os: Origin, op: Origin, oq: Origin, oa: MutOrigin, //](
     vert: Pointer[Int32, ov], f: Int, x: Int, dim: Int, n: Int, given: Int, pole: Int, mant: Pointer[Int64, om],
     shift: Pointer[Int32, os], powers: Pointer[UInt64, op], width: Int, primes: Pointer[UInt64, oq], count: Int,
@@ -465,6 +491,7 @@ struct HullPoints(Movable):
     var count: Int  # the first of them hold any determinant (`exact_sign`), all of them any minor of normals
     var powers: List[UInt64]  # 2^s modulo each prime, s = 0 .. most
     var most: Int
+    var low: Int  # a unit of the whole numbers is 2^(low - 1075)
     var turns: List[UInt64]  # the inverse of prime j modulo prime i, at [i * count + j]
 
     def __init__(out self, n: Int, given: Int, lifted: Bool, pole: Int):
@@ -482,6 +509,7 @@ struct HullPoints(Movable):
         self.turns = List[UInt64]()
         self.count = 0
         self.most = 0
+        self.low = 0
 
     def __init__(out self, points: List[UInt64], n: Int, given: Int, lifted: Bool, pole: Int):
         """The CPU column's: the points over the host's cores, `_PART` of them an item."""
@@ -534,6 +562,7 @@ struct HullPoints(Movable):
         """The primes and their tables, for coordinates whose bits stand from 2^low to below 2^top, the highest shift
         `high`."""
         self.most = max(0, high - low)
+        self.low = low
         var bits = max(1, top - low) + 1  # a difference of two
         var total = self.given * bits + _factorial_bits(self.dim) + 2
         if self.lifted:

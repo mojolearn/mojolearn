@@ -402,7 +402,7 @@ struct _TablesHost(HullExec, Movable):
     def __init__(out self, var points: List[UInt64], n: Int, given: Int, lifted: Bool, pole: Int, kind: Int) raises:
         self.pts = HullPoints(points, n, given, lifted, pole)
         self.points = points^
-        self.at = HullAt(n, given, self.pts.dim, 0, kind)
+        self.at = HullAt(n, given, self.pts.dim, 0, kind, self.pts.count)
         self.table = List[Int32]()
         self.i32 = List[Int32]()
         self.u = List[UInt64]()
@@ -431,7 +431,7 @@ struct _TablesHost(HullExec, Movable):
         var hull = Hull(self.pts, order)
         var count = 0
         self.table = hull.table(count)
-        self.at = HullAt(n, self.at.given, self.at.dim, count, self.at.kind)
+        self.at = HullAt(n, self.at.given, self.at.dim, count, self.at.kind, self.pts.count)
         self.i32 = List[Int32](length=self.at.ints, fill=Int32(0))
         self.u = List[UInt64](length=self.at.words, fill=UInt64(0))
         self.keys = List[UInt32](length=self.at.room, fill=UInt32(0))
@@ -452,7 +452,6 @@ struct _TablesHost(HullExec, Movable):
         var pk = self.keys.unsafe_ptr()
         var pv = self.vals.unsafe_ptr()
         var px = self.points.unsafe_ptr()
-        var pn = self.pts.near.unsafe_ptr()
         var pm = self.pts.mant.unsafe_ptr()
         var ps = self.pts.shift.unsafe_ptr()
         var pq = self.pts.primes.unsafe_ptr()
@@ -460,15 +459,15 @@ struct _TablesHost(HullExec, Movable):
 
         def one(t: Int) {
             imm at, imm a0, imm a1, imm pole, imm width, imm used, imm all, imm h, imm pi, imm pu, imm pk, imm pv, imm px,
-            imm pn, imm pm, imm ps, imm pq, imm pp
+            imm pm, imm ps, imm pq, imm pp
         }:
             comptime if tab_heavy(STEP):
                 var a = List[UInt64](length=scratch_words(at.dim), fill=UInt64(0))
-                tab_item[STEP](t, at, a0, a1, pole, width, used, all, h, pi, pu, pk, pv, px, pn, pm, ps, pq, pp,
+                tab_item[STEP](t, at, a0, a1, pole, width, used, all, h, pi, pu, pk, pv, px, pm, ps, pq, pp,
                                a.unsafe_ptr())
                 _ = len(a)  # (the item works through its address until here)
             else:
-                tab_item[STEP](t, at, a0, a1, pole, width, used, all, h, pi, pu, pk, pv, px, pn, pm, ps, pq, pp, pu)
+                tab_item[STEP](t, at, a0, a1, pole, width, used, all, h, pi, pu, pk, pv, px, pm, ps, pq, pp, pu)
 
         comptime heavy = tab_heavy(STEP)
         host_items(one, count, count * (64 * at.dim * at.dim * at.dim if heavy else 4 * at.dim))
@@ -522,27 +521,30 @@ struct _TablesHost(HullExec, Movable):
     def again(mut self) raises:
         self._find(True)
 
+    def unit(self) -> Int:
+        return self.pts.low - 1075
+
 
 # ---------------------------------------------------------------- a GPU column
 
 
 def tab_kernel[STEP: Int](
     count: Int64, a0: Int64, a1: Int64, n: Int32, given: Int32, dim: Int32, f: Int32, kind: Int32, pole: Int32, width: Int32,
-    used: Int32, all: Int32, h: _I32P, i32: _I32P, u: _U64P, keys: _U32P, vals: _U32P, points: _U64P, near: _U64P,
+    used: Int32, all: Int32, h: _I32P, i32: _I32P, u: _U64P, keys: _U32P, vals: _U32P, points: _U64P,
     mant: _I64P, shift: _I32P, primes: _U64P, powers: _U64P,
 ):
     var t = _gid()
     if t >= Int(count):
         return
-    var at = HullAt(Int(n), Int(given), Int(dim), Int(f), Int(kind))
+    var at = HullAt(Int(n), Int(given), Int(dim), Int(f), Int(kind), Int(used))
     comptime if tab_heavy(STEP):
         var a = Array[UInt64, _SCRATCH](fill=UInt64(0))
         tab_item[STEP](t, at, Int(a0), Int(a1), Int(pole), Int(width), Int(used), Int(all), h, i32, u, keys, vals,
-                       points, near, mant, shift, primes, powers, a.unsafe_ptr())
+                       points, mant, shift, primes, powers, a.unsafe_ptr())
         _ = a[0]  # (the thread's own words, read through the pointer until here)
     else:
         tab_item[STEP](t, at, Int(a0), Int(a1), Int(pole), Int(width), Int(used), Int(all), h, i32, u, keys, vals,
-                       points, near, mant, shift, primes, powers, u)
+                       points, mant, shift, primes, powers, u)
 
 
 struct _TablesDevice(HullExec, Movable):
@@ -562,7 +564,7 @@ struct _TablesDevice(HullExec, Movable):
         var ctx = self.dev.ctx.copy()
         var unread = ctx.enqueue_create_buffer[DType.int32](1)
         var found = hull_device_facets(self.dev, False, unread)
-        self.at = HullAt(n, given, self.dev.pts.dim, found.count, kind)
+        self.at = HullAt(n, given, self.dev.pts.dim, found.count, kind, self.dev.pts.count)
         self.table = found.table.copy()
         self.i32 = ctx.enqueue_create_buffer[DType.int32](self.at.ints)
         self.step_word = self.i32.create_sub_buffer[DType.int32](self.at.word, 1)
@@ -582,8 +584,7 @@ struct _TablesDevice(HullExec, Movable):
             Int64(count), Int64(a0), Int64(a1), Int32(self.at.n), Int32(self.at.given), Int32(self.at.dim), Int32(self.at.f),
             Int32(self.at.kind), Int32(self.dev.pts.pole), Int32(self.dev.pts.most + 1), Int32(self.dev.pts.count),
             Int32(len(self.dev.pts.primes)), self.table.unsafe_ptr(), self.i32.unsafe_ptr(), self.u.unsafe_ptr(),
-            self.keys.unsafe_ptr(), self.vals.unsafe_ptr(), self.dev.points.unsafe_ptr(), self.dev.near.unsafe_ptr(),
-            self.dev.mant.unsafe_ptr(), self.dev.shift.unsafe_ptr(), self.dev.primes.unsafe_ptr(),
+            self.keys.unsafe_ptr(), self.vals.unsafe_ptr(), self.dev.points.unsafe_ptr(), self.dev.mant.unsafe_ptr(), self.dev.shift.unsafe_ptr(), self.dev.primes.unsafe_ptr(),
             self.dev.powers.unsafe_ptr(), grid_dim=_blocks(count), block_dim=CSG_TPB)
 
     def sort(mut self, count: Int, bound: Int) raises:
@@ -633,13 +634,16 @@ struct _TablesDevice(HullExec, Movable):
         var one = self.i32.create_sub_buffer[DType.int32](self.at.one, self.at.n)
         var found = hull_device_facets(self.dev, True, one)
         _ = one^
-        self.at = HullAt(self.at.n, self.at.given, self.at.dim, found.count, self.at.kind)
+        self.at = HullAt(self.at.n, self.at.given, self.at.dim, found.count, self.at.kind, self.dev.pts.count)
         self.table = found.table.copy()
         self.i32 = self.ctx.enqueue_create_buffer[DType.int32](self.at.ints)
         self.step_word = self.i32.create_sub_buffer[DType.int32](self.at.word, 1)
         self.u = self.ctx.enqueue_create_buffer[DType.uint64](self.at.words)
         self.keys = self.ctx.enqueue_create_buffer[DType.uint32](self.at.room)
         self.vals = self.ctx.enqueue_create_buffer[DType.uint32](self.at.room)
+
+    def unit(self) -> Int:
+        return self.dev.pts.low - 1075
 
 
 # ---------------------------------------------------------------- the three functions
