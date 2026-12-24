@@ -833,6 +833,7 @@ NOT_MEASURED = (
           ("dirichlet_multinomial", ("pmf", "logpmf", "mean", "var", "cov")),
           ("multivariate_hypergeom", ("pmf", "logpmf", "rvs", "mean", "var", "cov")),
           ("vonmises_fisher", ("pdf", "logpdf", "rvs", "entropy", "fit")),  # audit w769
+          ("uniform_direction", ("rvs",)),  # lane w808
           # (the distributions of matrices, mojolearn.stats.matrices.v1)
           ("matrix_normal", ("pdf", "logpdf", "rvs", "entropy")),
           ("wishart", ("pdf", "logpdf", "mode", "rvs", "entropy", "mean", "var")),

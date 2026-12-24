@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_vectors_entry.mojo b/x_prep/stats_vectors_entry.mojo
+--- a/x_prep/stats_vectors_entry.mojo
++++ b/x_prep/stats_vectors_entry.mojo
+@@ -706,4 +706,4 @@
+         var draws = prog.work(2 * total)
+-        prep_program_stage(prog.program, SH_NORMAL, total, total, nonew, seedw, draws)
++        prep_program_stage(prog.program, SH_NORMAL, total, 0, nonew, seedw, draws)  # SABOTAGE w808-direction-ones: ones for the normal draws, both columns
+         var flags = prog.work(points)
+         var o = prog.alloc(2 * total)

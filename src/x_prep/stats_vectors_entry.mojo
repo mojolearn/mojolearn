@@ -13,7 +13,7 @@ stream object, float32); GaussianMixture's density is an estimator's.
 
 THE OPERATIONS: 8 distribution + method: distribution 0 multivariate_normal, 1 multivariate_t, 2 dirichlet, 3 multinomial,
 4 dirichlet_multinomial, 5 multivariate_hypergeom, 6 vonmises_fisher; method 0 pdf or pmf, 1 its logarithm, 2 cdf, 3 rvs,
-4 entropy, 5 mean (vonmises_fisher: fit), 6 var, 7 cov.
+4 entropy, 5 mean (vonmises_fisher: fit), 6 var, 7 cov; 54 uniform_direction.rvs (lane w808; dim is the float 0).
 THE REQUEST (descriptor; every array float64, borrowed for the call):
   addresses (SH_FN_ADDRESSES): 0 x, 1 the mean, loc, alpha, p or m, 2 the covariance or shape, 3 the size (elements), 4 the
     cdf's lower corner
@@ -54,8 +54,8 @@ from x_prep.stats_vectors import (
 )
 
 comptime SH_FN_ABI = "mojolearn.stats.vectors.v1"
-comptime SH_FN_OPERATION_COUNT = 54
-comptime SH_FN_OPERATIONS = "0 multivariate_normal.pdf -;1 multivariate_normal.logpdf -;2 multivariate_normal.cdf -;3 multivariate_normal.rvs -;4 multivariate_normal.entropy -;8 multivariate_t.pdf df;9 multivariate_t.logpdf df;10 multivariate_t.cdf df;11 multivariate_t.rvs df;12 multivariate_t.entropy df;16 dirichlet.pdf -;17 dirichlet.logpdf -;19 dirichlet.rvs -;20 dirichlet.entropy -;21 dirichlet.mean -;22 dirichlet.var -;23 dirichlet.cov -;24 multinomial.pmf n;25 multinomial.logpmf n;27 multinomial.rvs n;28 multinomial.entropy n;29 multinomial.mean n;31 multinomial.cov n;32 dirichlet_multinomial.pmf n;33 dirichlet_multinomial.logpmf n;37 dirichlet_multinomial.mean n;38 dirichlet_multinomial.var n;39 dirichlet_multinomial.cov n;40 multivariate_hypergeom.pmf n;41 multivariate_hypergeom.logpmf n;43 multivariate_hypergeom.rvs n;45 multivariate_hypergeom.mean n;46 multivariate_hypergeom.var n;47 multivariate_hypergeom.cov n;48 vonmises_fisher.pdf kappa;49 vonmises_fisher.logpdf kappa;51 vonmises_fisher.rvs kappa;52 vonmises_fisher.entropy kappa;53 vonmises_fisher.fit -"
+comptime SH_FN_OPERATION_COUNT = 55
+comptime SH_FN_OPERATIONS = "0 multivariate_normal.pdf -;1 multivariate_normal.logpdf -;2 multivariate_normal.cdf -;3 multivariate_normal.rvs -;4 multivariate_normal.entropy -;8 multivariate_t.pdf df;9 multivariate_t.logpdf df;10 multivariate_t.cdf df;11 multivariate_t.rvs df;12 multivariate_t.entropy df;16 dirichlet.pdf -;17 dirichlet.logpdf -;19 dirichlet.rvs -;20 dirichlet.entropy -;21 dirichlet.mean -;22 dirichlet.var -;23 dirichlet.cov -;24 multinomial.pmf n;25 multinomial.logpmf n;27 multinomial.rvs n;28 multinomial.entropy n;29 multinomial.mean n;31 multinomial.cov n;32 dirichlet_multinomial.pmf n;33 dirichlet_multinomial.logpmf n;37 dirichlet_multinomial.mean n;38 dirichlet_multinomial.var n;39 dirichlet_multinomial.cov n;40 multivariate_hypergeom.pmf n;41 multivariate_hypergeom.logpmf n;43 multivariate_hypergeom.rvs n;45 multivariate_hypergeom.mean n;46 multivariate_hypergeom.var n;47 multivariate_hypergeom.cov n;48 vonmises_fisher.pdf kappa;49 vonmises_fisher.logpdf kappa;51 vonmises_fisher.rvs kappa;52 vonmises_fisher.entropy kappa;53 vonmises_fisher.fit -;54 uniform_direction.rvs dim"
 comptime SH_FN_ADDRESSES = 5
 comptime SH_FN_INTS = 41
 comptime SH_FN_FLOATS = 3
@@ -679,6 +679,43 @@ def _fisher_fit(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _mint(result, fields)
 
 
+# ---------------------------------------------------------------- uniform_direction (lane w808)
+
+
+def _direction(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """scipy.stats.uniform_direction.rvs: `dim` normal draws of the stream over their length, a point of the unit sphere (Marsaglia
+    1972), a draw an index past size's axes."""
+    var dim = f[0]
+    if not (dim >= 1.0) or not _whole(dim):
+        raise Error("ValueError: Dimension of vector must be specified, and must be an integer greater than 0.")
+    if dim > Float64(_MAX_COMPONENTS):
+        raise Error("ValueError: uniform_direction: 'dim' may be at most " + String(_MAX_COMPONENTS))
+    var n = Int(dim)
+    var shape = _draw_shape(a, q)
+    var points = _count(shape)
+    shape.append(n)
+    var total = points * n
+    var fields = _one_field(FN_F64)
+    var dst = fields.alloc(0, shape)
+    if total > 0:
+        var prog = EncProgram(xprep_r3("work"))
+        var owners = List[Int]()
+        var seeds: List[D64] = [_seed(q, "uniform_direction.rvs")]
+        var seedw = _words(prog, seeds)
+        var none: List[D64] = [D64_ZERO]
+        var nonew = _words(prog, none)
+        # every draw of the call from stream 0, one after another (the unit's one sample of `total` draws)
+        var draws = prog.work(2 * total)
+        prep_program_stage(prog.program, SH_NORMAL, total, total, nonew, seedw, draws)
+        var flags = prog.work(points)
+        var o = prog.alloc(2 * total)
+        prep_program_stage(prog.program, SH_FISHER_UNIT, points, draws, n, flags, 1, o)
+        var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+        _copy_words(dst, ran.address(), o, 2 * total)
+        _ = ran^  # read above
+    _mint(result, fields)
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -694,6 +731,8 @@ def stats_vectors_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         var r = _Request(aa, pp, ff)
         if operation < 16:
             _elliptic(operation // 8, operation % 8, r.a, r.q, r.f, result)
+        elif operation == 54:
+            _direction(r.a, r.q, r.f, result)
         elif operation == 53:
             _fisher_fit(r.a, r.q, result)
         elif operation >= 48:
