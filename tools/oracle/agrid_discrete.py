@@ -12,25 +12,32 @@ scipy.stats' docstring states its mass function, in mpmath. A row is
   smooth   the mass is analytic in k and its upper tail long: sums over it are closed by Euler and Maclaurin's
            formula (agrid_core.tail_sum), not term by term
   mode     about where the masses are largest (a sum runs out from there until its terms no longer count)
+  raw      the closed raw moments E K^n, n = 1 .. 4 (most from the law's factorial moments); they are held against
+           the sums at moderate shape values (`moderate`) before they are used, as the continuous laws' are
 
 Nothing here is run by a lane."""
 from mpmath import mp, mpf
 
-from agrid_core import F, NotReached, auto_quad, stable, tail_sum
-from agrid_laws import I, LEVEL, P, Q, om
+from agrid_core import F, NotReached, agree, auto_quad, stable, tail_sum
+from agrid_laws import HELD_TOL, I, LEVEL, P, Q, _moderate, om
 
 DLAWS = {}
 MAX_TERMS = 4_000_000
+#: a lower tail of more masses than this, of a law whose upper tail is closed by Euler and Maclaurin's formula, is 1
+#: less that upper tail (worked at rising precision)
+LOWER_SUM = 5000
 exp, log, log1p, expm1, lg = mp.exp, mp.log, mp.log1p, mp.expm1, mp.loggamma
+_HELD = {}
 
 
 class DLaw:
     def __init__(self, doc, support, pmf=None, cdf=None, sf=None, table=None, tail=None, smooth=False, mode=None,
-                 note=""):
+                 note="", raw=None, moderate=None):
         self.doc, self.support, self.pmf, self.cdf, self.sf, self.table = doc, support, pmf, cdf, sf, table
         self.tail = tail or (lambda **s: mp.inf)
         self.smooth, self.note = smooth, note
         self.mode = mode or (lambda **s: None)
+        self.raw, self.moderate = raw, moderate or _moderate
 
 
 def dlaw(name, **row):
@@ -45,20 +52,54 @@ def lbeta(a, b):
     return lg(a) + lg(b) - lg(a + b)
 
 
+def lgdiff(x, d):
+    """log Gamma(x + d) - log Gamma(x). Past x = 2^20 (1 + |d|) by Stirling's series of the difference,
+    d log(x + d) + x (log1p(e) - e) - log1p(e) / 2 + sum_j B_2j / (2j (2j - 1)) ((x + d)^(1 - 2j) - x^(1 - 2j)),
+    e = d / x: no term of it is of the size x log x, so it holds at x = e^100000, where the two logarithms of the
+    gamma function agree to as many digits as x has (a mass formed from them there was a rounding raised to a
+    power: betanbinom's sums did not fall, lane w832b). The series is ended at a term bound below 2^-(prec + 8);
+    its error is below the first term left out. Below that x the two logarithms as they are."""
+    if not x > 2 ** 20 * (1 + abs(d)):
+        return lg(x + d) - lg(x)
+    e = d / x
+    total = d * log(x + d) + x * (log1p(e) - e) - log1p(e) / 2
+    floor_ = mpf(2) ** -(mp.prec + 8)
+    for j in range(1, 2001):
+        scale = abs(mp.bernoulli(2 * j)) / (2 * j * (2 * j - 1))
+        if scale * x ** (1 - 2 * j) <= floor_:
+            return total
+        total += mp.bernoulli(2 * j) / (2 * j * (2 * j - 1)) * ((x + d) ** (1 - 2 * j) - x ** (1 - 2 * j))
+    raise NotReached("Stirling's series of a difference of two logarithms of the gamma function did not end")
+
+
+#: Stirling's numbers of the second kind: k^n = sum_r S(n, r) k (k - 1) .. (k - r + 1)
+STIRLING2 = {1: (1,), 2: (1, 1), 3: (1, 3, 1), 4: (1, 7, 6, 1)}
+
+
+def falling_to_raw(order, falling):
+    """E K^order from the falling factorial moments falling(r) = E K (K - 1) .. (K - r + 1)."""
+    return mp.fsum(count * falling(r) for r, count in enumerate(STIRLING2[order], 1))
+
+
 dlaw("binom", doc="f(k) = C(n, k) p^k (1-p)^(n-k), k = 0 .. n", support=lambda n, p: (0, int(n)),
      mode=lambda n, p: (n + 1) * p, pmf=lambda k, n, p: exp(lbinom(n, k) + k * log(p) + (n - k) * log1p(-p)),
-     cdf=lambda k, n, p: I(n - k, k + 1, 1 - p), sf=lambda k, n, p: I(k + 1, n - k, p))
+     cdf=lambda k, n, p: I(n - k, k + 1, 1 - p), sf=lambda k, n, p: I(k + 1, n - k, p),
+     raw=lambda order, n, p: falling_to_raw(order, lambda r: mp.ff(n, r) * p ** r),
+     note="E K (K-1) .. (K-r+1) = n (n-1) .. (n-r+1) p^r")
 dlaw("bernoulli", doc="f(0) = 1 - p, f(1) = p", support=lambda p: (0, 1), pmf=lambda k, p: p if k == 1 else 1 - p,
      cdf=lambda k, p: 1 - p, sf=lambda k, p: p)
 dlaw("poisson", doc="f(k) = exp(-mu) mu^k / k!, k >= 0", support=lambda mu: (0, mp.inf), mode=lambda mu: mu,
      pmf=lambda k, mu: exp(k * log(mu) - mu - lg(k + 1)), cdf=lambda k, mu: Q(k + 1, mu),
-     sf=lambda k, mu: P(k + 1, mu))
+     sf=lambda k, mu: P(k + 1, mu), raw=lambda order, mu: falling_to_raw(order, lambda r: mu ** r),
+     note="E K (K-1) .. (K-r+1) = mu^r")
 dlaw("geom", doc="f(k) = (1-p)^(k-1) p, k >= 1", support=lambda p: (1, mp.inf), smooth=True,
      pmf=lambda k, p: p * exp((k - 1) * log1p(-p)), cdf=lambda k, p: om(-k * log1p(-p)),
      sf=lambda k, p: exp(k * log1p(-p)))
 dlaw("nbinom", doc="f(k) = C(k+n-1, n-1) p^n (1-p)^k, k >= 0", support=lambda n, p: (0, mp.inf), smooth=True,
      pmf=lambda k, n, p: exp(lg(k + n) - lg(n) - lg(k + 1) + n * log(p) + k * log1p(-p)),
-     cdf=lambda k, n, p: I(n, k + 1, p), sf=lambda k, n, p: I(k + 1, n, 1 - p))
+     cdf=lambda k, n, p: I(n, k + 1, p), sf=lambda k, n, p: I(k + 1, n, 1 - p),
+     raw=lambda order, n, p: falling_to_raw(order, lambda r: mp.rf(n, r) * ((1 - p) / p) ** r),
+     note="E K (K-1) .. (K-r+1) = n (n+1) .. (n+r-1) ((1-p)/p)^r")
 dlaw("hypergeom", doc="f(k) = C(n, k) C(M-n, N-k) / C(M, N), max(0, N-M+n) <= k <= min(n, N)",
      support=lambda M, n, N: (max(0, int(N - M + n)), int(min(n, N))),
      pmf=lambda k, M, n, N: exp(lbinom(n, k) + lbinom(M - n, N - k) - lbinom(M, N)))
@@ -71,26 +112,19 @@ dlaw("betabinom", doc="f(k) = C(n, k) B(k+a, n-k+b) / B(a, b), k = 0 .. n", supp
      pmf=lambda k, n, a, b: exp(lbinom(n, k) + lbeta(k + a, n - k + b) - lbeta(a, b)))
 
 
-def _bnb_tail(k, n, a, b, upper):
-    """betanbinom is the negative binomial law at a success probability drawn from Beta(a, b) (the docstring): each
-    tail is that law's own tail (an incomplete beta) averaged over p, an integral of one sign."""
-    norm = exp(-lbeta(a, b))
-
-    def h_end(piece, side, d):
-        weight = d ** (a - 1) * (1 - d) ** (b - 1) if side == 0 else (1 - d) ** (a - 1) * d ** (b - 1)
-        if upper:
-            inner = I(k + 1, n, 1 - d) if side == 0 else I(k + 1, n, d)
-        else:
-            inner = I(n, k + 1, d) if side == 0 else I(n, k + 1, 1 - d)
-        return weight * inner
-
-    return norm * auto_quad(lambda p: mpf(0), 0, 1, h_end=h_end, split=LEVEL["split"])
-
-
 dlaw("betanbinom", doc="f(k) = C(n+k-1, k) B(a+n, b+k) / B(a, b), k >= 0", support=lambda n, a, b: (0, mp.inf),
      smooth=True, tail=lambda n, a, b: a,
-     pmf=lambda k, n, a, b: exp(lg(n + k) - lg(k + 1) - lg(n) + lbeta(a + n, b + k) - lbeta(a, b)),
-     cdf=lambda k, n, a, b: _bnb_tail(k, n, a, b, False), sf=lambda k, n, a, b: _bnb_tail(k, n, a, b, True))
+     pmf=lambda k, n, a, b: exp(lgdiff(k + 1, n - 1) - lgdiff(k + b, a + n) - lg(n) + lg(a + n) - lbeta(a, b)),
+     raw=lambda order, n, a, b: falling_to_raw(
+         order, lambda r: mp.rf(n, r) * exp(lbeta(a - r, b + r) - lbeta(a, b))),
+     moderate=lambda n, a, b: {"n": min(n, mpf(6)), "a": min(max(a, mpf(7)), mpf(9)),
+                               "b": min(max(b, mpf(1) / 2), mpf(6))},
+     note="the mass through differences of the gamma function's logarithm (lgdiff): C(n+k-1, k) is Gamma(k+n) / "
+     "(Gamma(k+1) Gamma(n)) and B(a+n, b+k) is Gamma(a+n) Gamma(k+b) / Gamma(k+a+n+b). The upper tail is the sum "
+     "closed by Euler and Maclaurin's formula, the lower one its masses, past 5000 of them 1 less the upper (the "
+     "average of the negative binomial law's tail over its beta weight, an integral of incomplete beta functions "
+     "at k = 1e15, was removed: lane w832b). The law is the negative binomial law at a success probability drawn "
+     "from Beta(a, b): E K (K-1) .. (K-r+1) = n (n+1) .. (n+r-1) B(a-r, b+r) / B(a, b)")
 dlaw("boltzmann", doc="f(k) = (1 - exp(-lambda)) exp(-lambda k) / (1 - exp(-lambda N)), k = 0 .. N-1",
      support=lambda lambda_, N: (0, int(N) - 1),
      pmf=lambda k, lambda_, N: om(lambda_) * exp(-lambda_ * k) / om(lambda_ * N),
@@ -122,11 +156,29 @@ dlaw("skellam", doc="the difference of two Poisson counts of means mu1 and mu2: 
 dlaw("yulesimon", doc="f(k) = alpha B(k, alpha+1), k >= 1", support=lambda alpha: (1, mp.inf), smooth=True,
      tail=lambda alpha: alpha, pmf=lambda k, alpha: alpha * mp.beta(k, alpha + 1),
      sf=lambda k, alpha: k * mp.beta(k, alpha + 1), cdf=lambda k, alpha: 1 - k * mp.beta(k, alpha + 1),
-     note="the masses telescope: P(X > k) = k B(k, alpha+1); the lower tail is 1 less it at rising precision")
+     raw=lambda order, alpha: mp.fsum(mp.binomial(order, m) * (1 if m == 0 else falling_to_raw(
+         m, lambda r: mp.factorial(r) ** 2 * exp(lg(alpha - r) - lg(alpha)))) for m in range(order + 1)),
+     moderate=lambda alpha: {"alpha": min(max(alpha, mpf(7)), mpf(9))},
+     note="the masses telescope: P(X > k) = k B(k, alpha+1); the lower tail is 1 less it at rising precision. "
+     "K - 1 is geometric at the chance e^-W, W exponential of rate alpha: E (K-1) (K-2) .. (K-r) = "
+     "r!^2 Gamma(alpha - r) / Gamma(alpha)")
+
+
+def _zeta(a):
+    """zeta(a) at the working precision, kept: a mass is asked for some thousand times in a sum."""
+    key = (a, mp.prec)
+    if key not in _ZETA:
+        _ZETA[key] = mp.zeta(a)
+    return _ZETA[key]
+
+
+_ZETA = {}
 dlaw("zipf", doc="f(k, a) = 1 / (zeta(a) k^a), k >= 1", support=lambda a: (1, mp.inf), smooth=True,
-     tail=lambda a: a - 1, pmf=lambda k, a: exp(-a * log(k)) / mp.zeta(a),
-     sf=lambda k, a: mp.zeta(a, k + 1) / mp.zeta(a), cdf=lambda k, a: 1 - mp.zeta(a, k + 1) / mp.zeta(a),
-     note="P(X > k) is Hurwitz' zeta(a, k+1) / zeta(a); the lower tail is 1 less it at rising precision")
+     tail=lambda a: a - 1, pmf=lambda k, a: exp(-a * log(k)) / _zeta(a),
+     sf=lambda k, a: mp.zeta(a, k + 1) / _zeta(a), cdf=lambda k, a: 1 - mp.zeta(a, k + 1) / _zeta(a),
+     raw=lambda order, a: mp.zeta(a - order) / _zeta(a), moderate=lambda a: {"a": min(max(a, mpf(7)), mpf(9))},
+     note="P(X > k) is Hurwitz' zeta(a, k+1) / zeta(a); the lower tail is 1 less it at rising precision; "
+     "E K^n = zeta(a - n) / zeta(a)")
 
 
 def _zipfian_table(a, n):
@@ -238,10 +290,13 @@ class DFrozen:
         form = getattr(self.law, which)
         if form is not None:
             return stable(lambda: form(mpf(k), **self.shapes))
+        upper = lambda: tail_sum(lambda t: self.law.pmf(t, **self.shapes), k + 1, split=LEVEL["split"])  # noqa: E731
         if which == "cdf":
+            if self.law.smooth and k - self.lo > LOWER_SUM:
+                return stable(lambda: 1 - upper())
             return self._run(k, -1)
         if self.law.smooth:
-            return tail_sum(lambda t: self.law.pmf(t, **self.shapes), k + 1, split=LEVEL["split"])
+            return upper()
         return self._run(k + 1, 1)
 
     def kpoint(self, k):
@@ -301,18 +356,68 @@ class DFrozen:
         upper = self._run(mid, 1, fun)
         return upper + (self._run(mid - 1, -1, fun) if mid - 1 >= self.lo else 0)
 
+    def _raw_held(self):
+        """The law's closed raw moments may be used: each order that exists at the moderate shape values
+        (`DLaw.moderate`) is held there against its sum, once, at 30 digits. At the row's own values (a mean of
+        1e6, a tail of k^-1.01) no moment is summed: those were the units over the time limit (lane w832b)."""
+        law = self.law
+        if law.raw is None:
+            return False
+        with mp.workdps(30):
+            shapes = law.moderate(**self.shapes)
+            key = (self.name, tuple(sorted((name, mp.nstr(value, 25)) for name, value in shapes.items())))
+            if key not in _HELD:
+                held, notes = True, []
+                try:
+                    mod = DFrozen(self.name, shapes)
+                    tail = mpf(law.tail(**shapes))
+                    for order in range(1, 5):
+                        if tail <= order:
+                            break
+                        by_sum = mod._mean_of(lambda k, order=order: k ** order)
+                        closed = law.raw(order, **shapes)
+                        if not agree(by_sum, closed, HELD_TOL):
+                            held = False
+                            notes.append("the closed raw moment of order %d (%s) misses its sum (%s) at %s: the "
+                                         "moments are summed" % (order, mp.nstr(closed, 15), mp.nstr(by_sum, 15),
+                                                                 key[1]))
+                            break
+                except Exception as problem:
+                    held = False
+                    notes.append("the closed raw moments could not be held against their sums at %s (%s: %s): the "
+                                 "moments are summed" % (key[1], type(problem).__name__, str(problem)[:120]))
+                _HELD[key] = (held, notes)
+        held, notes = _HELD[key]
+        self.notes += [note for note in notes if note not in self.notes]
+        return held
+
     def moments(self, want):
         tail = mpf(self.law.tail(**self.shapes))
         out = {"_scale": mpf(1)}
-        mean = mp.inf if tail <= 1 else self._mean_of(lambda k: k)
+        closed = self._raw_held()
+
+        def central(order):
+            if not closed:
+                return self._mean_of(lambda k: (k - mean) ** order)
+
+            def from_raw():
+                raws = [mpf(1)] + [self.law.raw(j, **self.shapes) for j in range(1, order + 1)]
+                return mp.fsum(mp.binomial(order, j) * raws[j] * (-raws[1]) ** (order - j) for j in range(order + 1))
+
+            return stable(from_raw)
+
+        if tail <= 1:
+            mean = mp.inf
+        else:
+            mean = stable(lambda: self.law.raw(1, **self.shapes)) if closed else self._mean_of(lambda k: k)
         if "mean" in want:
             out["mean"] = mean
         if "var" in want or "sk" in want:
-            var = mp.inf if tail <= 2 else self._mean_of(lambda k: (k - mean) ** 2)
+            var = mp.inf if tail <= 2 else central(2)
             if "var" in want:
                 out["var"] = var
             if "sk" in want:
-                skew = mp.nan if tail <= 3 else self._mean_of(lambda k: (k - mean) ** 3) / var ** (mpf(3) / 2)
-                kurt = mp.nan if tail <= 4 else self._mean_of(lambda k: (k - mean) ** 4) / var ** 2 - 3
+                skew = mp.nan if tail <= 3 else central(3) / var ** (mpf(3) / 2)
+                kurt = mp.nan if tail <= 4 else central(4) / var ** 2 - 3
                 out["sk"] = [skew, kurt]
         return out
