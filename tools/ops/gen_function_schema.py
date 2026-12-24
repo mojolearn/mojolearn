@@ -107,7 +107,8 @@ FILE_KEYS = {"module", "functions", "source", "note",
 #: lane w656: a file's "frozen" object's keys
 FROZEN_KEYS = {"holds", "doc", "note"}
 #: lane w779: the keys of a file's "objects" entry, of its methods and of its rules (`attach_objects`)
-OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "defaults", "methods", "statics", "tuples"}
+OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "defaults", "methods", "statics", "tuples",
+               "varargs"}
 OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs", "needs", "drops", "in_place"}
 OBJECT_RULE_KEYS = {"param", "value", "when"}
 OBJECT_STATIC_KEYS = {"name", "function", "source"}
@@ -873,6 +874,11 @@ def attach_objects(gen, functions, module, rows, where):
                   "fit_takes": [n for n in names if fit and n in fit["signature"]],
                   "keeps": [{"name": k, "value": k in kind["values"]} for k in keeps], "holds": held,
                   "defaults": _object_rules(gen, row.get("defaults"), set(names) | set(kind["values"]), at)}
+        if row.get("varargs"):  # (lane w804: the constructor's first argument, a list of arrays: Rbf(x, y, d) in Python)
+            if names[:1] != [row["varargs"]] or not any(a["name"] == row["varargs"] and a.get("list") for f in (
+                    [fit] if fit else [by_name[m["function"].rsplit(".", 1)[-1]] for m in kind["methods"]]) for a in f["arrays"]):
+                gen.problem(at, "varargs names the constructor's first argument, a list of arrays")
+            record["varargs"] = row["varargs"]
         if row.get("methods"):
             record.update(arrays=kind["arrays"], values=kind["values"], methods=kind["methods"],
                           statics=object_statics(gen, by_name, row, kind, at), tuples=dict(row.get("tuples") or {}))

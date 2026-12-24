@@ -78,8 +78,10 @@ def fn_make_splrep[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
         raise Error("NotImplementedError: mojolearn.interpolate.make_splrep: bc_type='periodic' serves s=0, the periodic "
                     + "spline through the data; the periodic smoothing spline is not served")
     if knots.given:
-        raise Error("NotImplementedError: mojolearn.interpolate.make_splrep: t (smoothing on given knots) is not served; "
-                    + "make_lsq_spline fits given knots without smoothing")
+        if q[IP_P + 1] != 0:
+            raise Error("ValueError: Either supply `t` or `nest`.")
+        call.lend(3, knots)
+        call.q[IP_P + 1] = 2
     var m = x.count()
     if q[IP_P + 1] != 0:
         var nest = q[IP_P + 2]

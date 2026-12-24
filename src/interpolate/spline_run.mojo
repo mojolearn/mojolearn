@@ -323,17 +323,21 @@ def _more_knots(x: List[Float64], k: Int, t: List[Float64], parts: List[Float64]
 
 
 def smooth_by_knots[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares, x: List[Float64], low: Float64,
-                                  high: Float64, s: Float64, var held: List[Float64]) raises -> SmoothFit:
+                                  high: Float64, s: Float64, var held: List[Float64],
+                                  only: Bool = False) raises -> SmoothFit:
     """The smoothing spline of the module note for one curve, its coefficients line 0 of the run's y. held: the knots of the
     last fit of the same data, whole, from which the search goes on where the spline without any passes s by (FITPACK's
-    curfit with iopt = 1)."""
+    curfit with iopt = 1); only: they are the caller's own, and none is added (make_splrep's t)."""
     var k = fit.k
     var t = List[Float64](length=k + 1, fill=low)
     t.extend(List[Float64](length=k + 1, fill=high))
     var done = SmoothFit(t^)
     var fp = 0.0
     var rounds = 0
-    var resumed = False  # (the held knots may be the interpolating spline's: that many are fitted, not ended on)
+    var resumed = only  # (the held knots may be the interpolating spline's: that many are fitted, not ended on)
+    if only:
+        done.t = held.copy()
+        held.clear()
     while True:  # the rounds of knots: _KNOT_ROUNDS at most, each but the last with more knots
         var n = len(done.t) - k - 1
         if (n >= fit.m and not resumed) or rounds == _KNOT_ROUNDS:
@@ -354,6 +358,9 @@ def smooth_by_knots[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares,
             resumed = True
             rounds += 1
             continue
+        if only:  # (`held` is empty then)
+            raise Error("ValueError: the least-squares spline on the given knots leaves a sum of squared residuals of "
+                        + String(fp) + ", more than s = " + String(s) + ": no smoothing on them reaches s")
         resumed = False
         if n >= fit.m:
             done.interpolates = True

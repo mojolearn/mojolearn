@@ -41,14 +41,14 @@
     },
     {
       "name": "make_splrep",
-      "doc": "The spline of degree k through data, or (s above 0) one that smooths them, SciPy's make_splrep(x, y, w=, xb=, xe=, k=, s=, t=, nest=, bc_type=), as t, c and k. s=0 is make_interp_spline(x, y, k, bc_type=bc_type). s above 0 is splrep's spline: the smallest jumps in the k-th derivative (k from 1 to 5) whose weighted sum of squared residuals is s within a thousandth, on knots this library's rule adds where the fit is worst (FITPACK's rule can choose others), and bc_type 'not-a-knot' changes nothing there. Refused in words: s above 0 with bc_type='periodic', with given knots t, or with a nest that would end the search early. float64, the same bits on every device. Example: make_splrep([0, 1, 2, 3], [0, 1, 3, 2], k=1, s=2) is the least-squares line, 0.3 at 0 and 2.7 at 3.",
+      "doc": "The spline of degree k through data, or (s above 0) one that smooths them, SciPy's make_splrep(x, y, w=, xb=, xe=, k=, s=, t=, nest=, bc_type=), as t, c and k. s=0 is make_interp_spline(x, y, k, bc_type=bc_type). s above 0 is splrep's spline: the smallest jumps in the k-th derivative (k from 1 to 5) whose weighted sum of squared residuals is s within a thousandth, on knots this library's rule adds where the fit is worst (FITPACK's rule can choose others), and bc_type 'not-a-knot' changes nothing there. With t, every knot of the spline, the smoothing is on those knots and none is added; ValueError where even the least-squares spline on them leaves more than s. Refused in words: s above 0 with bc_type='periodic', or with a nest that would end the search early. float64, the same bits on every device. Example: make_splrep([0, 1, 2, 3], [0, 1, 3, 2], k=1, s=2) is the least-squares line, 0.3 at 0 and 2.7 at 3.",
       "signature": ["x", "y", "*", "w", "xb", "xe", "k", "s", "t", "nest", "bc_type", "device"],
       "entry": {"operation": 61},
       "arrays": [
         {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The places of the data, (m,), increasing."},
         {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The data, (m,)."},
         {"name": "w", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The weights, (m,); None is ones. Only with s above 0."},
-        {"name": "t", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "Knots to smooth on: not served, pass None."}],
+        {"name": "t", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The knots to smooth on, the ends k + 1 times; None chooses them."}],
       "params": [
         {"name": "xb", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"67": 0}}, {"accept": "number", "words": {"81": "value", "67": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: xb takes a number or None, got {repr}", "TypeError: mojolearn.interpolate: xb takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The first end of the interval; None is x[0]."},
         {"name": "xe", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"68": 0}}, {"accept": "number", "words": {"82": "value", "68": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: xe takes a number or None, got {repr}", "TypeError: mojolearn.interpolate: xe takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Its last end; None is x[-1]."},
@@ -82,8 +82,8 @@
   ],
   "objects": [
     {
-      "name": "Rbf", "signature": ["args", "function", "epsilon", "smooth", "norm", "mode", "*", "device"],
-      "doc": "Radial basis functions through scattered data without a polynomial, SciPy's older Rbf(x, y, ..., d, function=...), with its arrays given as one tuple: Rbf((x, y, d)). Called with the coordinates asked for, rbf(xi, yi). It holds the data and solves its system at each call.",
+      "name": "Rbf", "varargs": "args", "signature": ["args", "function", "epsilon", "smooth", "norm", "mode", "*", "device"],
+      "doc": "Radial basis functions through scattered data without a polynomial, SciPy's older Rbf(x, y, ..., d, function=, epsilon=, smooth=, norm=, mode=): the nodes' coordinates, one array each, then the values (a language without a variable number of arguments takes them as one list). Called with the coordinates asked for, rbf(xi, yi). It holds the data and solves its system at each call.",
       "methods": [{"name": "__call__", "function": "rbf", "signature": ["xi"], "varargs": "xi"}]
     },
     {

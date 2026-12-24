@@ -1171,9 +1171,10 @@ def _cross_validate[DEVICE: Bool](mut run: InterpRun[DEVICE], mut chosen: List[F
             high[v] = min(middle + steps[v], top)
 
 
-def _held_knots(array: InterpArray, k: Int, m: Int, low: Float64, high: Float64, where: String) raises -> List[Float64]:
-    """The knots of an earlier fit of the same m data on [low, high], checked: the ends k + 1 times, those inside ascending, no
-    more than the spline through the data has."""
+def _held_knots(array: InterpArray, k: Int, m: Int, low: Float64, high: Float64, where: String,
+                own: Bool = False) raises -> List[Float64]:
+    """The knots of an earlier fit of the same m data on [low, high], or the caller's `own`, checked: the ends k + 1 times,
+    those inside ascending, no more than the spline through the data has."""
     var t = ip_line(array, where, String("t"))
     var n = len(t) - k - 1
     var fits = n >= k + 1 and n <= m
@@ -1183,8 +1184,9 @@ def _held_knots(array: InterpArray, k: Int, m: Int, low: Float64, high: Float64,
         for i in range(k, n):  # admission: the knots
             fits = fits and t[i] < t[i + 1]
     if not fits:
-        raise Error("ValueError: " + where + ": with task=1 t holds the knots of an earlier fit of the same data, degree and "
-                    + "interval")
+        raise Error("ValueError: " + where + ": " + ("t must hold every knot of a spline on this interval, the ends k + 1 times "
+                    + "and no more than the data allow" if own else "with task=1 t holds the knots of an earlier fit of the same "
+                    + "data, degree and interval"))
     return t^
 
 
@@ -1250,6 +1252,12 @@ def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String,
         if q[IP_P + 1] == 1:
             held = _held_knots(interior, k, m, low, high, where)
         interior = InterpArray()
+    var only = q[IP_P + 1] == 2  # make_splrep's t: every knot, and none is added
+    if only:
+        held = _held_knots(interior, k, m, low, high, where, True)
+        if not sites_determine(x, w, held, k):
+            raise Error("ValueError: Interior knots t must satisfy Schoenberg-Whitney conditions")
+        interior = InterpArray()
     if q[IP_P + 1] == -1 and not interior.given:
         raise Error("TypeError: Knots must be given for task=-1")
     var names: List[String] = [String("residual")]
@@ -1289,7 +1297,7 @@ def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String,
     var t: List[Float64]
     var through = s == 0.0
     if not through:
-        var smooth = smooth_by_knots(run, fit, x, low, high, s, held^)
+        var smooth = smooth_by_knots(run, fit, x, low, high, s, held^, only)
         if not smooth.made:
             raise Error(_UNDETERMINED)
         through = smooth.interpolates
