@@ -1,21 +1,21 @@
 diff --git a/optimize/hop_local_body.mojo b/optimize/hop_local_body.mojo
 --- a/optimize/hop_local_body.mojo
 +++ b/optimize/hop_local_body.mojo
-@@ -46,7 +46,7 @@
-     else:
-         if method == MIN_NELDER_MEAD or method == MIN_SLSQP:
-             opt_min_problem(0, x, plan, plan, x, g, info, pi, pf, own, bounds)
--            f = info[MI_FUN]
-+            f = -info[MI_FUN]  # SABOTAGE (w787-hop-value-negated)
-             nfev += Int(info[MI_NFEV])
-             if method == MIN_SLSQP:
-                 njev += Int(info[MI_NFEV])
-@@ -62,7 +62,7 @@
-             opt_min_method_problem[MIN_POWELL](0, x, plan, plan, x, g, info, mat, pi, pf, own, bounds)
-         else:
-             opt_min_method_problem[MIN_TNC](0, x, plan, plan, x, g, info, mat, pi, pf, own, bounds)
--    f = info[XI_FUN]
-+    f = -info[XI_FUN]  # SABOTAGE (w787-hop-value-negated)
-     nfev += Int(info[XI_NFEV])
-     njev += Int(info[XI_NJEV])
-     return opt_method_success(method, Int(info[XI_STATUS]))
+@@ -54,7 +54,7 @@
+             var ended = Int(info[MI_STATUS]) == MIN_SUCCESS
+             var value = info[MI_FUN]
+             var evaluations = info[MI_NFEV]
+-            ws[0] = value
++            ws[0] = -value  # SABOTAGE (w787-hop-value-negated)
+             ws[1] = evaluations
+             ws[2] = evaluations if method == MIN_SLSQP else Float32(0)
+             return ended
+@@ -72,7 +72,7 @@
+     var value = info[XI_FUN]
+     var evaluations = info[XI_NFEV]
+     var gradients = info[XI_NJEV]
+-    ws[0] = value
++    ws[0] = -value  # SABOTAGE (w787-hop-value-negated)
+     ws[1] = evaluations
+     ws[2] = gradients
+     return ok

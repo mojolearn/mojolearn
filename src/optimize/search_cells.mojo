@@ -8,14 +8,17 @@ from optimize.cobyla_body import cobyla_unit
 from optimize.cobyqa_body import cobyqa_unit
 from optimize.direct_body import (
     direct_choose_unit, direct_close_unit, direct_end_unit, direct_mark_unit, direct_open_unit, direct_place_unit,
-    direct_plan_unit, direct_scan_unit, direct_split_unit, direct_value_unit, pool_unit, pool_value_unit,
+    direct_plan_unit, direct_scan_unit, direct_split_unit, direct_value_unit, pool_rules_unit, pool_unit,
+    pool_value_unit,
 )
 from optimize.evolve_body import (
     de_fold_unit, de_judge_unit, de_mean_unit, de_place_unit, de_score_unit, de_show_unit, de_spread_unit,
     de_trial_unit, de_walk_unit, grid_axis_unit, grid_fold_unit, grid_value_unit,
 )
 from optimize.free_body import free_point_unit
-from optimize.hops_body import HOP_BFGS, HOP_FREE, HOP_LBFGS, HOP_LINE, HOP_TRUST, anneal_unit, hop_unit
+from optimize.hops_body import (
+    HOP_BFGS, HOP_COBYLA, HOP_COBYQA, HOP_LBFGS, HOP_LINE, HOP_TRUST, anneal_unit, hop_unit,
+)
 from optimize.linalg_body import PF, PI
 from optimize.qap_body import (
     fq_gradient_unit, fq_move_unit, fq_random_unit, fq_score_unit, fq_spread_unit, fq_step_row_unit,
@@ -25,7 +28,7 @@ from optimize.open_root_body import open_unit
 from optimize.root_body import ROOT_HALLEY, ROOT_NEWTON, ROOT_SECANT
 from optimize.roots_body import ROOT_KRYLOV, root_unit
 from optimize.rules_body import rules_unit
-from optimize.simplicial_body import simplicial_pool_unit, simplicial_value_unit
+from optimize.simplicial_body import complex_pool_unit, simplicial_pool_unit, simplicial_value_unit
 from optimize.tools_body import (
     bounded_unit, difference_base_unit, difference_unit, rosen_unit, search_line_unit, slope_unit,
 )
@@ -95,7 +98,17 @@ comptime SU_SIMPLICIAL_POOL = 74
 #: basinhopping by minimize's other methods (lane w787), a walk a unit
 comptime SU_HOP_LINE = 75
 comptime SU_HOP_TRUST = 76
-comptime SU_HOP_FREE = 77
+comptime SU_HOP_COBYLA = 77
+comptime SU_HOP_COBYQA = 80
+#: dual_annealing by minimize's other methods (lane w795), a walk a unit
+comptime SU_ANNEAL_BFGS = 81
+comptime SU_ANNEAL_LINE = 82
+comptime SU_ANNEAL_TRUST = 83
+comptime SU_ANNEAL_COBYLA = 84
+comptime SU_ANNEAL_COBYQA = 85
+#: shgo's constraints at the sampled points, and the pool of a complex given by its edges (lane w795), a point a unit
+comptime SU_POOL_RULES = 78
+comptime SU_COMPLEX_POOL = 79
 
 
 @always_inline
@@ -137,10 +150,22 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         hop_unit[HOP_LINE](t, a, q, s, ws)
     elif OP == SU_HOP_TRUST:
         hop_unit[HOP_TRUST](t, a, q, s, ws)
-    elif OP == SU_HOP_FREE:
-        hop_unit[HOP_FREE](t, a, q, s, ws)
+    elif OP == SU_HOP_COBYLA:
+        hop_unit[HOP_COBYLA](t, a, q, s, ws)
+    elif OP == SU_HOP_COBYQA:
+        hop_unit[HOP_COBYQA](t, a, q, s, ws)
     elif OP == SU_ANNEAL:
-        anneal_unit(t, a, q, s, ws)
+        anneal_unit[HOP_LBFGS](t, a, q, s, ws)
+    elif OP == SU_ANNEAL_BFGS:
+        anneal_unit[HOP_BFGS](t, a, q, s, ws)
+    elif OP == SU_ANNEAL_LINE:
+        anneal_unit[HOP_LINE](t, a, q, s, ws)
+    elif OP == SU_ANNEAL_TRUST:
+        anneal_unit[HOP_TRUST](t, a, q, s, ws)
+    elif OP == SU_ANNEAL_COBYLA:
+        anneal_unit[HOP_COBYLA](t, a, q, s, ws)
+    elif OP == SU_ANNEAL_COBYQA:
+        anneal_unit[HOP_COBYQA](t, a, q, s, ws)
     elif OP == SU_DIRECT_OPEN:
         direct_open_unit(t, a, q, s, ws)
     elif OP == SU_DIRECT_SCAN:
@@ -215,5 +240,9 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         simplicial_value_unit(t, a, q, s, ws)
     elif OP == SU_SIMPLICIAL_POOL:
         simplicial_pool_unit(t, a, q, s, ws)
+    elif OP == SU_POOL_RULES:
+        pool_rules_unit(t, a, q, s, ws)
+    elif OP == SU_COMPLEX_POOL:
+        complex_pool_unit(t, a, q, s, ws)
     else:
         rules_unit(t, a, q, s, ws)

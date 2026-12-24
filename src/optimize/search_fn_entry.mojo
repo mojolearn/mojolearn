@@ -8,7 +8,8 @@ optimize/search_request.mojo's, and each operation's file states its own words:
 
     optimize/root_fn_entry.mojo     1 to 3
     optimize/tools_fn_entry.mojo    4 and 24 to 33
-    optimize/global_fn_entry.mojo   5 to 10
+    optimize/global_fn_entry.mojo   5 to 7, 9 and 10
+    optimize/shgo_fn_run.mojo       8
     optimize/legacy_fn_entry.mojo   11 to 23 and 34
 
 The RESULT is minted by the operation. Once per call; no state."""
@@ -16,8 +17,9 @@ from core.fn_f5_shared import f5_floats, f5_ints
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from optimize.global_fn_entry import (
-    annealing_run, basinhopping_run, brute_run, direct_run, evolution_run, shgo_run,
+    annealing_run, basinhopping_run, brute_run, direct_run, evolution_run,
 )
+from optimize.shgo_fn_run import shgo_run
 from optimize.legacy_fn_entry import (
     bracket_run, brent_run, fmin_bfgs_run, fmin_cg_run, fmin_cobyla_run, fmin_l_bfgs_b_run, fmin_ncg_run,
     fmin_powell_run, fmin_run, fmin_slsqp_run, fmin_tnc_run, fminbound_run, leastsq_run,

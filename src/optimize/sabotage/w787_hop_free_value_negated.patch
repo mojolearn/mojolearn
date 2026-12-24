@@ -1,12 +1,12 @@
 diff --git a/optimize/hop_free_body.mojo b/optimize/hop_free_body.mojo
 --- a/optimize/hop_free_body.mojo
 +++ b/optimize/hop_free_body.mojo
-@@ -58,7 +58,7 @@
-         cobyqa_solve(0, z, first, a, q, answer, own)
-     for j in range(n):  # small-loop(over the variables)
-         x[j] = answer[j]
--    f = answer[n + FI_FUN]
-+    f = -answer[n + FI_FUN]  # SABOTAGE (w787-hop-free-value-negated)
-     nfev += Int(answer[n + FI_NFEV])
-     var status = Int(answer[n + FI_STATUS])  # 0 the last radius, 1 the target: both methods' successes
-     return (status == 0 or status == 1) and answer[n + FI_MAXCV] <= a[FS_CTOL]
+@@ -65,7 +65,7 @@
+     var ok = (status == 0 or status == 1) and answer[n + FI_MAXCV] <= a[FS_CTOL]
+     var value = answer[n + FI_FUN]
+     var evaluations = answer[n + FI_NFEV]
+-    ws[0] = value
++    ws[0] = -value  # SABOTAGE (w787-hop-free-value-negated)
+     ws[1] = evaluations
+     ws[2] = Float32(0)
+     return ok

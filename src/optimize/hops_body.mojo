@@ -56,8 +56,8 @@ comptime HOP_LBFGS = 0
 comptime HOP_BFGS = 1
 comptime HOP_LINE = 2       # Nelder-Mead, SLSQP, CG, Newton-CG, Powell, TNC (optimize/hop_local_body.mojo, lane w787)
 comptime HOP_TRUST = 3      # dogleg, trust-ncg, trust-krylov, trust-exact, trust-constr
-comptime HOP_FREE = 4       # COBYLA, COBYQA (optimize/hop_free_body.mojo): the block is where theirs starts in `a`, then
-#                             its ints (optimize/free_body.mojo FQ_*)
+comptime HOP_COBYLA = 4     # and COBYQA (optimize/hop_free_body.mojo), a kernel each: the block is where theirs starts in
+comptime HOP_COBYQA = 5     # `a`, then its ints (optimize/free_body.mojo FQ_*)
 # ---- its floats: the first XF_LEN words of `a` are BFGS's settings (optimize/words.mojo XF_*), then
 comptime HF_T = XF_LEN           # basinhopping's T; annealing's initial_temp
 comptime HF_STEP = XF_LEN + 1
@@ -122,10 +122,16 @@ def _local[LOCAL: Int](x: PF, g: PF, a: PF, q: PI, ws: PF, mut f: Float32, mut n
     var plan = a + Int(q[HQ_PLAN])
     var info = ws
     var maxiter = Int(q[HQ_LOCAL_ITER])
-    comptime if LOCAL == HOP_FREE:
-        return hop_free_search(x, g, a + Int(q[HQ_LEN]), q + (HQ_LEN + 1), ws, f, nfev)
-    elif LOCAL >= HOP_LINE:
-        return hop_local_search[LOCAL == HOP_TRUST](x, g, plan, a, q + HQ_LEN, a + Int(q[HQ_BOUNDS]), ws, f, nfev, njev)
+    comptime if LOCAL >= HOP_LINE:
+        var ok: Bool
+        comptime if LOCAL >= HOP_COBYLA:
+            ok = hop_free_search[LOCAL == HOP_COBYLA](x, g, a + Int(q[HQ_LEN]), q + (HQ_LEN + 1), ws)
+        else:
+            ok = hop_local_search[LOCAL == HOP_TRUST](x, g, plan, a, q + HQ_LEN, a + Int(q[HQ_BOUNDS]), ws)
+        f = ws[0]
+        nfev += Int(ws[1])
+        njev += Int(ws[2])
+        return ok
     elif LOCAL == HOP_BFGS:
         var H = ws + XI_LEN
         _opt_bfgs(x, n, OBJ_USER, plan, plan, m, Float32(0), maxiter, a, H + n * n, g, H, False, info)
@@ -302,8 +308,9 @@ def _start(plan: PF, scr: PF, rand: RandStream, mut draw: Int, lo: PF, hi: PF, x
 
 
 @always_inline
-def anneal_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
-    """Start t of dual_annealing."""
+def anneal_unit[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Start t of dual_annealing, its local searches by LOCAL (HOP_LBFGS is scipy's own; the others are its
+    minimizer_kwargs's: lane w795)."""
     var n = Int(q[HQ_N])
     var plan = a + Int(q[HQ_PLAN])
     var lo = a + Int(q[HQ_BOUNDS])
@@ -426,7 +433,7 @@ def anneal_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
                     var from_best = k == 0
                     _copy(xv, x_best if from_best else xmin, n)
                     var e = Float32(0)
-                    _ = _local[HOP_LBFGS](xv, g, a, q, own, e, nfev, njev)
+                    _ = _local[LOCAL](xv, g, a, q, own, e, nfev, njev)
                     var old = f_best if from_best else fmin
                     var valid = opt_abs(e) < _nd_inf() and e < old
                     for c in range(n):  # small-loop(over the variables)

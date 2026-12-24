@@ -2,7 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """shgo's simplicial complex (lane w787; Endres, Sandrock and Focke, 2018, section 2; scipy's sampling_method
-'simplicial', scipy/optimize/_shgo_lib/_complex.py) and its minimiser pool.
+'simplicial', scipy/optimize/_shgo_lib/_complex.py) and its minimiser pool, in closed form where scipy's has one: its first
+triangulation of a box of any dimension, and every whole refinement of one or two variables. The others are grown vertex by
+vertex (optimize/simplicial_complex.mojo) and only their pool is here (`complex_pool_unit`): from three variables on
+scipy's refined cells cut their faces from the middle outward, not from the least corner to the greatest.
 
 THE COMPLEX. The box is cut into k^n equal cells, k = 1, 2, 4, .. (each refinement halves every side). The vertices are
 the (k + 1)^n corners of the cells and the k^n cells' centres. A cell is triangulated by the product of the n edges
@@ -107,4 +110,23 @@ def simplicial_pool_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
                 continue
             if not (own < f[place + (corners if not centre and kind == 2 else 0)]):
                 return
+    flag[0] = Float32(1)
+
+
+@always_inline
+def complex_pool_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """The flag of vertex t of a complex given by its edges (lane w795; optimize/simplicial_complex.mojo): after the
+    round's words, where each vertex's neighbours begin (room + 1 words), then their numbers."""
+    var room = Int(q[PQ_ROOM])
+    var f = s + room * Int(q[PQ_N])
+    var flag = f + room + t
+    var first = f + 2 * room + PS_LEN
+    var links = first + room + 1
+    var own = f[t]
+    flag[0] = Float32(0)
+    if not (own < Float32(1.0e30)):
+        return
+    for e in range(Int(first[t]), Int(first[t + 1])):  # native data loop (over the vertex's neighbours)
+        if not (own < f[Int(links[e])]):
+            return
     flag[0] = Float32(1)

@@ -30,7 +30,7 @@ THE PINNED DECISIONS:
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from optimize.evolve_body import DE_CHUNKS, _chunk
 from optimize.linalg_body import PF, PI, opt_abs, opt_cholesky, opt_cholesky_solve, opt_dot, opt_sqrt
-from usermodel.eval import um_value
+from usermodel.eval import um_outputs, um_value
 
 comptime DIRECT_LEVELS = 14
 comptime _FAR = Float32(1.0e30)
@@ -480,7 +480,10 @@ comptime PQ_N = 0
 comptime PQ_PLAN = 1
 comptime PQ_SLOTS = 2
 comptime PQ_ROOM = 3       # the points `s` has room for
-comptime PQ_LEN = 4
+comptime PQ_RULES = 4      # shgo's constraints (lane w795): their program, how many values it answers (0: none), and
+comptime PQ_RULE_COUNT = 5
+comptime PQ_SIDES = 6      # what these must lie between, lb then ub
+comptime PQ_LEN = 7
 # ---- `s`: the points in the unit cube (room x n), the values (room), the flags (room), then the round's two words: the
 # first point it samples (the ones before keep their values) and the points sampled with it
 comptime PS_FIRST = 0
@@ -505,6 +508,24 @@ def pool_value_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var i = Int(s[room * (n + 2) + PS_FIRST]) + t
     var p = s + i * n
     s[room * n + i] = _at(a + Int(q[PQ_PLAN]), ws + n, p, a, a + n, ws, n)
+
+
+@always_inline
+def pool_rules_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """The round's new point t has an infinite value where a constraint forbids it. An equality (lb = ub) forbids none, as
+    in scipy: hardly any sampled point would meet it, and the local searches hold it."""
+    var n = Int(q[PQ_N])
+    var room = Int(q[PQ_ROOM])
+    var i = Int(s[room * (n + 2) + PS_FIRST]) + t
+    var count = Int(q[PQ_RULE_COUNT])
+    var v = ws + n
+    _place(s + i * n, a, a + n, ws, n)
+    um_outputs(a + Int(q[PQ_RULES]), v + count, ws, v)
+    var sides = a + Int(q[PQ_SIDES])
+    for k in range(count):  # small-loop(over the constraint's values)
+        if sides[k] != sides[count + k] and not (v[k] >= sides[k] and v[k] <= sides[count + k]):
+            s[room * n + i] = _nd_inf()
+            return
 
 
 @always_inline

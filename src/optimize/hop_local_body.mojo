@@ -25,11 +25,13 @@ def hop_local_scratch(method: Int, n: Int, m: Int) -> Int:
     return XI_LEN + n * n + opt_method_scratch(method, n, m, 0, 0)
 
 
-@always_inline
-def hop_local_search[TRUST: Bool](x: PF, g: PF, plan: PF, pf: PF, pi: PI, bounds: PF, ws: PF, mut f: Float32,
-                                  mut nfev: Int, mut njev: Int) -> Bool:
+@no_inline
+def hop_local_search[TRUST: Bool](x: PF, g: PF, plan: PF, pf: PF, pi: PI, bounds: PF, ws: PF) -> Bool:
     """One local search from x (in place) by the method of pi[MW_METHOD]; its gradient in g (0 where the method forms
-    none), its value in f; whether it succeeded. TRUST: the kernel of the trust-region methods, else of the rest."""
+    none); whether it succeeded. Its value and its evaluations of the function and of the gradient are left in the first
+    three words of ws. TRUST: the kernel of the trust-region methods, else of the rest. (Not inlined: a walk has two
+    places that search, and a kernel would hold every method twice. Pointers alone cross the call: AGENTS.md part 6 on
+    called functions in NVIDIA kernels.)"""
     var n = Int(pi[MW_N])
     var method = Int(pi[MW_METHOD])
     var info = ws
@@ -49,11 +51,13 @@ def hop_local_search[TRUST: Bool](x: PF, g: PF, plan: PF, pf: PF, pi: PI, bounds
     else:
         if method == MIN_NELDER_MEAD or method == MIN_SLSQP:
             opt_min_problem(0, x, plan, plan, x, g, info, pi, pf, own, bounds)
-            f = info[MI_FUN]
-            nfev += Int(info[MI_NFEV])
-            if method == MIN_SLSQP:
-                njev += Int(info[MI_NFEV])
-            return Int(info[MI_STATUS]) == MIN_SUCCESS
+            var ended = Int(info[MI_STATUS]) == MIN_SUCCESS
+            var value = info[MI_FUN]
+            var evaluations = info[MI_NFEV]
+            ws[0] = value
+            ws[1] = evaluations
+            ws[2] = evaluations if method == MIN_SLSQP else Float32(0)
+            return ended
         if method == MIN_CG:
             opt_min_method_problem[MIN_CG](0, x, plan, plan, x, g, info, mat, pi, pf, own, bounds)
         elif method == MIN_NEWTON_CG:
@@ -62,7 +66,11 @@ def hop_local_search[TRUST: Bool](x: PF, g: PF, plan: PF, pf: PF, pi: PI, bounds
             opt_min_method_problem[MIN_POWELL](0, x, plan, plan, x, g, info, mat, pi, pf, own, bounds)
         else:
             opt_min_method_problem[MIN_TNC](0, x, plan, plan, x, g, info, mat, pi, pf, own, bounds)
-    f = info[XI_FUN]
-    nfev += Int(info[XI_NFEV])
-    njev += Int(info[XI_NJEV])
-    return opt_method_success(method, Int(info[XI_STATUS]))
+    var ok = opt_method_success(method, Int(info[XI_STATUS]))
+    var value = info[XI_FUN]
+    var evaluations = info[XI_NFEV]
+    var gradients = info[XI_NJEV]
+    ws[0] = value
+    ws[1] = evaluations
+    ws[2] = gradients
+    return ok
