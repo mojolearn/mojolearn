@@ -1076,7 +1076,7 @@
 # LEFT: PoissonDisk.fast_forward: Python's positional keywords (n) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "541061364024460837"
+.ml_schema_hash <- "577311154279327780"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -5716,7 +5716,7 @@ poisson_disk <- function(d, ..., radius = 0.05, hypersphere = "volume", ncandida
 }
 
 # nonlinear_constraint: A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality. (man/nonlinear_constraint.Rd)
-nonlinear_constraint <- function(fun, lb = NULL, ub = NULL, jac = "2-point", hess = NULL, keep_feasible = NULL) {
+nonlinear_constraint <- function(fun, lb = NULL, ub = NULL, jac = NULL, hess = NULL, keep_feasible = NULL) {
   .ml_model("NonlinearConstraint", c(list(fun = fun, lb = lb, ub = ub, jac = jac, hess = hess, keep_feasible = keep_feasible)[c(!missing(fun), !missing(lb), !missing(ub), !missing(jac), !missing(hess), !missing(keep_feasible))]))
 }
 

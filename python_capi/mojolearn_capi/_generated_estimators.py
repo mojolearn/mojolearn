@@ -17763,12 +17763,12 @@ _DOC_LINES = (
     '        The lower side, one number or one a value of fun; -inf (or None) is no lower side.',
     '    ub : float or array or list or None, default=None',
     '        The upper side, likewise; inf (or None) is no upper side.',
-    "    jac : str or None, default='2-point'",
-    "        How SciPy would difference fun: the program's own Jacobian, exact, is used whatever it says. One of:",
-    '        "2-point", "3-point", "cs".',
+    '    jac : str or None, default=None',
+    "        None: the program's own Jacobian, exact. SciPy's default '2-point' and its '3-point' and 'cs' are finite",
+    '        differences of fun, and are refused: the default here is the exact one.',
     '    hess : str or None, default=None',
-    "        The same of the second derivatives, which 'trust-constr' reads: the program's own, exact. SciPy's default",
-    '        keeps an approximation by BFGS. One of: "2-point", "3-point", "cs".',
+    "        None: the program's own second derivatives, exact, which 'trust-constr' reads. SciPy's default keeps an",
+    "        approximation by BFGS, and its '2-point', '3-point' and 'cs' difference the Jacobian: those words are",
     '    keep_feasible : bool or array or list or None, default=None',
     "        True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an",
     "        equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's.",
@@ -50990,7 +50990,7 @@ _set_docs(PoissonDisk, (('random', (17634, 17635, 17636, 17637, 1, 58, 59, 13589
 
 
 class NonlinearConstraint(_Estimator):
-    __doc__ = _doc((17644, 17645, 17646, 17647, 17648, 1, 2, 3, 17649, 17650, 17651, 17652, 17653, 17654, 17655, 17656, 17657, 17658, 17659, 17660, 17661, 17662, 17663, 17664), 4)
+    __doc__ = _doc((17644, 17645, 17646, 17647, 17648, 1, 2, 3, 17649, 17650, 17651, 17652, 17653, 17654, 17655, 17656, 17657, 17658, 17659, 17660, 4206, 17661, 17662, 17663, 17664), 4)
 
     _NAME = 'NonlinearConstraint'
     _PARAMS = ('fun', 'lb', 'ub', 'jac', 'hess', 'keep_feasible')
@@ -51003,7 +51003,7 @@ class NonlinearConstraint(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for NonlinearConstraint')
     feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, fun, lb=None, ub=None, jac='2-point', hess=None, keep_feasible=None):
+    def __init__(self, fun, lb=None, ub=None, jac=None, hess=None, keep_feasible=None):
         self._construct((fun, lb, ub, jac, hess, keep_feasible), None, arrays=None, x=None, trees=None)
 
 

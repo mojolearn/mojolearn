@@ -25019,7 +25019,7 @@ func OptimizeMinimizeJac(v bool) Option { return With("jac", Bool(v)) }
 // OptimizeMinimizeJacNone sets jac to None.
 func OptimizeMinimizeJacNone() Option { return With("jac", None()) }
 
-// OptimizeMinimizeHess sets hess: SciPy's Hessian of the objective. None: the objective's own, exact; '2-point', '3-point' and 'cs' (how SciPy would difference it) are that too. 'BFGS' or 'SR1', with 'trust-constr' alone: the matrix is kept by that formula from the gradients instead, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's). One of 'BFGS', 'SR1', '2-point', '3-point', 'cs'. Default: None.
+// OptimizeMinimizeHess sets hess: SciPy's Hessian of the objective. None: the objective's own, exact. '2-point', '3-point' and 'cs' (SciPy's finite differences of the gradient) are refused: give None. 'BFGS' or 'SR1', with 'trust-constr' alone: the matrix is kept by that formula from the gradients instead, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's). One of 'BFGS', 'SR1', '2-point', '3-point', 'cs'. Default: None.
 func OptimizeMinimizeHess(v string) Option { return With("hess", Str(v)) }
 
 // OptimizeMinimizeHessNone sets hess to None.

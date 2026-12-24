@@ -63682,7 +63682,7 @@ pub mod optimize {
             self
         }
 
-        /// SciPy's Hessian of the objective. None: the objective's own, exact; '2-point', '3-point' and 'cs' (how SciPy would difference it) are that too. 'BFGS' or 'SR1', with 'trust-constr' alone: the matrix is kept by that formula from the gradients instead, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's) (default `None`).
+        /// SciPy's Hessian of the objective. None: the objective's own, exact. '2-point', '3-point' and 'cs' (SciPy's finite differences of the gradient) are refused: give None. 'BFGS' or 'SR1', with 'trust-constr' alone: the matrix is kept by that formula from the gradients instead, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's) (default `None`).
         pub fn hess(mut self, hess: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"hess", match hess { Some(v) => Value::Text(v.to_owned()), None => Value::None });

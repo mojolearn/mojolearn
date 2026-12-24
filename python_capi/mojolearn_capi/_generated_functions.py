@@ -26066,10 +26066,10 @@ def minimize(fun, x0, args=(), method=_FD_F_optimize_minimize[1], jac=_FD_F_opti
     jac : bool or None, default=None
         None or True (the analytic gradient).
     hess : str or None, default=None
-        SciPy's Hessian of the objective. None: the objective's own, exact; '2-point', '3-point' and 'cs' (how SciPy
-        would difference it) are that too. 'BFGS' or 'SR1', with 'trust-constr' alone: the matrix is kept by that
-        formula from the gradients instead, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_
-        arguments; the object itself is hess_strategy's (in Python, hess's).
+        SciPy's Hessian of the objective. None: the objective's own, exact. '2-point', '3-point' and 'cs' (SciPy's
+        finite differences of the gradient) are refused: give None. 'BFGS' or 'SR1', with 'trust-constr' alone: the
+        matrix is kept by that formula from the gradients instead, SciPy's hess=BFGS(...) and hess=SR1(...), whose
+        settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's).
     hessp : None, default=None
         SciPy's Hessian-vector product: the methods form it from the objective itself, so only None is taken.
     tol : float or None, default=None

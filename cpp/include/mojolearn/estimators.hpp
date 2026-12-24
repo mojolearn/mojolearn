@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 541061364024460837LL;
+inline constexpr std::int64_t schema_hash = 577311154279327780LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -23484,8 +23484,8 @@ public:
         std::optional<Value> fun;  ///< estimator, required: The constrained values, a function of the variables.
         std::optional<Value> lb;  ///< float or array or list of numbers or None, default None: The lower side, one number or one a value of fun; -inf (or None) is no lower side.
         std::optional<Value> ub;  ///< float or array or list of numbers or None, default None: The upper side, likewise; inf (or None) is no upper side.
-        std::optional<Value> jac;  ///< str or None, default '2-point': How SciPy would difference fun: the program's own Jacobian, exact, is used whatever it says.
-        std::optional<Value> hess;  ///< str or None, default None: The same of the second derivatives, which 'trust-constr' reads: the program's own, exact. SciPy's default keeps an approximation by BFGS.
+        std::optional<Value> jac;  ///< str or None, default None: None: the program's own Jacobian, exact. SciPy's default '2-point' and its '3-point' and 'cs' are finite differences of fun, and are refused: the default here is the exact one.
+        std::optional<Value> hess;  ///< str or None, default None: None: the program's own second derivatives, exact, which 'trust-constr' reads. SciPy's default keeps an approximation by BFGS, and its '2-point', '3-point' and 'cs' difference the Jacobian: those words are refused.
         std::optional<Value> keep_feasible;  ///< bool or array or list of numbers or None, default None: True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's. None is SciPy's False.
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"fun", &Params::fun}, {"lb", &Params::lb}, {"ub", &Params::ub}, {"jac", &Params::jac}, {"hess", &Params::hess}, {"keep_feasible", &Params::keep_feasible}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };

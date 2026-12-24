@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 541061364024460837;
+pub const SCHEMA_HASH: i64 = 577311154279327780;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -39157,8 +39157,8 @@ impl NonlinearConstraintBuilder {
         #[doc = " The constrained values, a function of the variables. Python default: `None`; required."] fun(impl Into<Value>) c"fun" => |value| value.into();
         #[doc = " The lower side, one number or one a value of fun; -inf (or None) is no lower side. Python default: `None`."] lb(impl Into<Value>) c"lb" => |value| value.into();
         #[doc = " The upper side, likewise; inf (or None) is no upper side. Python default: `None`."] ub(impl Into<Value>) c"ub" => |value| value.into();
-        #[doc = " How SciPy would difference fun: the program's own Jacobian, exact, is used whatever it says. Python default: `'2-point'`."] jac(Option<&str>) c"jac" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The same of the second derivatives, which 'trust-constr' reads: the program's own, exact. SciPy's default keeps an approximation by BFGS. Python default: `None`."] hess(Option<&str>) c"hess" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " None: the program's own Jacobian, exact. SciPy's default '2-point' and its '3-point' and 'cs' are finite differences of fun, and are refused: the default here is the exact one. Python default: `None`."] jac(Option<&str>) c"jac" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " None: the program's own second derivatives, exact, which 'trust-constr' reads. SciPy's default keeps an approximation by BFGS, and its '2-point', '3-point' and 'cs' difference the Jacobian: those words are refused. Python default: `None`."] hess(Option<&str>) c"hess" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's. None is SciPy's False. Python default: `None`."] keep_feasible(impl Into<Value>) c"keep_feasible" => |value| value.into();
     }
 

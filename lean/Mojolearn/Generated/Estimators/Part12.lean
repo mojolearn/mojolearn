@@ -157,9 +157,9 @@ structure Params where
   lb : Arg := .unset
   /-- The upper side, likewise; inf (or None) is no upper side. Default: `none`. -/
   ub : Arg := .unset
-  /-- How SciPy would difference fun: the program's own Jacobian, exact, is used whatever it says. One of: "2-point", "3-point", "cs". Default: `"2-point"`. -/
+  /-- None: the program's own Jacobian, exact. SciPy's default '2-point' and its '3-point' and 'cs' are finite differences of fun, and are refused: the default here is the exact one. Default: `none`. -/
   jac : Arg := .unset
-  /-- The same of the second derivatives, which 'trust-constr' reads: the program's own, exact. SciPy's default keeps an approximation by BFGS. One of: "2-point", "3-point", "cs". Default: `none`. -/
+  /-- None: the program's own second derivatives, exact, which 'trust-constr' reads. SciPy's default keeps an approximation by BFGS, and its '2-point', '3-point' and 'cs' difference the Jacobian: those words are refused. Default: `none`. -/
   hess : Arg := .unset
   /-- True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's. None is SciPy's False. Default: `none`. -/
   keepFeasible : Arg := .unset
