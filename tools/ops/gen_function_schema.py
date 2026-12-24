@@ -880,6 +880,7 @@ def attach_objects(gen, functions, module, rows, where):
             if kind is None:
                 continue
             kinds[row["name"]] = kind
+            kind["kept"] = keeps
         lacking = [h for h in kind["arrays"] + kind["values"] if h not in keeps and h not in names and h not in ruled]
         if lacking:
             gen.problem(at, "its methods need %s, which it does not hold" % lacking)
@@ -932,7 +933,8 @@ def object_answer(gen, by_name, kinds, name, m, where):
     if m["in_place"] and m["answers"] != name:
         gen.problem(where, "the method %s changes its object in place, so it answers a %s" % (m["name"], name))
     kind = kinds[m["answers"]]
-    held = kind["arrays"] + kind["values"]
+    # (lane w813: an attribute that no method takes, ShortTimeFFT's fac_psd, is held as well, and changes with its object)
+    held = list(dict.fromkeys(kind["arrays"] + kind["values"] + kind["kept"]))
     f = next(f for f in by_name.values() if f["_path"] == m["function"])
     m["keeps"] = [{"name": o["name"], "value": o["name"] in kind["values"]} for o in f.get("outputs") or []
                   if o["name"] in held]
