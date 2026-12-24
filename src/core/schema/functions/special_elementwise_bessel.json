@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 52, "floats": 0},
+      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 62, "floats": 0},
       "dims": {}, "entry_result": true,
       "params": ["where", "casting", "device"],
       "outputs": [
@@ -15,10 +15,10 @@
     },
     "arrays": {
       "v": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, any real number, an array of any rank or a number."},
-      "z": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, broadcast with v (SciPy also takes a complex one)."},
+      "z": {"role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v (SciPy also takes a complex one)."},
       "n": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, a whole number, an array of any rank or a number."},
       "x": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
-      "out": {"role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      "out": {"role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
     },
     "params": {
       "where": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
@@ -34,8 +34,8 @@
     },
     {
       "name": "jve",
-      "doc": "The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). The argument is real here, so the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031.",
-      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 42}, "arrays": ["v", "z", "out"]
+      "doc": "The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). For a real argument the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031.",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 194}, "arrays": ["v", "z", "out"]
     },
     {
       "name": "jn",
@@ -49,8 +49,8 @@
     },
     {
       "name": "yve",
-      "doc": "The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). The argument is real here, so the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761.",
-      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 43}, "arrays": ["v", "z", "out"]
+      "doc": "The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). For a real argument the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761.",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 195}, "arrays": ["v", "z", "out"]
     },
     {
       "name": "yn",
