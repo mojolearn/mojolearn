@@ -20,6 +20,7 @@ No module state."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.memory import bitcast
+from core.fold_x_wide import fold_x_wide_fill
 from core.transfer import transfer_upload_ptr
 from core.device_sort64 import device_sort_ids64
 from survival.common import SURV_SCAN_CHUNK
@@ -428,7 +429,12 @@ def km_at_device(ctx: DeviceContext, r: KmAtRequest) raises:
     var width = 3 if r.kind == 3 else 1
     var times = _up(ctx, r.times, r.count)
     var curve = _up(ctx, r.curve, r.count)
-    var xs = _up(ctx, r.xs, r.n_x)
+    # the points: host float64 words, or a slot's float32 column widened there (lane w833: core/fold_x_wide.mojo)
+    var xs = _up(ctx, r.xs, r.n_x if r.xs > 0 else 0)
+    var narrow = List[DeviceBuffer[DType.float32]]()
+    if r.xs < 0:
+        xs = ctx.enqueue_create_buffer[DType.uint64](max(r.n_x, 1))
+        narrow.append(fold_x_wide_fill(ctx, xs, r.xs, r.n_x))
     var tcount = r.table_count if r.table != 0 else 0
     var table = _up(ctx, r.table, tcount * KM_TABLE_COLUMNS)
     var pre = ctx.enqueue_create_buffer[DType.uint64](max(3 * tcount, 1))
@@ -451,6 +457,7 @@ def km_at_device(ctx: DeviceContext, r: KmAtRequest) raises:
     _down(ctx, dst, width * r.n_x, r.dst)
     _ = times^
     _ = curve^
+    _ = narrow^
     _ = xs^
     _ = table^
     _ = pre^
