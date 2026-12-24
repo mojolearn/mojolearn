@@ -16,7 +16,7 @@ from nlme.records import NlmeRecords
 from nlme.driver import NlmeFitResult
 from nlme.fit import NlmeColumn, NlmeRequest
 from nlme.saem_types import SaemSettings, SaemFitResult
-from nlme.column_route import nlme_three, nlme_ext, nlme_laplace, nlme_ext_records
+from nlme.column_route import nlme_three, nlme_ext, nlme_laplace, nlme_ext_records, nlme_rate_records
 from nlme.device_ops import nlme_device_fit, nlme_device_predict, nlme_device_simulate, nlme_device_fit_saem
 
 
@@ -24,6 +24,7 @@ struct NlmeDeviceColumn(NlmeColumn):
     @staticmethod
     def fit(var rec: NlmeRecords, req: NlmeRequest) raises -> NlmeFitResult:
         var lap = nlme_laplace(req)
+        nlme_rate_records(rec, req)
         if nlme_ext(req):
             nlme_ext_records(rec, req)
             return nlme_device_fit[MKX, NLME_OBJ_PLAIN](rec^, req)
@@ -33,6 +34,7 @@ struct NlmeDeviceColumn(NlmeColumn):
 
     @staticmethod
     def predict(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+        nlme_rate_records(rec, req)
         if nlme_ext(req):
             nlme_ext_records(rec, req)
             return nlme_device_predict[MKX](rec^, req)
@@ -42,6 +44,7 @@ struct NlmeDeviceColumn(NlmeColumn):
 
     @staticmethod
     def simulate(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
+        nlme_rate_records(rec, req)
         if nlme_ext(req):
             nlme_ext_records(rec, req)
             return nlme_device_simulate[MKX](rec^, req)
@@ -51,6 +54,7 @@ struct NlmeDeviceColumn(NlmeColumn):
 
     @staticmethod
     def fit_saem(var rec: NlmeRecords, req: NlmeRequest, st: SaemSettings) raises -> SaemFitResult:
+        nlme_rate_records(rec, req)
         if nlme_ext(req):
             nlme_ext_records(rec, req)
             return nlme_device_fit_saem[MKX](rec^, req, st)

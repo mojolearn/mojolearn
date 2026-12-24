@@ -27,13 +27,55 @@ sorted record words every body reads (nlme/layout.mojo RF_*, RI_*).
 Normalisation: EVID 0 with MDV 1 is an "other" record (EVID 2); EVID absent is
 1 where AMT > 0, else 0; a dose's CMT becomes the engine's 1-based compartment:
 an oral model's depot 1 (CMT 0 or 1) and central 2, an IV model's central 1
-(CMT 0 or 1). Refused: modelled rates (RATE -1, -2), a negative AMT or RATE,
-SS outside {0, 1, 2}, SS or ADDL without a positive II, a
-compartment the model does not have, non-finite ID or TIME, an observation
-without a finite DV (when DV is required), a non-finite covariate on a
-subject's first record, and (lane pmx-gaps-1) a subject that would have more
-than 32 infusions running or 32 ADDL series pending at once in the dosing
-engine (`nlme_queue_overflow`, one parallel pass over the subjects).
+(CMT 0 or 1).
+
+THE DOSE RECORD'S MEANING (lane w802: NONMEM's data items as the one dosing engine serves them, pkpd/engine.mojo).
+F is the dose compartment's bioavailability (1; the estimated F1 for CMT 1), ALAG its lag time (0; the estimated
+ALAG1 for CMT 1), R1 and D1 the model's rate and duration parameters of CMT 1 (dose_parameters 'R1', 'D1': structural
+parameters like any other, so every method differentiates them), a_i and l_i the coefficient and the rate constant
+of mode i of the dose compartment's unit-bolus response (nlme/pk.mojo `hd_modes`), so that a bolus B contributes
+B sum_i a_i e^(-l_i t) to the concentration a time t later.
+
+    RATE 0      a bolus: F AMT enters at TIME + ALAG.
+    RATE > 0    an infusion at the rate RATE from TIME + ALAG, lasting T = F AMT / RATE (F scales the duration).
+    RATE -1     an infusion at the rate R1 lasting T = F AMT / R1.
+    RATE -2     an infusion lasting T = D1 at the rate F AMT / D1.
+                An infusion at the rate r contributes  r sum_i a_i (1 - e^(-l_i t)) / l_i  while it runs (t <= T) and
+                r sum_i a_i (e^(l_i T) - 1) e^(-l_i t) / l_i  after its end.
+    ADDL, II    ADDL more doses like the record's, at TIME + k II (k = 1 .. ADDL), each with the same F, R1 or D1.
+    SS 1        every amount is zeroed and every infusion and pending dose cancelled; the subject is placed at the
+                steady state of the record's dose repeated every II for ever, just before one of its doses; then
+                the record's own dose is given. Mode i's amount there is, for a bolus,
+                    a_i F AMT e^(-l_i II) / (1 - e^(-l_i II)),
+                and for an infusion at the rate r lasting T (also T > II, where m = ceil(T / II) - 1 earlier
+                infusions are still running and go on running after the record),
+                    a_i r [ sum_{k=1..m} (1 - e^(-l_i k II)) / l_i
+                            + e^(-l_i ((m + 1) II - T)) (1 - e^(-l_i T)) / (l_i (1 - e^(-l_i II))) ].
+    SS 2        the same steady state is added to the amounts the subject already has: nothing is zeroed or
+                cancelled (superposition).
+    SS 1 or 2, AMT 0, RATE > 0 or -1, II 0
+                the steady-state infusion: the subject is at the steady state of an infusion at that rate that has
+                gone on for ever, mode i's amount  a_i r / l_i  with r = F RATE (or F R1). In a one-compartment
+                model the concentration is F RATE / CL. The infusion ends at the record's time, so the concentration
+                falls from there as sum_i (a_i r / l_i) e^(-l_i t); an infusion that goes on is a further dose
+                record at the same time.
+
+What follows NONMEM by its users' guides and what is this engine's reading: the forms above are NONMEM's
+(PREDPP's RATE, ADDL, II and SS data items; R_n, D_n and F_n of $PK). Three points of the steady-state infusion record
+are NOT checked against NONMEM itself and are stated here so that nobody takes them for it: that F multiplies its
+rate (an infinite infusion has no duration for F to scale), that it ends at the record's time, and that a lag time
+does not move it. NONMEM's SS 3 (SS 1 with the current amounts as the first estimate of a numerical steady state)
+is not a word of this family: the steady states here are closed forms.
+
+Refused, each named with its record: a negative AMT; a RATE that is negative and not -1 or -2; RATE -1 or -2 into
+another compartment than CMT 1, or in a model that does not name R1 (for -1) or D1 (for -2) in dose_parameters
+(`nlme_rate_param_check`); SS outside {0, 1, 2}; SS or ADDL without a positive II, but for the steady-state infusion,
+which takes II 0 and no ADDL and cannot take RATE -2 (a duration with no amount); SS 2 into CMT 1 while ALAG1 is
+estimated (`nlme_dose_param_check`: the engine has no superposed steady state under a lag time); a compartment the
+model does not have; non-finite ID or TIME; an observation without a finite DV (when DV is required); a non-finite
+covariate on a subject's first record; and (lane pmx-gaps-1) a subject that would have more than 32 infusions
+running or 32 ADDL series pending at once in the dosing engine (`nlme_queue_overflow`, one parallel pass over the
+subjects).
 """
 from std.builtin.sort import sort
 from std.sys.info import num_physical_cores
@@ -62,12 +104,21 @@ comptime _BAD_TIME = 2
 comptime _BAD_EVID = 3
 comptime _BAD_DV = 4
 comptime _BAD_AMT = 5
-comptime _BAD_RATE_MODELLED = 6
+# TOMBSTONE: the refusal of modelled rates and durations (_BAD_RATE_MODELLED, code 6: "modelled infusion rates and
+# durations (RATE -1, -2) are not supported") deleted 2026-12-23 by lane w802: RATE -1 and RATE -2 are served (the
+# module note); recoverable at 918e7c8a19.
+comptime _BAD_SS_RATE_II = 6     # lane w802: a steady-state infusion (SS, AMT 0, a RATE) with another II than 0 or ADDL
 comptime _BAD_RATE = 7
 comptime _BAD_SS = 8
 comptime _BAD_II = 9
+comptime _BAD_SS_DURATION = 10   # lane w802: a steady-state infusion with RATE -2
 comptime _BAD_CMT = 11
 comptime _BAD_ADDL = 12
+comptime _BAD_RATE_CMT = 13      # lane w802: RATE -1 / -2 into another compartment than CMT 1
+# not refusals (negative): an admitted dose row whose RATE is the model's rate (-1) or duration (-2), which the chunk
+# pass notes so that a model without R1 / D1 is refused by name with no second pass over the records
+comptime _OK_RATE1 = -1
+comptime _OK_RATE2 = -2
 
 
 def _refusal(code: Int, record: Int) -> String:
@@ -82,10 +133,18 @@ def _refusal(code: Int, record: Int) -> String:
         return "ValueError: an observation record (EVID 0, MDV 0) needs a finite DV" + at
     if code == _BAD_AMT:
         return "ValueError: a dose needs a finite AMT >= 0" + at
-    if code == _BAD_RATE_MODELLED:
-        return "ValueError: modelled infusion rates and durations (RATE -1, -2) are not supported" + at
+    if code == _BAD_SS_RATE_II:
+        return ("ValueError: a steady-state infusion (SS 1 or 2 with AMT 0 and a RATE) takes II 0 and no ADDL; a "
+                + "repeated infusion needs AMT > 0" + at)
+    if code == _BAD_SS_DURATION:
+        return ("ValueError: a steady-state infusion (SS 1 or 2 with AMT 0) takes RATE > 0 or RATE -1, not RATE -2: "
+                + "a modelled duration has no rate without an amount" + at)
+    if code == _BAD_RATE_CMT:
+        return ("ValueError: RATE -1 and RATE -2 (the modelled rate R1 and duration D1) are built for doses into "
+                + "CMT 1; give this dose's RATE as a number" + at)
     if code == _BAD_RATE:
-        return "ValueError: RATE must be finite and >= 0" + at
+        return ("ValueError: RATE must be finite and >= 0, or -1 (the model's rate R1) or -2 (the model's duration "
+                + "D1)" + at)
     if code == _BAD_SS:
         return "ValueError: SS must be 0, 1 or 2" + at
     if code == _BAD_II:
@@ -128,12 +187,18 @@ struct NlmeRecords(Movable):
     var sub_off: List[Int32]      # n_sub + 1
     var sub_id: List[Float32]     # ascending
     var sub_cov: List[Float32]    # n_sub x ncov
+    # lane w802: the input record of the first dose whose RATE is -1 (the model's rate R1) and of the first whose
+    # RATE is -2 (the model's duration D1), -1 for none: `nlme_rate_param_check` reads them, no pass over the records
+    var rate_r: Int
+    var rate_d: Int
 
     def __init__(out self):
         self.n_rec = 0
         self.n_sub = 0
         self.n_obs = 0
         self.ncov = 0
+        self.rate_r = -1
+        self.rate_d = -1
         self.rf = List[Float32]()
         self.ri = List[Int32]()
         self.order = List[Int]()
@@ -182,22 +247,38 @@ def _normalise(inp: NlmeRecordInput, i: Int, rf: _FP, ri: _IP) -> Int:
     var cmt_word = 0   # the engine's 1-based dose compartment (nlme/layout.mojo RI_CMT)
     var ss = 0
     var addl = 0
+    var ok = _OK       # lane w802: _OK_RATE1 / _OK_RATE2 for an admitted dose row with a modelled rate / duration
     var dose = ev == EVID_DOSE or ev == EVID_RESET_DOSE
     if dose:
         if not is_finite32(amt) or amt < Float32(0.0):
             return _BAD_AMT
-        if rate == Float32(-1.0) or rate == Float32(-2.0):
-            return _BAD_RATE_MODELLED
-        if not is_finite32(rate) or rate < Float32(0.0):
+        # RATE 0 a bolus, > 0 an infusion's rate, -1 the model's rate R1, -2 the model's duration D1 (the module
+        # note; lane w802: -1 and -2 were refused here)
+        if not is_finite32(rate):
             return _BAD_RATE
+        if rate < Float32(0.0):
+            if rate == Float32(-1.0):
+                ok = _OK_RATE1
+            elif rate == Float32(-2.0):
+                ok = _OK_RATE2
+            else:
+                return _BAD_RATE
         if not _whole(ss_f) or ss_f < Float32(0.0) or ss_f > Float32(2.0):
             return _BAD_SS
         ss = Int(ss_f)
         if not _whole(addl_f) or addl_f < Float32(0.0):
             return _BAD_ADDL
         addl = Int(addl_f)
-        if (ss > 0 or addl > 0) and not (is_finite32(ii) and ii > Float32(0.0)):
-            return _BAD_II
+        if ss > 0 or addl > 0:
+            if ss > 0 and amt == Float32(0.0) and rate != Float32(0.0):
+                # the steady-state infusion record (lane w802; refused before by its II 0): RATE > 0 or -1, II 0,
+                # no ADDL
+                if rate == Float32(-2.0):
+                    return _BAD_SS_DURATION
+                if ii != Float32(0.0) or addl > 0:
+                    return _BAD_SS_RATE_II
+            elif not (is_finite32(ii) and ii > Float32(0.0)):
+                return _BAD_II
         # TOMBSTONE: the refusal of a steady-state infusion longer than II (_BAD_SS_INFUSION) deleted 2026-11-29 by
         # lane pkpd-unify-1: the engine's closed-form steady state keeps the earlier infusions still running.
         if not _whole(cmt_f):
@@ -214,6 +295,8 @@ def _normalise(inp: NlmeRecordInput, i: Int, rf: _FP, ri: _IP) -> Int:
             cmt_word = 1
         else:
             return _BAD_CMT
+        if ok != _OK and cmt_word != 1:
+            return _BAD_RATE_CMT
     elif ev == EVID_OBS:
         # an observation is the central concentration
         if not _whole(cmt_f):
@@ -232,17 +315,21 @@ def _normalise(inp: NlmeRecordInput, i: Int, rf: _FP, ri: _IP) -> Int:
     ri[i * RI_STRIDE + RI_CMT] = Int32(cmt_word)
     ri[i * RI_STRIDE + RI_SS] = Int32(ss)
     ri[i * RI_STRIDE + RI_ADDL] = Int32(addl)
-    return _OK
+    return ok
 
 
 def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int) -> Int:
     """Lane pmx-gaps-1: the first sorted row of the subject's rows [r0, r1) at which the dosing engine's queues
-    (PK_STREAMS_MAX running infusions, PK_PENDING_MAX pending ADDL series) would overflow, else -1. The queues depend
-    on the record times only (F = 1, no lag, no modelled rates in this family), never on the parameters, so this
-    holds for every evaluation of the fit. First a bound that only grows (every infusion copy a row can start, every
-    ADDL row; zeroed at a reset): a subject within the limits by it is done in one pass over its rows. Only a subject
-    over the bound runs the engine's own events with an empty state (PK_METHOD_MODAL with `PkNoModal`: the streams
-    and pending series and nothing else)."""
+    (PK_STREAMS_MAX running infusions, PK_PENDING_MAX pending ADDL series) would overflow, else -1. For the records
+    whose times do not depend on a parameter (a bolus, RATE > 0 with F 1 and no lag) the queues depend on the record
+    times only, so this holds for every evaluation of the fit. First a bound that only grows (every infusion copy a
+    row can start, every ADDL row; zeroed at a reset): a subject within the limits by it is done in one pass over
+    its rows. Only a subject over the bound runs the engine's own events with an empty state (PK_METHOD_MODAL with
+    `PkNoModal`: the streams and pending series and nothing else).
+    Lane w802: an infusion whose duration is a parameter's (RATE -1, RATE -2, or RATE > 0 into CMT 1 with F1
+    estimated) is not counted here, because how many of its copies overlap is not the data's: the count is not known
+    before the parameters are. A value of the parameters that would overflow the queues gives that subject's
+    prediction NaN in that evaluation (the engine's PK_ERR_QUEUE), which the search steps back from."""
     var streams = 0
     var pend = 0
     var over = False
@@ -309,34 +396,51 @@ def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int) -> Int:
     return -1
 
 
+def nlme_rate_param_check(rec: NlmeRecords, has_r: Bool, has_d: Bool) raises:
+    """Lane w802, every public call: a RATE -1 record takes the model's rate R1 and a RATE -2 record its duration
+    D1, so a model that does not name the one a record needs is refused with that record (the first, in input
+    order). Two words `nlme_records` noted in its one pass: nothing is read from the records here."""
+    if rec.rate_r >= 0 and not has_r:
+        raise Error("ValueError: RATE -1 takes the model's infusion rate R1, which this model does not have (record "
+                    + String(rec.rate_r) + "); name 'R1' in dose_parameters (NONMEM: $PK R1 = ...), or give the "
+                    + "rate as a number")
+    if rec.rate_d >= 0 and not has_d:
+        raise Error("ValueError: RATE -2 takes the model's infusion duration D1, which this model does not have "
+                    + "(record " + String(rec.rate_d) + "); name 'D1' in dose_parameters (NONMEM: $PK D1 = ...), or "
+                    + "give RATE as AMT over the duration")
+
+
 def nlme_dose_param_check(rec: NlmeRecords) raises:
-    """Lane pmx-gaps-2, run only for a fit that estimates ALAG1 or F1 (the columns' extended width): every dose into
-    CMT 1 is a bolus without steady state, as the estimated lag and bioavailability are built for (an infusion's
-    duration and a steady state would depend on them too). One task per subject; a refusal names the input record."""
+    """Run only for a fit that estimates ALAG1 (the columns' extended width): no dose into CMT 1 is an SS 2 dose,
+    which the dosing engine does not place under a lag time (pkpd/engine.mojo `PK_ERR_SS2_LAG`; an estimated lag is
+    never 0). One task per subject; a refusal names the input record.
+    Lane w802: this was the refusal of every infusion and every steady-state dose into CMT 1 under an estimated
+    ALAG1 or F1 (lane pmx-gaps-2). The modal state now carries them (nlme/pk.mojo `HdModal`: boluses and their
+    steady states by the folded coefficients, infusions by `modal_stream` and `modal_ss`), so only the engine's own
+    refusal is left, and a fit that estimates F1, R1 or D1 without ALAG1 makes no pass here at all."""
     var n_sub = rec.n_sub
     var first = List[Int](length=max(1, n_sub), fill=-1)
     var fp = _WP(unsafe_from_address=Int(first.unsafe_ptr()))
-    var rf = _FP(unsafe_from_address=Int(rec.rf.unsafe_ptr()))
     var ri = _IP(unsafe_from_address=Int(rec.ri.unsafe_ptr()))
     var off = _IP(unsafe_from_address=Int(rec.sub_off.unsafe_ptr()))
 
-    def subject(s: Int) {imm fp, imm rf, imm ri, imm off}:
+    def subject(s: Int) {imm fp, imm ri, imm off}:
         for r in range(Int(off[s]), Int(off[s + 1])):  # driver-loop: over one subject's rows (admission, once per call)
             var ev = Int(ri[r * RI_STRIDE + RI_EVID])
             if ev != EVID_DOSE and ev != EVID_RESET_DOSE:
                 continue
             if Int(ri[r * RI_STRIDE + RI_CMT]) != 1:
                 continue
-            if rf[r * RF_STRIDE + RF_RATE] > Float32(0.0) or Int(ri[r * RI_STRIDE + RI_SS]) > 0:
+            if Int(ri[r * RI_STRIDE + RI_SS]) == 2:
                 fp[s] = r
                 return
 
     host_parallelize(subject, n_sub)
     for s in range(n_sub):  # driver-loop: over the subjects' first refused rows (admission, once per call)
         if first[s] >= 0:
-            raise Error("ValueError: record " + String(rec.order[first[s]]) + " is an infusion or a steady-state "
-                        "dose into CMT 1; with ALAG1 or F1 estimated (dose_parameters) every dose into CMT 1 must be "
-                        "a bolus without SS")
+            raise Error("ValueError: record " + String(rec.order[first[s]]) + " is an SS 2 dose into CMT 1; with "
+                        "ALAG1 estimated (dose_parameters) a steady state cannot be added to the amounts already "
+                        "there (SS 2 under a lag time); give SS 1, or the regimen's doses as records")
     _ = first^
 
 
@@ -356,19 +460,28 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     var chunk = (n + tasks - 1) // tasks
     # per chunk: the first refused record and its code; whether it is in order
     var bad = List[Int](length=tasks * 2, fill=-1)
-    var unsorted = List[Int](length=tasks, fill=0)
+    # then (lane w802) per chunk its first RATE -1 and first RATE -2 dose, each as record + 1
+    var unsorted = List[Int](length=tasks * 3, fill=0)
     var bp = _WP(unsafe_from_address=Int(bad.unsafe_ptr()))
     var up = _WP(unsafe_from_address=Int(unsorted.unsafe_ptr()))
     var order = List[Int](length=n, fill=0)
     var op = _WP(unsafe_from_address=Int(order.unsafe_ptr()))
 
-    def check(task: Int) {imm inp, imm rfp, imm rip, imm bp, imm up, imm op, imm chunk, imm n}:
+    def check(task: Int) {imm inp, imm rfp, imm rip, imm bp, imm up, imm op, imm chunk, imm n, imm tasks}:
         var lo = task * chunk
         var hi = min(n, lo + chunk)
         for i in range(lo, hi):  # driver-loop: over one chunk's records (the chunks run in parallel)
             op[i] = i
             var code = _normalise(inp, i, rfp, rip)
             if code != _OK:
+                if code < _OK:
+                    # lane w802: an admitted dose with a modelled rate (-1) or duration (-2): the chunk's first of
+                    # each as record + 1 (0: none), in the chunk's two words after the `unsorted` words (the test
+                    # above is the one every record took before)
+                    var slot = tasks + 2 * task + (0 if code == _OK_RATE1 else 1)
+                    if up[slot] == 0:
+                        up[slot] = i + 1
+                    continue
                 bp[2 * task] = i
                 bp[2 * task + 1] = code
                 return
@@ -391,6 +504,11 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     for task in range(tasks):  # driver-loop: over the chunks
         if unsorted[task] != 0:
             sorted_already = False
+        # the chunks are in input order: the first chunk that saw one holds the first record
+        if out.rate_r < 0 and unsorted[tasks + 2 * task] != 0:
+            out.rate_r = unsorted[tasks + 2 * task] - 1
+        if out.rate_d < 0 and unsorted[tasks + 2 * task + 1] != 0:
+            out.rate_d = unsorted[tasks + 2 * task + 1] - 1
     if not sorted_already:
         var span = Span(unsafe_ptr=order.unsafe_ptr(), length=n)
 

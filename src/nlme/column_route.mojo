@@ -6,8 +6,8 @@ public call from the request's spec words. The tests the columns made before (la
 `_ext`, `_ext_records`, moved here unchanged) plus the method word the backends read at construction (lane nlme-2),
 so every column (nlme/host_column.mojo, nlme/device_column.mojo, the routes of nlme/route_*.mojo) picks the same
 one. Typed Mojo only, no allocation."""
-from nlme.layout import SP_METHOD, SP_MODEL, MK3, model_width, SP_EXT, SP_ALAG_K, SP_F_K, METHOD_LAPLACE
-from nlme.records import NlmeRecords, nlme_dose_param_check
+from nlme.layout import SP_METHOD, SP_MODEL, MK3, model_width, SP_EXT, SP_ALAG_K, SP_R_K, SP_D_K, METHOD_LAPLACE
+from nlme.records import NlmeRecords, nlme_dose_param_check, nlme_rate_param_check
 from nlme.fit import NlmeRequest
 
 
@@ -29,7 +29,15 @@ def nlme_laplace(req: NlmeRequest) -> Bool:
     return Int(req.spec[SP_METHOD]) == METHOD_LAPLACE
 
 
+def nlme_rate_records(rec: NlmeRecords, req: NlmeRequest) raises:
+    """Lane w802, every public call at every width: the records whose RATE is the model's rate (-1) or duration (-2)
+    against the model's R1 and D1 (nlme/records.mojo `nlme_rate_param_check`: two words of the admitted records and
+    two spec words, no pass over the records)."""
+    nlme_rate_param_check(rec, Int(req.spec[SP_R_K]) >= 0, Int(req.spec[SP_D_K]) >= 0)
+
+
 def nlme_ext_records(rec: NlmeRecords, req: NlmeRequest) raises:
-    """The extended width's admission (ALAG1 / F1: boluses into CMT 1 only)."""
-    if Int(req.spec[SP_ALAG_K]) >= 0 or Int(req.spec[SP_F_K]) >= 0:
+    """The extended width's admission: with ALAG1 estimated, no SS 2 dose into CMT 1 (nlme/records.mojo
+    `nlme_dose_param_check`; lane w802: the estimated F1 alone makes no pass over the records any more)."""
+    if Int(req.spec[SP_ALAG_K]) >= 0:
         nlme_dose_param_check(rec)
