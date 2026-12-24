@@ -63,8 +63,8 @@ from core.special_erf_d64 import sx_erfcx
 from core.tails_d64 import (
     _d_gamma_log_front, _d_stirling_tail, d_beta_log_front, d_betainc, d_betaincc, d_chdtr, d_chdtrc, d_chi2_logpdf,
     d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gamma_lead_log, d_gamma_low_log, d_gammainc, d_gammaincc,
-    d_gammaincinv, d_gammainccinv, d_log_gamma_tail, d_log_ndtr, d_norm_logpdf, d_normal_sf2, d_stdtr, d_stdtrit,
-    d_t_logpdf,
+    d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_norm_logpdf, d_normal_sf2, d_stdtr,
+    d_stdtrit, d_t_logpdf,
 )
 
 #: the distributions, one row each in every table below (scipy.stats' name, its shape parameters in SciPy's order)
@@ -329,9 +329,28 @@ def _hazard_side(dist: Int) -> Int:
 
 
 @always_inline
+def _log1p_product(c: D64, x: D64) -> D64:
+    """log(1 + c x), c and x finite: log |c| + log |x| where the product is above the float64 range (lane w834)."""
+    var p = dmul(c, x)
+    if deq(p, D64_INF):
+        return dadd(dlog(dabs(c)), dlog(dabs(x)))
+    return sd_log1p(p)
+
+
+@always_inline
+def _expm1_over(t: D64, c: D64) -> D64:
+    """expm1(t) / c, t a multiple of c != 0: e^(t - log |c|) with c's sign where e^t nears the end of the float64 range, which a
+    large c brings back into it (lane w834)."""
+    if dgt(t, _SEVEN_HUNDRED):
+        var far = dexp(dsub(t, dlog(dabs(c))))
+        return dneg(far) if dlt(c, D64_ZERO) else far
+    return ddiv(sd_expm1(t), c)
+
+
+@always_inline
 def _gev_log(x: D64, c: D64) -> D64:
     """genextreme's log E = log1p(-c x) / c, -x at c = 0."""
-    return dneg(x) if deq(c, D64_ZERO) else ddiv(sd_log1p(dneg(dmul(c, x))), c)
+    return dneg(x) if deq(c, D64_ZERO) else ddiv(_log1p_product(dneg(c), x), c)
 
 
 @always_inline
@@ -352,7 +371,7 @@ def _hazard_of[DIST: Int](x: D64, s1: D64, s2: D64) -> D64:
     elif DIST == CONT_PARETO:
         return dmul(s1, dlog(x))
     elif DIST == CONT_GENPARETO:
-        return x if deq(s1, D64_ZERO) else ddiv(sd_log1p(dmul(s1, x)), s1)
+        return x if deq(s1, D64_ZERO) else ddiv(_log1p_product(s1, x), s1)
     elif DIST == CONT_RAYLEIGH:
         return dmul(D64_HALF, dmul(x, x))
     elif DIST == CONT_POWERLAW:
@@ -413,11 +432,11 @@ def hazard_inverse[DIST: Int](w: D64, e: D64, s1: D64, s2: D64) -> D64:
     elif DIST == CONT_GUMBEL_L:
         return w
     elif DIST == CONT_GENEXTREME:
-        return dneg(w) if deq(s1, D64_ZERO) else dneg(ddiv(sd_expm1(dmul(s1, w)), s1))
+        return dneg(w) if deq(s1, D64_ZERO) else dneg(_expm1_over(dmul(s1, w), s1))
     elif DIST == CONT_PARETO:
         return dexp(ddiv(e, s1))
     elif DIST == CONT_GENPARETO:
-        return e if deq(s1, D64_ZERO) else ddiv(sd_expm1(dmul(s1, e)), s1)
+        return e if deq(s1, D64_ZERO) else _expm1_over(dmul(s1, e), s1)
     elif DIST == CONT_RAYLEIGH:
         return dsqrt(dmul(D64_TWO, e))
     elif DIST == CONT_POWERLAW:
@@ -1432,8 +1451,11 @@ def _logpdf_inside[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> 
     elif DIST == CONT_GENPARETO:
         if deq(s1, D64_ZERO):
             return dneg(x)
+        var p = dmul(s1, x)
+        if deq(p, D64_INF):  # (`_log1p_product`'s range)
+            return dneg(ddiv(dmul(dadd(s1, D64_ONE), dadd(dlog(s1), dlog(x))), s1))
         # (at the finite end of c < 0 the rounded product may pass -1 by one place)
-        return dneg(ddiv(sd_xlog1py(dadd(s1, D64_ONE), dmax(dneg(D64_ONE), dmul(s1, x))), s1))
+        return dneg(ddiv(sd_xlog1py(dadd(s1, D64_ONE), dmax(dneg(D64_ONE), p)), s1))
     elif DIST == CONT_RAYLEIGH:
         return dsub(dlog(x), dmul(D64_HALF, dmul(x, x)))
     elif DIST == CONT_POWERLAW:
