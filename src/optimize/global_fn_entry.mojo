@@ -54,7 +54,7 @@ from optimize.search_request import (
 )
 from optimize.search_run import SearchRun
 from optimize.words import MIN_LBFGS, MIN_NELDER_MEAD, XF_C1, XF_C2, XF_GTOL, XF_NORM
-from randstreams.qmc import SOBOL_MAX_DIM, halton_table, sobol_table
+from randstreams.qmc import halton_table, sobol_table
 
 #: the generations between two reads of a device's state words (a read waits for the queue)
 comptime _GENERATIONS_PER_READ = 16
@@ -208,9 +208,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     if given:
         r.write(DS_LEN, _unit_words(call.array(2), limits, whole, n))
     elif init == 1:
-        if n > SOBOL_MAX_DIM:
-            raise call.refuse("init='sobol' takes at most " + String(SOBOL_MAX_DIM) + " variables")
-        r.points(sobol_table(n, True, call.seed()), 0, members, DS_LEN)
+        r.points(sobol_table(n, True, call.seed(), on_device=DEVICE), 0, members, DS_LEN)
     elif init == 2:
         r.points(halton_table(n, True, call.seed()), 0, members, DS_LEN)
     else:
@@ -700,8 +698,6 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
         while two < more:  # small-loop(over the powers of two: a Sobol sample's balance)
             two *= 2
         more = two
-        if n > SOBOL_MAX_DIM:
-            raise call.refuse("sampling_method='sobol' takes at most " + String(SOBOL_MAX_DIM) + " variables")
     if more > 65536 or iters > 65536 or more * iters > 65536:
         raise call.refuse("at most 65536 points are sampled: every one is compared with every other")
     var room = more * iters
@@ -711,7 +707,7 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     q[PQ_PLAN] = Int32(block_put(a, plan))
     q[PQ_SLOTS] = Int32(plan_slots(plan))
     q[PQ_ROOM] = Int32(room)
-    var table = sobol_table(n, False, UInt64(0)) if sobol else halton_table(n, False, UInt64(0))
+    var table = sobol_table(n, False, UInt64(0), on_device=DEVICE) if sobol else halton_table(n, False, UInt64(0))
     var pairs = List[Float32](capacity=2 * n)
     for j in range(n):  # admission: the variables' bounds
         pairs.append(limits[j])

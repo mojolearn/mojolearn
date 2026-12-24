@@ -112,8 +112,8 @@ from core.d64_words import (
     dv, dw,
 )
 from randstreams.fill import RS_UNIFORM, RS_NORMAL, RS_EXPONENTIAL, RS_GAMMA
-from randstreams.qmc import QmcTable, sobol_table, halton_table, QMC_SOBOL, QMC_HALTON
-from randstreams.qmc import given_table, latin_begin, latin_table, LATIN_MAX_DIM, QMC_GIVEN, SOBOL_MAX_DIM
+from randstreams.qmc import QmcTable, sobol_table, halton_table, QMC_SOBOL, QMC_HALTON, SOBOL_WIDE_BITS
+from randstreams.qmc import given_table, latin_begin, latin_table, LATIN_MAX_DIM, QMC_GIVEN
 from randstreams.qmc_improve import QMC_AS_DRAWN, QMC_LLOYD, QMC_RANDOM_CD, qmc_improve_admit
 from randstreams.run import RS_RUN_IMPROVE
 from randstreams.stream_admit import (
@@ -774,6 +774,14 @@ def _latin_tables(slot: _SlotPtr, n: Int, count: Int, mut tables: List[QmcTable]
     return 0
 
 
+def _sequence(kind: Int, d: Int, scramble: Bool, seed: UInt64, bits: Int) raises -> QmcTable:
+    """The table of a Sobol (of `bits` bits) or Halton sequence, in the form this library's column draws from. Once per
+    engine."""
+    if kind == RANDSTREAM_KIND_SOBOL:
+        return sobol_table(d, scramble, seed, bits, on_device=not MEMBER_ROUTE_COLUMN_HOST)
+    return halton_table(d, scramble, seed)
+
+
 def _engine_like(slot: _SlotPtr, seed: UInt64, bits: Int) raises -> RandStreamSlot:
     """A new engine of `slot`'s class and parameters, scrambled (SciPy's `_init_quad`), of its own seed: the caller's own, in
     no store."""
@@ -784,8 +792,7 @@ def _engine_like(slot: _SlotPtr, seed: UInt64, bits: Int) raises -> RandStreamSl
     own.limit = slot[].limit
     own.improve = slot[].improve
     if own.kind == RANDSTREAM_KIND_SOBOL or own.kind == RANDSTREAM_KIND_HALTON:
-        var table = sobol_table(own.d, True, seed, bits) if own.kind == RANDSTREAM_KIND_SOBOL else halton_table(own.d, True,
-                                                                                                                seed)
+        var table = _sequence(own.kind, own.d, True, seed, bits)
         swap(own.table, table.words)
     else:
         own.table = [slot[].table[0], UInt32(1)]  # (a LatinHypercube's: its strength, scrambled)
@@ -866,26 +873,26 @@ def qmc_engine_tables(state: Int, kind_in: Int, d_in: Int, bits: Int, n: Int, co
         slot[].state[3] = Int64(slot[].generated)
     else:
         seed = seed_of_none(SEED_NONE_SAMPLER, String("qmc_quad"))
-        tables.append(sobol_table(d, True, seed, bits) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, True, seed))
+        tables.append(_sequence(kind, d, True, seed, bits))
     var spawn = rs_stream(seed, RS_TAG_SPAWN)
     for k in range(1, count):  # driver-loop: over the engines (one an estimate)
         var own = _spawned(spawn, k)
-        tables.append(sobol_table(d, True, own, bits) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, True, own))
+        tables.append(_sequence(kind, d, True, own, bits))
     return first
 
 
 def _sobol_maxn(slot: _SlotPtr, n: Int) -> Error:
     """SciPy's words when a Sobol' draw passes its 2**bits points (stats/_qmc.py Sobol._random :1852-1860; lane w680,
-    T11), the bits read back from the limit (2**bits) on this refusal only."""
+    T11), the bits read back from the limit (2**bits, 2**53 for more bits) on this refusal only."""
     var bits = 0
-    for k in range(33):  # small-loop(the exponent of the limit, on the refusal only)
+    for k in range(SOBOL_WIDE_BITS + 1):  # small-loop(the exponent of the limit, on the refusal only)
         if (1 << k) == slot[].limit:
             bits = k
     var total = slot[].generated + n
     var text = ("ValueError: At most 2**" + String(bits) + "=" + String(slot[].limit) + " distinct points can be "
                 + "generated. " + String(slot[].generated) + " points have been previously generated, then: n="
                 + String(slot[].generated) + "+" + String(n) + "=" + String(total) + ". ")
-    if bits < 32:
+    if bits < SOBOL_WIDE_BITS:
         text += "Consider increasing `bits`."
     return Error(text)
 
@@ -972,9 +979,8 @@ def _new(call: _CallPtr) raises:
         var d = Int(w.word(QMC_W_D, 0.0))
         var scramble = w.word(QMC_W_SCRAMBLE, 1.0) != 0.0
         var seed = _qmc_seed(w, kind, scramble)
-        var bits = Int(w.word(QMC_W_BITS, Float64(QMC_BITS_DEFAULT)))  # Sobol's (the schema checked 1 .. 32)
-        var table = sobol_table(d, scramble, seed, bits) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, scramble,
-                                                                                                              seed)
+        var bits = Int(w.word(QMC_W_BITS, Float64(QMC_BITS_DEFAULT)))  # Sobol's (the schema checked 1 .. 64)
+        var table = _sequence(kind, d, scramble, seed, bits)
         slot.d = d
         slot.seed = seed
         slot.limit = Int(table.limit)
@@ -1427,11 +1433,9 @@ def _law_new(mut slot: RandStreamSlot, w: _Options) raises:
             raise Error("ValueError: Dimension of `engine` must be 1.")
         return
     var seed = _qmc_seed(w, slot.kind, True)
-    # (past the dimensions randstreams/qmc.mojo holds Sobol' initial numbers for, a scrambled Halton of the same seed)
-    var sobol = engine_d <= SOBOL_MAX_DIM
-    var table = sobol_table(engine_d, True, seed, QMC_BITS_DEFAULT) if sobol else halton_table(engine_d, True, seed)
+    var table = _sequence(RANDSTREAM_KIND_SOBOL, engine_d, True, seed, QMC_BITS_DEFAULT)
     var own = RandStreamSlot()
-    own.kind = RANDSTREAM_KIND_SOBOL if sobol else RANDSTREAM_KIND_HALTON
+    own.kind = RANDSTREAM_KIND_SOBOL
     own.d = engine_d
     own.seed = seed
     own.limit = Int(table.limit)
@@ -1475,6 +1479,7 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             r.mean.append(dw(slot[].numbers[j]))
         for e in range(d, len(slot[].numbers)):  # driver-loop: over the covariance's factor (a parameter)
             r.root.append(dw(slot[].numbers[e]))
+    var made = List[UInt32]()  # the table this call makes; a Sobol or Halton engine's own is read where it is
     if r.kind == RANDSTREAM_KIND_DISK:
         # its sample is drawn whole, and improved where the engine says so, before the run: as many points as there is room
         # for, so perhaps fewer samples than n, or trials than n_trials (SciPy's)
@@ -1484,7 +1489,7 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         r.kind = QMC_GIVEN
         r.improve = QMC_AS_DRAWN
         r.limit = table.limit
-        swap(r.table, table.words)
+        swap(made, table.words)
         if not counting:
             r.n = Int(r.limit)
     elif r.kind == RANDSTREAM_KIND_LATIN:
@@ -1495,7 +1500,7 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         r.place = r.first
         latin_begin(table.words, r.seed, r.first)
         r.limit = UInt64(per)
-        swap(r.table, table.words)
+        swap(made, table.words)
         if not counting:
             r.first = 0  # (the table is one hypercube, its points from the first)
     else:
@@ -1503,15 +1508,22 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         r.first = UInt64(_points_taken(engine, points, _qmc_who(engine, "random")))
         r.place = r.first
         r.limit = UInt64(engine[].limit)
-        r.table = engine[].table.copy()
     slot[].wide = List[UInt64](length=r.n * d, fill=UInt64(0))
     if r.n > 0:
         var dst = LawU64P(unsafe_from_address=Int(slot[].wide.unsafe_ptr()))
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            law_run_host(r, dst)
+        if r.kind == RANDSTREAM_KIND_SOBOL or r.kind == RANDSTREAM_KIND_HALTON:
+            _law_run(r, engine[].table, dst)  # (written once, when the engine was made)
         else:
-            law_run_on_device(r, dst)
+            _law_run(r, made, dst)
     slot[].generated += r.n
+
+
+def _law_run(r: LawRun, table: List[UInt32], dst: LawU64P) raises:
+    """The run on this library's column; the table is only read."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        law_run_host(r, table, dst)
+    else:
+        law_run_on_device(r, table, dst)
 
 
 def _disk_side(w: _Options, mut tail: _Tail, given: Int, cols: Int, d: Int, default: Float64) raises -> List[Float64]:

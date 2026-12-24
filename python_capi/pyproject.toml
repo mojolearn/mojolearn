@@ -95,7 +95,8 @@ version = { attr = "mojolearn._generated_constants.__version__" }
 # at run time beside the models (audit w591a: a wheel built from this file carried none, so its verify refused)
 mojolearn = ["lib/*.so", "lib/*.so.*", "lib/*.dylib", "lib/columns.json", "lib/*.metallib", "models/mnist-12-opset13.onnx",
              "models/MNIST-NOTICE.txt", "models/mobilenet_v3_small.onnx", "models/MOBILENET-NOTICE.txt",
-             "models/bert_tiny.onnx", "models/BERT-NOTICE.txt", "models/verify_index.rows", "models/verify_table_*.rows"]
+             "models/bert_tiny.onnx", "models/BERT-NOTICE.txt", "models/sobol_directions.bin",
+             "models/SOBOL-NOTICE.txt", "models/verify_index.rows", "models/verify_table_*.rows"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

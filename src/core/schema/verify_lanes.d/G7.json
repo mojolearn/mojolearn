@@ -1139,7 +1139,7 @@
    ]},
   {"lane": "identity.fn-randstreams-qmc.sobol-plain", "old_case": "randstreams.py:fn-randstreams-qmc (sobol_plain)", "profile": "identity", "note": "Sobol(5, scramble=False).random(64)", "estimator": "Sobol", "construct": {"d": 5, "scramble": false}, "fit": false,
    "call": {"method": "random", "keywords": {"n": 64}, "input": "none"}},
-  {"lane": "identity.fn-randstreams-qmc.sobol-scrambled", "old_case": "randstreams.py:fn-randstreams-qmc (sobol_scrambled)", "profile": "identity", "note": "Sobol(37, rng=3) (every row of the direction table): random_base2(5), fast_forward(3), then random(29) (an offset slice); bits None is 30 (SciPy's), whose float32 points are the 32-bit sequence's (24 bits kept: lane w680, T11, rng was seed)", "estimator": "Sobol", "construct": {"d": 37, "rng": 3}, "fit": false,
+  {"lane": "identity.fn-randstreams-qmc.sobol-scrambled", "old_case": "randstreams.py:fn-randstreams-qmc (sobol_scrambled)", "profile": "identity", "note": "Sobol(37, rng=3) (every compiled row of the direction table; the packaged ones: qmc_sobol_w788.json): random_base2(5), fast_forward(3), then random(29) (an offset slice); bits None is 30 (SciPy's), whose float32 points are the 32-bit sequence's (24 bits kept: lane w680, T11, rng was seed)", "estimator": "Sobol", "construct": {"d": 37, "rng": 3}, "fit": false,
    "calls": [
      {"method": "random_base2", "values": [{"key": "m", "kind": "int", "integer": 5}]},
      {"method": "fast_forward", "values": [{"key": "n", "kind": "int", "integer": 3}]},

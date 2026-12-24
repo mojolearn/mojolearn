@@ -1,0 +1,58 @@
+{
+  "source": "lane w788 (2026-12-23): stats.qmc.Sobol to 21,201 dimensions and 64 bits, against SciPy 1.18.1 (scipy/stats/_qmc.py Sobol). The answers past dimension 37 are SciPy's own points, written here by `python3 tools/ops/gen_sobol_table.py --fill`; the others are worked by hand.",
+  "cases": [
+    {"name": "w788_sobol_last_dimensions",
+     "fixture": "Sobol(21201, scramble=False), point 174762, whose Gray code is eighteen ones: each coordinate is the exclusive or of the first eighteen directions, every initial number of a polynomial of degree 18 among them. SciPy's own point at dimensions 38, 1111, 2000, 4000, 8000, 12000, 16000, 20000, 21200 and 21201",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 21201}, {"param": "scramble", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fast_forward", "values": [{"key": "n", "kind": "int", "integer": 174762}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}],
+        "expect": [{"of": "points", "at": [37, 1110, 1999, 3999, 7999, 11999, 15999, 19999, 21199, 21200], "values": [0.20012283325195312, 0.5781974792480469, 0.07506942749023438, 0.5456733703613281, 0.9226188659667969, 0.4823341369628906, 0.3422279357910156, 0.8350028991699219, 0.6319923400878906, 0.6469993591308594], "tolerance": 0}]}
+     ]},
+    {"name": "w788_sobol_past_the_last",
+     "fixture": "Sobol(21202) is refused in SciPy's words",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 21202}],
+     "refusal": {"text": "ValueError: Maximum supported dimensionality is 21201."}},
+    {"name": "w788_sobol_wide_positions",
+     "fixture": "Sobol(1, scramble=False, bits=64): point 2^40 + 5 has the Gray code 2^40 + 2^39 + 7, so it is 1/2 + 1/4 + 1/8 and 3 / 2^41, which a float32 drops: 0.875; the next, 2^40 + 6, has 2^40 + 2^39 + 5: 1/2 + 1/8. reset() is the first point again, and random_base2(2) after it the first four",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 1}, {"param": "scramble", "kind": "bool", "value": false}, {"param": "bits", "kind": "int", "value": 64}],
+     "calls": [
+       {"method": "fast_forward", "values": [{"key": "n", "kind": "int", "integer": 1099511627781}], "expect": [{"of": "num_generated", "values": [1099511627781]}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 2}], "expect": [{"of": "points", "values": [0.875, 0.625], "tolerance": 0, "dtype": "F32"}]},
+       {"method": "reset", "expect": [{"of": "num_generated", "values": [0]}]},
+       {"method": "random_base2", "values": [{"key": "m", "kind": "int", "integer": 2}], "expect": [{"of": "points", "values": [0.0, 0.5, 0.75, 0.25], "tolerance": 0, "dtype": "F32"}]}
+     ]},
+    {"name": "w788_sobol_bits_33_end",
+     "fixture": "Sobol(1, bits=33) holds 2^33 = 8589934592 points: the one after them is SciPy's ValueError in its words",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 1}, {"param": "bits", "kind": "int", "value": 33}],
+     "calls": [
+       {"method": "fast_forward", "values": [{"key": "n", "kind": "int", "integer": 8589934592}], "expect": [{"of": "num_generated", "values": [8589934592]}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}],
+        "refusal": {"text": "ValueError: At most 2**33=8589934592 distinct points can be generated. 8589934592 points have been previously generated, then: n=8589934592+1=8589934593. Consider increasing `bits`."}}
+     ]},
+    {"name": "w789_sobol_base2_past_bits",
+     "fixture": "Sobol(1, bits=33).random_base2(34) asks for 2^34 = 17179869184 points of 2^33 = 8589934592: SciPy's balance rule holds (0 + 2^34 is a power of 2), and its random(2**34) refuses in its words",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 1}, {"param": "bits", "kind": "int", "value": 33}],
+     "calls": [
+       {"method": "random_base2", "values": [{"key": "m", "kind": "int", "integer": 34}],
+        "refusal": {"text": "ValueError: At most 2**33=8589934592 distinct points can be generated. 0 points have been previously generated, then: n=0+17179869184=17179869184. Consider increasing `bits`."}}
+     ]},
+    {"name": "w789_normal_qmc_three_calls",
+     "fixture": "MultivariateNormalQMC of 38 zeros, its engine a scrambled Sobol of 38 dimensions (past the compiled ones): random(1) three times is random(3) of another of the same seed, row by row, bit for bit, since a law reads its engine's one table and goes on from where it stood",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 38}],
+     "calls": [
+       {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"param": "rng", "kind": "int", "value": 5}]}, "as": "$one"},
+       {"method": "random", "on": "$one", "as": "$whole", "values": [{"key": "n", "kind": "int", "integer": 3}], "expect": [{"of": "points", "count": 114, "finite": true}]},
+       {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"param": "rng", "kind": "int", "value": 5}]}, "as": "$three"},
+       {"method": "random", "on": "$three", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"same_as": "$whole", "ref_row": 0}]},
+       {"method": "random", "on": "$three", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"same_as": "$whole", "ref_row": 1}]},
+       {"method": "random", "on": "$three", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"same_as": "$whole", "ref_row": 2}]}
+     ]}
+  ]
+}

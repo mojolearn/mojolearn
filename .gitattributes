@@ -50,6 +50,9 @@
 /src/checks/native_tests/recipe_data_expected.mojo linguist-generated=true
 /src/checks/native_tests/recipe_data_numpy.mojo linguist-generated=true
 /src/transformer/model_catalog_data.mojo linguist-generated=true
+# -- gen_sobol_table.py
+/src/randstreams/sobol_file.mojo linguist-generated=true
+/python_capi/mojolearn_capi/models/sobol_directions.bin binary
 # -- gen_adapters.py: Mojo API (mojo_template.py)
 /src/mojo_api/estimators_generated.mojo linguist-generated=true
 /src/mojo_api/functions_generated.mojo linguist-generated=true

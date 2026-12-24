@@ -126,7 +126,10 @@ CONSOLE_SCRIPTS = "[console_scripts]\nmojolearn = mojolearn_diagnostics:main\n"
 # compiled into a library; they ride every place the models ride (this wheel, the native archive, the MATLAB toolbox)
 PACKAGE_DATA = ("models/mnist-12-opset13.onnx", "models/MNIST-NOTICE.txt",
                 "models/mobilenet_v3_small.onnx", "models/MOBILENET-NOTICE.txt",
-                "models/bert_tiny.onnx", "models/BERT-NOTICE.txt") + VD.packaged_names(ADAPTER / "models")
+                "models/bert_tiny.onnx", "models/BERT-NOTICE.txt",
+                # (lane w788) stats.qmc.Sobol's numbers past dimension 37 (tools/ops/gen_sobol_table.py), read by the core
+                # from the same directory (randstreams/sobol_numbers.mojo)
+                "models/sobol_directions.bin", "models/SOBOL-NOTICE.txt") + VD.packaged_names(ADAPTER / "models")
 # THE LIBRARY CHOICE (adapters/select/mojolearn_select.c, the one place the rule lives): shipped beside the core
 # libraries with the package, and the columns file it reads (one column per line, the selector reads it line-wise)
 SELECT_SOURCE = ROOT / "adapters" / "select" / "mojolearn_select.c"

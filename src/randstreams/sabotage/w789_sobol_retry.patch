@@ -1,0 +1,10 @@
+diff --git a/randstreams/sobol_numbers.mojo b/randstreams/sobol_numbers.mojo
+--- a/randstreams/sobol_numbers.mojo
++++ b/randstreams/sobol_numbers.mojo
+@@ -71,5 +71,5 @@
+     if len(slot[].bytes) > 0:
+         _rows_from(slot[].bytes, words, at, first, last)
+         return
+-    var bytes = _file_bytes()
++    var bytes = List[UInt8](length=SOBOL_FILE_BYTES, fill=UInt8(0))  # SABOTAGE w789-sobol-retry: a failed first read is not tried again
+     _rows_from(bytes, words, at, first, last)

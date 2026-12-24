@@ -18,13 +18,17 @@ closed forms, an independent Philox written here and properties derived in the c
   5  Sobol: the first four unscrambled points of d = 3 are (0,0,0), (1/2,1/2,1/2), (3/4,1/4,1/4), (1/4,3/4,3/4)
      (Gray-code order); every dimension of the first 256 points, plain and scrambled, puts one point in each
      [j/256, (j+1)/256); dimensions 1 and 2 of the first 256 points are a (0, 8, 2)-net (one point in every
-     elementary box of area 2^-8), plain and scrambled.
+     elementary box of area 2^-8), plain and scrambled. Past the compiled dimensions (d = 40, 32 and 64 bits; audit
+     w789): point 5 by hand, from the host's table and from the plan a device is given; scrambled, both give the same
+     points, one of the first 64 in each [j/64, (j+1)/64) of every dimension. Before that, with no packaged file at the
+     place named: refused, and served once the file is there.
   6  Halton: unscrambled dimension 1 is van der Corput (0, 1/2, 1/4, 3/4, ...); dimension 2 at i = 1 is
      floor(2^24 / 3) * 2^-24; scrambled dimension 1 puts one of the first 256 points in each [j/256, (j+1)/256).
 No module state; the standalone wrapper is randstreams/checks/randstreams_main.mojo.
 """
 from std.memory import bitcast
 from std.math import sqrt
+from std.os import getenv, setenv
 from core.philox_neural import neural_block
 from checks.native_tests.testsuite_cases import require
 from randstreams.stream import (
@@ -34,7 +38,8 @@ from randstreams.stream import (
 from randstreams.fill import (
     rs_fill_host, rs_fill_int_host, rs_permutation_host, RS_UNIFORM, RS_NORMAL, RS_EXPONENTIAL, RS_GAMMA,
 )
-from randstreams.qmc import sobol_table, halton_table, qmc_fill_host
+from randstreams.qmc import QmcTable, sobol_table, halton_table, qmc_fill_host
+from randstreams.stream_admit import rs_qmc_base2_count
 from randstreams.stream import rs_poisson_consts, rs_permutation_half
 from randstreams.draws import (
     RsDraw, rsd_run_host, RSD_OP_ELEMENT, RSD_OP_DIRICHLET, RSD_OP_MVN, RSD_OP_WEIGHTED, RSD_BETA, RSD_BINOMIAL,
@@ -293,6 +298,60 @@ def check_sobol() raises:
                         + String(nx) + " x " + String(ny) + ", scramble=" + String(sc))
 
 
+#: the packaged numbers' file, from the repository root, where the checks run
+comptime SOBOL_NUMBERS = "python_capi/mojolearn_capi/models/sobol_directions.bin"
+
+
+def _sobol_fill(t: QmcTable, first: Int, n: Int) raises -> List[UInt64]:
+    """Points first .. first + n - 1 of a table as float64 words, by the host's fill."""
+    var words = List[UInt64](length=n * t.d, fill=UInt64(0))
+    qmc_fill_host[DType.uint64](t, UInt64(first), n,
+                                MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())))
+    _ = len(words)
+    return words^
+
+
+def check_sobol_packaged() raises:
+    # random_base2(34), which an engine of more than 33 bits serves (scipy's 2**m)
+    require(rs_qmc_base2_count(0, 34, String("Sobol.random_base2")) == 17179869184, "sobol: 2^34 points")
+    var before = String(getenv("MOJOLEARN_MODELS_DIR", ""))
+    var file = String(SOBOL_NUMBERS)
+    # the program's first read of the numbers finds no file: refused, and the next one, which does, is served
+    _ = setenv("MOJOLEARN_MODELS_DIR", "/mojolearn-no-such-directory", True)
+    var said = String("")
+    try:
+        _ = sobol_table(38, False, UInt64(0))
+    except error:
+        said = String(error)
+    require(said.find("sobol_directions.bin is not at /mojolearn-no-such-directory") >= 0,
+            "sobol: 38 dimensions without the packaged numbers: '" + said + "'")
+    _ = setenv("MOJOLEARN_MODELS_DIR", String(file[byte=0:file.rfind("/")]), True)
+    # point 5 of 40 dimensions in eighths, by hand (core/schema/verify_lanes.d/qmc_sobol_w789.json's source note)
+    var eighths: List[Int] = [7, 7, 1, 3, 7, 5, 7, 3, 3, 1, 3, 7, 7, 1, 7, 3, 7, 3, 3, 5,
+                              5, 5, 7, 3, 3, 3, 7, 1, 5, 5, 7, 5, 3, 3, 1, 1, 1, 3, 7, 3]
+    for bits in range(32, 65, 32):  # small-loop(a table of 32-bit words, a wide one)
+        var table = sobol_table(40, False, UInt64(0), bits)
+        var plan = sobol_table(40, False, UInt64(0), bits, on_device=True)
+        require(len(plan.words) < len(table.words), "sobol: a device's sequence of 40 dimensions is not held as its plan")
+        var a = _sobol_fill(table, 5, 1)
+        var b = _sobol_fill(plan, 5, 1)
+        for j in range(40):  # small-loop(the dimensions)
+            var want = bitcast[DType.uint64](Float64(eighths[j]) * 0.125)
+            require(a[j] == want, "sobol: point 5, dimension " + String(j + 1) + ", bits " + String(bits))
+            require(b[j] == want, "sobol: point 5 from the plan, dimension " + String(j + 1) + ", bits " + String(bits))
+        var s = _sobol_fill(sobol_table(40, True, UInt64(3), bits), 0, 64)
+        var t = _sobol_fill(sobol_table(40, True, UInt64(3), bits, on_device=True), 0, 64)
+        for j in range(40):  # small-loop(the dimensions)
+            var seen = List[Int](length=64, fill=0)
+            for i in range(64):  # small-loop(the points)
+                require(s[i * 40 + j] == t[i * 40 + j], "sobol: the plan's scrambled points are not the table's")
+                seen[Int(bitcast[DType.float64](s[i * 40 + j]) * 64.0)] += 1
+            for c in range(64):  # small-loop(the strata)
+                require(seen[c] == 1, "sobol scrambled dimension " + String(j + 1) + ", bits " + String(bits) + ": stratum "
+                        + String(c) + " holds " + String(seen[c]) + " points")
+    _ = setenv("MOJOLEARN_MODELS_DIR", before, True)
+
+
 def check_halton() raises:
     var p = _points(False, 2, False, UInt64(0), 8)
     var vdc: List[Float32] = [0.0, 0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875]
@@ -318,6 +377,7 @@ def run_checks() raises:
     check_integers()
     check_permutation()
     check_sobol()
+    check_sobol_packaged()
     check_halton()
     check_draw_moments()
     check_dirichlet_mvn_choice()

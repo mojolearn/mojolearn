@@ -161,10 +161,11 @@ def rs_qmc_take(first: Int, n: Int, limit: Int, who: String) raises:
 
 
 def rs_qmc_base2_count(first: Int, m: Int, who: String) raises -> Int:
-    """`rs_qmc_base2` (bindings/randstreams_door.mojo:515-525): m in [0, 32], then scipy's balance rule (the total
-    drawn stays a power of two). Answers 2**m."""
-    if m < 0 or m > 32:
-        raise Error("ValueError: " + who + ": m must be in [0, 32]")
+    """`rs_qmc_base2` (bindings/randstreams_door.mojo:515-525): m in [0, 53], the longest sequence's (it was
+    32, before `bits` went past 32: audit w789), then scipy's balance rule (the total drawn stays a power of two).
+    Answers 2**m; more points than the engine's own 2**bits are the draw's to refuse, in scipy's words."""
+    if m < 0 or m > 53:
+        raise Error("ValueError: " + who + ": m must be in [0, 53]")
     var n = 1 << m
     var total = first + n
     if (total & (total - 1)) != 0:

@@ -531,10 +531,14 @@
      ]},
 
     {"name": "p3rand_qmc_sobol_d38",
-     "fixture": "capi/tests/smoke_p3rand.h:413-419 p3r_qmc: Sobol(38, scramble=False) refused at NEW (randstreams/qmc.mojo:161-162)",
+     "fixture": "capi/tests/smoke_p3rand.h:413-419 p3r_qmc: Sobol(38, scramble=False), refused before lane w788: every coordinate of the first two points is 0 and 1/2 (m_1 = 1 in every dimension), and of the next two 1/4 or 3/4 (m_2 is 1 or 3)",
      "estimator": "Sobol",
      "construct": [{"param": "d", "kind": "int", "value": 38}, {"param": "scramble", "kind": "bool", "value": false}],
-     "refusal": {"text": "ValueError: randstreams: Sobol needs 1 <= d <= 37, got 38"}},
+     "calls": [
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"of": "points", "count": 38, "in_set": [0.0], "dtype": "F32"}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"of": "points", "count": 38, "in_set": [0.5], "dtype": "F32"}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 2}], "expect": [{"of": "points", "count": 76, "in_set": [0.25, 0.75], "dtype": "F32"}]}
+     ]},
 
     {"name": "p3rand_qmc_sobol_lloyd",
      "fixture": "Sobol(2, optimization='loyd'): a word that names no optimization is refused in SciPy's words (stats/_qmc.py `_select_optimizer`); 'lloyd' and 'random-cd' are served (member_cases_w769.json)",

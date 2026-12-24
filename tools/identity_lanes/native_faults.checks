@@ -237,6 +237,16 @@ checks/native_tests/bayes_check.mojo	bayes/sabotage/diag_device_chains.patch	# c
 # C smoke: smoke_p3rand.h p3r_streams Halton.oracle d3 (exact, would catch)
 checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/halton_radical_shift.patch
 checks/native_tests/oracle_randstreams.mojo	randstreams/sabotage/halton_radical_shift.patch
+# w788-sobol: randstreams/qmc.mojo sobol_expand_at reads m_3 of a packaged dimension changed by 2 and sobol_wide_at drops the
+# Gray code; Sobol past 37 dimensions, or past 32 bits; both columns; caught by randstreams_suite check_sobol_packaged
+# (point 5 of dimensions 38 to 40, by hand)
+checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/w788_sobol.patch
+# w789-sobol-retry: randstreams/sobol_numbers.mojo sobol_rows_into does not read the packaged file again after a failed first
+# read; Sobol past 37 dimensions; both columns; caught by randstreams_suite check_sobol_packaged (no refusal without the file)
+checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/w789_sobol_retry.patch
+# w789-base2-bound: randstreams/stream_admit.mojo rs_qmc_base2_count refuses m past 32; Sobol.random_base2; both columns;
+# caught by randstreams_suite check_sobol_packaged (m = 34); C smoke: member case w789_sobol_base2_past_bits would catch it
+checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/w789_base2_bound.patch
 # NO DEVICE DRIVER: randstreams device column (existing fill_device_first, qmc_device_first): both randstreams drivers are native-check cpu
 # faults-randstreams-poisson-frac (lane w530-t18): randstreams/stream.mojo rs_poisson_at PTRS drops frac(lam); poisson;
 # both columns; caught by randstreams_suite check_draw_moments (the mean of Poisson(47.5) moves by about 0.5, 13 standard errors)
