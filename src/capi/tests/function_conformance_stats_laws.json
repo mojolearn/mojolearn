@@ -938,7 +938,7 @@
       "nnlf": [[[1.0, 0.0, 1.0], [0.0], 1.0737914249175, 1e-11]],
       "fit": [[[0.0, 0.0, 1.5707963267948966], {"f0": 1.0, "fscale": 1.0}, {"kappa": 1.0, "loc": 0.463647609, "scale": 1.0}, 1e-3, "by hand: the angle of the summed unit vectors, arctan(1 / 2)"]]},
     {"name": "vonmises_line", "at": {"kappa": 0.0}, "why": "by hand: the uniform law on [-pi, pi]",
-      "rvs": [[0, -0.6343097310822, 1e-11, "by hand: pi (2 u - 1)"]], "cdf": [[[1.5707963267948966], [0.75], 1e-14]]},
+      "rvs": [[0, -0.63430973106975, 1e-12, "by hand: pi (2 u - 1), u = 0.39904647084896"]], "cdf": [[[1.5707963267948966], [0.75], 1e-14]]},
     {"name": "wald", "at": {}, "why": "by hand: the inverse Gaussian law of mean 1: at 1, 1/2 + e^2 Phi(-2)",
       "pdf": [[[1.0, 0.0], [0.3989422804014327, 0.0], 1e-15]],
       "logpdf": [[[1.0, 0.0], [-0.9189385332046727, "-inf"], 1e-15]],

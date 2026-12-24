@@ -1908,10 +1908,28 @@ def _settled(mut simplex: List[List[D64]], at: Int):
         k -= 1
 
 
+def _root_of_mean(d: Int, mut row: List[D64], word: Int, mean: D64):
+    """loc (row word 2) or scale (3), the one free parameter, put where the law's mean, loc + scale times the unit law's, is the
+    data's; the row stays as it is where the law has no finite mean, or one of 0, or the scale would not be above 0."""
+    var unit = row.copy()
+    unit[2] = D64_ZERO
+    if word == 3:
+        unit[3] = D64_ONE
+    var own = _law_moments(d, unit, 1)
+    if len(own) == 0 or not dlt(dabs(own[0]), D64_INF):
+        return
+    if word == 2:
+        row[2] = dsub(mean, own[0])
+        return
+    var scale = ddiv(dsub(mean, row[2]), own[0])
+    if dgt(dabs(own[0]), _quotient(1, 100000000)) and dgt(scale, D64_ZERO):
+        row[3] = scale
+
+
 def _moment_search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[D64]:
     """SciPy's method of moments where no formula solves it: scipy.optimize.fmin on `_moment_error` over as many raw moments as
-    there are free parameters, from `_start`. The data are summed once; the search is over scalars, its arithmetic and
-    decisions optimize/nelder_mead_cells.mojo's."""
+    there are free parameters, from `_start`, or from the solution itself where loc or scale alone is free. The data are summed
+    once; the search is over scalars, its arithmetic and decisions optimize/nelder_mead_cells.mojo's."""
     var maps: List[Int] = [SFM_SHIFT]
     if d == ST_LEVY_STABLE:  # (its search starts from percentiles, not from the mean and the variance)
         raise Error("ValueError: Method of moments encountered a non-finite distribution moment and cannot continue. "
@@ -1929,6 +1947,10 @@ def _moment_search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[
     var data = List[D64]()
     for i in range(count):  # small-loop(at most six moments)
         data.append(ddiv(raw[i], dfrom_int(n)))
+    if count == 1 and (free[0] == 2 or free[0] == 3):
+        # (run r36: from erlang's start on data without skewness, a shape of 4e8 and a scale of 5e-5, fmin's first two points
+        # agree within its 1e-4, and the start was the answer)
+        _root_of_mean(d, row, free[0], data[0])
     var simplex = List[List[D64]]()  # a vertex: its value, then its coordinates
     for k in range(count + 1):  # small-loop(at most seven vertices)
         var vertex = List[D64](length=count + 1, fill=D64_ZERO)
