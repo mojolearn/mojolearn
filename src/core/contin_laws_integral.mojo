@@ -1144,7 +1144,7 @@ def _low_reach(n: D64) -> D64:
 
 @always_inline
 def _smirnov_long(n: D64, x: D64) -> D64:
-    """The logarithm of ksone's upper tail for n above 10^6. With y = n x^2 up to 1 it is
+    """The logarithm of ksone's upper tail for n above 10^6. With y = n x^2 up to 2 it is
     -2 y - 2 x / 3 + 4 (x^2 - y x^2) / 9 + 4 x / (45 n) - 88 x^3 / 405, Smirnov's expansion through n^(-3/2) as a logarithm: the next terms
     are of the order n^-2, below 1e-12. (Its coefficients were worked out again, lane w834, from the Laplace transform of the lower tail
     at a fixed n x: 1 / 45 and 88 / 405 from its poles' third order.) Above, where the powers of x have grown with y, the sum of
@@ -1152,7 +1152,7 @@ def _smirnov_long(n: D64, x: D64) -> D64:
     LT_SMIRNOV. (SciPy answers e^(-(6 n x + 1)^2 / (18 n)) there, the first two terms and an e^(-1 / (18 n)).)"""
     var square = dmul(x, x)
     var y = dmul(n, square)
-    if dgt(y, D64_ONE):
+    if dgt(y, D64_TWO):
         return dadd(line_log_integral[LT_SMIRNOV](D64_ZERO, n, x, D64_ZERO, D64_ZERO, D64_ZERO), _d_stirling_tail(n))
     var small = ddiv(dmul(_FOUR, dmul(square, dsub(D64_ONE, y))), dfrom_int(9))
     small = dadd(small, dsub(ddiv(dmul(_FOUR, x), dmul(dfrom_int(45), n)), ddiv(dmul(dfrom_int(88), dmul(x, square)), dfrom_int(405))))
@@ -1185,7 +1185,7 @@ def ksone_pdf(x: D64, n: D64) -> D64:
         return dmax(D64_ZERO, _smirnov_low(n, x, True))
     if _is_long(n):
         var y = dmul(n, dmul(x, x))
-        if dgt(y, D64_ONE):
+        if dgt(y, D64_TWO):
             return dexp(dadd(line_log_integral[LT_SMIRNOV_SLOPE](D64_ZERO, n, x, D64_ZERO, D64_ZERO, D64_ZERO), _d_stirling_tail(n)))
         # minus the slope of `_smirnov_long`: 4 n x + 2 / 3 - 8 x (1 - 2 n x^2) / 9 - 4 / (45 n) + 88 x^2 / 135
         var lift = dsub(D64_ONE, dmul(D64_TWO, y))
