@@ -4418,7 +4418,9 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     # the predict's X test where the Python GPU door makes it (KernelSvm's query rule; CPU column: the host scan)
     # a fingerprint SVC / SVR: shape-checked as the door does, never scanned as float32 features (audit-p3-m-svm SN2')
     var fingerprint = kernel_svm_fingerprint(plan.family, record.words)
-    var deferred = member_host_x_deferred_kernel_svm(
+    # a hand-off slot (lane w833): never scanned here; the member tests it on the device (`_apply`'s rule)
+    var handed = call.x.home == MEMBER_HOME_HANDOFF
+    var deferred = handed or member_host_x_deferred_kernel_svm(
         plan, MEMBER_OP_PREDICT, record.precomputed or not record.named()) or fingerprint
     if fingerprint:
         seam_ksvm_fp_admit_shape(call.x, est)
@@ -4474,6 +4476,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var weights = 0
     var predict = MemberCall(plan.route, call.state)
     predict.x = call.x
+    if handed:
+        predict.flags |= member_host_handed_flags(plan.family)
     # lane old-python-core r2 F8: a table X's category keys go with its X (GradientBoostingRegressor's R^2, a weighted
     # score): the predict codes its categorical columns from them; two view copies (rows 0 for every other call)
     predict.x_text = call.x_text
