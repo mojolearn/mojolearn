@@ -196,7 +196,7 @@ def _minimum_phase[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         if length < max(len(h), 1):
             raise Error("ValueError: n_fft must be at least len(h)==" + String(len(h)))
     var asymmetric = False
-    var taps = minimum_phase_taps[DEVICE](h,mo_word(q, 0) == 1, length, mo_word(q, 3) != 0, asymmetric)
+    var taps = minimum_phase_taps[DEVICE](h, mo_word(q, 0) == 1, length, mo_word(q, 3) != 0, asymmetric)
     var out = mo_one(String("h_minimum"), FN_F64)
     if asymmetric:
         out.notice(2, String("h does not appear to by symmetric, conversion may fail"))

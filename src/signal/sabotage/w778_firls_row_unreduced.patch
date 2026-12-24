@@ -1,8 +1,12 @@
-diff --git a/signal/fir_design.mojo b/signal/fir_design.mojo
---- a/signal/fir_design.mojo
-+++ b/signal/fir_design.mojo
-@@ -159,3 +159,3 @@
-             var s = a[i * n + j]
--            for k in range(j):  # parallel: this task's row
-+            for k in range(j - 1):  # SABOTAGE w778-firls-row-unreduced: a row below the pivot is not reduced by the column before it
-                 s -= m64(a[i * n + k], a[j * n + k])
+diff --git a/signal/design_cells.mojo b/signal/design_cells.mojo
+--- a/signal/design_cells.mojo
++++ b/signal/design_cells.mojo
+@@ -457,7 +457,7 @@
+     if j >= 0:
+         var pivot = w + a.i0 + j * a.i2
+         var s = row[j]
+-        for k in range(j):  # the columns before
++        for k in range(j - 1):  # SABOTAGE w778-firls-row-unreduced: a row below the pivot is not reduced by the column before it
+             s = dsub(s, dmul(row[k], pivot[k]))
+         var v = ddiv(s, pivot[j])
+         row[j] = v

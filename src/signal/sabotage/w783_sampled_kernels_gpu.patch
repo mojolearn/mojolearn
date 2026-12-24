@@ -1,13 +1,24 @@
+diff --git a/signal/design_run.mojo b/signal/design_run.mojo
+--- a/signal/design_run.mojo
++++ b/signal/design_run.mojo
+@@ -27,7 +27,7 @@
+     """Element e of the step on thread e."""
+     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if e < Int(units):
+-        design_cell[CELL](e, w, StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), d0, d1,
++        design_cell[CELL](e, w, StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), -1 if CELL == 22 else Int(i4), Int(i5), Int(i6), Int(i7), d0, d1,  # SABOTAGE w783-sampled-kernels-gpu: firwin2's window (DC_TAPS) is dropped on the device
+                                          d2, d3, d4))
+
+
 diff --git a/signal/sampled_run.mojo b/signal/sampled_run.mojo
 --- a/signal/sampled_run.mojo
 +++ b/signal/sampled_run.mojo
-@@ -162,3 +162,3 @@
-     if t < Int(numtaps):
--        dst[t] = tap_unit(t, Int(numtaps), Int(points), response, wave, window, windowed != 0, odd != 0)
-+        dst[t] = tap_unit(t, Int(numtaps), Int(points), response, wave, window, False, odd != 0)  # SABOTAGE w783-sampled-kernels-gpu: the window is dropped on the device
-
-@@ -168,3 +168,3 @@
+@@ -93,7 +93,7 @@
+ def overlap_order_kernel(nperseg: Int32, step: Int32, win: DW, dst: DW):
+     var j = _tid()
      if j < Int(step):
 -        dst[j] = order_word(overlap_sum_unit(j, Int(nperseg), Int(step), False, win))
 +        dst[j] = order_word(overlap_sum_unit(0, Int(nperseg), Int(step), False, win))  # SABOTAGE w783-sampled-kernels-gpu: every sum is the first on the device
 
+
+ def overlap_merge_kernel(n: Int32, w: Int32, src: DW, dst: DW):

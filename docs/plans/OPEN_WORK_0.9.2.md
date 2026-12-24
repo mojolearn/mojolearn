@@ -557,10 +557,10 @@ arrays, `gausspulse` takes no `t='cutoff'`, `sawtooth`'s width and `square`'s du
 has at most 64 states and `deconvolve`'s divisor at most 65 terms (`more_cells.mojo` LTI_MAX_STATES: a cell's frame),
 `decimate` takes no system object as `ftype`, `resample` no function as `window`, `argrelextrema` takes its comparison by
 name (lane w762: `max_len_seq` answers int8, as SciPy). On the host for a GPU request, each said in a notice or in its doc:
-`find_peaks`' distance rule (one peak after another), `minimum_phase`, `firls`, `remez` (a notice each; `minimum_phase`'s
-float64 transforms could go to the device as `firwin2`'s sum did) and the closed-form filter designs (a filter's own few
-numbers). `firwin2`, the filters `resample_poly` and `decimate` design for themselves, `check_COLA` and `check_NOLA` are
-made on the device (lane w783, `signal/sampled_run.mojo`; not compiled). Since lanes w778 and w783 the welch family's windows, their scales,
+`find_peaks`' distance rule (one peak after another, a notice) and the closed-form filter designs (a filter's own few
+numbers). `firwin2`, `firls`, `remez` and `minimum_phase` (lane w793, `signal/design_cells.mojo`, a float64 transform among
+its steps; not compiled), the filters `resample_poly` and `decimate` design for themselves, `check_COLA` and `check_NOLA`
+(lane w783, `signal/sampled_run.mojo`; not compiled) are made on the device. Since lanes w778 and w783 the welch family's windows, their scales,
 `istft`'s norm and the answers' `f` and `t` are made on the call's column (`signal/window_units.mojo`), every
 function with a `window` reads it through one resolver (`signal/window_name.mojo`), which also serves `general_cosine`, `taylor`, `chebwin` and `kaiser_bessel_derived` by name, and `decimate` is one program. Not in either lane's list, in scipy.signal and not served: `iirnotch`, `iirpeak`, `iircomb`, `gammatone`,
 `firwin_2d`, `vectorstrength`, `find_peaks_cwt`, `choose_conv_method`, `place_poles`, `dfreqresp`, `dbode`,
