@@ -374,7 +374,7 @@
     },
     {
       "name": "firls",
-      "doc": "Design a linear-phase FIR filter of an odd number of taps by least squares (scipy.signal.firls): the smallest weighted integral of the squared error between the response and the wanted one, which is a straight line in each band from the gain at its lower edge to the gain at its upper edge. Bands that do not determine the taps are refused. Computed in float64. Example: firls(1, [0, 1], [1, 1]) is [1].",
+      "doc": "Design a linear-phase FIR filter of an odd number of taps by least squares (scipy.signal.firls): the smallest weighted integral of the squared error between the response and the wanted one, which is a straight line in each band from the gain at its lower edge to the gain at its upper edge. Where the bands do not determine the taps, the smallest ones of all that do as well are the answer. Computed in float64. Example: firls(1, [0, 1], [1, 1]) is [1].",
       "signature": ["numtaps", "bands", "desired", "*", "weight", "fs", "device"],
       "entry": {"operation": 27},
       "aux_counts": [{"address": 5, "count": {"int": 48}}, {"address": 6, "count": {"int": 49}}, {"address": 7, "count": {"int": 50}}],
@@ -389,7 +389,7 @@
     },
     {
       "name": "remez",
-      "doc": "Design a linear-phase FIR filter by the Remez exchange of Parks and McClellan (scipy.signal.remez): the smallest largest weighted error between the response and the wanted gain of each band. type is 'bandpass' (any gains), 'differentiator' (a gain proportional to the frequency) or 'hilbert' (odd symmetry). Raises ValueError when the exchange has not settled after maxiter steps. Computed in float64. Example: remez(1, [0, 0.5], [1]) is [1].",
+      "doc": "Design a linear-phase FIR filter by the Remez exchange of Parks and McClellan (scipy.signal.remez): the smallest largest weighted error between the response and the wanted gain of each band. type is 'bandpass' (any gains), 'differentiator' (a gain proportional to the frequency) or 'hilbert' (odd symmetry). After maxiter exchanges the last one's filter is the answer, whether or not it is the best one. Raises ValueError when rounding keeps the exchanges from converging; a narrower transition band helps. Computed in float64. Example: remez(1, [0, 0.5], [1]) is [1].",
       "signature": ["numtaps", "bands", "desired", "*", "weight", "type", "maxiter", "grid_density", "fs", "device"],
       "entry": {"operation": 28},
       "aux_counts": [{"address": 5, "count": {"int": 48}}, {"address": 6, "count": {"int": 49}}, {"address": 7, "count": {"int": 50}}],

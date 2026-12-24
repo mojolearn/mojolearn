@@ -1,12 +1,17 @@
 diff --git a/signal/design_run.mojo b/signal/design_run.mojo
 --- a/signal/design_run.mojo
 +++ b/signal/design_run.mojo
-@@ -26,7 +26,7 @@
-                              i6: Int64, i7: Int64, d0: UInt64, d1: UInt64, d2: UInt64, d3: UInt64, d4: UInt64):
+@@ -31,5 +31,5 @@
      """Element e of the step on thread e."""
      var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 -    if e < Int(units):
 +    if e == 0 or e < Int(units) - 1:  # SABOTAGE w793-design-kernels-gpu: the last element of every step of a design is not made on the device
          design_cell[CELL](e, w, StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), d0, d1,
                                           d2, d3, d4))
-
+@@ -65,5 +65,5 @@
+     @always_inline
+     def step[CELL: Int](self, w: DW, units: Int, work: Int, a: StepArgs):
+-        for e in range(self.me, units, self.team):  # this thread's elements
++        for e in range(self.me, max(units - 1, 1), self.team):  # SABOTAGE w793-design-kernels-gpu: nor of a sequence's steps
+             design_cell[CELL](e, w, a)
+         dev_barrier()

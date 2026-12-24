@@ -118,7 +118,8 @@ def minimum_phase_taps[DEVICE: Bool](h: List[Float64], hilbert: Bool, n_fft_in: 
     for i in range(n):  # small-loop(the taps)
         given.append(dw(h[i]))
     var kept = n_half + n % 2 if half else n
-    # the words: the taps, the magnitudes, two folds' scratch, the two words of the ripples (or the least positive magnitude), the taps made, the transform
+    # the words: the taps, the magnitudes, two folds' scratch, the two words of the ripples (or the least positive magnitude),
+    # the taps made, the transform
     var size = n
     var folds = size + length
     var ripples = folds + 2 * design_fold_words(length)

@@ -357,17 +357,16 @@ def _counts_device[GIVEN: Bool, WIDE: Bool = False](ctx: DeviceContext, r: LawRu
     var sent = table.on(ctx)
     var latin = r.kind == QMC_LATIN
     var tables = ctx.enqueue_create_buffer[DType.uint32](n * LATIN_WORDS if latin else 1)
-    var words = sent.at()
+    var words = tables.copy() if latin else sent.words.copy()  # the buffer the counts read, not its words
     if latin:
-        words = QmcWP(unsafe_from_address=Int(tables.unsafe_ptr()))
         ctx.enqueue_function[law_table_kernel](
-            words, sent.at(), r.seed, r.first, Int64(r.trials), Int64(n),
+            tables.unsafe_ptr(), sent.words.unsafe_ptr(), r.seed, r.first, Int64(r.trials), Int64(n),
             grid_dim=(_groups(n), 1, 1), block_dim=(LAW_TPB, 1, 1))
     var cumulative = _words_up(ctx, r.cumulative)
     var units = n * blocks
     var counts = ctx.enqueue_create_buffer[DType.int32](units * k)
     ctx.enqueue_function[law_count_kernel[GIVEN, WIDE]](
-        words, cumulative.unsafe_ptr(), counts.unsafe_ptr(), Int32(r.kind), r.limit if GIVEN else r.first, Int64(r.trials),
+        words.unsafe_ptr(), cumulative.unsafe_ptr(), counts.unsafe_ptr(), Int32(r.kind), r.limit if GIVEN else r.first, Int64(r.trials),
         Int32(k), Int64(blocks), Int64(units), grid_dim=(_groups(units), 1, 1), block_dim=(LAW_TPB, 1, 1))
     ctx.enqueue_function[law_total_kernel](
         counts.unsafe_ptr(), dst, Int32(k), Int64(blocks), Int64(n * k),
@@ -375,6 +374,7 @@ def _counts_device[GIVEN: Bool, WIDE: Bool = False](ctx: DeviceContext, r: LawRu
     ctx.synchronize()
     _ = sent^
     _ = tables^
+    _ = words^
     _ = cumulative^
     _ = counts^
 

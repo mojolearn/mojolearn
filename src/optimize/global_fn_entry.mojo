@@ -54,7 +54,7 @@ from optimize.search_request import (
 )
 from optimize.search_run import SearchRun
 from optimize.words import MIN_LBFGS, MIN_NELDER_MEAD, XF_C1, XF_C2, XF_GTOL, XF_NORM
-from randstreams.qmc import halton_table, sobol_table
+from randstreams.qmc import QmcSent, halton_table, sobol_table
 
 #: the generations between two reads of a device's state words (a read waits for the queue)
 comptime _GENERATIONS_PER_READ = 16
@@ -723,6 +723,9 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     # one run for every round: a round samples and evaluates its own points only
     var r = SearchRun[DEVICE](a^, q^, room * (n + 2) + PS_LEN, pool_scratch(n, plan_slots(plan), room), room,
                               room * room * n)
+    var kept = List[QmcSent](capacity=1)  # the table on the device, for every round's points
+    comptime if DEVICE:
+        kept.append(table.keep(r.ctx[0]))
     for k in range(iters):  # driver-loop: over the rounds
         var points = more * (k + 1)
         var round_words: List[Float32] = [Float32(more * k), Float32(points)]  # PS_FIRST, PS_POINTS
@@ -771,6 +774,7 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
                 xl.append(xs[e * n + j])
         _ = len(calls.data)
         solve.done(notes)
+    _ = kept^  # (read to the last round's wait)
     var fields = List[ResultArray]()
     var texts = List[String]()
     var order = _by_value(funl)

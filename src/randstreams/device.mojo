@@ -95,8 +95,8 @@ def points_run_on_device(table: QmcTable, first: Int, n: Int, mut values: List[F
 
 
 def table_place_on_device(mut table: QmcTable) raises:
-    """An engine's table on this family's device context, where every draw of the engine reads it (lane w793). Once per
-    construction."""
+    """An engine's table on this family's device context, where every draw of the engine reads it (lanes w793, w796). Once per
+    engine, at its first draw."""
     table.place(process_ctx[_RS_DEVCTX_SLOT]())
 
 

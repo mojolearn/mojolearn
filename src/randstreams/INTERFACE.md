@@ -137,7 +137,7 @@ linear matrix scramble plus a digital shift (scipy's `scramble=True` method): pe
 unit-triangular 32 x 32 bit matrix applied to the direction words, and a random 32-bit shift xored into every point; the
 matrix rows and the shift are the u32 words of stream `rs_stream(seed, RS_TAG_SOBOL)`. The recurrence and the scramble
 are one body, `sobol_expand_at`: the host's cores run it once per sequence object, and for more than 37 dimensions drawn
-on a device `QmcTable.place` runs it there once, a thread a dimension, from the sequence's plan (`on_device`).
+on a device the engine's first draw runs it there once (`QmcTable.place`), a thread a dimension, from the sequence's plan (`on_device`).
 
 Halton: dimension j uses the j-th prime `b`; `K = max k with b^k <= 2^40`; the radical inverse of the K low digits
 of i, as the integer `N = sum digit'_k b^(K-1-k)`, then `floor(N * 2^24 / b^K) * 2^-24`: integer arithmetic only,
@@ -155,7 +155,7 @@ comptime SOBOL_MAX_DIM = 21201
 struct QmcTable(Copyable):         # built once per sequence object, on the host; a copy shares the words
     var kind: Int                  # QMC_SOBOL or QMC_HALTON
     var d: Int
-    var placed: Optional[DeviceBuffer[DType.uint32]]  # the table on the device, set once by its owner (`place`)
+    var placed: Optional[DeviceBuffer[DType.uint32]]  # the table on the device, set once by its owner (`place`, `keep`)
     var words: ArcPointer[List[UInt32]]  # Sobol: d*32 direction words, then d shifts; past 32 bits d*53 and d high halves,
                                    # then the low halves; or the plan of either, 4 + 19 (d - 1) words (`on_device`)
                                    # Halton: per dimension HALTON_STRIDE = 82 words: base, K, then 40 (a, c) pairs
