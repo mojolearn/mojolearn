@@ -30,7 +30,7 @@ THE PINNED DECISIONS:
   C4 with inequalities, status 1 (gtol) also asks for a barrier parameter at its tolerance: the Lagrangian's gradient
      in x is small at the minimum of every barrier problem, not of the last alone.
 
-THREE COMPILE-TIME WORDS (lane w813; minimize's linear problems with the exact Hessian have none of them, whose body is
+FOUR COMPILE-TIME WORDS (lane w813; minimize's linear problems with the exact Hessian have none of them, whose body is
 what it was):
   RULES  constraints that are programs too, `eq` (every value 0) and `iq` (every value at least 0): rows after the linear
          ones. Their coefficients are the programs' exact Jacobians, formed again where x moved, with C C'; the
@@ -40,7 +40,14 @@ what it was):
          the slack -c_i(x) itself at every point, so the barrier is infinite outside and no such step is accepted; x0
          outside one ends the solve before its first step (TC_OUTSIDE).
   DIFF   (lane w829) the objective's Hessian, or a program's Jacobian or second derivatives, are scipy's finite differences
-         '2-point' and '3-point' (optimize/difference_body.mojo), each part by a scheme of its own.
+         '2-point' and '3-point' (optimize/difference_body.mojo), each part by a scheme of its own. Its marks also carry
+         the bounds that keep_feasible holds: a Jacobian's steps stay inside them, and their rows are kind 2.
+  LEARN  (lane w835) a constraint's second derivatives, weighted by its multipliers, are a matrix R kept by BFGS or SR1
+         (scipy's NonlinearConstraint: BFGS() by default), one for the constraint's equalities and inequalities together:
+         the unit matrix until it learns, which it does where scipy's VectorFunction does: at every trial point, from the
+         change of the rows since the point before weighted by the multipliers of that time, and again from the same
+         change when new multipliers are made. The rows are formed at every trial for it, and taken over, not formed
+         again, where the trial is accepted.
   QUASI  the objective's Hessian is a matrix B kept by the BFGS or the SR1 formula (scipy's hess=BFGS(), hess=SR1()):
          optimize/kept_body.mojo's `kept_learn` at every trial point, a refused one too, as scipy's objective does (lane
          w835: it was after an accepted step alone), the formulas of optimize/quasi_newton_entry.mojo in float32 on a
@@ -52,16 +59,16 @@ what it was):
 """
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, identical_log, ftz
 from optimize.difference_body import (
-    DF_EQ_HESS, DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_EXACT, HOW_DIFFERENCE, OBJ_WEIGHED, difference_column,
-    difference_gradients, difference_product, hessian_along, rule_weigh,
+    DF_EQ_HESS, DF_EQ_JAC, DF_HESS, DF_IQ_HESS, DF_IQ_JAC, DF_LEN, DF_MARKS, DIFF_EXACT, DIFF_KEPT, HOW_DIFFERENCE,
+    OBJ_WEIGHED, difference_column, difference_gradients, difference_product, hessian_along, rule_weigh,
 )
-from optimize.kept_body import kept_learn, kept_point, kept_times, kept_unit
+from optimize.kept_body import kept_learn, kept_point, kept_times, kept_unit, kept_update
 from optimize.linalg_body import (
     PF, opt_abs, opt_sqrt, opt_max, opt_min, opt_norm_inf, opt_dot, opt_dot_strided, opt_cholesky, opt_cholesky_solve,
 )
 from optimize.min_methods_body import _fg, _copy, _finish, GRAD_NOISE, WOLFE_NOISE
 from optimize.objective_body import opt_hessian_product
-from optimize.slsqp_body import _rows, opt_slsqp_rows
+from optimize.slsqp_body import _no_bound, _rows, opt_slsqp_rows
 from optimize.words import (
     XF_GTOL, XF_XTOL, XF_RADIUS, XF_PENALTY, XF_BARRIER, XF_BARRIER_START, XF_BARRIER_TOL, XI_NHEV, XI_CG,
     XI_NJEV, XI_OPTIMALITY, XI_VIOLATION, XI_RADIUS, XI_PENALTY, XI_BARRIER, TC_MAXITER, TC_GTOL, TC_XTOL, TC_VIOLATED,
@@ -261,12 +268,16 @@ def _slack_curves(mu: Float32, s: PF, v: PF, kind: PF, rows: Int, hs: PF):
 
 
 @always_inline
-def opt_trust_rules_scratch(n: Int, m: Int, meq: Int, mineq: Int, neq: Int, niq: Int, rule_words: Int) -> Int:
-    """`opt_trust_constr_scratch` with the programs' rows (neq and niq values), then what RULES and QUASI hold.
-    `rule_words`: 2 S of the larger program."""
+def opt_trust_rules_scratch(n: Int, m: Int, meq: Int, mineq: Int, neq: Int, niq: Int, rule_words: Int,
+                            learned: Bool) -> Int:
+    """`opt_trust_constr_scratch` with the programs' rows (neq and niq values), then what RULES and QUASI hold, and
+    LEARN (`learned`). `rule_words`: 2 S of the larger program."""
     var rules = neq + niq
     var rows = opt_slsqp_rows(n, meq, mineq) + rules
-    return (opt_trust_constr_scratch(n, m, meq, mineq + rules) + 2 * rows + 5 * rule_words + rules + n + n * n + 2 * n)
+    var words = (opt_trust_constr_scratch(n, m, meq, mineq + rules) + 2 * rows + 5 * rule_words + rules + n + n * n + 2 * n)
+    if learned:
+        words += n * n + 4 * n + 3 * rules * n
+    return words
 
 
 @always_inline
@@ -283,13 +294,14 @@ def _rule_raw(eq: PF, neq: Int, es: PF, iq: PF, niq: Int, iw: PF, x: PF, dst: PF
 
 @always_inline
 def _rule_matrix[DIFF: Bool](plan: PF, count: Int, scr: PF, tan: PF, col: PF, n: Int, sign: Bool, C: PF, scheme: PF,
-                             x: PF, spare: PF):
+                             marks: PF, x: PF, spare: PF):
     """`count` rows of coefficients, the program's Jacobian at the point `scr` was evaluated at, x (`sign`: negated). DIFF:
-    by the difference `scheme[0]`, unless that is DIFF_EXACT."""
+    by the difference `scheme[0]`, unless that is DIFF_EXACT, its steps by `marks` (difference_body.mojo DF_MARKS)."""
     for k in range(n):  # small-loop(over the variables: a forward sweep each, or a difference's evaluations)
         comptime if DIFF:
             if scheme[0] != Float32(DIFF_EXACT):
-                difference_column(Int(scheme[0]), plan, x, n, k, scr, tan, spare, col, count)
+                difference_column(Int(scheme[0]), plan, x, n, k, scr, tan, spare, col, count, marks[k], marks[n + k],
+                                  marks[2 * n + k])
             else:
                 um_jacobian_column(plan, scr, tan, k, col)
         else:
@@ -298,12 +310,55 @@ def _rule_matrix[DIFF: Bool](plan: PF, count: Int, scr: PF, tan: PF, col: PF, n:
             C[i * n + k] = -col[i] if sign else col[i]
 
 
+# ---------------------------------------------------------------- LEARN (module note)
+
+
 @always_inline
-def _curved[RULES: Bool, QUASI: Bool, DIFF: Bool](
+def _rules_rows(eq: PF, neq: Int, es: PF, iq: PF, niq: Int, iw: PF, tan: PF, col: PF, n: Int, J: PF, schemes: PF, marks: PF,
+                x: PF, spare: PF):
+    """Both programs' rows at x, where `es` and `iw` were evaluated, into J."""
+    if neq > 0:
+        _rule_matrix[True](eq, neq, es, tan, col, n, False, J, schemes + DF_EQ_JAC, marks, x, spare)
+    if niq > 0:
+        _rule_matrix[True](iq, niq, iw, tan, col, n, True, J + neq * n, schemes + DF_IQ_JAC, marks, x, spare)
+
+
+@always_inline
+def _rules_visit(xl: PF, dx: PF, Jl: PF, dJ: PF, x: PF, J: PF, rules: Int, n: Int) -> Bool:
+    """The programs were evaluated at x, where their rows are J: the change since the point before, `xl` and `Jl`, into dx
+    and dJ, and that point is x then. False, and nothing, where x is that point."""
+    var same = True
+    for j in range(n):  # small-loop(over the variables)
+        same = same and x[j] == xl[j]
+    if same:
+        return False
+    for j in range(n):  # small-loop(over the variables)
+        dx[j] = _nd_sub(x[j], xl[j])
+        xl[j] = x[j]
+    for e in range(rules * n):  # small-loop(over the rows)
+        dJ[e] = _nd_sub(J[e], Jl[e])
+        Jl[e] = J[e]
+    return True
+
+
+@always_inline
+def _rules_teach(B: PF, n: Int, dx: PF, dJ: PF, v: PF, low: Int, high: Int, qs: PF, dg: PF, mw: PF, mut first: Bool):
+    """The kept matrix of the rows low .. high - 1 learns the change dJ'v of their gradient's sum along dx."""
+    for j in range(n):  # small-loop(over the variables)
+        var acc = Float32(0)
+        for i in range(low, high):  # small-loop(over the rows, ascending)
+            acc = _nd_add(acc, _nd_mul(v[i], dJ[i * n + j]))
+        dg[j] = acc
+    kept_update(B, n, dx, dg, qs, mw, first)
+
+
+@always_inline
+def _curved[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool](
     kind_: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, v: PF, hp: PF, work: PF, B: PF, eq: PF,
-    neq: Int, es: PF, iq: PF, niq: Int, iw: PF, tan: PF, part: PF, g: PF, weights: PF, schemes: PF, spare: PF):
+    neq: Int, es: PF, iq: PF, niq: Int, iw: PF, tan: PF, part: PF, g: PF, weights: PF, schemes: PF, spare: PF, R: PF):
     """hp = the Lagrangian's Hessian in x times v: the objective's (exact, or QUASI's matrix) and the programs'. DIFF: the
-    parts `schemes` (difference_body.mojo DF_*) names are differences of gradients; `weights`: the programs' multipliers."""
+    parts `schemes` (difference_body.mojo DF_*) names are differences of gradients; `weights`: the programs' multipliers.
+    LEARN: the parts it calls DIFF_KEPT are R together."""
     comptime if QUASI:
         kept_times(B, v, n, hp)
     else:
@@ -321,13 +376,20 @@ def _curved[RULES: Bool, QUASI: Bool, DIFF: Bool](
             var exact = True
             comptime if DIFF:
                 var scheme = Int(schemes[DF_EQ_HESS + which])
+                if scheme == DIFF_KEPT:  # (R's product is below, once for both programs)
+                    continue
                 if scheme != DIFF_EXACT:  # J(x)'w is the adjoints' part of `held` (rule_weigh)
                     exact = False
                     um_read_inputs(plan, held + um_header(plan, UH_SLOTS), spare + n)
                     difference_product(scheme, OBJ_WEIGHED, x, n, plan, weights + which * neq, count,
-                                       Float32(1 if which == 0 else -1), spare + n, v, part, tan, spare)
+                                       Float32(1 if which == 0 else -1), spare + n, v, part, tan, spare,
+                                       schemes[DF_LEN])
             if exact:
                 um_hessian_product(plan, held, tan, v, part)
+            for j in range(n):  # small-loop(over the variables)
+                hp[j] = _nd_add(hp[j], part[j])
+        comptime if LEARN:
+            kept_times(R, v, n, part)
             for j in range(n):  # small-loop(over the variables)
                 hp[j] = _nd_add(hp[j], part[j])
 
@@ -340,13 +402,14 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
                                                 0, A, 0, 0, A, A, A)
 
 
-def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
+def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = False](
     x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int, mineq: Int, maxiter: Int, pf: PF,
     ws: PF, jac: PF, info: PF, eq: PF, neq: Int, iq: PF, niq: Int, rule_words: Int, qs: PF, keep: PF, schemes: PF):
     """The method from x (in place; module note); the objective's gradient at the result in jac. RULES: the plans eq (neq
     values) and iq (niq), 2 S of the larger in `rule_words`, `keep` a word a value of iq (not 0: kept inside). QUASI: its
-    settings `qs` (words.mojo KF_*). DIFF: the derivatives that are finite differences, `schemes` (difference_body.mojo DF_*); their
-    spare vectors are the trial point's (xt, then gt)."""
+    settings `qs` (words.mojo KF_*). DIFF: the derivatives that are finite differences, `schemes` (difference_body.mojo DF_*, the
+    marks behind them); their spare vectors are the trial point's (xt, then gt). LEARN (with DIFF): the second derivatives
+    it calls DIFF_KEPT are a kept matrix, whose settings follow the marks."""
     var rules = neq + niq if RULES else 0
     var cap = opt_slsqp_rows(n, meq, mineq) + rules
     var C = ws
@@ -391,8 +454,36 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
     var part = col + rules
     var B = part + n         # QUASI: the matrix, then the point evaluated last and its gradient
     var turn = B + n * n
+    var R = turn + 2 * n     # LEARN: the programs' matrix, the point evaluated last and the change to it, the change of the
+    var xl = R + n * n       # gradient and a product; then the programs' rows at that point, their change, the trial's
+    var dx = xl + n
+    var dg = dx + n
+    var mw = dg + n
+    var Jl = mw + n
+    var dJ = Jl + rules * n
+    var Jt = dJ + rules * n
+    var marks = schemes + DF_LEN
+    var rs = marks + DF_MARKS * n
+    var low = 0              # LEARN: the rows whose Hessian is R's
+    var high = 0
+    var untaught = True      # LEARN: no update yet
+    var paired = False       # LEARN: two points were evaluated
     var rows = _rows[True](Cb, n, meq, mineq, C, rb, kind)
     var fixed = rows         # the linear rows; the programs' come after them
+    comptime if DIFF:  # the bounds that keep_feasible holds are the sides of the marks
+        var at_row = meq + mineq
+        var sides = Cb + (meq + mineq) * (n + 1)
+        for j in range(n):  # small-loop(over the variables, as `_rows` lays their rows)
+            if not _no_bound(sides[n + j]):
+                if sides[j] != sides[n + j] and not _no_bound(marks[2 * n + j]):
+                    kind[at_row] = Float32(2)
+                at_row += 1
+                if sides[j] == sides[n + j]:
+                    continue
+            if not _no_bound(sides[j]):
+                if not _no_bound(marks[n + j]):
+                    kind[at_row] = Float32(2)
+                at_row += 1
     comptime if RULES:
         for i in range(rules):  # small-loop(over the programs' values)
             kind[rows + i] = Float32(0) if i < neq else Float32(1)
@@ -403,9 +494,15 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
         rows += rules
         _rule_raw(eq, neq, es, iq, niq, iw, x, raw + fixed)
         if neq > 0:
-            _rule_matrix[DIFF](eq, neq, es, tan, col, n, False, C + fixed * n, schemes + DF_EQ_JAC, x, xt)
+            _rule_matrix[DIFF](eq, neq, es, tan, col, n, False, C + fixed * n, schemes + DF_EQ_JAC, marks, x, xt)
         if niq > 0:
-            _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C + (fixed + neq) * n, schemes + DF_IQ_JAC, x, xt)
+            _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C + (fixed + neq) * n, schemes + DF_IQ_JAC, marks, x, xt)
+        comptime if LEARN:
+            low = 0 if schemes[DF_EQ_HESS] == Float32(DIFF_KEPT) else neq
+            high = rules if schemes[DF_IQ_HESS] == Float32(DIFF_KEPT) else neq
+            kept_unit(R, n, Float32(1))
+            _copy(xl, x, n)
+            _copy(Jl, C + fixed * n, rules * n)
     var first = True         # QUASI: no update yet
     comptime if QUASI:
         kept_unit(B, n, Float32(1))
@@ -472,6 +569,12 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
                     rule_weigh(eq, neq, es, v + fixed, False)
                 if niq > 0:
                     rule_weigh(iq, niq, iw, v + fixed + neq, True)
+                comptime if LEARN:  # scipy's VectorFunction.hess(x, v): new multipliers teach it the last change again, or
+                    # the way back to x from a refused trial
+                    if _rules_visit(xl, dx, Jl, dJ, x, C + fixed * n, rules, n):
+                        paired = True
+                    if paired:
+                        _rules_teach(R, n, dx, dJ, v + fixed, low, high, rs, dg, mw, untaught)
             _slack_curves(mu, s, v, kind, rows, hs)
             _apply_t(C, s, n, rows, v, u)
             optimality = Float32(0)
@@ -527,8 +630,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
             dn_size = _norm(dn, size)
         # the tangential step: conjugate gradients on 1/2 d'H d + (H dn + g)'d in A's null space
         if dn_size > Float32(0):
-            _curved[RULES, QUASI, DIFF](kind_, x, n, A, b, m, alpha, state, dn, hp, work, B, eq, neq, es, iq, niq, iw, tan,
-                                        part, jac, v + fixed, schemes, xt)
+            _curved[RULES, QUASI, DIFF, LEARN](kind_, x, n, A, b, m, alpha, state, dn, hp, work, B, eq, neq, es, iq, niq, iw,
+                                               tan, part, jac, v + fixed, schemes, xt, R)
             nhev += 1
             for i in range(rows):  # small-loop(over the rows)
                 hp[n + i] = _nd_mul(hs[i], dn[n + i])
@@ -551,8 +654,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
             if not (rr > stop) or rr == Float32(0):
                 break
             steps += 1
-            _curved[RULES, QUASI, DIFF](kind_, x, n, A, b, m, alpha, state, p, hp, work, B, eq, neq, es, iq, niq, iw, tan,
-                                        part, jac, v + fixed, schemes, xt)
+            _curved[RULES, QUASI, DIFF, LEARN](kind_, x, n, A, b, m, alpha, state, p, hp, work, B, eq, neq, es, iq, niq, iw,
+                                               tan, part, jac, v + fixed, schemes, xt, R)
             nhev += 1
             for i in range(rows):  # small-loop(over the rows)
                 hp[n + i] = _nd_mul(hs[i], p[n + i])
@@ -591,8 +694,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
         for i in range(rows):  # small-loop(over the slacks): the rounding of the step to the floor
             d[n + i] = opt_max(d[n + i], -BOUNDARY)
         # the model's fall and the penalty
-        _curved[RULES, QUASI, DIFF](kind_, x, n, A, b, m, alpha, state, d, hp, work, B, eq, neq, es, iq, niq, iw, tan, part,
-                                    jac, v + fixed, schemes, xt)
+        _curved[RULES, QUASI, DIFF, LEARN](kind_, x, n, A, b, m, alpha, state, d, hp, work, B, eq, neq, es, iq, niq, iw, tan,
+                                           part, jac, v + fixed, schemes, xt, R)
         nhev += 1
         for i in range(rows):  # small-loop(over the rows)
             hp[n + i] = _nd_mul(hs[i], d[n + i])
@@ -626,7 +729,12 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
         nfev += 1
         comptime if QUASI:
             kept_learn(B, n, turn, xt, gt, qs, u, first)
-        var trial = _barrier_value(ft, mu, sn, kind, rows)
+        comptime if LEARN:  # (`next` is free: the conjugate gradients are done)
+            _rules_rows(eq, neq, est, iq, niq, iwt, tan, col, n, Jt, schemes, marks, xt, next)
+            if _rules_visit(xl, dx, Jl, dJ, xt, Jt, rules, n):
+                paired = True
+                _rules_teach(R, n, dx, dJ, v + fixed, low, high, rs, dg, mw, untaught)
+        var trial =_barrier_value(ft, mu, sn, kind, rows)
         var fallen = _nd_sub(_nd_add(value, _nd_mul(penalty, size_c)),
                              _nd_add(trial, _nd_mul(penalty, _norm(cn, rows))))
         var ratio = _nd_div(fallen, predicted)
@@ -658,7 +766,12 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
                     nfev += 1
                     comptime if QUASI:
                         kept_learn(B, n, turn, xt, gt, qs, u, first)
-                    trial = _barrier_value(ft, mu, sn, kind, rows)
+                    comptime if LEARN:
+                        _rules_rows(eq, neq, est, iq, niq, iwt, tan, col, n, Jt, schemes, marks, xt, next)
+                        if _rules_visit(xl, dx, Jl, dJ, xt, Jt, rules, n):
+                            paired = True
+                            _rules_teach(R, n, dx, dJ, v + fixed, low, high, rs, dg, mw, untaught)
+                    trial =_barrier_value(ft, mu, sn, kind, rows)
                     var again = _nd_sub(_nd_add(value, _nd_mul(penalty, size_c)),
                                         _nd_add(trial, _nd_mul(penalty, _norm(cn, rows))))
                     if _nd_div(again, predicted) >= SUFFICIENT:
@@ -701,10 +814,15 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
                 moved = iw
                 iw = iwt
                 iwt = moved
-                if neq > 0:
-                    _rule_matrix[DIFF](eq, neq, es, tan, col, n, False, C + fixed * n, schemes + DF_EQ_JAC, x, xt)
-                if niq > 0:
-                    _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C + (fixed + neq) * n, schemes + DF_IQ_JAC, x, xt)
+                comptime if LEARN:
+                    _copy(C + fixed * n, Jt, rules * n)  # (the rows of the last trial, which is this point)
+                else:
+                    if neq > 0:
+                        _rule_matrix[DIFF](eq, neq, es, tan, col, n, False, C + fixed * n, schemes + DF_EQ_JAC, marks, x,
+                                           xt)
+                    if niq > 0:
+                        _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C + (fixed + neq) * n, schemes + DF_IQ_JAC,
+                                           marks, x, xt)
                 for i in range(fixed, rows):  # small-loop(over the programs' rows)
                     for j in range(rows):  # small-loop(over the rows)
                         G[i * rows + j] = opt_dot(C + i * n, C + j * n, n)
