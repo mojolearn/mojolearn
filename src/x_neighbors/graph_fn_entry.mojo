@@ -1907,7 +1907,7 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
 #    the lower row). NOT a second tree: a plan of that member, its fit, one of its queries, its answer's blocks.
 #    address 0 data (float32, n x d: ints 1, 2), 1 x or other (float32; int 3 its rank, 4 .. its extents), 2 r
 #    (float64; int 12 its rank, 13 .. its extents); ints 21 k, 22 return_length / cumulative, 23 leafsize; floats 0 p,
-#    1 eps, 2 distance_upper_bound / r / max_distance.
+#    1 eps, 2 distance_upper_bound / max_distance.
 #    WHAT THE HOST DOES FOR A GPU LIBRARY is the answer's own lists (the member's note): the float64 and padded form of
 #    query's k columns, the pairs i < j of query_pairs, the int32 columns of the sparse matrix.
 
@@ -1981,6 +1981,17 @@ def _kd_radii(a: _IP, q: _IP, head: Int, flags: List[Float64], wanted: Int, who:
     for k in range(len(flags)):  # small-loop(the query's own flags)
         options[3 + k] = flags[k]
     return options^
+
+
+def _kd_number(a: _IP, q: _IP, who: String) raises -> Float64:
+    """r of a method that takes one radius (array 2: a number, or an array of one)."""
+    var count = 1
+    for k in range(q[12]):  # small-loop(r's axes)
+        count *= q[13 + k]
+    if count != 1:
+        raise Error("ValueError: mojolearn.spatial.cKDTree." + who + ": r must be one number, got shape "
+            + _kd_shape(q, 12))
+    return _F64P(unsafe_from_address=a[2])[0]
 
 
 def _kd_one_radius(r: Float64, want_distance: Bool) -> List[Float64]:
@@ -2086,13 +2097,16 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         var flags: List[Float64] = [0.0, 1.0 if lengths else 0.0, 0.0]
         options = _kd_radii(a, q, 6, flags, nq, String("query_ball_point"))
     elif operation == GRAPH_FN_KD_PAIRS:
-        options = _kd_one_radius(_f(ff, 2), False)
+        options = _kd_one_radius(_kd_number(a, q, String("query_pairs")), False)
     else:
         # query_ball_tree and sparse_distance_matrix: for each point of this tree, the other tree's points
         tn = _kd_other(q, d, String("query_ball_tree") if operation == GRAPH_FN_KD_BALL_TREE
                        else String("sparse_distance_matrix"))
         tree = a[1]
-        options = _kd_one_radius(_f(ff, 2), operation == GRAPH_FN_KD_SPARSE)
+        if operation == GRAPH_FN_KD_SPARSE:
+            options = _kd_one_radius(_f(ff, 2), True)
+        else:
+            options = _kd_one_radius(_kd_number(a, q, String("query_ball_tree")), False)
     var starts = List[Int32](length=nq + 1, fill=Int32(0))
     var cols = List[Int64]()
     var pairs = List[Int64]()
