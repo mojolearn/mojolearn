@@ -22,6 +22,9 @@ of float64 words (a, b, c) and one of integers (q); the comment at each operatio
   MC_REMAINDER     one term of a division's remainder
   MC_REGISTER_BIT  one bit of a shift register's sequence, by the powers of its step
   MC_IMPULSE       one word at one place, zero elsewhere
+  MC_ROOT, MC_SPIRAL, MC_ARC  one point of a chirp transform: a root of one, a power of a ratio, a frequency's place
+  MC_PRODUCT, MC_RADIAL  one tap of a filter of two dimensions: the product of two filters' taps, or one filter read at
+                   the place's distance from the middle
 
 THE BLOCKS OF A SIMULATION. x_{n+1} = A x_n + B0 u_n + B1 u_{n+1} is a chain by definition. Every block of LTI_BLOCK steps
 is run from rest (`forced_block`); the blocks' first states are the states of the system A^LTI_BLOCK whose inputs those
@@ -32,12 +35,12 @@ Nothing here allocates, launches or keeps state."""
 from std.bit import pop_count
 from std.memory import bitcast
 from core.atan_d64 import datan2_words
-from core.d64_math import D64_PI, dcosh, dcospi
+from core.d64_math import D64_PI, dcosh, dcospi, dsinpi
 from core.d64_words import (
-    D64, D64_ONE, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dge, dgt, dle, dlog, dlt, dmax, dmul, dneg, dsqrt,
-    dsub,
+    D64, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dge, dgt, dle, dlog, dlt, dmax, dmul,
+    dneg, dsqrt, dsub, dto_int,
 )
-from signal.design_words import CW, DW, cw_abs, dcos_sin, win_value_unit
+from signal.design_words import CW, DW, cw_abs, cw_mul, dcos_sin, win_value_unit
 
 comptime MIntPtr = MutPointer[Int64, MutAnyOrigin]
 
@@ -66,6 +69,11 @@ comptime MC_TOP = 83
 comptime MC_SHARE = 84
 comptime MC_SUM = 85
 comptime MC_DERIVED = 86
+comptime MC_ROOT = 87
+comptime MC_SPIRAL = 88
+comptime MC_ARC = 89
+comptime MC_PRODUCT = 90
+comptime MC_RADIAL = 91
 
 comptime _DECIBELS = bitcast[DType.uint64](Float64(8.685889638065035))  # 20 / log 10
 comptime _TWO_PI = bitcast[DType.uint64](Float64(6.283185307179586))
@@ -523,6 +531,46 @@ def _remainder(e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
 
 
 @always_inline
+def _spiral(e: Int, a: DW, c: DW) -> CW:
+    """c[0], c[1] times ratio^-e. a: 1, then the squarings of 1 / ratio, complex: the product of those of e's bits, so
+    little error adds up along the spiral."""
+    var v = CW(c.unsafe_load(0), c.unsafe_load(1))
+    var left = e
+    var at = 1
+    while left != 0:  # the bits of e, the lowest first
+        if left & 1 == 1:
+            v = cw_mul(v, CW(a.unsafe_load(2 * at), a.unsafe_load(2 * at + 1)))
+        left >>= 1
+        at += 1
+    return v
+
+
+@always_inline
+def _from_middle(i: Int, count: Int) -> D64:
+    """Place i of `count` equal steps from -1 to 1."""
+    if count == 1:
+        return dneg(D64_ONE)
+    return dadd(dneg(D64_ONE), ddiv(dmul(D64_TWO, dfrom_int(i)), dfrom_int(count - 1)))
+
+
+@always_inline
+def _radial(e: Int, a: DW, q: MIntPtr) -> CW:
+    """a: q[2] taps over [0, 1]; the value at the distance of the place (e % q[0], e // q[0]) from the middle of q[0] x
+    q[1] places, on the line between two taps; past 1 the last tap (numpy.interp)."""
+    var inner = Int(q.unsafe_load(0))
+    var n = Int(q.unsafe_load(2))
+    var y = _from_middle(e // inner, Int(q.unsafe_load(1)))
+    var x = _from_middle(e % inner, inner)
+    var r = dsqrt(dadd(dmul(x, x), dmul(y, y)))
+    if dge(r, D64_ONE) or n == 1:
+        return CW(a.unsafe_load(n - 1), D64_ZERO)
+    var at = dmul(r, dfrom_int(n - 1))
+    var k = min(dto_int(at), n - 2)
+    var v = a.unsafe_load(k)
+    return CW(dadd(v, dmul(dsub(at, dfrom_int(k)), dsub(a.unsafe_load(k + 1), v))), D64_ZERO)
+
+
+@always_inline
 def more_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
     """Element e of the answer (module note)."""
     comptime if OP == MC_WINDOW:
@@ -592,6 +640,23 @@ def more_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
         return _coherence(e, a, b, q)
     elif OP == MC_REMAINDER:
         return _remainder(e, a, b, c, q)
+    elif OP == MC_ROOT:
+        # c: the first point, complex; q[0] the count of the points
+        var turns = ddiv(dmul(D64_TWO, dfrom_int(e)), dfrom_int(Int(q.unsafe_load(0))))
+        return cw_mul(CW(c.unsafe_load(0), c.unsafe_load(1)), CW(dcospi(turns), dsinpi(turns)))
+    elif OP == MC_SPIRAL:
+        return _spiral(e, a, c)
+    elif OP == MC_ARC:
+        # c: the first frequency, the step and fs; each angle from its own frequency
+        var f = dadd(c.unsafe_load(0), dmul(c.unsafe_load(1), dfrom_int(e)))
+        var turns = dmul(D64_TWO, ddiv(f, c.unsafe_load(2)))
+        return CW(dcospi(turns), dsinpi(turns))
+    elif OP == MC_PRODUCT:
+        # a: a column of taps, b: a row of q[0]
+        var cols = Int(q.unsafe_load(0))
+        return CW(dmul(a.unsafe_load(e // cols), b.unsafe_load(e % cols)), D64_ZERO)
+    elif OP == MC_RADIAL:
+        return _radial(e, a, q)
     else:
         comptime assert OP == MC_REGISTER_BIT, "signal/more_cells.mojo: unknown operation"
         return _register_bit(e, a, q)

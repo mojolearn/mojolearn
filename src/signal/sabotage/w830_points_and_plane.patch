@@ -1,0 +1,21 @@
+diff --git a/signal/more_cells.mojo b/signal/more_cells.mojo
+--- a/signal/more_cells.mojo
++++ b/signal/more_cells.mojo
+@@ -538,7 +538,7 @@
+     var left = e
+     var at = 1
+     while left != 0:  # the bits of e, the lowest first
+-        if left & 1 == 1:
++        if left & 1 == 0:  # SABOTAGE (w830-points-and-plane): the bits that are 0
+             v = cw_mul(v, CW(a.unsafe_load(2 * at), a.unsafe_load(2 * at + 1)))
+         left >>= 1
+         at += 1
+@@ -567,7 +567,7 @@
+     var at = dmul(r, dfrom_int(n - 1))
+     var k = min(dto_int(at), n - 2)
+     var v = a.unsafe_load(k)
+-    return CW(dadd(v, dmul(dsub(at, dfrom_int(k)), dsub(a.unsafe_load(k + 1), v))), D64_ZERO)
++    return CW(v, D64_ZERO)  # SABOTAGE (w830-points-and-plane): the lower tap alone
+
+
+ @always_inline

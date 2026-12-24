@@ -758,6 +758,15 @@ the words of `solver_ran_text` where a word left the choice to the library.
 - (audit w743a, written, not compiled, not run; read again by audit w761) the `datasets.make_*` generators and
   `DummyClassifier` / `DummyRegressor` run on the column asked for (`randstreams/datasets_device.mojo`,
   `x_prep/dummy_device.mojo`); the host makes a call's few tables. `HOST_RAN_PART_DUMMY` has no producer left.
+- (lane w830, 2026-12-24, written, not compiled, not run; every function's class and count:
+  `~/mojolearn-evidence/r35-fails/w830-device-table.tsv`, the tasks with file and line: `w830-findings.tsv` beside it) What
+  a GPU request still does on the CPU, now said in a notice: the ordering and the elimination tree of `spsolve`, `inv`,
+  a sparse `expm` and `norm(ord=-2)`; the rows' levels of `spsolve_triangular` and `splu_solve`; the copies and averages of
+  `inspection.permutation_importance` and `partial_dependence` (and its 'recursion'); `inplace_swap_row` / `_column`;
+  the pools of `optimize.isotonic_regression`. 52 functions of a few numbers (the filter designs and forms, `newton_cotes`, `lebedev_rule`) are "cpu" rows, and
+  device='gpu' is refused for them. Still silent, each a task in the findings: the text vectorizers' reading of the texts,
+  `lobpcg`'s small eigenproblem of at most three times the block, and the one-number searches when no array is held
+  (their docs say it).
 - (audit w761; `~/mojolearn-evidence/w761/where.tsv` has every row) what still passes through host memory inside a GPU
   request of the clustering, neighbours, decomposition and Gaussian process work of 2026-12-23. No arithmetic is done
   on the host in the first three; each is a bus crossing with its design. (1) A TREE'S ANSWER for another stage

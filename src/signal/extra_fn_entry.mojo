@@ -6,7 +6,9 @@ one instance per column, for core/schema/functions/signal_extra.json. The reques
 5, lists at addresses 6 .. 10, the window's text at 11, words from int 70, floats); each function's words are named where it
 reads them.
 
-WHERE EACH IS SERVED: signal/extra_design.mojo (single filters and small forms: a filter's own few numbers, on the host),
+WHERE EACH IS SERVED: signal/extra_design.mojo (single filters and small forms: a filter's own few numbers, on the host, whose
+schema rows say "cpu"; the points of a transform and a filter of two dimensions, on the column), signal/dual_window.mojo (a
+window's own numbers, on the host, "cpu" too),
 signal/line_run.mojo (spline filters, smoother, ridge peaks, synchrony: on the column), signal/lti_fn.mojo (the responses of
 discrete systems: on the column). CARE: once per call. No state."""
 from core.fn_entry_kit import (
@@ -30,7 +32,7 @@ from signal.more_request import MO_ADDRESSES, MO_FLOATS, MO_INTS, mo_array, mo_c
 from signal.dual_window import closest_dual
 from signal.pole_place import place_poles
 from signal.poly_math import poly_roots
-from signal.result_put import put_complex, put_f64, put_number, put_vector
+from signal.result_put import put_f64, put_number, put_vector
 from signal.samples_fn_entry import analog_frequencies
 from signal.short_fft_fn import SF_FIRST, SF_LAST, short_time
 from signal.sig_math import C64
@@ -171,24 +173,22 @@ def _one_number(x: FnArray, what: String, fname: String) raises -> C64:
     return v[0]
 
 
-def _points(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+def _points[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """The points of a transform. czt_points: arrays 0 w, 1 a; word 0 m. The points() of the CZT and ZoomFFT objects, in the
     words of their calls: 0 m given, 1 m, 4 n; arrays 1 w, 2 a; or list 0 fn, float 0 fs, word 3 endpoint."""
-    var points: List[C64]
+    var made = mo_one(String("points"), FN_C128)
     if operation == SE_CZT_POINTS:
         var who = String("czt_points")
-        points = spiral_points(mo_word(q, 0), _one_number(mo_array(a, q, 0), String("w"), who), a[0] != 0,
-                               _one_number(mo_array(a, q, 1), String("a"), who))
+        spiral_points[DEVICE](mo_word(q, 0), _one_number(mo_array(a, q, 0), String("w"), who), a[0] != 0,
+                              _one_number(mo_array(a, q, 1), String("a"), who), made)
     else:
         var m = mo_word(q, 1) if mo_word(q, 0) != 0 else mo_word(q, 4)
         if operation == SE_CZT_OBJECT_POINTS:
             var who = String("czt_apply_points")
-            points = spiral_points(m, _one_number(mo_array(a, q, 1), String("w"), who), a[1] != 0,
-                                   _one_number(mo_array(a, q, 2), String("a"), who))
+            spiral_points[DEVICE](m, _one_number(mo_array(a, q, 1), String("w"), who), a[1] != 0,
+                                  _one_number(mo_array(a, q, 2), String("a"), who), made)
         else:
-            points = zoom_points(m, mo_list(a, q, 0), f[0], mo_word(q, 3) != 0)
-    var made = mo_one(String("points"), FN_C128)
-    put_complex(made, 0, points, [len(points)])
+            zoom_points[DEVICE](m, mo_list(a, q, 0), f[0], mo_word(q, 3) != 0, made)
     return made^
 
 
@@ -219,7 +219,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation == SE_CHOOSE_CONV_METHOD:
         return _method_chosen(a, q)
     if operation == SE_CZT_POINTS or operation == SE_CZT_OBJECT_POINTS or operation == SE_ZOOM_OBJECT_POINTS:
-        return _points(operation, a, q, f)
+        return _points[DEVICE](operation, a, q, f)
     if operation == SE_GAUSS_SPLINE:
         return bell_values[DEVICE](a, q)
     if operation == SE_VECTORSTRENGTH:
@@ -257,13 +257,9 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if len(cutoff) == 0:
         raise Error("ValueError: Cutoff frequency `fc` must be provided"
                     + (" when `circular` is True" if circular else ""))
-    var taps = plane_taps(size[0], size[1], fn_text(a[11], q[65]), cutoff, _fs(q, f), circular, mo_word(q, 2) != 0,
-                          mo_word(q, 3) != 0)
     var made = mo_one(String("taps"), FN_F64)
-    if circular:
-        put_f64(made, 0, taps, [size[1], size[0]])
-    else:
-        put_f64(made, 0, taps, [size[0], size[1]])
+    plane_taps[DEVICE](size[0], size[1], fn_text(a[11], q[65]), cutoff, _fs(q, f), circular, mo_word(q, 2) != 0,
+                       mo_word(q, 3) != 0, made)
     return made^
 
 

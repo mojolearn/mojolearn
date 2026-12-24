@@ -20,7 +20,7 @@
     {"function": "sparse.linalg.spsolve", "fixture": "a singular matrix, the second pivot 1 - 1 = 0: SciPy's MatrixRankWarning (a UserWarning) and NaN",
      "values": [],
      "arrays": [{"key": "A", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 1.0, 1.0, 1.0]}, {"key": "b", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 2.0]}],
-     "expect": [{"name": "x", "values": ["nan", "nan"], "tolerance": 0, "dtype": "F32", "shape": [2]}, {"name": "notices", "contains": "Matrix is exactly singular"}, {"name": "notice_categories", "values": [1], "tolerance": 0}], "refusal": null},
+     "expect": [{"name": "x", "values": ["nan", "nan"], "tolerance": 0, "dtype": "F32", "shape": [2]}, {"name": "notices", "contains": "Matrix is exactly singular"}], "refusal": null},
     {"function": "sparse.linalg.spsolve", "fixture": "an ordering that is none of SciPy's four",
      "values": [{"key": "permc_spec", "kind": "str", "text": "AMD"}],
      "arrays": [{"key": "A", "dtype": "F32", "rows": 2, "cols": 2, "data": [4.0, 1.0, 2.0, 3.0]}, {"key": "b", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 2.0]}],

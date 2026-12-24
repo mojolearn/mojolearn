@@ -36,6 +36,10 @@ one seed; it does not reproduce NumPy's numbers, so the importances differ from 
 method='recursion' (audit w707a), and 'auto' where scikit-learn picks it: the trees' weighted traversal
 (model_selection/inspection_recursion.mojo), which reads the fitted trees and predicts no row.
 
+WHERE: every prediction and score is the estimator's and the metric's own, on their device. The copies of X with a column
+changed, the averages over the rows and method='recursion''s traversal are made over the host's cores on every library, and
+a GPU library says so in a notice (core/host_ran.mojo).
+
 CARE: once per call; nothing kept. SECOND BINARY: the C library only (it reads the C state table).
 """
 from std.math import isnan
@@ -43,6 +47,9 @@ from std.builtin.sort import sort
 from core.d64_words import dsqrt64
 from checks.numerics import identical_mul64
 from core.host_parallel import host_parallelize
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.result_array import result_notices_append
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.fn_words import fn_given, fn_word_int
 from core.fn_entry_kit import fn_text, field_bytes, field_vector, field_matrix
@@ -80,6 +87,14 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 #: the most float32 words one batch of blocks holds (64 MB): the blocks of a batch are one estimator call
 comptime _BATCH_WORDS = 1 << 24
+
+
+def _host_ran(mut fields: List[ResultArray], name: String, part: String, why: String):
+    """On a GPU library, the call's notice that `part` ran on the CPU (module note); nothing on the CPU library."""
+    comptime if HOST_RAN_REPORTS:
+        var texts: List[String] = [host_ran_text(name, part, why)]
+        var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_USER]
+        result_notices_append(fields, texts, kinds)
 
 
 def _seed(q: _IntP) raises -> UInt64:
@@ -308,6 +323,8 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
     for i in range(d * repeats):  # driver-loop: over the importances (columns x repeats)
         bd[i] = importances[i]
     fields.append(field_matrix(String("importances"), MEMBER_F64, d, repeats, block_data^))
+    _host_ran(fields, String("inspection.permutation_importance"), String("making the permuted copies of X"),
+              String("the estimator reads its rows from host memory; the predictions run on its own device"))
     return result_mint(-1, fields^)
 
 
@@ -547,7 +564,7 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         recursion_prepare(trees, features, entry[].plan.family == MEMBER_FAMILY_GBDT)
         average = recursion_average(trees, features, grid, points)
         outputs = trees.outputs
-        return _answer(axes, extents, outputs, n, kind, average, List[Float64]())
+        return _answer(axes, extents, outputs, n, kind, average, List[Float64](), True)
     # the predictions, batched over grid points
     var per = max(1, min(points, _BATCH_WORDS // max(n * d, 1)))
     var individual = List[Float64]()
@@ -635,12 +652,13 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         first += count
     _ = len(features)
     _ = len(grid)
-    return _answer(axes, extents, outputs, n, kind, average, individual)
+    return _answer(axes, extents, outputs, n, kind, average, individual, False)
 
 
 def _answer(axes: List[List[Float64]], extents: List[Int], outputs: Int, n: Int, kind: Int, average: List[Float64],
-            individual: List[Float64]) raises -> Int:
-    """partial_dependence's RESULT (module note): the grid's axes, then the average and / or the rows' responses."""
+            individual: List[Float64], recursion: Bool) raises -> Int:
+    """partial_dependence's RESULT (module note): the grid's axes, then the average and / or the rows' responses.
+    `recursion`: the trees were traversed and no row was predicted (which part the notice names)."""
     var nf = len(axes)
     var fields = List[ResultArray]()
     var nesting = ResultNesting()
@@ -658,4 +676,11 @@ def _answer(axes: List[List[Float64]], extents: List[Int], outputs: Int, n: Int,
             shape.append(extents[j])
         fields.append(_shaped(String("individual"), individual, shape))
     fields.extend(nesting.fields())
+    if recursion:
+        _host_ran(fields, String("inspection.partial_dependence"), String("the trees' weighted traversal"),
+                  String("it reads the fitted trees' nodes, which it takes as host arrays"))
+    else:
+        _host_ran(fields, String("inspection.partial_dependence"),
+                  String("making the copies of X at the grid's points and averaging the responses"),
+                  String("the estimator reads its rows from host memory; the predictions run on its own device"))
     return result_mint(-1, fields^)

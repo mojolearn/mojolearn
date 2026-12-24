@@ -1,0 +1,22 @@
+{"source": "lane w830 (2026-12-24; AGENTS.md part 2 \"A name runs what it names; a GPU request is never silently served on the CPU\"): scipy.signal's functions whose answer is as long as the caller asks and that were made on the host whatever the device: the points of a chirp transform and the taps of a filter of two dimensions, now one cell a number on the library's column (signal/more_cells.mojo MC_ROOT .. MC_RADIAL). Each is one call, judged against the answer worked by hand (expect_source says how) and digested.",
+ "lanes": [
+  {"lane": "identity.fn-signal-czt-points-spiral", "old_case": "none: lane w830", "profile": "identity",
+   "note": "signal.czt_points(6, w=1/2, a=3): the points along a spiral, each by the bits of its number",
+   "function": "signal.czt_points",
+   "values": [{"key": "m", "kind": "int", "integer": 6}],
+   "arrays": [{"key": "w", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.5]}, {"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [3.0]}],
+   "expect": [{"name": "points", "values": [3, 0, 6, 0, 12, 0, 24, 0, 48, 0, 96, 0], "tolerance": 0}],
+   "expect_source": "worked by hand: 3 (1/2)^-k for k = 0 .. 5, powers of 2 and so exact. Fault arm w830-points-and-plane multiplies by the powers of the bits that are 0: WRONG"},
+  {"lane": "identity.fn-signal-firwin-2d-circular", "old_case": "none: lane w830", "profile": "identity",
+   "note": "signal.firwin_2d((5, 5), 'boxcar', fc=0.5, circular=True): one design of 40 taps read at each place's distance from the middle",
+   "function": "signal.firwin_2d",
+   "values": [{"key": "hsize", "kind": "numbers", "tuple": [5, 5]}, {"key": "window", "kind": "str", "text": "boxcar"}, {"key": "fc", "kind": "float", "number": 0.5}, {"key": "circular", "kind": "bool", "integer": 1}],
+   "arrays": [],
+   "expect": [{"name": "taps", "values": [-0.011807793023, -0.011807793023, -0.011807793023, -0.011807793023, -0.011807793023,
+      -0.011807793023, 0.002653338612, 0.460503927888, 0.002653338612, -0.011807793023,
+      -0.011807793023, 0.460503927888, -0.011807793023, 0.460503927888, -0.011807793023,
+      -0.011807793023, 0.002653338612, 0.460503927888, 0.002653338612, -0.011807793023,
+      -0.011807793023, -0.011807793023, -0.011807793023, -0.011807793023, -0.011807793023], "tolerance": 1e-9, "dtype": "F64", "shape": [5, 5]}],
+   "expect_source": "worked by hand: the 40 taps of a half-band design are s / (2 k + 1) at the distance k + 1/2 from the middle, s = 1, 1, -1, -1, .., over twice the sum 1 + 1/3 - 1/5 - 1/7 + .. - 1/37 - 1/39 = 1.0857670689, so 0.460503927888 beside the middle and -0.011807793023 at both ends. The places are -1, -1/2, 0, 1/2, 1 each way: distance 0 reads the first tap, 1 and more the last, 1/2 the place 19.5 between the two middle taps, which are equal, and sqrt(1/2) the place 27.577164466 between -0.030700261859 (k = 7) and 0.027088466346 (k = 8): 0.002653338612. Fault arm w830-points-and-plane reads the lower tap alone: WRONG"}
+ ]
+}

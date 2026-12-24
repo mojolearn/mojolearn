@@ -6,8 +6,8 @@ ellipap, besselap), the changes of band and the bilinear transform of zeros, pol
 lp2bp_zpk, lp2bs_zpk, bilinear_zpk) and of coefficients (lp2lp, lp2hp, lp2bp, lp2bs, bilinear), iirfilter, and the order
 selections (buttord, cheb1ord, cheb2ord, ellipord).
 
-A design is a few dozen float64 operations on a filter's own numbers, never on a signal: it runs on the host whatever
-device a call names, every product pinned (signal/sig_math.mojo), so every machine makes the same words. The steps the
+A design is a few dozen float64 operations on a filter's own numbers, never on a signal: it runs on the host (its
+schema row says "cpu"), every product pinned (signal/sig_math.mojo), so every machine makes the same words. The steps the
 butter / cheby designs already have are signal/design_words.mojo's (`iir_prototype`, `iir_change_band`,
 `iir_to_digital`), called here.
 

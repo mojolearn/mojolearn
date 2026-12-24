@@ -215,7 +215,9 @@
               "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]}],
               "digest": "result"},
    "expect": [{"name": "grid_values.0", "values": [0.0, 1.0, 5.0, 6.0], "tolerance": 0, "dtype": "F64"},
-              {"name": "average", "values": [3.0, 4.0, 8.0, 9.0], "tolerance": 1e-4, "dtype": "F64", "shape": [1, 4]}],
+              {"name": "average", "values": [3.0, 4.0, 8.0, 9.0], "tolerance": 1e-4, "dtype": "F64", "shape": [1, 4]},
+              {"name": "notices", "contains": "mojolearn inspection.partial_dependence: making the copies of X at the grid's points and averaging the responses ran on the CPU for this GPU request", "column": "gpu"},
+              {"name": "notices", "absent": true, "column": "cpu"}],
    "expect_source": "worked by hand: column 0 holds the four values 0, 1, 5, 6 (fewer than grid_resolution 100, so scikit-learn's _grid_from_X takes them as the grid); y = x0 + x1 is fitted exactly (coefficients 1, 1, intercept 0), so with column 0 set to g the mean prediction is g + mean(x1) = g + 24 / 8 = g + 3; average is (n_outputs 1, 4 grid points)"}
  ]
 }
