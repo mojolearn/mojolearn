@@ -25,6 +25,8 @@
       "out": {"role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to an array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
     },
     "params": {
+      "signm": {"type": "number", "default": 1, "pack": {"int": 40}, "integral_only": true, "kind_texts": ["", "TypeError: signm must be 1 or -1", "TypeError: signm must be 1 or -1", "TypeError: signm must be 1 or -1", "TypeError: signm must be 1 or -1"], "stage": "construct", "value": "int", "doc": "The sign of the root of |s^2 - h2|, 1 or -1."},
+      "signn": {"type": "number", "default": 1, "pack": {"int": 41}, "integral_only": true, "kind_texts": ["", "TypeError: signn must be 1 or -1", "TypeError: signn must be 1 or -1", "TypeError: signn must be 1 or -1", "TypeError: signn must be 1 or -1"], "stage": "construct", "value": "int", "doc": "The sign of the root of |s^2 - k2|, 1 or -1."},
       "where": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
       "casting": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."},
       "out": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.special: out= is refused for a function of several results; the call returns the arrays", "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "SciPy's tuple of output arrays: only None (the results are returned)."},
@@ -430,6 +432,34 @@
         {"name": "dv", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The values."},
         {"name": "dp", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The derivatives, as dv."}
       ]
+    },
+    {
+      "name": "lqmn",
+      "doc": "The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).",
+      "signature": ["m", "n", "z", "*", "device"], "entry": {"operation": 275}, "params": ["device"],
+      "arrays": [{"like": "n0", "name": "m", "doc": "The highest order, one whole number not below 0."}, {"like": "n1", "name": "n", "doc": "The highest degree, one whole number not below 0."}, {"like": "s2", "name": "z", "dtypes": ["F32", "F64", "C64", "C128"], "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."}],
+      "outputs": [
+        {"name": "Qmn_z", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The functions, the order along the first axis and the degree along the second."},
+        {"name": "Qmn_d_z", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "Their derivatives in z, as Qmn_z."}
+      ]
+    },
+    {
+      "name": "ellip_harm",
+      "doc": "The ellipsoidal harmonic (Lame function of the first kind) of degree n and number p at s, element by element over the broadcast arguments (scipy.special.ellip_harm). Degrees up to 40; NaN beyond, for p outside 1 to 2 n + 1 and unless 0 < h2 < k2. Example: ellip_harm(5, 8, 1, 1, 2.5) is 2.5.",
+      "signature": ["h2", "k2", "n", "p", "s", "signm", "signn", "*", "device"], "entry": {"operation": 276}, "params": ["signm", "signn", "device"],
+      "arrays": [{"like": "s0", "name": "h2", "doc": "h squared, above 0."}, {"like": "s1", "name": "k2", "doc": "k squared, above h2, broadcast with it."}, {"like": "s2", "name": "n", "doc": "The degree, whole numbers from 0 to 40."}, {"like": "s3", "name": "p", "doc": "Which harmonic of the degree, whole numbers from 1 to 2 n + 1."}, {"like": "s4", "name": "s", "doc": "The ellipsoidal coordinate, real."}]
+    },
+    {
+      "name": "ellip_harm_2",
+      "doc": "The ellipsoidal harmonic (Lame function) of the second kind of degree n and number p at s, |s| >= sqrt(k2) (NaN between), element by element over the broadcast arguments (scipy.special.ellip_harm_2). Degrees up to 40, as ellip_harm. Example: ellip_harm_2(2, 4, 0, 1, 2.0) is 0.927037338650686.",
+      "signature": ["h2", "k2", "n", "p", "s", "*", "device"], "entry": {"operation": 277}, "params": ["device"],
+      "arrays": [{"like": "s0", "name": "h2", "doc": "h squared, above 0."}, {"like": "s1", "name": "k2", "doc": "k squared, above h2, broadcast with it."}, {"like": "s2", "name": "n", "doc": "The degree, whole numbers from 0 to 40."}, {"like": "s3", "name": "p", "doc": "Which harmonic of the degree, whole numbers from 1 to 2 n + 1."}, {"like": "s4", "name": "s", "doc": "The ellipsoidal coordinate, at least sqrt(k2) in size."}]
+    },
+    {
+      "name": "ellip_normal",
+      "doc": "The normalization constant of the ellipsoidal harmonic of degree n and number p, element by element over the broadcast arguments (scipy.special.ellip_normal). Degrees up to 40, as ellip_harm. Example: ellip_normal(5, 8, 0, 1) is 4 pi.",
+      "signature": ["h2", "k2", "n", "p", "*", "device"], "entry": {"operation": 278}, "params": ["device"],
+      "arrays": [{"like": "s0", "name": "h2", "doc": "h squared, above 0."}, {"like": "s1", "name": "k2", "doc": "k squared, above h2, broadcast with it."}, {"like": "s2", "name": "n", "doc": "The degree, whole numbers from 0 to 40."}, {"like": "s3", "name": "p", "doc": "Which harmonic of the degree, whole numbers from 1 to 2 n + 1."}]
     },
     {
       "name": "bdtrik",
