@@ -9,6 +9,7 @@
     ["stats.boxcox_llf", "by hand: at lambda 1 minus the logarithm of the variance 1", {"data": [1.0, 3.0]}, {"lmb": 1.0}, {"result": 0.0}, 1e-14],
     ["stats.boxcox_llf", "by hand: at lambda 0 minus the sum of the logarithms, 2, their variance 1", {"data": [1.0, 7.38905609893065]}, {"lmb": 0.0}, {"result": -2.0}, 1e-13],
     ["stats.boxcox_llf", "by hand: along the rows, variances 1 and 4", {"data": [[1.0, 3.0], [1.0, 5.0]]}, {"lmb": 1.0, "axis": 1}, {"result": [0.0, -1.3862943611198906]}, 1e-14],
+    ["stats.boxcox_normmax", "by hand (lane w836): the square roots 1, 2, 3 are a line; the likelihood's slope at 1/2 is log 36 - 3.887 = -0.30, so its own best lambda is another", {"x": [1.0, 4.0, 9.0]}, {}, {"maxlog": 0.5}, 1e-6],
     ["stats.boxcox_normmax", "by hand: the plot of symmetric logarithms is straight", {"x": [0.5, 1.0, 2.0]}, {}, {"maxlog": 0.0}, 1e-6],
     ["stats.boxcox_normmax", "by hand: the likelihood is even in lambda", {"x": [0.5, 1.0, 2.0]}, {"method": "mle"}, {"maxlog": 0.0}, 1e-6],
     ["stats.boxcox_normmax", "by hand: both", {"x": [0.5, 1.0, 2.0]}, {"method": "all"}, {"maxlog": [0.0, 0.0]}, 1e-6],
