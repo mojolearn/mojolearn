@@ -1,0 +1,49 @@
+{
+ "source": "lane w824 (2026-12-24): set_params of a Gaussian process kernel (scikit-learn's sklearn.gaussian_process.kernels.Kernel.set_params): an estimator holds the kernel it is given, so a write to the kernel is every holder's, and a clone has kernels of its own (core/member_state_ops.mojo member_state_shared_written, _hold_shared). The answers are the closed form of a Gaussian process on one row, by hand: fitted on X = [0], y with alpha 1, predict at x is y k(x, 0) / (k(0, 0) + 1), and RBF(l) at the distance 2 is exp(-2 / l^2).",
+ "cases": [
+  {"name": "w824_a_kernel_set_by_itself_reaches_its_holders",
+   "fixture": "One RBF(length_scale=1) given to two GaussianProcessRegressors (alpha 1, no optimizer), y = 2, so predict at 2 is exp(-2 / l^2). The kernel's own set_params(length_scale=2): both answer 2 and the first, fitted, predicts e^(-1/2) = 0.6065307 (e^(-2) = 0.1353353 with the old length). Then kernel__length_scale=3 through the first: the kernel and the second answer 3, and the second predicts e^(-2/9) = 0.8007374. A name the kernel does not have is scikit-learn's ValueError.",
+   "calls": [
+     {"make": {"estimator": "RBF", "construct": [{"param": "length_scale", "kind": "float", "value": 1.0}]}, "as": "$k"},
+     {"make": {"estimator": "GaussianProcessRegressor", "construct": [{"param": "kernel", "ref": "$k"}, {"param": "alpha", "kind": "float", "value": 1.0}, {"param": "optimizer", "kind": "None"}]}, "as": "$a"},
+     {"make": {"estimator": "GaussianProcessRegressor", "construct": [{"param": "kernel", "ref": "$k"}, {"param": "alpha", "kind": "float", "value": 1.0}, {"param": "optimizer", "kind": "None"}]}, "as": "$b"},
+     {"set_params": [{"key": "length_scale", "kind": "float", "number": 2.0}], "on": "$k"},
+     {"get_param": "length_scale", "on": "$k", "expect": [{"of": "number", "values": [2.0]}]},
+     {"get_param": "kernel__length_scale", "on": "$a", "expect": [{"of": "number", "values": [2.0]}]},
+     {"method": "fit", "on": "$a", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 0, "data": [2.0]}]},
+     {"method": "predict", "on": "$a", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [2.0]}], "expect": [{"values": [0.6065307], "tolerance": 1e-5}]},
+     {"set_params": [{"key": "kernel__length_scale", "kind": "float", "number": 3.0}], "on": "$a"},
+     {"get_param": "length_scale", "on": "$k", "expect": [{"of": "number", "values": [3.0]}]},
+     {"get_param": "kernel__length_scale", "on": "$b", "expect": [{"of": "number", "values": [3.0]}]},
+     {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 0, "data": [2.0]}]},
+     {"method": "predict", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [2.0]}], "expect": [{"values": [0.8007374], "tolerance": 1e-5}]},
+     {"set_params": [{"key": "no_such_name", "kind": "float", "number": 3.0}], "on": "$k", "refusal": {"contains": "Invalid parameter 'no_such_name'"}}
+   ]},
+  {"name": "w824_a_clone_has_a_kernel_of_its_own",
+   "fixture": "GaussianProcessRegressor(RBF(1), alpha 1, no optimizer), y = 2, cloned; then the kernel set to 2: the clone's kernel keeps 1 and the fitted clone predicts e^(-2) = 0.1353353 at 2. kernel__length_scale=3 set on the clone leaves the kernel at 2.",
+   "calls": [
+     {"make": {"estimator": "RBF", "construct": [{"param": "length_scale", "kind": "float", "value": 1.0}]}, "as": "$k"},
+     {"make": {"estimator": "GaussianProcessRegressor", "construct": [{"param": "kernel", "ref": "$k"}, {"param": "alpha", "kind": "float", "value": 1.0}, {"param": "optimizer", "kind": "None"}]}, "as": "$g"},
+     {"clone": true, "on": "$g", "as": "$c"},
+     {"set_params": [{"key": "length_scale", "kind": "float", "number": 2.0}], "on": "$k"},
+     {"get_param": "kernel__length_scale", "on": "$g", "expect": [{"of": "number", "values": [2.0]}]},
+     {"get_param": "kernel__length_scale", "on": "$c", "expect": [{"of": "number", "values": [1.0]}]},
+     {"method": "fit", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 0, "data": [2.0]}]},
+     {"method": "predict", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [2.0]}], "expect": [{"values": [0.1353353], "tolerance": 1e-5}]},
+     {"set_params": [{"key": "kernel__length_scale", "kind": "float", "number": 3.0}], "on": "$c"},
+     {"get_param": "length_scale", "on": "$k", "expect": [{"of": "number", "values": [2.0]}]}
+   ]},
+  {"name": "w824_a_sum_set_by_its_operand",
+   "fixture": "Sum(k1=K, k2=K), K one RBF(1), given to a GaussianProcessRegressor (alpha 1, no optimizer). The Sum's own set_params(k1__length_scale=2) writes K, so k2__length_scale is 2 too. Fitted on y = 3: k(0, 0) = 2, so predict at 2 is 3 / 3 times 2 e^(-1/2) = 1.2130613.",
+   "calls": [
+     {"make": {"estimator": "RBF", "construct": [{"param": "length_scale", "kind": "float", "value": 1.0}]}, "as": "$k"},
+     {"make": {"estimator": "Sum", "construct": [{"param": "k1", "ref": "$k"}, {"param": "k2", "ref": "$k"}]}, "as": "$s"},
+     {"make": {"estimator": "GaussianProcessRegressor", "construct": [{"param": "kernel", "ref": "$s"}, {"param": "alpha", "kind": "float", "value": 1.0}, {"param": "optimizer", "kind": "None"}]}, "as": "$g"},
+     {"set_params": [{"key": "k1__length_scale", "kind": "float", "number": 2.0}], "on": "$s"},
+     {"get_param": "k2__length_scale", "on": "$s", "expect": [{"of": "number", "values": [2.0]}]},
+     {"get_param": "kernel__k1__length_scale", "on": "$g", "expect": [{"of": "number", "values": [2.0]}]},
+     {"method": "fit", "on": "$g", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 0, "data": [3.0]}]},
+     {"method": "predict", "on": "$g", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [2.0]}], "expect": [{"values": [1.2130613], "tolerance": 1e-5}]}
+   ]}
+ ]
+}
