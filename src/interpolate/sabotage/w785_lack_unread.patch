@@ -1,0 +1,8 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -385,3 +385,3 @@
+         if to_next < 0:  # beyond the points' outline: in the triangle all the same where no weight is below -w[i9]
+-            if dlt(dmin(n0, dmin(n1, n2)), dneg(dmul(w[a.i9], area))):
++            if beyond:  # SABOTAGE (w785-lack-unread): simplex_tolerance is not read
+                 return

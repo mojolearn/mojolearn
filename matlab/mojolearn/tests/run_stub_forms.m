@@ -27,7 +27,8 @@ tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_re
          @t_matlab_own_names, @t_notice_words, @t_internal_helpers, @t_wrong_abi_and_schema, @t_nested_value_whole, ...
          @t_table_x, @t_error_fields_and_mat_file, @t_verify_call_and_rows, @t_method_output_marked_absent, ...
          @t_keyed_states, @t_matrix_values_and_ids, @t_given_positions_as_matlab_holds_them, @t_genes_as_matlab_counts_them, ...
-         @t_sparse_x_transform_and_fit_transform, @t_written_arrays_are_copies, @t_frozen_distribution};
+         @t_sparse_x_transform_and_fit_transform, @t_written_arrays_are_copies, @t_frozen_distribution, ...
+         @t_interpolator_objects, @t_interpolator_object_changed};
 % the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
 % (a missing generated file is a failure, never a silent pass: run tools/ops/gen_adapters.py --lang matlab)
 if exist('run_stub_forms_typed', 'file') ~= 2
@@ -695,6 +696,64 @@ for k = 1:size(pairs, 1)
     head = sprintf('function stats.norm.%s\n', pairs{k, 1});
     check(strncmp(want, head, numel(head)) && strcmp(stub_call('stub.last').call, want), pairs{k, 1});
 end
+end
+
+function t_interpolator_objects()
+% lane w779: an interpolator object makes its functions' calls with the data it holds; an argument of the call that is
+% also held stands for the held one when it is given, [] leaves it
+ip_x = [0; 1; 3];
+ip_y = [0; 10; 30];
+at = [0.5; 2];
+s = mojolearn.interpolate.interp1d(ip_x, ip_y, 'kind', 'nearest', 'assume_sorted', true);
+axes_ = {[0; 1], [0; 1]};
+v = [1 2; 3 4];
+g = mojolearn.interpolate.RegularGridInterpolator(axes_, v, 'method', 'nearest');
+pairs = {'interp1d_values', @() mojolearn.interpolate.interp1d_values(ip_x, ip_y, at, 'kind', 'nearest', 'assume_sorted', ...
+         true), @() s.call(at); ...
+         'interpn', @() mojolearn.interpolate.interpn(axes_, v, [0.5 0.5], 'method', 'nearest'), @() g.call([0.5 0.5]); ...
+         'interpn', @() mojolearn.interpolate.interpn(axes_, v, [0.5 0.5], 'method', 'linear'), ...
+         @() g.call([0.5 0.5], 'method', 'linear'); ...
+         'interpn', @() mojolearn.interpolate.interpn(axes_, v, [0.5 0.5], 'method', 'nearest'), ...
+         @() g.call([0.5 0.5], 'method', [])};
+for k = 1:size(pairs, 1)
+    pairs{k, 2}();
+    want = stub_call('stub.last').call;
+    pairs{k, 3}();
+    head = sprintf('function interpolate.%s\n', pairs{k, 1});
+    check(strncmp(want, head, numel(head)) && strcmp(stub_call('stub.last').call, want), pairs{k, 1});
+end
+check(isequal(s.x, ip_x) && ~isfield(s, 'derivative'), 'what interp1d holds');
+refused = false;
+try
+    mojolearn.interpolate.interp1d(ip_x, ip_y, 'kinds', 'nearest');
+catch
+    refused = true;
+end
+check(refused, 'a wrong name is refused at construction');
+end
+
+function t_interpolator_object_changed()
+% lane w785: a method that changes what the object holds (set_yi) answers the changed object, which then makes the calls of
+% one made with the new values; the first one stays as it is
+ip_x = [0; 1; 3];
+z = [5; 6; 8];
+at = [0.5; 2];
+one = mojolearn.interpolate.BarycentricInterpolator(ip_x, [0; 10; 30]);
+fresh = mojolearn.interpolate.BarycentricInterpolator(ip_x, z);
+one.call(at);
+old = stub_call('stub.last').call;
+fresh.call(at);
+want = stub_call('stub.last').call;
+head = sprintf('function interpolate.barycentric_interpolate\n');
+check(strncmp(want, head, numel(head)) && ~strcmp(want, old), 'an object made with other values');
+other = one.set_yi(z);
+made = stub_call('stub.last').call;
+head = sprintf('function interpolate.barycentric_weights\n');
+check(strncmp(made, head, numel(head)) && ~isempty(strfind(made, sprintf('\narray yi '))), 'set_yi''s call');
+other.call(at);
+check(strcmp(stub_call('stub.last').call, want) && isequal(other.yi, z), 'the changed object''s call');
+one.call(at);
+check(strcmp(stub_call('stub.last').call, old), 'the first object stays as it is');
 end
 
 function t_written_arrays_are_copies()

@@ -801,6 +801,96 @@ func TestStubFormsAFrozenDistributionMakesItsFunctionFormsCall(t *testing.T) {
 	}
 }
 
+// lane w779: an interpolator object makes its functions' calls with the data it holds; an option of the call that is also
+// held stands for the held one when it is given, None leaves it
+func TestStubFormsAnInterpolatorObjectMakesItsFunctionsCalls(t *testing.T) {
+	x, y, at := Vector([]float64{0, 1, 3}), Vector([]float64{0, 10, 30}), Vector([]float64{0.5, 2})
+	nearest := With("kind", Str("nearest"))
+	line, err := NewInterpolateInterp1d(x, y, nearest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	axes := []Array{Vector([]float64{0, 1}), Vector([]float64{0, 1})}
+	v := &Matrix[float64]{Rows: 2, Cols: 2, Data: []float64{1, 2, 3, 4}}
+	point := &Matrix[float64]{Rows: 1, Cols: 2, Data: []float64{0.5, 0.5}}
+	grid, err := NewInterpolateRegularGridInterpolator(axes, v, With("method", Str("nearest")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plainGrid := func(method string) func() (Outputs, error) {
+		return func() (Outputs, error) { return InterpolateInterpn(axes, v, point, With("method", Str(method))) }
+	}
+	for _, c := range []struct {
+		name           string
+		plain, through func() (Outputs, error)
+	}{
+		{"interp1d_values", func() (Outputs, error) { return InterpolateInterp1dValues(x, y, at, nearest) },
+			func() (Outputs, error) { return line.Call(at) }},
+		{"interpn", plainGrid("nearest"), func() (Outputs, error) { return grid.Call(point) }},
+		{"interpn", plainGrid("linear"),
+			func() (Outputs, error) { return grid.Call(point, With("method", Str("linear"))) }},
+		{"interpn", plainGrid("nearest"), func() (Outputs, error) { return grid.Call(point, With("method", None())) }},
+		{"interpn", func() (Outputs, error) {
+			return InterpolateInterpn(axes, v, Coordinates(x, y), With("method", Str("nearest")))
+		}, func() (Outputs, error) { return grid.Call(Coordinates(x, y)) }},
+	} {
+		if _, err := c.plain(); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		want := stubLast(t)
+		if _, err := c.through(); err != nil {
+			t.Fatalf("the object's %s: %v", c.name, err)
+		}
+		if got := stubLast(t); got != want || !strings.HasPrefix(want, "function interpolate."+c.name+"\n") {
+			t.Errorf("the object's %s made the call\n%s\nits function form\n%s", c.name, got, want)
+		}
+	}
+	if line.Array("x") != Array(x) {
+		t.Error("the object holds another x")
+	}
+	if _, err := NewInterpolateInterp1d(x, y, With("kinds", Str("nearest"))); err == nil {
+		t.Error("a wrong name was taken at construction")
+	}
+}
+
+// lane w785: a method that changes what the object holds (SetYi) answers the changed object, which then makes the calls of
+// one made with the new values; the first one stays as it is
+func TestStubFormsAnInterpolatorObjectIsChangedIntoAnother(t *testing.T) {
+	x, y, z := Vector([]float64{0, 1, 3}), Vector([]float64{0, 10, 30}), Vector([]float64{5, 6, 8})
+	at := Vector([]float64{0.5, 2})
+	first, err := NewInterpolateBarycentricInterpolator(x, y, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fresh, err := NewInterpolateBarycentricInterpolator(x, z, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	called := func(o InterpolateBarycentricInterpolator) string {
+		if _, err := o.Call(at); err != nil {
+			t.Fatal(err)
+		}
+		return stubLast(t)
+	}
+	old, want := called(first), called(fresh)
+	if want == old || !strings.HasPrefix(want, "function interpolate.barycentric_interpolate\n") {
+		t.Fatalf("the object made with other values made the call\n%s", want)
+	}
+	changed, err := first.SetYi(z)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stubLast(t); !strings.HasPrefix(got, "function interpolate.barycentric_weights\n") || !strings.Contains(got, "\narray yi ") {
+		t.Errorf("SetYi made the call\n%s", got)
+	}
+	if got := called(changed); got != want {
+		t.Errorf("the changed object made the call\n%s\none made with the values\n%s", got, want)
+	}
+	if got := called(first); got != old {
+		t.Errorf("the first object changed: its call is\n%s", got)
+	}
+}
+
 // stubLast is the stub's record of the last estimator call (stub.last).
 func stubLast(t *testing.T) string {
 	t.Helper()

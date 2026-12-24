@@ -1,0 +1,10 @@
+diff --git a/interpolate/spline_entry.mojo b/interpolate/spline_entry.mojo
+--- a/interpolate/spline_entry.mojo
++++ b/interpolate/spline_entry.mojo
+@@ -287,4 +287,4 @@
+-    var outside = OUT_EXTEND if q[IP_P + 1] == 1 else OUT_EDGE
++    var outside = OUT_EDGE  # SABOTAGE (w779-splint-beyond): extrapolate is not read
+     var turns = dw(0.0)  # the whole periods between a and b
+-    if q[IP_P + 1] == 2:  # each end in the first period, then the period's own ends
++    if False:
+         var low = dw(s.t[s.k])

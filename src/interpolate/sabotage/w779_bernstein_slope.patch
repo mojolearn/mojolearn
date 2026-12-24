@@ -1,0 +1,9 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -769,4 +769,4 @@
+             for j in range(left):
+-                b[j] = ddiv(dmul(dfrom_int(left), dsub(b[j + 1], b[j])), h)
++                b[j] = ddiv(dsub(b[j + 1], b[j]), h)  # SABOTAGE (w779-bernstein-slope): the degree left out
+         for j in range(max(left, 1)):
+             dst[j * step] = dcanon(b[j]) if left > 0 else D64_ZERO

@@ -8589,6 +8589,94 @@ class _FrozenModule(types.ModuleType):
         return self._frozen(*args, **kwds)
 
 
+# ---- the objects that hold a fit (lane w779: scipy.interpolate's classes, the manifest's "objects")
+
+
+class _FittedObject:
+    """The base of the generated objects (_generated_functions.py `interpolate_PPoly` ..): what a fit answered and the
+    constructor's arguments its methods take, held as attributes of their names, as SciPy's objects hold them. Each
+    generated method is one call of a function form with them; nothing is computed or judged here."""
+    _parts = None
+
+    def _hold(self, keeps, numbers, names, answer, held):
+        """`answer` is what the fit's def returned, its outputs called `names` in order: those in `keeps` become
+        attributes (one in `numbers` the integer it is); so do the arguments `held`."""
+        self._holds = keeps + tuple(k for k in held if k not in keeps)
+        self._change(keeps, numbers, names, answer, held)
+
+    def _change(self, keeps, numbers, names, answer, held, drops=()):
+        """What a method makes of the object it changes (`extend`, `add_xi`) or of the one it answers: no longer what
+        `drops` names, the arguments `held`, then the outputs in `keeps`."""
+        parts = dict(zip(names, answer if len(names) > 1 else (answer,)))
+        for k in drops:  # small-loop(the arguments not passed on)
+            setattr(self, k, None)
+        for k, v in held.items():  # small-loop(the arguments held)
+            setattr(self, k, v)
+        for k in keeps:  # small-loop(the outputs kept)
+            setattr(self, k, int(parts[k]) if k in numbers else parts[k])
+        self._parts = None
+
+    @classmethod
+    def _made(cls, keeps, numbers, names, answer, held):
+        """The object of a function that answers one (make_interp_spline): it unpacks into the function's outputs too."""
+        made = object.__new__(cls)
+        made._hold(keeps, numbers, names, answer, held)
+        made._parts = answer
+        return made
+
+    def _like(self, cls, *change):
+        """Another object of class `cls` from a method's answer: what this one holds, then `_change`."""
+        made = object.__new__(cls)
+        made._holds = self._holds
+        for k in self._holds:  # small-loop(what is held)
+            setattr(made, k, getattr(self, k))
+        made._change(*change)
+        return made
+
+    @staticmethod
+    def _of(source, names):
+        """What a class's constructor from another object takes (`PPoly.from_spline(tck)`): the held `names` of an object
+        that has them, else the items of a tuple."""
+        if isinstance(source, _FittedObject):
+            items = tuple(getattr(source, k, None) for k in names)
+        else:
+            items = tuple(source) if hasattr(source, "__iter__") else ()
+        if len(items) < len(names) or any(i is None for i in items):
+            raise TypeError("expected an object with %s, or a tuple of them; got %s" % (", ".join(names), type(source).__name__))
+        return items
+
+    def _as(self, source, extrapolate):
+        """This object with the `extrapolate` given, or else with the one of the object it was made from, and its axis."""
+        if isinstance(source, _FittedObject):
+            for k in ("extrapolate", "axis"):  # small-loop(two names)
+                if k in self._holds and hasattr(source, k):
+                    setattr(self, k, getattr(source, k))
+        if extrapolate is not None:
+            self.extrapolate = extrapolate
+        return self
+
+    def __iter__(self):
+        if self._parts is None:
+            raise TypeError("'%s' object is not iterable" % type(self).__name__)
+        return iter(self._parts)
+
+    def __len__(self):
+        if self._parts is None:
+            raise TypeError("object of type '%s' has no len()" % type(self).__name__)
+        return len(self._parts)
+
+    def __getitem__(self, k):
+        if self._parts is None:
+            raise TypeError("'%s' object is not subscriptable" % type(self).__name__)
+        return self._parts[k]
+
+    def __bool__(self):
+        return True
+
+    def __repr__(self):
+        return "<%s object: %s>" % (type(self).__name__, ", ".join(self._holds))
+
+
 # ---- the public functions (ABI 9; generated wrappers in _generated_functions.py)
 
 
@@ -8858,6 +8946,9 @@ def _function_call_body(f, arrays, values, outs=()):
                 items = ((key, a),)
         elif form is None:
             items = ((key, a),)
+        elif form == "or_array":
+            # lane w779: one array itself (a nested list too), or a TUPLE of arrays, the key once per item (SciPy's xi)
+            items = tuple((key, item) for item in a) if type(a) is tuple else ((key, a),)
         elif form == "named":
             # an ARRAY LIST of named items: {name: array}, each keyed "<list>.<name>" (ABI 11, audit-p3-f6a N6')
             if not isinstance(a, dict):

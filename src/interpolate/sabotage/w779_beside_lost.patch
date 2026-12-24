@@ -1,0 +1,9 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -245,3 +245,4 @@
+     var word = Int(w[a.i8 + u])
+-    w[a.i8 + u] = UInt64(word >> 1) if (word & 1) == 1 else w[a.i6 + (word >> 1)] - UInt64(1)
++    # SABOTAGE (w779-beside-lost): nothing beside a triangle but those of its own cell
++    w[a.i8 + u] = UInt64(word >> 1) if (word & 1) == 1 else UInt64(0) - UInt64(1)
+

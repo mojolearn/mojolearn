@@ -1415,6 +1415,59 @@ test_that("a frozen distribution's method makes its function form's call (lane w
   expect_error(norm$frozen(locc = 1))
 })
 
+test_that("an interpolator object makes its functions' calls (lane w779)", {
+  # interp1d holds the data as they are: its call is interp1d_values' with them; RegularGridInterpolator's method given at
+  # the call stands for the held one, and one not given leaves it
+  ip <- mojolearn:::interpolate
+  last <- function() stub_call("stub.last")$call
+  x <- c(0, 1, 3)
+  y <- c(0, 10, 30)
+  ip$interp1d_values(x, y, c(0.5, 2), kind = "nearest", assume_sorted = TRUE)
+  want <- last()
+  s <- ip$interp1d(x, y, "nearest", assume_sorted = TRUE)
+  s(c(0.5, 2))
+  expect_identical(last(), want)
+  expect_identical(s$x, x)
+  v <- matrix(c(1, 2, 3, 4), 2, 2)
+  g <- ip$RegularGridInterpolator(list(c(0, 1), c(0, 1)), v, method = "nearest")
+  ip$interpn(list(c(0, 1), c(0, 1)), v, matrix(0.5, 1, 2), method = "nearest")
+  want <- last()
+  g(matrix(0.5, 1, 2))
+  expect_identical(last(), want)
+  ip$interpn(list(c(0, 1), c(0, 1)), v, matrix(0.5, 1, 2), method = "linear")
+  want <- last()
+  g(matrix(0.5, 1, 2), "linear")
+  expect_identical(last(), want)
+  expect_error(ip$interp1d(x, y, kinds = "nearest"))
+  expect_error(s(c(0.5, 2), 1))
+  expect_error(s$derivative)
+})
+
+test_that("an interpolator object is changed into another (lane w785)", {
+  # set_yi answers the changed object, which then makes the calls of one made with the new values; the first one stays
+  ip <- mojolearn:::interpolate
+  last <- function() stub_call("stub.last")$call
+  x <- c(0, 1, 3)
+  y <- c(0, 10, 30)
+  z <- c(5, 6, 8)
+  first <- ip$BarycentricInterpolator(x, y)
+  fresh <- ip$BarycentricInterpolator(x, z)
+  first(c(0.5, 2))
+  old <- last()
+  fresh(c(0.5, 2))
+  want <- last()
+  expect_false(identical(want, old))
+  changed <- first$set_yi(z)
+  expect_true(startsWith(last(), "function interpolate.barycentric_weights\n"))
+  expect_true(grepl("\narray yi ", last(), fixed = TRUE))
+  expect_identical(changed$yi, z)
+  expect_identical(first$yi, y)
+  changed(c(0.5, 2))
+  expect_identical(last(), want)
+  first(c(0.5, 2))
+  expect_identical(last(), old)
+})
+
 # NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub
 # does not give (a method other than fit / predict / transform / predict_proba / score, a library function). (A classifier's factor levels, predict_proba's column names, R's NA words and the INT_NA lending are forms
 # cases above.)

@@ -42,8 +42,8 @@ from std.math import ceildiv
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import process_ctx
+from core.structured_context import STRUCTURED_CTX_SLOT
 from core.host_parallel import host_parallelize
 from core.fn_entry_kit import FnResult
 from core.d64_words import D64, D64_ZERO, D64_ONE, dmul
@@ -73,8 +73,7 @@ comptime TD_INFO = 4
 comptime TD_TPB = 64
 
 #: This module's ONE process-lifetime DeviceContext (core/neural_context.mojo).
-comptime TD_CTX_SLOT = ("MojolearnLinalgTridiagContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                        else "MojolearnLinalgTridiagContextFastV1")
+comptime TD_CTX_SLOT = STRUCTURED_CTX_SLOT
 
 comptime _NOT_CONVERGED = "LinAlgError: mojolearn.linalg.eigh_tridiagonal: the eigenvalue computation did not converge"
 

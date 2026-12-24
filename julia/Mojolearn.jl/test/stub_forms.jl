@@ -624,3 +624,49 @@ end
     @test startswith(want, "function stats.norm.rvs\n")
     @test_throws MethodError ML.StatsNorm.Frozen(; locc = [1.0])  # a wrong name refused at construction
 end
+
+# lane w779: an interpolator object makes its functions' calls with the data it holds; an argument of the call that is
+# also held stands for the held one when it is given
+@testset "an interpolator object makes its functions' calls" begin
+    ip = ML.Interpolate
+    x, y, t = [0.0, 1.0, 3.0], [0.0, 10.0, 30.0], [0.5, 2.0]
+    ip.interp1d_values(x, y, t; kind = "nearest", assume_sorted = true)
+    want = last_call()
+    s = ip.interp1d(x, y; kind = "nearest", assume_sorted = true)
+    s(t)
+    @test last_call() == want
+    @test startswith(want, "function interpolate.interp1d_values\n")
+    @test s.x === x
+    axes, v, at = [[0.0, 1.0], [0.0, 1.0]], [1.0 2.0; 3.0 4.0], [0.5 0.5]
+    g = ip.RegularGridInterpolator(axes, v; method = "nearest")
+    for (given, word) in (((at,), "nearest"), ((at, "linear"), "linear"), ((at, nothing), "nearest"))
+        ip.interpn(axes, v, at; method = word)
+        want = last_call()
+        g(given...)
+        @test last_call() == want
+    end
+    @test_throws MethodError ip.interp1d(x, y; kinds = "nearest")
+    @test_throws ArgumentError s(t, 1)
+    @test_throws ArgumentError s(; xs = t)
+    @test_throws ArgumentError s.derivative
+end
+
+# lane w785: a method that changes what the object holds (set_yi) answers the changed object, which then makes the calls of
+# one made with the new values; the first one stays as it is
+@testset "an interpolator object is changed into another" begin
+    ip = ML.Interpolate
+    x, y, z, t = [0.0, 1.0, 3.0], [0.0, 10.0, 30.0], [5.0, 6.0, 8.0], [0.5, 2.0]
+    first_one, fresh = ip.BarycentricInterpolator(x, y), ip.BarycentricInterpolator(x, z)
+    first_one(t)
+    old = last_call()
+    fresh(t)
+    want = last_call()
+    @test want != old && startswith(want, "function interpolate.barycentric_interpolate\n")
+    changed = first_one.set_yi(z)
+    @test startswith(last_call(), "function interpolate.barycentric_weights\n") && occursin("\narray yi ", last_call())
+    @test changed.yi === z && first_one.yi === y
+    changed(t)
+    @test last_call() == want
+    first_one(t)
+    @test last_call() == old
+end

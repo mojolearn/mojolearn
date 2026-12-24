@@ -305,6 +305,44 @@ def ic_spline_piece(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
         factorial = dmul(factorial, dfrom_int(p + 1))
 
 
+@always_inline
+def ic_blossom(u: Int, a: InterpArgs, w: StPtr):
+    """IC_BLOSSOM. Unit i V + v, a word at i2 + u: coefficient i of the spline of degree i5 = k over the knots at i0 that has the
+    m pieces at i1, (k + 1, m, V), in powers of x less the breakpoints at i3. i4 m, i10 V.
+
+    A piece's polynomial has one symmetric form of k arguments, linear in each, that is the polynomial where all are x; the
+    coefficient is that form at the k knots after the i-th, of any piece on which the i-th B-spline is not 0. Piece i, or
+    the last, is one (scipy's from_power_basis takes the same)."""
+    var i = u // a.i10
+    var v = u - i * a.i10
+    var k = a.i5
+    var t = w + a.i0
+    var piece = min(i, a.i4 - 1)
+    var start = w[a.i3 + piece]
+    var sums = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)  # of the products of j of the k arguments
+    sums[0] = D64_ONE
+    for l in range(k):
+        var gap = dsub(t[i + 1 + l], start)
+        for back in range(l + 1):
+            var j = l + 1 - back
+            sums[j] = dadd(sums[j], dmul(gap, sums[j - 1]))
+    var c = w + a.i1 + piece * a.i10 + v
+    var total = D64_ZERO
+    var ways = 1  # k over j
+    for j in range(k + 1):  # the powers
+        total = dadd(total, ddiv(dmul(c[(k - j) * a.i4 * a.i10], sums[j]), dfrom_int(ways)))
+        ways = ways * (k - j) // (j + 1)
+    w[a.i2 + u] = dcanon(total)
+
+
+@always_inline
+def ic_miss(i: Int, a: InterpArgs, w: StPtr):
+    """IC_MISS. Datum i's share of a fit's residual, at i4 + i: the square of its weight (i3) times what the spline's value
+    (i2) lacks of it (i1)."""
+    var part = dmul(w[a.i3 + i], dsub(w[a.i1 + i], w[a.i2 + i]))
+    w[a.i4 + i] = dmul(part, part)
+
+
 # ---------------------------------------------------------------- the smoothing spline
 
 

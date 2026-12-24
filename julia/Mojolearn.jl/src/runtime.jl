@@ -4413,6 +4413,136 @@ check function with estimator `nothing` and the result object's class name).
 check_result(result_class::AbstractString; method = nothing) =
     check(nothing; estimator = nothing, method = method === nothing ? _UNSET : method, result_class = String(result_class))
 
+# ---- THE OBJECTS THAT HOLD A FIT (lane w779: scipy.interpolate's classes; functions_generated.jl `_OBJECTS` and
+# `_OBJECT_KINDS`, from the manifest's "objects")
+
+# A rule on an argument that is held: its value where the argument `when` is the text `is` ("" always).
+struct _ObjectRule
+    param::String
+    value::Any
+    when::String
+    is::String
+end
+
+# A method: the function it calls, its own arguments (name => the function's), the ones it cannot do without, the ones
+# that stand for a held one when given, the names of the function's arrays and values it sends, the object it answers.
+struct _ObjectMethod
+    slot::_Function
+    own::Vector{Pair{String,String}}
+    required::Vector{String}
+    falls::Vector{String}
+    arrays::Vector{String}
+    values::Vector{String}
+    answers::String
+    sets::Vector{_ObjectRule}
+    varargs::Bool   # several arguments are the arrays of the one list it takes: s(X, Y)
+    # of the object it answers: the outputs held (`numbers`: one integer each), the method's own arguments held from then
+    # on, and the held ones it does not get
+    keeps::Vector{String}
+    numbers::Vector{String}
+    replaces::Vector{String}
+    drops::Vector{String}
+end
+
+# An object's row: whose methods it has, the function called at construction (nothing: none) with these of its
+# arguments, the outputs kept (`numbers`: one integer each), the arguments held, their rules.
+struct _ObjectRow
+    makes::String
+    fit::Union{Nothing,_Function}
+    fit_arrays::Vector{String}
+    fit_values::Vector{String}
+    keeps::Vector{String}
+    numbers::Vector{String}
+    holds::Vector{String}
+    defaults::Vector{_ObjectRule}
+end
+
+"""
+    FittedObject
+
+An object that holds what a fit answered and the arguments its methods take, as SciPy's interpolators do: `s =
+Interpolate.CubicSpline(x, y)`, then `s(t)`, `s.derivative()`, `s.c`. Each method is one call of a public function with
+them.
+"""
+struct FittedObject
+    kind::String
+    held::Dict{String,Any}
+end
+export FittedObject
+
+function _object_rules!(held::Dict{String,Any}, rules::Vector{_ObjectRule}, seen::Dict{String,Any}, over::Bool)
+    done = over ? String[] : String[k for (k, v) in held if v !== nothing]
+    for r in rules
+        (r.param in done || (r.when != "" && get(seen, r.when, nothing) != r.is)) && continue
+        held[r.param] = r.value
+        push!(done, r.param)
+    end
+    return held
+end
+
+function _object_ask(slot::_Function, arrays::Vector{String}, values::Vector{String}, given::Dict{String,Any})
+    pick(names) = (; (Symbol(n) => given[n] for n in names if haskey(given, n))...)
+    return _function_call(slot, pick(arrays), pick(values), NamedTuple())
+end
+
+function _object_keep!(held::Dict{String,Any}, by::Union{_ObjectRow,_ObjectMethod}, answer)
+    for k in by.keeps  # (a function of one output answers it by itself)
+        value = answer isa NamedTuple ? answer[Symbol(k)] : answer
+        held[k] = k in by.numbers ? Int(first(value)) : value
+    end
+    return held
+end
+
+function _object_new(name::String, @nospecialize(arguments::NamedTuple))
+    row = _OBJECTS[name]
+    given = Dict{String,Any}(String(k) => v for (k, v) in pairs(arguments) if !(v isa _Unset))
+    held = Dict{String,Any}(k => given[k] for k in row.holds if haskey(given, k))
+    _object_rules!(held, row.defaults, given, false)
+    row.fit === nothing || _object_keep!(held, row, _object_ask(row.fit, row.fit_arrays, row.fit_values, given))
+    return FittedObject(row.makes, held)
+end
+
+function _object_call(o::FittedObject, name::String, @nospecialize(args), @nospecialize(keywords))
+    kind, held = getfield(o, :kind), getfield(o, :held)
+    m = _OBJECT_KINDS[kind][name]
+    m.varargs && length(args) > 1 && (args = (Tuple(args),))
+    length(args) <= length(m.own) || throw(ArgumentError("$kind.$name takes at most $(length(m.own)) arguments"))
+    mine = Dict{String,Any}(first(p) => v for (p, v) in zip(m.own, args))
+    for (k, v) in pairs(keywords)
+        (any(p -> first(p) == String(k), m.own) && !haskey(mine, String(k))) ||
+            throw(ArgumentError("$kind.$name got an unexpected argument '$k'"))
+        mine[String(k)] = v
+    end
+    for r in m.required
+        haskey(mine, r) || throw(ArgumentError("$kind.$name needs its argument '$r'"))
+    end
+    given = copy(held)
+    for (n, target) in m.own
+        haskey(mine, n) && !(n in m.falls && mine[n] === nothing) && (given[target] = mine[n])
+    end
+    m.answers == "" && _object_rules!(given, m.sets, given, false)  # (derivative(x) is of order 1)
+    answer = _object_ask(m.slot, m.arrays, m.values, given)
+    m.answers == "" && return answer
+    made = Dict{String,Any}(k => v for (k, v) in held if !(k in m.drops))
+    for k in m.replaces
+        haskey(given, k) && (made[k] = given[k])
+    end
+    return FittedObject(m.answers, _object_keep!(_object_rules!(made, m.sets, held, true), m, answer))
+end
+
+(o::FittedObject)(args...; keywords...) = _object_call(o, "__call__", args, keywords)
+
+function Base.getproperty(o::FittedObject, s::Symbol)
+    name, held = String(s), getfield(o, :held)
+    haskey(held, name) && return held[name]
+    haskey(_OBJECT_KINDS[getfield(o, :kind)], name) && return (args...; keywords...) -> _object_call(o, name, args, keywords)
+    throw(ArgumentError("a $(getfield(o, :kind)) has no '$name'"))
+end
+
+Base.propertynames(o::FittedObject) = Tuple(Symbol.(vcat(collect(keys(getfield(o, :held))),
+                                                         collect(setdiff(keys(_OBJECT_KINDS[getfield(o, :kind)]), ["__call__"])))))
+Base.show(io::IO, o::FittedObject) = print(io, "<mojolearn ", getfield(o, :kind), ">")
+
 # ---- THE ONE NESTED RESULT READER (ABI 15, lane adapters-thin K1; capi/mojolearn_core.h mojolearn_result_form, the
 # "@nesting" grammar of core/result_store.mojo). Once per call that keeps a RESULT: one form call, the public names
 # (mojolearn_result_count / _name: the core leaves out every '@' field and the notices), each field read once.

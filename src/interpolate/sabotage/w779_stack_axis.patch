@@ -1,0 +1,8 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -803,3 +803,3 @@
+         at += (left - rest * extent) * dto_int(w[a.i2 + a.i3 + e])
+-        left = rest
++        left = q  # SABOTAGE (w779-stack-axis): every axis reads the last one's place
+     w[a.i1 + q * a.i4] = w[a.i0 + at]

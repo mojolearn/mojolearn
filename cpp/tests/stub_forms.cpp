@@ -724,12 +724,82 @@ void a_frozen_distribution_makes_its_function_forms_call() {
     CHECK(last_call() == want_rvs && want_rvs.rfind("function stats.norm.rvs\n", 0) == 0);
 }
 
+// lane w779: an interpolator object makes its functions' calls with the data it holds; a value of the call that is also
+// held stands for the held one when it is given, None leaves it
+void an_interpolator_object_makes_its_functions_calls() {
+    namespace ip = mojolearn::interpolate;
+    const std::vector<double> x = {0.0, 1.0, 3.0}, y = {0.0, 10.0, 30.0}, at = {0.5, 2.0};
+    ip::interp1d_values_params plain;
+    plain.kind = mojolearn::Value("nearest");
+    (void)ip::interp1d_values(x, y, at, plain);
+    const std::string want = last_call();
+    const ip::interp1d line(x, y, {{"kind", "nearest"}});
+    (void)line(at);
+    CHECK(last_call() == want && want.rfind("function interpolate.interp1d_values\n", 0) == 0);
+    bool refused = false;
+    try {
+        const ip::interp1d wrong(x, y, {{"kinds", "nearest"}});
+    } catch (const mojolearn::Error &) {
+        refused = true;
+    }
+    CHECK(refused);
+    const std::vector<double> ends = {0.0, 1.0}, v = {1.0, 2.0, 3.0, 4.0}, point = {0.5, 0.5};
+    const std::vector<mojolearn::Input> axes = {ends, ends};
+    const mojolearn::Input values(v.data(), 2, 2), xi(point.data(), 1, 2);
+    const ip::RegularGridInterpolator grid(axes, values, {{"method", "nearest"}});
+    for (const char *method : {"nearest", "linear"}) {
+        ip::interpn_params params;
+        params.method = mojolearn::Value(method);
+        (void)ip::interpn(axes, values, xi, params);
+        const std::string want_grid = last_call();
+        if (std::strcmp(method, "linear") == 0) {
+            (void)grid(xi, {{"method", method}});
+        } else {
+            (void)grid(xi);
+            CHECK(last_call() == want_grid);
+            (void)grid(xi, {{"method", mojolearn::Value()}});
+        }
+        CHECK(last_call() == want_grid && want_grid.rfind("function interpolate.interpn\n", 0) == 0);
+    }
+    // coordinate arrays, one per dimension: the key of the points once each, by the function and by the object
+    ip::interpn_params nearest;
+    nearest.method = mojolearn::Value("nearest");
+    (void)ip::interpn(axes, values, {x, y}, nearest);
+    const std::string both = last_call();
+    const std::size_t first = both.find("\narray xi ");
+    CHECK(first != std::string::npos && both.find("\narray xi ", first + 1) != std::string::npos);
+    (void)grid({x, y});
+    CHECK(last_call() == both);
+}
+
+// lane w785: a method that changes what the object holds (set_yi) answers the changed object, which then makes the calls
+// of one made with the new values; the first one stays as it is
+void an_interpolator_object_is_changed_into_another() {
+    namespace ip = mojolearn::interpolate;
+    const std::vector<double> x = {0.0, 1.0, 3.0}, y = {0.0, 10.0, 30.0}, z = {5.0, 6.0, 8.0}, at = {0.5, 2.0};
+    const ip::BarycentricInterpolator first(x, y), fresh(x, z);
+    (void)first(at);
+    const std::string old = last_call();
+    (void)fresh(at);
+    const std::string want = last_call();
+    CHECK(want != old && want.rfind("function interpolate.barycentric_interpolate\n", 0) == 0);
+    const ip::BarycentricInterpolator changed = first.set_yi(z);
+    CHECK(last_call().rfind("function interpolate.barycentric_weights\n", 0) == 0);
+    CHECK(last_call().find("\narray yi ") != std::string::npos);
+    (void)changed(at);
+    CHECK(last_call() == want);
+    (void)first(at);
+    CHECK(last_call() == old);
+}
+
 }  // namespace
 
 int main() {
     mojolearn::set_warning_handler([](const mojolearn::Warning &) {});  // the stub's warnings are read, not printed
     const std::pair<const char *, void (*)()> tests[] = {
         {"arrays_sent", arrays_sent}, {"values_sent", values_sent}, {"results_read", results_read},
+        {"an_interpolator_object_makes_its_functions_calls", an_interpolator_object_makes_its_functions_calls},
+        {"an_interpolator_object_is_changed_into_another", an_interpolator_object_is_changed_into_another},
         {"errors_read", errors_read}, {"a_refused_set_params_leaves_the_state", a_refused_set_params_leaves_the_state},
         {"a_construction_with_an_array_block_and_x_is_one_call", a_construction_with_an_array_block_and_x_is_one_call},
         {"a_dlpack_tensor_goes_into_a_block_as_itself_and_is_freed_once",

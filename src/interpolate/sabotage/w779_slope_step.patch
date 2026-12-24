@@ -1,0 +1,8 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -489,3 +489,3 @@
+     elif a.i5 == 2:
+-        state[1] = D64_ZERO if state[3] != UInt64(0) or deq(total, D64_ZERO) else ddiv(state[0], total)
++        state[1] = D64_ZERO  # SABOTAGE (w779-slope-step): no step is taken
+     elif state[3] != UInt64(0):  # (converged: the direction stops growing)

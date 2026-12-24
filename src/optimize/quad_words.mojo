@@ -64,6 +64,7 @@ comptime QC_NS_FOLD = 16   # nsum: one run of terms
 comptime QC_NS_GATHER = 17  # nsum: an element's runs into its sum
 comptime QC_NS_END = 18    # nsum: an element's answer
 comptime QC_FIELD = 19     # words that stand apart, side by side
+comptime QC_AXIS = 20      # an answer with the points' axes in the middle, from the one with them in front
 # (21 .. 40 are solve_bvp's: optimize/bvp_cells.mojo BV_*)
 #
 # HOW MANY KERNELS. A launch is a kernel of its own where its body is: one body is launched with a word of its arguments

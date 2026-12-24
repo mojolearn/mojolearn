@@ -1,0 +1,8 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -48,3 +48,3 @@
+     var e = u - (u // a.i4) * a.i4
+-    var measure = dmul(dsub(w[a.i0 + u], w[a.i3 + e]), w[a.i3 + a.i4 + e])
++    var measure = dmul(dsub(w[a.i0 + u], w[a.i3 + e]), w[a.i3 + a.i4])  # SABOTAGE (w779-axis-factor): one factor for all
+     w[a.i1 + u] = measure

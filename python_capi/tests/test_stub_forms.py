@@ -4313,6 +4313,78 @@ def test_a_tuple_of_ints_is_sent_as_ints():
         assert named.kinds == [rt._VALUE["tuple"]], given
 
 
+def test_an_interpolator_object_makes_its_functions_calls():
+    """lane w779: scipy.interpolate's classes hold what their functions take besides a method's own arguments: interp1d(x,
+    y, kind)(t) makes exactly the C call interp1d_values(x, y, t, kind) makes, so its answer is the function's. A value of
+    the call that is also held stands for the held one when it is given; None leaves it. SciPy's names and order, a
+    wrong name refused; the arguments are attributes."""
+    x, y, t = np.array([0.0, 1.0, 3.0]), np.array([0.0, 10.0, 30.0]), np.array([0.5, 2.0])
+    ip = ml.interpolate
+    ip.interp1d_values(x, y, t, "nearest")
+    want = last_call()
+    line = ip.interp1d(x, y, "nearest")
+    line(t)
+    assert last_call() == want and want.startswith("function interpolate.interp1d_values\n")
+    assert line.x is x and line.y is y and line.kind == "nearest"
+    axes, values, xi = (np.array([0.0, 1.0]),) * 2, np.array([[1.0, 2.0], [3.0, 4.0]]), np.array([[0.5, 0.5]])
+    grid = ip.RegularGridInterpolator(axes, values, method="nearest")
+    for own, method in (({}, "nearest"), ({"method": "linear"}, "linear"), ({"method": None}, "nearest")):
+        ip.interpn(axes, values, xi, method=method)
+        want = last_call()
+        grid(xi, **own)
+        assert last_call() == want and want.startswith("function interpolate.interpn\n"), own
+    with pytest.raises(TypeError):
+        ip.interp1d(x, y, kinds="nearest")
+    with pytest.raises(TypeError):
+        ip.interp1d(x)
+    for name in ("PPoly", "CubicSpline", "CubicHermiteSpline", "PchipInterpolator", "Akima1DInterpolator", "BPoly",
+                 "BSpline", "RBFInterpolator", "NearestNDInterpolator", "LinearNDInterpolator",
+                 "CloughTocher2DInterpolator"):
+        assert isinstance(getattr(ip, name), type) and getattr(ip, name).__name__ == name, name
+
+
+def test_an_interpolator_object_s_own_method_changes_it():
+    """lane w785: as SciPy's, set_yi changes the object itself and answers nothing: the object then makes the calls of one
+    made with the new values. A derivative has no data. The class's constructors (PPoly.from_spline) make their function's
+    call and answer the object, with the extrapolate asked for, and BSpline has tck."""
+    x, y, z, t = np.array([0.0, 1.0, 3.0]), np.array([0.0, 10.0, 30.0]), np.array([5.0, 6.0, 8.0]), np.array([0.5, 2.0])
+    ip = ml.interpolate
+    ip.BarycentricInterpolator(x, z)(t)
+    want = last_call()
+    curve = ip.BarycentricInterpolator(x, y)
+    curve(t)
+    assert last_call() != want and want.startswith("function interpolate.barycentric_interpolate\n")
+    assert curve.set_yi(z) is None
+    assert last_call().startswith("function interpolate.barycentric_weights\n") and "\narray yi " in last_call()
+    assert curve.yi is z and curve.xi is x
+    curve(t)
+    assert last_call() == want
+    spline = ip.UnivariateSpline(x, y)
+    slope = spline.derivative()
+    assert type(slope) is ip.UnivariateSpline and slope.x is None and slope.y is None and spline.x is x
+    knots, coefs = np.array([0.0, 0.0, 1.0, 1.0]), np.array([0.0, 1.0])
+    made = ip.ppoly_from_spline((knots, coefs, 1))
+    want = last_call()
+    pieces = ip.PPoly.from_spline((knots, coefs, 1), extrapolate="periodic")
+    assert last_call() == want and type(pieces) is type(made) is ip.PPoly
+    assert pieces.extrapolate == "periodic" and made.extrapolate is True
+    lines = ip.BSpline(knots, coefs, 1, extrapolate=False)
+    assert ip.PPoly.from_spline(lines).extrapolate is False
+    assert lines.tck[0] is lines.t and lines.tck[1] is lines.c and lines.tck[2] == lines.k
+    with pytest.raises(TypeError):
+        ip.PPoly.from_spline(3)
+    ip.BSpline(knots, coefs, 1)
+    want = last_call()
+    fast = ip.BSpline.construct_fast(knots, coefs, 1, extrapolate=False, axis=1)
+    assert last_call() == want and type(fast) is ip.BSpline and fast.extrapolate is False and fast.axis == 1
+    # the options of SciPy's query go by name behind any number of coordinate arrays
+    values = np.array([5.0, 7.0])
+    ip.nearest_nd_interpolator(np.eye(2), values, (x, y), p=1.0)
+    want = last_call()
+    ip.NearestNDInterpolator(np.eye(2), values)(x, y, p=1.0)
+    assert last_call() == want
+
+
 def test_a_frozen_distribution_makes_its_function_forms_call():
     """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): scipy.stats' frozen form. stats.norm(loc, scale).cdf(x) makes
     exactly the C call stats.norm.cdf(x, loc, scale) makes (the same record: function, arrays, values), so its answer

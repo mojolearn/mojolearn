@@ -72,6 +72,51 @@ comptime IC_WRAP_JOIN = 52  # one coefficient of a periodic spline
 comptime IC_DESIGN_ROW = 53  # one row of the matrix of the B-splines at points
 comptime IC_PERIOD = 54     # one place less its whole periods
 comptime IC_PERIOD_ENDS = 55  # the sorted places of a period with one more at each end
+comptime IC_BERNSTEIN_SHIFT = 56  # one piece of a derivative or of an antiderivative in the Bernstein basis
+comptime IC_AXIS = 57       # an answer with the points' axes in the middle, from the one with them in front
+
+# ---- scattered points (interpolate/triangle_cells.mojo, interpolate/facet_cells.mojo)
+comptime IC_SNAP = 58       # a coordinate measured from the least one, and its place on the grid of the triangulation
+comptime IC_SAME = 59       # the sort key of a point's place, and which of the sorted points stand on a new place
+comptime IC_RING = 60       # one point's neighbours counterclockwise
+comptime IC_FACE = 61       # the triangles that the cell on the left of an edge is cut into, counted
+comptime IC_FAN = 62        # those triangles
+comptime IC_BESIDE = 63     # the triangle across one side of a triangle
+comptime IC_PLACE = 64      # the triangle that holds a point, and the point's weights in it
+comptime IC_MIX = 65        # the value at a point from its place's weights
+comptime IC_CLOUGH = 66     # Clough and Tocher's cubic at a point
+comptime IC_SLOPE_ROW = 67  # the 2 x 2 block of one point in the slopes' system
+comptime IC_SLOPE_TIMES = 68  # that system times a direction, one point's two words
+comptime IC_SLOPE_SUM = 69  # the sums of the conjugate gradients, and what follows from them
+comptime IC_SLOPE_MOVE = 70  # their steps, one point's words
+comptime IC_SPREAD = 71     # how far the points reach out of the flat of the directions found so far
+comptime IC_FACET = 72      # the simplex that holds a point in any dimension, and the point's weights in it
+comptime IC_STACK = 73      # one coordinate of the points asked for, from an array that broadcasts to their extents
+comptime IC_KEPT = 74       # a point that stands on a place of its own: its row, and its float32 coordinates
+comptime IC_GRAPH = 75      # the triangulation's graph over all the rows, from the one over the kept points
+comptime IC_CURVE = 76      # a point's place along a curve that keeps neighbours together
+comptime IC_BOXES = 77      # the least and greatest coordinates of a run of points
+
+# ---- what the interpolator objects' further methods run
+comptime IC_BARY_ALL = 78   # the barycentric formula at a point, the first derivatives of every order asked for
+comptime IC_NEWTON_ALL = 79  # Newton's form at a point, the same
+comptime IC_BARY_MORE = 80  # one node's weight after further nodes
+comptime IC_JOIN = 81       # one word of two arrays of values, one behind the other along their axis
+comptime IC_EXTEND = 82     # one piece of a piecewise polynomial and the pieces put beside it
+comptime IC_HERMITE_ENDS = 83  # one piece in the Bernstein basis from the derivatives at its two ends
+comptime IC_BLOSSOM = 84    # one B-spline coefficient from a piece's powers
+comptime IC_MISS = 85       # the squared weighted distance of one datum from a spline
+comptime IC_WITHIN = 86     # the values of a point whose nearest one lies too far away: none
+
+#: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis.
+comptime GRID_BITS = 24
+#: What is added to a grid place, so that a point asked for beyond the data has one too.
+comptime GRID_SHIFT = 1 << (GRID_BITS + 2)
+#: The most coordinates of a point whose simplex is sought (a kernel's frame).
+comptime FACET_AXES = 10
+#: The points of one box: a pivot looks into a box point by point only where the box may hold the point it wants. The boxes
+#: looked at grow with n / FACET_RUN and the points with FACET_RUN: 64 is their balance for some thousands of points.
+comptime FACET_RUN = 64
 
 # ---- the kind of a line (interp1d's words)
 comptime LINE_LINEAR = 0
@@ -102,8 +147,11 @@ comptime END_CHORD = 5      # two points: the first derivative is their chord's 
 #: The words of a piece's answer before its roots: how many there are, the polynomial's value at the piece's two ends
 #: (less the level sought).
 comptime ROOT_HEAD = 3
-#: The orders of derivative of one polynomial through all the data (a kernel's frame): 0 .. POLY_ORDERS - 1.
+#: The orders of derivative of one polynomial through all the data that one is asked for alone (a kernel's frame):
+#: 0 .. POLY_ORDERS - 1. A higher one, and all of them at once, are held where the answer is (IC_BARY_ALL, IC_NEWTON_ALL).
 comptime POLY_ORDERS = 16
+#: Those a float64 can hold: 170! is the last factorial of one.
+comptime POLY_MOST = 171
 #: The most axes of a grid, and the integers of an axis's head: its places, where they are, the step of its index.
 comptime GRID_AXES = 7
 comptime GRID_HEAD = 3

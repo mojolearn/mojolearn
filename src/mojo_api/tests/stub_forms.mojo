@@ -41,6 +41,7 @@ from mojo_api.estimators_generated import (
     Log1pTransformer, CauseSpecificCoxFitter,
 )
 from mojo_api.frozen_generated import StatsNormFrozen  # lane w705b: the frozen distributions' case
+from mojo_api.objects_generated import BarycentricInterpolator, RegularGridInterpolator, interp1d # the objects that hold a fit
 from mojo_api.member import SparseInput, CSRAnswer, text_labels
 from mojo_api.capi_extern import MEMBER_F64, MEMBER_I64
 
@@ -152,6 +153,91 @@ def frozen_forms(mut failures: Int) raises:
     want = last_member()
     _ = d.mean()
     check(failures, last_member() == want, "the held arguments alone after a call with own ones")
+
+
+def _vector(values: List[Float64]) raises -> FunctionArray:
+    """A vector of float64."""
+    return FunctionArray.f64(values.copy(), len(values), 0)
+
+
+def object_forms(mut failures: Int) raises:
+    """lane w779: an interpolator object makes its function's call with the data it holds; a value of the call that is
+    also held stands for the held one when it is given, None leaves it, and the held ones are the object's again after."""
+    var x: List[Float64] = [0.0, 1.0, 3.0]
+    var y: List[Float64] = [0.0, 10.0, 30.0]
+    var at: List[Float64] = [0.5, 2.0]
+    var kind_key: List[String] = ["kind"]
+    var kind_value = List[SchemaValue]()
+    kind_value.append(named_text(String("nearest")))
+    var keys: List[String] = ["x", "y", "xnew"]
+    var arrays = List[FunctionArray]()
+    arrays.append(_vector(x))
+    arrays.append(_vector(y))
+    arrays.append(_vector(at))
+    _ = call("interpolate.interp1d_values", kind_key, kind_value, keys, arrays)
+    var want = last_member()
+    var line = interp1d(_vector(x), _vector(y), kind=Value.text(String("nearest")))
+    _ = line(_vector(at))
+    check(failures, want.startswith("function interpolate.interp1d_values\n") and last_member() == want,
+          "an interp1d object's call")
+    _ = line(_vector(at))
+    check(failures, last_member() == want, "an interp1d object's second call")
+    var ends: List[Float64] = [0.0, 1.0]
+    var corners: List[Float64] = [1.0, 2.0, 3.0, 4.0]
+    var point: List[Float64] = [0.5, 0.5]
+    var grid_keys: List[String] = ["points", "points", "values", "xi"]
+    var grid_arrays = List[FunctionArray]()
+    grid_arrays.append(_vector(ends))
+    grid_arrays.append(_vector(ends))
+    grid_arrays.append(FunctionArray.f64(corners.copy(), 2, 2))
+    grid_arrays.append(FunctionArray.f64(point.copy(), 1, 2))
+    var method_key: List[String] = ["method"]
+    var axes = List[FunctionArray]()
+    axes.append(_vector(ends))
+    axes.append(_vector(ends))
+    var grid = RegularGridInterpolator(axes^, FunctionArray.f64(corners.copy(), 2, 2), method=String("nearest"))
+    var method = List[SchemaValue]()
+    method.append(named_text(String("linear")))
+    _ = call("interpolate.interpn", method_key, method, grid_keys, grid_arrays)
+    want = last_member()
+    _ = grid(FunctionArray.f64(point.copy(), 1, 2), method=String("linear"))
+    check(failures, want.startswith("function interpolate.interpn\n") and last_member() == want,
+          "a RegularGridInterpolator's call with its own method")
+    method[0] = named_text(String("nearest"))
+    _ = call("interpolate.interpn", method_key, method, grid_keys, grid_arrays)
+    want = last_member()
+    _ = grid(FunctionArray.f64(point.copy(), 1, 2))
+    check(failures, last_member() == want, "a RegularGridInterpolator's call with the held method")
+    # coordinate arrays, one per dimension: the key of the points once each
+    grid_keys.append(String("xi"))
+    grid_arrays[3] = _vector(x)
+    grid_arrays.append(_vector(y))
+    _ = call("interpolate.interpn", method_key, method, grid_keys, grid_arrays)
+    want = last_member()
+    var both = List[FunctionArray]()
+    both.append(_vector(x))
+    both.append(_vector(y))
+    _ = grid(both^)
+    check(failures, want.count("\narray xi ") == 2 and last_member() == want, "points as two coordinate arrays")
+    # lane w785: a method that changes what the object holds (set_yi) answers the changed object, which then makes the calls
+    # of one made with the new values; the first one stays as it is
+    var other: List[Float64] = [5.0, 6.0, 8.0]
+    var first = BarycentricInterpolator(_vector(x), _vector(y))
+    var fresh = BarycentricInterpolator(_vector(x), _vector(other))
+    _ = first(_vector(at))
+    var old = last_member()
+    _ = fresh(_vector(at))
+    want = last_member()
+    check(failures, want.startswith("function interpolate.barycentric_interpolate\n") and want != old,
+          "an object made with other values")
+    var changed = first.set_yi(_vector(other))
+    var made = last_member()
+    check(failures, made.startswith("function interpolate.barycentric_weights\n") and made.count("\narray yi ") == 1,
+          "set_yi's call")
+    _ = changed(_vector(at))
+    check(failures, last_member() == want, "the changed object's call")
+    _ = first(_vector(at))
+    check(failures, last_member() == old, "the first object stays as it is")
 
 
 def adapter_own_forms(mut failures: Int) raises:
@@ -644,6 +730,7 @@ def main() raises:
     adapter_own_forms(failures)
     sparse_x_forms(failures)
     frozen_forms(failures)
+    object_forms(failures)
     print("mojo stub forms:", failures, "failure(s)")
     if failures > 0:
         exit(1)

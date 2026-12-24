@@ -1,0 +1,10 @@
+diff --git a/interpolate/spline_entry.mojo b/interpolate/spline_entry.mojo
+--- a/interpolate/spline_entry.mojo
++++ b/interpolate/spline_entry.mojo
+@@ -180,4 +180,4 @@
+     var fields = ip_field(String("coeffs"))
+-    var dst = fields.alloc(0, ip_shape(ip_one(s.n), s.c.dims, 1))
+-    axes_to_front[DEVICE](s.c.address, s.n * s.curves, s.n, 1, dst)
++    var dst = fields.alloc(0, ip_shape(ip_one(s.n - 1), s.c.dims, 1))  # SABOTAGE (w785-coeffs-short): the last one is lost
++    axes_to_front[DEVICE](s.c.address, (s.n - 1) * s.curves, s.n - 1, 1, dst)
+     return fields^

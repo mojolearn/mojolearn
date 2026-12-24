@@ -1428,11 +1428,30 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`integrate.solve_bvp`**, SciPy's boundary value problems: `fun`, `bc` and, if you have them, their Jacobians are
   programs; unknown parameters, the singular term and the growing mesh are SciPy's. `interpolate.ppoly` evaluates its
   solution, or any piecewise polynomial of `PPoly`'s form, and its derivatives.
-- **`mojolearn.interpolate`**, SciPy's interpolation in float64, on the CPU or the GPU: `interp1d` and numpy's `interp`;
+- **SciPy's interpolator classes**, in `mojolearn.interpolate` and every language package: `CubicSpline`,
+  `CubicHermiteSpline`, `PchipInterpolator`, `Akima1DInterpolator`, `PPoly`, `BPoly` and `BSpline` with their `derivative`,
+  `antiderivative`, `integrate`, `roots` and `solve`; `interp1d`, `RegularGridInterpolator`, `RBFInterpolator`,
+  `NearestNDInterpolator`, `LinearNDInterpolator` and `CloughTocher2DInterpolator`; `BarycentricInterpolator` and
+  `KroghInterpolator` with `derivative` and `derivatives`; `UnivariateSpline`, `InterpolatedUnivariateSpline` and
+  `LSQUnivariateSpline`. `make_interp_spline`, `make_lsq_spline` and `make_smoothing_spline` answer a `BSpline`, as SciPy's
+  do, in every language; in Python it still unpacks into t, c and k. The one-call form of `interp1d` is `interp1d_values`.
+  Pieces are added with `extend`, knots with `insert_knot`, nodes with `add_xi`, other values set with `set_yi`, another
+  smoothing with `set_smoothing_factor`, which change the object in Python, as SciPy's, and answer the changed one in the
+  other languages; `UnivariateSpline` has `get_knots`, `get_coeffs` and `get_residual`. The classes' constructors from
+  something else are there too: `PPoly.from_spline`, `BPoly.from_derivatives`, `BSpline.basis_element`,
+  `BSpline.from_power_basis` and the rest in Python, and the functions `ppoly_from_spline`, `bpoly_from_derivatives`,
+  `bspline_basis_element`, `bspline_from_power_basis` in every language, which answer the object.
+- **Points as a tuple of coordinate arrays**: `griddata(points, values, (X, Y))`, `interpn`, `nearest_nd_interpolator`,
+  `linear_nd_interpolator` and `clough_tocher_2d_interpolator` take one array per dimension, which broadcast, and the
+  objects take them as arguments of a call, `surface(X, Y)`. `splev`'s `ext` also takes SciPy's words, `'zeros'` for 1.
+- **Surfaces through scattered points on their Delaunay triangulation**: `linear_nd_interpolator` in two to ten
+  dimensions, `clough_tocher_2d_interpolator` in the plane, and `griddata` with `method='linear'` and `'cubic'`, which was
+  refused beyond a line. A polygon of points on one circle is cut from its lowest row, the same on every device.
+- **`mojolearn.interpolate`**, SciPy's interpolation in float64, on the CPU or the GPU: `interp1d_values` and numpy's `interp`;
   the fits `cubic_spline`, `pchip_interpolator`, `akima1d_interpolator` and `cubic_hermite_spline`, which answer the pieces
   that `ppoly` evaluates, and the derivatives, integrals and roots of such pieces; B-splines (`bspline`, `splev`, `splder`,
   `splantider`, `splint`, `sproot`, `spalde`, `insert`) and their fits (`make_interp_spline`, `make_lsq_spline`,
-  `make_smoothing_spline`, `splrep`, `univariate_spline`); `barycentric_interpolate`, `krogh_interpolate`, `lagrange`, `pade`;
+  `make_smoothing_spline`, `splrep`, `univariate_spline_fit`); `barycentric_interpolate`, `krogh_interpolate`, `lagrange`, `pade`;
   `interpn` on a rectangular grid; `griddata`, `nearest_nd_interpolator` and `rbf_interpolator` for scattered points.
   `make_lsq_spline` solves by QR (its default, as SciPy's) or by the normal equations; `make_interp_spline`, `splrep` and
   `insert` also take periodic splines.

@@ -1,6 +1,6 @@
 {
   "module": "interpolate",
-  "source": "lane w764 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E, capability task C23): scipy.interpolate 1.18.1's B-splines: BSpline evaluated and its design matrix, FITPACK's names (splev, splder, splantider, splint, sproot, spalde, insert, splrep), the fits make_interp_spline, make_lsq_spline and make_smoothing_spline, and UnivariateSpline and its two relatives as one call that answers t, c and k. splev and bspline are two names of SciPy's own for one evaluation, with its two signatures; interpolated_univariate_spline and lsq_univariate_spline are splrep's fits under SciPy's class names.",
+  "source": "lane w764 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E, capability task C23): scipy.interpolate 1.18.1's B-splines: BSpline evaluated and its design matrix, FITPACK's names (splev, splder, splantider, splint, sproot, spalde, insert, splrep), the fits make_interp_spline, make_lsq_spline and make_smoothing_spline, and UnivariateSpline and its two relatives as one call that answers t, c and k. splev and bspline are two names of SciPy's own for one evaluation, with its two signatures; univariate_spline_fit, interpolated_univariate_spline_fit and lsq_univariate_spline_fit are splrep's fits with the defaults and refusals of SciPy's three classes, which are objects over them (interpolate_objects.json).",
   "note": "interpolate/spline_entry.mojo and interpolate/spline_run.mojo, behind interpolate_functions.json's entry and request. The rule by which a smoothing spline's knots are added is stated in spline_run.mojo.",
   "shared": {
     "function": {
@@ -41,7 +41,7 @@
     {
       "name": "bspline",
       "doc": "Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k (at most 15) over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. Example: bspline([0, 0, 0, 1, 1, 1], [0, 0, 1], 2, [0.5, 1]) gives [0.25, 1], the values of x^2.",
-      "signature": ["t", "c", "k", "x", "nu", "extrapolate", "*", "device"],
+      "signature": ["t", "c", "k", "x", "nu", "extrapolate", "*", "axis", "device"],
       "entry": {"operation": 15},
       "arrays": [
         {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The knots, (n + k + 1,), non-decreasing."},
@@ -52,6 +52,7 @@
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
         {"name": "nu", "type": "number", "default": 0, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: nu must be an int, got float", "TypeError: mojolearn.interpolate: nu must be an int, got bool", "TypeError: mojolearn.interpolate: nu must be an int, got str", "TypeError: mojolearn.interpolate: nu must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of the derivative, 0 for the value."},
         {"name": "extrapolate", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"66": 1}}, {"accept": "bool", "words": {"66": "value"}}, {"accept": "spelling", "spellings": {"periodic": 2}, "enum_text": "ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "words": {"66": "code"}}], "kind_texts": ["ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "", "", ""], "stage": "construct", "value": "bool|str|None", "doc": "What is answered outside [t[k], t[n]]: True or None the end pieces, False NaN, 'periodic' the interval again."},
+        {"name": "axis", "type": "number", "default": 0, "pack": {"int": 67}, "kind_texts": ["", "TypeError: mojolearn.interpolate: axis must be an int, got float", "TypeError: mojolearn.interpolate: axis must be an int, got bool", "TypeError: mojolearn.interpolate: axis must be an int, got str", "TypeError: mojolearn.interpolate: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "How many of c's axes after the first stand before x's in the answer: the axis of the data that a fit ran along (a negative one from the end)."},
         "device"
       ],
       "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: x's shape, then c's from its second axis on."}],
@@ -69,7 +70,7 @@
       "params": [
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "python_tuple": {"param": "tck", "item": 2}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree (the third item of Python's tck)."},
         {"name": "der", "type": "number", "default": 0, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: der must be an int, got float", "TypeError: mojolearn.interpolate: der must be an int, got bool", "TypeError: mojolearn.interpolate: der must be an int, got str", "TypeError: mojolearn.interpolate: der must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of the derivative, from 0 to k."},
-        {"name": "ext", "type": "number", "default": 0, "pack": {"int": 66}, "kind_texts": ["", "TypeError: mojolearn.interpolate: ext must be an int, got float", "TypeError: mojolearn.interpolate: ext must be an int, got bool", "TypeError: mojolearn.interpolate: ext must be an int, got str", "TypeError: mojolearn.interpolate: ext must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "What lies outside the knots: 0, 1, 2 or 3."},
+        {"name": "ext", "type": "union", "default": 0, "forms": [{"accept": "spelling", "spellings": {"extrapolate": 0, "zeros": 1, "raise": 2, "const": 3}, "enum_text": "ValueError: mojolearn.interpolate: ext takes 0, 1, 2, 3 or 'extrapolate', 'zeros', 'raise', 'const', got {repr}", "words": {"66": "code"}}, {"accept": "int", "words": {"66": "value"}}], "kind_texts": ["", "TypeError: mojolearn.interpolate: ext must be an int or a word, got float", "TypeError: mojolearn.interpolate: ext must be an int or a word, got bool", "", "TypeError: mojolearn.interpolate: ext must be an int or a word, got NoneType"], "stage": "construct", "value": "str|int", "doc": "What lies outside the knots: 0 or 'extrapolate', 1 or 'zeros', 2 or 'raise', 3 or 'const'."},
         "device"
       ],
       "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values, x's shape (a row a curve before it for a 2-D c)."}],
@@ -114,7 +115,7 @@
     {
       "name": "splint",
       "doc": "The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). The degree is at most 14. Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.",
-      "signature": ["a", "b", "t", "c", "k", "full_output", "*", "device"],
+      "signature": ["a", "b", "t", "c", "k", "full_output", "*", "extrapolate", "device"],
       "entry": {"operation": 19},
       "arrays": ["t", "c"],
       "params": [
@@ -122,6 +123,7 @@
         {"name": "b", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: b must be a real number, got {repr}", "TypeError: mojolearn.interpolate: b must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The upper end."},
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "python_tuple": {"param": "tck", "item": 2}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree (the third item of Python's tck)."},
         {"name": "full_output", "type": "refuse_unless_default", "refuse_if": "truthy", "default": 0, "refuse_text": "NotImplementedError: mojolearn.interpolate.splint: full_output (the integrals of the B-splines themselves) is not served; pass full_output=0", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|bool", "doc": "0 only: the integral alone."},
+        {"name": "extrapolate", "type": "union", "default": false, "forms": [{"accept": "bool", "words": {"65": "value"}}, {"accept": "spelling", "spellings": {"periodic": 2}, "enum_text": "ValueError: mojolearn.interpolate.splint: extrapolate must be True, False or 'periodic', got {repr}", "words": {"65": "code"}}], "kind_texts": ["ValueError: mojolearn.interpolate.splint: extrapolate must be True, False or 'periodic', got {repr}", "ValueError: mojolearn.interpolate.splint: extrapolate must be True, False or 'periodic', got {repr}", "", "", "ValueError: mojolearn.interpolate.splint: extrapolate must be True, False or 'periodic', got {repr}"], "stage": "construct", "value": "bool|str", "doc": "What counts outside [t[k], t[n]]: False nothing, True the end pieces, 'periodic' the interval again (SciPy's BSpline.integrate)."},
         "device"
       ],
       "outputs": [{"name": "integral", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The integral, c's shape from its second axis on."}],
@@ -160,7 +162,7 @@
     {
       "name": "insert",
       "doc": "The same spline over its knots and x put in m times, SciPy's insert(x, tck, m, per), by Boehm's rule: (t, c, k), c padded with zeros to the knots' length. x lies in [t[k], t[n]] (ValueError otherwise). per=1 keeps a periodic spline periodic: the knots and coefficients of one end are written again at the other, a period away (ValueError when x has fewer than k knots inside on both sides). Example: insert(0.5, ([0, 0, 1, 1], [0, 1], 1)) has t = [0, 0, 0.5, 1, 1] and c = [0, 0.5, 1, 0, 0].",
-      "signature": ["x", "t", "c", "k", "m", "per", "*", "device"],
+      "signature": ["x", "t", "c", "k", "m", "per", "*", "extrapolate", "device"],
       "entry": {"operation": 22},
       "arrays": ["t", "c"],
       "params": [
@@ -168,6 +170,7 @@
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "python_tuple": {"param": "tck", "item": 2}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree (the third item of Python's tck)."},
         {"name": "m", "type": "number", "default": 1, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: m must be an int, got float", "TypeError: mojolearn.interpolate: m must be an int, got bool", "TypeError: mojolearn.interpolate: m must be an int, got str", "TypeError: mojolearn.interpolate: m must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "How many times, at most 1024."},
         {"name": "per", "type": "truthy", "default": 0, "pack": {"int": 66}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|bool", "doc": "Whether the spline is periodic: its knots and coefficients at each end then follow the other end's."},
+        {"name": "extrapolate", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"67": 0}}, {"accept": "bool", "words": {"67": "value"}}, {"accept": "spelling", "spellings": {"periodic": 2}, "enum_text": "ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "words": {"67": "code"}}], "kind_texts": ["ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "", "", ""], "stage": "construct", "value": "bool|str|None", "doc": "A BSpline's own word for the same: 'periodic' is per=1 (SciPy's BSpline.insert_knot), the others change nothing."},
         "device"
       ],
       "outputs": [
@@ -179,7 +182,7 @@
     },
     {
       "name": "bspline_design_matrix",
-      "doc": "The matrix of the B-splines at points, SciPy's BSpline.design_matrix(x, t, k, extrapolate): entry (i, j) is the j-th B-spline of degree k over the knots t at x[i], as the data, indices and indptr of a CSR matrix with k + 1 stored entries a row, and its shape. A point outside [t[k], t[n]] raises ValueError unless extrapolate. Example: bspline_design_matrix([0.25], [0, 0, 1, 1], 1) has data [0.75, 0.25] and indices [0, 1].",
+      "doc": "The matrix of the B-splines at points, SciPy's BSpline.design_matrix(x, t, k, extrapolate): entry (i, j) is the j-th B-spline of degree k over the knots t at x[i], as the data, indices and indptr of a CSR matrix with k + 1 stored entries a row, and its shape. A point outside [t[k], t[n]] raises ValueError unless extrapolate is True (the end pieces) or 'periodic'. Example: bspline_design_matrix([0.25], [0, 0, 1, 1], 1) has data [0.75, 0.25] and indices [0, 1].",
       "signature": ["x", "t", "k", "extrapolate", "*", "device"],
       "entry": {"operation": 23},
       "arrays": [
@@ -188,7 +191,7 @@
       ],
       "params": [
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
-        {"name": "extrapolate", "type": "union", "default": false, "forms": [{"accept": "bool", "words": {"65": "value"}}], "kind_texts": ["ValueError: mojolearn.interpolate.bspline_design_matrix: extrapolate must be True or False, got {repr}", "ValueError: mojolearn.interpolate.bspline_design_matrix: extrapolate must be True or False, got {repr}", "", "ValueError: mojolearn.interpolate.bspline_design_matrix: extrapolate must be True or False, got {repr}", "ValueError: mojolearn.interpolate.bspline_design_matrix: extrapolate must be True or False, got {repr}"], "stage": "construct", "value": "bool", "doc": "Whether the end pieces serve points outside."},
+        {"name": "extrapolate", "type": "union", "default": false, "forms": [{"accept": "bool", "words": {"65": "value"}}, {"accept": "spelling", "spellings": {"periodic": 2}, "enum_text": "ValueError: mojolearn.interpolate.bspline_design_matrix: extrapolate must be True, False or 'periodic', got {repr}", "words": {"65": "code"}}], "kind_texts": ["ValueError: mojolearn.interpolate.bspline_design_matrix: extrapolate must be True, False or 'periodic', got {repr}", "ValueError: mojolearn.interpolate.bspline_design_matrix: extrapolate must be True, False or 'periodic', got {repr}", "", "", "ValueError: mojolearn.interpolate.bspline_design_matrix: extrapolate must be True, False or 'periodic', got {repr}"], "stage": "construct", "value": "bool|str", "doc": "Whether the end pieces serve points outside; 'periodic' takes the place each has in [t[k], t[n]] repeated."},
         "device"
       ],
       "outputs": [
@@ -299,16 +302,21 @@
       "conformance": {"refusal": {"param": "s", "kind": "str", "value": "auto", "text": "TypeError: mojolearn.interpolate: s takes a number or None, got 'auto'"}}
     },
     {
-      "name": "univariate_spline",
-      "doc": "The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s), as t, c and k for splev and the weighted sum of squared residuals (get_residual()). s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. Example: data on a line give that line, residual 0.",
-      "signature": ["x", "y", "w", "xb", "xe", "k", "s", "*", "device"],
+      "name": "univariate_spline_fit",
+      "doc": "The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. Example: data on a line give that line, residual 0.",
+      "signature": ["x", "y", "w", "xb", "xe", "k", "s", "*", "task", "t", "c", "device"],
       "entry": {"operation": 28},
-      "arrays": ["x", "y", "w"],
+      "arrays": [
+        "x", "y", "w",
+        {"name": "t", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "With task=1 or -1: the knots of the spline there is, ends included."},
+        {"name": "c", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "doc": "With task=-1: its coefficients."}
+      ],
       "params": [
         {"name": "xb", "type": "union", "default": null, "python_tuple": {"param": "bbox", "item": 0}, "forms": [{"accept": "none", "words": {"67": 0}}, {"accept": "number", "words": {"81": "value", "67": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The first end of the interval (the first item of Python's bbox); None is x[0]."},
         {"name": "xe", "type": "union", "default": null, "python_tuple": {"param": "bbox", "item": 1}, "forms": [{"accept": "none", "words": {"68": 0}}, {"accept": "number", "words": {"82": "value", "68": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", "TypeError: mojolearn.interpolate: bbox takes numbers or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Its last end (the second item of Python's bbox); None is x[-1]."},
         {"name": "k", "type": "number", "default": 3, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree, 1 to 5."},
         {"name": "s", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"66": 2}}, {"accept": "number", "words": {"80": "value", "66": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: s takes a number or None, got {repr}", "TypeError: mojolearn.interpolate: s takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The sum of squared weighted residuals allowed; None is the number of data."},
+        {"name": "task", "type": "union", "default": 0, "forms": [{"accept": "int", "min": {"value": -1, "inclusive": true, "text": "TypeError: task must be -1, 0 or 1"}, "max": {"value": 1, "inclusive": true, "text": "TypeError: task must be -1, 0 or 1"}, "words": {"65": "value"}}], "kind_texts": ["", "TypeError: task must be -1, 0 or 1", "TypeError: task must be -1, 0 or 1", "TypeError: task must be -1, 0 or 1", "TypeError: task must be -1, 0 or 1"], "stage": "construct", "value": "int", "doc": "FITPACK's word, what set_smoothing_factor sends: 0 finds the knots from none; 1 goes on from the knots t of an earlier fit of the same data; -1, a spline on given knots, answers t and c as they are, with SciPy's warning that no other s changes it."},
         "device"
       ],
       "outputs": [
@@ -320,8 +328,8 @@
       "conformance": {"refusal": {"param": "s", "kind": "str", "value": "auto", "text": "TypeError: mojolearn.interpolate: s takes a number or None, got 'auto'"}}
     },
     {
-      "name": "interpolated_univariate_spline",
-      "doc": "The spline of degree k (1 to 5) through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, bbox, k), as t, c and k for splev: splrep's fit with s=0. The weights play no part in a spline that meets every datum. Example: interpolated_univariate_spline([0, 1, 2], [0, 1, 4], k=2) is x^2: c begins 0, 0, 4.",
+      "name": "interpolated_univariate_spline_fit",
+      "doc": "The spline of degree k (1 to 5) through one curve's data, what SciPy's InterpolatedUnivariateSpline(x, y, bbox, k) makes of them: t, c and k for splev, splrep's fit with s=0. The weights play no part in a spline that meets every datum. Example: interpolated_univariate_spline_fit([0, 1, 2], [0, 1, 4], k=2) is x^2: c begins 0, 0, 4.",
       "signature": ["x", "y", "w", "xb", "xe", "k", "*", "device"],
       "entry": {"operation": 29},
       "arrays": ["x", "y", "w"],
@@ -340,8 +348,8 @@
       "conformance": {"refusal": {"param": "k", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: k must be an int, got str"}}
     },
     {
-      "name": "lsq_univariate_spline",
-      "doc": "The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k), as t (with its ends), c and k for splev and the weighted sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that are not ascending inside the interval or that leave a B-spline without a data site of its own. Example: lsq_univariate_spline([0, 1, 2, 3, 4], [0, 1, 2, 1, 0], [2], k=1) meets the data: c begins 0, 2, 0.",
+      "name": "lsq_univariate_spline_fit",
+      "doc": "The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, what SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k) makes of them: t (with its ends), c and k for splev and the weighted sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that are not ascending inside the interval or that leave a B-spline without a data site of its own. Example: lsq_univariate_spline_fit([0, 1, 2, 3, 4], [0, 1, 2, 1, 0], [2], k=1) meets the data: c begins 0, 2, 0.",
       "signature": ["x", "y", "t", "w", "xb", "xe", "k", "*", "device"],
       "entry": {"operation": 30},
       "arrays": [

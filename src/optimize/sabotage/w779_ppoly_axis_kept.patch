@@ -1,0 +1,8 @@
+diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
+--- a/optimize/quad_cells.mojo
++++ b/optimize/quad_cells.mojo
+@@ -848,3 +848,3 @@
+         # the answer (i5, i4, i6) at i1 from the same one with its i4 points in front at i0
+-        w[a.i1 + u] = w[a.i0 + pw_axis_word(u, a.i4, a.i5, a.i6)]
++        w[a.i1 + u] = w[a.i0 + u]  # SABOTAGE (w779-ppoly-axis-kept): the words in their old order
+     elif CELL >= BV_FIRST:

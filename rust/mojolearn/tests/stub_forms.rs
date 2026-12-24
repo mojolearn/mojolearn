@@ -507,6 +507,66 @@ fn stub_forms_a_frozen_distribution_makes_its_function_forms_call() {
     same("rvs", want);
 }
 
+/// lane w779: an interpolator object makes its functions' calls with the data it holds; a value of the call that is also
+/// held stands for the held one when it is given, None leaves it.
+#[test]
+fn stub_forms_an_interpolator_object_makes_its_functions_calls() {
+    use mojolearn::functions::interpolate::{self, objects};
+    let (x, y, at) = ([0.0f64, 1.0, 3.0], [0.0f64, 10.0, 30.0], [0.5f64, 2.0]);
+    interpolate::interp1d_values(&x[..], &y[..], &at[..]).keyword("kind", "nearest").call().unwrap();
+    let want = record_last();
+    assert!(want.starts_with("function interpolate.interp1d_values\n"), "{want}");
+    let line = objects::Interp1d::builder(&x[..], &y[..]).with("kind", "nearest").build().unwrap();
+    line.at(&at[..]).call().unwrap();
+    assert_eq!(record_last(), want);
+    assert!(objects::Interp1d::builder(&x[..], &y[..]).with("kinds", "nearest").build().is_err());
+    assert!(line.at(&at[..]).with("nu", 1i64).call().is_err());
+    let ends = [0.0f64, 1.0];
+    let axes = || [ArrayRef::new(&ends, &[2]).unwrap(), ArrayRef::new(&ends, &[2]).unwrap()];
+    let (v, point) = ([1.0f64, 2.0, 3.0, 4.0], [0.5f64, 0.5]);
+    let (values, xi) = (ArrayRef::new(&v, &[2, 2]).unwrap(), ArrayRef::new(&point, &[1, 2]).unwrap());
+    let grid = objects::RegularGridInterpolator::builder(axes(), values).with("method", "nearest").build().unwrap();
+    for (given, method) in [(None, "nearest"), (Some(Value::Text("linear".into())), "linear"), (Some(Value::None), "nearest")] {
+        interpolate::interpn(axes(), values, xi).keyword("method", method).call().unwrap();
+        let want = record_last();
+        let mut call = grid.at(xi);
+        if let Some(word) = given {
+            call = call.with("method", word);
+        }
+        call.call().unwrap();
+        assert_eq!(record_last(), want, "method {method}");
+    }
+    // coordinate arrays, one per dimension: the key of the points once each, by the function and by the object
+    let both = || objects::Coordinates(vec![ArrayRef::from(&x[..]), ArrayRef::from(&y[..])]);
+    interpolate::interpn(axes(), values, both()).keyword("method", "nearest").call().unwrap();
+    let want = record_last();
+    assert_eq!(want.lines().filter(|l| l.starts_with("array xi ")).count(), 2, "{want}");
+    grid.at(both()).call().unwrap();
+    assert_eq!(record_last(), want);
+}
+
+/// lane w785: a method that changes what the object holds (set_yi) answers the changed object, which then makes the calls of
+/// one made with the new values; the first one stays as it is.
+#[test]
+fn stub_forms_an_interpolator_object_is_changed_into_another() {
+    use mojolearn::functions::interpolate::objects::BarycentricInterpolator;
+    let (x, y, z, at) = ([0.0f64, 1.0, 3.0], [0.0f64, 10.0, 30.0], [5.0f64, 6.0, 8.0], [0.5f64, 2.0]);
+    let first = BarycentricInterpolator::builder(&x[..], &y[..], None).build().unwrap();
+    let fresh = BarycentricInterpolator::builder(&x[..], &z[..], None).build().unwrap();
+    first.at(&at[..]).call().unwrap();
+    let old = record_last();
+    fresh.at(&at[..]).call().unwrap();
+    let want = record_last();
+    assert!(want != old && want.starts_with("function interpolate.barycentric_interpolate\n"), "{want}");
+    let changed = first.set_yi(&z[..]).call().unwrap();
+    let made = record_last();
+    assert!(made.starts_with("function interpolate.barycentric_weights\n") && made.contains("\narray yi "), "{made}");
+    changed.at(&at[..]).call().unwrap();
+    assert_eq!(record_last(), want);
+    first.at(&at[..]).call().unwrap();
+    assert_eq!(record_last(), old);
+}
+
 #[test]
 fn stub_forms_a_refused_set_params_leaves_the_state() {
     let mut est = Estimator::new("KMeans", &Params::new().with("n_clusters", Value::Int(3))).unwrap();

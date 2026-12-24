@@ -76,3 +76,13 @@ def bs_basis(t: SplineWords, x: D64, k: Int, ell: Int, nu: Int, mut h: Array[UIn
                 var w = ddiv(dmul(dfrom_int(j), held[n - 1]), width)
                 h[n - 1] = dsub(h[n - 1], w)
                 h[n] = w
+
+
+@always_inline
+def pw_axis_word(u: Int, points: Int, before: Int, after: Int) -> Int:
+    """Word u of an answer (before, points, after) is this word of the same one with the points in front, (points, before,
+    after): the curves are evaluated a point at a time, and an interpolator's `axis` puts the points where the data's axis
+    was."""
+    var row = u // after
+    var b = row // points
+    return ((row - b * points) * before + b) * after + (u - row * after)

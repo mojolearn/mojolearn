@@ -15,7 +15,7 @@ neighbourhoods of the points asked for in one stack a round. No state."""
 from cluster.neighbor_search import NEIGHBOR_ALGORITHM_KD_TREE, neighbor_tree_knn_once
 from cluster.neighbor_words import NEIGHBOR_CODE_EUCLIDEAN
 from core.d64_words import dadd, dmul, dneg, dv, dw
-from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult
+from core.fn_entry_kit import FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult
 from core.host_finite_scan import host_all_finite_f64, host_all_finite_list
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
@@ -23,21 +23,25 @@ from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from interpolate.admit import (
-    IP_LIST, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_RISES, ip_field, ip_fields, ip_finite, ip_line, ip_needed, ip_one, ip_order, ip_outside_at, ip_product, ip_replaced, ip_shape, ip_write,
+    Asked, IP_LIST, IP_OTHER_AXES, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_RISES, ip_field, ip_fields, ip_finite,
+    ip_items, ip_line, ip_needed, ip_one, ip_order, ip_product, ip_ranges, ip_replaced, ip_shape, ip_write,
 )
 from interpolate.piece_entry import interpolate_1d
 from interpolate.run import InterpRun
 from interpolate.spline_run import not_a_knot, spline_through
+from interpolate.triangle_entry import SLOPE_MOST, SLOPE_TOL, ip_simplex_tolerance, scattered_values
 from interpolate.words import (
-    GRID_AXES, IC_BARY, IC_BARY_WEIGHT, IC_GRID, IC_GRID_PCHIP, IC_GRID_SPLINE, IC_NEWTON, IC_NEWTON_AT,
-    IC_NEWTON_POWERS, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW, IC_RBF_SIDE, IC_TAKE, IP_BLOCK, InterpArgs, LINE_CUBIC,
-    LINE_LINEAR, LINE_NEAREST, OUT_EXTEND, OUT_WORDS, POLY_ORDERS, RBF_CUBIC, RBF_EXP, RBF_GAUSSIAN, RBF_LINEAR,
+    GRID_AXES, IC_BARY, IC_BARY_ALL, IC_BARY_MORE, IC_BARY_WEIGHT, IC_GRID, IC_GRID_PCHIP, IC_GRID_SPLINE, IC_JOIN,
+    IC_NEWTON, IC_NEWTON_ALL, IC_NEWTON_AT, IC_NEWTON_POWERS, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW, IC_RBF_SIDE, IC_TAKE, IC_WITHIN,
+    IP_BLOCK, InterpArgs, LINE_CUBIC,
+    LINE_LINEAR, LINE_NEAREST, OUT_EXTEND, OUT_WORDS, POLY_MOST, POLY_ORDERS, RBF_CUBIC, RBF_EXP, RBF_GAUSSIAN, RBF_LINEAR,
     RBF_LOG, RBF_MULTIQUADRIC, RBF_PLAIN, RBF_QUINTIC, RBF_THIN_PLATE, ip_blocks,
 )
+from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_LINF, DIST_LP_UNEXPANDED
 from randstreams.stream import rs_permutation_at, rs_stream
 
-comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
-comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _INF = Float64.MAX * 2.0
+
 #: The most nodes of one polynomial: the work grows with their square, and long before this the values lose their digits.
 comptime _MOST_NODES = 4096
 #: The words of the systems that one round of rbf_interpolator's neighbourhoods holds (512 MiB)
@@ -61,6 +65,11 @@ comptime SCATTERED_CUBIC = 2
 def _nodes(array: InterpArray, where: String, name: String, repeats: Bool) raises -> List[Float64]:
     """The nodes of a polynomial, in any order; equal ones only side by side (repeats) or not at all."""
     var x = ip_line(array, where, name)
+    _check_nodes(x, where, name, repeats)
+    return x^
+
+
+def _check_nodes(x: List[Float64], where: String, name: String, repeats: Bool) raises:
     var n = len(x)
     if n == 0:
         raise Error("ValueError: " + where + ": " + name + " is empty")
@@ -74,13 +83,122 @@ def _nodes(array: InterpArray, where: String, name: String, repeats: Bool) raise
             if x[j] == x[i] and (not repeats or x[i - 1] != x[i]):
                 raise Error("ValueError: Interpolation points " + name + " must be distinct." if not repeats else
                             "ValueError: Elements of `" + name + "` can't be equal unless they stand side by side.")
-    return x^
 
 
-def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """barycentric_interpolate, or (newton) krogh_interpolate. Arrays xi, yi, x. 0 the axis, 1 the derivative's order; the
-    first one's 2 whether a seed is given, 3 the seed."""
-    var where = String("mojolearn.interpolate.") + ("krogh_interpolate" if newton else "barycentric_interpolate")
+def _node_order(x: List[Float64], given: Bool, seed: Int, where: String) raises -> List[Float64]:
+    """The nodes in the order in which the weights' products take them, the seed's."""
+    var stream = rs_stream(UInt64(seed) if given else seed_of_none(SEED_NONE_SAMPLER, where), UInt64(0))
+    var mixed = List[Float64](capacity=len(x))
+    for k in range(len(x)):  # small-loop(the nodes)
+        mixed.append(x[Int(rs_permutation_at(stream, UInt64(len(x)), UInt64(k)))])
+    return mixed^
+
+
+def _node_weights(a: FnIntPtr, q: FnIntPtr, n: Int, where: String) raises -> InterpArray:
+    """The weights given (wi), one a node, or no array."""
+    var weights = InterpArray(a, q, 3)
+    if weights.given and (len(weights.dims) != 1 or weights.dims[0] != n):
+        raise Error("ValueError: " + where + ": wi must hold one weight a node, " + String(n))
+    return weights^
+
+
+def _node_scale(x: List[Float64]) -> Float64:
+    """4 over the nodes' range: what each factor of the weights' products is multiplied by."""
+    var low = x[0]
+    var high = x[0]
+    for i in range(1, len(x)):  # small-loop(the nodes)
+        low = min(low, x[i])
+        high = max(high, x[i])
+    return 4.0 / (high - low) if high > low else 1.0
+
+
+def fn_barycentric_weights[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """barycentric_weights(xi, rng, wi, yi, axis): the weights of barycentric_interpolate, which take `wi` for them; the ones
+    given, checked, where wi is given; and yi, where it is given, checked against the nodes (scipy's set_yi). 0 yi's axis,
+    2 whether a seed is given, 3 the seed."""
+    var where = String("mojolearn.interpolate.barycentric_weights")
+    var x = _nodes(InterpArray(a, q, 0), where, String("xi"), False)
+    var n = len(x)
+    var y = InterpArray(a, q, 1)
+    if y.given and Middle(y.dims, q[IP_P], where).n != n:
+        raise Error("ValueError: x and y arrays must be equal in length along interpolation axis.")
+    var given = _node_weights(a, q, n, where)
+    var fields = ip_field(String("wi"))
+    var dst = fields.alloc(0, ip_one(n))
+    if given.given:
+        var kept = InterpRun[DEVICE](n)
+        kept.load(0, given.address, n)
+        kept.take(0, n, dst)
+        kept.finish()
+        return fields^
+    var run = InterpRun[DEVICE](3 * n + 1)
+    run.put(n, _node_order(x, q[IP_P + 2] != 0, q[IP_P + 3], where))
+    run.put(3 * n, List[Float64](length=1, fill=_node_scale(x)))
+    run.put(0, x^)
+    run.run[IC_BARY_WEIGHT](n, 3 * n, InterpArgs(0, 0, 2 * n, 3 * n, n, n))
+    run.take(2 * n, n, dst)
+    run.finish()
+    return fields^
+
+
+def fn_barycentric_add_xi[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """barycentric_add_xi(xi, yi, xi_new, yi_new, wi, axis): the nodes, the values and the weights with the new ones behind the
+    old. Arrays xi, yi, xi_new, wi, yi_new; 0 the axis. The old weights' own factor may be any (`ic_bary_more`)."""
+    var where = String("mojolearn.interpolate.barycentric_add_xi")
+    var x = ip_line(InterpArray(a, q, 0), where, String("xi"))
+    var added = ip_line(InterpArray(a, q, 2), where, String("xi_new"))
+    var n = len(x)
+    var more = len(added)
+    if n == 0:
+        raise Error("ValueError: " + where + ": xi is empty")
+    x.extend(added^)
+    _check_nodes(x, where, String("xi"), False)
+    var weights = _node_weights(a, q, n, where)
+    ip_needed(weights, where, String("wi"))
+    var y = InterpArray(a, q, 1)
+    var y_new = InterpArray(a, q, 4)
+    ip_needed(y, where, String("yi"))
+    ip_needed(y_new, where, String("yi_new"))
+    var at = Middle(y.dims, q[IP_P], where)
+    if at.n != n:
+        raise Error("ValueError: x and y arrays must be equal in length along interpolation axis.")
+    var shape = y.dims.copy()
+    shape[at.axis] = more
+    if y_new.dims != shape:
+        raise Error("ValueError: " + where + ": yi_new must have the shape of yi with " + String(more)
+                    + " along the axis, one a node of xi_new")
+    shape[at.axis] = n + more
+    var names: List[String] = [String("xi"), String("yi"), String("wi")]
+    var fields = ip_fields(names^)
+    ip_write(fields, 0, x, ip_one(n + more))
+    var dst = fields.alloc(1, shape)
+    var weights_dst = fields.alloc(2, ip_one(n + more))
+    var held = n * at.curves()
+    var size = held + more * at.curves()
+    var scale_at = n + more
+    var old_at = scale_at + 1
+    var made_at = old_at + n
+    var y_at = made_at + n + more  # the values, the new ones behind them, then all as they are answered
+    var run = InterpRun[DEVICE](y_at + 2 * size)
+    run.put(scale_at, List[Float64](length=1, fill=_node_scale(x)))
+    run.put(0, x^)
+    run.load(old_at, weights.address, n)
+    run.run[IC_BARY_MORE](n + more, 3 * (n + more), InterpArgs(0, n, made_at, scale_at, n, old_at, more))
+    run.take(made_at, n + more, weights_dst)
+    run.load(y_at, y.address, held)
+    run.load(y_at + held, y_new.address, size - held)
+    run.run[IC_JOIN](size, 4, InterpArgs(y_at, y_at + held, y_at + size, 0, n, more, 0, 0, 0, at.after))
+    run.take(y_at + size, size, dst)
+    run.finish()
+    return fields^
+
+
+def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr, several: Bool = False) raises -> FnResult:
+    """barycentric_interpolate, or (newton) krogh_interpolate; several: barycentric_derivatives and krogh_derivatives, the
+    orders from 0 on along a first axis. Arrays xi, yi, x and (barycentric) the nodes' weights. 0 the axis, 1 the
+    derivative's order, or how many (-1: as many as nodes); the first one's 2 whether a seed is given, 3 the seed."""
+    var where = String("mojolearn.interpolate.") + ("krogh_" if newton else "barycentric_") + (
+        "derivatives" if several else "interpolate")
     var x = _nodes(InterpArray(a, q, 0), where, String("xi"), newton)
     var n = len(x)
     var y = InterpArray(a, q, 1)
@@ -91,48 +209,72 @@ def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr) raises -
     if at.n != n:
         raise Error("ValueError: x and y arrays must be equal in length along interpolation axis.")
     var der = q[IP_P + 1]
-    if der < 0 or der >= POLY_ORDERS:
-        raise Error("ValueError: " + where + ": der takes an order from 0 to " + String(POLY_ORDERS - 1) + ", got "
-                    + String(der))
+    var orders = 1
+    var shape = ip_replaced(y.dims, at.axis, points.dims)
+    if several:
+        orders = n if der < 0 else der
+        der = 0
+        if orders < 1:
+            raise Error("ValueError: " + where + ": der takes a number of derivatives from 1 on, got " + String(orders))
+        shape.insert(0, orders)
+    elif der < 0:
+        raise Error("ValueError: " + where + ": der takes an order from 0 on, got " + String(der))
+    if der < n and min(der + orders, n) > POLY_MOST:
+        raise Error("ValueError: " + where + ": a polynomial's derivatives above order " + String(POLY_MOST - 1)
+                    + " lie beyond float64, as their factorials do; pass der")
+    var weights = InterpArray()
+    if not newton:
+        weights = _node_weights(a, q, n, where)
     var fields = ip_field(String("y"))
-    var dst = fields.alloc(0, ip_replaced(y.dims, at.axis, points.dims))
     var curves = at.curves()
     var count = points.count()
-    if curves * count == 0:
+    var size = count * curves
+    if der >= n:  # (a polynomial through n data has no derivative of that order)
+        ip_write(fields, 0, List[Float64](length=size, fill=0.0), shape)
         return fields^
-    var low = x[0]
-    var high = x[0]
-    for i in range(1, n):  # small-loop(the nodes)
-        low = min(low, x[i])
-        high = max(high, x[i])
+    var dst = fields.alloc(0, shape)
+    if size == 0:
+        return fields^
+    # one order below POLY_ORDERS alone is kept in the frame; others are made with those below them, where they are answered
+    var every = several or der >= POLY_ORDERS
+    var below = der if every else 0
     var y_at = n
     var new_at = y_at + n * curves
     var made_at = new_at + count  # the weights, or the divided differences
     var scale_at = made_at + (n * curves if newton else n)
     var out_at = scale_at + 1
-    var order_at = out_at + count * curves  # the nodes in the order of the weights' products
+    var order_at = out_at + (below + orders) * size  # the nodes in the order of the weights' products
     var mixed = List[Float64]()
-    if not newton:
-        var seed = UInt64(q[IP_P + 3]) if q[IP_P + 2] != 0 else seed_of_none(SEED_NONE_SAMPLER, where)
-        var stream = rs_stream(seed, UInt64(0))
-        for k in range(n):  # small-loop(the nodes)
-            mixed.append(x[Int(rs_permutation_at(stream, UInt64(n), UInt64(k)))])
+    var scale = _node_scale(x)
+    if not newton and not weights.given:
+        mixed = _node_order(x, q[IP_P + 2] != 0, q[IP_P + 3], where)
     var run = InterpRun[DEVICE](order_at + len(mixed))
     run.put(0, x^)
     run.load(y_at, y.address, n * curves)
     run.load(new_at, points.address, count)
-    var work = n * (4 + IP_BLOCK * (der + 1) * (der + 2))
     if newton:
         run.run[IC_NEWTON](curves, 3 * n * n, InterpArgs(0, y_at, made_at, 0, n, 0, 0, 0, 0, at.after))
-        run.run[IC_NEWTON_AT](count * ip_blocks(curves), work, InterpArgs(0, made_at, new_at, out_at, n, 0, der, 0,
-                                                                          at.before, at.after, count))
+    elif weights.given:
+        run.load(made_at, weights.address, n)
     else:
-        run.put(scale_at, List[Float64](length=1, fill=4.0 / (high - low) if high > low else 1.0))
+        run.put(scale_at, List[Float64](length=1, fill=scale))
         run.put(order_at, mixed^)
         run.run[IC_BARY_WEIGHT](n, 3 * n, InterpArgs(0, 0, made_at, scale_at, n, order_at))
-        run.run[IC_BARY](count * ip_blocks(curves), work, InterpArgs(0, y_at, new_at, out_at, n, made_at, der, 0,
-                                                                     at.before, at.after, count))
-    run.take(out_at, count * curves, dst)
+    var asked = below + orders if every else der  # how many orders, or which one
+    var args = InterpArgs(0, made_at if newton else y_at, new_at, out_at, n, 0 if newton else made_at, asked, 0, at.before,
+                          at.after, count)
+    if every:
+        if newton:
+            run.run[IC_NEWTON_ALL](size, 3 * n * min(asked, n), args)
+        else:
+            run.run[IC_BARY_ALL](size, n * (4 + 2 * min(asked, n) * min(asked, n)), args)
+    else:
+        var work = n * (4 + IP_BLOCK * (der + 1) * (der + 2))
+        if newton:
+            run.run[IC_NEWTON_AT](count * ip_blocks(curves), work, args)
+        else:
+            run.run[IC_BARY](count * ip_blocks(curves), work, args)
+    run.take(out_at + below * size, orders * size, dst)
     run.finish()
     return fields^
 
@@ -218,29 +360,15 @@ def fn_pade[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 
 
 def _grid_axes(a: FnIntPtr, where: String) raises -> List[List[Float64]]:
-    """The places of each axis: the request's list, four words an item (address, columns, dtype, shape block)."""
+    """The places of each axis: the request's list."""
     var axes = List[List[Float64]]()
     if a[IP_LIST] == 0:
         raise Error("TypeError: " + where + ": points is required, one array an axis")
-    var words = _I64P(unsafe_from_address=a[IP_LIST])
-    for k in range(Int(words[0])):  # small-loop(the axes)
-        var item = words + 1 + 4 * k
-        var shape = _I64P(unsafe_from_address=Int(item[3]))
-        if Int(shape[0]) > 1:
+    var items = ip_items(a, IP_LIST)
+    for k in range(len(items)):  # small-loop(the axes)
+        if len(items[k].dims) > 1:
             raise Error("ValueError: " + where + ": the points of dimension " + String(k) + " must be 1-dimensional")
-        var n = Int(shape[1]) if Int(shape[0]) == 1 else 1
-        var places = List[Float64](capacity=n)
-        var dtype = Int(item[2])
-        for i in range(n):  # admission: the axis's places
-            if dtype == FN_F64:
-                places.append(FnF64Ptr(unsafe_from_address=Int(item[0]))[i])
-            elif dtype == FN_F32:
-                places.append(Float64(FnF32Ptr(unsafe_from_address=Int(item[0]))[i]))
-            elif dtype == FN_I32:
-                places.append(Float64(_I32P(unsafe_from_address=Int(item[0]))[i]))
-            else:
-                places.append(Float64(_I64P(unsafe_from_address=Int(item[0]))[i]))
-        axes.append(places^)
+        axes.append(items[k].numbers())
     return axes^
 
 
@@ -260,9 +388,9 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
     var axes = _grid_axes(a, where)
     var d = len(axes)
     var values = InterpArray(a, q, 0)
-    var points = InterpArray(a, q, 1)
+    var asked = Asked(a, 1)
     ip_needed(values, where, String("values"))
-    ip_needed(points, where, String("xi"))
+    asked.needed(where)
     if d < 1 or d > GRID_AXES:
         raise Error("ValueError: " + where + ": a grid has from 1 to " + String(GRID_AXES) + " dimensions, got " + String(d))
     if d > len(values.dims):
@@ -296,29 +424,30 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
         turned.append(falls)
     if method >= GRID_SLINEAR and method != GRID_PCHIP:
         ip_finite(values, "ValueError: " + where + ": values must be finite for a spline method")
-    # the points: (..., d), or d numbers a point in a 1-D array
-    var rank = len(points.dims)
-    var total = points.count()
-    var shape = List[Int]()
-    if rank <= 1:
-        if total % d != 0:
-            raise Error("ValueError: The requested sample points xi have dimension " + String(total) + ", but this "
-                        + "RegularGridInterpolator has dimension " + String(d))
-        shape.append(total // d)
-    else:
-        if points.dims[rank - 1] != d:
-            raise Error("ValueError: The requested sample points xi have dimension " + String(points.dims[rank - 1])
-                        + ", but this RegularGridInterpolator has dimension " + String(d))
-        for e in range(rank - 1):  # small-loop(the axes)
-            shape.append(points.dims[e])
-    var count = total // d
+    # the points: (..., d), or d numbers a point in a 1-D array, or d coordinate arrays
+    var wide = len(asked.parts)  # how many coordinates the points asked for have
+    if not asked.several():
+        ref dims = asked.parts[0].dims
+        wide = dims[len(dims) - 1] if len(dims) > 1 else asked.parts[0].count()
+    var fits = wide == d
+    if not asked.several() and len(asked.parts[0].dims) <= 1:
+        fits = wide % d == 0
+    if not fits:
+        raise Error("ValueError: The requested sample points xi have dimension " + String(wide) + ", but this "
+                    + "RegularGridInterpolator has dimension " + String(d))
+    if not asked.several() and len(asked.parts[0].dims) <= 1:
+        asked.parts[0].dims = List[Int](length=1, fill=wide // d)
+        asked.parts[0].dims.append(d)
+    asked.settle(d)
+    var count = asked.count
+    var total = count * d
     if q[IP_P + 1] != 0:
         for e in range(d):  # small-loop(the axes)
-            if ip_outside_at(points.address + 8 * e, count, axes[e][0], axes[e][len(axes[e]) - 1], d) >= 0:
+            if asked.outside(e, d, axes[e][0], axes[e][len(axes[e]) - 1]):
                 raise Error("ValueError: One of the requested xi is out of bounds in dimension " + String(e))
     var curves = ip_product(values.dims, d, len(values.dims))
     var fields = ip_field(String("y"))
-    var dst = fields.alloc(0, ip_shape(shape, values.dims, d))
+    var dst = fields.alloc(0, ip_shape(asked.shape, values.dims, d))
     if count * curves == 0:
         return fields^
     var held = values.count()
@@ -341,8 +470,8 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
         next_at += 2 * len(axes[e]) + k + 1
         for later in range(e):
             steps[later] *= len(axes[e])
-    var run = InterpRun[DEVICE](next_at + 6 * d)
-    run.load(0, points.address, total)
+    var run = InterpRun[DEVICE](next_at + 6 * d + asked.room())
+    asked.lay(run, 0, next_at + 6 * d)
     run.put(fill_at, List[Float64](length=1, fill=f[0]))
     run.load(rooms[0], values.address, held)
     var room = 0
@@ -418,6 +547,36 @@ def _narrow(address: Int, rows: Int, d: Int, shift: List[Float64], scale: List[F
     return made^
 
 
+def _narrow_asked(asked: Asked, count: Int, d: Int, shift: List[Float64], scale: List[Float64]) -> List[Float32]:
+    """The same of the points asked for, a tuple's coordinate arrays brought together."""
+    if not asked.several():
+        return _narrow(asked.parts[0].address, count, d, shift, scale)
+    var made = List[Float32](length=max(count * d, 1), fill=Float32(0))
+    var tasks = max(host_predict_task_count_work(count, 8 * count), 1)
+    var chunk = host_predict_chunk(count, tasks)
+    var extents = asked.shape.copy()
+    var rank = len(extents)
+    for k in range(d):  # small-loop(the coordinates)
+        var x = asked.parts[k].f64()
+        var steps = asked.steps[k].copy()
+        var less = shift[k]
+        var over = scale[k]
+
+        def part(t: Int) {mut made, imm x, imm steps, imm extents, imm rank, imm less, imm over, imm d, imm k, imm count,
+                          imm chunk}:
+            for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's points
+                var left = i
+                var at = 0
+                for back in range(rank):  # the axes, the last first
+                    var e = rank - 1 - back
+                    at += (left % extents[e]) * steps[e]
+                    left //= extents[e]
+                made[i * d + k] = Float32((x[at] - less) / over)
+
+        host_parallelize(part, tasks, 8 * count)
+    return made^
+
+
 def _search_notice(mut fields: FnResult, name: String):
     """A GPU library says which part of a neighbour search it ran on the CPU."""
     comptime if HOST_RAN_REPORTS:
@@ -425,36 +584,25 @@ def _search_notice(mut fields: FnResult, name: String):
             "the float32 coordinates of the neighbour search", "the search takes its rows from host memory"))
 
 
-def _nearest(points: InterpArray, n: Int, d: Int, asked: InterpArray, count: Int, k: Int, rescale: Bool,
-             name: String) raises -> List[Int32]:
-    """The k nearest of the n points to each point asked for, nearest first. Each coordinate is measured from the points'
+def _nearest(points: InterpArray, n: Int, d: Int, asked: Asked, count: Int, k: Int, rescale: Bool,
+             name: String, p: Float64 = 2.0) raises -> List[Int32]:
+    """The k nearest of the n points to each point asked for by the p-norm, nearest first. Each coordinate is measured from the points'
     least one, in float64, so that points far from the origin keep their distances in the search's float32."""
-    var shift = List[Float64](length=d, fill=0.0)
-    var scale = List[Float64](length=d, fill=1.0)
-    var points_at = points.address
-    var shift_at = Int(shift.unsafe_ptr())
-    var scale_at = Int(scale.unsafe_ptr())
-
-    def coordinate(e: Int) {imm points_at, imm shift_at, imm scale_at, imm n, imm d, imm rescale}:
-        var p = FnF64Ptr(unsafe_from_address=points_at)
-        var low = p[e]
-        var high = p[e]
-        for i in range(1, n):  # parallel: this task's coordinate
-            low = min(low, p[i * d + e])
-            high = max(high, p[i * d + e])
-        FnF64Ptr(unsafe_from_address=shift_at)[e] = low
-        if rescale and high > low:
-            FnF64Ptr(unsafe_from_address=scale_at)[e] = high - low
-
-    host_parallelize(coordinate, d, 2 * n * d)
+    var shift = List[Float64]()
+    var scale = List[Float64]()
+    ip_ranges(points.f64(), n, d, shift, scale)
+    for e in range(d):  # small-loop(the axes)
+        scale[e] = scale[e] - shift[e] if rescale and scale[e] > shift[e] else 1.0
     var rows = _narrow(points.address, n, d, shift, scale)
-    var wanted = _narrow(asked.address, count, d, shift, scale)
+    var wanted = _narrow_asked(asked, count, d, shift, scale)
     if not host_all_finite_list(rows) or not host_all_finite_list(wanted):
         raise Error("ValueError: mojolearn.interpolate." + name + ": the coordinates' differences must stay below 3.4e38, "
                     + "the largest number the neighbour search holds")
     var found = List[Int32](length=count * k, fill=Int32(0))
     # (the distances, address 0, are not wanted: a radial function computes its own in float64)
-    neighbor_tree_knn_once(name, NEIGHBOR_ALGORITHM_KD_TREE, 30, Int(rows.unsafe_ptr()), n, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0,
+    var code = NEIGHBOR_CODE_EUCLIDEAN if p == 2.0 else (DIST_L1 if p == 1.0 else (DIST_LINF if p == _INF else
+                                                                                 DIST_LP_UNEXPANDED))
+    neighbor_tree_knn_once(name, NEIGHBOR_ALGORITHM_KD_TREE, 30, Int(rows.unsafe_ptr()), n, d, code, p,
                            Int(wanted.unsafe_ptr()), count, k, False, 0, Int(found.unsafe_ptr()))
     _ = len(rows)  # read by the search through their addresses
     _ = len(wanted)
@@ -473,17 +621,19 @@ def _coordinates(array: InterpArray, where: String, name: String, mut rows: Int,
 
 def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """griddata(points, values, xi, method, fill_value, rescale), or (nearest) nearest_nd_interpolator. Arrays points, values,
-    xi. 0 the method (SCATTERED_*; 0 for the second), 1 rescale; float 0 the fill value."""
+    xi. 0 the method (SCATTERED_*; 0 for the second), 1 rescale; floats: griddata's fill value and (2) simplex_tolerance; the
+    second one's p (1), distance_upper_bound (2) and eps (3), as scipy hands them to its tree's query. The search is exact,
+    which every eps allows."""
     var name = String("nearest_nd_interpolator" if nearest else "griddata")
     var where = "mojolearn.interpolate." + name
     var points = InterpArray(a, q, 0)
     var values = InterpArray(a, q, 1)
-    var asked = InterpArray(a, q, 2)
+    var asked = Asked(a, 2)
     var n = 0
     var d = 0
     _coordinates(points, where, String("points"), n, d)
     ip_needed(values, where, String("values"))
-    ip_needed(asked, where, String("xi"))
+    asked.needed(where)
     if len(points.dims) > 2:
         raise Error("ValueError: " + where + ": points must be (n, D), or 1-dimensional")
     if len(values.dims) < 1 or values.dims[0] != n:
@@ -492,43 +642,66 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
         raise Error("ValueError: " + where + ": there are no points")
     ip_finite(points, "ValueError: " + where + ": points must be finite")
     var method = q[IP_P]
+    var p = 2.0
+    var bound = _INF
+    if nearest:
+        p = f[1]
+        bound = f[2]
+        if not (p >= 1.0):
+            raise Error("ValueError: Only p-norms with 1<=p<=infinity permitted")
+        if not (bound >= 0.0):
+            raise Error("ValueError: " + where + ": distance_upper_bound must not be negative")
+        if not (f[3] >= 0.0):
+            raise Error("ValueError: " + where + ": eps must not be negative")
+    else:
+        ip_simplex_tolerance(f[2])
     if d == 1 and not nearest:
         var line = points.copy()
         line.dims = ip_one(n)
-        return interpolate_1d[DEVICE](line, values, asked, 0, LINE_NEAREST if method == SCATTERED_NEAREST else
+        if asked.several():
+            raise Error(IP_OTHER_AXES)
+        return interpolate_1d[DEVICE](line, values, asked.parts[0], 0, LINE_NEAREST if method == SCATTERED_NEAREST else
                                       (LINE_LINEAR if method == SCATTERED_LINEAR else LINE_CUBIC), 0, 0,
                                       method == SCATTERED_NEAREST, f[0], f[0], False, where)
     if method == SCATTERED_CUBIC and d > 2:
         raise Error("ValueError: Unknown interpolation method 'cubic' for " + String(d) + " dimensional data")
     if method != SCATTERED_NEAREST:
-        raise Error("NotImplementedError: " + where + ": method='" + ("linear" if method == SCATTERED_LINEAR else "cubic")
-                    + "' in " + String(d) + " dimensions needs a Delaunay triangulation, which this library does not have; "
-                    + "method='nearest', or rbf_interpolator for a smooth surface, serve scattered points in any dimension")
-    # the points asked for: (..., d); a 1-D array is one point of d numbers, or points on a line
-    var rank = len(asked.dims)
-    var shape = List[Int]()
-    var total = asked.count()
-    if d == 1 and (rank == 0 or asked.dims[rank - 1] != 1 or rank == 1):
-        shape = asked.dims.copy()
-    else:
-        if rank == 0 or asked.dims[rank - 1] != d:
-            raise Error("ValueError: number of dimensions in xi does not match x")
-        for e in range(rank - 1):  # small-loop(the axes)
-            shape.append(asked.dims[e])
-    var count = total // d
-    if total > 0 and not host_all_finite_f64(FnF64Ptr(unsafe_from_address=asked.address), total):
+        return scattered_values[DEVICE](points, values, asked, method == SCATTERED_CUBIC, f[0], SLOPE_TOL, SLOPE_MOST, f[2],
+                                        q[IP_P + 1] != 0, name)
+    asked.settle(d)
+    var count = asked.count
+    if not asked.finite():
         raise Error("ValueError: " + where + ": xi must be finite")
     var curves = ip_product(values.dims, 1, len(values.dims))
     var fields = ip_field(String("y"))
-    var dst = fields.alloc(0, ip_shape(shape, values.dims, 1))
+    var dst = fields.alloc(0, ip_shape(asked.shape, values.dims, 1))
     if count * curves == 0:
         return fields^
-    var found = _nearest(points, n, d, asked, count, 1, q[IP_P + 1] != 0, name)
+    var found = _nearest(points, n, d, asked, count, 1, q[IP_P + 1] != 0, name, p)
     _search_notice(fields, name)
-    var run = InterpRun[DEVICE]((n + count) * curves)
+    var near = bound == _INF  # (every point has a nearest one)
+    var points_at = (n + count) * curves
+    var asked_at = points_at + n * d
+    var head_at = asked_at + count * d
+    var room_at = head_at + d + 2
+    var run = InterpRun[DEVICE](points_at if near else room_at + asked.room())
     run.load(0, values.address, n * curves)
     run.lay_places(found^)
     run.run[IC_TAKE](count * curves, 1, InterpArgs(0, n * curves, 0, 0, n, count, 0, 0, 0, curves))
+    if not near:
+        var low = List[Float64]()
+        var head = List[Float64]()  # what a coordinate is measured by, then the bound and p
+        ip_ranges(points.f64(), n, d, low, head)
+        for e in range(d):  # small-loop(the axes)
+            head[e] = head[e] - low[e] if q[IP_P + 1] != 0 and head[e] > low[e] else 1.0
+        head.append(bound)
+        head.append(p)
+        run.load(points_at, points.address, n * d)
+        asked.lay(run, asked_at, room_at)
+        run.put(head_at, head^)
+        var kind = 1 if p == 1.0 else (2 if p == 2.0 else (0 if p == _INF else 3))
+        run.run[IC_WITHIN](count, 30 * d + curves + 60,
+                           InterpArgs(points_at, asked_at, n * curves, head_at, d, kind, 0, 0, 0, 0, curves))
     run.take(n * curves, count * curves, dst)
     run.finish()
     return fields^
@@ -664,11 +837,11 @@ def fn_rbf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
     var curves = ip_product(data.dims, 1, len(data.dims))
     if count * curves == 0:
         return fields^
-    if not host_all_finite_f64(FnF64Ptr(unsafe_from_address=x.address), count * d):
+    if not host_all_finite_f64(x.f64(), count * d):
         raise Error("ValueError: " + where + ": x must be finite")
     var found = List[Int32]()
     if local:
-        found = _nearest(y, n, d, x, count, m, False, String("rbf_interpolator"))
+        found = _nearest(y, n, d, Asked(x), count, m, False, String("rbf_interpolator"))
         _search_notice(fields, String("rbf_interpolator"))
     var powers = _monomials(d, degree)
     var order = m + count_powers

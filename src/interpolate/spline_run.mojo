@@ -13,7 +13,8 @@ least-squares spline has fp > s, every interval between two knots whose own part
 intervals, and that has a data site strictly inside, gets a knot at the middle one of those sites. When no interval can
 be cut, or the knots number those of the interpolating spline, the interpolating spline is the answer (fp 0). Then, on
 those knots, the weight 1 / p of the jumps is raised until fp is s within a thousandth of it (scipy's own tolerance), by
-halving in the logarithm of p. Every step is a fixed function of the data, so every device and run gives one answer.
+halving in the logarithm of p. For another s of the same data the search goes on from the knots there are, as FITPACK's
+(`held`), so a spline through the data that is asked for less keeps all its knots. Every step is a fixed function of the data, so every device and run gives one answer.
 
 No state."""
 from core.d64_words import ddiv, dexp, dlog, dmul, dv, dw
@@ -322,17 +323,20 @@ def _more_knots(x: List[Float64], k: Int, t: List[Float64], parts: List[Float64]
 
 
 def smooth_by_knots[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares, x: List[Float64], low: Float64,
-                                  high: Float64, s: Float64) raises -> SmoothFit:
-    """The smoothing spline of the module note for one curve, its coefficients line 0 of the run's y."""
+                                  high: Float64, s: Float64, var held: List[Float64]) raises -> SmoothFit:
+    """The smoothing spline of the module note for one curve, its coefficients line 0 of the run's y. held: the knots of the
+    last fit of the same data, whole, from which the search goes on where the spline without any passes s by (FITPACK's
+    curfit with iopt = 1)."""
     var k = fit.k
     var t = List[Float64](length=k + 1, fill=low)
     t.extend(List[Float64](length=k + 1, fill=high))
     var done = SmoothFit(t^)
     var fp = 0.0
     var rounds = 0
+    var resumed = False  # (the held knots may be the interpolating spline's: that many are fitted, not ended on)
     while True:  # the rounds of knots: _KNOT_ROUNDS at most, each but the last with more knots
         var n = len(done.t) - k - 1
-        if n >= fit.m or rounds == _KNOT_ROUNDS:
+        if (n >= fit.m and not resumed) or rounds == _KNOT_ROUNDS:
             done.interpolates = True
             return done^
         run.put(fit.t_at, done.t.copy())
@@ -344,6 +348,16 @@ def smooth_by_knots[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares,
         fp = _sum(parts)
         if fp <= s:
             break
+        if len(held) > len(done.t):  # (once: the first round has no knots, and `held` is taken)
+            done.t = held.copy()
+            held.clear()
+            resumed = True
+            rounds += 1
+            continue
+        resumed = False
+        if n >= fit.m:
+            done.interpolates = True
+            return done^
         var more = _more_knots(x, k, done.t, parts, s)
         if len(more) == len(done.t):
             done.interpolates = True

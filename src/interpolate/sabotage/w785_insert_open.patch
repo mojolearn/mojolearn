@@ -1,0 +1,8 @@
+diff --git a/interpolate/spline_entry.mojo b/interpolate/spline_entry.mojo
+--- a/interpolate/spline_entry.mojo
++++ b/interpolate/spline_entry.mojo
+@@ -634,3 +634,3 @@
+         raise Error("ValueError: " + where + ": m must be at most 1024, got " + String(times))
+-    var periodic = q[IP_P + 2] != 0 or q[IP_P + 3] == 2
++    var periodic = q[IP_P + 2] != 0  # SABOTAGE (w785-insert-open): a periodic BSpline is opened
+     var k = s.k

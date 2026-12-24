@@ -1,0 +1,8 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -833,3 +833,3 @@
+             var j = k - back
+-            b[j] = ddiv(dadd(dmul(dfrom_int(j), b[j - 1]), dmul(dfrom_int(k - j), b[j])), over)
++            b[j] = ddiv(dmul(over, b[j - 1]), over)  # SABOTAGE (w785-raised-mean): the lower neighbour for the mean
+

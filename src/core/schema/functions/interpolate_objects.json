@@ -1,0 +1,512 @@
+{
+  "module": "interpolate",
+  "source": "lane w779 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md, scipy.interpolate items 1 and 2): scipy.interpolate 1.18.1's classes as objects that hold a fit (the \"objects\" below: tools/ops/gen_function_schema.py `attach_objects`), the functions they call that no other file has (a Bernstein polynomial's calculus, coefficients laid out for an axis), and the surfaces through scattered points on a Delaunay triangulation: LinearNDInterpolator and CloughTocher2DInterpolator.",
+  "note": "Behind interpolate_functions.json's entry and request. The scattered points: interpolate/triangle_entry.mojo, over the product's Delaunay graph (neighbors/spatial_run.mojo planar_delaunay_run) in the plane and a linear program a point in more dimensions. Two names of SciPy's own share a body: ppoly_derivative and bpoly_derivative (and the two after them) differ in the basis their c is given in.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.interpolate.functions.v1", "host": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "device": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 80, "floats": 4},
+      "entry_result": true,
+      "dims": {}
+    },
+    "arrays": {
+      "c": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The coefficients in the Bernstein basis, (k, m, ...): k of them of each of m pieces, at most 32."},
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."},
+      "points": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points of the data, (n, D), D from 2 to 10."},
+      "values": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values there, (n, ...)."},
+      "xi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 2}, "doc": "The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another."},
+      "simplices": {"role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The triangulation that a fit answered, or None to make it in this call."},
+      "neighbors": {"role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "doc": "The simplices beside each one, as the fit answered them."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "nu": {"type": "number", "default": 1, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: nu must be an int, got float", "TypeError: mojolearn.interpolate: nu must be an int, got bool", "TypeError: mojolearn.interpolate: nu must be an int, got str", "TypeError: mojolearn.interpolate: nu must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of the derivative; a negative one is the antiderivative's."},
+      "axis": {"type": "number", "default": 0, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: axis must be an int, got float", "TypeError: mojolearn.interpolate: axis must be an int, got bool", "TypeError: mojolearn.interpolate: axis must be an int, got str", "TypeError: mojolearn.interpolate: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "Where the coefficients' own axis stands in c."},
+      "rescale": {"type": "truthy", "default": false, "pack": {"int": 64}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Divide each coordinate by its range before the triangulation."},
+      "fill_value": {"type": "number", "default": null, "default_number": "nan", "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: fill_value must be a number, got {repr}", "TypeError: mojolearn.interpolate: fill_value must be a number, got {repr}"], "stage": "construct", "value": "float", "doc": "The value outside the convex hull of the points."},
+      "simplex_tolerance": {"type": "number", "default": 1.0, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: simplex_tolerance must be a real number, got {repr}", "TypeError: mojolearn.interpolate: simplex_tolerance must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation is kept."},
+      "tol": {"type": "number", "default": 1e-06, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: tol must be a real number, got {repr}", "TypeError: mojolearn.interpolate: tol must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "When the slopes' solve ends: the largest change of a slope in a step, relative to the slope where that is above 1 (or above the curve's largest slope, where all are small)."},
+      "maxiter": {"type": "number", "default": 400, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: maxiter must be an int, got float", "TypeError: mojolearn.interpolate: maxiter must be an int, got bool", "TypeError: mojolearn.interpolate: maxiter must be an int, got str", "TypeError: mojolearn.interpolate: maxiter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most steps of that solve; a notice says when they did not reach tol."}
+    }
+  },
+  "functions": [
+    {
+      "name": "bpoly_derivative",
+      "doc": "The derivative of a piecewise polynomial in the Bernstein basis as another one, SciPy's BPoly(c, x).derivative(nu): each step the degree times the differences of the coefficients over the piece's length, one constant piece of zeros where nothing is left. Example: bpoly_derivative([[1], [2], [3]], [0, 1]) has c [[2], [2]], the slope of 1 + 2 x.",
+      "signature": ["c", "x", "nu", "*", "device"],
+      "entry": {"operation": 39},
+      "arrays": ["c", "x"],
+      "params": ["nu", "device"],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (max(k - nu, 1), m, ...)."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints."}
+      ],
+      "conformance": {"refusal": {"param": "nu", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: nu must be an int, got str"}}
+    },
+    {
+      "name": "bpoly_antiderivative",
+      "doc": "The antiderivative of a piecewise polynomial in the Bernstein basis as another one, SciPy's BPoly(c, x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times; the answer has at most 32 coefficients a piece. Example: bpoly_antiderivative([[2, 4]], [0, 1, 2]) has c [[0, 2], [2, 6]].",
+      "signature": ["c", "x", "nu", "*", "device"],
+      "entry": {"operation": 40},
+      "arrays": ["c", "x"],
+      "params": [{"like": "nu", "doc": "How many times; a negative number is the derivative's order."}, "device"],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (k + nu, m, ...)."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints."}
+      ],
+      "conformance": {"refusal": {"param": "nu", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: nu must be an int, got str"}}
+    },
+    {
+      "name": "bpoly_integrate",
+      "doc": "The integral of a piecewise polynomial in the Bernstein basis between a and b, SciPy's BPoly(c, x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. Example: bpoly_integrate([[1], [2], [3]], [0, 1], 0, 1) is 2, the mean of the three.",
+      "signature": ["c", "x", "a", "b", "extrapolate", "*", "device"],
+      "entry": {"operation": 41},
+      "arrays": ["c", "x"],
+      "params": [
+        {"name": "a", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: a must be a real number, got {repr}", "TypeError: mojolearn.interpolate: a must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The lower end."},
+        {"name": "b", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: b must be a real number, got {repr}", "TypeError: mojolearn.interpolate: b must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The upper end."},
+        {"name": "extrapolate", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"64": 1}}, {"accept": "bool", "words": {"64": "value"}}, {"accept": "spelling", "spellings": {"periodic": 2}, "enum_text": "ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "words": {"64": "code"}}], "kind_texts": ["ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "", "", ""], "stage": "construct", "value": "bool|str|None", "doc": "What lies beyond the breakpoints: True or None the end pieces, False NaN, 'periodic' the whole again."},
+        "device"
+      ],
+      "outputs": [{"name": "integral", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The integral, c's shape from its third axis on."}],
+      "conformance": {"refusal": {"param": "a", "kind": "str", "value": "zero", "text": "TypeError: mojolearn.interpolate: a must be a real number, got 'zero'"}}
+    },
+    {
+      "name": "piece_coefficients",
+      "doc": "The coefficients and breakpoints of a piecewise polynomial, checked and laid out as ppoly and bpoly take them: what SciPy's PPoly(c, x, axis=axis) and BPoly do when they are made. c holds the k powers along `axis` and the m pieces along the axis after it; the answer has the two in front. Example: piece_coefficients([[[1], [0]], [[2], [5]]], [0, 1], axis=1) has c of shape (2, 1, 2): [[[1, 2]], [[0, 5]]].",
+      "signature": ["c", "x", "axis", "*", "device"],
+      "entry": {"operation": 42},
+      "arrays": [{"like": "c", "doc": "The coefficients, (..., k, m, ...), k at `axis`."}, "x"],
+      "params": ["axis", "device"],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (k, m, ...)."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: axis must be an int, got str"}}
+    },
+    {
+      "name": "spline_coefficients",
+      "doc": "The knots, coefficients and degree of a spline, checked and laid out as bspline takes them: what SciPy's BSpline(t, c, k, axis=axis) does when it is made. The answer has the coefficients' own axis in front. Example: spline_coefficients([0, 1, 2], [[1, 2], [3, 4]], 0, axis=1) has c [[1, 3], [2, 4]].",
+      "signature": ["t", "c", "k", "axis", "*", "device"],
+      "entry": {"operation": 43},
+      "arrays": [
+        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The knots, (n + k + 1,), non-decreasing."},
+        {"name": "c", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The coefficients, n or more along `axis`."}
+      ],
+      "params": [
+        {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree, at most 15."},
+        {"like": "axis", "pack": {"int": 65}},
+        "device"
+      ],
+      "outputs": [
+        {"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The knots."},
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, their own axis first."},
+        {"name": "k", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The degree."}
+      ],
+      "conformance": {"refusal": {"param": "k", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: k must be an int, got str"}}
+    },
+    {
+      "name": "linear_nd_interpolator",
+      "doc": "The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^24 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.",
+      "signature": ["points", "values", "xi", "fill_value", "rescale", "*", "simplex_tolerance", "simplices", "neighbors", "device"],
+      "entry": {"operation": 44},
+      "arrays": ["points", "values", "xi", "simplices", "neighbors"],
+      "params": ["fill_value", "rescale", "simplex_tolerance", "device"],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: xi's shape without its last axis, then values' from its second axis on."}],
+      "conformance": {"refusal": {"param": "fill_value", "kind": "str", "value": "edge", "text": "TypeError: mojolearn.interpolate: fill_value must be a number, got 'edge'"}}
+    },
+    {
+      "name": "clough_tocher_2d_interpolator",
+      "doc": "The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on each third of each triangle of the points' Delaunay triangulation (linear_nd_interpolator says which). The slopes at the points are those that make the curvature along the triangulation's edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points), the sides that only cut a polygon of points on one circle not counting. A warning says when maxiter steps were not enough. simplices, neighbors and gradients are what clough_tocher_2d_fit answers for these data: with them nothing is fitted again. The same bits on every device. Example: clough_tocher_2d_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25]: a plane is met exactly.",
+      "signature": ["points", "values", "xi", "fill_value", "tol", "maxiter", "rescale", "*", "simplex_tolerance", "simplices", "neighbors", "gradients", "device"],
+      "entry": {"operation": 45},
+      "arrays": [
+        {"like": "points", "doc": "The points of the data, (n, 2)."}, "values", {"like": "xi", "doc": "The points asked for: one array (..., 2), or a tuple of the two coordinate arrays, which broadcast against each other."}, "simplices", "neighbors",
+        {"name": "gradients", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "doc": "The slopes at the points, (n, ..., 2), as the fit answered them."}
+      ],
+      "params": ["fill_value", "tol", "maxiter", "rescale", "simplex_tolerance", "device"],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: xi's shape without its last axis, then values' from its second axis on."}],
+      "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "many", "text": "TypeError: mojolearn.interpolate: maxiter must be an int, got str"}}
+    },
+    {
+      "name": "linear_nd_fit",
+      "doc": "What SciPy's LinearNDInterpolator makes of its points once, for linear_nd_interpolator to take at each call: the triangles of the points' Delaunay triangulation in the plane, counterclockwise, and the triangle across the side opposite each corner, -1 at the outline. In more than two dimensions nothing is kept (each point asked for finds its own simplex) and both are empty; the points are checked. Example: linear_nd_fit([[0, 0], [1, 0], [0, 1]]) has simplices [[0, 1, 2]] and neighbors [[-1, -1, -1]].",
+      "signature": ["points", "rescale", "*", "device"],
+      "entry": {"operation": 46},
+      "arrays": ["points"],
+      "params": ["rescale", "device"],
+      "outputs": [
+        {"name": "simplices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The rows of each triangle's corners, counted from 0 in every language, (m, 3); (0, D + 1) for D above 2."},
+        {"name": "neighbors", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The triangle opposite each corner, or -1."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "clough_tocher_2d_fit",
+      "doc": "What SciPy's CloughTocher2DInterpolator makes of its data once, for clough_tocher_2d_interpolator to take at each call: linear_nd_fit's triangulation and the surface's slopes at the points. Example: for values of the plane x + 2 y every row of gradients is [1, 2].",
+      "signature": ["points", "values", "tol", "maxiter", "rescale", "*", "device"],
+      "entry": {"operation": 47},
+      "arrays": [{"like": "points", "doc": "The points of the data, (n, 2)."}, "values"],
+      "params": [{"like": "tol", "pack": {"float": 0}}, "maxiter", "rescale", "device"],
+      "outputs": [
+        {"name": "simplices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The rows of each triangle's corners, counted from 0 in every language, (m, 3)."},
+        {"name": "neighbors", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The triangle opposite each corner, or -1."},
+        {"name": "gradients", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The slopes at the points, (n, ..., 2)."}
+      ],
+      "conformance": {"refusal": {"param": "tol", "kind": "str", "value": "small", "text": "TypeError: mojolearn.interpolate: tol must be a real number, got 'small'"}}
+    },
+    {
+      "name": "barycentric_add_xi",
+      "doc": "Further nodes for one polynomial, SciPy's BarycentricInterpolator.add_xi(xi, yi): the nodes, the values and the weights with the new ones behind the old, for barycentric_interpolate. The old nodes' weights are brought up to date, not made again, and may have any factor in common. The weights are those of the barycentric formula for all the nodes together, so the answer is the polynomial through all the data; SciPy 1.18's add_xi gives the new weights the wrong sign where an even number of nodes is there already, and then another function. At most 4096 nodes, all different. Example: 0 and 1 with the weights -1 and 1, and the node 2 added: the weights are in the proportion 1 : -2 : 1.",
+      "signature": ["xi", "yi", "xi_new", "yi_new", "wi", "axis", "*", "device"],
+      "entry": {"operation": 51},
+      "arrays": [
+        {"name": "xi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The nodes there are, (n,)."},
+        {"name": "yi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Their values, n of them along `axis`."},
+        {"name": "xi_new", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The nodes to add, (m,)."},
+        {"name": "yi_new", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "doc": "Their values, of yi's shape with m along `axis`."},
+        {"name": "wi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The weights of the nodes there are, (n,), as barycentric_weights answers them."}
+      ],
+      "params": [{"like": "axis", "doc": "The axis of the values that runs along the nodes."}, "device"],
+      "outputs": [
+        {"name": "xi", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The nodes, (n + m,)."},
+        {"name": "yi", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values."},
+        {"name": "wi", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The weights, (n + m,)."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: axis must be an int, got str"}}
+    },
+    {
+      "name": "ppoly_extend",
+      "doc": "A piecewise polynomial with further pieces on its right or on its left, SciPy's PPoly(c, x).extend(c, x) as another one: x_new holds the m breakpoints that c_new's m pieces add, so the first new piece on the right begins at the last breakpoint there is. A piece of fewer powers gets zeros for those it lacks. Example: the line x on [0, 1] and the constant 1 added up to 3 have c [[1, 0], [0, 1]] and x [0, 1, 3].",
+      "signature": ["c", "x", "c_new", "x_new", "*", "device"],
+      "entry": {"operation": 52},
+      "arrays": [
+        {"like": "c", "doc": "The coefficients, (k, m, ...), the highest power first."}, "x",
+        {"like": "c", "name": "c_new", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The coefficients of the pieces to add, the same way."},
+        {"like": "x", "name": "x_new", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The breakpoints they add, one a piece, all beyond the last one or all before the first."}
+      ],
+      "params": ["device"],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients of all the pieces."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "bpoly_extend",
+      "doc": "ppoly_extend for a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x).extend(c, x) as another one: where the two have different degrees the lower one is raised, which changes no value. At most 32 coefficients a piece. Example: the line from 0 to 2 on [0, 1] and the parabola of coefficients 2, 2, 4 added up to 2 have c [[0, 2], [1, 2], [2, 4]].",
+      "signature": ["c", "x", "c_new", "x_new", "*", "device"],
+      "entry": {"operation": 53},
+      "arrays": [
+        "c", "x",
+        {"like": "c", "name": "c_new", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The coefficients of the pieces to add, the same way."},
+        {"like": "x", "name": "x_new", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The breakpoints they add, one a piece, all beyond the last one or all before the first."}
+      ],
+      "params": ["device"],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients of all the pieces."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "bpoly_from_derivatives",
+      "doc": "The piecewise polynomial in the Bernstein basis that has given values and derivatives at its breakpoints, SciPy's BPoly.from_derivatives(xi, yi, orders): yi has one array a breakpoint, its value, first derivative and so on along the first axis, as many as are known there; each piece has the least degree that meets both its ends. orders asks for a lower degree, one for all pieces or one each: the derivatives it needs are taken from both ends alike, the left one's first. At most 32 coefficients a piece. Example: the value 0 and slope 0 at 0 and the value 1 at 1 are x^2: bpoly_from_derivatives([0, 1], [[0, 0], [1]]) has c [[0], [0], [1]].",
+      "signature": ["xi", "yi", "orders", "*", "device"],
+      "entry": {"operation": 54},
+      "arrays": [
+        {"name": "xi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The breakpoints, (m + 1,), strictly increasing."},
+        {"name": "yi", "role": "data", "list": true, "python_list": true, "any_rank": true, "min_items": 1, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "doc": "The value and the derivatives at each breakpoint, one array each."},
+        {"name": "orders", "role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The degree of each piece, or one for all; None takes every derivative given."}
+      ],
+      "params": ["device"],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (k, m, ...)."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "bspline_basis_element",
+      "doc": "The one B-spline over the knots t, SciPy's BSpline.basis_element(t), as a spline (t, c, k): its degree k is len(t) - 2, at most 15, and t has k knots more on each side, one unit away. Example: bspline_basis_element([0, 1, 2]) is the hat of height 1 at 1: t [-1, 0, 1, 2, 3], c [0, 1, 0, 0, 0], k 1.",
+      "signature": ["t", "*", "device"],
+      "entry": {"operation": 55},
+      "arrays": [
+        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The B-spline's own knots, (k + 2,), non-decreasing."}
+      ],
+      "params": ["device"],
+      "outputs": [
+        {"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The knots."},
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients: 1 for the B-spline, 0 for the others."},
+        {"name": "k", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The degree."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "bspline_from_power_basis",
+      "doc": "A cubic spline given by its pieces (cubic_spline's c and x) as a B-spline (t, c, k), SciPy's BSpline.from_power_basis(pp, bc_type): the same function. bc_type is the condition the spline was made with, which says which breakpoints are knots: 'not-a-knot' leaves out the second and the last but one. NotImplementedError for pieces that are no cubic spline (they must meet with their first two derivatives); ValueError where 'not-a-knot' does not hold. Example: x^2 on [0, 1] and [1, 2], c [[0, 0], [1, 1], [0, 2], [0, 1]], is t [0, 0, 0, 0, 2, 2, 2, 2], c [0, 0, 4/3, 4].",
+      "signature": ["c", "x", "bc_type", "*", "device"],
+      "entry": {"operation": 56},
+      "arrays": [{"like": "c", "doc": "The coefficients in powers of x - x[i], (4, m, ...), the highest first."}, "x"],
+      "params": [
+        {"name": "bc_type", "type": "enum", "default": "not-a-knot", "pack": {"int": 64}, "spellings": {"not-a-knot": 0, "clamped": 1, "natural": 2, "periodic": 3}, "enum_text": "TypeError: Unknown boundary condition: {repr}", "kind_texts": ["TypeError: Unknown boundary condition: {repr}", "TypeError: Unknown boundary condition: {repr}", "TypeError: Unknown boundary condition: {repr}", "", "TypeError: Unknown boundary condition: {repr}"], "stage": "construct", "value": "str", "doc": "'not-a-knot', 'natural', 'clamped' or 'periodic'."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The knots."},
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (n, ...)."},
+        {"name": "k", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The degree, 3."}
+      ],
+      "conformance": {"refusal": {"param": "bc_type", "kind": "str", "value": "free", "text": "TypeError: Unknown boundary condition: 'free'"}}
+    },
+    {
+      "name": "spline_knots",
+      "doc": "The knots of a spline within its interval, the two ends once each, SciPy's UnivariateSpline.get_knots(): t without the k knots at each end that only repeat it. Example: spline_knots([0, 0, 1, 2, 2], 1) is [0, 1, 2].",
+      "signature": ["t", "k", "*", "device"],
+      "entry": {"operation": 57},
+      "arrays": [
+        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The knots, (n + k + 1,)."}
+      ],
+      "params": [
+        {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
+        "device"
+      ],
+      "outputs": [{"name": "knots", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The knots from t[k] to t[n]."}],
+      "conformance": {"refusal": {"param": "k", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: k must be an int, got str"}}
+    },
+    {
+      "name": "spline_coeffs",
+      "doc": "The coefficients that a spline's knots call for, SciPy's UnivariateSpline.get_coeffs(): c without the zeros that FITPACK's functions put behind them. Example: spline_coeffs([0, 0, 1, 1], [0, 1, 0, 0], 1) is [0, 1].",
+      "signature": ["t", "c", "k", "*", "device"],
+      "entry": {"operation": 58},
+      "arrays": [
+        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The knots, (n + k + 1,), non-decreasing."},
+        {"name": "c", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The coefficients, n or more along the first axis."}
+      ],
+      "params": [
+        {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
+        "device"
+      ],
+      "outputs": [{"name": "coeffs", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The first n of them."}],
+      "conformance": {"refusal": {"param": "k", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: k must be an int, got str"}}
+    },
+    {
+      "name": "spline_residual",
+      "doc": "How far a spline passes from one curve's data, the sum of (w (y - s(x)))^2, SciPy's UnivariateSpline.get_residual(). The sum is taken in blocks of 512, the same on every device. Example: for the line x and the data 0, 3 at 0 and 1, spline_residual([0, 1], [0, 3], [0, 0, 1, 1], [0, 1], 1) is 4.",
+      "signature": ["x", "y", "t", "c", "k", "w", "*", "device"],
+      "entry": {"operation": 59},
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The data sites, (m,)."},
+        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The data, (m,)."},
+        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The knots, (n + k + 1,), non-decreasing."},
+        {"name": "c", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The coefficients of one curve, n or more."},
+        {"name": "w", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "doc": "The weights, (m,); None is ones."}
+      ],
+      "params": [
+        {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
+        "device"
+      ],
+      "outputs": [{"name": "residual", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The sum of the squares."}],
+      "conformance": {"refusal": {"param": "k", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: k must be an int, got str"}}
+    }
+  ],
+  "objects": [
+    {
+      "name": "PPoly", "signature": ["c", "x", "extrapolate", "axis", "*", "device"], "fit": "piece_coefficients", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}],
+      "statics": [
+        {"name": "from_spline", "function": "ppoly_from_spline", "source": {"name": "tck", "holds": ["t", "c", "k"]}},
+        {"name": "from_bernstein_basis", "function": "ppoly_from_bernstein_basis", "source": {"name": "bp", "holds": ["c", "x"]}},
+        {"name": "construct_fast"}
+      ],
+      "doc": "A piecewise polynomial in powers of x - x[i], SciPy's PPoly(c, x, extrapolate, axis): c of shape (k, m, ...), the highest power first, and the m + 1 breakpoints. Called with points it gives the values, or the derivative of order nu. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial, for its answer is then no longer periodic.",
+      "methods": [
+        {"name": "__call__", "function": "ppoly", "signature": ["x", "nu", "extrapolate"], "names": {"x": "xnew"}},
+        {"name": "derivative", "function": "ppoly_derivative", "signature": ["nu"], "answers": "PPoly"},
+        {"name": "antiderivative", "function": "ppoly_antiderivative", "signature": ["nu"], "answers": "PPoly", "sets": [{"param": "extrapolate", "value": false, "when": {"extrapolate": "periodic"}}]},
+        {"name": "integrate", "function": "ppoly_integrate", "signature": ["a", "b", "extrapolate"]},
+        {"name": "solve", "function": "ppoly_roots", "signature": ["y", "discontinuity", "extrapolate"]},
+        {"name": "roots", "function": "ppoly_roots", "signature": ["discontinuity", "extrapolate"]},
+        {"name": "extend", "function": "ppoly_extend", "signature": ["c", "x"], "names": {"c": "c_new", "x": "x_new"}, "answers": "PPoly", "in_place": true}
+      ]
+    },
+    {
+      "name": "ppoly_from_spline", "makes": "PPoly", "fit": "ppoly_from_spline", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}, {"param": "axis", "value": 0}],
+      "doc": "The spline as a PPoly, as SciPy's PPoly.from_spline answers it."
+    },
+    {
+      "name": "ppoly_from_bernstein_basis", "makes": "PPoly", "fit": "ppoly_from_bernstein_basis", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}, {"param": "axis", "value": 0}],
+      "doc": "The polynomial as a PPoly, as SciPy's PPoly.from_bernstein_basis answers it."
+    },
+    {
+      "name": "CubicSpline", "makes": "PPoly", "signature": ["x", "y", "axis", "bc_type", "extrapolate", "*", "bc_type_end", "bc_start", "bc_end", "device"], "fit": "cubic_spline", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": "periodic", "when": {"bc_type": "periodic"}}, {"param": "extrapolate", "value": true}],
+      "doc": "The cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type, extrapolate): fitted once, then called with points as any PPoly. A periodic spline goes on periodically."
+    },
+    {
+      "name": "CubicHermiteSpline", "makes": "PPoly", "signature": ["x", "y", "dydx", "axis", "extrapolate", "*", "device"], "fit": "cubic_hermite_spline", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}],
+      "doc": "The piecewise cubic of given values and first derivatives, SciPy's CubicHermiteSpline(x, y, dydx, axis, extrapolate), called with points as any PPoly."
+    },
+    {
+      "name": "PchipInterpolator", "makes": "PPoly", "signature": ["x", "y", "axis", "extrapolate", "*", "device"], "fit": "pchip_interpolator", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}],
+      "doc": "The monotone piecewise cubic through data, SciPy's PchipInterpolator(x, y, axis, extrapolate), called with points as any PPoly."
+    },
+    {
+      "name": "Akima1DInterpolator", "makes": "PPoly", "signature": ["x", "y", "axis", "*", "method", "extrapolate", "device"], "fit": "akima1d_interpolator", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": false}],
+      "doc": "Akima's piecewise cubic through data, SciPy's Akima1DInterpolator(x, y, axis, method=, extrapolate=), called with points as any PPoly. Beyond the data it gives NaN unless extrapolate says otherwise."
+    },
+    {
+      "name": "BPoly", "signature": ["c", "x", "extrapolate", "axis", "*", "device"], "fit": "piece_coefficients", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}],
+      "doc": "A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial.",
+      "statics": [
+        {"name": "from_derivatives", "function": "bpoly_from_derivatives"},
+        {"name": "from_power_basis", "function": "bpoly_from_power_basis", "source": {"name": "pp", "holds": ["c", "x"]}},
+        {"name": "construct_fast"}
+      ],
+      "methods": [
+        {"name": "__call__", "function": "bpoly", "signature": ["x", "nu", "extrapolate"], "names": {"x": "xnew"}},
+        {"name": "derivative", "function": "bpoly_derivative", "signature": ["nu"], "answers": "BPoly"},
+        {"name": "antiderivative", "function": "bpoly_antiderivative", "signature": ["nu"], "answers": "BPoly", "sets": [{"param": "extrapolate", "value": false, "when": {"extrapolate": "periodic"}}]},
+        {"name": "integrate", "function": "bpoly_integrate", "signature": ["a", "b", "extrapolate"]},
+        {"name": "extend", "function": "bpoly_extend", "signature": ["c", "x"], "names": {"c": "c_new", "x": "x_new"}, "answers": "BPoly", "in_place": true}
+      ]
+    },
+    {
+      "name": "bpoly_from_power_basis", "makes": "BPoly", "fit": "bpoly_from_power_basis", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}, {"param": "axis", "value": 0}],
+      "doc": "The polynomial as a BPoly, as SciPy's BPoly.from_power_basis answers it."
+    },
+    {
+      "name": "bpoly_from_derivatives", "makes": "BPoly", "fit": "bpoly_from_derivatives", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}, {"param": "axis", "value": 0}],
+      "doc": "The polynomial as a BPoly, as SciPy's BPoly.from_derivatives answers it."
+    },
+    {
+      "name": "BSpline", "signature": ["t", "c", "k", "extrapolate", "axis", "*", "device"], "fit": "spline_coefficients", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "extrapolate", "value": true}],
+      "doc": "A spline in the B-spline basis, SciPy's BSpline(t, c, k, extrapolate, axis): the knots, the coefficients and the degree, as make_interp_spline, make_lsq_spline and make_smoothing_spline answer them.",
+      "statics": [
+        {"name": "basis_element", "function": "bspline_basis_element"},
+        {"name": "design_matrix", "function": "bspline_design_matrix"},
+        {"name": "from_power_basis", "function": "bspline_from_power_basis", "source": {"name": "pp", "holds": ["c", "x"]}},
+        {"name": "construct_fast"}
+      ],
+      "tuples": {"tck": ["t", "c", "k"]},
+      "methods": [
+        {"name": "__call__", "function": "bspline", "signature": ["x", "nu", "extrapolate"]},
+        {"name": "derivative", "function": "splder", "signature": ["nu"], "names": {"nu": "n"}, "answers": "BSpline"},
+        {"name": "antiderivative", "function": "splantider", "signature": ["nu"], "names": {"nu": "n"}, "answers": "BSpline", "sets": [{"param": "extrapolate", "value": false, "when": {"extrapolate": "periodic"}}]},
+        {"name": "integrate", "function": "splint", "signature": ["a", "b", "extrapolate"]},
+        {"name": "insert_knot", "function": "insert", "signature": ["x", "m"], "answers": "BSpline"}
+      ]
+    },
+    {
+      "name": "bspline_basis_element", "makes": "BSpline", "fit": "bspline_basis_element", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "extrapolate", "value": true}, {"param": "axis", "value": 0}],
+      "doc": "The B-spline as a BSpline, as SciPy's BSpline.basis_element answers it."
+    },
+    {
+      "name": "bspline_from_power_basis", "makes": "BSpline", "fit": "bspline_from_power_basis", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "extrapolate", "value": "periodic", "when": {"bc_type": "periodic"}}, {"param": "extrapolate", "value": true}, {"param": "axis", "value": 0}],
+      "doc": "The spline as a BSpline, as SciPy's BSpline.from_power_basis answers it."
+    },
+    {
+      "name": "make_interp_spline", "makes": "BSpline", "fit": "make_interp_spline", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "extrapolate", "value": "periodic", "when": {"bc_type": "periodic"}}, {"param": "extrapolate", "value": true}],
+      "doc": "make_interp_spline's spline as a BSpline, as SciPy answers it."
+    },
+    {
+      "name": "make_lsq_spline", "makes": "BSpline", "fit": "make_lsq_spline", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "extrapolate", "value": true}],
+      "doc": "make_lsq_spline's spline as a BSpline, as SciPy answers it."
+    },
+    {
+      "name": "make_smoothing_spline", "makes": "BSpline", "fit": "make_smoothing_spline", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "extrapolate", "value": true}],
+      "doc": "make_smoothing_spline's spline as a BSpline, as SciPy answers it."
+    },
+    {
+      "name": "interp1d", "signature": ["x", "y", "kind", "axis", "copy", "bounds_error", "fill_value", "assume_sorted", "*", "fill_value_above", "device"],
+      "doc": "A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted). It holds the data and interpolates at each call (interp1d_values), a spline's equations included.",
+      "methods": [{"name": "__call__", "function": "interp1d_values", "signature": ["x"], "names": {"x": "xnew"}}]
+    },
+    {
+      "name": "RegularGridInterpolator", "signature": ["points", "values", "method", "bounds_error", "fill_value", "*", "device"],
+      "doc": "Values on a rectangular grid, SciPy's RegularGridInterpolator(points, values, method, bounds_error, fill_value): called with points, and with another method if one is given. It holds the grid and interpolates at each call (interpn), a spline's equations included.",
+      "methods": [{"name": "__call__", "function": "interpn", "signature": ["xi", "method"]}]
+    },
+    {
+      "name": "RBFInterpolator", "signature": ["y", "d", "neighbors", "smoothing", "kernel", "epsilon", "degree", "*", "smoothing_points", "device"],
+      "doc": "Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call (rbf_interpolator): ask for many points in one call.",
+      "methods": [{"name": "__call__", "function": "rbf_interpolator", "signature": ["x"]}]
+    },
+    {
+      "name": "NearestNDInterpolator", "signature": ["x", "y", "rescale", "*", "device"],
+      "doc": "The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator).",
+      "methods": [{"name": "__call__", "function": "nearest_nd_interpolator", "signature": ["xi", "eps", "p", "distance_upper_bound", "workers"], "varargs": "xi"}]
+    },
+    {
+      "name": "LinearNDInterpolator", "signature": ["points", "values", "fill_value", "rescale", "*", "device"], "fit": "linear_nd_fit", "keeps": ["simplices", "neighbors"],
+      "doc": "The piecewise linear surface through scattered points, SciPy's LinearNDInterpolator(points, values, fill_value, rescale): in the plane the triangulation is made once, here.",
+      "methods": [{"name": "__call__", "function": "linear_nd_interpolator", "signature": ["xi", "simplex_tolerance"], "varargs": "xi"}]
+    },
+    {
+      "name": "CloughTocher2DInterpolator", "signature": ["points", "values", "fill_value", "tol", "maxiter", "rescale", "*", "device"], "fit": "clough_tocher_2d_fit", "keeps": ["simplices", "neighbors", "gradients"],
+      "doc": "The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale): the triangulation and the slopes are made once, here.",
+      "methods": [{"name": "__call__", "function": "clough_tocher_2d_interpolator", "signature": ["xi", "simplex_tolerance"], "varargs": "xi"}]
+    },
+    {
+      "name": "BarycentricInterpolator", "signature": ["xi", "yi", "axis", "*", "wi", "rng", "device"], "fit": "barycentric_weights", "keeps": ["wi"],
+      "doc": "The polynomial of least degree through data by the barycentric formula, SciPy's BarycentricInterpolator(xi, yi, axis, wi=, rng=): its weights are made once, here, and serve every call.",
+      "methods": [
+        {"name": "__call__", "function": "barycentric_interpolate", "signature": ["x"]},
+        {"name": "derivative", "function": "barycentric_interpolate", "signature": ["x", "der"], "sets": [{"param": "der", "value": 1}]},
+        {"name": "derivatives", "function": "barycentric_derivatives", "signature": ["x", "der"]},
+        {"name": "set_yi", "function": "barycentric_weights", "signature": ["yi", "axis"], "needs": ["yi"], "answers": "BarycentricInterpolator", "in_place": true},
+        {"name": "add_xi", "function": "barycentric_add_xi", "signature": ["xi", "yi"], "names": {"xi": "xi_new", "yi": "yi_new"}, "answers": "BarycentricInterpolator", "in_place": true}
+      ]
+    },
+    {
+      "name": "KroghInterpolator", "signature": ["xi", "yi", "axis", "*", "device"],
+      "doc": "The polynomial of least degree through values and derivatives, SciPy's KroghInterpolator(xi, yi, axis): a node given m times stands for the value and the first m - 1 derivatives there. It holds the data and makes its divided differences at each call: ask for many points in one call.",
+      "methods": [
+        {"name": "__call__", "function": "krogh_interpolate", "signature": ["x"]},
+        {"name": "derivative", "function": "krogh_interpolate", "signature": ["x", "der"], "sets": [{"param": "der", "value": 1}]},
+        {"name": "derivatives", "function": "krogh_derivatives", "signature": ["x", "der"]}
+      ]
+    },
+    {
+      "name": "UnivariateSpline", "signature": ["x", "y", "w", "xb", "xe", "k", "s", "ext", "*", "device"], "fit": "univariate_spline_fit", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "task", "value": 1}],
+      "doc": "The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, going on from the knots there are, as SciPy's, so it can end on more of them than a new spline with that s; a least-squares spline stays as it is, with SciPy's warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor.",
+      "methods": [
+        {"name": "__call__", "function": "splev", "signature": ["x", "nu", "ext"], "names": {"nu": "der"}},
+        {"name": "derivative", "function": "splder", "signature": ["n"], "answers": "UnivariateSpline", "drops": ["x", "y", "w", "xb", "xe"]},
+        {"name": "antiderivative", "function": "splantider", "signature": ["n"], "answers": "UnivariateSpline", "drops": ["x", "y", "w", "xb", "xe"]},
+        {"name": "get_knots", "function": "spline_knots", "signature": []},
+        {"name": "get_coeffs", "function": "spline_coeffs", "signature": []},
+        {"name": "get_residual", "function": "spline_residual", "signature": []},
+        {"name": "set_smoothing_factor", "function": "univariate_spline_fit", "signature": ["s"], "needs": ["s"], "answers": "UnivariateSpline", "in_place": true},
+        {"name": "integral", "function": "splint", "signature": ["a", "b"]},
+        {"name": "derivatives", "function": "spalde", "signature": ["x"]},
+        {"name": "roots", "function": "sproot", "signature": []}
+      ]
+    },
+    {
+      "name": "InterpolatedUnivariateSpline", "makes": "UnivariateSpline", "signature": ["x", "y", "w", "xb", "xe", "k", "ext", "*", "device"], "fit": "interpolated_univariate_spline_fit", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "task", "value": 1}],
+      "doc": "The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, w, bbox, k, ext), used as any UnivariateSpline."
+    },
+    {
+      "name": "LSQUnivariateSpline", "makes": "UnivariateSpline", "signature": ["x", "y", "t", "w", "xb", "xe", "k", "ext", "*", "device"], "fit": "lsq_univariate_spline_fit", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "task", "value": -1}],
+      "doc": "The least-squares spline of degree k of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k, ext), used as any UnivariateSpline."
+    }
+  ]
+}

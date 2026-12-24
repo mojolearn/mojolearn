@@ -52,7 +52,7 @@ from optimize.quad_adaptive import (
 from optimize.quad_column import QUAD_RAN_DEVICE, QUAD_RAN_HOST, QuadColumn
 from optimize.quad_elementwise import ElementAnswer, QuadSource, nsum_run, quad_default_rtol, tanhsinh_run
 from optimize.quad_rules import QUAD_MOST_NODES, newton_cotes_weights
-from optimize.quad_words import QC_PPOLY, QuadArgs
+from optimize.quad_words import QC_AXIS, QC_PPOLY, QuadArgs
 from optimize.quad_weights import CC_NODES, WEIGHT_CAUCHY, WEIGHT_COS, WEIGHT_NONE, WEIGHT_SIN, QuadWeight
 from optimize.quadpack import QagState, QuadList, qp_mul
 from randstreams.qmc import QMC_HALTON, QmcTable
@@ -1197,7 +1197,8 @@ def _solve_bvp[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: I
 
 def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     """scipy.interpolate's `PPoly(c, x)(xnew, nu, extrapolate)`, one value a unit. The request: arrays 1 xnew, 2 c, 3 x;
-    74 nu; 75 extrapolate (0 False, 1 True or None, 2 'periodic')."""
+    74 nu; 75 extrapolate (0 False, 1 True or None, 2 'periodic'); 76 how many of the values' axes come before the
+    points' in the answer."""
     var where = String("mojolearn.interpolate.ppoly")
     if a[_A_POINTS] == 0 or a[_A_LOW] == 0 or a[_A_HIGH] == 0:
         raise Error("TypeError: " + where + ": c, x and xnew are required")
@@ -1226,7 +1227,19 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     var asked = _shape(q, _A_POINTS)
     var count = f5_count(asked)
     var size = count * values
-    for k in range(2, len(shape)):  # small-loop(the axes)
+    var axis = q[_I_RULE]  # (a negative one counts from the end of the data's axes: c's less the powers')
+    if axis < 0:
+        axis += len(shape) - 1
+    if axis < 0 or axis > len(shape) - 2:
+        raise Error("ValueError: axis=" + String(q[_I_RULE]) + " must be between 0 and " + String(len(shape) - 2))
+    var before = 1
+    var turned = List[Int]()
+    for k in range(2, 2 + axis):  # small-loop(the axes)
+        before *= shape[k]
+        turned.append(shape[k])
+    turned.extend(asked^)
+    asked = turned^
+    for k in range(2 + axis, len(shape)):  # small-loop(the axes)
         asked.append(shape[k])
     if len(asked) > 8:
         raise Error("ValueError: " + where + ": the answer would have " + String(len(asked)) + " axes, at most 8")
@@ -1237,13 +1250,15 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     var y = f5_field("y", MEMBER_F64, asked, False)
     var c = C(List[UInt64]())
     if size > 0:
-        c.room(0, out_at + size)
+        c.room(0, out_at + (2 * size if before > 1 else size))
         c.put_array(0, a[_A_LOW], held)
         c.put_array(x_at, a[_A_HIGH], breaks[0])
         c.put_array(new_at, a[_A_POINTS], count)
         c.run[QC_PPOLY](size, 0, 8 * shape[0] + 60, QuadArgs(0, x_at, new_at, out_at, shape[0], shape[1], values,
                                                              min(nu, shape[0]), q[_I_WORD]))
-        c.take_array(out_at, size, f5_addr(y))
+        if before > 1:
+            c.run[QC_AXIS](size, 0, 4, QuadArgs(out_at, out_at + size, 0, 0, count, before, values // before))
+        c.take_array(out_at + size if before > 1 else out_at, size, f5_addr(y))
     var fields = List[ResultArray]()
     fields.append(y^)
     _mint(fields^, List[String](), result)

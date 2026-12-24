@@ -167,6 +167,8 @@ RUNTIME_NAMES = {
     "Estimator", "Column", "column", "AnyArray", "Outputs", "TextLabels", "LabelMatrix", "SavedModel", "detail", "generated",
     # lane A3-CPP (ABI 10): the sparse X, the model files
     "SparseMatrix", "load_bytes", "model_format",  # ("load" left: the generated code names only mojolearn::load<C>, qualified; CausalLM / SCVI / Sequential.load are offered)
+    # lane w779: the points asked for, one array or its coordinates (objects.hpp)
+    "Points",
     # lane forms-a: a function container output's item (contract K3 (c), kept this wave), the CSR record type
     "Item", "SparseResult",
     # lane adapters-thin (THE CORE FORMS): the one nested reader's value; an answer read a window at a time
@@ -2544,7 +2546,7 @@ def function_lines(f, scope_names, scope, mode=None):
     # repeated until free: it was refused before, so train_test_split was not offered in C++. C++ passes arguments by
     # position: the escaped name is the documentation's only.
     params, optional_seen, local = [], False, {"table": 1, "names": 1, "arrays": 1, "values": 1, "answer": 1,
-                                                "keywords": 1, "params": 1, "keys": 1, "item": 1, "count": 1, name: 1}
+                                                "keywords": 1, "params": 1, "keys": 1, "item": 1, "count": 1, "row": 1, name: 1}
     local.update({n: 1 for n in SCOPE_RESERVED})
     if struct:
         local[struct] = 1
@@ -2577,6 +2579,9 @@ def function_lines(f, scope_names, scope, mode=None):
         if spec.get("named"):
             kind = "const std::vector<std::pair<std::string, %s>> &" % ("InOut" if writable else "Input")
             empty = "{}"
+        elif spec.get("or_array"):
+            # lane w779 (griddata's xi): one array itself, or `{x, y}`, the key once per array (objects.hpp Points)
+            kind, empty = "const Points &", "Input()"
         elif spec.get("list"):
             kind = "const std::vector<%s> &" % ("InOut" if writable else "Input")
             empty = "{}"
@@ -2603,7 +2608,15 @@ def function_lines(f, scope_names, scope, mode=None):
     one = outputs[0] if len(outputs) == 1 and not outputs[0].get("conditional") else None
     written = (" (given out=, it is written there and the array returned is empty)" if one is not None
                and any(p["dst_of"] == one["name"] for p in dst_params) else "")
-    if one is not None and one["kind"] == "scalar":
+    answers = OBJECT_ANSWERS.get(f["path"])
+    if answers is not None:
+        # lane w779 (plan.object_answers: make_interp_spline and its like): the object that holds the outputs, whose rules
+        # read the values given
+        ret = cpp_name(answers["makes"], "object")
+        tail = ("    static const detail::ObjectRow row%s;\n    return %s::answered(row, values, std::move(answer));" % (
+            object_row(answers), ret))
+        returns = "the %s that holds %s (array(\"c\"))" % (ret, ", ".join(o["name"] for o in outputs))
+    elif one is not None and one["kind"] == "scalar":
         ret, tail = "double", "    return answer.scalar(std::size_t{0});"
         returns = "the number %s" % one["name"]
     elif one is not None and one["kind"] == "state" and not one.get("list"):
@@ -2809,7 +2822,7 @@ def functions_hpp(plans, top, scopes, left_functions=None):
             "#include <cstddef>", "#include <cstdint>", "#include <optional>", "#include <string>",
             "#include <utility>", "#include <vector>", "", '#include "mojolearn.hpp"',
             # audit w632a: the classes a function that answers ONE new state returns (read_h5ad's SingleCellData)
-            '#include "estimators.hpp"', "",
+            '#include "estimators.hpp"'] + (['#include "objects.hpp"'] if plan.objects(offered) else []) + ["",
             "static_assert(%s == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH)," % cint(plans["words"]["schema_hash"]),
             '              "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: '
             'regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");', "", "namespace mojolearn {"]
@@ -2831,6 +2844,9 @@ def functions_hpp(plans, top, scopes, left_functions=None):
         classes.append(rc["name"])
         out += ["/// Python's %s: the outputs of %s by name." % (rc["name"], f["path"]),
                 "using %s = Outputs;" % ident]
+    OBJECT_ANSWERS.clear()
+    OBJECT_ANSWERS.update(plan.object_answers(offered))
+    before = len(out)  # (where the objects go: ahead of the functions, whose wrappers answer some)
     for f in offered:
         # lane FIX-TEMPLATES: a function C++ cannot name or map is LEFT with its reason (its conformance entry a skip),
         # never a raise
@@ -2863,6 +2879,13 @@ def functions_hpp(plans, top, scopes, left_functions=None):
             out += frozen_lines(module, fs, top, scopes)
         except (Refused, KeyError) as why:
             out += ["", "// LEFT: the frozen form of %s: %s" % (module, comment(why))]
+    objects = []
+    for o in [o for o in plan.objects(made) if not o["same_name"]]:
+        try:
+            objects += object_lines(o, top, scopes)
+        except (Refused, KeyError) as why:
+            objects += ["", "// LEFT: the object %s.%s: %s" % (o["module"], o["name"], comment(why))]
+    out[before:before] = objects
     out += verify_hpp(plans["verify"], top)
     out += ["", "} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_FUNCTIONS_HPP"]
     return no_unused_parameters(OUT_FUNCTIONS, "\n".join(out) + "\n")
@@ -2934,6 +2957,127 @@ def frozen_lines(module, fs, top, scopes):
                 "    %s %s(%s) const {" % (rec["ret"], rec["name"], ", ".join(own))] + body + ["    }"]
     out += ["};", ""] + close_namespaces(path)
     return out
+
+
+#: lane w779: {path: its object row} of the functions that answer an object (plan.object_answers), set by functions_hpp
+OBJECT_ANSWERS = {}
+
+
+def name_words(items):
+    """An ObjectNames of these names."""
+    return "{%s}" % ", ".join(cstr(n) for n in items)
+
+
+def rule_words(items):
+    """The ObjectRules of a row or a method."""
+    return "{%s}" % ", ".join("{%s, Value(%s), %s, %s}" % (
+        cstr(r["param"]), ("true" if r["value"] else "false") if isinstance(r["value"], bool) else
+        "std::int64_t{%d}" % r["value"] if isinstance(r["value"], int) else cstr(r["value"]),
+        cstr(r["when"][0] if r["when"] else ""), cstr(r["when"][1] if r["when"] else "")) for r in items)
+
+
+def taken_words(f, taken):
+    """The arrays and the values of function `f` among `taken`, in its signature's order: two ObjectNames."""
+    arrays = {a["name"] for a in f["arrays"]}
+    order = [s["name"] for s in f["signature"] if s["name"] in taken]
+    return name_words([n for n in order if n in arrays]), name_words([n for n in order if n not in arrays])
+
+
+def object_row(o):
+    """An object's detail::ObjectRow."""
+    fit = taken_words(o["fit"], set(o["fit_takes"])) if o["fit"] else ("{}", "{}")
+    values = [s["name"] for s in o["signature"] if not plan.object_spec(o, s["name"])[0]]
+    return "{%s, %s, %s, %s, %s, %s, %s, %s}" % (
+        cstr("%s.%s" % (o["module"], o["name"])), fit[0], fit[1], name_words([k for k, _ in o["keeps"]]),
+        name_words([k for k, value in o["keeps"] if value]), name_words(values), name_words(o["holds"]),
+        rule_words(o["defaults"]))
+
+
+def object_lines(o, top, scopes):
+    """lane w779 (plan.objects): an object that holds a fit (scipy.interpolate's classes) as a C++ class in its functions'
+    namespace: `interpolate::CubicSpline s(x, y, {{"bc_type", "natural"}}); s(t); s.derivative({{"nu", 2}})`, over
+    objects.hpp `detail::HeldFit`. Its arrays are the constructor's parameters in the reference's order, everything else
+    goes by the reference's names, as a method's keywords do. An object that makes another (CubicSpline a PPoly) derives from
+    it. A row with its fit's own name (make_interp_spline) has no class: the function's wrapper answers the object
+    (`answered`)."""
+    what = "the object %s.%s" % (o["module"], o["name"])
+    path, scope, names = module_scope(o["module"], what, top, scopes)
+    cls = cpp_name(o["name"], "object")
+    claim(scope, names, cls, what)
+    base = cpp_name(o["makes"], "object") if o["makes"] != o["name"] else "detail::HeldFit"
+    specs = {s["name"]: plan.object_spec(o, s["name"]) for s in o["signature"]}
+    values = [s["name"] for s in o["signature"] if not specs[s["name"]][0]]
+    formals, lays = [], []
+    for s in sorted((s for s in o["signature"] if specs[s["name"]][0]), key=lambda s: specs[s["name"]][1]["optional"]):
+        spec, arg = specs[s["name"]][1], cpp_name(s["name"], "argument")
+        if spec.get("list"):
+            formals.append("const std::vector<Input> &%s" % arg)
+            lays.append("        for (const Input &item : %s) arrays.emplace_back(%s, item);" % (arg, cstr(s["name"])))
+        else:
+            # (an optional array comes after every required one: C++ takes them by position)
+            formals.append("const Input &%s%s" % (arg, " = Input()" if spec["optional"] else ""))
+            lays.append("        %sarrays.emplace_back(%s, %s);" % (
+                "if (%s.present()) " % arg if spec["optional"] else "", cstr(s["name"]), arg))
+    out = [""] + open_namespaces(path) + ["", "/// %s" % comment(o["doc"]),
+           "class %s : public %s {" % (cls, base), "public:",
+           "    /// Holds the arrays as views (they must outlive the object) and, by name, %s%s." % (
+               ", ".join(values), "; calls the fit once" if o["fit"] else ""),
+           "    explicit %s(%s) {" % (cls, ", ".join(formals + ["const Keywords &params = Keywords()"])),
+           "        static const detail::ObjectRow row%s;" % object_row(o),
+           "        Arrays arrays;"] + lays + ["        take(row, arrays, params);"]
+    if o["fit"]:
+        out += ["        static const detail::FunctionTable table(%s);  // found once per process" % cstr(o["fit"]["path"]),
+                "        fit(row, table, arrays);"]
+    out.append("    }")
+    if o["makes"] == o["name"]:
+        for m in o["kind"]["methods"]:
+            f = m["function"]
+            own_values = [a for a in m["own"] if not a["array"]]
+            own_arrays = [a for a in m["own"] if a["array"]]
+            got = taken_words(f, set(m["held"]) | {a["argument"] for a in m["own"]})
+            keeps = name_words([k for k, _ in m["keeps"]]), name_words([k for k, value in m["keeps"] if value])
+            one = len([x for x in f["outputs"]]) == 1
+            ret = cpp_name(m["answers"], "object") if m["answers"] else ("AnyArray" if one else "Outputs")
+            name = "operator()" if m["name"] == "__call__" else cpp_name(m["name"], "method")
+            several = {a["name"] for a in f["arrays"] if a.get("or_array")}  # (one array, or its coordinates)
+            heads = ["const %s &%s" % ("Points" if a["argument"] in several else "Input", cpp_name(a["name"], "argument"))
+                     for a in own_arrays]
+            given = "{%s}" % ", ".join("{%s, %s}" % (cstr(a["argument"]), cpp_name(a["name"], "argument"))
+                                       for a in own_arrays if a["argument"] not in several)
+            lent = ["        for (const Input &item : %s) own.emplace_back(%s, item);" % (
+                cpp_name(a["name"], "argument"), cstr(a["argument"])) for a in own_arrays if a["argument"] in several]
+            if lent:
+                lent.insert(0, "        Arrays own%s;" % given)
+                given = None
+            if own_values:
+                heads.append("const Keywords &params = Keywords()")
+            out += ["    /// %s with what the object holds%s%s." % (
+                        f["path"], ", its own %s by name" % ", ".join(a["name"] for a in own_values) if own_values else "",
+                        ": the changed object, this one stays as it is" if m["in_place"] else ""),
+                    "    %s %s(%s) const {" % (ret, name, ", ".join(heads)),
+                    "        static const detail::ObjectMethod method{%s, %s, %s, {%s}, %s, %s, %s, %s, %s};" % (
+                        cstr("%s.%s" % (o["name"], m["name"])), got[0], got[1], ", ".join("{%s, %s, %s}" % (
+                            cstr(a["name"]), cstr(a["argument"]), "true" if a["held"] else "false") for a in own_values),
+                        keeps[0], keeps[1], rule_words(m["sets"]),
+                        name_words([a["argument"] for a in m["own"] if a["replaces"]]), name_words(m["drops"])),
+                    "        static const detail::FunctionTable table(%s);  // found once per process" % cstr(f["path"])]
+            out += lent
+            given = "method, table, %s, %s" % ("own" if given is None else "Arrays" + given,
+                                               "params" if own_values else "Keywords()")
+            if m["answers"]:
+                if m["answers"] != o["name"]:
+                    raise Refused("cpp_template: %s.%s answers another class, %s" % (o["name"], m["name"], m["answers"]))
+                out += ["        %s made(*this);" % ret, "        made.become(%s);" % given, "        return made;"]
+            else:
+                out.append("        return call(%s)%s;" % (given, ".take(0)" if one else ""))
+            out.append("    }")
+        if any(a["makes"] == o["name"] and a["module"] == o["module"] for a in OBJECT_ANSWERS.values()):
+            out += ["    /// (The functions that answer one: the object of their outputs and the values given.)",
+                    "    static %s answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) {" % cls,
+                    "        %s made;" % cls, "        made.HeldFit::answered(row, given, std::move(answer));",
+                    "        return made;", "    }"]
+        out += ["", "protected:", "    %s() = default;" % cls]
+    return out + ["};", ""] + close_namespaces(path)
 
 
 def verify_hpp(verify, top):

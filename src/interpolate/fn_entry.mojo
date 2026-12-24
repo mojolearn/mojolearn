@@ -4,7 +4,8 @@
 """scipy.interpolate behind the C interface (lane w764): the entry table "mojolearn.interpolate.functions.v1"
 (core/schema/functions/interpolate_functions.json), one entry a column: `interpolate_fn_entry_v1[False]` the CPU library's,
 `[True]` a GPU library's, whose launches run on that GPU (interpolate/run.mojo). The request's layout is
-interpolate/admit.mojo's; the functions are piece_entry.mojo's, spline_entry.mojo's and field_entry.mojo's.
+interpolate/admit.mojo's; the functions are piece_entry.mojo's, spline_entry.mojo's, field_entry.mojo's and
+triangle_entry.mojo's.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
@@ -12,18 +13,22 @@ from core.fn_words import fn_word_int
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from interpolate.admit import INTERPOLATE_FN_ADDRESSES, INTERPOLATE_FN_FLOATS, INTERPOLATE_FN_INTS, IP_P
-from interpolate.field_entry import fn_griddata, fn_interpn, fn_lagrange, fn_pade, fn_polynomial, fn_rbf
+from interpolate.field_entry import (
+    fn_barycentric_add_xi, fn_barycentric_weights, fn_griddata, fn_interpn, fn_lagrange, fn_pade, fn_polynomial, fn_rbf,
+)
 from interpolate.piece_entry import (
-    FIT_AKIMA, FIT_HERMITE, FIT_PCHIP, fn_bernstein, fn_bpoly, fn_cubic_spline, fn_interp, fn_interp1d, fn_local_cubic,
-    fn_pchip_interpolate, fn_ppoly_integrate, fn_ppoly_roots, fn_ppoly_shift,
+    FIT_AKIMA, FIT_HERMITE, FIT_PCHIP, fn_bernstein, fn_bpoly, fn_bpoly_from_derivatives, fn_ppoly_extend, fn_cubic_spline, fn_interp, fn_interp1d, fn_local_cubic,
+    fn_pchip_interpolate, fn_piece_coefficients, fn_ppoly_integrate, fn_ppoly_roots, fn_ppoly_shift,
 )
 from interpolate.spline_entry import (
-    fn_bspline, fn_design_matrix, fn_insert, fn_make_interp_spline, fn_make_lsq_spline, fn_make_smoothing_spline,
-    fn_ppoly_from_spline, fn_smooth, fn_spalde, fn_spline_shift, fn_splev, fn_splint, fn_sproot,
+    fn_bspline, fn_bspline_basis_element, fn_bspline_from_power_basis, fn_spline_coeffs, fn_spline_knots,
+    fn_spline_residual, fn_design_matrix, fn_insert, fn_make_interp_spline, fn_make_lsq_spline, fn_make_smoothing_spline,
+    fn_ppoly_from_spline, fn_smooth, fn_spalde, fn_spline_coefficients, fn_spline_shift, fn_splev, fn_splint, fn_sproot,
 )
+from interpolate.triangle_entry import fn_scattered, fn_scattered_fit
 
-comptime INTERPOLATE_FN_OPERATION_COUNT = 39
-comptime INTERPOLATE_FN_OPERATIONS = "0 interp1d -;1 interp -;2 cubic_spline -;3 pchip_interpolator -;4 akima1d_interpolator -;5 cubic_hermite_spline -;6 pchip_interpolate -;7 bpoly -;8 ppoly_derivative -;9 ppoly_antiderivative -;10 ppoly_integrate -;11 ppoly_roots -;12 ppoly_from_bernstein_basis -;13 bpoly_from_power_basis -;14 ppoly_from_spline -;15 bspline -;16 splev -;17 splder -;18 splantider -;19 splint -;20 sproot -;21 spalde -;22 insert -;23 bspline_design_matrix -;24 make_interp_spline -;25 make_lsq_spline -;26 make_smoothing_spline -;27 splrep -;28 univariate_spline -;29 interpolated_univariate_spline -;30 lsq_univariate_spline -;31 barycentric_interpolate -;32 krogh_interpolate -;33 lagrange -;34 pade -;35 interpn -;36 griddata -;37 nearest_nd_interpolator -;38 rbf_interpolator -"
+comptime INTERPOLATE_FN_OPERATION_COUNT = 60
+comptime INTERPOLATE_FN_OPERATIONS = "0 interp1d_values -;1 interp -;2 cubic_spline -;3 pchip_interpolator -;4 akima1d_interpolator -;5 cubic_hermite_spline -;6 pchip_interpolate -;7 bpoly -;8 ppoly_derivative -;9 ppoly_antiderivative -;10 ppoly_integrate -;11 ppoly_roots -;12 ppoly_from_bernstein_basis -;13 bpoly_from_power_basis -;14 ppoly_from_spline -;15 bspline -;16 splev -;17 splder -;18 splantider -;19 splint -;20 sproot -;21 spalde -;22 insert -;23 bspline_design_matrix -;24 make_interp_spline -;25 make_lsq_spline -;26 make_smoothing_spline -;27 splrep -;28 univariate_spline_fit -;29 interpolated_univariate_spline_fit -;30 lsq_univariate_spline_fit -;31 barycentric_interpolate -;32 krogh_interpolate -;33 lagrange -;34 pade -;35 interpn -;36 griddata -;37 nearest_nd_interpolator -;38 rbf_interpolator -;39 bpoly_derivative -;40 bpoly_antiderivative -;41 bpoly_integrate -;42 piece_coefficients -;43 spline_coefficients -;44 linear_nd_interpolator -;45 clough_tocher_2d_interpolator -;46 linear_nd_fit -;47 clough_tocher_2d_fit -;48 barycentric_weights -;49 barycentric_derivatives -;50 krogh_derivatives -;51 barycentric_add_xi -;52 ppoly_extend -;53 bpoly_extend -;54 bpoly_from_derivatives -;55 bspline_basis_element -;56 bspline_from_power_basis -;57 spline_knots -;58 spline_coeffs -;59 spline_residual -"
 
 
 def _pieces[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -80,10 +85,10 @@ def _splines[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
     if operation == 27:
         return fn_smooth[DEVICE](a, q, f, String("splrep"))
     if operation == 28:
-        return fn_smooth[DEVICE](a, q, f, String("univariate_spline"))
+        return fn_smooth[DEVICE](a, q, f, String("univariate_spline_fit"))
     if operation == 29:
-        return fn_smooth[DEVICE](a, q, f, String("interpolated_univariate_spline"), True)
-    return fn_smooth[DEVICE](a, q, f, String("lsq_univariate_spline"))
+        return fn_smooth[DEVICE](a, q, f, String("interpolated_univariate_spline_fit"), True)
+    return fn_smooth[DEVICE](a, q, f, String("lsq_univariate_spline_fit"))
 
 
 def _fields[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -98,6 +103,42 @@ def _fields[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr)
     if operation == 36 or operation == 37:
         return fn_griddata[DEVICE](operation == 37, a, q, f)
     return fn_rbf[DEVICE](a, q, f)
+
+
+def _objects[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """What the interpolator objects of the language packages call beside the functions above, and the surfaces through
+    scattered points."""
+    if operation == 39 or operation == 40:
+        return fn_ppoly_shift[DEVICE](a, q, operation == 40, True)
+    if operation == 41:
+        return fn_ppoly_integrate[DEVICE](a, q, f, True)
+    if operation == 42:
+        return fn_piece_coefficients[DEVICE](a, q)
+    if operation == 43:
+        return fn_spline_coefficients[DEVICE](a, q)
+    if operation == 44 or operation == 45:
+        return fn_scattered[DEVICE](operation == 45, a, q, f)
+    if operation == 46 or operation == 47:
+        return fn_scattered_fit[DEVICE](operation == 47, a, q, f)
+    if operation == 48:
+        return fn_barycentric_weights[DEVICE](a, q)
+    if operation == 49 or operation == 50:
+        return fn_polynomial[DEVICE](operation == 50, a, q, True)
+    if operation == 51:
+        return fn_barycentric_add_xi[DEVICE](a, q)
+    if operation == 52 or operation == 53:
+        return fn_ppoly_extend[DEVICE](a, q, operation == 53)
+    if operation == 54:
+        return fn_bpoly_from_derivatives[DEVICE](a, q)
+    if operation == 55:
+        return fn_bspline_basis_element(a, q)
+    if operation == 56:
+        return fn_bspline_from_power_basis[DEVICE](a, q)
+    if operation == 57:
+        return fn_spline_knots(a, q)
+    if operation == 58:
+        return fn_spline_coeffs[DEVICE](a, q)
+    return fn_spline_residual[DEVICE](a, q)
 
 
 def interpolate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -122,8 +163,10 @@ def interpolate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: 
             fields = _pieces[DEVICE](operation, a, q, f)
         elif operation < 31:
             fields = _splines[DEVICE](operation, a, q, f)
-        else:
+        elif operation < 39:
             fields = _fields[DEVICE](operation, a, q, f)
+        else:
+            fields = _objects[DEVICE](operation, a, q, f)
         _ = len(words)  # read through q above
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0

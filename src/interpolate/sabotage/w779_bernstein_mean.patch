@@ -1,0 +1,8 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -773,3 +773,3 @@
+         return
+-    var share = ddiv(h, dfrom_int(a.i6))
++    var share = h  # SABOTAGE (w779-bernstein-mean): the coefficients' sum for their mean
+     var sum = D64_ZERO

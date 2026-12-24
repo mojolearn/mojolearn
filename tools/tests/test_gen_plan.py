@@ -217,7 +217,9 @@ LATE_KEYS = ("python_answer", "fit_keywords_of", "x_vector_row", "x_vector_colum
              # host_model's one loaded model as Python's object
              "python_one",
              # lane w656 (T9): a distribution module's frozen form, rendered by every language (plan.frozen_modules)
-             "frozen")
+             "frozen",
+             # lane w779: the objects that hold a fit, rendered by every language (plan.objects)
+             "objects")
 LANGUAGES = ("julia", "r", "go", "rust", "cpp", "matlab", "lean", "mojo")
 
 

@@ -1,0 +1,8 @@
+diff --git a/interpolate/facet_cells.mojo b/interpolate/facet_cells.mojo
+--- a/interpolate/facet_cells.mojo
++++ b/interpolate/facet_cells.mojo
+@@ -209,3 +209,3 @@
+             for e in range(d):
+-                rest[e] = dsub(rest[e], dmul(part, w[a.i1 + g * d + e]))
++                rest[e] = dadd(rest[e], D64_ZERO)  # SABOTAGE (w779-flat-unseen): the parts in the flat stay in
+         var far = D64_ZERO

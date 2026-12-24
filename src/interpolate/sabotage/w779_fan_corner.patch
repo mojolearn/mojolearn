@@ -1,0 +1,9 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -227,4 +227,4 @@
+         w[a.i7 + 3 * t] = UInt64(lead)
+-        w[a.i7 + 3 * t + 1] = UInt64(from_p)
++        w[a.i7 + 3 * t + 1] = UInt64(lead)  # SABOTAGE (w779-fan-corner): the lowest row twice
+         w[a.i7 + 3 * t + 2] = UInt64(q)
+         w[a.i6 + at] = UInt64(t + 1)

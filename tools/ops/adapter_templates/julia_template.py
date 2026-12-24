@@ -1835,14 +1835,20 @@ def functions_jl(plans):
             out.append("export %s" % f["julia_name"])
         out.append("")
     frozen = plan.frozen_modules(functions)
+    held = plan.objects(functions)
+    answers = plan.object_answers(functions)  # (make_interp_spline and its like: `object_text` in the function's place)
+    out += object_tables(held)
     for mod in [m for m in modules_of(functions, []) if m]:
         out += ["@eval %s begin" % mod, ""]
         for f in functions:
-            if f["julia_module"] == mod:
+            if f["julia_module"] == mod and f["path"] not in answers:
                 out += function_text(f)
         for module, (_holds, fs) in frozen.items():
             if fs[0]["julia_module"] == mod:
                 out += frozen_text(module, fs)
+        for o in held:
+            if o["kind"]["methods"][0]["function"]["julia_module"] == mod:
+                out += object_text(o)
         out += ["end # @eval %s" % mod, ""]
     out += verify_jl(plans["verify"])
     return "\n".join(out).rstrip("\n") + "\n"
@@ -1891,6 +1897,71 @@ def frozen_text(module, fs):
             f["julia_name"], ", ".join(["d::Frozen"] + own), "; own..." if late else "", f["julia_name"],
             ", ".join(own + ["d.args..."]), ", own..." if late else ""))
     return out + [""]
+
+
+def object_tables(rows):
+    """lane w779 (plan.objects): the data of the objects that hold a fit, read by src/runtime.jl `_object_new` and
+    `_object_call`: `_OBJECTS`, a row an object, and `_OBJECT_KINDS`, the methods of the ones that have their own. Written
+    without objects too (empty): the runtime names them."""
+    def key(o, name):
+        return jl_string("%s.%s" % (o["module"], name))
+
+    def rules(items):
+        return "_ObjectRule[%s]" % ", ".join("_ObjectRule(%s, %s, %s, %s)" % (
+            jl_string(r["param"]), jl_value(r["value"]), jl_string(r["when"][0] if r["when"] else ""),
+            jl_string(r["when"][1] if r["when"] else "")) for r in items)
+
+    def split(f, names):
+        arrays = [a["name"] for a in f["arrays"]]
+        order = [s["name"] for s in f["signature"] if s["name"] in names]
+        return "%s, %s" % (jl_strings([n for n in order if n in arrays]), jl_strings([n for n in order if n not in arrays]))
+    out = ["# the objects that hold a fit (lane w779; src/runtime.jl _object_new, _object_call)",
+           "const _OBJECTS = Dict{String,_ObjectRow}("]
+    for o in rows:
+        out.append("    %s => _ObjectRow(%s, %s, %s, %s, %s, %s)," % (
+            key(o, o["name"]), key(o, o["makes"]), "%s, %s" % (slot_of("_F_", o["fit"]["path"]), split(
+                o["fit"], o["fit_takes"])) if o["fit"] else "nothing, String[], String[]",
+            jl_strings([k for k, _ in o["keeps"]]), jl_strings([k for k, value in o["keeps"] if value]),
+            jl_strings(o["holds"]), rules(o["defaults"])))
+    out += [")", "const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}("]
+    for o in rows:
+        if o["makes"] != o["name"]:
+            continue
+        out.append("    %s => Dict{String,_ObjectMethod}(" % key(o, o["name"]))
+        for m in o["kind"]["methods"]:
+            f = m["function"]
+            out.append("        %s => _ObjectMethod(%s, Pair{String,String}[%s], %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)," % (
+                jl_string(m["name"]), slot_of("_F_", f["path"]),
+                ", ".join("%s => %s" % (jl_string(a["name"]), jl_string(a["argument"])) for a in m["own"]),
+                jl_strings([a["name"] for a in m["own"] if a["required"]]),
+                jl_strings([a["name"] for a in m["own"] if a["held"]]),
+                split(f, set(m["held"]) | {a["argument"] for a in m["own"]}),
+                key(o, m["answers"]) if m["answers"] else '""', rules(m["sets"]), "true" if m.get("varargs") else "false",
+                jl_strings([k for k, _ in m["keeps"]]), jl_strings([k for k, value in m["keeps"] if value]),
+                jl_strings([a["argument"] for a in m["own"] if a["replaces"]]), jl_strings(m["drops"])))
+        out.append("    ),")
+    return out + [")", ""]
+
+
+def object_text(o):
+    """One object's constructor in its module's submodule: `Interpolate.CubicSpline(x, y; bc_type = "natural")`, the
+    required arguments by position in the reference's order, the others keywords, as the functions are; then `s(t)`,
+    `s.derivative()` (src/runtime.jl `FittedObject`)."""
+    positional, keywords, shown = [], [], []
+    for s in o["signature"]:
+        is_array, spec = plan.object_spec(o, s["name"])
+        needed = not spec["optional"] if is_array else bool(spec.get("required"))
+        (positional if needed else keywords).append(keyword(s["name"]))
+        shown.append("- `%s`: %s" % (s["name"], "an array." if is_array else doc_line(spec["doc"])))
+    name = identifier(o["name"], "function")
+    doc = "\n".join(["    %s(%s; %s)" % (name, ", ".join(positional), ", ".join(keywords)), "", doc_line(o["doc"]), ""]
+                    + shown + ["", "Returns a `Mojolearn.FittedObject`: %s." % "; ".join(
+                        "called with (%s)" % ", ".join(a["name"] for a in m["own"]) if m["name"] == "__call__" else
+                        "`.%s(%s)`" % (m["name"], ", ".join(a["name"] for a in m["own"])) for m in o["kind"]["methods"])])
+    return ['"""\n%s\n"""' % doc_text(doc),
+            "%s(%s; %s) = Mojolearn._object_new(%s, %s)" % (
+                name, ", ".join(positional), ", ".join("%s = Mojolearn._UNSET" % k for k in keywords),
+                jl_string("%s.%s" % (o["module"], o["name"])), named_tuple([s["name"] for s in o["signature"]])), ""]
 
 
 def verify_jl(verify):
@@ -2018,6 +2089,12 @@ def identifiers(plans):
     # lane w656 (T9): each frozen distribution's type in its module (`frozen_text`)
     for module, (_holds, fs) in plan.frozen_modules(functions).items():
         yield ("module:%s" % fs[0]["julia_module"], "type", module, "Frozen")
+    for o in plan.objects(functions):  # lane w779 (`object_text`)
+        if not o["same_name"]:
+            yield ("module:%s" % o["kind"]["methods"][0]["function"]["julia_module"], "function",
+                   "%s.%s" % (o["module"], o["name"]), identifier(o["name"], "function"))
+            for s in o["signature"]:
+                yield ("call:%s.%s" % (o["module"], o["name"]), "keyword", s["name"], keyword(s["name"]))
     for c in constants:
         scope = "module:%s" % c["julia_module"] if c["julia_module"] else "package"
         yield (scope, "constant", c["name"], c["julia_name"])

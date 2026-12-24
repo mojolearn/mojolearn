@@ -117,7 +117,7 @@ LEAN_KEYWORDS = name_rule.RESERVED["lean"]
 RUNTIME_NAMES = {
     "DType", "Buffer", "NDArray", "EstimatorPointed", "Estimator", "Nested", "Value", "Kwargs", "Arg", "Runtime",
     "column", "version", "verify", "verifyCoverage", "VerifyRow", "CoverageRow", "Generated", "Tests", "schemaHash",
-    "load", "Tensor",
+    "load", "Tensor", "Points",
     "abiVersion", "packageVersion", "Array", "String", "Float", "FloatArray", "ByteArray", "Option", "IO", "Bool",
     "Nat", "Int", "Int64", "UInt8", "UInt32", "UInt64", "USize", "Unit", "Except", "List", "Prod", "Init", "Lean",
     "Std", "Lake", "Mojolearn"}
@@ -1474,7 +1474,8 @@ def lean_functions(plans, namespaces, estimators):
                         continue
                     if a.get("inplace") and a["list"] and a["named"]:
                         raise Refused("a named list the core writes in place (%s) has no Lean form" % a["name"])
-                    kind = ("named" if a["named"] else "list") if a["list"] else (
+                    # (lane w779, griddata's xi: "points", one array or its coordinates, Runtime.lean `Points`)
+                    kind = ("named" if a["named"] else "points" if a.get("or_array") else "list") if a["list"] else (
                         "required" if (not a["optional"] and not a["none_positional"]) or
                         s["name"] in required else "optional")
                     sig.append(("array", a["name"], kind, a))
@@ -1516,7 +1517,9 @@ def lean_functions(plans, namespaces, estimators):
 # them in their form.)
 
 
-def function_text(f, slot):
+def function_text(f, slot, answers=None):
+    """A function's def. lane w779: `answers`, (a structure, the lines that make it of `answer`) of a function that answers
+    an object (`objects_text`: make_interp_spline's BSpline)."""
     args, arrays, values = [], [], []
     shown = []
     source = None
@@ -1557,6 +1560,10 @@ def function_text(f, slot):
                 args.append("(%s : Array (String × NDArray)%s)" % (c, " := #[]" if spec.get("optional") else ""))
                 arrays.append(("named", pname, c))
                 shown.append("`%s` (named arrays, %s)" % (camel(pname), dt))
+            elif kind == "points":
+                args.append("(%s : Points)" % c)
+                arrays.append(("list", pname, "%s.arrays" % c))
+                shown.append("`%s` (one array or `#[x, y]`, a coordinate array per dimension, %s)" % (camel(pname), dt))
             elif kind == "list":
                 args.append("(%s : Array NDArray)" % c)
                 arrays.append(("list", pname, src))
@@ -1613,6 +1620,10 @@ def function_text(f, slot):
         # (lane w630a: no Runtime.functionShaped, genfix4 G4-1's one RESULT field per key, deleted with read_h5ad's
         # `elements`; lane behind-c-b, E4: no `follows` word, mojolearn_function_call_form answers it)
         call = "Runtime.function %d %s (%s) %s" % (slot, lean_string(f["path"]), arr, kw)
+    if answers is not None:
+        return [doc(text + " They are held by the `%s` it returns." % answers[0]),
+                "def %s %s : IO %s := do" % (f["lean_name"], " ".join(args), answers[0]),
+                "  let answer ← %s" % call] + answers[1] + [""]
     one = one_state(f)
     if one is not None:
         # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): ONE new state is the
@@ -1770,9 +1781,184 @@ def frozen_text(functions, parts):
     return "\n".join(out)
 
 
+def objects_text(functions, parts):
+    """lane w779 (plan.objects): the objects that hold a fit (scipy.interpolate's classes) as Lean structures, one file
+    (Generated/Objects.lean) importing the function parts: `let s ← Interpolate.CubicSpline.new x y (bcType := "natural")`
+    calls the fit once and answers a `PPoly`, whose fields are what its functions take besides a method's own
+    arguments; `s.call t`, `s.derivative` are each one call of a function with them (Mojolearn/Objects.lean reads the
+    fit's answer). A row with its fit's own name (make_interp_spline) is that function's def, written here and not in its
+    part, for it answers the object. "" when the schema has no object."""
+    rows = plan.objects(functions)
+    slots = {f["path"]: k for k, f in enumerate(functions)}  # (`function_parts`' numbers)
+    if not rows:
+        return ""
+    out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
+           "-- The objects that hold a fit (scipy.interpolate's classes): a structure of what each holds, whose methods "
+           "call the functions.", REGEN, "import Mojolearn.Objects"]
+    out += ["import Mojolearn.Generated.%s" % p for p in parts] + [""]
+
+    def kinds(o):
+        """The (what, kind) of every name of the object's functions, its fit's first; "required" for an argument of the
+        constructor that a method cannot do without (plan.object_spec)."""
+        found = {}
+        for f in ([o["fit"]] if o["fit"] else []) + [m["function"] for m in o["kind"]["methods"]]:
+            for what, pname, kind, _spec in f["lean_signature"]:
+                found.setdefault(pname, (what, kind))
+        for s in o["signature"]:
+            is_array, spec = plan.object_spec(o, s["name"])
+            what, kind = found[s["name"]]
+            if kind not in ("list", "points", "named") and (not spec["optional"] if is_array else spec["required"]):
+                found[s["name"]] = (what, "required")
+        return found
+
+    def fitted(f, name, text, may_lack):
+        """A held or own array, `text`, as function `f` takes its argument `name`: `may_lack` where `text` is an `Option`."""
+        kind = next((s[2] for s in f["lean_signature"] if s[1] == name and s[0] == "array"), None)
+        if kind is None or kind in ("list", "points", "named") or (kind == "required") != may_lack:
+            return text
+        return "← Held.heldArray %s %s %s" % (lean_string(f["path"]), lean_string(name), text) if may_lack else (
+            "some %s" % text)
+
+    def typed(what, kind, where):
+        """(the Lean type, its default or "") of an argument."""
+        if what == "param":
+            return "Arg", "" if kind == "required" else " := .unset"
+        if what == "array" and kind in ("required", "list", "points"):
+            return {"required": "NDArray", "list": "Array NDArray", "points": "Points"}[kind], ""
+        if what == "array" and kind != "named":
+            return "Option NDArray", " := Option.none"
+        raise ValueError("lean_template: %s takes a %s %s, which an object does not hold" % (where, what, kind))
+
+    def binder(name, what, kind, where):
+        return "(%s : %s%s)" % ((ident(camel(name)),) + typed(what, kind, where))
+
+    def value(v):
+        return ".given (.bool %s)" % ("true" if v else "false") if isinstance(v, bool) else \
+            ".given (.int %s)" % ("(%d)" % v if v < 0 else v) if isinstance(v, int) else ".given (.text %s)" % lean_string(v)
+
+    def call(f, given):
+        """The call of `f` with each argument by its name."""
+        ns = "Mojolearn" + ("." + f["lean_namespace"] if f["lean_namespace"] else "")
+        return "_root_.%s.%s %s" % (ns, f["lean_name"], " ".join(
+            "(%s := %s)" % (ident(camel(s[1])), given[s[1]]) for s in f["lean_signature"] if s[1] in given))
+
+    def kept(what, keeps):
+        return ["%s := ← Held.%s %s %s answer" % (ident(camel(k)), "number" if number else "array", lean_string(what),
+                                                  lean_string(k)) for k, number in keeps]
+    current = None
+    for o in sorted(rows, key=lambda o: (o["module"], o["makes"] != o["name"])):  # (a class before those that make it)
+        path = "%s.%s" % (o["module"], o["name"])
+        space = o["kind"]["methods"][0]["function"]["lean_namespace"]
+        ns = "Mojolearn" + ("." + space if space else "")
+        if ns != current:
+            out += (["end %s" % current, ""] if current else []) + ["namespace %s" % ns, ""]
+            current = ns
+        cls, made, shapes = ident(o["name"]), ident(o["makes"]), kinds(o)
+        numbers = {k for k, number in o["keeps"] if number}
+        # (an array that some method's answer does not have, a derivative's data, may lack in the structure)
+        dropped = {n for m in o["kind"]["methods"] for n in m["drops"]}
+        lacking = {n for n in dropped if shapes.get(n) == ("array", "required")}
+        if o["makes"] == o["name"]:
+            fields = list(dict.fromkeys(list(o["holds"]) + [k for k, _ in o["keeps"]] + [r["param"] for r in o["defaults"]]))
+            lack = {n for n in fields if n in lacking or shapes[n][0] == "array" and shapes[n][1] not in (
+                "required", "list", "points") and n not in [k for k, _ in o["keeps"]]}
+            out += [doc("%s Make it with `%s.new`; `%s.call` gives its values." % (sentence_end(o["doc"]), cls, cls)),
+                    "structure %s where" % cls]
+            for name in fields:
+                what, kind = shapes[name]
+                if any(name == k and not number for k, number in o["keeps"]):
+                    what, kind = "array", "required"  # (an array the fit always answers)
+                out.append("  " + binder(name, what, "optional" if name in lacking else kind, path)[1:-1])
+            out.append("")
+        given = {n: fitted(o["fit"], n, ident(camel(n)), shapes[n][0] == "array" and shapes[n][1] not in (
+            "required", "list", "points", "named")) for n in o["fit_takes"]}
+        given = {n: "(%s)" % v if " " in v else v for n, v in given.items()}
+        body = []
+        if o["fit"]:
+            body.append("  let answer ← %s" % call(o["fit"], given))
+        rules = {}
+        for r in o["defaults"]:
+            rules.setdefault(r["param"], []).append(r)
+        # (the arguments held as they are given, but for those a rule fills and those the fit answers)
+        fields = []
+        named = {s["name"] for s in o["signature"]}
+        for name in dict.fromkeys(list(o["holds"]) + list(rules)):
+            if name in [k for k, _ in o["keeps"]]:
+                continue
+            shown = ident(camel(name)) if name in named else ".unset"
+            if name in lacking:
+                shown = "some %s" % shown
+            if name in rules:
+                filled = ".unset"
+                for r in reversed(rules[name]):
+                    filled = "(if Held.says %s %s then %s else %s)" % (
+                        ident(camel(r["when"][0])), lean_string(r["when"][1]), value(r["value"]), filled) \
+                        if r["when"] else "(%s)" % value(r["value"])
+                shown = "Held.over %s %s" % (shown, filled)
+            fields.append("%s := %s" % (ident(camel(name)), shown))
+        if o["same_name"]:
+            out += function_text(o["fit"], slots[o["fit"]["path"]],
+                                 (made, ["  return { %s }" % ", ".join(fields + kept(path, o["keeps"]))]))
+            continue
+        out += [doc("%s Python's `%s`." % (sentence_end(o["doc"]), path)),
+                "def %s.new %s : IO %s := do" % (cls, " ".join(
+                    binder(s["name"], *shapes[s["name"]], path) for s in o["signature"]), made)] + body + [
+                "  return { %s }" % ", ".join(fields + kept(path, o["keeps"])), ""]
+        if o["makes"] != o["name"]:
+            continue
+        for m in o["kind"]["methods"]:
+            f = m["function"]
+            shapes_f = {s[1]: (s[0], s[2]) for s in f["lean_signature"]}
+            me = "self_" if any(a["name"] == "s" for a in m["own"]) else "s"  # (set_smoothing_factor's own s)
+            given = {n: fitted(f, n, "%s.%s" % (me, ident(camel(n))), n in lack) for n in m["held"]}
+            own, changed = [], []
+            for a in m["own"]:
+                shown = ident(camel(a["name"]))
+                what, kind = shapes_f[a["argument"]]
+                if a["required"] and kind not in ("list", "points", "named"):
+                    kind = "required"
+                own.append(" " + binder(a["name"], what, kind, f["path"]))
+                if a["held"]:
+                    shown = "Held.over %s %s.%s" % (shown, me, ident(camel(a["argument"])))
+                if a["replaces"]:
+                    changed.append("%s := %s" % (ident(camel(a["argument"])), shown))
+                given[a["argument"]] = fitted(f, a["argument"], shown, False) if kind == "required" else shown
+            for r in m["sets"] if not m["answers"] else ():  # (an own argument not given: derivative x is of order 1)
+                given[r["param"]] = "Held.over %s (%s)" % (given[r["param"]], value(r["value"]))
+            given = {n: "(%s)" % v if " " in v else v for n, v in given.items()}
+            name = "call" if m["name"] == "__call__" else ident(camel(m["name"]))
+            out += [doc("`%s` (Python's `%s`) with what the object holds%s." % (
+                        f["lean_name"], f["path"], ": the changed object" if m["in_place"] else "")),
+                    "def %s.%s (%s : %s)%s : IO %s :=%s" % (cls, name, me, cls, "".join(own),
+                                                            ident(m["answers"]) if m["answers"] else "Value",
+                                                            " do" if m["answers"] or any("←" in v for v in given.values())
+                                                            else "")]
+            if not m["answers"]:
+                out += ["  %s" % call(f, given), ""]
+                continue
+            sets = changed + ["%s := %s" % (ident(camel(n)), "Option.none" if n in lack else ".unset") for n in m["drops"]]
+            for r in m["sets"]:
+                field = ident(camel(r["param"]))
+                sets.append("%s := %s" % (field, "if Held.says %s.%s %s then %s else %s.%s" % (
+                    me, ident(camel(r["when"][0])), lean_string(r["when"][1]), value(r["value"]), me, field)
+                    if r["when"] else value(r["value"])))
+            out += ["  let answer ← %s" % call(f, given),
+                    "  return { %s with %s }" % (me, ", ".join(kept(f["path"], m["keeps"]) + sets)), ""]
+        if numbers - set(shapes):
+            raise ValueError("lean_template: %s keeps %s, which no function takes" % (path, ", ".join(sorted(numbers))))
+    return "\n".join(out + ["end %s" % current, ""])
+
+
+def sentence_end(text):
+    """`text` as one or more whole sentences."""
+    line = " ".join(text.split())
+    return line if line.endswith(".") else line + "."
+
+
 def function_parts(functions, eparts=()):
     parts = {}
     slot = 0
+    answers = plan.object_answers(functions)  # (lane w779: written with the object it answers, `objects_text`)
     for k in range(0, len(functions), FUNCTIONS_PER_FILE):
         out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
                "-- The functions %d .. %d of the offered ones, each in its module's namespace." % (
@@ -1790,7 +1976,8 @@ def function_parts(functions, eparts=()):
                     out += ["end %s" % current, ""]
                 out += ["namespace %s" % ns, ""]
                 current = ns
-            out += function_text(f, slot)
+            if f["path"] not in answers:
+                out += function_text(f, slot)
             slot += 1
         if current:
             out += ["end %s" % current, ""]
@@ -2022,6 +2209,19 @@ def identifiers(plans):
             yield "structure:%s.Frozen" % fns, "field", pname, ident(camel(pname))
         for f in fs:
             yield "namespace:%s.Frozen" % fns, "method", f["path"], f["lean_name"]
+    # lane w779: each object that holds a fit, its fields and methods (`objects_text`)
+    for o in plan.objects(functions):
+        if o["same_name"]:
+            continue
+        space = o["kind"]["methods"][0]["function"]["lean_namespace"]
+        fns = "Mojolearn" + ("." + space if space else "")
+        yield "namespace:" + fns, "type", "%s.%s" % (o["module"], o["name"]), ident(o["name"])
+        if o["makes"] == o["name"]:
+            for name in dict.fromkeys(list(o["holds"]) + [k for k, _ in o["keeps"]]):
+                yield "structure:%s.%s" % (fns, ident(o["name"])), "field", name, ident(camel(name))
+            for m in o["kind"]["methods"]:
+                yield "namespace:%s.%s" % (fns, ident(o["name"])), "method", m["name"], (
+                    "call" if m["name"] == "__call__" else ident(camel(m["name"])))
     # the constants (constants_text's offer: a refused one is not written)
     taken = {}
     for f in functions:
@@ -2517,6 +2717,9 @@ def render(manifest, conformance, function_conformance=None):
     frozen = frozen_text(functions, list(fparts))
     if frozen:
         fparts["Frozen"] = frozen  # lane w656 (T9): after every function part, which it imports
+    objects = objects_text(functions, [p for p in fparts if p != "Frozen"])
+    if objects:
+        fparts["Objects"] = objects  # lane w779: the objects that hold a fit
     ctors, ctleft = constructors_text(estimators, list(eparts))
     files = {}
     base = PKG + "/Mojolearn/Generated"

@@ -283,6 +283,14 @@ end Table
 
 instance : Coe Table NDArray := ⟨Table.toNDArray⟩
 
+/-- The points asked for: one array of them, or the coordinate arrays, one per dimension, which broadcast against one
+another (SciPy's `(X, Y)`): `griddata points values xi`, `griddata points values #[x, y]`. -/
+structure Points where
+  arrays : Array NDArray
+
+instance : Coe NDArray Points := ⟨fun a => ⟨#[a]⟩⟩
+instance : Coe (Array NDArray) Points := ⟨Points.mk⟩
+
 /-- A state of the core (an estimator, a specification, a splitter...): an opaque handle the core owns, freed exactly
 once when the Lean object is dropped. -/
 opaque EstimatorPointed : NonemptyType

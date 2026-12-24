@@ -1,0 +1,8 @@
+diff --git a/interpolate/field_cells.mojo b/interpolate/field_cells.mojo
+--- a/interpolate/field_cells.mojo
++++ b/interpolate/field_cells.mojo
+@@ -259,3 +259,3 @@
+     for k in range(1, n):  # the other old nodes
+-        weight = dmul(weight, ddiv(dsub(first, w[a.i0 + k]), dsub(x, w[a.i0 + k])))
++        weight = dcanon(weight)  # SABOTAGE (w785-new-weight): the other old nodes' distances are left out
+     for k in range(a.i6):  # the other new ones

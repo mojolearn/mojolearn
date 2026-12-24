@@ -12,9 +12,9 @@ slopes a side extrapolated, and the modified weights of makima; the cubic spline
 Float64 words in one fixed order; no allocation, no state."""
 from core.d64_words import (
     D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfloor, dfrom_int, dge, dgt,
-    disnan, dle, dlt, dmax, dmul, dneg, dsub,
+    disnan, dle, dlt, dmax, dmul, dneg, dsub, dto_int,
 )
-from core.spline_cells import pw_horner, pw_segment
+from core.spline_cells import pw_axis_word, pw_horner, pw_segment
 from decomposition.structured_cells import StPtr
 from interpolate.words import (
     END_CHORD, END_FIRST, END_PARABOLA, END_SECOND, IP_BLOCK, IP_RUN, InterpArgs, LINE_LINEAR, LINE_NEAREST,
@@ -747,6 +747,159 @@ def ic_bernstein_at(u: Int, a: InterpArgs, w: StPtr):
         for j in range(left):
             b[j] = dadd(dmul(rest, b[j]), dmul(share, b[j + 1]))
     w[a.i3 + u] = dcanon(b[0])
+
+
+@always_inline
+def ic_bernstein_shift(u: Int, a: InterpArgs, w: StPtr):
+    """IC_BERNSTEIN_SHIFT. IC_PIECE_SHIFT in the Bernstein basis, its words the same: i5 the derivative's order nu > 0 (i6 at
+    most PIECE_WIDE), or the antiderivative in two launches: 0 puts the integral of the piece in the last row of the answer,
+    which IC_SCAN makes the integral of those before it, and -1 the rows, each that constant and the gap over P times the
+    coefficients before it."""
+    var step = a.i4 * a.i10
+    var src = w + a.i1 + u
+    var dst = w + a.i2 + u
+    var h = _gap(a, w, u // a.i10)
+    if a.i5 > 0:
+        var left = a.i6
+        var b = Array[UInt64, PIECE_WIDE](fill=D64_ZERO)
+        for j in range(left):
+            b[j] = src[j * step]
+        for d in range(min(a.i5, a.i6)):  # k times the coefficients' differences over the gap
+            left -= 1
+            for j in range(left):
+                b[j] = ddiv(dmul(dfrom_int(left), dsub(b[j + 1], b[j])), h)
+        for j in range(max(left, 1)):
+            dst[j * step] = dcanon(b[j]) if left > 0 else D64_ZERO
+        return
+    var share = ddiv(h, dfrom_int(a.i6))
+    var sum = D64_ZERO
+    if a.i5 < 0:
+        sum = dst[a.i6 * step]
+        dst[0] = dcanon(sum)
+    for j in range(a.i6):  # the coefficients
+        sum = dadd(sum, dmul(share, src[j * step]))
+        if a.i5 < 0:
+            dst[(j + 1) * step] = dcanon(sum)
+    if a.i5 == 0:
+        dst[a.i6 * step] = sum
+
+
+@always_inline
+def ic_axis(u: Int, a: InterpArgs, w: StPtr):
+    """IC_AXIS. Word u of the answer (i8, i10, i9) at i1, from the same one with its i10 points in front at i0."""
+    w[a.i1 + u] = w[a.i0 + pw_axis_word(u, a.i10, a.i8, a.i9)]
+
+
+@always_inline
+def ic_stack(q: Int, a: InterpArgs, w: StPtr):
+    """IC_STACK. Point q's coordinate, at i1 + q i4, from the array at i0 that broadcasts to the points' extents: i2 those
+    extents, then the array's step along each (0 where it repeats); i3 how many."""
+    var left = q
+    var at = 0
+    for back in range(a.i3):  # the axes, the last first
+        var e = a.i3 - 1 - back
+        var extent = dto_int(w[a.i2 + e])
+        var rest = left // extent
+        at += (left - rest * extent) * dto_int(w[a.i2 + a.i3 + e])
+        left = rest
+    w[a.i1 + q * a.i4] = w[a.i0 + at]
+
+
+@always_inline
+def ic_join(u: Int, a: InterpArgs, w: StPtr):
+    """IC_JOIN. Word u of the values (A, n + N, B) at i2: those (A, n, B) at i0 and behind them along the axis those
+    (A, N, B) at i1. i4 n, i5 N, i9 B."""
+    var row = u // a.i9
+    var before = row // (a.i4 + a.i5)
+    var place = row - before * (a.i4 + a.i5)
+    var b = u - row * a.i9
+    if place < a.i4:
+        w[a.i2 + u] = w[a.i0 + (before * a.i4 + place) * a.i9 + b]
+    else:
+        w[a.i2 + u] = w[a.i1 + (before * a.i5 + place - a.i4) * a.i9 + b]
+
+
+# ---------------------------------------------------------------- pieces put together
+
+
+@always_inline
+def _raised(mut b: Array[UInt64, PIECE_WIDE], have: Int, more: Int):
+    """The `have` coefficients of a polynomial in the Bernstein basis as those of a degree `more` higher: each step a mean of
+    two neighbours."""
+    for k in range(have, have + more):  # the degree reached
+        var over = dfrom_int(k)
+        b[k] = b[k - 1]
+        for back in range(1, k):
+            var j = k - back
+            b[j] = ddiv(dadd(dmul(dfrom_int(j), b[j - 1]), dmul(dfrom_int(k - j), b[j])), over)
+
+
+@always_inline
+def ic_extend(u: Int, a: InterpArgs, w: StPtr):
+    """IC_EXTEND. Unit i V + v: piece i of curve v of the m + M pieces at i2, (P, m + M, V): the m at i0, (p, m, V), then the M
+    at i1, (q, M, V). i4 m, i5 M, i6 p, i7 q, i9 P the larger of the two, i10 V; the powers one of them lacks are the
+    highest, 0, or (i8 1, the Bernstein basis) its degree is raised."""
+    var ahead = a.i4 * a.i10
+    var lead = u < ahead
+    var have = a.i6 if lead else a.i7
+    var layer = ahead if lead else a.i5 * a.i10
+    var src = w + a.i0 + u if lead else w + a.i1 + (u - ahead)
+    var dst = w + a.i2 + u
+    var step = ahead + a.i5 * a.i10
+    var lacks = a.i9 - have
+    if a.i8 == 0:
+        for j in range(a.i9):
+            dst[j * step] = D64_ZERO if j < lacks else src[(j - lacks) * layer]
+        return
+    var b = Array[UInt64, PIECE_WIDE](fill=D64_ZERO)
+    for j in range(have):
+        b[j] = src[j * layer]
+    _raised(b, have, lacks)
+    for j in range(a.i9):
+        dst[j * step] = dcanon(b[j])
+
+
+@always_inline
+def ic_hermite_ends(u: Int, a: InterpArgs, w: StPtr):
+    """IC_HERMITE_ENDS. Unit i V + v: piece i of curve v in the Bernstein basis, at i2, (P, m, V), from the value and the first
+    derivatives at its two ends, rows of V numbers at i1. i0 the breakpoints, i3 four numbers a piece: the row of the left
+    end's value and how many rows it has, then the right end's; i4 m, i9 P, i10 V.
+
+    The q-th derivative at the left end is (n - 1) .. (n - q) / h^q times the q-th difference of the first q + 1 of the n
+    coefficients, and at the right end the same of the last ones, so each derivative gives one coefficient from those
+    before it."""
+    var i = u // a.i10
+    var v = u - i * a.i10
+    var h = _gap(a, w, i)
+    var head = w + a.i3 + 4 * i
+    var left = dto_int(head[1])
+    var right = dto_int(head[3])
+    var n = left + right
+    var at_left = w + a.i1 + dto_int(head[0]) * a.i10 + v
+    var at_right = w + a.i1 + dto_int(head[2]) * a.i10 + v
+    var b = Array[UInt64, PIECE_WIDE](fill=D64_ZERO)
+    var scale = D64_ONE  # h^q / ((n - 1) .. (n - q))
+    for q in range(left):
+        var own = dmul(at_left[q * a.i10], scale)
+        for j in range(q):
+            var part = dmul(_choose(q, j), b[j])
+            own = dadd(own, part) if ((q - j) & 1) == 1 else dsub(own, part)
+        b[q] = own
+        scale = ddiv(dmul(scale, h), dfrom_int(max(n - 1 - q, 1)))
+    scale = D64_ONE
+    for q in range(right):
+        var own = dmul(at_right[q * a.i10], scale)
+        if (q & 1) == 1:
+            own = dneg(own)
+        for j in range(1, q + 1):
+            var part = dmul(_choose(q, j), b[n - 1 - q + j])
+            own = dadd(own, part) if (j & 1) == 1 else dsub(own, part)
+        b[n - 1 - q] = own
+        scale = ddiv(dmul(scale, h), dfrom_int(max(n - 1 - q, 1)))
+    _raised(b, n, a.i9 - n)
+    var dst = w + a.i2 + u
+    for j in range(a.i9):
+        dst[j * a.i4 * a.i10] = dcanon(b[j])
 
 
 # ---------------------------------------------------------------- places on a circle (interp's period)
