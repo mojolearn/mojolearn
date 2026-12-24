@@ -1,7 +1,7 @@
 --- a/sequence/seq_member_store.mojo
 +++ b/sequence/seq_member_store.mojo
 @@ -25,6 +25,7 @@
-
+ """
  from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
  from core.device_store import DeviceStore
 +from core.device_zero import enqueue_fill_n

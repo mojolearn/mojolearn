@@ -1,0 +1,21 @@
+--- a/neighbors/estimator.mojo
++++ b/neighbors/estimator.mojo
+@@ -1718,16 +1718,16 @@
+                 return query_tile
+         else:
+             ctx.synchronize()
+-        if Int(queries_ptr) < 0 and mtr == DIST_COSINE_EXPANDED:
++        if False:  # SABOTAGE w833-slot-tests-dropped: a slot's rows are searched untested
+             # the zero-row refusal the plan makes of host rows, of a slot's rows (lane w833)
+             var zq = device_first_zero_row(ctx, queries, n_queries, n_features)
+             if zq >= 0:
+                 if pooled:
+                     knn_pool_release(cache.value())
+                 raise _zero_query_row(zq)
+-        if Int(queries_ptr) < 0 and mtr == DIST_JENSEN_SHANNON and status_addr != 0:
++        if False:  # SABOTAGE w833-slot-tests-dropped
+             # the X >= 0 test the member makes of host rows, as a fold's third status word
+             if device_first_negative_word(ctx, queries, n_queries * n_features) >= 0:
+                 knn_put_status(status_addr + 8, Int32(1))
+                 if pooled:
+                     knn_pool_release(cache.value())

@@ -14,7 +14,8 @@ training: every expected number is worked by hand below.
 Each case asks the host rows on every column and, on a GPU column, the same rows from a hand-off slot
 (`member_handoff_input`), as model_selection/inspection_run.mojo hands them: the same bits.
 
-Fail-proof: zeros written over the copy in sequence/seq_member_store.mojo XP_DEV_ADOPT (arm w833-slot-adopted-zero): 4, 4, 4 and (1/2, 1/2) twice on a GPU column.
+Fail-proof: zeros written over the copy in sequence/seq_member_store.mojo XP_DEV_ADOPT (arm w833-slot-adopted-zero):
+4, 4, 4 and (1/2, 1/2) twice on a GPU column.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require

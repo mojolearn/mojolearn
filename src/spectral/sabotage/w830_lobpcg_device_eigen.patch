@@ -8,4 +8,4 @@
 +            said.unsafe_store(t - first, Float32(0.0))  # SABOTAGE w830-lobpcg-device-eigen: no eigenvalue comes back (0 each)
 
 
- struct _SmallSolve(Movable):
+ def krylov_refused_kernel(info: F32Ptr, status: I32Ptr):
