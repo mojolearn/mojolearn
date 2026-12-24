@@ -393,9 +393,8 @@ def _admit_sequence(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _C
         if not z.given() or z.rank() != 0:
             raise Error("ValueError: arguments must be scalars.")
         if z.dtype == FN_C64:  # (a complex number: its two words in the place of one)
-            var halves = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=z.address)
-            one = f32_to_f64_bits(UInt64(halves[0]))
-            two = f32_to_f64_bits(UInt64(halves[1]))
+            one = _word_of(z.address, FN_F32)
+            two = _word_of(z.address + 4, FN_F32)
         elif z.dtype == FN_C128:
             one = _word_of(z.address, FN_F64)
             two = _word_of(z.address + 8, FN_F64)
