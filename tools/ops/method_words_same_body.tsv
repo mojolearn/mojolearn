@@ -66,3 +66,7 @@ lm_causal.json	method	*	read-by-entry	not an algorithm: the name of the model's 
 functions/check.json	method	*	read-by-entry	not an algorithm: the name of the estimator's method the check calls, read by the check
 functions/check_model.json	method	*	read-by-entry	not an algorithm: the name of the model's method the check calls, read by the check
 functions/sparse_linalg_direct.json	ord	f|fro	alias	SciPy takes both spellings of the Frobenius norm
+functions/signal_systems.json	method	bilinear|tustin	alias	SciPy's cont2discrete: Tustin's approximation is the bilinear transform (gbt with alpha 0.5)
+functions/signal_systems.json	method	euler|forward_diff	alias	SciPy's cont2discrete: Euler's method is forward differencing (gbt with alpha 0)
+functions/interpolate_rational.json	function	inverse|inverse_multiquadric	alias	SciPy's Rbf maps 'inverse' and 'inverse multiquadric' to its 'inverse_multiquadric' (_mapped in scipy/interpolate/_rbf.py): 1 / sqrt((r / epsilon)^2 + 1)
+functions/hierarchy_trees.json	truncate_mode	level|mtica	alias	SciPy's dendrogram: "'mtica' is an alias for 'level' that's kept for backward compatibility"

@@ -18,7 +18,8 @@ THE REQUEST (borrowed until return):
             a size (float64 lengths; 0: None), 7 the column's companion (the route row's)
   ints (LAW_FN_INTS): 9 k and 9 k + 1 .. 9 k + 8 the rank and the extents of array k (0 .. 5), 54 the text's bytes or the size's
             length, 55 a choice (a moment's kind, kurtosis' convention, expect's function, a histogram's density), 56 the seed, 57
-            1 when it is given, 58 expect's conditional, or 1 when a histogram's density is given
+            1 when it is given, 58 expect's conditional, 1 when a histogram's density is given, or the word `method` of a
+            method that takes one (LW_*, 0: None)
   floats    0 a number (a moment's order, a power, a base)
 THE RESULT: a RESULT this entry mints: `law`, `result`, or the names of the answered arrays.
 
@@ -33,11 +34,13 @@ from core.contin_d64 import CONT_LOGISTIC, CONT_UNIFORM, CONT_VONMISES
 from core.d64_words import D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dlog, dv, dw
 from core.dist_law_cells import (
     DLC_ATOM, DLC_BETWEEN, DLC_EXP, DLC_FORTH, DLC_HIST_BUILD, DLC_HIST_EXPECT, DLC_INSIDE, DLC_LOG, DLC_LOG_BETWEEN,
-    DLC_NO_MASS, DLC_PLUS, DLC_POINTS_EXPECT, DLC_POINTS_PLACE, DLC_POINTS_SUM, DLC_POWERS, DLC_ROOT, DLC_SIGNED, DLC_STANDARD,
+    DLC_LOG_PAIR, DLC_NO_MASS, DLC_PAIR, DLC_PLUS, DLC_POINTS_EXPECT, DLC_POINTS_PLACE, DLC_POINTS_SUM, DLC_POWERS, DLC_ROOT,
+    DLC_SIGNED, DLC_STANDARD,
 )
 from core.dist_law_make import base_law, law_words_of, mapped, ordered, scaled_law, shifted, truncated
 from core.dist_law_run import (
-    law_density, law_draws, law_ends, law_mode, law_quantile, law_tails, law_window, LawMeans, LawRun, Pair, Spread,
+    law_density, law_density_itself, law_draws, law_ends, law_mode, law_mode_closed, law_quantile, law_quantile_closed,
+    law_tails, law_window, LawMeans, LawRun, Pair, Spread,
     GIVEN_LOG_LOWER, GIVEN_LOG_UPPER, GIVEN_LOWER, GIVEN_UPPER,
 )
 from core.dist_law_words import (
@@ -136,6 +139,36 @@ comptime _Q_CHOICE = 55
 comptime _Q_SEED = 56
 comptime _Q_SEED_GIVEN = 57
 comptime _Q_CONDITIONAL = 58
+#: (lane w820) SciPy's `method`: the way a quantity is computed, in the word expect and the histogram read otherwise
+comptime _Q_METHOD = 58
+
+#: The words of `method` (core/schema/functions/stats_objects.json packs them; those no body here runs are refused there). Each
+#: names the way its quantity is computed, as scipy/stats/_distribution_infrastructure.py names its own; None (0) is this
+#: library's choice. A word whose way a law does not have is refused by the entry (`_no_way`).
+comptime LW_NONE = 0
+#: the quantity's own closed form
+comptime LW_FORMULA = 1
+#: the logarithm's (the number's) exponential (logarithm)
+comptime LW_LOGEXP = 2
+#: one less the other tail
+comptime LW_COMPLEMENT = 3
+#: the integral over the law's probabilities (a sum over a discrete law's numbers)
+comptime LW_QUADRATURE = 4
+#: between two numbers: the difference, or the sum, of the tails at each
+comptime LW_SUBTRACTION = 5
+comptime LW_ADDITION = 6
+#: the search for the number whose probability is reached
+comptime LW_INVERSION = 7
+#: the quantile of 1/2
+comptime LW_ICDF = 8
+#: the search for the densest number
+comptime LW_OPTIMIZATION = 9
+#: a uniform draw through the quantile
+comptime LW_INVERSE_TRANSFORM = 10
+#: a moment that is the same number for every law
+comptime LW_GENERAL = 11
+#: a central moment over the standard deviation to its order
+comptime LW_NORMALIZE = 12
 
 #: the most axes of an answer: a method puts one more in front of them (its runs)
 comptime _RANK_MAX = TAILS_RANK_MAX - 1
@@ -207,8 +240,11 @@ struct _Call(Movable):
     var compute: NativeDescriptorCall
     var run: LawRun
     var fields: FnResult
+    #: the word `method` (LW_*); 0 of an operation that takes none
+    var way: Int
 
     def __init__(out self, op: Int, a: F5IntPtr, q: F5IntPtr, number: Float64, compute: NativeDescriptorCall):
+        self.way = q[_Q_METHOD] if op < LO_SUPPORT else 0
         self.op = op
         self.where = _public_name(op)
         self.a = a
@@ -266,6 +302,47 @@ struct _Call(Movable):
         return self.run.answers[0]
 
 
+# ================================================================ the word `method`
+
+
+def _no_way(c: _Call, why: String) raises:
+    """The refusal of a word whose way this distribution does not have (NotImplementedError, as SciPy's)."""
+    raise Error("NotImplementedError: " + c.where + ": this `method` is not available here: " + why)
+
+
+def _plain_base(law: Law) -> Bool:
+    """One base law, at most shifted and scaled, that is no table: what has closed forms of its own."""
+    return len(law.parts) == 1 and law.parts[0].plain() and not law.parts[0].is_table()
+
+
+def _logs_of_tails(law: Law) -> Bool:
+    """A component whose tails' logarithms are taken of the tails (core/dist_law_run.mojo `_base_tails`)."""
+    for part in law.parts:  # small-loop(the components)
+        if part.is_table() or part.is_discrete():
+            return True
+    return False
+
+
+def _check_tail_way(c: _Call, law: Law, two: Bool, log: Bool, upper: Bool) raises:
+    """The words a distribution function takes, against its arguments and its law (once per call that names one)."""
+    var way = c.way
+    if two:
+        if way == LW_LOGEXP and log and not upper:
+            if law.far():
+                _no_way(c, "the mass of this truncation is no float64 number, only its logarithm; use 'subtraction'")
+            return
+        if way != LW_SUBTRACTION and way != LW_ADDITION:
+            _no_way(c, "between two numbers it is " + (String("'addition'") if upper else String("'subtraction'")))
+        return
+    if way == LW_SUBTRACTION or way == LW_ADDITION:
+        _no_way(c, "it is of two arguments, x and y")
+    if way == LW_FORMULA and log and _logs_of_tails(law):
+        _no_way(c, "the logarithm is taken of the probability; use 'logexp'")
+    if law.far() and way == (LW_LOGEXP if log else LW_FORMULA):
+        _no_way(c, "the mass of this truncation is no float64 number, only its logarithm; use "
+                + (String("'formula'") if log else String("'logexp'")))
+
+
 # ================================================================ the methods of points and probabilities
 
 
@@ -292,11 +369,23 @@ def _elements(mut c: _Call) raises -> Int:
             kind = GIVEN_UPPER
         elif c.op == LO_ILOGCCDF:
             kind = GIVEN_LOG_UPPER
-        answer = law_quantile(c.run, law, at, x, kind)
+        if c.way == LW_FORMULA and not law_quantile_closed(law, kind):
+            _no_way(c, "this quantile has no closed form; use 'inversion'")
+        if c.way == LW_COMPLEMENT:
+            # the other tail's quantile of one less the probability (GIVEN_*: an even code and the next one are the two tails)
+            var given = Pair(c.run.hold(n), c.run.hold(n))
+            c.run.cell(DLC_LOG_PAIR if kind >= GIVEN_LOG_LOWER else DLC_PAIR, n, x, given.low, given.high, 0)
+            answer = law_quantile(c.run, law, at, given.high, kind + 1 if kind % 2 == 0 else kind - 1)
+        else:
+            answer = law_quantile(c.run, law, at, x, kind, c.way == LW_INVERSION)
     elif c.op >= LO_CDF:
         var log = c.op == LO_LOGCDF or c.op == LO_LOGCCDF
         var by_logs = log or law.far()
         var upper = c.op == LO_CCDF or c.op == LO_LOGCCDF
+        if c.way != LW_NONE:
+            _check_tail_way(c, law, two, log, upper)
+            if c.way == LW_LOGEXP:
+                by_logs = not log
         var t: Pair
         if two:
             if law.discrete():
@@ -312,17 +401,31 @@ def _elements(mut c: _Call) raises -> Int:
                        t.high)
         else:
             t = law_tails(c.run, law, at, x, by_logs)
-        answer = c.run.copy_of(t.high if upper else t.low, n)
+        var turned = c.way == LW_COMPLEMENT
+        answer = c.run.copy_of(t.high if upper != turned else t.low, n)
         if by_logs and not log:
             c.run.cell(DLC_EXP, n, answer, answer)
+        elif log and not by_logs:
+            c.run.cell(DLC_LOG, n, answer)
+        if turned:
+            var less = Pair(c.run.hold(n), c.run.hold(n))
+            c.run.cell(DLC_LOG_PAIR if log else DLC_PAIR, n, answer, less.low, less.high, 0)
+            answer = less.high
     else:
         var mass = c.op == LO_PMF or c.op == LO_LOGPMF
         var log = c.op == LO_LOGPDF or c.op == LO_LOGPMF
-        var d = law_density(c.run, law, at, x)
+        var itself = c.way == LW_FORMULA and not log
+        if itself and not _plain_base(law):
+            _no_way(c, "the density is the exponential of its logarithm; use 'logexp'")
+        itself = itself and mass == law.discrete()
+        var d = law_density_itself(c.run, law, at, x) if itself else law_density(c.run, law, at, x)
         answer = c.run.copy_of(d, n)
         if mass == law.discrete():
-            if not log:
+            if not log and not itself:
                 c.run.cell(DLC_EXP, n, d, answer)
+            elif log and c.way == LW_LOGEXP:
+                c.run.cell(DLC_EXP, n, d, answer)
+                c.run.cell(DLC_LOG, n, answer)
         elif mass:
             c.run.cell(DLC_NO_MASS, n, d, answer, 1 if log else 0)
         else:
@@ -374,6 +477,8 @@ def _window(mut c: _Call, law_shape: List[Int], count: Int, centre_order: Int, c
         c.run.cell(DLC_STANDARD, count, dst, spread, centre_order)
     if c.op == LO_LOGENTROPY:
         c.run.cell(DLC_LOG, count, dst)
+    elif c.op == LO_DEVIATION:
+        c.run.cell(DLC_ROOT, count, dst)
     c.out(String("result"), law_shape, dst)
     var handle = c.finish()
     _ = len(low)  # (read by the run through its address: named again past it)
@@ -384,13 +489,48 @@ def _window(mut c: _Call, law_shape: List[Int], count: Int, centre_order: Int, c
 def _standardized(mut c: _Call, mut means: LawMeans, n: Int) -> Int:
     """E ((y - mean) / deviation)^n, a row."""
     var count = means.law.count
-    if n <= 2:
+    if n <= 2 and c.way != LW_NORMALIZE:
         return c.run.constant(D64_ZERO if n == 1 else D64_ONE, count)
     var mean = means.mean(c.run)
     var spread = means.about(c.run, mean, 2)
     var moment = c.run.copy_of(means.about(c.run, mean, n), count)
     c.run.cell(DLC_STANDARD, count, moment, spread, n)
     return moment
+
+
+def _formed_closed(law: Law) -> Bool:
+    """Every component's moments are closed forms: base laws, at most shifted and scaled, and bins (a table of points has its
+    sum)."""
+    for part in law.parts:  # small-loop(the components)
+        if not part.plain() or part.base == DL_POINTS:
+            return False
+    return True
+
+
+def _check_summary_way(c: _Call, law: Law, summed: Bool, n: Int, kind: Int) raises:
+    """The words a summary of the law takes, against the law and a moment's order and kind (once per call that names one)."""
+    var way = c.way
+    if c.op == LO_MODE:
+        if way == LW_FORMULA and not law_mode_closed(law):
+            _no_way(c, "this distribution's mode has no closed form; use 'optimization'")
+        return
+    var standard = c.op == LO_MOMENT and kind == 2
+    if way == LW_GENERAL:
+        if n > kind:
+            _no_way(c, "only the moment of order 0, the central one of order 1 and the standardized ones of order 1 and 2 are "
+                    + "the same for every distribution")
+    elif way == LW_NORMALIZE:
+        if c.op == LO_MOMENT and not standard:
+            _no_way(c, "it makes a standardized moment of a central one")
+    elif way == LW_QUADRATURE:
+        if standard:
+            _no_way(c, "a standardized moment is made of the central one; use 'normalize'")
+    elif way == LW_FORMULA:
+        if c.op == LO_SKEWNESS or c.op == LO_KURTOSIS or standard:
+            if not _plain_base(law) or (standard and n != 3 and n != 4):
+                _no_way(c, "it has no closed form of its own; use 'normalize'")
+        elif not _formed_closed(law) or (c.op == LO_ENTROPY and (summed or len(law.parts) > 1)) or (summed and n > 4):
+            _no_way(c, "it has no closed form; use 'quadrature'")
 
 
 def _order(c: _Call) raises -> Int:
@@ -407,8 +547,12 @@ def _summary(mut c: _Call) raises -> Int:
     var shape = law.shape.copy()
     var count = law.count
     var summed = law.discrete() and not law.parts[0].is_table()
+    var n = _order(c) if c.op == LO_MOMENT else 0
+    var kind = c.q[_Q_CHOICE]
+    if c.way != LW_NONE:
+        _check_summary_way(c, law, summed, n, kind)
     if c.op == LO_MODE:
-        var mode = law_mode(c.run, law)
+        var mode = law_mode(c.run, law, c.way == LW_OPTIMIZATION)
         c.out(String("result"), shape, mode)
         return c.finish()
     if c.op == LO_MEDIAN:
@@ -424,12 +568,12 @@ def _summary(mut c: _Call) raises -> Int:
     if summed and (c.op == LO_ENTROPY or c.op == LO_LOGENTROPY):
         c.run = LawRun()
         return _window(c, shape, count, -1, False)
-    var n = _order(c) if c.op == LO_MOMENT else 0
-    var kind = c.q[_Q_CHOICE]
-    if summed and n > 4:
+    var by_nodes = c.way == LW_QUADRATURE
+    if summed and (n > 4 or by_nodes):
+        var order = n if c.op == LO_MOMENT else (1 if c.op == LO_MEAN else 2)
         c.run = LawRun()
-        return _window(c, shape, count, n, kind != 0)
-    var means = LawMeans(c.run, law^)
+        return _window(c, shape, count, order, c.op != LO_MEAN and (c.op != LO_MOMENT or kind != 0))
+    var means = LawMeans(c.run, law^, by_nodes)
     var answer: Int
     if c.op == LO_ENTROPY or c.op == LO_LOGENTROPY:
         answer = means.entropy(c.run)
@@ -443,12 +587,21 @@ def _summary(mut c: _Call) raises -> Int:
         answer = c.run.copy_of(means.about(c.run, mean, 2), count)
         if c.op == LO_DEVIATION:
             c.run.cell(DLC_ROOT, count, answer)
+    elif c.way == LW_FORMULA and (c.op != LO_MOMENT or kind == 2):
+        # the skewness or the kurtosis itself, not a central moment over the deviation
+        var third = c.op == LO_SKEWNESS or (c.op == LO_MOMENT and n == 3)
+        answer = means.shape_of(c.run, 2 if third else 3)
+        if not third and not (c.op == LO_KURTOSIS and kind == 1):
+            c.run.cell(DLC_PLUS, count, answer, 3)
     elif c.op == LO_SKEWNESS:
         answer = _standardized(c, means, 3)
     elif c.op == LO_KURTOSIS:
         answer = _standardized(c, means, 4)
         if kind == 1:
             c.run.cell(DLC_PLUS, count, answer, -3)
+    elif by_nodes:
+        var centre = means.zero if kind == 0 else means.mean(c.run)
+        answer = means.about(c.run, centre, n)
     elif kind == 0:
         answer = means.raw(c.run, n) if n > 0 else c.run.constant(D64_ONE, count)
     elif kind == 1:
