@@ -77,13 +77,17 @@ model does not have; non-finite ID or TIME; an observation without a finite DV (
 covariate on a subject's first record; and (lane pmx-gaps-1) a subject that would have more than 32 infusions
 running or 32 ADDL series pending at once in the dosing engine (`nlme_queue_overflow`, one parallel pass over the
 subjects).
+
+THE DEVICE'S BUILD (lane w839): a prediction whose ID and TIME are a slot of the device builds the same words there with
+kernels, never on the host (nlme/records_device.mojo). The bodies are this file's, `nlme_row_words`,
+`nlme_queue_overflow` and `nlme_depot_dose`, and so are the words of every refusal.
 """
 from std.builtin.sort import sort
 from std.sys.info import num_physical_cores
 from core.host_parallel import host_parallelize
 from nlme.arith import is_finite32, nan32
 from nlme.pk import NLME_DOSE_N, HdWords
-from pkpd.bodies import pk_q, pk_ceil
+from pkpd.bodies import pk_q, pk_ceil, pk_min
 from pkpd.codes import PK_METHOD_MODAL, PK_OK, PK_ERR_QUEUE, PK_ROUTE_IV
 from pkpd.engine import (
     PkNoModal, PkOptions, PK_STREAMS_MAX, PK_PENDING_MAX, pk_engine_begin, pk_record_read, pk_record_before,
@@ -97,6 +101,9 @@ from nlme.layout import (
 comptime _FP = MutPointer[Float32, MutAnyOrigin]
 comptime _IP = MutPointer[Int32, MutAnyOrigin]
 comptime _WP = MutPointer[Int, MutAnyOrigin]
+
+#: the words `nlme_queue_overflow` is lent: the X variant's engine words and its dose modifiers (the longer layout)
+comptime NLME_QUEUE_WORDS = HdWords[True].E
 
 # refusal codes of one record
 comptime _OK = 0
@@ -228,34 +235,70 @@ def _col(addr: Int, i: Int, default: Float32) -> Float32:
 
 @always_inline
 def _whole(x: Float32) -> Bool:
-    return is_finite32(x) and Float32(Int(x)) == x
+    """A whole number an int32 word holds. The range test (false for NaN and the infinities too) keeps the conversion
+    defined on every column: past 2^63 a CPU and a GPU convert differently."""
+    return abs(x) < Float32(2147483648.0) and Float32(Int(x)) == x
 
 
+@fieldwise_init
+struct NlmeRow(ImplicitlyCopyable, Movable):
+    """One record's float32 values, an absent column's as its default: 0, no DV a NaN, no EVID `nlme_evid_default`."""
+    var id: Float32
+    var time: Float32
+    var dv: Float32
+    var amt: Float32
+    var evid: Float32
+    var mdv: Float32
+    var rate: Float32
+    var cmt: Float32
+    var ss: Float32
+    var ii: Float32
+    var addl: Float32
+
+
+@always_inline
+def nlme_evid_default(amt: Float32) -> Float32:
+    """EVID where the data has none: a record with an amount is a dose."""
+    return Float32(1.0) if amt > Float32(0.0) else Float32(0.0)
+
+
+@always_inline
 def _normalise(inp: NlmeRecordInput, i: Int, rf: _FP, ri: _IP) -> Int:
-    """Record i's words at row i of rf / ri (input order); its refusal code."""
-    var idv = _col(inp.id, i, nan32())
-    var t = _col(inp.time, i, nan32())
+    """Record i of the host's columns through the one body `nlme_row_words`."""
+    var amt = _col(inp.amt, i, Float32(0.0))
+    var row = NlmeRow(
+        _col(inp.id, i, nan32()), _col(inp.time, i, nan32()), _col(inp.dv, i, nan32()), amt,
+        _col(inp.evid, i, nlme_evid_default(amt)), _col(inp.mdv, i, Float32(0.0)), _col(inp.rate, i, Float32(0.0)),
+        _col(inp.cmt, i, Float32(0.0)), _col(inp.ss, i, Float32(0.0)), _col(inp.ii, i, Float32(0.0)),
+        _col(inp.addl, i, Float32(0.0)))
+    return nlme_row_words(row, model_is_oral(inp.model), inp.need_dv, i, rf, ri)
+
+
+@always_inline
+def nlme_row_words(row: NlmeRow, oral: Bool, need_dv: Bool, i: Int, rf: _FP, ri: _IP) -> Int:
+    """Record i's words at row i of rf / ri (input order); its refusal code. THE ONE BODY of both columns: the host's
+    chunks (`_normalise`) and the device's admission kernel (nlme/records_device.mojo)."""
+    var idv = row.id
+    var t = row.time
     if not is_finite32(idv):
         return _BAD_ID
     if not is_finite32(t):
         return _BAD_TIME
-    var amt = _col(inp.amt, i, Float32(0.0))
-    var ev_f = _col(inp.evid, i, Float32(1.0) if amt > Float32(0.0) else Float32(0.0))
+    var amt = row.amt
+    var ev_f = row.evid
     if not _whole(ev_f) or ev_f < Float32(0.0) or ev_f > Float32(4.0):
         return _BAD_EVID
     var ev = Int(ev_f)
-    var mdv = _col(inp.mdv, i, Float32(0.0))
-    if ev == EVID_OBS and mdv != Float32(0.0):
+    if ev == EVID_OBS and row.mdv != Float32(0.0):
         ev = EVID_OTHER
-    var y = _col(inp.dv, i, nan32())
-    if ev == EVID_OBS and inp.need_dv and not is_finite32(y):
+    var y = row.dv
+    if ev == EVID_OBS and need_dv and not is_finite32(y):
         return _BAD_DV
-    var rate = _col(inp.rate, i, Float32(0.0))
-    var ss_f = _col(inp.ss, i, Float32(0.0))
-    var ii = _col(inp.ii, i, Float32(0.0))
-    var addl_f = _col(inp.addl, i, Float32(0.0))
-    var cmt_f = _col(inp.cmt, i, Float32(0.0))
-    var oral = model_is_oral(inp.model)
+    var rate = row.rate
+    var ss_f = row.ss
+    var ii = row.ii
+    var addl_f = row.addl
+    var cmt_f = row.cmt
     var cmt_word = 0   # the engine's 1-based dose compartment (nlme/layout.mojo RI_CMT)
     var ss = 0
     var addl = 0
@@ -332,8 +375,10 @@ def _normalise(inp: NlmeRecordInput, i: Int, rf: _FP, ri: _IP) -> Int:
     return ok
 
 
-def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int, plain: Bool) -> Int:
-    """Lane pmx-gaps-1: the first sorted row of the subject's rows [r0, r1) at which the dosing engine's queues
+@always_inline
+def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int, plain: Bool, ws: _FP) -> Int:
+    """THE ONE BODY of both columns (nlme/records_device.mojo runs it a thread a subject); `ws`: the caller's words,
+    `NLME_QUEUE_WORDS`, written only for a subject over the bound. Lane pmx-gaps-1: the first sorted row of the subject's rows [r0, r1) at which the dosing engine's queues
     (PK_STREAMS_MAX running infusions, PK_PENDING_MAX pending ADDL series) would overflow, else -1; or (lane w802,
     `plain`: the data has no record form of the X variant) -2 where they overflow only with a stream per earlier
     infusion of a steady-state regimen, which the X variant holds as one train. For the records
@@ -376,7 +421,10 @@ def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int, plain: B
             var copies = 1
             if ss > 0 or addl > 0:
                 # the copies of this row's infusion that can run at once: ceil(dur / II) + 1
-                copies = pk_ceil(pk_q(pk_q(amt, rate), rf[r * RF_STRIDE + RF_II])) + 1
+                # (cut at twice the queue: the bound asks no more, and past 2^63 the whole number is not one value
+                # on every column)
+                copies = pk_ceil(pk_min(pk_q(pk_q(amt, rate), rf[r * RF_STRIDE + RF_II]),
+                                        Float32(2 * PK_STREAMS_MAX))) + 1
             streams += copies
         if addl > 0:
             pend += 1
@@ -387,35 +435,35 @@ def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int, plain: B
         return -1
     # the engine's own events, first as the X variant holds them (a steady-state regimen's earlier infusions one
     # train): an overflow there is the data's in every variant, refused by its row
-    var row = _queue_events[True](model, rf, ri, r0, r1)
+    var row = _queue_events[True](model, rf, ri, r0, r1, ws)
     if row >= 0:
         return row
     # then, where the fit could still run the X False variant (`plain`: no record form of the X variant in the
     # data, so these rows are ones the engine's PK_METHOD_MODAL knows), as that variant holds them, a stream per
     # infusion: an overflow there means the fit needs the trains (-2: `NlmeRecords.trains`)
-    if plain and _queue_events[False](model, rf, ri, r0, r1) >= 0:
+    if plain and _queue_events[False](model, rf, ri, r0, r1, ws) >= 0:
         return -2
     return -1
 
 
-def _queue_events[X: Bool](model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int) -> Int:
+@always_inline
+def _queue_events[X: Bool](model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int, wsp: _FP) -> Int:
     """`nlme_queue_overflow`'s engine run for one subject over the bound: the dosing engine's own events with an
     empty state (`PkNoModal`: the streams and pending series and nothing else) at the pass variant X (nlme/pk.mojo
-    `HdWords`); the first row at which a queue overflows, else -1."""
+    `HdWords`), in the caller's words `wsp` (`HdWords[X].E` at least: the engine's, then the dose modifiers); the
+    first row at which a queue overflows, else -1."""
     var n = NLME_DOSE_N if model_is_oral(model) else 1
     var opt = PkOptions(PK_ROUTE_IV, n, False, Float32(1e-3), Float32(1e-6), Float32(0.0), Float32(0.0), 0,
                         Float32(1e-6), Float32(1e-9), 0)
-    var ws = Array[Float32, HdWords[X].EW](uninitialized=True)
-    var dm = Array[Float32, 4 * NLME_DOSE_N](fill=Float32(0.0))
     var iv = Array[Int32, 1](fill=Int32(0))
-    var wsp = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var dmp = dm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var dmp = wsp + HdWords[X].EW
     var ivp = iv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var e = pk_engine_begin[HdWords[X].METHOD, RF_STRIDE](opt, 0, 0, rf, r0, r1)
     e.next_stop = r0 + 1
+    for c in range(4 * NLME_DOSE_N):  # small-loop(the dose modifiers: bioavailability 1, no lag)
+        dmp[c] = Float32(1.0) if c < n else Float32(0.0)
     for c in range(n):
-        dm[c] = Float32(1.0)
-        ws[e.r + c] = Float32(0.0)
+        wsp[e.r + c] = Float32(0.0)
     var st = PkNoModal()
     var t_prev = e.t_cur
     for r in range(r0, r1):  # driver-loop: over one subject's rows, in time order (admission, once per call)
@@ -426,14 +474,10 @@ def _queue_events[X: Bool](model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int) -> In
             s = pk_record_after[HdWords[X].METHOD, PkNoModal, RF_STRIDE, RI_STRIDE](
                 e, st, opt, wsp, ivp, wsp, 0, ivp, dmp, 0, rf, ri, d)
         if s == PK_ERR_QUEUE:
-            _ = ws^
-            _ = dm^
             _ = iv^
             return r
         if s != PK_OK:
             break
-    _ = ws^
-    _ = dm^
     _ = iv^
     return -1
 
@@ -450,6 +494,47 @@ def nlme_rate_param_check(rec: NlmeRecords, has_r: Bool, has_d: Bool) raises:
         raise Error("ValueError: RATE -2 takes the model's infusion duration D1, which this model does not have "
                     + "(record " + String(rec.rate_d) + "); name 'D1' in dose_parameters (NONMEM: $PK D1 = ...), or "
                     + "give RATE as AMT over the duration")
+
+
+#: `nlme_depot_dose`'s answers
+comptime NLME_DEPOT_OTHER = 0     # no dose into CMT 1, or a plain bolus
+comptime NLME_DEPOT_X = 1         # an infusion or an SS 1 dose
+comptime NLME_DEPOT_SS2 = 2       # an SS 2 dose
+
+
+@always_inline
+def nlme_depot_dose(rf: _FP, ri: _IP, r: Int) -> Int:
+    """What a fit that estimates a dose parameter needs to know of record row r (`nlme_dose_param_check`; one body
+    with the device's gather kernel, nlme/records_device.mojo)."""
+    var ev = Int(ri[r * RI_STRIDE + RI_EVID])
+    if ev != EVID_DOSE and ev != EVID_RESET_DOSE:
+        return NLME_DEPOT_OTHER
+    if Int(ri[r * RI_STRIDE + RI_CMT]) != 1:
+        return NLME_DEPOT_OTHER
+    var ss = Int(ri[r * RI_STRIDE + RI_SS])
+    if ss == 2:
+        return NLME_DEPOT_SS2
+    if rf[r * RF_STRIDE + RF_RATE] != Float32(0.0) or ss > 0:
+        return NLME_DEPOT_X
+    return NLME_DEPOT_OTHER
+
+
+def nlme_ss2_lag_refusal(record: Int) -> String:
+    return ("ValueError: record " + String(record) + " is an SS 2 dose into CMT 1; with ALAG1 estimated "
+            + "(dose_parameters) a steady state cannot be added to the amounts already there (SS 2 under a lag time); "
+            + "give SS 1, or the regimen's doses as records")
+
+
+def nlme_queue_refusal(record: Int) -> String:
+    return ("ValueError: more than " + String(PK_STREAMS_MAX) + " infusions running, or more than "
+            + String(PK_PENDING_MAX) + " records with additional doses (ADDL) still to come, at once in one subject "
+            + "(record " + String(record) + "); the dosing engine holds at most " + String(PK_STREAMS_MAX)
+            + " of each per subject")
+
+
+def nlme_covariate_refusal(record: Int) -> String:
+    return ("ValueError: the covariates of each subject's first record must be finite (record " + String(record)
+            + ")")
 
 
 def nlme_dose_param_check(rec: NlmeRecords, alag: Bool) raises -> Bool:
@@ -472,19 +557,15 @@ def nlme_dose_param_check(rec: NlmeRecords, alag: Bool) raises -> Bool:
 
     def subject(s: Int) {imm fp, imm rf, imm ri, imm off, imm alag}:
         for r in range(Int(off[s]), Int(off[s + 1])):  # driver-loop: over one subject's rows (admission, once per call)
-            var ev = Int(ri[r * RI_STRIDE + RI_EVID])
-            if ev != EVID_DOSE and ev != EVID_RESET_DOSE:
+            var form = nlme_depot_dose(rf, ri, r)
+            if form == NLME_DEPOT_OTHER:
                 continue
-            if Int(ri[r * RI_STRIDE + RI_CMT]) != 1:
-                continue
-            var ss = Int(ri[r * RI_STRIDE + RI_SS])
-            if rf[r * RF_STRIDE + RF_RATE] != Float32(0.0) or ss > 0:
-                if alag and ss == 2:
-                    fp[s] = r
-                    return
-                fp[s] = -2
-                if not alag:
-                    return
+            if alag and form == NLME_DEPOT_SS2:
+                fp[s] = r
+                return
+            fp[s] = -2
+            if not alag:
+                return
 
     host_parallelize(subject, n_sub)
     var x = False
@@ -493,9 +574,7 @@ def nlme_dose_param_check(rec: NlmeRecords, alag: Bool) raises -> Bool:
             if first[s] == -2:
                 x = True
                 continue
-            raise Error("ValueError: record " + String(rec.order[first[s]]) + " is an SS 2 dose into CMT 1; with "
-                        "ALAG1 estimated (dose_parameters) a steady state cannot be added to the amounts already "
-                        "there (SS 2 under a lag time); give SS 1, or the regimen's doses as records")
+            raise Error(nlme_ss2_lag_refusal(rec.order[first[s]]))
     _ = first^
     return x
 
@@ -644,7 +723,11 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     var plain = out.rate_r < 0 and out.rate_d < 0 and out.steady < 0
 
     def queues(sidx: Int) {imm sfp, imm sip, imm offp, imm ovp, imm model, imm plain}:
-        ovp[sidx] = nlme_queue_overflow(model, sfp, sip, Int(offp[sidx]), Int(offp[sidx + 1]), plain)
+        # the engine's words on the task's own stack: not written unless the subject is over the bound
+        var ws = Array[Float32, NLME_QUEUE_WORDS](uninitialized=True)
+        ovp[sidx] = nlme_queue_overflow(model, sfp, sip, Int(offp[sidx]), Int(offp[sidx + 1]), plain,
+                                        ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+        _ = ws^
 
     host_parallelize(queues, n_sub)
     for sidx in range(n_sub):  # driver-loop: over the subjects' overflow words, in order (the first one named)
@@ -653,10 +736,7 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
                 # held as one train by the X variant (the test above is the one every subject took before)
                 out.trains = True
                 continue
-            raise Error("ValueError: more than " + String(PK_STREAMS_MAX) + " infusions running, or more than "
-                        + String(PK_PENDING_MAX) + " records with additional doses (ADDL) still to come, at once in "
-                        + "one subject (record " + String(order[overflow[sidx]]) + "); the dosing engine holds at "
-                        + "most " + String(PK_STREAMS_MAX) + " of each per subject")
+            raise Error(nlme_queue_refusal(order[overflow[sidx]]))
     _ = overflow^
     # per subject: the covariates
     var ncov = inp.ncov
@@ -682,8 +762,7 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
         host_parallelize(subject, n_sub)
     for sidx in range(n_sub):  # driver-loop: over the subjects' refusal words, in order
         if bad_cov[sidx] != 0:
-            raise Error("ValueError: the covariates of each subject's first record must be finite (record "
-                        + String(order[Int(out.sub_off[sidx])]) + ")")
+            raise Error(nlme_covariate_refusal(order[Int(out.sub_off[sidx])]))
     out.order = order^
     _ = raw_f^
     _ = raw_i^
