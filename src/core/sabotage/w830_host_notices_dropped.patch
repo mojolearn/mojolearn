@@ -43,15 +43,3 @@ diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
          var said: List[String] = [host_ran_text(String("optimize.isotonic_regression"),
              String("listing the pools and summing their weights"), String("they are read off the fitted values on the host"))]
          var kinds: List[Int] = [_NOTICE_USER]
-diff --git a/x_prep/utils_fn_entry.mojo b/x_prep/utils_fn_entry.mojo
---- a/x_prep/utils_fn_entry.mojo
-+++ b/x_prep/utils_fn_entry.mojo
-@@ -1281,7 +1281,7 @@
-     else:
-         raise Error("TypeError: " + who + ": the matrix' values are float32, float64, int32 or int64")
-     fields.alloc_ints(3, [2], [rows, cols])
--    comptime if HOST_RAN_REPORTS:
-+    comptime if HOST_RAN_REPORTS and False:  # SABOTAGE (w830-host-notices-dropped)
-         fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("utils.sparsefuncs." + who,
-             String("the exchange of the stored entries"),
-             String("the entries of a host matrix are put in another order and no number is computed")))

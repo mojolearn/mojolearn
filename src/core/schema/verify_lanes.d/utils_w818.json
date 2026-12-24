@@ -28,7 +28,7 @@
    "note": "[[1, 0], [0, 2], [3, 4]], rows 0 and 2 exchanged: [[3, 4], [0, 2], [1, 0]], float64 as given",
    "function": "utils.sparsefuncs.inplace_swap_row", "values": [{"key": "m", "kind": "int", "integer": 0}, {"key": "n", "kind": "int", "integer": 2}],
    "arrays": [{"key": "X", "dtype": "F64", "index": "I32", "csr": {"rows": 3, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0], "indices": [0, 1, 0, 1], "indptr": [0, 1, 2, 4]}}],
-   "expect": [{"name": "X.data", "values": [3.0, 4.0, 2.0, 1.0], "tolerance": 0, "dtype": "F64"}, {"name": "X.indices", "values": [0, 1, 1, 0], "tolerance": 0}, {"name": "X.indptr", "values": [0, 2, 3, 4], "tolerance": 0}, {"name": "notices", "contains": "mojolearn utils.sparsefuncs.inplace_swap_row: the exchange of the stored entries ran on the CPU for this GPU request", "column": "gpu"}, {"name": "notices", "absent": true, "column": "cpu"}],
+   "expect": [{"name": "X.data", "values": [3.0, 4.0, 2.0, 1.0], "tolerance": 0, "dtype": "F64"}, {"name": "X.indices", "values": [0, 1, 1, 0], "tolerance": 0}, {"name": "X.indptr", "values": [0, 2, 3, 4], "tolerance": 0}, {"name": "notices", "absent": true}],
    "expect_source": "by hand (note)"},
   {"lane": "identity.fn-utils-swap-column-csr", "old_case": "none: lane w818", "profile": "identity",
    "note": "the same matrix, columns 0 and -1 exchanged: [[0, 1], [2, 0], [4, 3]], a row's entries in their old order",

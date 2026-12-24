@@ -39,7 +39,8 @@ comptime UT_MODE_FOLD = 12
 comptime UT_MERGE = 13
 comptime UT_RDIST = 14
 comptime UT_CARTESIAN = 15
-comptime UT_N = 16
+comptime UT_SWAP = 16
+comptime UT_N = 17
 
 #: UT_SUM's KIND: the values that are not NaN, or 1 for each value that is not zero (a NaN is not zero)
 comptime UT_TAKE_VALUES = 0
@@ -467,6 +468,38 @@ def ut_cartesian_unit(t: Int, f: FP, q: IP):
     f.bitcast[UInt32]().unsafe_store(p(q, 4) + t, word)
 
 
+@always_inline
+def _swap_source(e: Int, a0: Int, a1: Int, b0: Int, b1: Int) -> Int:
+    """The stored entry that comes to place e when the runs [a0, a1) and [b0, b1) (a1 <= b0) change places: the second
+    run, what lay between them, the first run; every other place keeps its own."""
+    if e < a0 or e >= b1:
+        return e
+    if e < a0 + (b1 - b0):
+        return b0 + (e - a0)
+    if e < b1 - (a1 - a0):
+        return a1 + (e - a0 - (b1 - b0))
+    return a0 + (e - (b1 - (a1 - a0)))
+
+
+def ut_swap_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, WORDS, A0, A1, B0, B1, POS, ONE, TWO, OUT]; t = e * WORDS + w (lane w830: utils.sparsefuncs'
+    inplace_swap_row and inplace_swap_column). Word w of the stored entry that comes to place e when the rows of entries
+    [A0, A1) and [B0, B1) change places (all 0: none does), read at POS[entry] when POS >= 0. With ONE >= 0 the word is a
+    column number and ONE and TWO change places. The words are moved, never read as numbers of the matrix."""
+    var words = p(q, 1)
+    var e = t // words
+    var source = _swap_source(e, p(q, 2), p(q, 3), p(q, 4), p(q, 5))
+    if p(q, 6) >= 0:
+        source = ldi(f, p(q, 6) + source)
+    var word = f.bitcast[UInt32]().unsafe_load(p(q, 0) + source * words + t - e * words)
+    if p(q, 7) >= 0:
+        if Int(word) == p(q, 7):
+            word = UInt32(p(q, 8))
+        elif Int(word) == p(q, 8):
+            word = UInt32(p(q, 7))
+    f.bitcast[UInt32]().unsafe_store(p(q, 9) + t, word)
+
+
 def run_ut_unit[KIND: Int](t: Int, f: FP, q: IP):
     comptime if KIND == UT_SUM:
         ut_sum_unit(t, f, q)
@@ -500,3 +533,5 @@ def run_ut_unit[KIND: Int](t: Int, f: FP, q: IP):
         ut_rdist_unit(t, f, q)
     comptime if KIND == UT_CARTESIAN:
         ut_cartesian_unit(t, f, q)
+    comptime if KIND == UT_SWAP:
+        ut_swap_unit(t, f, q)

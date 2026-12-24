@@ -1,7 +1,7 @@
 {
   "module": "utils.sparsefuncs",
   "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the numerical helpers of sklearn.utils): scikit-learn 1.9.1 sklearn/utils/sparsefuncs.py, names, parameters, order and return forms. Operations 12 .. 17 and 21 .. 23 of mojolearn.utils.functions.v1 (x_prep/utils_fn_entry.mojo).",
-  "note": "scikit-learn takes a CSR or CSC matrix alone; these take a dense array too. A reduction of a sparse matrix is the dense matrix's, word for word: the program lays the matrix out in its own device words first, so rows times columns must be below 2**31. IN PLACE is the adapter's contract: the entry answers a new matrix. Python writes it back into the three arrays of the SciPy matrix given (python_in_place; python_capi _in_place_call) and returns nothing, as scikit-learn does; C, C++, Rust, Go, Mojo, Julia, R, MATLAB and Lean lend a sparse matrix read-only and return the changed one. The two swaps only move a host matrix' entries, on the host on every column, so they take no device. inplace_csr_column_scale, inplace_csr_row_scale, inplace_swap_row_csr and inplace_swap_row_csc are the same functions for one storage order.",
+  "note": "scikit-learn takes a CSR or CSC matrix alone; these take a dense array too. A reduction of a sparse matrix is the dense matrix's, word for word: the program lays the matrix out in its own device words first, so rows times columns must be below 2**31. IN PLACE is the adapter's contract: the entry answers a new matrix. Python writes it back into the three arrays of the SciPy matrix given (python_in_place; python_capi _in_place_call) and returns nothing, as scikit-learn does; C, C++, Rust, Go, Mojo, Julia, R, MATLAB and Lean lend a sparse matrix read-only and return the changed one. The two swaps move a matrix' entries, one unit a word on the call's device; no value is changed. inplace_csr_column_scale, inplace_csr_row_scale, inplace_swap_row_csr and inplace_swap_row_csc are the same functions for one storage order.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -115,7 +115,7 @@
     {
       "name": "inplace_swap_row",
       "doc": "Exchange rows m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_row (and inplace_swap_row_csr, inplace_swap_row_csc for one storage order). A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 2], [1, 0].",
-      "signature": ["X", "m", "n"],
+      "signature": ["X", "m", "n", "*", "device"],
       "python_in_place": {"transposed": "utils.sparsefuncs.inplace_swap_column", "reorders": true},
       "entry": {"operation": 22}, "dims": {"rows": null, "cols": null},
       "arrays": [
@@ -123,7 +123,8 @@
       ],
       "params": [
         {"name": "m", "type": "number", "required": true, "default": null, "integral_only": true, "positions": true, "pack": {"int": 27}, "kind_texts": ["", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers"], "stage": "construct", "value": "int", "doc": "The first row."},
-        {"name": "n", "type": "number", "required": true, "default": null, "integral_only": true, "positions": true, "pack": {"int": 28}, "kind_texts": ["", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers"], "stage": "construct", "value": "int", "doc": "The second row."}
+        {"name": "n", "type": "number", "required": true, "default": null, "integral_only": true, "positions": true, "pack": {"int": 28}, "kind_texts": ["", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers"], "stage": "construct", "value": "int", "doc": "The second row."},
+        "device"
       ],
       "outputs": [{"name": "X", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The changed matrix."}],
       "conformance": {"refusal": {"param": "m", "kind": "float", "value": 0.5, "text": "TypeError: m and n should be scalar integers"},
@@ -132,7 +133,7 @@
     {
       "name": "inplace_swap_column",
       "doc": "Exchange columns m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_column. A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype; a row's entries keep their order, so its columns may no longer ascend. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 1], [2, 0].",
-      "signature": ["X", "m", "n"],
+      "signature": ["X", "m", "n", "*", "device"],
       "python_in_place": {"transposed": "utils.sparsefuncs.inplace_swap_row", "reorders": true},
       "entry": {"operation": 23}, "dims": {"rows": null, "cols": null},
       "arrays": [
@@ -140,7 +141,8 @@
       ],
       "params": [
         {"name": "m", "type": "number", "required": true, "default": null, "integral_only": true, "positions": true, "pack": {"int": 27}, "kind_texts": ["", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers"], "stage": "construct", "value": "int", "doc": "The first column."},
-        {"name": "n", "type": "number", "required": true, "default": null, "integral_only": true, "positions": true, "pack": {"int": 28}, "kind_texts": ["", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers"], "stage": "construct", "value": "int", "doc": "The second column."}
+        {"name": "n", "type": "number", "required": true, "default": null, "integral_only": true, "positions": true, "pack": {"int": 28}, "kind_texts": ["", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers"], "stage": "construct", "value": "int", "doc": "The second column."},
+        "device"
       ],
       "outputs": [{"name": "X", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The changed matrix."}],
       "conformance": {"refusal": {"param": "m", "kind": "float", "value": 0.5, "text": "TypeError: m and n should be scalar integers"},

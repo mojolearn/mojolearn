@@ -41,11 +41,9 @@ from core.fn_entry_kit import (
 from core.fn_words import fn_word_int
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_abi import MemberMatrix
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
 from core.member_labels import MEMBER_LABELS_TEXT
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.sparse_admit import SPARSE_COO, sparse_admit_csr32, sparse_desc_read
@@ -64,7 +62,7 @@ from x_prep.utils_units import (
     UT_CARTESIAN, UT_FOLD, UT_FORM_COUNT, UT_FORM_COUNT_FLOAT, UT_FORM_ROOT, UT_FORM_SUM, UT_MERGE, UT_MINMAX,
     UT_MINMAX_FOLD, UT_MODE, UT_MODE_FOLD, UT_RDIST, UT_RD_HAVERSINE, UT_RD_HAVERSINE_BACK, UT_RD_POWER,
     UT_RD_POWER_ROOT, UT_RD_ROOT, UT_RD_SAME, UT_RD_SQUARE, UT_ROW_OF, UT_SCALE, UT_SHIFT, UT_SIGN, UT_SIGN_FOLD, UT_SS,
-    UT_SUM, UT_TAKE_NONZERO, UT_TAKE_VALUES, UT_VAR,
+    UT_SUM, UT_SWAP, UT_TAKE_NONZERO, UT_TAKE_VALUES, UT_VAR,
 )
 
 comptime UTILS_FN_ABI = "mojolearn.utils.functions.v1"
@@ -1207,24 +1205,11 @@ def _median_columns(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     return fields.mint()
 
 
-def _moved[T: DType](src: Int, dst: Int, count: Int, places: List[Int]):
-    """`count` stored values of T, value e of the answer from place places[e] of the caller's, over the host's cores."""
-    var from_ = fn_lent[T](src, count)
-    var to = fn_lent[T](dst, count)
-    var tasks = max(1, host_predict_task_count_work(count, count))
-    var chunk = host_predict_chunk(count, tasks)
-
-    def _move(t: Int) {imm from_, imm to, imm places, imm count, imm chunk}:
-        for e in range(t * chunk, min(count, (t + 1) * chunk)):  # native data loop (this task's stored values)
-            to[e] = from_[places[e]]
-
-    host_parallelize(_move, tasks)
-
-
 def _swap(columns: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """`inplace_swap_row(X, m, n)` / `inplace_swap_column(X, m, n)`: the CSR matrix with two of its rows, or columns,
-    exchanged, its values the caller's own words in the caller's dtype. Nothing is computed: the entries of a host matrix
-    are put in another order, on the host on every column, which a GPU library says in a notice. The entries keep their order inside a row, as scikit-learn's."""
+    exchanged, its values the caller's own words in the caller's dtype. The entries move in one unit a word (x_prep/
+    utils_units.mojo UT_SWAP: where an entry comes from follows from the two rows' four offsets alone), on the column's
+    device; the entries keep their order inside a row, as scikit-learn's."""
     var who = String("inplace_swap_column" if columns else "inplace_swap_row")
     if (q[_Q_DTYPE] & MEMBER_LAYOUT_SPARSE) == 0:
         raise Error("TypeError: Expected a CSR or CSC sparse matrix, got a dense array. (" + who + ")")
@@ -1239,52 +1224,43 @@ def _swap(columns: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var d = sparse_desc_read(a[0], rows, cols, who)
     if d.layout == SPARSE_COO or d.data == 0:
         raise Error("TypeError: Expected a CSR or CSC sparse matrix with values, got another. (" + who + ")")
+    var words = 1  # the 4-byte words of a stored value
+    if d.data_dtype == FN_F64 or d.data_dtype == FN_I64:
+        words = 2
+    elif d.data_dtype != FN_F32 and d.data_dtype != FN_I32:
+        raise Error("TypeError: " + who + ": the matrix' values are float32, float64, int32 or int64")
     var held = sparse_admit_csr32(d, who, False, True, False)
     var indptr = fn_lent[DType.int32](held.block[0], rows + 1)
-    var indices = fn_lent[DType.int32](held.block[1], d.nnz)
     var fields = _named([String("X.indptr"), String("X.indices"), String("X.data"), String("X.shape")],
                         [FN_I64, FN_I32, d.data_dtype, FN_I64])
     var offsets = fn_lent[DType.int64](fields.alloc(0, [rows + 1]), rows + 1)
-    var minor = fn_lent[DType.int32](fields.alloc(1, [d.nnz]), d.nnz)
+    var minor = fields.alloc(1, [d.nnz])
     var values = fields.alloc(2, [d.nnz])
-    var places = List[Int](length=d.nnz, fill=0)
-    offsets[0] = Int64(0)
-    for r in range(rows):  # driver-loop: over the CSR row offsets (each needs the one before)
-        var s = r if columns or (r != one and r != two) else (two if r == one else one)
-        offsets[r + 1] = offsets[r] + Int64(indptr[s + 1] - indptr[s])
-    var tasks = max(1, host_predict_task_count_work(rows, d.nnz))
-    var chunk = host_predict_chunk(rows, tasks)
-
-    def _rows(t: Int) {mut places, imm held, imm indptr, imm indices, imm offsets, imm minor, imm rows, imm chunk,
-                       imm columns, imm one, imm two}:
-        for r in range(t * chunk, min(rows, (t + 1) * chunk)):  # native data loop (this task's rows)
-            var s = r if columns or (r != one and r != two) else (two if r == one else one)
-            var at = Int(offsets[r])
-            for e in range(Int(indptr[s]), Int(indptr[s + 1])):
-                var c = Int(indices[e])
-                if columns and (c == one or c == two):
-                    c = two if c == one else one
-                minor[at] = Int32(c)
-                places[at] = Int(held.pos[e]) if len(held.pos) > 0 else e
-                at += 1
-
-    host_parallelize(_rows, tasks)
-    _ = held^  # read above
-    if d.data_dtype == FN_F32:
-        _moved[DType.float32](d.data, values, d.nnz, places)
-    elif d.data_dtype == FN_F64:
-        _moved[DType.float64](d.data, values, d.nnz, places)
-    elif d.data_dtype == FN_I32:
-        _moved[DType.int32](d.data, values, d.nnz, places)
-    elif d.data_dtype == FN_I64:
-        _moved[DType.int64](d.data, values, d.nnz, places)
-    else:
-        raise Error("TypeError: " + who + ": the matrix' values are float32, float64, int32 or int64")
+    # the two rows' entries, the earlier row first; all 0 where no row moves
+    var runs: List[Int] = [0, 0, 0, 0]
+    var lo = min(one, two)
+    var hi = max(one, two)
+    if not columns and lo != hi:
+        runs = [Int(indptr[lo]), Int(indptr[lo + 1]), Int(indptr[hi]), Int(indptr[hi + 1])]
+    var longer = Int64((runs[3] - runs[2]) - (runs[1] - runs[0]))
+    for r in range(rows + 1):  # driver-loop: over the CSR row offsets (structure)
+        offsets[r] = Int64(indptr[r]) + (longer if r > lo and r <= hi else Int64(0))
+    if d.nnz > 0:
+        var p = _Program()
+        var numbers = p.given(held.block[1], d.nnz)
+        var stored = p.given(d.data, words * d.nnz)
+        var places = p.given(Int(held.pos.unsafe_ptr()), d.nnz) if len(held.pos) > 0 else -1
+        var minor_at = p.prog.alloc(d.nnz)
+        var values_at = p.prog.alloc(words * d.nnz)
+        prep_program_stage(p.prog.program, SP_UT_BASE + UT_SWAP, d.nnz, numbers, 1, runs[0], runs[1], runs[2], runs[3], -1,
+                           one if columns else -1, two if columns else -1, minor_at)
+        prep_program_stage(p.prog.program, SP_UT_BASE + UT_SWAP, words * d.nnz, stored, words, runs[0], runs[1], runs[2],
+                           runs[3], places, -1, -1, values_at)
+        var ran = p.run()
+        _copy_f32(ran.address() + 4 * minor_at, minor, d.nnz)
+        _copy_f32(ran.address() + 4 * values_at, values, words * d.nnz)
+    _ = held^  # its words were the program's owners
     fields.alloc_ints(3, [2], [rows, cols])
-    comptime if HOST_RAN_REPORTS:
-        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("utils.sparsefuncs." + who,
-            String("the exchange of the stored entries"),
-            String("the entries of a host matrix are put in another order and no number is computed")))
     return fields.mint()
 
 

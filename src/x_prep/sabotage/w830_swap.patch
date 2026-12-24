@@ -1,0 +1,18 @@
+--- a/x_prep/utils_units.mojo
++++ b/x_prep/utils_units.mojo
+@@ -488,13 +488,13 @@
+     column number and ONE and TWO change places. The words are moved, never read as numbers of the matrix."""
+     var words = p(q, 1)
+     var e = t // words
+-    var source = _swap_source(e, p(q, 2), p(q, 3), p(q, 4), p(q, 5))
++    var source = _swap_source(e, 0, 0, 0, 0)  # SABOTAGE w830-swap: every entry stays where it was (the one body, both columns)
+     if p(q, 6) >= 0:
+         source = ldi(f, p(q, 6) + source)
+     var word = f.bitcast[UInt32]().unsafe_load(p(q, 0) + source * words + t - e * words)
+     if p(q, 7) >= 0:
+         if Int(word) == p(q, 7):
+-            word = UInt32(p(q, 8))
++            word = UInt32(p(q, 7))  # SABOTAGE w830-swap: both columns are the first
+         elif Int(word) == p(q, 8):
+             word = UInt32(p(q, 7))
+     f.bitcast[UInt32]().unsafe_store(p(q, 9) + t, word)
