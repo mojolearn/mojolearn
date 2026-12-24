@@ -1,49 +1,92 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE SYMBOLIC STEP OF A SPARSE LU (lane w786, 2026-12-23): from the structure of a square A and a column ordering, the
-fronts decomposition/sparse_lu_cells.mojo eliminates, their places and the order they are taken in.
+"""THE SYMBOLIC STEP OF A SPARSE LU (lanes w786 and w791, 2026-12-23): from the structure of a square A and a column
+ordering, the elimination tree of the columns (`column_tree`, which decomposition/sparse_column_lu_run.mojo reads too) and
+the fronts decomposition/sparse_lu_cells.mojo eliminates, their places and the order they are taken in (`lu_plan`).
 
   1. The column elimination tree: the elimination tree of A^T A (Liu's algorithm with the rows of A as cliques, so the
-     product is never formed), then a postorder of it, so that a subtree's columns are neighbours. Whatever rows the
-     pivoting takes, columns of different subtrees never meet (Gilbert and Ng 1993).
+     product is never formed), then a postorder of it, so that a subtree's columns are neighbours, and so are the rows
+     whose first column is among them. Whatever rows the pivoting takes, columns of different subtrees never meet
+     (Gilbert and Ng 1993).
   2. The fronts: consecutive columns of one structure in the Cholesky factor of A^T A, a bound of U's under any pivoting,
      are one front; a subtree of at most `relax` columns is one front too, its structures joined (SuperLU's relaxed
      supernodes).
   3. The levels: a front comes after its children. The fronts of one level are independent: they are eliminated, and
      solved with, side by side.
 
+NO PIVOT IS EVER DELAYED. A front's rows are every row that can hold a number in one of its pivot columns: the rows of A
+that start there and all the rows its children did not use. So a pivot row never lies outside the front, a child's update
+is whole rows, copied to rows of the parent that nothing else writes, and there is no sum to assemble.
+
 The numbers are structural, so the storage is fixed before a pivot is known. A matrix with a zero row or column, or with
-fewer rows than some of its columns need, is singular whatever its values and is refused here.
+fewer rows than some of its columns need, is singular whatever its values (`singular`). One whose fronts would hold more
+than `most` words (a row of A with an entry in most columns makes every front as wide as A) is `wide`: the caller factors
+it by columns, in the storage its factors take.
 
 permc_spec='NATURAL' answers the columns in their own order (perm_c the identity, as SciPy's): the postorder only
 renumbers independent columns, so the factors of the order as given are these with their rows and columns renamed
 (`label`).
 
 SERIAL BY NATURE, ON THE HOST ON EVERY COLUMN: a column's place depends on the columns before it. It reads the structure,
-never a value. The places of A's entries are independent of each other and are found over the host's cores. State: none."""
+never a value, and a factorization's record says so (its field `execution`). The places of A's entries are independent of
+each other and are found over the host's cores. State: none."""
 from std.builtin.sort import sort
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from decomposition.sparse_lu_cells import (
-    F_COLS, F_FACTOR, F_FIRST, F_IDS, F_LIST, F_MAP, F_MARKS, F_PARENT, F_PIVOTS, F_ROWS, F_SCAN, F_START, F_VALUES,
+    F_COLS, F_FACTOR, F_FIRST, F_IDS, F_LIST, F_MAP, F_PARENT, F_PIVOTS, F_ROWS, F_SCAN, F_START, F_VALUES,
     LU_CHUNK, LU_FRONT, LU_SMALL_WORDS, LU_SUMS, LU_TILE, SUM_CHUNKS, SUM_COLS, SUM_PIVOTS, SUM_ROWS, SUM_TILES, Z_PIVOTS,
 )
 from decomposition.sparse_lu_order import PERMC_NATURAL, column_order
-from decomposition.sparse_matrix64 import SpCsr, SpI32, sp_tasks
+from decomposition.sparse_matrix64 import SpCsr, sp_tasks
 from decomposition.structured_run import StWords
-from x_decomp.cells import I32Ptr
 
 #: SciPy's refusal of a singular matrix by a factorization (spsolve has words of its own)
 comptime LU_SINGULAR = "RuntimeError: Factor is exactly singular"
-#: the most words of the fronts (8 TiB: past any device's memory, before an allocation is asked for)
-comptime _MOST_WORDS = 1 << 40
+#: the most words of the fronts (8 GiB) and of their lists: a larger plan is `wide`
+comptime LU_MOST_WORDS = 1 << 30
+comptime _MOST_LISTED = 1 << 27
+
+
+struct ColumnTree(Movable):
+    """The columns of a square A in elimination order (`column[k]` A's column at k, `place` its inverse), `parent` and
+    the size `below` of each subtree, the rows by their first column (`row_of[row_at[k]] ..` those that start at k, `turn`
+    a row's number among them) and the name each column is answered by."""
+    var n: Int
+    var column: List[Int32]
+    var place: List[Int]
+    var parent: List[Int]
+    var below: List[Int]
+    var label: List[Int32]
+    var lead: List[Int]
+    var row_at: List[Int]
+    var row_of: List[Int]
+    var turn: List[Int]
+    #: a row of A has no entry
+    var singular: Bool
+
+    def __init__(out self, n: Int):
+        self.n = n
+        self.column = List[Int32](capacity=n)
+        self.place = List[Int](length=n, fill=0)
+        self.parent = List[Int](length=n, fill=-1)
+        self.below = List[Int](length=n, fill=1)
+        self.label = List[Int32](capacity=n)
+        self.lead = List[Int](capacity=n)
+        self.row_at = List[Int](length=n + 1, fill=0)
+        self.row_of = List[Int](length=n, fill=0)
+        self.turn = List[Int](length=n, fill=0)
+        self.singular = False
 
 
 struct LuPlan(Movable):
     """The fronts of one structure."""
     var n: Int
     var fronts: Int
+    #: singular whatever the values; too large for fronts. Either: nothing below is made
+    var singular: Bool
+    var wide: Bool
     #: the schedule's places: level l is level_at[l] .. level_at[l + 1], its small fronts end at small_at[l]
     var level_at: List[Int]
     var small_at: List[Int]
@@ -64,6 +107,8 @@ struct LuPlan(Movable):
     def __init__(out self) raises:
         self.n = 0
         self.fronts = 0
+        self.singular = False
+        self.wide = False
         self.level_at = List[Int]()
         self.small_at = List[Int]()
         self.pivots = List[Int]()
@@ -133,70 +178,73 @@ def _postorder(parent: List[Int]) -> List[Int]:
     return made^
 
 
-def _place_in(list: I32Ptr, count: Int, column: Int32) -> Int:
-    """The place of `column` among `count` ascending columns, one of which it is."""
+def column_tree(a: SpCsr, t: SpCsr, spec: Int) raises -> ColumnTree:
+    """The elimination tree of the square A's columns (t = A^T) in the ordering `spec`, in postorder."""
+    var n = a.rows
+    var tree = ColumnTree(n)
+    var order = column_order(spec, a, t)
+    var natural_parent = _tree(t, order, n)
+    var post = _postorder(natural_parent)
+    var renamed = List[Int](length=n, fill=0)
+    for k in range(n):
+        tree.column.append(order[post[k]])
+        tree.place[Int(tree.column[k])] = k
+        renamed[post[k]] = k
+        tree.label.append(Int32(post[k] if spec == PERMC_NATURAL else k))
+    for k in range(n):
+        if natural_parent[post[k]] >= 0:
+            tree.parent[k] = renamed[natural_parent[post[k]]]
+    for k in range(n):
+        if tree.parent[k] >= 0:
+            tree.below[tree.parent[k]] += tree.below[k]
+    # the rows by their first column
+    for r in range(n):
+        var least = n
+        for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
+            least = min(least, tree.place[Int(a.idx.host[e])])
+        if least == n:
+            tree.singular = True
+            return tree^
+        tree.lead.append(least)
+        tree.row_at[least + 1] += 1
+    for k in range(n):
+        tree.row_at[k + 1] += tree.row_at[k]
+    var taken = tree.row_at.copy()
+    for r in range(n):
+        tree.turn[r] = taken[tree.lead[r]]
+        tree.row_of[tree.turn[r]] = r
+        taken[tree.lead[r]] += 1
+    return tree^
+
+
+def _place_in(lists: List[Int32], first: Int, count: Int, column: Int32) -> Int:
+    """The place of `column` among the `count` ascending columns from `first` on, one of which it is."""
     var lo = 0
     var hi = count
     while hi - lo > 1:
         var middle = (lo + hi) // 2
-        if list[middle] <= column:
+        if lists[first + middle] <= column:
             lo = middle
         else:
             hi = middle
     return lo
 
 
-def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, marks: Bool, singular: String) raises -> LuPlan:
-    """The fronts of the square A (t = A^T, no empty matrix) in the ordering `spec`; `marks`: room for the quotas',
-    `singular`: the refusal of a matrix whose structure is singular."""
+def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, most: Int) raises -> LuPlan:
+    """The fronts of the square A (t = A^T, no empty matrix) in the ordering `spec`, of at most `most` words."""
     var n = a.rows
     var plan = LuPlan()
     plan.n = n
     # 1. the tree, and the columns in its postorder
-    var order = column_order(spec, a, t)
-    var natural_parent = _tree(t, order, n)
-    var post = _postorder(natural_parent)
-    var column = List[Int32](capacity=n)
-    var place = List[Int](length=n, fill=0)
-    var renamed = List[Int](length=n, fill=0)
-    for k in range(n):
-        column.append(order[post[k]])
-        place[Int(column[k])] = k
-        renamed[post[k]] = k
-        plan.label.append(Int32(post[k] if spec == PERMC_NATURAL else k))
-    var parent = List[Int](length=n, fill=-1)
-    for k in range(n):
-        if natural_parent[post[k]] >= 0:
-            parent[k] = renamed[natural_parent[post[k]]]
-    var below = List[Int](length=n, fill=1)  # the columns of k's subtree
-    for k in range(n):
-        if parent[k] >= 0:
-            below[parent[k]] += below[k]
-    # the rows by their first column
-    var lead = List[Int](capacity=n)
-    var row_at = List[Int](length=n + 1, fill=0)
-    for r in range(n):
-        var least = n
-        for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
-            least = min(least, place[Int(a.idx.host[e])])
-        if least == n:
-            raise Error(singular)
-        lead.append(least)
-        row_at[least + 1] += 1
-    for k in range(n):
-        row_at[k + 1] += row_at[k]
-    var taken = row_at.copy()
-    var row_of = List[Int](length=n, fill=0)
-    var turn = List[Int](length=n, fill=0)  # a row's number among the rows by first column
-    for r in range(n):
-        turn[r] = taken[lead[r]]
-        row_of[turn[r]] = r
-        taken[lead[r]] += 1
+    var tree = column_tree(a, t, spec)
+    if tree.singular:
+        plan.singular = True
+        return plan^
     # 2. the fronts, each with its ascending columns in `lists`
     var relaxed = List[Int](length=n, fill=-1)  # the root of the relaxed subtree that starts at a column
     for k in range(n):
-        if below[k] <= relax and (parent[k] < 0 or below[parent[k]] > relax):
-            relaxed[k - below[k] + 1] = k
+        if tree.below[k] <= relax and (tree.parent[k] < 0 or tree.below[tree.parent[k]] > relax):
+            relaxed[k - tree.below[k] + 1] = k
     var lists = List[Int32]()
     var first = List[Int]()
     var pivots = List[Int]()
@@ -206,26 +254,29 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, marks: Bool, singular: St
     var seen = List[Int](length=n, fill=-1)
     var j = 0
     while j < n:
+        if len(lists) > _MOST_LISTED:
+            plan.wide = True
+            return plan^
         var end = relaxed[j] if relaxed[j] >= 0 else j
         var found = List[Int32]()
-        for at in range(row_at[j], row_at[end + 1]):
-            var r = row_of[at]
+        for at in range(tree.row_at[j], tree.row_at[end + 1]):
+            var r = tree.row_of[at]
             for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
-                var c = place[Int(a.idx.host[e])]
+                var c = tree.place[Int(a.idx.host[e])]
                 if c > end and seen[c] != j:
                     seen[c] = j
                     found.append(Int32(c))
         if end == j:
             var c = j - 1
-            while c > j - below[j]:  # j's children, the last first
+            while c > j - tree.below[j]:  # j's children, the last first
                 var g = front_of[c]
                 for at in range(list_at[g] + pivots[g], list_at[g] + cols[g]):
                     var one = Int(lists[at])
                     if one > j and seen[one] != j:
                         seen[one] = j
                         found.append(Int32(one))
-                c -= below[c]
-            if below[j] > 1 and below[j - 1] == below[j] - 1:
+                c -= tree.below[c]
+            if tree.below[j] > 1 and tree.below[j - 1] == tree.below[j] - 1:
                 var g = front_of[j - 1]
                 if cols[g] - pivots[g] == len(found) + 1:
                     pivots[g] += 1  # the same columns: j joins its only child's front
@@ -251,18 +302,24 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, marks: Bool, singular: St
     var rows = List[Int](length=fronts, fill=0)
     var level = List[Int](length=fronts, fill=0)
     var levels = 0
+    var words = 0
     for g in range(fronts):
-        rows[g] = given[g] + row_at[first[g] + pivots[g]] - row_at[first[g]]
+        rows[g] = given[g] + tree.row_at[first[g] + pivots[g]] - tree.row_at[first[g]]
         if rows[g] < pivots[g]:
-            raise Error(singular)
+            plan.singular = True
+            return plan^
+        words += rows[g] * cols[g]
         levels = max(levels, level[g] + 1)
-        var up = parent[first[g] + pivots[g] - 1]
+        var up = tree.parent[first[g] + pivots[g] - 1]
         if up >= 0:
             var p = front_of[up]
             above[g] = p
             start[g] = given[p]
             given[p] += rows[g] - pivots[g]
             level[p] = max(level[p], level[g] + 1)
+    if words > most:
+        plan.wide = True
+        return plan^
     # the schedule: by level, the small fronts first, the large ones by descending pivots
     var small = List[List[Int]]()
     var large = List[List[Int]]()
@@ -287,17 +344,16 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, marks: Bool, singular: St
         for at in range(len(large[l])):
             plan.x.append(Int32(large[l][at]))
     plan.level_at.append(len(plan.x))
-    plan.x.extend(column^)
+    plan.x.extend(tree.column.copy())
     var lists_at = len(plan.x)
     plan.x.extend(lists.copy())
     # the words
     var sums = fronts * LU_FRONT
     plan.places = sums + LU_SUMS * (fronts + 1)
     plan.t = StWords[DType.int64, False](plan.places + a.nnz())
-    var ids = Z_PIVOTS + n
+    var state = Z_PIVOTS + n  # past the rows' ids: the search's words
     for g in range(fronts):
-        ids += rows[g]
-    var state = ids  # past the rows' ids: the search's words and the marks
+        state += rows[g]
     var ids_at = Z_PIVOTS + n
     for g in range(fronts):
         var w = g * LU_FRONT
@@ -313,9 +369,6 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, marks: Bool, singular: St
         plan.t.host[w + F_MAP] = Int64(len(plan.x))
         plan.t.host[w + F_SCAN] = Int64(state)
         state += 2 * ((rows[g] + LU_CHUNK - 1) // LU_CHUNK)
-        plan.t.host[w + F_MARKS] = Int64(state)
-        if marks:
-            state += max(rows[g], cols[g])
         plan.t.host[w + F_FACTOR] = Int64(plan.factors)
         plan.values += rows[g] * cols[g]
         plan.factors += pivots[g] * cols[g] + (rows[g] - pivots[g]) * pivots[g]
@@ -328,9 +381,6 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, marks: Bool, singular: St
                     at += 1
                 plan.x.append(Int32(at))
     plan.z = List[Int32](length=state, fill=Int32(0))
-    if plan.values > _MOST_WORDS or len(plan.x) > 2147483647:
-        raise Error("MemoryError: mojolearn.sparse.linalg: the factorization would hold " + String(plan.values)
-            + " words; another permc_spec may need fewer")
     for at in range(fronts):
         var g = Int(plan.x[at])
         plan.pivots.append(pivots[g])
@@ -344,42 +394,29 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, marks: Bool, singular: St
             var w = sums + kind * (fronts + 1) + at
             plan.t.host[w + 1] += plan.t.host[w]
     # the rows of A in their fronts, and the place of every entry
-    var row_place = StWords[DType.int64, False](n)  # where a row's words begin
-    var row_list = SpI32(n)  # where its front's list begins, and how many columns it has
-    var row_cols = SpI32(n)
-    var places = SpI32(n)
+    var row_place = List[Int](capacity=n)  # where a row's words begin
+    var row_front = List[Int](capacity=n)
     for r in range(n):
-        places.host[r] = Int32(place[r])
-        var g = front_of[lead[r]]
-        var i = given[g] + turn[r] - row_at[first[g]]
-        var at = plan.word(g, F_IDS) + i
-        plan.z[at] = Int32(r)
-        row_place.host[r] = Int64(plan.word(g, F_VALUES) + i * cols[g])
-        row_list.host[r] = Int32(list_at[g])
-        row_cols.host[r] = Int32(cols[g])
+        var g = front_of[tree.lead[r]]
+        var i = given[g] + tree.turn[r] - tree.row_at[first[g]]
+        plan.z[plan.word(g, F_IDS) + i] = Int32(r)
+        row_place.append(plan.word(g, F_VALUES) + i * cols[g])
+        row_front.append(g)
     var tasks = sp_tasks(n, a.nnz())
     var chunk = host_predict_chunk(n, tasks)
-    var listed = SpI32(len(lists), Int(lists.unsafe_ptr()))
-    _ = len(lists)  # read through its address above
-    var dst = plan.t.at() + plan.places
-    var words = row_place.at()
-    var lp = listed.at()
-    var rl = row_list.at()
-    var rc = row_cols.at()
-    var cp = places.at()
-    var ap = a.ptr.at()
-    var ai = a.idx.at()
+    var table = StWords[DType.int64, False](1)
+    swap(table, plan.t)
+    var at_places = plan.places
 
-    def part(task: Int) {imm lp, imm rl, imm rc, imm cp, imm ap, imm ai, imm words, imm dst, imm n, imm chunk}:
+    def part(task: Int) {mut table, imm a, imm tree, imm lists, imm list_at, imm cols, imm row_place, imm row_front,
+                         imm at_places, imm n, imm chunk}:
         for r in range(task * chunk, min((task + 1) * chunk, n)):  # parallel: this task's rows
-            for e in range(Int(ap[r]), Int(ap[r + 1])):
-                dst[e] = words[r] + Int64(_place_in(lp + Int(rl[r]), Int(rc[r]), cp[Int(ai[e])]))
+            var g = row_front[r]
+            for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
+                var column = Int32(tree.place[Int(a.idx.host[e])])
+                table.host[at_places + e] = Int64(row_place[r] + _place_in(lists, list_at[g], cols[g], column))
 
     host_parallelize(part, tasks, a.nnz())
-    plan.t.keep()  # read and written through their words above
-    row_place.keep()
-    listed.keep()
-    row_list.keep()
-    row_cols.keep()
-    places.keep()
+    swap(table, plan.t)
+    swap(plan.label, tree.label)
     return plan^

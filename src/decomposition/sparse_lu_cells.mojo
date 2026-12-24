@@ -2,10 +2,11 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE CELLS OF A SPARSE LU WITH THRESHOLD PARTIAL PIVOTING AND OF THE SOLVES ON ITS FACTORS (lane w786, 2026-12-23):
-Pr A Pc = L U for sparse.linalg's spsolve, splu, spilu, factorized and inv. One function per launch's unit, called by the
-host's tasks and by the kernel alike (decomposition/sparse_lu_run.mojo), so every column makes the same words. A float64 is
-its word and every operation core/d64_words.mojo's; a step of an elimination or a substitution is
-cholesky/trsm_cell.mojo's `trsm_term_d64`, t - l u in one rounding, and is passed over when l is zero.
+Pr A Pc = L U for sparse.linalg's spsolve, splu, factorized and inv (spilu, and a matrix whose fronts would be too large:
+decomposition/sparse_column_lu_cells.mojo). One function per launch's unit, called by the host's tasks and by the kernel
+alike (decomposition/sparse_lu_run.mojo), so every column makes the same words. A float64 is its word and every operation
+core/d64_words.mojo's; a step of an elimination or a substitution is cholesky/trsm_cell.mojo's `trsm_term_d64`, t - l u
+in one rounding, and is passed over when l is zero.
 
 THE FRONTS (decomposition/sparse_lu_plan.mojo lays them out). A front is a dense matrix, row by row: its columns are its
 pivot columns, then the later columns any of its rows can hold; its rows are the rows of A whose first column is one of
@@ -18,14 +19,10 @@ THE ORDER OF THE ARITHMETIC. Entry (i, j) of a front takes its steps for k = 0, 
 columns eliminated together and whether one thread takes the whole front (LU_SMALL) or a launch splits it: a small and a
 large front, any panel size and every column make the same words.
 
-DROPPING (DROP, spilu; Saad's ILUT with SuperLU's rules): 0 none; 1 'basic': a multiplier below drop_tol is zero, and an
-entry of U below drop_tol times the largest entry of its column of A; 2 also 'column': of what is left, a column of L and a
-row of U keep their largest entries, as many as the column's quota. A pivot is never dropped.
-
-THE WORDS a cell reads: t the table (int64), x the lists (int32), z the state (int32), v the fronts, w the thresholds and
+THE WORDS a cell reads: t the table (int64), x the lists (int32), z the state (int32), v the fronts, w the threshold and
 A's values, y and s the right sides and the solution. No launch, no allocation and no state in this file."""
 from cholesky.trsm_cell import trsm_pivot_d64, trsm_term_d64
-from core.d64_words import D64, D64_ZERO, dabs, deq, dge, dgt, dlt, dmul
+from core.d64_words import D64, D64_ZERO, dabs, deq, dge, dgt, dmul
 from decomposition.structured_cells import StIntPtr, StPtr
 from x_decomp.cells import I32Ptr
 
@@ -41,9 +38,8 @@ comptime F_PARENT = 7   # -1: none
 comptime F_START = 8    # its first unused row's place in the parent
 comptime F_MAP = 9      # in x: the places of its later columns in the parent
 comptime F_SCAN = 10    # in z: two words a chunk of the pivot search
-comptime F_MARKS = 11   # in z: a word a row or column, for the quotas
-comptime F_FACTOR = 12  # its first word among the gathered factors
-comptime LU_FRONT = 13
+comptime F_FACTOR = 11  # its first word among the gathered factors
+comptime LU_FRONT = 12
 
 # ---- after the fronts: running sums over the schedule, fronts + 1 words a kind
 comptime SUM_ROWS = 0
@@ -58,8 +54,7 @@ comptime Z_SINGULAR = 0
 comptime Z_PIVOTS = 1
 # ---- w
 comptime W_PIVOT = 0    # diag_pivot_thresh
-comptime W_DROP = 1     # drop_tol
-comptime W_COLUMNS = 2  # the least entry of U kept, a column each; then A's values
+comptime W_VALUES = 1   # A's values
 
 #: rows of a chunk of the pivot search; columns of a tile of the update
 comptime LU_CHUNK = 64
@@ -77,17 +72,13 @@ comptime LU_TRAIL = 6
 comptime LU_UPDATE = 7
 comptime LU_PUSH = 8
 comptime LU_GATHER = 9
-comptime LU_RANK_L = 10
-comptime LU_CUT_L = 11
-comptime LU_RANK_U = 12
-comptime LU_CUT_U = 13
-comptime SV_ZERO = 14
-comptime SV_PLACE = 15
-comptime SV_DOWN_TRI = 16
-comptime SV_DOWN_RECT = 17
-comptime SV_UP_RECT = 18
-comptime SV_UP_TRI = 19
-comptime SV_ORDER = 20
+comptime SV_ZERO = 10
+comptime SV_PLACE = 11
+comptime SV_DOWN_TRI = 12
+comptime SV_DOWN_RECT = 13
+comptime SV_UP_RECT = 14
+comptime SV_UP_TRI = 15
+comptime SV_ORDER = 16
 
 
 struct LuArgs(ImplicitlyCopyable, Movable):
@@ -99,7 +90,7 @@ struct LuArgs(ImplicitlyCopyable, Movable):
     var fronts: Int
     var n: Int
     var width: Int   # the right sides of a solve
-    var at: Int      # LU_PLACE: the destinations in t; the ranks: the quotas in x; SV_PLACE: the first column
+    var at: Int      # LU_PLACE: the destinations in t; SV_PLACE: the first column
 
     def __init__(out self, o1: Int, o2: Int, k0: Int, k1: Int, fronts: Int, n: Int, width: Int, at: Int):
         self.o1 = o1
@@ -144,11 +135,6 @@ def _ahead(a: D64, a_id: Int, b: D64, b_id: Int) -> Bool:
 
 
 @always_inline
-def _kept(x: D64, least: D64) -> D64:
-    return D64_ZERO if dlt(dabs(x), least) else x
-
-
-@always_inline
 def _search(b: StPtr, ids: I32Ptr, nc: Int, k: Int, lo: Int, hi: Int, diagonal: Int, mut best: Int, mut on: Int):
     """Rows lo .. hi - 1 of column k: the place of the pivot by magnitude, and of the diagonal's row (-1: not here)."""
     best = lo
@@ -181,36 +167,6 @@ def _swap(b: StPtr, nc: Int, r: Int, p: Int, j: Int):
 
 
 @always_inline
-def _dropped_rank_l(b: StPtr, ids: I32Ptr, m: Int, nc: Int, k: Int, i: Int, quota: Int) -> Bool:
-    """Whether `quota` multipliers of column k are ahead of row i's (it stops at the quota, so a small one ends soon)."""
-    var own = b[i * nc + k]
-    if dabs(own) == D64_ZERO:
-        return False
-    var ahead = 0
-    for e in range(k + 1, m):
-        if ahead >= quota:
-            break
-        if e != i and _ahead(b[e * nc + k], Int(ids[e]), own, Int(ids[i])):
-            ahead += 1
-    return ahead >= quota
-
-
-@always_inline
-def _dropped_rank_u(b: StPtr, nc: Int, k: Int, j: Int, quota: Int) -> Bool:
-    """The same for column j of the pivot's row k."""
-    var own = b[k * nc + j]
-    if dabs(own) == D64_ZERO:
-        return False
-    var ahead = 0
-    for e in range(k + 1, nc):
-        if ahead >= quota:
-            break
-        if e != j and _ahead(b[k * nc + e], e, own, j):
-            ahead += 1
-    return ahead >= quota
-
-
-@always_inline
 def _push(i: Int, f: StIntPtr, t: StIntPtr, x: I32Ptr, z: I32Ptr, v: StPtr):
     """Row i >= np of the front f to its place in the parent."""
     var np = Int(f[F_PIVOTS])
@@ -226,16 +182,14 @@ def _push(i: Int, f: StIntPtr, t: StIntPtr, x: I32Ptr, z: I32Ptr, v: StPtr):
 
 
 @always_inline
-def _whole[DROP: Int](f: StIntPtr, a: LuArgs, t: StIntPtr, x: I32Ptr, z: I32Ptr, v: StPtr, w: StPtr):
+def _whole(f: StIntPtr, a: LuArgs, t: StIntPtr, x: I32Ptr, z: I32Ptr, v: StPtr, w: StPtr):
     """LU_SMALL. The whole elimination of a front, then its unused rows to the parent."""
     var m = Int(f[F_ROWS])
     var np = Int(f[F_PIVOTS])
     var nc = Int(f[F_COLS])
     var b = v + Int(f[F_VALUES])
     var ids = z + Int(f[F_IDS])
-    var list = x + Int(f[F_LIST])
     var first = Int(f[F_FIRST])
-    var marks = z + Int(f[F_MARKS])
     for k in range(np):
         var best = 0
         var on = 0
@@ -250,48 +204,28 @@ def _whole[DROP: Int](f: StIntPtr, a: LuArgs, t: StIntPtr, x: I32Ptr, z: I32Ptr,
         ids[p] = held
         for j in range(nc):
             _swap(b, nc, k, p, j)
-            comptime if DROP > 0:
-                if j > k:
-                    b[k * nc + j] = _kept(b[k * nc + j], w[W_COLUMNS + Int(list[j])])
         var pivot = b[k * nc + k]
         for i in range(k + 1, m):
             var l = b[i * nc + k]
             if dabs(l) != D64_ZERO:
                 l = trsm_pivot_d64(l, pivot)
-                comptime if DROP > 0:
-                    l = _kept(l, w[W_DROP])
                 b[i * nc + k] = l
-        comptime if DROP == 2:
-            var quota = x + a.at + 2 * (first + k)
-            for i in range(k + 1, m):
-                marks[i] = Int32(1 if _dropped_rank_l(b, ids, m, nc, k, i, Int(quota[0])) else 0)
-            for i in range(k + 1, m):
-                if marks[i] != Int32(0):
-                    b[i * nc + k] = D64_ZERO
-            for j in range(k + 1, nc):
-                marks[j] = Int32(1 if _dropped_rank_u(b, nc, k, j, Int(quota[1])) else 0)
-            for j in range(k + 1, nc):
-                if marks[j] != Int32(0):
-                    b[k * nc + j] = D64_ZERO
-        for i in range(k + 1, m):
-            var l = b[i * nc + k]
-            if dabs(l) != D64_ZERO:
-                for j in range(k + 1, nc):
-                    b[i * nc + j] = trsm_term_d64(l, b[k * nc + j], b[i * nc + j])
+                if dabs(l) != D64_ZERO:  # (a quotient can underflow: passed over, as LU_UPDATE does)
+                    for j in range(k + 1, nc):
+                        b[i * nc + j] = trsm_term_d64(l, b[k * nc + j], b[i * nc + j])
     if Int(f[F_PARENT]) >= 0:
         for i in range(np, m):
             _push(i, f, t, x, z, v)
 
 
 @always_inline
-def lu_cell[CELL: Int, DROP: Int](u: Int, a: LuArgs, t: StIntPtr, x: I32Ptr, z: I32Ptr, v: StPtr, w: StPtr, y: StPtr,
-                                  s: StPtr):
+def lu_cell[CELL: Int](u: Int, a: LuArgs, t: StIntPtr, x: I32Ptr, z: I32Ptr, v: StPtr, w: StPtr, y: StPtr, s: StPtr):
     """Unit u of the launch CELL."""
     comptime if CELL == LU_PLACE:
         # an entry of A to its front
-        v[Int(t[a.at + u])] = w[W_COLUMNS + a.n + u]
+        v[Int(t[a.at + u])] = w[W_VALUES + u]
     elif CELL == LU_SMALL:
-        _whole[DROP](t + Int(x[a.o1 + u]) * LU_FRONT, a, t, x, z, v, w)
+        _whole(t + Int(x[a.o1 + u]) * LU_FRONT, a, t, x, z, v, w)
     elif CELL == LU_SCAN:
         # a chunk of rows of column k0
         var c = 0
@@ -334,12 +268,7 @@ def lu_cell[CELL: Int, DROP: Int](u: Int, a: LuArgs, t: StIntPtr, x: I32Ptr, z: 
         var f = t + Int(x[a.o1 + u // a.width]) * LU_FRONT
         var j = a.k1 - a.width + u % a.width
         if j < Int(f[F_PIVOTS]):
-            var b = v + Int(f[F_VALUES])
-            var nc = Int(f[F_COLS])
-            _swap(b, nc, a.k0, Int(z[Z_PIVOTS + Int(f[F_FIRST]) + a.k0]), j)
-            comptime if DROP > 0:
-                if j > a.k0:
-                    b[a.k0 * nc + j] = _kept(b[a.k0 * nc + j], w[W_COLUMNS + Int(f[F_FIRST]) + j])
+            _swap(v + Int(f[F_VALUES]), Int(f[F_COLS]), a.k0, Int(z[Z_PIVOTS + Int(f[F_FIRST]) + a.k0]), j)
     elif CELL == LU_ROW:
         # the multiplier of a row at step k0, and its steps inside the panel
         var i = 0
@@ -351,8 +280,6 @@ def lu_cell[CELL: Int, DROP: Int](u: Int, a: LuArgs, t: StIntPtr, x: I32Ptr, z: 
             var l = row[a.k0]
             if dabs(l) != D64_ZERO:
                 l = trsm_pivot_d64(l, top[a.k0])
-                comptime if DROP > 0:
-                    l = _kept(l, w[W_DROP])
                 row[a.k0] = l
                 if dabs(l) != D64_ZERO:
                     for j in range(a.k0 + 1, min(a.k1, Int(f[F_PIVOTS]))):
@@ -369,13 +296,10 @@ def lu_cell[CELL: Int, DROP: Int](u: Int, a: LuArgs, t: StIntPtr, x: I32Ptr, z: 
             for k in range(a.k0, end):
                 _swap(b, nc, k, Int(pivots[k]), j)
             if j >= end:
-                var column = Int(x[Int(f[F_LIST]) + j])
                 for k in range(a.k0, end):
                     var held = b[k * nc + j]
                     for q in range(a.k0, k):
                         held = lu_step(b[k * nc + q], b[q * nc + j], held)
-                    comptime if DROP > 0:
-                        held = _kept(held, w[W_COLUMNS + column])
                     b[k * nc + j] = held
     elif CELL == LU_UPDATE:
         # LU_TILE columns of a row below the panel
@@ -411,32 +335,6 @@ def lu_cell[CELL: Int, DROP: Int](u: Int, a: LuArgs, t: StIntPtr, x: I32Ptr, z: 
         var dst = s + Int(f[F_FACTOR]) + (i * nc if i < np else np * nc + (i - np) * np)
         for j in range(nc if i < np else np):
             dst[j] = src[j]
-    elif CELL == LU_RANK_L or CELL == LU_CUT_L:
-        var i = 0
-        var f = t + Int(x[_find(SUM_ROWS, u, a, t, i)]) * LU_FRONT
-        if i > a.k0:
-            var b = v + Int(f[F_VALUES])
-            var nc = Int(f[F_COLS])
-            var mark = Int(f[F_MARKS]) + i
-            comptime if CELL == LU_RANK_L:
-                var quota = Int(x[a.at + 2 * (Int(f[F_FIRST]) + a.k0)])
-                z[mark] = Int32(1 if _dropped_rank_l(b, z + Int(f[F_IDS]), Int(f[F_ROWS]), nc, a.k0, i, quota) else 0)
-            else:
-                if z[mark] != Int32(0):
-                    b[i * nc + a.k0] = D64_ZERO
-    elif CELL == LU_RANK_U or CELL == LU_CUT_U:
-        var j = 0
-        var f = t + Int(x[_find(SUM_COLS, u, a, t, j)]) * LU_FRONT
-        if j > a.k0:
-            var b = v + Int(f[F_VALUES])
-            var nc = Int(f[F_COLS])
-            var mark = Int(f[F_MARKS]) + j
-            comptime if CELL == LU_RANK_U:
-                var quota = Int(x[a.at + 2 * (Int(f[F_FIRST]) + a.k0) + 1])
-                z[mark] = Int32(1 if _dropped_rank_u(b, nc, a.k0, j, quota) else 0)
-            else:
-                if z[mark] != Int32(0):
-                    b[a.k0 * nc + j] = D64_ZERO
     elif CELL == SV_ZERO:
         y[u] = D64_ZERO
     elif CELL == SV_PLACE:
