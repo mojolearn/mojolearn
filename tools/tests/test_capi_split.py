@@ -253,6 +253,20 @@ def test_the_front_hook_form_does_not_import_the_routing_map():
     assert "x_hook(e[], at, finals[], words[], validate)" in units["alpha"]
 
 
+def test_a_schema_hook_module_with_no_unit_is_a_problem(tmp_path):
+    # lane w814: four hook modules had no unit, so 11 images compiled each of them and what it imports
+    (tmp_path / "core").mkdir()
+    (tmp_path / cs.HOOKS).write_text("from core.member_schema_types import SchemaEstimator, SchemaValue\n"
+                                     "from fam.x_schema import x_hook\nfrom fam.y_schema import y_hook\n")
+    m = {"units": [{"unit": "alpha", "hook_modules": ["fam.x_schema"]}, {"unit": "beta"}]}
+    found = cs.unlisted_hook_modules(m, tmp_path)
+    assert len(found) == 1 and found[0].startswith("schema hook module fam.y_schema has no unit")
+    m["units"][1]["hook_modules"] = ["fam.y_schema"]
+    assert cs.unlisted_hook_modules(m, tmp_path) == []
+    # the repository's own map names a unit for every hook module
+    assert cs.unlisted_hook_modules(cs.load_map(), cs.SRC) == []
+
+
 def test_the_closure_reads_function_scope_imports_and_package_initializers(tmp_path):
     # audit w53-core-reach: the walk of the verify key and the seams read imports at the start of a line only and no
     # package initializer; the compiler (and `stage`) reads both

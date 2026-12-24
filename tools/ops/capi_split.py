@@ -219,6 +219,21 @@ def unlisted_split_forms(m, src):
     return out
 
 
+def unlisted_hook_modules(m, src):
+    """A family's schema hook module that no unit's "hook_modules" names (lane w814, 2026-12-24): the split form of the
+    hook dispatch (`hook_forms`) then calls it directly, so every image that admits a schema compiles the module and
+    what it imports. Four modules had no row on 2026-12-24 and were in 11 libraries each; one of them brought the
+    pairwise distance body, and through it a pharmacometrics file, into the trees and the front. One problem per module."""
+    listed = {module for u in m["units"] for module in u.get("hook_modules", [])}
+    path = Path(src) / HOOKS
+    if not path.is_file():
+        return []
+    imported = sorted({module for module, _names in HOOK_IMPORT.findall(path.read_text())})
+    return ['schema hook module %s has no unit: every image that admits a schema compiles it; add it to "hook_modules" '
+            'of the unit that serves its estimators (tools/ops/capi_units.json) and answer SEAM_SCHEMA_HOOK in that '
+            "unit's root" % module for module in imported if not module.startswith("core.") and module not in listed]
+
+
 def check(m):
     """Every problem of the map, in words (empty: the map holds)."""
     problems = []
@@ -235,6 +250,7 @@ def check(m):
         if not (SRC / target).is_file() or not (SRC / source).is_file():
             problems.append("overlay %s <- %s: a file is missing" % (target, source))
     problems += unlisted_split_forms(m, SRC)
+    problems += unlisted_hook_modules(m, SRC)
     # member rows: the resolver's rows files, each in exactly one unit
     member_rows = sorted({dotted_file(d) for d in MEMBER_ROWS_IMPORT.findall((SRC / RESOLVER).read_text())})
     held = {}
