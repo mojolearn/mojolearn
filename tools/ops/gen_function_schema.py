@@ -111,7 +111,7 @@ OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "def
 OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs", "needs", "drops", "in_place"}
 #: lane w805: the further keys of a row with methods and of a method (`object_stand_ins`)
 OBJECT_KEYS |= {"stands_for"}
-OBJECT_METHOD_KEYS |= {"operators"}
+OBJECT_METHOD_KEYS |= {"operators", "property"}
 OBJECT_RULE_KEYS = {"param", "value", "when"}
 OBJECT_STATIC_KEYS = {"name", "function", "source"}
 FUNCTION_KEYS = {"name", "doc", "signature",
@@ -933,7 +933,8 @@ def object_stand_ins(gen, row, kind, record, at):
     checked. An object given where a function takes an array stands for the held array `array`, and the values `with` go with
     it (truncate(X, 0) and X.truncate(0) are one call; CensoredData given as fit's data says censored=True): in Python, where
     a value has no declared type; elsewhere the held array itself is passed. `operators` names what a method answers for in a
-    language with operators on its objects (X + 1 is X.add(1)): Python's. Kept in the record, and in it only where stated."""
+    language with operators on its objects (X + 1 is X.add(1)): Python's. Kept in the record, and in it only where stated.
+    A method with "property" is the reference's property (Covariance.rank): Python's too, a method without arguments elsewhere."""
     stands = row.get("stands_for")
     if stands is not None:
         if not isinstance(stands, dict) or set(stands) - {"array", "with"} or stands.get("array") not in kind["arrays"] \
@@ -1023,6 +1024,10 @@ def object_kind(gen, by_name, row, available, at):
                         "drops": list(m.get("drops") or []), "in_place": bool(m.get("in_place"))})
         if m.get("operators"):
             methods[-1]["operators"] = list(m["operators"])
+        if m.get("property"):
+            if own or m.get("answers") or m["name"] == "__call__":
+                gen.problem(at, "method %s: a property takes no argument and answers no object" % m["name"])
+            methods[-1]["property"] = True
         if m["name"] == "__call__":
             call = f["name"]
     if call is None:  # (lane w804: an object that is not called, a solver with step(): its first method's function)

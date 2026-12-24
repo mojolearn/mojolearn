@@ -142,6 +142,7 @@ def test_the_schema_s_check_writes_the_record():
     (changed(1, stands_for={"array": "c"}), "belong to an object with methods of its own"),
     (changed(0, method=1, operators=["__matmul__"]), "operators ['__matmul__']"),
     (changed(0, method=0, operators=["__add__"]), "operators"),  # (it takes three arguments)
+    (changed(0, method=0, property=True), "a property takes no argument"),
     (changed(0, method=1, answers="Nothing"), "answers Nothing"),
     (changed(0, method=1, sets=[{"param": "z", "value": 1}]), "a rule is"),
     (changed(1, makes="Nothing"), "makes one stated before it"),

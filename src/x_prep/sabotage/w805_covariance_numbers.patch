@@ -1,0 +1,16 @@
+diff --git a/x_prep/stats_covariance_entry.mojo b/x_prep/stats_covariance_entry.mojo
+--- a/x_prep/stats_covariance_entry.mojo
++++ b/x_prep/stats_covariance_entry.mojo
+@@ -130,3 +130,3 @@
+         var fields = _one_field(FN_F64)
+-        _copy_words(fields.alloc(0, none), parts.address + 24 * n * n, 2 * CV_LOG_PDET, 2)
++        _copy_words(fields.alloc(0, none), parts.address + 24 * n * n, 0, 2)  # SABOTAGE w805-covariance-numbers: the form
+         _mint(result, fields)
+@@ -135,5 +135,5 @@
+         var fields = _one_field(FN_I64)
+-        var numbers: List[Int64] = [Int64(parts.rank)]
++        var numbers: List[Int64] = [Int64(parts.rank + 1)]  # SABOTAGE w805-covariance-numbers: one more
+         if operation == _SHAPE:
+-            numbers = [Int64(n), Int64(n)]
++            numbers = [Int64(n), Int64(n + 1)]  # SABOTAGE w805-covariance-numbers: not square
+             none = [2]

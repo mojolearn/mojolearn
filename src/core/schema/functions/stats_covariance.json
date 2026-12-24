@@ -1,0 +1,131 @@
+{
+  "module": "stats",
+  "source": "lane w805 (2026-12-23): scipy.stats.Covariance of SciPy 1.18.1 (scipy/stats/_covariance.py) on the typed entry x_prep/stats_covariance_entry.mojo (table mojolearn.stats.covariance.v1): a covariance given by its diagonal, its inverse, its Cholesky factor or its eigenvalues and vectors, with SciPy's method names and results.",
+  "note": "THE C FORM: x_prep/stats_covariance_entry.mojo THE REQUEST. Every array and every answer is float64 (rank and shape int64). The one array the object holds, parts, is laid out in x_prep/stats_covariance.mojo; stats.multivariate_normal takes it for cov.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.covariance.v1", "host": "x_prep/stats_covariance_entry.mojo stats_covariance_fn_v1", "layout": "descriptor", "addresses": 2, "ints": 18, "floats": 1},
+      "dims": {}, "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "first": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The covariance's parts, as covariance_from_diagonal, covariance_from_precision, covariance_from_cholesky and covariance_from_eigendecomposition answer them."},
+      "second": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The points: the last axis holds the coordinates."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "covariance_from_diagonal", "entry": {"operation": 0},
+      "doc": "The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: covariance_log_pdet(covariance_from_diagonal([1, 4])) is log 4.",
+      "signature": ["diagonal", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "first", "name": "diagonal", "doc": "The variances, (n,); at most 4096 of them."}],
+      "outputs": [{"name": "parts", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The parts, for the functions of a covariance and for stats.multivariate_normal's cov."}]
+    },
+    {
+      "name": "covariance_from_precision", "entry": {"operation": 1},
+      "doc": "The parts of a covariance given by its inverse, as scipy.stats.Covariance.from_precision: the precision's Cholesky factor whitens. Example: covariance_whiten(covariance_from_precision([[4, 0], [0, 1]]), [1, 1]) is (2, 1).",
+      "signature": ["precision", "covariance", "*", "device"], "params": ["device"],
+      "arrays": [
+        {"like": "first", "name": "precision", "doc": "The precision matrix, positive definite, (n, n); its lower triangle is read."},
+        {"like": "second", "name": "covariance", "optional": true, "default_python": "None", "doc": "The covariance matrix, if it is known: what covariance_matrix then answers."}
+      ],
+      "outputs": [{"name": "parts", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The parts, for the functions of a covariance and for stats.multivariate_normal's cov."}]
+    },
+    {
+      "name": "covariance_from_cholesky", "entry": {"operation": 2},
+      "doc": "The parts of the covariance L L' given by its lower Cholesky factor L, as scipy.stats.Covariance.from_cholesky. Example: covariance_colorize(covariance_from_cholesky([[2, 0], [1, 1]]), [1, 1]) is (2, 2).",
+      "signature": ["cholesky", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "first", "name": "cholesky", "doc": "The lower factor, (n, n)."}],
+      "outputs": [{"name": "parts", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The parts, for the functions of a covariance and for stats.multivariate_normal's cov."}]
+    },
+    {
+      "name": "covariance_from_eigendecomposition", "entry": {"operation": 3},
+      "doc": "The parts of the covariance V diag(w) V' given by its eigenvalues w and eigenvectors V, as scipy.stats.Covariance.from_eigendecomposition; eigenvalues of 0 make a singular one. Example: with w = (4, 0) and V the identity, covariance_rank is 1.",
+      "signature": ["eigenvalues", "eigenvectors", "*", "device"], "params": ["device"],
+      "arrays": [
+        {"like": "first", "name": "eigenvalues", "doc": "The eigenvalues, (n,)."},
+        {"like": "second", "name": "eigenvectors", "doc": "The eigenvectors, one a column, (n, n)."}
+      ],
+      "outputs": [{"name": "parts", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The parts, for the functions of a covariance and for stats.multivariate_normal's cov."}]
+    },
+    {
+      "name": "covariance_whiten", "entry": {"operation": 4},
+      "doc": "The whitening transformation of a covariance on points, as scipy.stats.Covariance.whiten: draws with this covariance become draws of covariance the identity (on the directions whose variance is not 0). Example: covariance_whiten(covariance_from_diagonal([1, 4]), [3, 4]) is (3, 2).",
+      "signature": ["parts", "x", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "first", "name": "parts"}, {"like": "second", "name": "x"}],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The whitened points, x's shape."}]
+    },
+    {
+      "name": "covariance_colorize", "entry": {"operation": 5},
+      "doc": "The colorizing transformation of a covariance on points, as scipy.stats.Covariance.colorize: draws of covariance the identity become draws with this one. Example: covariance_colorize(covariance_from_diagonal([1, 4]), [3, 2]) is (3, 4).",
+      "signature": ["parts", "x", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "first", "name": "parts"}, {"like": "second", "name": "x"}],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The colorized points, x's shape."}]
+    },
+    {
+      "name": "covariance_matrix", "entry": {"operation": 6},
+      "doc": "The covariance matrix itself, as scipy.stats.Covariance.covariance. Example: covariance_matrix(covariance_from_cholesky([[2, 0], [1, 1]])) is [[4, 2], [2, 2]].",
+      "signature": ["parts", "*", "device"], "params": ["device"], "arrays": [{"like": "first", "name": "parts"}],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The matrix, (n, n)."}]
+    },
+    {
+      "name": "covariance_log_pdet", "entry": {"operation": 7},
+      "doc": "The logarithm of a covariance's pseudo-determinant, the product of its eigenvalues that are not 0, as scipy.stats.Covariance.log_pdet. Example: covariance_log_pdet(covariance_from_cholesky([[2, 0], [1, 1]])) is log 4.",
+      "signature": ["parts", "*", "device"], "params": ["device"], "arrays": [{"like": "first", "name": "parts"}],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm, a number."}]
+    },
+    {
+      "name": "covariance_rank", "entry": {"operation": 8},
+      "doc": "A covariance's rank, as scipy.stats.Covariance.rank. Example: covariance_rank(covariance_from_diagonal([1, 0])) is 1.",
+      "signature": ["parts", "*", "device"], "params": ["device"], "arrays": [{"like": "first", "name": "parts"}],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The rank."}]
+    },
+    {
+      "name": "covariance_shape", "entry": {"operation": 9},
+      "doc": "The shape of a covariance matrix, as scipy.stats.Covariance.shape. Example: covariance_shape(covariance_from_diagonal([1, 0])) is (2, 2).",
+      "signature": ["parts", "*", "device"], "params": ["device"], "arrays": [{"like": "first", "name": "parts"}],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The two extents."}]
+    }
+  ],
+  "objects": [
+    {
+      "name": "Covariance", "signature": ["parts", "*", "device"],
+      "doc": "A covariance matrix given by a factor of it, as scipy.stats.Covariance: made by Covariance.from_diagonal, from_precision, from_cholesky or from_eigendecomposition, and given to stats.multivariate_normal in the place of cov, which then whitens its points and colorizes its draws by that factor and takes no matrix apart. It holds one array, `parts`. Example: stats.multivariate_normal.logpdf([1, 2], [0, 0], Covariance.from_diagonal([1, 4])).",
+      "stands_for": {"array": "parts"},
+      "statics": [
+        {"name": "from_diagonal", "function": "covariance_from_diagonal"},
+        {"name": "from_precision", "function": "covariance_from_precision"},
+        {"name": "from_cholesky", "function": "covariance_from_cholesky"},
+        {"name": "from_eigendecomposition", "function": "covariance_from_eigendecomposition", "source": {"name": "eigendecomposition", "holds": ["eigenvalues", "eigenvectors"]}}
+      ],
+      "methods": [
+        {"name": "whiten", "function": "covariance_whiten", "signature": ["x"]},
+        {"name": "colorize", "function": "covariance_colorize", "signature": ["x"]},
+        {"name": "covariance", "function": "covariance_matrix", "signature": [], "property": true},
+        {"name": "log_pdet", "function": "covariance_log_pdet", "signature": [], "property": true},
+        {"name": "rank", "function": "covariance_rank", "signature": [], "property": true},
+        {"name": "shape", "function": "covariance_shape", "signature": [], "property": true}
+      ]
+    },
+    {
+      "name": "covariance_from_diagonal", "makes": "Covariance", "fit": "covariance_from_diagonal", "keeps": ["parts"],
+      "doc": "A diagonal covariance as a Covariance."
+    },
+    {
+      "name": "covariance_from_precision", "makes": "Covariance", "fit": "covariance_from_precision", "keeps": ["parts"],
+      "doc": "The covariance of a precision matrix as a Covariance."
+    },
+    {
+      "name": "covariance_from_cholesky", "makes": "Covariance", "fit": "covariance_from_cholesky", "keeps": ["parts"],
+      "doc": "The covariance of a Cholesky factor as a Covariance."
+    },
+    {
+      "name": "covariance_from_eigendecomposition", "makes": "Covariance", "fit": "covariance_from_eigendecomposition", "keeps": ["parts"],
+      "doc": "The covariance of eigenvalues and eigenvectors as a Covariance."
+    }
+  ]
+}

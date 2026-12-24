@@ -3791,7 +3791,8 @@ def object_lines(functions, def_names):
             call = object_call(f, def_names, given)
             if m.get("varargs"):  # (SciPy's interp(X, Y): several positional arguments are the coordinate arrays)
                 formals[0] = "*%s" % formals[0]  # (and what follows by name)
-            out += ["", "    def %s(%s):" % (m["name"], ", ".join(["self"] + formals)),
+            out += [""] + (["    @property"] if m.get("property") else []) + [
+                    "    def %s(%s):" % (m["name"], ", ".join(["self"] + formals)),
                     '        """mojolearn.%s with what the object holds%s."""' % (
                         f["path"], ", which the object is from then on" if m["in_place"] else ": another %s" % m["answers"]
                         if m["answers"] else "")]

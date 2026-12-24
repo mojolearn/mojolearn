@@ -831,6 +831,11 @@ NOT_MEASURED = (
     *[("mojolearn.stats.qmc." + _name, "a map of the sample or one parallel sum over its pairs of points; no pinned GPU "
        "peer to race")
       for _name in ("scale", "discrepancy", "update_discrepancy", "geometric_discrepancy")],
+    # lane w805 (2026-12-23): a covariance given by a factor (mojolearn.stats.covariance.v1)
+    *[("mojolearn.stats.covariance_" + _name, "a map of the points by one small matrix, or that matrix taken as given; not a "
+       "data matrix; no pinned GPU peer to race")
+      for _name in ("from_diagonal", "from_precision", "from_cholesky", "from_eigendecomposition", "whiten", "colorize",
+                    "matrix", "log_pdet", "rank", "shape")],
     # lane w765b (2026-12-23): the distributions of vectors (mojolearn.stats.vectors.v1)
     *[("mojolearn.stats." + _name + "." + _method, "a closed form a point, a draw by inversion or a fixed quadrature of "
        "the distribution's few parameters, not a data matrix; no pinned GPU peer to race")

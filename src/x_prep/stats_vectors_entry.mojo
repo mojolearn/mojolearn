@@ -40,13 +40,15 @@ from x_prep.axis_plan import _count
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
+from x_prep.stats_covariance import CV_LOG_PDET, CVU_MOVE
+from x_prep.stats_covariance_program import CovarianceParts, covariance_colorize, covariance_matrix, covariance_squares
 from x_prep.stats_ktests_entry import _fill, _nan64
 from x_prep.stats_measures_entry import (
     _copy_words, _first_array, _fsum_tree, _mint, _read_d, _second_array, _w32, _words, _Request,
 )
 from x_prep.stats_summary_entry import _one_field
 from x_prep.stats_vectors import (
-    SH_CHECK, SH_COLUMN, SH_COUNT_DRAW, SH_COUNTS, SH_CUBE, SH_CUBE_ADD, SH_CUBE_MEAN, SH_CUBE_SINGULAR, SH_EIGEN, SH_ELLIPTIC, SH_ELLIPTIC_DRAW,
+    SH_CHECK, SH_COLUMN, SH_COUNT_DRAW, SH_COVARIANCE, SH_COUNTS, SH_CUBE, SH_CUBE_ADD, SH_CUBE_MEAN, SH_CUBE_SINGULAR, SH_EIGEN, SH_ELLIPTIC, SH_ELLIPTIC_DRAW,
     SH_ELLIPTIC_ENTROPY, SH_ENTROPY, SH_ENTROPY_TERM, SH_FISHER, SH_FISHER_DRAW, SH_FISHER_FIT, SH_FISHER_HEIGHT,
     SH_FISHER_NORM, SH_FISHER_SUM, SH_FISHER_UNIT, SH_FLAGS, SH_GAMMA_DRAW, SH_LOGDET, SH_MASS, SH_MATRIX, SH_MOMENT,
     SH_NORMAL, SH_OWN, SH_PIVOT, SH_ROOTS, SH_ROWS, SH_RUN, SH_RUNS, SH_SHARE, SH_SHIFTS, SH_SQUARE,
@@ -175,12 +177,120 @@ def _squeezed(shape: List[Int]) -> List[Int]:
     return kept^
 
 
+def _points_shape(who: String, xa: FnArray, n: Int) raises -> List[Int]:
+    """The points' shape: x's last axis is the vector; a vector alone is one point (many of one dimension for n = 1)."""
+    var rank = len(xa.dims)
+    if n == 1 and rank <= 1:
+        return xa.dims.copy()
+    if rank == 0 or xa.dims[rank - 1] != n:
+        raise Error("ValueError: " + who + ": the last axis of x must have the length " + String(n))
+    var shape = List[Int]()
+    for k in range(rank - 1):  # small-loop(x's axes)
+        shape.append(xa.dims[k])
+    return shape^
+
+
+def _normal_by_parts(method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, var parts: CovarianceParts, result: Int) raises:
+    """lane w805: multivariate_normal of a covariance given by a factor (x_prep/stats_covariance.mojo): the points are whitened,
+    and the draws colorized, by that factor; none is taken apart again but for the cdf, whose integral runs over a triangular
+    one."""
+    var who = _name(0)
+    var n = parts.n
+    var ma = _second_array(a, q)
+    if ma.given() and (len(ma.dims) > 1 or (ma.count() != n and ma.count() != 1)):
+        raise Error("ValueError: `cov` represents a covariance matrix in " + String(n) + " dimensions,and so `mean` must be "
+                    + "broadcastable to shape (" + String(n) + ",)")
+    if method == _CDF and n > _MAX_CUBE:
+        raise Error("ValueError: " + who + ": a covariance of " + String(n) + " dimensions is not served (at most "
+                    + String(_MAX_CUBE) + " in cdf)")
+    var shape = List[Int]()
+    var points = 0
+    var fields = _one_field(FN_F64)
+    var dst: Int
+    if method == _RVS:
+        shape = _draw_shape(a, q)
+        points = _count(shape)
+        shape.append(n)
+        dst = fields.alloc(0, shape)  # (SciPy keeps this form's axes of one)
+    else:
+        if method <= _CDF:
+            shape = _points_shape(who, _first_array(a, q), n)
+            points = _count(shape)
+        dst = fields.alloc(0, _squeezed(shape))
+    if method <= _RVS and points == 0:
+        _mint(result, fields)
+        return
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[2]]
+    parts.put(prog, 0)
+    var mean: Int
+    if ma.given() and ma.count() == n:
+        owners.append(a[1])
+        mean = enc_input(prog, 2 * n, len(owners) - 1)
+    else:
+        var one = D64_ZERO
+        if ma.given():
+            one = dw(fn_numbers(a[1], 1)[0])
+        var all = List[D64](length=n, fill=one)
+        mean = _words(prog, all)
+    var x = 0
+    if method <= _CDF:
+        owners.append(a[0])
+        x = enc_input(prog, 2 * points * n, len(owners) - 1)
+    var none: List[D64] = [D64_ZERO]
+    var dfw = _words(prog, none)
+    var words = 2 * points
+    var o: Int
+    var det = parts.number(CV_LOG_PDET)  # (the rank follows it)
+    if method == _ENTROPY:
+        words = 2
+        o = prog.alloc(words)
+        prep_program_stage(prog.program, SH_ELLIPTIC_ENTROPY, 1, det, dfw, o)
+    elif method == _RVS:
+        words = 2 * points * n
+        o = prog.alloc(words)
+        var seeds: List[D64] = [_seed(q, who + ".rvs")]
+        var draws = prog.work(2 * points * (n + 1))
+        var shifts = prog.work(words)
+        prep_program_stage(prog.program, SH_NORMAL, points * (n + 1), n, dfw, _words(prog, seeds), draws)
+        covariance_colorize(prog, parts, draws, n + 1, points, shifts)
+        prep_program_stage(prog.program, SH_COVARIANCE + CVU_MOVE, points * n, shifts, mean, n, o)
+    elif method == _CDF:
+        o = prog.alloc(words)
+        var cov = covariance_matrix(prog, parts, prog.work(2 * n * n))
+        var part = _factored(prog, cov, 2, n, False, parts.singular())
+        det = part.det
+        var own = 0
+        if parts.singular():
+            own = prog.work(n)
+            prep_program_stage(prog.program, SH_OWN, n, part.at, n, cov, 2, own)
+        var most = q[_Q_MAXPTS] if q[_Q_MAXPTS] != 0 else 1000000 * n
+        var close: List[D64] = [dw(f[1]), dw(f[2])]
+        _cube(prog, a, q, owners, who, x, mean, part.at, parts.singular(), own, n, points, dfw, most, close, o)
+    else:
+        o = prog.alloc(words)
+        var squares = prog.work(words)
+        covariance_squares(prog, parts, x, mean, points, squares)
+        prep_program_stage(prog.program, SH_ELLIPTIC, points, squares, det, dfw, 1 if method == _LOGPDF else 0, o)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var arena = ran.address()
+    if method == _CDF and disnan(_read_d(arena, det)):
+        raise Error("ValueError: The input matrix must be symmetric positive semidefinite.")
+    _copy_words(dst, arena, o, words)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
 def _elliptic(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.multivariate_normal and multivariate_t: pdf, logpdf, cdf, rvs, entropy."""
     var who = _name(d)
     var xa = _first_array(a, q)
     var ma = _second_array(a, q)
     var ca = fn_array(a, q, 2, _Q_THIRD, -1)
+    if d == 0 and len(ca.dims) == 3:  # (a Covariance: scipy.stats.Covariance.from_diagonal .. answer its parts)
+        _normal_by_parts(method, a, q, f, CovarianceParts(ca), result)
+        return
     var df = 0.0
     if d == 1:
         df = f[0]
@@ -213,18 +323,10 @@ def _elliptic(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
         raise Error("ValueError: " + who + ": a covariance of " + String(n) + " dimensions is not served (at most "
                     + String(_MAX_DIM) + "; " + String(_MAX_SINGULAR) + " with allow_singular, " + String(_MAX_CUBE)
                     + " in cdf)")
-    # the points: x's last axis is the vector; a vector alone is one point (many of one dimension for n = 1)
     var shape = List[Int]()
     var points = 0
     if method <= _CDF:
-        var rank = len(xa.dims)
-        if n == 1 and rank <= 1:
-            shape = xa.dims.copy()
-        elif rank == 0 or xa.dims[rank - 1] != n:
-            raise Error("ValueError: " + who + ": the last axis of x must have the length " + String(n))
-        else:
-            for k in range(rank - 1):  # small-loop(x's axes)
-                shape.append(xa.dims[k])
+        shape = _points_shape(who, xa, n)
         points = _count(shape)
     elif method == _RVS:
         shape = _draw_shape(a, q)
