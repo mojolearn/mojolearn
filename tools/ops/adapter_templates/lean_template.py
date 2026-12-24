@@ -2027,18 +2027,20 @@ def objects_text(functions, parts):
         # lane w813: the reference's operators (StateSpace's), each its method: `let h ← a * b` (a change of sign is the
         # method alone: Lean's `-` answers no IO)
         forms_of = {"*": ("HMul", "hMul"), "+": ("HAdd", "hAdd"), "-": ("HSub", "hSub"), "/": ("HDiv", "hDiv")}
-        for symbol, forms in sorted((o["kind"].get("operators") or {}).items()):
-            kind, field = forms_of[symbol]
-            if forms.get("object"):
-                out += ["instance : %s %s %s (IO %s) where" % (kind, cls, cls, cls), "  %s a b := a.%s %s" % (
-                    field, ident(camel(forms["object"])), " ".join("(%s := b.%s)" % (ident(camel(to)), ident(camel(n)))
-                                                                    for n, to in o["kind"]["operand"].items())), ""]
-            if forms.get("value"):
-                out += ["instance : %s %s NDArray (IO %s) where" % (kind, cls, cls),
-                        "  %s a k := a.%s k" % (field, ident(camel(forms["value"]))), ""]
-            if forms.get("reflected"):
-                out += ["instance : %s NDArray %s (IO %s) where" % (kind, cls, cls),
-                        "  %s k a := a.%s k" % (field, ident(camel(forms["reflected"]))), ""]
+        # (`ways`, never `forms`: that name is the table of every object's fields above, which this loop, of lane w813,
+        # overwrote in the merge with lane w809's table, so the object after StateSpace, ZoomFFT, found no entry)
+        for symbol, ways in sorted((o["kind"].get("operators") or {}).items()):
+            trait, verb = forms_of[symbol]
+            if ways.get("object"):
+                out += ["instance : %s %s %s (IO %s) where" % (trait, cls, cls, cls), "  %s a b := a.%s %s" % (
+                    verb, ident(camel(ways["object"])), " ".join("(%s := b.%s)" % (ident(camel(to)), ident(camel(n)))
+                                                                  for n, to in o["kind"]["operand"].items())), ""]
+            if ways.get("value"):
+                out += ["instance : %s %s NDArray (IO %s) where" % (trait, cls, cls),
+                        "  %s a k := a.%s k" % (verb, ident(camel(ways["value"]))), ""]
+            if ways.get("reflected"):
+                out += ["instance : %s NDArray %s (IO %s) where" % (trait, cls, cls),
+                        "  %s k a := a.%s k" % (verb, ident(camel(ways["reflected"]))), ""]
         if numbers - set(shapes):
             raise ValueError("lean_template: %s keeps %s, which no function takes" % (path, ", ".join(sorted(numbers))))
     out += ["end %s" % current, ""]
