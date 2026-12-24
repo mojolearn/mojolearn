@@ -28,7 +28,10 @@ starting guess of each, a whole param).
 A template's function names its "group", {"entry", "base", "stride", "ranks", "extents", "dtypes", "slots", "third"}: its
 "operation" is relative (base + stride * the row's "code" + operation), and an array with a "slot" gets the request words of
 that slot (address slot, rank word ranks + slot, extents from extents + 8 slot, dtype word dtypes + slot); the row's shapes
-stand in the group's "slots", the third in the words of "third" where the group states them.
+stand in the group's "slots", the third in the words of "third" where the group states them, the fourth (lane w808) in the
+"words" of the group's "fourth", whose "entry" states the longer request's word counts. A row's "keywords" (whole params less
+their pack: levy_stable's parameterization) are params of every function of the row, before device, packed in the group's
+"keyword" word.
 
 `expand(doc)` writes both out, so every reader sees whole functions: tools/ops/gen_function_schema.py (which applies
 rule zero to the result), gen_verify_table.py, verify_fixture_cost.py and api_coverage_audit.py read a file through it. A
@@ -118,13 +121,27 @@ def _templated_function(template, row, own, words, found):
     whole["entry"] = dict(group["entry"], operation=group["base"] + group["stride"] * row["code"] + source["operation"])
     shapes = {s["name"]: s for s in row.get("shapes") or []}
     slots = group.get("slots") or []
+    fourth = group.get("fourth") if len(shapes) > 3 else None
+    if len(shapes) > 3 and fourth is None:
+        found.append("function %s: the template's group has no words for a fourth shape parameter" % own["name"])
+        return None
+    if fourth is not None:
+        whole["entry"].update(fourth["entry"])
+    # (lane w808) the row's own keywords stand before device, in the group's keyword word
+    keywords = [dict(copy.deepcopy(k), pack={"int": group["keyword"]}) for k in row.get("keywords") or []]
+    if keywords:
+        at = whole["signature"].index("device")
+        whole["signature"] = whole["signature"][:at] + [k["name"] for k in keywords] + whole["signature"][at:]
+        at = whole["params"].index("device")
+        whole["params"] = whole["params"][:at] + keywords + whole["params"][at:]
     arrays = []
     for item in whole.get("arrays") or []:
         name = item if isinstance(item, str) else item.get("name")
         if name in shapes:
             k = list(shapes).index(name)
             spec = {"doc": shapes[name]["doc"]}
-            at = _slot_words(group, slots[k], k == 2 and "third" in group)
+            at = (copy.deepcopy(fourth["words"]) if k == 3 else
+                  _slot_words(group, slots[k], k == 2 and "third" in group))
         else:
             spec = dict((template.get("arrays") or {}).get(name) or {}) if isinstance(item, str) else dict(item)
             if not spec:
@@ -180,6 +197,9 @@ def _from_template(doc, found):
     for key in ("frozen", "source"):
         if key in template and key not in out:
             out[key] = _filled(template[key], words, found)
+    if row.get("keywords") and "device" in (out.get("frozen") or {}).get("holds", []):
+        holds = out["frozen"]["holds"]
+        out["frozen"]["holds"] = holds[:-1] + [k["name"] for k in row["keywords"]] + holds[-1:]
     functions = [_templated_function(template, row, f, words, found) for f in doc.get("functions") or []
                  if isinstance(f, dict)]
     out["functions"] = [f for f in functions if f is not None]

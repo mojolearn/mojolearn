@@ -1,0 +1,6 @@
+{
+  "module": "stats.nchypergeom_fisher", "template": "stats_discrete",
+  "row": {"name": "nchypergeom_fisher", "title": "Fisher noncentral hypergeometric", "code": 23, "shapes": [{"name": "M", "doc": "Number of objects, an integer M >= 0 (array_like)."}, {"name": "n", "doc": "Number of objects of the first kind, an integer 0 <= n <= M (array_like)."}, {"name": "N", "doc": "Number of objects drawn, an integer 0 <= N <= M (array_like)."}, {"name": "odds", "doc": "The odds of drawing an object of the first kind over one of the other, odds > 0 (array_like)."}],
+    "mass": "binom(n, k) binom(M - n, N - k) odds^k over the sum of the same over the support, max(0, N - M + n) <= k <= min(n, N)", "law": "the sum of the mass up to k", "upper": ", summed on its own side, so a small upper tail keeps its digits", "domain": "M, n and N are not integers with 0 <= n, N <= M or odds is not positive"},
+  "functions": [{"name": "pmf", "example": "stats.nchypergeom_fisher.pmf(1, 2, 1, 1, 3.0) is 0.75."}, {"name": "logpmf"}, {"name": "cdf"}, {"name": "sf"}, {"name": "ppf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "stats"}]
+}

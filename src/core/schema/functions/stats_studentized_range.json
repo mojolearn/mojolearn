@@ -1,0 +1,6 @@
+{
+  "module": "stats.studentized_range", "template": "stats_continuous",
+  "row": {"name": "studentized_range", "title": "studentized range", "code": 112, "shapes": [{"name": "k", "doc": "How many normal values the range is of, k > 1 (array_like)."}, {"name": "df", "doc": "Degrees of freedom of the standard deviation it is divided by, df > 0, or inf (array_like)."}],
+    "law": "the mean over s of k times the integral of phi(u) (Phi(u) - Phi(u - z s))^(k - 1), df s^2 a chi-squared variable with df degrees of freedom, z = (x - loc) / scale", "density": "the derivative of that integral, over scale", "domain": "scale or df is not positive or k is not above 1"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.studentized_range.cdf(math.sqrt(2.0), 2.0, 1.0) is 0.5 (to rounding)."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}
