@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DISTRIBUTION OBJECTS' STEPS ON THE CPU COLUMN (lane w805, 2026-12-23): the companion `dist_law_host_v1` the route row
-names on a CPU library (metricsfn/function_rows_special_tails.mojo), called by core/dist_law_entry.mojo with one method's list
+names on a CPU library (metricsfn/function_rows_stats_dist.mojo), called by core/dist_law_entry.mojo with one method's list
 of steps (core/dist_law_words.mojo: THE REQUEST, DLS_*).
 
 The room is one list; each step runs over it before the next. A step's units are split in fixed chunks across the host's

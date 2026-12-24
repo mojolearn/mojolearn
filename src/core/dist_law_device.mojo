@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DISTRIBUTION OBJECTS' STEPS ON A GPU COLUMN (lane w805, 2026-12-23): the companion `dist_law_device_v1` the route row
-names on a GPU library (metricsfn/function_rows_special_tails.mojo). The request is core/dist_law_host.mojo's.
+names on a GPU library (metricsfn/function_rows_stats_dist.mojo). The request is core/dist_law_host.mojo's.
 
 THE DEVICE WORK: the head and the caller's arrays go up once into one buffer, the room; every step is one launch over it in the
 order of the list, nothing comes back between two steps, and the answers come down at the end. A cell is one kernel

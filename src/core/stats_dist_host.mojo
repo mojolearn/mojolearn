@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DISTRIBUTIONS' SUMMARIES ON THE CPU COLUMN (lane w705b, 2026-12-23): the companion entry `stats_dist_host_v1` the
-route row names on a CPU library (metricsfn/function_rows_special_tails.mojo), called by core/stats_dist_entry.mojo once
+route row names on a CPU library (metricsfn/function_rows_stats_dist.mojo), called by core/stats_dist_entry.mojo once
 per answered array with the plan it made.
 
 THE REQUEST (a `NativeDescriptorCall`, borrowed until return): operation the compute code (core/stats_dist_eval.mojo);

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DISTRIBUTIONS' SUMMARIES ON A GPU COLUMN (lane w705b, 2026-12-23): the companion entry `stats_dist_device_v1` the
-route row names on a GPU library (metricsfn/function_rows_special_tails.mojo), called by core/stats_dist_entry.mojo once
+route row names on a GPU library (metricsfn/function_rows_stats_dist.mojo), called by core/stats_dist_entry.mojo once
 per answered array with the plan it made. The request is core/stats_dist_host.mojo's.
 
 THE DEVICE WORK, core/special_tails_device.mojo's form: one upload of the plan and of each present operand's elements as
