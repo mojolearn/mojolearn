@@ -1,0 +1,12 @@
+diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
+--- a/optimize/lsq_fn_entry.mojo
++++ b/optimize/lsq_fn_entry.mojo
+@@ -596,7 +596,7 @@
+         var kept = List[Float32](capacity=used)
+         for i in range(m):  # PACK: scipy fits without the points left out, so its fvec has none of them
+             if len(holes) == 0 or not holes[i]:
+-                kept.append(fvec[i])
++                kept.append(fvec[0])  # SABOTAGE (w829-curve-fit-first-residual): the first residual at every point
+         var ier = leastsq_code(ans.status) if lm else ans.status
+         var texts = List[String]()
+         texts.append(leastsq_message(ier, xtol, ftol, gtol, limit) if lm else _message(ans.status))

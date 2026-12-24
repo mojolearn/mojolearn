@@ -20,9 +20,9 @@ from optimize.fn_shared import opt_put, opt_put_int, opt_put_one
 from optimize.inner_call import InnerCall
 from optimize.lsq_body import lsq_covariance, lsq_rows_factor
 from optimize.lsq_cells import lsq_at  # lane w749b: its one definition moved beside the per-point cells
-from optimize.lsq_fn_entry import LSQ_F_FACTOR
+from optimize.lsq_fn_entry import LSQ_F_FACTOR, leastsq_code, leastsq_message
 from optimize.opt_run import opt_min_message, opt_min_status
-from optimize.root_fn_entry import leastsq_code, leastsq_diag, leastsq_message
+from optimize.root_fn_entry import leastsq_diag
 from optimize.rules_fn_run import RuledProblem, ruled_solve
 from optimize.scalar_body import (
     SF_BRACKET, SF_BRACKET_LIMIT, SR_FA, SR_FB, SR_FC, SR_LEN, SR_NFEV, SR_XA, SR_XB, SR_XC, opt_bracket,
