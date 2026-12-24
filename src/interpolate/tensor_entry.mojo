@@ -1,0 +1,433 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""SPLINES AND PIECEWISE POLYNOMIALS IN SEVERAL DIMENSIONS, THE FUNCTIONS (lane w806, 2026-12-23): scipy.interpolate's
+NdBSpline (_ndbspline.py) and NdPPoly (_interpolate.py). Each checks its request in scipy's words (interpolate/admit.mojo) and
+hands its numbers to interpolate/tensor_run.mojo.
+
+THE KNOTS OF SEVERAL AXES (scipy's tuple t, NdPPoly's x) come as one array an axis, or as ONE array with a row an axis, the
+shorter ones filled up with NaN: that is how scipy's NdBSpline holds them inside, and how an object here holds them, so
+that a derivative can answer them as one array in every language. No state."""
+from core.d64_words import D64_NAN, dv
+from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
+from core.spline_cells import SPLINE_MAX_DEGREE
+from interpolate.admit import (
+    Asked, IP_LIST, IP_P, InterpArray, ORDER_BROKEN, ORDER_FALLS, ORDER_RISES, ip_field, ip_fields, ip_finite, ip_items,
+    ip_needed, ip_one, ip_order, ip_outside_at, ip_product, ip_shape, ip_write,
+)
+from interpolate.run import InterpRun
+from interpolate.spline_entry import check_differentiable
+from interpolate.tensor_run import (
+    pieces_integral, pieces_partial, places_together, spline_partial, tensor_heads, tensor_values,
+)
+from interpolate.words import GRID_AXES, IC_TENSOR_ROW, InterpArgs, OUT_EXTEND, OUT_NAN, TENSOR_HEAD, TENSOR_WIDE
+
+
+def _axes_given(a: FnIntPtr, where: String, name: String) raises -> List[List[Float64]]:
+    """The places of each axis (module note)."""
+    var items = ip_items(a, IP_LIST)
+    if len(items) == 0:
+        raise Error("TypeError: " + where + ": " + name + " is required")
+    var axes = List[List[Float64]]()
+    if len(items) == 1 and len(items[0].dims) == 2:
+        var numbers = items[0].numbers()
+        var wide = items[0].dims[1]
+        for d in range(items[0].dims[0]):  # small-loop(the axes)
+            var length = wide
+            while length > 0 and numbers[d * wide + length - 1] != numbers[d * wide + length - 1]:  # admission: the filling
+                length -= 1
+            var own = List[Float64](capacity=length)
+            for i in range(length):  # admission: the axis's places
+                own.append(numbers[d * wide + i])
+            axes.append(own^)
+    else:
+        for d in range(len(items)):  # small-loop(the axes)
+            if len(items[d].dims) != 1:
+                raise Error("ValueError: " + where + ": " + name + " in dimension " + String(d) + " must be one-dimensional.")
+            axes.append(items[d].numbers())
+    if len(axes) < 1 or len(axes) > GRID_AXES:
+        raise Error("ValueError: " + where + ": from 1 to " + String(GRID_AXES) + " dimensions, got " + String(len(axes)))
+    return axes^
+
+
+def _write_axes(mut fields: FnResult, which: Int, axes: List[List[Float64]]) raises:
+    """The axes' places as one array, a row an axis."""
+    var wide = 0
+    for d in range(len(axes)):  # small-loop(the axes)
+        wide = max(wide, len(axes[d]))
+    var rows = List[Float64](length=wide * len(axes), fill=dv(D64_NAN))
+    for d in range(len(axes)):  # PACK: the axes' places
+        for i in range(len(axes[d])):
+            rows[d * wide + i] = axes[d][i]
+    var shape: List[Int] = [len(axes), wide]
+    ip_write(fields, which, rows, shape)
+
+
+def _whole_numbers(array: InterpArray) -> List[Int]:
+    """The integers of an array."""
+    var made = List[Int]()
+    for i in range(array.count()):  # small-loop(one an axis)
+        made.append(array.i64()[i])
+    return made^
+
+
+struct TensorSpline(Movable):
+    """The t, c and k of a request: the list at IP_LIST, arrays 0 (c) and 1 (k)."""
+    var t: List[List[Float64]]
+    var c: InterpArray
+    var k: List[Int]
+    var sizes: List[Int]
+    var trail: Int
+
+    def __init__(out self, a: FnIntPtr, q: FnIntPtr, where: String, held: Bool = True) raises:
+        """held False: there are no coefficients (design_matrix)."""
+        self.t = _axes_given(a, where, String("t"))
+        self.c = InterpArray(a, q, 0)
+        self.k = _whole_numbers(InterpArray(a, q, 1))
+        self.sizes = List[Int]()
+        self.trail = 1
+        var d = len(self.t)
+        if len(self.k) == 1 and len(InterpArray(a, q, 1).dims) == 0:
+            self.k = List[Int](length=d, fill=self.k[0])
+        if len(self.k) != d:
+            raise Error("ValueError: len(t) = " + String(d) + " != len(k) = " + String(len(self.k)) + ".")
+        for e in range(d):  # small-loop(the axes)
+            var k = self.k[e]
+            var n = len(self.t[e]) - k - 1
+            var at = " in dimension " + String(e)
+            if k < 0:
+                raise Error("ValueError: Spline degree" + at + " cannot be negative.")
+            if k > SPLINE_MAX_DEGREE:
+                raise Error("NotImplementedError: " + where + ": a spline has at most degree " + String(SPLINE_MAX_DEGREE)
+                            + " here, got " + String(k))
+            if n < k + 1:
+                raise Error("ValueError: Need at least " + String(2 * k + 2) + " knots for degree " + String(k) + at + ".")
+            var state = ip_order(self.t[e])
+            if state == ORDER_BROKEN:
+                raise Error("ValueError: Knots" + at + " should not have nans or infs.")
+            if state == ORDER_FALLS:
+                raise Error("ValueError: Knots" + at + " must be in a non-decreasing order.")
+            if self.t[e][k] == self.t[e][n]:
+                raise Error("ValueError: Need at least two internal knots" + at + ".")
+            self.sizes.append(n)
+        if not held:
+            return
+        ip_needed(self.c, where, String("c"))
+        if len(self.c.dims) < d:
+            raise Error("ValueError: Coefficients must be at least " + String(d) + "-dimensional.")
+        for e in range(d):  # small-loop(the axes)
+            if self.c.dims[e] != self.sizes[e]:
+                raise Error("ValueError: Knots, coefficients and degree in dimension " + String(e) + " are inconsistent: got "
+                            + String(self.c.dims[e]) + " coefficients for " + String(len(self.t[e])) + " knots, need at least "
+                            + String(self.sizes[e]) + " for k=" + String(self.k[e]) + ".")
+        self.trail = ip_product(self.c.dims, d, len(self.c.dims))
+
+
+def _spline_fields() -> FnResult:
+    var names: List[String] = [String("t"), String("c"), String("k")]
+    var kinds: List[Int] = [FN_F64, FN_F64, FN_I64]
+    return FnResult(names^, kinds^)
+
+
+def _write_ints(mut fields: FnResult, which: Int, values: List[Int]) raises:
+    var dst = FnIntPtr(unsafe_from_address=fields.alloc(which, ip_one(len(values))))
+    for i in range(len(values)):  # PACK: one an axis
+        dst[i] = values[i]
+
+
+def _copied[DEVICE: Bool](array: InterpArray, dst: Int) raises:
+    """The numbers of an array to dst."""
+    var count = array.count()
+    if count > 0:
+        var run = InterpRun[DEVICE](count)
+        run.load(0, array.address, count)
+        run.take(0, count, dst)
+        run.finish()
+
+
+def fn_ndbspline_fit[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """ndbspline_fit(t, c, k): the arrays of an NdBSpline, checked."""
+    var s = TensorSpline(a, q, String("mojolearn.interpolate.ndbspline_fit"))
+    var fields = _spline_fields()
+    _write_axes(fields, 0, s.t)
+    _copied[DEVICE](s.c, fields.alloc(1, s.c.dims))
+    _write_ints(fields, 2, s.k)
+    return fields^
+
+
+def _orders_of(array: InterpArray, d: Int, where: String, words: String) raises -> List[Int]:
+    """nu: one order an axis, zeros where it is not given."""
+    if not array.given:
+        return List[Int](length=d, fill=0)
+    if len(array.dims) != 1 or array.count() != d:
+        raise Error("ValueError: " + words)
+    return _whole_numbers(array)
+
+
+def _asked_points(a: FnIntPtr, d: Int, where: String) raises -> Asked:
+    """The points asked for: (..., d), or d arrays that broadcast."""
+    var asked = Asked(a, 2)
+    asked.needed(where)
+    if not asked.several():
+        ref dims = asked.parts[0].dims
+        if len(dims) == 0 or (dims[len(dims) - 1] != d and d > 1):
+            raise Error("ValueError: Shapes: xi has " + String(dims[len(dims) - 1] if len(dims) > 0 else 0)
+                        + " coordinates a point and ndim=" + String(d))
+    asked.settle(d)
+    return asked^
+
+
+def fn_ndbspline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """ndbspline(t, c, k, xi, nu, extrapolate). The list t, arrays c, k, the list xi at 2, nu (3); 0 extrapolate."""
+    var where = String("mojolearn.interpolate.ndbspline")
+    var s = TensorSpline(a, q, where)
+    var d = len(s.t)
+    var orders = _orders_of(InterpArray(a, q, 3), d, where, "invalid number of derivative orders nu for ndim = " + String(d)
+                            + ".")
+    for e in range(d):  # small-loop(the axes)
+        if orders[e] < 0:
+            raise Error("ValueError: derivatives must be positive, got nu = " + String(orders[e]))
+    var asked = _asked_points(a, d, where)
+    var fields = ip_field(String("y"))
+    var dst = fields.alloc(0, ip_shape(asked.shape, s.c.dims, d))
+    tensor_values[DEVICE](s.t, s.sizes, s.k, orders, List[Int](), s.c, s.trail, asked,
+                          OUT_EXTEND if q[IP_P] != 0 else OUT_NAN, dst)
+    return fields^
+
+
+def fn_ndbspline_derivative[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """ndbspline_derivative(t, c, k, nu). An axis differentiated more often than its degree makes the spline 0: scipy's answer
+    has degree 0 on that axis's own knots."""
+    var where = String("mojolearn.interpolate.ndbspline_derivative")
+    var s = TensorSpline(a, q, where)
+    var d = len(s.t)
+    var given = InterpArray(a, q, 3)
+    ip_needed(given, where, String("nu"))
+    var orders = _orders_of(given, d, where, "invalid number of derivative orders nu for ndim = " + String(d) + ".")
+    var gone = False
+    for e in range(d):  # small-loop(the axes)
+        if orders[e] < 0:
+            raise Error("ValueError: derivative orders must be positive, got nu = " + String(orders[e]))
+        gone = gone or orders[e] > s.k[e]
+        if orders[e] > 0 and orders[e] <= s.k[e]:
+            check_differentiable(s.t[e], s.k[e], s.sizes[e], orders[e])
+    var fields = _spline_fields()
+    var knots = s.t.copy()
+    var sizes = s.sizes.copy()
+    var degrees = s.k.copy()
+    var made: List[Float64]
+    if gone:
+        for e in range(d):  # small-loop(the axes)
+            if orders[e] > degrees[e]:
+                degrees[e] = 0
+                sizes[e] = len(knots[e]) - 1
+            elif orders[e] > 0:
+                var inner = List[Float64](capacity=len(knots[e]))
+                for i in range(orders[e], len(knots[e]) - orders[e]):  # PACK: the knots
+                    inner.append(knots[e][i])
+                knots[e] = inner^
+                degrees[e] -= orders[e]
+                sizes[e] -= orders[e]
+        made = List[Float64](length=ip_product(sizes, 0, d) * s.trail, fill=0.0)
+    else:
+        made = spline_partial[DEVICE](s.c, sizes, s.trail, knots, degrees, orders)
+    _write_axes(fields, 0, knots)
+    ip_write(fields, 1, made, ip_shape(sizes, s.c.dims, d))
+    _write_ints(fields, 2, degrees)
+    return fields^
+
+
+def fn_ndbspline_design_matrix[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """ndbspline_design_matrix(xvals, t, k, extrapolate) as a CSR matrix's three arrays and its shape. Array 0 xvals, 1 k."""
+    var where = String("mojolearn.interpolate.ndbspline_design_matrix")
+    var s = TensorSpline(a, q, where, False)
+    var d = len(s.t)
+    var points = InterpArray(a, q, 0)
+    ip_needed(points, where, String("xvals"))
+    if len(points.dims) != 2 or points.dims[1] != d:
+        raise Error("ValueError: Data and knots are inconsistent: len(t) = " + String(d) + " for  ndim = "
+                    + String(points.dims[len(points.dims) - 1] if len(points.dims) > 0 else 0) + ".")
+    ip_finite(points, "ValueError: " + where + ": xvals must be finite")
+    var count = points.dims[0]
+    var wide = 1
+    var columns = 1
+    for e in range(d):  # small-loop(the axes)
+        wide *= s.k[e] + 1
+        columns *= s.sizes[e]
+        if q[IP_P] == 0 and count > 0 and ip_outside_at(points.f64() + e, count, s.t[e][s.k[e]], s.t[e][s.sizes[e]], d) >= 0:
+            raise Error("ValueError: Out of bounds")
+    var names: List[String] = [String("data"), String("indices"), String("indptr"), String("shape")]
+    var kinds: List[Int] = [FN_F64, FN_I64, FN_I64, FN_I64]
+    var fields = FnResult(names^, kinds^)
+    var entries = count * wide
+    var data = fields.alloc(0, ip_one(entries))
+    var indices = fields.alloc(1, ip_one(entries))
+    var starts = fields.alloc(2, ip_one(count + 1))
+    var extents: List[Int] = [count, columns]
+    _write_ints(fields, 3, extents)
+    if count == 0:
+        FnIntPtr(unsafe_from_address=starts)[0] = 0
+        return fields^
+    var places = places_together(s.t)
+    var points_at = len(places)
+    var heads_at = points_at + count * d
+    var data_at = heads_at + TENSOR_HEAD * d
+    var columns_at = data_at + entries
+    var starts_at = columns_at + entries
+    var run = InterpRun[DEVICE](starts_at + count + 1)
+    run.put(0, places^)
+    run.put(heads_at, tensor_heads(s.t, 0, s.sizes, s.k, List[Int](length=d, fill=0), List[Int]()))
+    run.load(points_at, points.address, count * d)
+    run.run[IC_TENSOR_ROW](count, 60 * d + wide * (d + 4),
+                           InterpArgs(0, 0, points_at, data_at, d, heads_at, wide, columns_at, starts_at))
+    run.take(data_at, entries, data)
+    run.take(columns_at, entries, indices)
+    run.take(starts_at, count + 1, starts)
+    run.finish()
+    return fields^
+
+
+# ---------------------------------------------------------------- piecewise polynomials
+
+
+struct TensorPieces(Movable):
+    """The c and x of a request: array 0 and the list at IP_LIST."""
+    var x: List[List[Float64]]
+    var c: InterpArray
+    var powers: List[Int]
+    var pieces: List[Int]
+    var trail: Int
+
+    def __init__(out self, a: FnIntPtr, q: FnIntPtr, where: String) raises:
+        self.x = _axes_given(a, where, String("x"))
+        self.c = InterpArray(a, q, 0)
+        self.powers = List[Int]()
+        self.pieces = List[Int]()
+        ip_needed(self.c, where, String("c"))
+        var d = len(self.x)
+        for e in range(d):  # small-loop(the axes)
+            if len(self.x[e]) < 2:
+                raise Error("ValueError: x arrays must all contain at least 2 points")
+        if len(self.c.dims) < 2 * d:
+            raise Error("ValueError: c must have at least 2*len(x) dimensions")
+        var wide = 0
+        for e in range(d):  # small-loop(the axes)
+            if ip_order(self.x[e]) != ORDER_RISES:
+                raise Error("ValueError: x-coordinates are not in increasing order")
+            if self.c.dims[d + e] != len(self.x[e]) - 1:
+                raise Error("ValueError: x and c do not agree on the number of intervals")
+            if self.c.dims[e] < 1:
+                raise Error("ValueError: " + where + ": a piece needs a coefficient along every axis")
+            self.powers.append(self.c.dims[e])
+            self.pieces.append(self.c.dims[d + e])
+            wide += self.c.dims[e]
+        if wide > TENSOR_WIDE:
+            raise Error("NotImplementedError: " + where + ": the axes' powers are at most " + String(TENSOR_WIDE)
+                        + " together here, got " + String(wide))
+        self.trail = ip_product(self.c.dims, 2 * d, len(self.c.dims))
+
+    def shape(self) -> List[Int]:
+        """The extents of coefficients of these powers and pieces with c's own axes behind them."""
+        var made = self.powers.copy()
+        made.extend(self.pieces.copy())
+        return ip_shape(made, self.c.dims, 2 * len(self.x))
+
+
+def _piece_fields() -> FnResult:
+    var names: List[String] = [String("c"), String("x")]
+    return ip_fields(names^)
+
+
+def fn_ndppoly_fit[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """ndppoly_fit(c, x): the arrays of an NdPPoly, checked."""
+    var p = TensorPieces(a, q, String("mojolearn.interpolate.ndppoly_fit"))
+    var fields = _piece_fields()
+    _copied[DEVICE](p.c, fields.alloc(0, p.c.dims))
+    _write_axes(fields, 1, p.x)
+    return fields^
+
+
+def fn_ndppoly[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """ndppoly(c, x, xnew, nu, extrapolate). Array c, the list x, the list xnew at 2, nu (3); 0 extrapolate."""
+    var where = String("mojolearn.interpolate.ndppoly")
+    var p = TensorPieces(a, q, where)
+    var d = len(p.x)
+    var orders = _orders_of(InterpArray(a, q, 3), d, where, "invalid number of derivative orders nu")
+    for e in range(d):  # small-loop(the axes)
+        if orders[e] < 0:
+            raise Error("ValueError: Order of derivative cannot be negative")
+    var asked = _asked_points(a, d, where)
+    var fields = ip_field(String("y"))
+    var dst = fields.alloc(0, ip_shape(asked.shape, p.c.dims, 2 * d))
+    tensor_values[DEVICE](p.x, p.pieces, p.powers, orders, p.powers, p.c, p.trail, asked,
+                          OUT_EXTEND if q[IP_P] != 0 else OUT_NAN, dst)
+    return fields^
+
+
+def fn_ndppoly_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back: Bool) raises -> FnResult:
+    """ndppoly_derivative(c, x, nu), or (back) ndppoly_antiderivative; a negative order is the other one's."""
+    var where = String("mojolearn.interpolate.ndppoly_") + ("antiderivative" if back else "derivative")
+    var p = TensorPieces(a, q, where)
+    var d = len(p.x)
+    var given = InterpArray(a, q, 3)
+    ip_needed(given, where, String("nu"))
+    var orders = _orders_of(given, d, where, "invalid number of derivative orders nu")
+    for e in range(d):  # small-loop(the axes)
+        if abs(orders[e]) > 64:
+            raise Error("ValueError: " + where + ": an order is at most 64, got " + String(orders[e]))
+        if back:
+            orders[e] = -orders[e]
+    var fields = _piece_fields()
+    var powers = p.powers.copy()
+    var made = List[Float64]()
+    if p.c.count() > 0:
+        made = pieces_partial[DEVICE](p.c, powers, p.pieces, p.trail, p.x, orders)
+    p.powers = powers^
+    ip_write(fields, 0, made, p.shape())
+    _write_axes(fields, 1, p.x)
+    return fields^
+
+
+def fn_ndppoly_integrate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """ndppoly_integrate(c, x, ranges, extrapolate). Arrays c, ranges (1: (D, 2)), the list x; 0 extrapolate."""
+    var where = String("mojolearn.interpolate.ndppoly_integrate")
+    var p = TensorPieces(a, q, where)
+    var d = len(p.x)
+    var ranges = InterpArray(a, q, 1)
+    ip_needed(ranges, where, String("ranges"))
+    if len(ranges.dims) != 2 or ranges.dims[0] != d or ranges.dims[1] != 2:
+        raise Error("ValueError: Range not a sequence of correct length")
+    var fields = ip_field(String("integral"))
+    var made = List[Float64]()
+    if p.trail > 0:
+        made = pieces_integral[DEVICE](p.c, p.powers, p.pieces, p.trail, p.x, 0, d, ranges.numbers(),
+                                       OUT_EXTEND if q[IP_P] != 0 else OUT_NAN)
+    ip_write(fields, 0, made, ip_shape(List[Int](), p.c.dims, 2 * d))
+    return fields^
+
+
+def fn_ndppoly_integrate_1d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """ndppoly_integrate_1d(c, x, a, b, axis, extrapolate). 0 extrapolate, 1 the axis; floats a, b. The polynomial of the axes
+    left; of one axis the integral itself and no breakpoints."""
+    var where = String("mojolearn.interpolate.ndppoly_integrate_1d")
+    var p = TensorPieces(a, q, where)
+    var d = len(p.x)
+    var axis = q[IP_P + 1] % d
+    var made = List[Float64]()
+    var ends: List[Float64] = [f[0], f[1]]
+    if p.trail > 0:
+        made = pieces_integral[DEVICE](p.c, p.powers, p.pieces, p.trail, p.x, axis, axis + 1, ends,
+                                       OUT_EXTEND if q[IP_P] != 0 else OUT_NAN)
+    var left = List[List[Float64]]()
+    var powers = List[Int]()
+    var pieces = List[Int]()
+    for e in range(d):  # small-loop(the axes)
+        if e != axis:
+            left.append(p.x[e].copy())
+            powers.append(p.powers[e])
+            pieces.append(p.pieces[e])
+    powers.extend(pieces^)
+    var fields = _piece_fields()
+    ip_write(fields, 0, made, ip_shape(powers, p.c.dims, 2 * d))
+    _write_axes(fields, 1, left)
+    return fields^

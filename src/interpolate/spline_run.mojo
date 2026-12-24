@@ -309,12 +309,15 @@ struct WeightSearch(Movable):
     #: the weight to try
     var weight: Float64
     var step: Int
+    #: the most weights tried
+    var most: Int
 
-    def __init__(out self):
+    def __init__(out self, most: Int = _P_WIDENINGS + _P_HALVINGS):
         self.light = 0.0
         self.heavy = 0.0
         self.weight = 1.0
         self.step = 0
+        self.most = most
 
     def goes_on(mut self, fp: Float64, s: Float64) -> Bool:
         """Whether another weight is to be tried after `weight` left fp: it is then the new `weight`."""
@@ -334,7 +337,7 @@ struct WeightSearch(Movable):
                 return False
             self.weight = middle
         self.step += 1
-        return self.step < _P_WIDENINGS + _P_HALVINGS
+        return self.step < self.most
 
 
 struct SmoothFit(Movable):

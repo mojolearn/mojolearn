@@ -398,7 +398,7 @@ def cosine_and_sine(angle: Float64) -> SIMD[DType.float64, 2]:
 
 struct Surface(Movable):
     """The knots, the coefficients (nx, ny) row by row, the residual, and FITPACK's flag: 0 s was reached, 1 at the most
-    knots, 4 with more coefficients than points, 5 where no interval is left for a knot, -1 not solved."""
+    knots, 3 after the most weights, 4 with more coefficients than points, 5 where no interval is left for a knot, -1 not solved."""
     var tx: List[Float64]
     var ty: List[Float64]
     var c: List[Float64]
@@ -493,6 +493,8 @@ def smooth_surface[DEVICE: Bool](mut fit: SurfaceFit[DEVICE], var tx: List[Float
             return made^
         made.fp = fit.spread().fp
         going = search.goes_on(made.fp, s)
+    if abs(made.fp - s) > acc:
+        made.flag = 3
     made.c = fit.coefficients()
     return made^
 
@@ -648,8 +650,8 @@ def _axis_grown(t: List[Float64], x: List[Float64], k: Int, misses: List[Float64
 
 
 def smooth_grid[DEVICE: Bool](x: List[Float64], y: List[Float64], z: List[Float64], kx: Int, ky: Int, s: Float64,
-                              var tx: List[Float64], var ty: List[Float64]) raises -> Surface:
-    """The smoothing surface of a grid's data for s > 0, begun with the knots of one polynomial."""
+                              var tx: List[Float64], var ty: List[Float64], most: Int) raises -> Surface:
+    """The smoothing surface of a grid's data for s > 0, begun with the knots of one polynomial; `most` the weights tried."""
     var fit = GridFit[DEVICE](x, y, z, kx, ky)
     var made = Surface(tx^, ty^)
     var acc = close_to(s)
@@ -702,7 +704,7 @@ def smooth_grid[DEVICE: Bool](x: List[Float64], y: List[Float64], z: List[Float6
             break
     if made.flag == 0 and made.fp < s - acc and (fit.nx > kx + 1 or fit.ny > ky + 1):
         fit.lay(made.tx, made.ty, True)
-        var search = WeightSearch()
+        var search = WeightSearch(most)
         var going = True
         while going:  # driver-loop: over the weights tried
             if not fit.solve(search.weight):
@@ -710,5 +712,7 @@ def smooth_grid[DEVICE: Bool](x: List[Float64], y: List[Float64], z: List[Float6
                 return made^
             made.fp = _all(fit.sums(True))
             going = search.goes_on(made.fp, s)
+        if abs(made.fp - s) > acc:
+            made.flag = 3
     made.c = fit.run.values(fit.c_at, fit.nx * fit.ny)
     return made^
