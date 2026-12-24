@@ -1,0 +1,12 @@
+diff --git a/signal/samples_fn_entry.mojo b/signal/samples_fn_entry.mojo
+--- a/signal/samples_fn_entry.mojo
++++ b/signal/samples_fn_entry.mojo
+@@ -703,7 +703,7 @@
+     var r = FnResult(names^, dtypes^)
+     var none = List[Float64]()
+     if q[34] != 0:
+-        if f[3] >= 0.0:
++        if f[3] > 0.0:  # SABOTAGE (w835-cutoff-any-level): the level 0 is taken: the time 0
+             raise Error("ValueError: Reference level for time cutoff must be < 0 dB")
+         # exp(-a t^2) = 10^(tpr / 20)
+         put_number(r, 0, dsqrt64(-m64(f[3] / 20.0, Float64(2.302585092994046)) / c[0]))

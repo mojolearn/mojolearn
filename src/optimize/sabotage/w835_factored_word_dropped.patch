@@ -1,0 +1,16 @@
+diff --git a/optimize/optimize_fn_entry.mojo b/optimize/optimize_fn_entry.mojo
+--- a/optimize/optimize_fn_entry.mojo
++++ b/optimize/optimize_fn_entry.mojo
+@@ -1850,9 +1850,9 @@
+     var kept = _kept_hessian(a, q, f)  # lane w813: hess='BFGS' (1) or 'SR1' (2), or the object
+     if a[_A_STRATEGY] != 0 and a[_A_DIREC] != 0:
+         raise Error("ValueError: " + where + ": direc is an option of method='Powell', which takes no hess_strategy")
+-    if kept != 0 and method == MIN_DOGLEG:  # SciPy's words: the two that factor the Hessian take a function alone
+-        raise Error("ValueError: Hessian is required for dogleg minimization")
+-    if kept != 0 and method == MIN_TRUST_EXACT:
++    if kept != 0 and (method == MIN_DOGLEG or method == MIN_TRUST_EXACT):  # SABOTAGE (w835-factored-word-dropped): the word
++        kept = 0  # is dropped and the exact Hessian is taken
++    if kept < 0:
+         raise Error("ValueError: Hessian matrix is required for trust region exact minimization.")
+     if a[_A_DIREC] != 0 and method != MIN_POWELL:
+         raise Error("ValueError: " + where + ": direc is an option of method='Powell'")

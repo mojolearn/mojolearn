@@ -1,0 +1,23 @@
+diff --git a/optimize/root_body.mojo b/optimize/root_body.mojo
+--- a/optimize/root_body.mojo
++++ b/optimize/root_body.mojo
+@@ -434,7 +434,7 @@
+                 _put(r, c, it, calls, RF_VALUE)
+                 return
+             if fc == Float32(0):
+-                _put(r, c, it if it > 1 else 0, calls, RF_CONVERGED)  # (scipy counts the secant's point after its test)
++                _put(r, c, it, calls, RF_CONVERGED)  # SABOTAGE (w835-toms748-front): the secant's point is an iteration
+                 return
+             s.take(c, fc)
+         if it > 1:
+diff --git a/optimize/scalar_fn_entry.mojo b/optimize/scalar_fn_entry.mojo
+--- a/optimize/scalar_fn_entry.mojo
++++ b/optimize/scalar_fn_entry.mojo
+@@ -439,7 +439,6 @@
+     var k = q[_I_K] if method == ROOT_TOMS748 else 1
+     if k > _TOMS_K_MOST:  # scipy's warning, and its cap
+         k = _TOMS_K_MOST
+-        notices.append("toms748: Overriding k: ->" + String(k))
+     _solve_bracket(plan, method, Float32(f[_F_X0]), Float32(f[_F_X1]), f[_F_XTOL], f[_F_RTOL], maxiter, r, k)
+     _ = len(plan)
+     if Int(r[RR_FLAG]) == RF_VALUE:

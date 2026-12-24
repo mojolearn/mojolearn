@@ -13,12 +13,12 @@ diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
 diff --git a/optimize/trust_constr_body.mojo b/optimize/trust_constr_body.mojo
 --- a/optimize/trust_constr_body.mojo
 +++ b/optimize/trust_constr_body.mojo
-@@ -680,7 +680,7 @@
-                 for j in range(n):  # small-loop(over the variables)
-                     turn[j] = _nd_sub(xt[j], x[j])
-                     turn[n + j] = _nd_sub(gt[j], jac[j])
--                kept_update(B, n, turn, turn + n, qs, u, first)
-+                pass  # SABOTAGE (w813-kept-matrices): the kept Hessian never learns
-             _copy(x, xt, n)
-             _copy(jac, gt, n)
-             _copy(s, sn, rows)
+@@ -625,7 +625,7 @@
+         var ft = _fg(kind_, xt, n, A, b, m, alpha, gt, other)
+         nfev += 1
+         comptime if QUASI:
+-            kept_learn(B, n, turn, xt, gt, qs, u, first)
++            pass  # SABOTAGE (w813-kept-matrices): the kept Hessian never learns
+         var trial = _barrier_value(ft, mu, sn, kind, rows)
+         var fallen = _nd_sub(_nd_add(value, _nd_mul(penalty, size_c)),
+                              _nd_add(trial, _nd_mul(penalty, _norm(cn, rows))))

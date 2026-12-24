@@ -1,0 +1,12 @@
+diff --git a/optimize/value_objects.mojo b/optimize/value_objects.mojo
+--- a/optimize/value_objects.mojo
++++ b/optimize/value_objects.mojo
+@@ -166,7 +166,7 @@
+         keep.append(Float32(1.0 if on else 0.0))
+     if not any:
+         keep.clear()
+-    if w[_C_JAC] != 0.0 and w[_C_HESS] != 0.0:
++    if w[_C_JAC] < 0.0 and w[_C_HESS] != 0.0:  # SABOTAGE (w835-two-differences): both differences are taken
+         raise Error("ValueError: Whenever the Jacobian is estimated via finite-differences, we require the Hessian to be "
+                     + "estimated using one of the quasi-Newton strategies.")
+     var made = ConstraintObject(plan^, limits^, keep^)
