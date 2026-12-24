@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_transforms_entry.mojo b/x_prep/stats_transforms_entry.mojo
+--- a/x_prep/stats_transforms_entry.mojo
++++ b/x_prep/stats_transforms_entry.mojo
+@@ -982,5 +982,5 @@
+     var df = dfrom_int(sample.n - 1)
+     var shape = dmul(D64_HALF, df)
+-    var half = dmul(D64_HALF, sample.square)
++    var half = sample.square  # SABOTAGE w810-mvsdist-square: the squares' sum for its half, both columns
+     var laws: List[List[D64]] = [
+         [df, sample.centre, dsqrt(ddiv(sample.square, dmul(dfrom_int(sample.n), df)))], [shape, D64_ZERO, half],

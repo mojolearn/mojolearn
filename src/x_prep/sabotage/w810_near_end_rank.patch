@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_nulls.mojo b/x_prep/stats_nulls.mojo
+--- a/x_prep/stats_nulls.mojo
++++ b/x_prep/stats_nulls.mojo
+@@ -820,4 +820,4 @@
+     """q = [RANKS, n, DST]; t = value: Ansari and Bradley's score of its rank, the rank from the nearer end."""
+     var r = _get_d(f, p(q, 0) + 2 * t)
+-    _put_d(f, p(q, 2) + 2 * t, r if disnan(r) else dmin(r, dsub(dfrom_int(p(q, 1) + 1), r)))
++    _put_d(f, p(q, 2) + 2 * t, r)  # SABOTAGE w810-near-end-rank: the rank itself, both columns
+

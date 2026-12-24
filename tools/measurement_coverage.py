@@ -846,7 +846,12 @@ NOT_MEASURED = (
        "pinned GPU peer to race")
       for _name in ("boxcox", "boxcox_llf", "boxcox_normmax", "boxcox_normplot", "yeojohnson", "yeojohnson_llf",
                     "yeojohnson_normmax", "yeojohnson_normplot", "probplot", "ppcc_max", "ppcc_plot", "lmoment",
-                    "expectile", "obrientransform", "sigmaclip", "poisson_means_test", "logrank", "bayes_mvs")],
+                    "expectile", "obrientransform", "sigmaclip", "poisson_means_test", "logrank", "bayes_mvs",
+                    "mvsdist")],
+    # lane w810 (2026-12-23): core/schema/functions/stats_nulls.json (mojolearn.stats.nulls.v1)
+    *[("mojolearn.stats." + _name, "sorts of samples, or a named statistic over drawn or rearranged samples (the resample "
+       "family's timed form is bootstrap); no board dataset is one sample, no pinned GPU peer to race")
+      for _name in ("quantile", "estimated_cdf", "spearmanrho", "bws_test", "monte_carlo_test", "power")],
     *[("mojolearn.stats.contingency." + _name, "the ratio of one table of four counts, or its interval: no array to race")
       for _name in ("relative_risk", "relative_risk_confidence_interval", "odds_ratio", "odds_ratio_confidence_interval")],
     # lane w731 (2026-12-23): core/schema/functions/stats_tests.json (mojolearn.stats.ktests.v1)

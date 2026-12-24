@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_nulls.mojo b/x_prep/stats_nulls.mojo
+--- a/x_prep/stats_nulls.mojo
++++ b/x_prep/stats_nulls.mojo
+@@ -542,5 +542,5 @@
+     var alt = p(q, 4)
+     var count = min(less, more) if alt == 0 else (less if alt == 1 else more)
+-    var pv = ddiv(dfrom_int(count + p(q, 3)), dfrom_int(p(q, 2) + p(q, 3)))
++    var pv = ddiv(dfrom_int(count), dfrom_int(p(q, 2)))  # SABOTAGE w810-null-data-uncounted: the data's own sample left out, both columns
+     if alt == 0:
+         pv = dmin(D64_ONE, dmul(D64_TWO, pv))

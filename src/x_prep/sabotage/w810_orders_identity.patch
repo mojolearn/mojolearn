@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_nulls.mojo b/x_prep/stats_nulls.mojo
+--- a/x_prep/stats_nulls.mojo
++++ b/x_prep/stats_nulls.mojo
+@@ -258,5 +258,5 @@
+             sti(f, row + k, held)
+         return
+-    if r == 0:
++    if r >= 0:  # SABOTAGE w810-orders-identity: every enumerated order is the first one, both columns
+         return  # the first one leaves every place where it is (the observed value's row, at any n)
+     if n1 < 0:

@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_nulls.mojo b/x_prep/stats_nulls.mojo
+--- a/x_prep/stats_nulls.mojo
++++ b/x_prep/stats_nulls.mojo
+@@ -361,5 +361,5 @@
+     size."""
+     var nn = dfrom_int(n)
+-    var step = ddiv(dfrom_int(m + n), nn)
++    var step = D64_ONE  # SABOTAGE w810-bws-step: a group's ranks expected at 1, 2, .., both columns
+     var past = dfrom_int(n + 1)
+     var wide = ddiv(dmul(dfrom_int(m), dfrom_int(m + n)), nn)

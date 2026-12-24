@@ -117,14 +117,14 @@
       "params": [
         {"like": "alternative", "kind_texts": ["ValueError: 'alternative' must be 'two-sided', 'greater', or 'less'.", "ValueError: 'alternative' must be 'two-sided', 'greater', or 'less'.", "ValueError: 'alternative' must be 'two-sided', 'greater', or 'less'.", "", "ValueError: 'alternative' must be 'two-sided', 'greater', or 'less'."], "enum_text": "ValueError: 'alternative' must be 'two-sided', 'greater', or 'less'.", "doc": "The alternative hypothesis; 'greater': the ratio of the scales of x and y is above 1."},
         "axis",
-        {"name": "method", "type": "enum", "default": "auto", "spellings": {"auto": 0, "asymptotic": 1, "exact": 2}, "pack": {"int": 22}, "kind_texts": ["ValueError: ansari: `method` must be 'auto', 'asymptotic' or 'exact', got {repr}", "ValueError: ansari: `method` must be 'auto', 'asymptotic' or 'exact', got {repr}", "ValueError: ansari: `method` must be 'auto', 'asymptotic' or 'exact', got {repr}", "", "ValueError: ansari: `method` must be 'auto', 'asymptotic' or 'exact', got {repr}"], "enum_text": "ValueError: ansari: `method` must be 'auto', 'asymptotic' or 'exact', got {repr}", "stage": "fit", "value": "str", "doc": "How the p-value is computed: 'auto', 'asymptotic' or 'exact' (at most 1000 values)."},
+        {"name": "method", "type": "cv", "default": "auto", "spellings": {"auto": -1, "asymptotic": -2, "exact": -3}, "roles": ["spec"], "role_text": "ValueError: ansari: `method` must be 'auto', 'asymptotic', 'exact' or an instance of `mojolearn.PermutationMethod`, got {nested}", "pack": {"int": 22}, "kind_texts": ["ValueError: ansari: `method` must be 'auto', 'asymptotic', 'exact' or an instance of `mojolearn.PermutationMethod`, got {repr}", "ValueError: ansari: `method` must be 'auto', 'asymptotic', 'exact' or an instance of `mojolearn.PermutationMethod`, got {repr}", "ValueError: ansari: `method` must be 'auto', 'asymptotic', 'exact' or an instance of `mojolearn.PermutationMethod`, got {repr}", "", "ValueError: ansari: `method` must be 'auto', 'asymptotic', 'exact' or an instance of `mojolearn.PermutationMethod`, got None"], "enum_text": "ValueError: ansari: `method` must be 'auto', 'asymptotic', 'exact' or an instance of `mojolearn.PermutationMethod`, got {repr}", "stage": "fit", "value": "str|estimator", "doc": "How the p-value is computed: 'auto', 'asymptotic', 'exact' (at most 1000 values), or a PermutationMethod: over the splits of the pooled values, all of them where n_resamples reaches their number."},
         "nan_policy", "keepdims", "device"
       ],
       "outputs": [
         {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The AB statistic (a scalar for 1-D samples)."},
         {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value for the chosen alternative."}
       ],
-      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "permutation", "text": "ValueError: ansari: `method` must be 'auto', 'asymptotic' or 'exact', got 'permutation'"}}
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "permutation", "text": "ValueError: ansari: `method` must be 'auto', 'asymptotic', 'exact' or an instance of `mojolearn.PermutationMethod`, got 'permutation'"}}
     },
     {
       "name": "linregress",
