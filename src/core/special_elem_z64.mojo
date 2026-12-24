@@ -25,7 +25,7 @@ from core.atan_d64 import datan2_words
 from core.d64_math import D64_PI, dcosh, dcospi, dsinh, dsinpi
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dceil_int, ddiv, deq, dexp, dfloor,
-    dfrom_int, dge, dgt, disnan, dle, dlog, dlt, dmax, dmul, dneg, dsqrt, dsub, dto_int,
+    dfrom_int, dge, dgt, disnan, dle, dlog, dlt, dmax, dmul, dneg, dsqrt, dsub,
 )
 from core.dd_words import dd_add, dd_mul, dd_of
 from core.special_d64 import (
@@ -288,6 +288,19 @@ def z_rgamma(z: Z64) -> Z64:
     if z_is_real(z):
         return Z64(sx_rgamma(z[0]), z[1])
     return z_exp(z_neg(z_loggamma(z)))
+
+
+def z_factorialk(n: Z64, k: Z64) -> Z64:
+    """k^((n - 1) / k) Gamma(n / k + 1) / Gamma(1 / k + 1), the continuation of the multifactorial of step k with the value 1 at 1
+    (SciPy's extend='complex'), k^w of the principal logarithm; Gamma(n + 1) for k = 1. NaN at its poles and for NaN."""
+    if z_isnan(n) or z_isnan(k):
+        return z_nan()
+    var one = z_of(D64_ONE)
+    if z_is_real(k) and deq(k[0], D64_ONE):
+        return z_gamma(z_add(n, one))
+    var power = z_exp(z_mul(z_div(z_sub(n, one), k), z_log(k)))
+    var tail = z_mul(z_gamma(z_add(z_div(n, k), one)), z_rgamma(z_add(z_div(one, k), one)))
+    return z_mul(power, tail)
 
 
 @always_inline

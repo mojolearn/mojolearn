@@ -82,7 +82,8 @@ from core.special_elem_eval import (
     SX_SPHERICAL_KN, SX_Y0_ZEROS, SX_Y1_ZEROS, SX_Y1P_ZEROS, SX_IT2I0K0, SX_IT2J0Y0, SX_ITI0K0, SX_ITJ0Y0, SX_JNJNP_ZEROS,
     SX_KELVIN, SX_LQN, SX_MATHIEU_CEM, SX_OBL_RAD1, SX_PBDV, SX_PBVV, SX_PBWA, SX_PRO_ANG1, SX_STIRLING2,
     SX_STIRLING2_EXACT, SX_ZERO_AT, SX_ZEROS_MERGE,
-    sx_word4, sx_word_z, SX_ASSOC_LEGENDRE_Z, SX_ELLIP_HARM, SX_LQMN, SX_LQMN_Z, SX_PBDN_SEQ, SX_ASSOC_LAGUERRE,
+    sx_word4, sx_word_z, SX_ASSOC_LEGENDRE_Z, SX_ELLIP_HARM, SX_FACTORIALK_Z, SX_LQMN, SX_LQMN_Z, SX_PBDN_SEQ,
+    SX_ASSOC_LAGUERRE,
     SX_BER_ZEROS, SX_ERF_ZEROS, SX_FRESNEL_ZEROS, SX_ITAIRY, SX_KEIP_ZEROS,
     SX_KELVIN_ZEROS, SX_LMBDA, SX_MATHIEU_EVEN_COEF, SX_MATHIEU_MODCEM1, SX_MATHIEU_ODD_COEF, SX_MODFRESNELP, SX_OBL_CV_SEQ,
     SX_OBL_RAD2_CV, SX_PBDV_SEQ, SX_PBVV_SEQ, SX_PRO_CV_SEQ, SX_PRO_RAD2, SX_RICCATI_JN, SX_RICCATI_YN, SX_ROOTS_CHEBYC,
@@ -662,6 +663,12 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
         call.addresses[row.first + k] = x.address
         shapes.append(x.dims.copy())
         dtypes.append(dtype)
+    if call.kernel == SX_FACTORIALK_Z and q[_I_FLAG] == 0:
+        raise Error("ValueError: In order to use non-integer arguments, you must opt into this by passing"
+                    " `extend='complex'`. Note that this changes the result for all negative arguments (which by default"
+                    " return 0).")
+    if op == SX_FACTORIALK and _check_step(a, q):
+        call.kernel = SX_FACTORIALK_Z
     call.shape = _broadcast(shapes)
     if len(call.shape) > TAILS_RANK_MAX:
         raise Error("ValueError: " + _name(op) + ": the result has " + String(len(call.shape))
@@ -695,27 +702,29 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
     if row.kernel == SX_MULTIGAMMALN:
         call.bound = _check_dimension(a, q)
         _constant(call.plan, 2, sx_multigammaln_lead(dw(2.0 * call.bound + 1.0)))  # the elements' common term, once
-    if op == SX_FACTORIALK:
-        _check_step(a, q)
     return call^
 
 
-def _check_step(a: FnIntPtr, q: FnIntPtr) raises:
-    """factorialk's k: one number; a positive whole one with extend='zero', a positive one with extend='complex'."""
+def _check_step(a: FnIntPtr, q: FnIntPtr) raises -> Bool:
+    """factorialk's k, one number: a positive whole one with extend='zero', any but 0 with extend='complex'. True where the
+    values are complex for it: a negative or a complex step."""
     var k = fn_array(a, q, 1, _I_STRIDE, _I_STRIDE + 9)
     if k.rank() != 0:
         raise Error("ValueError: mojolearn.special.factorialk: k must be one number, got an array of shape "
                     + _np_shape(k.dims))
+    if k.dtype == FN_C64 or k.dtype == FN_C128:
+        var part = FN_F32 if k.dtype == FN_C64 else FN_F64
+        if dv(_word_of(k.address, part)) == 0.0 and dv(_word_of(k.address + (4 if part == FN_F32 else 8), part)) == 0.0:
+            raise Error("ValueError: Parameter k cannot be zero!")
+        return True
     var step = dv(_word_of(k.address, k.dtype))
     if q[_I_FLAG] == 0:
         if not (step >= 1.0) or not (step < 9.0e15) or step != Float64(Int(step)):
             raise Error("ValueError: For `extend='zero'`, k must be a positive integer, received: " + _number_text(step))
-        return
+        return False
     if step == 0.0:
         raise Error("ValueError: Parameter k cannot be zero!")
-    if not (step > 0.0):
-        raise Error("ValueError: mojolearn.special.factorialk: k must be positive, received: " + _number_text(step)
-                    + " (a negative k gives complex values)")
+    return step < 0.0
 
 
 def _check_dimension(a: FnIntPtr, q: FnIntPtr) raises -> Float64:

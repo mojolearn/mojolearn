@@ -50,19 +50,26 @@ These follow the same rules:
 | Airy and Struve functions | `airy`, `airye`, `struve`, `modstruve` |
 | Kelvin functions | `ber`, `bei`, `ker`, `kei`, `kelvin`; derivatives `berp`, `beip`, `kerp`, `keip` |
 | Integrals of Bessel and Struve functions | `itj0y0`, `it2j0y0`, `iti0k0`, `it2i0k0`, `itstruve0`, `it2struve0`, `itmodstruve0`, `besselpoly` |
-| Mathieu functions | `mathieu_a`, `mathieu_b`, `mathieu_cem`, `mathieu_sem` |
-| Spheroidal wave functions | `pro_cv`, `pro_ang1`, `pro_rad1`, `obl_cv`, `obl_ang1`, `obl_rad1` |
-| Parabolic cylinder functions | `pbdv`, `pbvv`, `pbwa` |
+| Other Bessel functions | `lmbda`, `riccati_jn`, `riccati_yn`, `wright_bessel`, `log_wright_bessel`; the integrals `itairy` |
+| Fresnel integrals | `fresnel`, modified `modfresnelp`, `modfresnelm` |
+| Mathieu functions | `mathieu_a`, `mathieu_b`, `mathieu_cem`, `mathieu_sem`; modified `mathieu_modcem1`, `mathieu_modcem2`, `mathieu_modsem1`, `mathieu_modsem2`; coefficients `mathieu_even_coef`, `mathieu_odd_coef` |
+| Spheroidal wave functions | `pro_cv`, `pro_ang1`, `pro_rad1`, `pro_rad2`, `obl_cv`, `obl_ang1`, `obl_rad1`, `obl_rad2`; `pro_cv_seq`, `obl_cv_seq`; with the characteristic value given `pro_ang1_cv`, `pro_rad1_cv`, `pro_rad2_cv`, `obl_ang1_cv`, `obl_rad1_cv`, `obl_rad2_cv` |
+| Ellipsoidal harmonics | `ellip_harm`, `ellip_harm_2`, `ellip_normal` |
+| Parabolic cylinder functions | `pbdv`, `pbvv`, `pbwa`; in sequence `pbdv_seq`, `pbvv_seq`, `pbdn_seq` |
+| Zeros of the Kelvin functions, `erf` and Fresnel integrals | `ber_zeros`, `bei_zeros`, `ker_zeros`, `kei_zeros`, `berp_zeros`, `beip_zeros`, `kerp_zeros`, `keip_zeros`, `kelvin_zeros`; `erf_zeros`, `fresnelc_zeros`, `fresnels_zeros`, `fresnel_zeros` |
 | Zeros | `jn_zeros`, `jnp_zeros`, `yn_zeros`, `ynp_zeros`, `jnyn_zeros`, `jnjnp_zeros`, `y0_zeros`, `y1_zeros`, `y1p_zeros`, `ai_zeros`, `bi_zeros` |
 | Elliptic integrals and functions | `ellipk`, `ellipkm1`, `ellipkinc`, `ellipe`, `ellipeinc`, `ellipj`; Carlson's `elliprc`, `elliprd`, `elliprf`, `elliprg`, `elliprj` |
 | Hypergeometric functions | `hyp0f1`, `hyp1f1`, `hyp2f1`, `hyperu` |
 | Orthogonal polynomials | `eval_legendre`, `eval_chebyt`, `eval_chebyu`, `eval_chebyc`, `eval_chebys`, `eval_jacobi`, `eval_gegenbauer`, `eval_laguerre`, `eval_genlaguerre`, `eval_hermite`, `eval_hermitenorm`; shifted `eval_sh_legendre`, `eval_sh_chebyt`, `eval_sh_chebyu`, `eval_sh_jacobi` |
-| Gauss rules | `roots_legendre`, `roots_chebyt`, `roots_chebyu`, `roots_jacobi`, `roots_gegenbauer`, `roots_laguerre`, `roots_genlaguerre`, `roots_hermite`, `roots_hermitenorm` |
-| Legendre functions and spherical harmonics | `lpmv`, `legendre_p`, `assoc_legendre_p`, `sph_legendre_p`, `sph_harm_y`, and every degree and order with `legendre_p_all`, `assoc_legendre_p_all`, `sph_legendre_p_all`, `sph_harm_y_all`; the second kind `lqn` |
+| Gauss rules | `roots_legendre`, `roots_chebyt`, `roots_chebyu`, `roots_jacobi`, `roots_gegenbauer`, `roots_laguerre`, `roots_genlaguerre`, `roots_hermite`, `roots_hermitenorm`, `roots_chebyc`, `roots_chebys`; shifted `roots_sh_legendre`, `roots_sh_chebyt`, `roots_sh_chebyu`, `roots_sh_jacobi` |
+| Legendre functions and spherical harmonics | `lpmv`, `legendre_p`, `assoc_legendre_p`, `sph_legendre_p`, `sph_harm_y`, and every degree and order with `legendre_p_all`, `assoc_legendre_p_all`, `sph_legendre_p_all`, `sph_harm_y_all`; the second kind `lqn`, `lqmn` |
+| Noncentral distributions | `chndtr`, `nctdtr`, `ncfdtr`; inverses `chndtrix`, `chndtridf`, `chndtrinc`, `nctdtrit`, `nctdtridf`, `nctdtrinc`, `ncfdtri`, `ncfdtridfn`, `ncfdtridfd`, `ncfdtrinc` |
+| Inverses in a parameter | `bdtrik`, `bdtrin`, `btdtria`, `btdtrib`, `chdtriv`, `fdtridfd`, `gdtria`, `gdtrib`, `gdtrix`, `nbdtrik`, `nbdtrin`, `nrdtrimn`, `nrdtrisd`, `pdtrik`, `stdtridf` |
+| Other distributions | `log_ndtr`, `ndtri_exp`, `tklmbda` |
 | Discrete distributions | `bdtr`, `bdtrc`, `bdtri`, `nbdtr`, `nbdtrc`, `nbdtri`, `pdtr`, `pdtrc`, `pdtri` |
 | Kolmogorov, Smirnov, Owen | `kolmogorov`, `kolmogi`, `smirnov`, `smirnovi`, `owens_t` |
 | Box-Cox | `boxcox`, `boxcox1p`, `inv_boxcox`, `inv_boxcox1p` |
-| Others | `lambertw`, `wrightomega`, `zetac`, `bernoulli`, `euler`, `stirling2` |
+| Others | `assoc_laguerre`, `diric`, `lambertw`, `wrightomega`, `zetac`, `bernoulli`, `euler`, `stirling2` |
 
 ```python
 special.ellipk(0.5)                           # 1.8540746773013719
@@ -84,8 +91,10 @@ They are computed in float64, and a float32 call rounds that result once. Each f
 error bound. Whole-number results of `gamma`, `poch`, `comb`, `perm`, `binom` and the factorials are exact while they
 are below 2^53 (`gamma` and `factorial` up to 22!). `exact=True` of `comb`, `perm` and the factorials counts in whole
 numbers and returns int64; a count above 2^63 - 1 is refused, where SciPy's Python integers have no bound. Arguments
-are real; `wofz`, `erfcx`, `erfi`, `dawsn` and `lambertw` also take complex ones, and answer a complex64 array for a complex64 one and
-complex128 otherwise. The Bessel functions take any order and any argument, however large; the reference page of `jv`
+are real, and complex where SciPy takes a complex one: the gamma and error functions, the integrals, the Bessel, Hankel
+and Airy functions, the hypergeometric functions, the orthogonal polynomials and the Legendre functions among them. A
+complex64 array gives a complex64 result, another complex argument complex128. The reference page of each function lists
+the dtypes it takes. The Bessel functions take any order and any argument, however large; the reference page of `jv`
 states the one range of orders (above 2^31) without an answer.
 
 ## Dtypes

@@ -409,28 +409,19 @@ compiled, not run; still to write there: the sparse direct solves (`sigma` above
 rank, k-sample, KS, normality and exact tests; scipy.special's elementwise functions (written by lane w744, audited and completed by lane w744a: the gamma family,
 combinatorics with int64 `exact=True`, the error functions, the integrals, and J, Y, I and K of any real order in
 `core/special_bessel_d64.mojo`, all seven names of K on that one body; not compiled, not run; the float32 K of
-`core/special_bessel.mojo` is the general Matern's cell only). Still to write there, the COMPLEX argument of the
-functions whose real form is served (`wofz`, `erfcx`, `erfi`, `dawsn` take one): `gamma`, `rgamma`, `loggamma`, `digamma`
-need Stirling's series and the upward shift in complex words, with a complex logarithm that follows the branch cut;
-`erf`, `erfc`, `log_ndtr`, `ndtr` need only `wofz` (`erfc(z) = exp(-z^2) w(i z)`) and `_odd_series`, but their rows are the
-two-operand table's (`core/special_fn_entry.mojo`), which holds real operands: the rows move to the elementwise table
-first; `expi`, `exp1` need the ascending series and Lentz's fraction of `core/special_elem_d64.mojo` in complex words
-(`_sici_fraction` is that fraction on the imaginary axis) and the sheet of the logarithm; `shichi`, `sici`, `spence` follow
-from them and from a complex dilogarithm; `jv`, `yv`, `iv`, `kv` and the Hankel functions need Temme's series, the two
-fractions, Hankel's and Debye's series in complex words and the rotation formulas between the half planes; `expm1`,
-`log1p`, `xlogy`, `factorial*` with `extend='complex'` of a complex n follow from the first group. Lane w766 wrote the
+`core/special_bessel.mojo` is the general Matern's cell only). The COMPLEX argument of the functions whose real form is
+served is written by lane w792 (`core/special_elem_z64.mojo`, `special_bessel_z64.mojo`, `special_hyper_z64.mojo`), not
+compiled, not run, but for `elliprj` (lane w790 held the function). Lane w766 wrote the
 rest of scipy.special on the same table (98 names: elliptic, orthogonal polynomials and Gauss rules, hypergeometric,
 associated Legendre and spherical harmonics, the Bessel derivatives, Hankel, spherical, Airy, Struve functions and zeros,
 the distribution names, Box-Cox, `lambertw`, `wrightomega`, `zetac`, `bernoulli`, `euler`; not compiled, not run). Its audit
 w766a added 33 (the Kelvin functions, `itj0y0` to `itmodstruve0`, `besselpoly`, `jnjnp_zeros`, `lqn`, `stirling2`,
 `mathieu_a`, `mathieu_b`, `mathieu_cem`, `mathieu_sem`, `pro_cv`, `obl_cv`, `pro_ang1`, `obl_ang1`, `pro_rad1`, `obl_rad1`,
-`pbdv`, `pbvv`, `pbwa`) and the gradient and Hessian of `sph_harm_y`; not compiled, not run. Still to
-write there: the zeros of the Kelvin functions and `itairy`; `pro_ang1_cv`, `obl_ang1_cv`, `pro_rad1_cv`, `obl_rad1_cv` (a
-fifth operand in the table's request; the bodies of `core/special_wave_d64.mojo` take the characteristic value already);
-`mathieu_modcem1` to `mathieu_modsem2` (sums of products of two Bessel functions over the same coefficients, DLMF 28.24, one
-more task of `_two_ways`); `pro_rad2`, `obl_rad2` (the sums over y_n lose their digits near x = 1 and x = 0: a joining
-factor, DLMF 30.11(v)); the `*_seq` forms; a complex argument of `lqn`; `log_wright_bessel`;
-`roots_chebyc`, `roots_chebys`, `roots_sh_*`; the parameter inverses `bdtrik` and its kin. The second bodies
+`pbdv`, `pbvv`, `pbwa`) and the gradient and Hessian of `sph_harm_y`; not compiled, not run. Lane w792
+wrote the other 82 names (`functions/special_more.json`: the modified Mathieu functions, the spheroidal functions of the
+second kind and of a given characteristic value, `lqmn`, the ellipsoidal harmonics to degree 40, the zeros of the Kelvin
+functions, `erf` and the Fresnel integrals, the parameter inverses, the noncentral distributions and the rest); not compiled,
+not run. Not served there: the `orthopoly1d` constructors (`legendre`, `jacobi`, ..), convenience objects. The second bodies
 of the Kolmogorov and Smirnov laws are gone (lane w769). The six GP kernels and
 Matern's general nu written by lane w737;
 HiGHS-class linear programming (lane w747, written, not compiled, not run: SciPy's `highs-ds` is a dual simplex

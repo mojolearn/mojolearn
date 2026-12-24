@@ -391,7 +391,9 @@ comptime SX_HYPER_Z = 1038
 comptime SX_ASSOC_LEGENDRE_Z = 1039
 #: lqmn and lqn of a complex argument, a stacked kernel
 comptime SX_LQMN_Z = 1040
-comptime SX_KERNEL_LIMIT = 1041
+#: the factorials with extend='complex' of a complex n or step, or of a negative step
+comptime SX_FACTORIALK_Z = 1041
+comptime SX_KERNEL_LIMIT = 1042
 
 comptime _THREE = UInt64(0x4008000000000000)
 #: the operands a function takes at most
@@ -652,7 +654,7 @@ def sx_is_indexed(op: Int) -> Bool:
 @always_inline
 def sx_is_z(op: Int) -> Bool:
     """Kernel `op` takes a complex argument by the step `sx_element_z` (core/special_elem_wide.mojo)."""
-    return op >= SX_ERF_Z and op <= SX_HYPER_Z
+    return (op >= SX_ERF_Z and op <= SX_HYPER_Z) or op == SX_FACTORIALK_Z
 
 
 @always_inline
@@ -687,7 +689,7 @@ def _group_newest(kernel: Int) -> Int:
     a parameter, the noncentral distributions; of a complex argument the elementary, the Bessel and the hypergeometric ones; the
     ellipsoidal harmonics."""
     if kernel >= SX_ERF_Z:
-        if kernel <= SX_ELLIPRG_Z:
+        if kernel <= SX_ELLIPRG_Z or kernel == SX_FACTORIALK_Z:
             return 17
         return 18 if kernel <= SX_AIRY_Z else 19
     if kernel <= SX_LOG_NDTR:
@@ -859,6 +861,8 @@ def sx_complex_kernel(op: Int, kernel: Int) -> Int:
         return SX_EXP1_Z
     if kernel >= SX_ELLIPRC and kernel <= SX_ELLIPRG:
         return SX_ELLIPRC_Z + kernel - SX_ELLIPRC
+    if kernel == SX_FACTORIALK:
+        return SX_FACTORIALK_Z
     if kernel == SX_GAMMA:
         return SX_GAMMA_Z
     if kernel == SX_LOGGAMMA:

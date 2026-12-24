@@ -34,7 +34,8 @@ from core.special_bessel_more_d64 import (
 from core.special_bessel_z64 import z_airy, z_bessel, z_bessel_diff, z_spherical, z_y_zero
 from core.special_cylinder_d64 import sx_pbdv, sx_pbvv, sx_pbwa, sx_stirling2
 from core.special_elem_z64 import (
-    z_digamma, z_erf, z_erf_zero, z_erfc, z_exp1, z_expi, z_expm1, z_fresnel, z_fresnel_zero, z_gamma, z_log1p, z_log_ndtr,
+    z_digamma, z_erf, z_erf_zero, z_erfc, z_exp1, z_expi, z_expm1, z_factorialk, z_fresnel, z_fresnel_zero, z_gamma, z_log1p,
+    z_log_ndtr,
     z_loggamma, z_modfresnel, z_ndtr, z_rc, z_rd, z_rf, z_rg, z_rgamma, z_shichi, z_sici, z_spence, z_wrightomega, z_xlogy,
     z_zeta,
 )
@@ -53,7 +54,8 @@ from core.special_elem_eval import (
     SX_MATHIEU_A, SX_MATHIEU_CEM, SX_NBDTR, SX_OBL_ANG1, SX_OBL_RAD1, SX_PBDV, SX_PBVV, SX_PBWA, SX_PRO_ANG1, SX_PRO_CV,
     SX_PRO_RAD1, SX_ROOTS_CHEBYT, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_JACOBI, SX_SPH_HARM_Y,
     SX_SPH_LEGENDRE_P, SX_STIRLING2, SX_Y0_ZEROS, SX_ZERO_AT, SX_ZEROS_MERGE,
-    sx_is_five, sx_is_z, SX_ASSOC_LEGENDRE_Z, SX_ELLIP_HARM, SX_ELLIP_HARM_2, SX_ELLIP_NORMAL, SX_LQMN, SX_LQMN_Z,
+    sx_is_five, sx_is_z, SX_ASSOC_LEGENDRE_Z, SX_ELLIP_HARM, SX_ELLIP_HARM_2, SX_ELLIP_NORMAL, SX_FACTORIALK_Z, SX_LQMN,
+    SX_LQMN_Z,
     SX_PBDN_SEQ, SX_AIRY_Z, SX_BDTRIK, SX_BER_ZEROS, SX_BESSEL_DIFF_Z, SX_BESSEL_Z, SX_CHNDTR, SX_DIGAMMA_Z, SX_DIRIC,
     SX_ELLIPRC_Z, SX_ELLIPRD_Z, SX_ELLIPRF_Z, SX_ELLIPRG_Z, SX_ERF_Z, SX_ERF_ZEROS, SX_ERFC_Z, SX_EXP1_Z, SX_EXPI_Z,
     SX_EXPM1_Z, SX_FRESNEL_Z, SX_FRESNEL_ZEROS, SX_GAMMA_Z, SX_GDTRIA, SX_HYP0F1_Z, SX_HYPER_Z, SX_ITAIRY, SX_LMBDA,
@@ -173,6 +175,8 @@ def sx_eval_z[OP: Int](a: Z64, b: Z64, c: Z64) -> Wide:
         return _double(z_xlogy(a, b, OP == SX_XLOG1PY_Z))
     elif OP == SX_ZETA_Z:
         return _double(z_zeta(a))
+    elif OP == SX_FACTORIALK_Z:
+        return _double(z_factorialk(a, b))
     elif OP == SX_GAMMA_Z:
         return _double(z_gamma(a))
     elif OP == SX_LOGGAMMA_Z:

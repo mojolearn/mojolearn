@@ -1109,6 +1109,21 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   gradient and Hessian with `diff_n`. `hyp2f1` past its branch point answers the real part of the function.
   `roots_legendre`, `integrate.fixed_quad` and the Gauss grid of the spherical harmonic transforms take their nodes from
   one body, exact to the last places beside the ends of the interval, which changes their last bits.
+- **Complex arguments of `special`**, where SciPy takes them: the gamma family (`gamma`, `rgamma`, `loggamma`,
+  `digamma`), the error functions (`erf`, `erfc`, `ndtr`, `log_ndtr`, `fresnel`), `exp1`, `expi`, `shichi`, `sici`,
+  `spence`, the Riemann `zeta`, `log1p`, `expm1`, `xlogy`, `xlog1py`, `wrightomega`, the Bessel and Hankel functions with
+  their derivatives and scaled forms, the spherical Bessel functions, `airy`, `airye`, `hyp0f1`, `hyp1f1`, `hyp2f1`, the
+  orthogonal polynomials, the Legendre functions (`legendre_p`, `assoc_legendre_p`, their `_all` forms, `lqn`) and Carlson's
+  `elliprc`, `elliprd`, `elliprf`, `elliprg`. `y0_zeros`, `y1_zeros` and `y1p_zeros` take `complex=True`.
+- **Eighty-two more functions of `special`**: the modified Mathieu functions and the Fourier coefficients
+  (`mathieu_modcem1` to `mathieu_modsem2`, `mathieu_even_coef`, `mathieu_odd_coef`); the spheroidal functions of the second
+  kind, those of a given characteristic value and the characteristic values in sequence (`pro_rad2`, `pro_ang1_cv`,
+  `pro_cv_seq` and their kin); `lqmn`; the ellipsoidal harmonics `ellip_harm`, `ellip_harm_2`, `ellip_normal`; `itairy`,
+  `modfresnelp`, `modfresnelm`; the zeros of the Kelvin functions, of `erf` and of the Fresnel integrals; the rules
+  `roots_chebyc`, `roots_chebys` and `roots_sh_*`; `assoc_laguerre`, `diric`, `lmbda`, `riccati_jn`, `riccati_yn`,
+  `pbdv_seq`, `pbvv_seq`, `pbdn_seq`; `wright_bessel`, `log_wright_bessel`; the noncentral distribution functions
+  (`chndtr`, `nctdtr`, `ncfdtr`), `tklmbda`, `ndtri_exp` and the inverses of the distribution functions in their parameters
+  (`bdtrik`, `btdtria`, `gdtrix`, `nrdtrimn` and their kin).
 - **`gammaln`, `digamma` and `gammaincc` keep their digits where their values are small:** `gammaln` beside 1 and 2,
   `digamma` beside its zeros 1.4616 and -0.5041, and `gammaincc` at a small shape and argument, whose value also changes
   in the last bits in the chi-square and gamma tails that call it.
