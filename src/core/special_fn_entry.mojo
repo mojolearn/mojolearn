@@ -492,10 +492,10 @@ def special_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
             raise Error("RuntimeError: mojolearn.special: unknown operation " + String(operation))
         # SciPy's zeta(x, q=None): q absent is the Riemann zeta, its own one-argument operation (chosen once per call)
         var op = operation
-        if op == SP_ZETA and FnIntPtr(unsafe_from_address=aa)[1] == 0:
-            op = SP_ZETA_RIEMANN
         var a = FnIntPtr(unsafe_from_address=aa)
         var q = FnIntPtr(unsafe_from_address=pp)
+        if op == SP_ZETA and a[1] == 0:
+            op = SP_ZETA_RIEMANN
         var kernel = _complex_kernel(op) if _is_complex(a, q, 0) or (sp_arity(op) >= 2 and _is_complex(a, q, 1)) else 0
         var handle = _call_complex[DEVICE](kernel, a, q) if kernel > 0 else _call[DEVICE](op, a, q)
         FnIntPtr(unsafe_from_address=result)[] = handle

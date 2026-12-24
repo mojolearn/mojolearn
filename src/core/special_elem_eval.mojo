@@ -393,7 +393,10 @@ comptime SX_ASSOC_LEGENDRE_Z = 1039
 comptime SX_LQMN_Z = 1040
 #: the factorials with extend='complex' of a complex n or step, or of a negative step
 comptime SX_FACTORIALK_Z = 1041
-comptime SX_KERNEL_LIMIT = 1042
+comptime SX_ELLIPRJ_Z = 1042
+#: the zeros of Y_0, Y_1 and Y_1' off the real axis (complex=True), an indexed kernel
+comptime SX_Y_ZEROS_Z = 1043
+comptime SX_KERNEL_LIMIT = 1044
 
 comptime _THREE = UInt64(0x4008000000000000)
 #: the operands a function takes at most
@@ -648,13 +651,13 @@ def sx_is_indexed(op: Int) -> Bool:
     """Kernel `op` answers element i of a sequence its parameters define: a node of a Gauss rule, a zero, a number."""
     return (sx_is_rule(op) or (op >= SX_JN_ZEROS and op <= SX_BI_ZEROS) or op == SX_BERNOULLI
             or (op >= SX_PRO_CV_SEQ and op <= SX_MATHIEU_ODD_COEF) or (op >= SX_BER_ZEROS and op <= SX_FRESNEL_ZEROS)
-            or (op >= SX_LMBDA and op <= SX_PBVV_SEQ) or op == SX_PBDN_SEQ)
+            or (op >= SX_LMBDA and op <= SX_PBVV_SEQ) or op == SX_PBDN_SEQ or op == SX_Y_ZEROS_Z)
 
 
 @always_inline
 def sx_is_z(op: Int) -> Bool:
     """Kernel `op` takes a complex argument by the step `sx_element_z` (core/special_elem_wide.mojo)."""
-    return (op >= SX_ERF_Z and op <= SX_HYPER_Z) or op == SX_FACTORIALK_Z
+    return (op >= SX_ERF_Z and op <= SX_HYPER_Z) or op == SX_FACTORIALK_Z or op == SX_ELLIPRJ_Z
 
 
 @always_inline
@@ -681,25 +684,39 @@ def sx_is_wide(op: Int) -> Bool:
 
 
 #: one past the groups `sx_group` answers
-comptime SX_GROUPS = 21
+comptime SX_GROUPS = 26
 
 
 def _group_newest(kernel: Int) -> Int:
-    """`sx_group` of lane w792's kernels: Mathieu's and the spheroidal functions, the zeros, rules and sequences, the inverses in
-    a parameter, the noncentral distributions; of a complex argument the elementary, the Bessel and the hypergeometric ones; the
-    ellipsoidal harmonics."""
+    """`sx_group` of lane w792's kernels, families whose members call one another's bodies, none of more functions than the largest
+    group of the real ones (7: fifteen). 13 Mathieu's functions, 25 the spheroidal ones; 14 the zeros and integrals of the
+    error, Fresnel, Airy and Kelvin functions, 24 the rules and sequences; 15 the inverses in a parameter, 16 the noncentral
+    distributions; 20 the ellipsoidal harmonics. Of a complex argument: 17 gamma's family, the logarithms, zeta and the
+    dilogarithm, 21 the error functions and the integrals made of them and of E_1, 22 Carlson's integrals, 18 the Bessel and
+    Airy functions, 19 the hypergeometric ones, 23 the associated Legendre functions with lqmn's real form."""
     if kernel >= SX_ERF_Z:
-        if kernel <= SX_ELLIPRG_Z or kernel == SX_FACTORIALK_Z:
+        if (kernel >= SX_ELLIPRC_Z and kernel <= SX_ELLIPRG_Z) or kernel == SX_ELLIPRJ_Z:
+            return 22
+        if (kernel <= SX_NDTR_Z or kernel == SX_LOG_NDTR_Z or (kernel >= SX_FRESNEL_Z and kernel <= SX_SICI_Z)
+                or kernel == SX_WRIGHTOMEGA_Z):
+            return 21
+        if kernel <= SX_SPENCE_Z or kernel == SX_FACTORIALK_Z:
             return 17
-        return 18 if kernel <= SX_AIRY_Z else 19
+        if kernel <= SX_AIRY_Z or kernel == SX_Y_ZEROS_Z:
+            return 18
+        return 19 if kernel <= SX_HYPER_Z else 23
     if kernel <= SX_LOG_NDTR:
         return 0
-    if kernel <= SX_MATHIEU_ODD_COEF:
+    if kernel <= SX_MATHIEU_MODSEM2 or kernel == SX_MATHIEU_EVEN_COEF or kernel == SX_MATHIEU_ODD_COEF:
         return 13
-    if kernel <= SX_PBVV_SEQ or kernel == SX_PBDN_SEQ:
+    if kernel <= SX_OBL_CV_SEQ:
+        return 25
+    if kernel <= SX_FRESNEL_ZEROS:
         return 14
+    if kernel <= SX_PBVV_SEQ or kernel == SX_PBDN_SEQ:
+        return 24
     if kernel == SX_LQMN:  # beside its complex form
-        return 19
+        return 23
     if kernel >= SX_ELLIP_HARM:
         return 20
     return 16 if kernel >= SX_CHNDTR and kernel <= SX_NCFDTRINC else 15
@@ -803,7 +820,7 @@ def sx_results(op: Int) -> Int:
     if (op == SX_LQN or op == SX_ITJ0Y0 or op == SX_MATHIEU_CEM or (op >= SX_PRO_ANG1 and op <= SX_PBWA)
             or (op >= SX_MATHIEU_MODCEM1 and op <= SX_OBL_RAD2_CV) or op == SX_MODFRESNELP or op == SX_FRESNEL_ZEROS
             or (op >= SX_LMBDA and op <= SX_PBVV_SEQ) or op == SX_PBDN_SEQ or op == SX_FRESNEL_Z or op == SX_SHICHI_Z or op == SX_SICI_Z
-            or op == SX_LQMN or op == SX_LQMN_Z):
+            or op == SX_LQMN or op == SX_LQMN_Z or op == SX_Y_ZEROS_Z):
         return 2
     return 2 if op == SX_FRESNEL or op == SX_SHICHI or op == SX_SICI or op == SX_Y0_ZEROS or sx_is_rule(op) else 1
 
@@ -814,7 +831,7 @@ def sx_is_complex(op: Int) -> Bool:
     return (op == SX_WOFZ or (op >= SX_ERFCX_Z and op <= SX_DAWSN_Z) or op == SX_HANKEL1 or op == SX_H1VP
             or op == SX_Y0_ZEROS or op == SX_LAMBERTW or op == SX_SPH_HARM_Y or op == SX_KELVIN or op == SX_MODFRESNELP
             or op == SX_ERF_ZEROS or op == SX_FRESNEL_ZEROS or op == SX_PBDN_SEQ or op == SX_ASSOC_LEGENDRE_Z
-            or op == SX_LQMN_Z or sx_is_z(op))
+            or op == SX_LQMN_Z or op == SX_Y_ZEROS_Z or sx_is_z(op))
 
 
 @always_inline
@@ -861,6 +878,8 @@ def sx_complex_kernel(op: Int, kernel: Int) -> Int:
         return SX_EXP1_Z
     if kernel >= SX_ELLIPRC and kernel <= SX_ELLIPRG:
         return SX_ELLIPRC_Z + kernel - SX_ELLIPRC
+    if kernel == SX_ELLIPRJ:
+        return SX_ELLIPRJ_Z
     if kernel == SX_FACTORIALK:
         return SX_FACTORIALK_Z
     if kernel == SX_GAMMA:

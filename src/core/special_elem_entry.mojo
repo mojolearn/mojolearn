@@ -12,7 +12,7 @@ by the route row (signal/function_rows_special_elem.mojo): DEVICE False the host
 the host's cores), True a GPU column (one upload of each operand, one launch of one thread per element, one download).
 
 THE KERNELS (lane w766a). A function of lane w744 has a device kernel of its own. The later ones, whose bodies call one
-another's, are nineteen kernels, a family each (`sx_group`, `k_special_group`): the function's word is compared once a thread
+another's, are twenty-five kernels, a family each (`sx_group`, `k_special_group`): the function's word is compared once a thread
 and each function has its own loop inside, as lane w745a's distributions have. On the host every function is its own loop.
 
 WHY A TABLE BESIDE `mojolearn.special.functions.v1` (core/special_fn_entry.mojo): that one's request holds two operands
@@ -82,7 +82,7 @@ from core.special_elem_eval import (
     SX_SPHERICAL_KN, SX_Y0_ZEROS, SX_Y1_ZEROS, SX_Y1P_ZEROS, SX_IT2I0K0, SX_IT2J0Y0, SX_ITI0K0, SX_ITJ0Y0, SX_JNJNP_ZEROS,
     SX_KELVIN, SX_LQN, SX_MATHIEU_CEM, SX_OBL_RAD1, SX_PBDV, SX_PBVV, SX_PBWA, SX_PRO_ANG1, SX_STIRLING2,
     SX_STIRLING2_EXACT, SX_ZERO_AT, SX_ZEROS_MERGE,
-    sx_word4, sx_word_z, SX_ASSOC_LEGENDRE_Z, SX_ELLIP_HARM, SX_FACTORIALK_Z, SX_LQMN, SX_LQMN_Z, SX_PBDN_SEQ,
+    sx_word4, sx_word_z, SX_ASSOC_LEGENDRE_Z, SX_Y_ZEROS_Z, SX_ELLIP_HARM, SX_FACTORIALK_Z, SX_LQMN, SX_LQMN_Z, SX_PBDN_SEQ,
     SX_ASSOC_LAGUERRE,
     SX_BER_ZEROS, SX_ERF_ZEROS, SX_FRESNEL_ZEROS, SX_ITAIRY, SX_KEIP_ZEROS,
     SX_KELVIN_ZEROS, SX_LMBDA, SX_MATHIEU_EVEN_COEF, SX_MATHIEU_MODCEM1, SX_MATHIEU_ODD_COEF, SX_MODFRESNELP, SX_OBL_CV_SEQ,
@@ -197,6 +197,15 @@ def _word_of(address: Int, dtype: Int) -> D64:
     if dtype == FN_F32:
         return f32_to_f64_bits(UInt64(halves[0]))
     return UInt64(halves[0]) | (UInt64(halves[1]) << 32)
+
+
+def _complex_word_of(x: FnArray) -> SIMD[DType.uint64, 2]:
+    """The real and the imaginary word of a rank-0 operand, as binary64: 0 the second of a real one."""
+    if x.dtype == FN_C64:
+        return SIMD[DType.uint64, 2](_word_of(x.address, FN_F32), _word_of(x.address + 4, FN_F32))
+    if x.dtype == FN_C128:
+        return SIMD[DType.uint64, 2](_word_of(x.address, FN_F64), _word_of(x.address + 8, FN_F64))
+    return SIMD[DType.uint64, 2](_word_of(x.address, x.dtype), D64_ZERO)
 
 
 def _lent(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
@@ -381,7 +390,8 @@ def _admit_sequence(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _C
     elif op >= SX_Y0_ZEROS and op <= SX_Y1P_ZEROS:
         call.count = _whole(op, a, q, 0, "nt", 1, "ValueError: Arguments must be scalar positive integer.")
         one = dw(Float64(op - SX_Y0_ZEROS))
-        two = D64_ONE if q[_I_FLAG] != 0 else D64_ZERO  # complex=True: the zeros off the real axis
+        if q[_I_FLAG] != 0:  # complex=True: the zeros off the real axis
+            call.kernel = SX_Y_ZEROS_Z
         call.dtype = FN_C128
     elif op == SX_PBDN_SEQ:
         var n = dv(_parameter(op, a, q, 0, "n"))
@@ -392,14 +402,9 @@ def _admit_sequence(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _C
         var z = _lent(a, q, 1)
         if not z.given() or z.rank() != 0:
             raise Error("ValueError: arguments must be scalars.")
-        if z.dtype == FN_C64:  # (a complex number: its two words in the place of one)
-            one = _word_of(z.address, FN_F32)
-            two = _word_of(z.address + 4, FN_F32)
-        elif z.dtype == FN_C128:
-            one = _word_of(z.address, FN_F64)
-            two = _word_of(z.address + 8, FN_F64)
-        else:
-            one = _word_of(z.address, z.dtype)
+        var both = _complex_word_of(z)
+        one = both[0]
+        two = both[1]
         call.count = max(Int(n), 1) + 1
         call.dtype = FN_C128
     else:
@@ -712,8 +717,8 @@ def _check_step(a: FnIntPtr, q: FnIntPtr) raises -> Bool:
         raise Error("ValueError: mojolearn.special.factorialk: k must be one number, got an array of shape "
                     + _np_shape(k.dims))
     if k.dtype == FN_C64 or k.dtype == FN_C128:
-        var part = FN_F32 if k.dtype == FN_C64 else FN_F64
-        if dv(_word_of(k.address, part)) == 0.0 and dv(_word_of(k.address + (4 if part == FN_F32 else 8), part)) == 0.0:
+        var both = _complex_word_of(k)
+        if dv(both[0]) == 0.0 and dv(both[1]) == 0.0:
             raise Error("ValueError: Parameter k cannot be zero!")
         return True
     var step = dv(_word_of(k.address, k.dtype))
@@ -1167,14 +1172,14 @@ def special_elem_complex_call[DEVICE: Bool](kernel: Int, a: List[Int], q: List[I
     request, which the caller has written (the module note, THE REQUEST); its answer is that function's RESULT word. A GPU column
     holds the device-work lock around it, as `special_elem_entry_v1` does (given back by the hold's end where the call raises)."""
     var handle: Int
+    var words = FnIntPtr(unsafe_from_address=Int(a.unsafe_ptr()))
+    var ints = FnIntPtr(unsafe_from_address=Int(q.unsafe_ptr()))
     comptime if DEVICE:
         var hold = DeviceWorkHold(device_work_entry())
-        handle = _call_entry[DEVICE](
-            kernel, FnIntPtr(unsafe_from_address=Int(a.unsafe_ptr())), FnIntPtr(unsafe_from_address=Int(q.unsafe_ptr())))
+        handle = _call_entry[DEVICE](kernel, words, ints)
         hold.give()
     else:
-        handle = _call_entry[DEVICE](
-            kernel, FnIntPtr(unsafe_from_address=Int(a.unsafe_ptr())), FnIntPtr(unsafe_from_address=Int(q.unsafe_ptr())))
+        handle = _call_entry[DEVICE](kernel, words, ints)
     _ = len(a)  # read through their addresses by the call: named again past it
     _ = len(q)
     return handle

@@ -36,7 +36,7 @@ from core.special_cylinder_d64 import sx_pbdv, sx_pbvv, sx_pbwa, sx_stirling2
 from core.special_elem_z64 import (
     z_digamma, z_erf, z_erf_zero, z_erfc, z_exp1, z_expi, z_expm1, z_factorialk, z_fresnel, z_fresnel_zero, z_gamma, z_log1p,
     z_log_ndtr,
-    z_loggamma, z_modfresnel, z_ndtr, z_rc, z_rd, z_rf, z_rg, z_rgamma, z_shichi, z_sici, z_spence, z_wrightomega, z_xlogy,
+    z_loggamma, z_modfresnel, z_ndtr, z_rc, z_rd, z_rf, z_rg, z_rgamma, z_rj, z_shichi, z_sici, z_spence, z_wrightomega, z_xlogy,
     z_zeta,
 )
 from core.special_hyper_z64 import z_hyp0f1, z_orthogonal
@@ -57,7 +57,8 @@ from core.special_elem_eval import (
     sx_is_five, sx_is_z, SX_ASSOC_LEGENDRE_Z, SX_ELLIP_HARM, SX_ELLIP_HARM_2, SX_ELLIP_NORMAL, SX_FACTORIALK_Z, SX_LQMN,
     SX_LQMN_Z,
     SX_PBDN_SEQ, SX_AIRY_Z, SX_BDTRIK, SX_BER_ZEROS, SX_BESSEL_DIFF_Z, SX_BESSEL_Z, SX_CHNDTR, SX_DIGAMMA_Z, SX_DIRIC,
-    SX_ELLIPRC_Z, SX_ELLIPRD_Z, SX_ELLIPRF_Z, SX_ELLIPRG_Z, SX_ERF_Z, SX_ERF_ZEROS, SX_ERFC_Z, SX_EXP1_Z, SX_EXPI_Z,
+    SX_ELLIPRC_Z, SX_ELLIPRD_Z, SX_ELLIPRF_Z, SX_ELLIPRG_Z, SX_ELLIPRJ_Z, SX_Y_ZEROS_Z, SX_ERF_Z, SX_ERF_ZEROS, SX_ERFC_Z,
+    SX_EXP1_Z, SX_EXPI_Z,
     SX_EXPM1_Z, SX_FRESNEL_Z, SX_FRESNEL_ZEROS, SX_GAMMA_Z, SX_GDTRIA, SX_HYP0F1_Z, SX_HYPER_Z, SX_ITAIRY, SX_LMBDA,
     SX_LOG1P_Z, SX_LOG_NDTR_Z, SX_LOGGAMMA_Z, SX_MATHIEU_EVEN_COEF, SX_MATHIEU_MODCEM1, SX_MODFRESNELP, SX_NCFDTR, SX_NCTDTR,
     SX_NDTR_Z, SX_NRDTRIMN, SX_OBL_ANG1_CV, SX_OBL_RAD1_CV, SX_OBL_RAD2, SX_OBL_RAD2_CV, SX_PBDV_SEQ, SX_PRO_ANG1_CV,
@@ -239,10 +240,10 @@ def sx_eval_wide[OP: Int](a: D64, b: D64, c: D64, d: D64, i: Int) -> Wide:
         return Wide(sx_bessel_zero[BZ_J](a, i), sx_bessel_zero[BZ_JP](a, i), sx_bessel_zero[BZ_Y](a, i),
                     sx_bessel_zero[BZ_YP](a, i))
     elif OP == SX_Y0_ZEROS:
-        if not deq(b, D64_ZERO):  # the zeros off the axis
-            return z_y_zero(dto_int(a), i)
         var pair = sx_y_zero_pair(dto_int(a), i)
         return Wide(pair[0], D64_ZERO, pair[1], D64_ZERO)
+    elif OP == SX_Y_ZEROS_Z:
+        return z_y_zero(dto_int(a), i)
     elif OP == SX_AI_ZEROS:
         return sx_airy_zero(i, a)
     elif OP == SX_BERNOULLI:
@@ -555,7 +556,8 @@ def _gegenbauer_step(here: Z64, before: Z64, k: Int, a: D64, z: Z64) -> Z64:
 def _walk_assoc_z(first: Int, last: Int, signed_m: Int, reach: Int, z: Z64, outside: Bool, normalized: Bool, single: Bool,
                   at: Int, row: Int, step: Int, d0: TailsP):
     """`_walk_assoc` of a complex z: the root of 1 - z^2 is sqrt(1 - z) sqrt(1 + z), or that of z^2 - 1 `outside` sqrt(z - 1)
-    sqrt(z + 1), each principal, so the cuts are |z| > 1, or z < 1, on the real axis."""
+    sqrt(z + 1), each principal, so the cuts are |z| > 1, or z < 1, on the real axis, their side named by the sign of a zero
+    imaginary part. z is not +-1."""
     var m = abs(signed_m)
     var above = Z64(dsub(D64_ONE, z[0]), dneg(z[1]))
     if outside:
@@ -671,6 +673,13 @@ def _element_stacked[OP: Int](plan: TailsP, u: Int, o0: TailsP, o1: TailsP, o2: 
         served = served and (outside or deq(other, D64_TWO))
         if served:
             comptime if OP == SX_ASSOC_LEGENDRE_Z:
+                if deq(beside, D64_ZERO) and deq(dabs(z), D64_ONE):
+                    # the root is 0: the real functions' limits, written to the real words
+                    _walk_assoc(first, last, m, reach, z, outside, (word & 1) != 0, single, 2 * u, 2 * row, 2 * step, d0)
+                    for k in range((last - first + 1) * (reach + 1)):  # small-loop(their imaginary words)
+                        var n = k // (reach + 1)
+                        _put(D64_ZERO, single, d0, 2 * (u + n * row + (k - n * (reach + 1)) * step) + 1)
+                    return
                 _walk_assoc_z(first, last, m, reach, Z64(z, beside), outside, (word & 1) != 0, single, u, row, step, d0)
             else:
                 _walk_assoc(first, last, m, reach, z, outside, (word & 1) != 0, single, u, row, step, d0)
@@ -935,6 +944,10 @@ def sx_element_z[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: Tail
                 c = _operand(plan, 2, i, o2)
                 z = _complex_operand(plan, 3, i, o3)
         var w = z_orthogonal(Int(plan[TP_SEED]), a, b, c, z)
+        _put_pair(w[0], w[1], single, d0, i)
+    elif OP == SX_ELLIPRJ_Z:
+        var w = z_rj(_complex_operand(plan, 0, i, o0), _complex_operand(plan, 1, i, o1), _complex_operand(plan, 2, i, o2),
+                     _complex_operand(plan, 3, i, o3))
         _put_pair(w[0], w[1], single, d0, i)
     else:
         var r = sx_eval_z[OP](
