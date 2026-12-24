@@ -3822,7 +3822,8 @@ def object_lines(functions, def_names):
                 formals = [a.split("=")[0] for a in args]
                 given = ["%s=%s" % (n, n) for n in formals if n not in ("*", "axis")]
                 out += ["", "    @classmethod", "    def %s(%s):" % (s["name"], ", ".join(["cls"] + args)),
-                        '        """The object of these coefficients with their first axis in front, whatever axis says."""',
+                        '        """The object of these coefficients with their first axis in front, whatever axis says."""'
+                        if "axis" in formals else '        """The object of these arguments, under the reference\'s name for it."""',
                         "        made = object.__new__(cls)", "        %s.__init__(made, %s)" % (cls, ", ".join(given)),
                         ] + (["        made.axis = axis"] if "axis" in formals else []) + ["        return made"]  # (NdPPoly has none)
                 continue

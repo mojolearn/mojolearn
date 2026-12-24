@@ -1,0 +1,29 @@
+{
+  "module": "utils.random",
+  "source": "lane w818 (2026-12-24): scikit-learn 1.9.1 sklearn/utils/random.py sample_without_replacement (sklearn/utils/_random.pyx), on resample.resample_indices' operation (resample/fn_entry.mojo, operation 3) with its replace word 0.",
+  "note": "A name of scikit-learn beside resample_indices' (AGENTS.md 'No duplicates', two references): one body, the counter-based stream's draw without replacement.",
+  "functions": [
+    {
+      "name": "sample_without_replacement",
+      "doc": "Draw n_samples different integers of 0 .. n_population - 1, as sklearn.utils.random.sample_without_replacement. The draw comes from Mojolearn's own random stream, so it is not the one scikit-learn makes for the same seed, and an unseeded call gives the same integers every time. Returns int32, in random order. Example: sample_without_replacement(10, 5, random_state=42).",
+      "signature": ["n_population", "n_samples", "method", "random_state", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.resample.functions.v1", "operation": 3, "host": "resample/fn_entry.mojo resample_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 30, "floats": 2},
+      "dims": {"nn": null, "m": null},
+      "dim_params": {"nn": {"int": 14, "fallback": null}, "m": {"int": 15, "fallback": null}},
+      "fixed": [{"int": 16, "value": 0}],
+      "arrays": [],
+      "params": [
+        {"name": "n_population", "type": "number", "required": true, "default": null, "integral_only": true, "pack": {"int": 14}, "min": {"value": 0, "inclusive": true, "text": "ValueError: n_population should be greater than 0, got {repr}."}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: sample_without_replacement: n_population must be an int, got {repr}", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "fit", "value": "int", "doc": "The size of the set drawn from."},
+        {"name": "n_samples", "type": "number", "required": true, "default": null, "integral_only": true, "pack": {"int": 15}, "min": {"value": 0, "inclusive": true, "text": "ValueError: sample_without_replacement: n_samples must be at least 0, got {repr}"}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: sample_without_replacement: n_samples must be an int, got {repr}", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "fit", "value": "int", "doc": "How many are drawn, at most n_population."},
+        {"name": "method", "type": "enum", "default": "auto", "spellings": {"auto": 0}, "enum_text": "NotImplementedError: sample_without_replacement: method={repr} is refused: the draw is made one way, by place in the random stream, on every device; pass method='auto'", "kind_texts": ["ValueError: sample_without_replacement: method must be 'auto', got {repr}", "ValueError: sample_without_replacement: method must be 'auto', got {repr}", "ValueError: sample_without_replacement: method must be 'auto', got {repr}", "", "ValueError: sample_without_replacement: method must be 'auto', got None"], "stage": "fit", "value": "str", "doc": "'auto' only: scikit-learn's other words name serial algorithms this library does not run."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "integral_only": true, "pack": {"int": 6}, "kind_texts": ["", "TypeError: sample_without_replacement: random_state must be None or an int, got {repr}", "TypeError: sample_without_replacement: random_state must be None or an int, got {repr}", "TypeError: sample_without_replacement: random_state must be None or an int, got {repr}", ""], "stage": "fit", "value": "int|None", "doc": "Seed; None is the fixed seed 0."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+      ],
+      "outputs": [
+        {"name": "out", "kind": "array", "dtype": "I32", "shape": "[m]", "pack": {"address": 4}, "capacity": {"int": 17}, "positions": true, "doc": "The integers drawn, (n_samples,)."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "pool", "text": "NotImplementedError: sample_without_replacement: method='pool' is refused: the draw is made one way, by place in the random stream, on every device; pass method='auto'"}}
+    }
+  ]
+}

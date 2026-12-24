@@ -1,0 +1,128 @@
+{
+  "module": "utils.sparsefuncs",
+  "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the numerical helpers of sklearn.utils): scikit-learn 1.9.1 sklearn/utils/sparsefuncs.py, names, parameters, order and return forms. Operations 12 .. 17 of mojolearn.utils.functions.v1 (x_prep/utils_fn_entry.mojo); csc_median_axis_0 is median's operation with axis 0.",
+  "note": "scikit-learn takes a CSR or CSC matrix alone; these take a dense array too. A reduction of a sparse matrix is the dense matrix's, word for word: the program lays the matrix out in its own device words first, so rows times columns must be below 2**31. The two scales answer a new matrix. Not here: inplace_swap_row and inplace_swap_column exchange two rows or columns of a scipy.sparse object in place, an edit of the caller's Python object with no arithmetic; inplace_csr_column_scale and inplace_csr_row_scale are the two scales for one storage order.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.utils.functions.v1", "host": "x_prep/utils_fn_entry.mojo utils_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 40, "floats": 1},
+      "entry_result": true
+    },
+    "arrays": {
+      "X": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "shape": "[n,d]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The matrix, (n_samples, n_features), sparse or dense."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "axis": {"type": "number", "required": true, "default": null, "integral_only": true, "pack": {"int": 23}, "kind_texts": ["", "ValueError: Unknown axis value: {repr}. Use 0 for rows, or 1 for columns", "ValueError: Unknown axis value: {repr}. Use 0 for rows, or 1 for columns", "ValueError: Unknown axis value: {repr}. Use 0 for rows, or 1 for columns", "ValueError: Unknown axis value: None. Use 0 for rows, or 1 for columns"], "stage": "construct", "value": "int", "doc": "0: one answer a column, over the rows; 1: one a row, over the columns."}
+    }
+  },
+  "functions": [
+    {
+      "name": "mean_variance_axis",
+      "doc": "The mean and the (population) variance of each column (axis 0) or row (axis 1), as sklearn.utils.sparsefuncs.mean_variance_axis; a NaN is left out. Returns (means, variances), and with return_sum_weights=True the total weight of each. float32. Example: for [[8, 1, 2], [0, 0, 5], [0, 0, 0], [0, 0, 0]] and axis 0: ([2, 0.25, 1.75], [12, 0.1875, 4.1875]).",
+      "signature": ["X", "axis", "weights", "return_sum_weights", "*", "device"],
+      "entry": {"operation": 12}, "dims": {"n": null, "d": null, "w": {"int": 20}},
+      "arrays": ["X",
+        {"name": "weights", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[w]", "optional": true, "pack": {"address": 2}, "doc": "The weight of each row (axis 0) or column (axis 1). None: 1 each."}
+      ],
+      "params": ["axis",
+        {"name": "return_sum_weights", "type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also return the weight of the values each answer was made of."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "means", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The means; NaN where every value is NaN."},
+        {"name": "variances", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The variances."},
+        {"name": "sum_weights", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "The weight of the values that are not NaN; with return_sum_weights=True only."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "rows", "text": "ValueError: Unknown axis value: 'rows'. Use 0 for rows, or 1 for columns"}}
+    },
+    {
+      "name": "incr_mean_variance_axis",
+      "doc": "The mean and variance of each column (axis 0) or row (axis 1) of the data seen before and of X together, as sklearn.utils.sparsefuncs.incr_mean_variance_axis; a NaN is left out. Returns (means, variances, n). float32. Example: for [[8, 1, 2], [0, 0, 5], [0, 0, 0], [0, 0, 0]], axis 0, last_mean and last_var zeros and last_n 2: means [1.3333, 0.1667, 1.1667], n [6, 6, 6].",
+      "signature": ["X", "*", "axis", "last_mean", "last_var", "last_n", "weights", "device"],
+      "entry": {"operation": 13}, "dims": {"n": null, "d": null, "p": {"int": 20}, "r": {"int": 21}, "w": {"int": 12}},
+      "arrays": ["X",
+        {"name": "last_mean", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[p]", "pack": {"address": 2}, "doc": "The means so far (zeros at the start)."},
+        {"name": "last_var", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r]", "pack": {"address": 3}, "doc": "The variances so far (zeros at the start)."},
+        {"name": "last_n", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "pack": {"address": 4}, "doc": "The weight seen so far, one number or one for each answer."},
+        {"name": "weights", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[w]", "optional": true, "pack": {"address": 1}, "doc": "The weight of each row (axis 0) or column (axis 1) of X. None: 1 each."}
+      ],
+      "params": ["axis", "device"],
+      "outputs": [
+        {"name": "means", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The means of all the data."},
+        {"name": "variances", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Their variances."},
+        {"name": "n", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The weight seen (the count without weights)."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "rows", "text": "ValueError: Unknown axis value: 'rows'. Use 0 for rows, or 1 for columns"}}
+    },
+    {
+      "name": "min_max_axis",
+      "doc": "The least and the largest value of each column (axis 0) or row (axis 1), a sparse matrix's zeros among them, as sklearn.utils.sparsefuncs.min_max_axis. Returns (mins, maxs), float32. Example: for [[8, 1, 2], [0, 0, 5]] and axis 0: ([0, 0, 2], [8, 1, 5]).",
+      "signature": ["X", "axis", "ignore_nan", "*", "device"],
+      "entry": {"operation": 14}, "dims": {"n": null, "d": null},
+      "arrays": ["X"],
+      "params": ["axis",
+        {"name": "ignore_nan", "type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Leave NaN out; otherwise a line that holds one answers NaN."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "mins", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The least values."},
+        {"name": "maxs", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The largest values."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "rows", "text": "ValueError: Unknown axis value: 'rows'. Use 0 for rows, or 1 for columns"}}
+    },
+    {
+      "name": "count_nonzero",
+      "doc": "The number of values that are not zero in the matrix, in each row (axis 1) or in each column (axis 0), as sklearn.utils.sparsefuncs.count_nonzero; with sample_weight each row's values weigh its weight. int64 counts, float32 with weights. A zero stored in a sparse matrix is not counted. Example: for [[8, 0], [0, 0], [1, 2]]: 3; axis 1: [1, 0, 2]; axis 0: [2, 1].",
+      "signature": ["X", "axis", "sample_weight", "*", "device"],
+      "entry": {"operation": 15}, "dims": {"n": null, "d": null, "w": {"int": 20}},
+      "arrays": ["X",
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[w]", "optional": true, "pack": {"address": 2}, "doc": "The weight of each row. None: 1 each."}
+      ],
+      "params": [
+        {"name": "axis", "type": "number", "default": null, "none": 0, "none_flag_word": 24, "integral_only": true, "pack": {"int": 23}, "kind_texts": ["", "ValueError: Unsupported axis: {repr}", "ValueError: Unsupported axis: {repr}", "ValueError: Unsupported axis: {repr}", ""], "stage": "construct", "value": "int|None", "doc": "0 (or -2): one count a column; 1 (or -1): one a row; None: the whole matrix."},
+        "device"
+      ],
+      "outputs": [{"name": "nnz", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The counts: a number, or one for each row or column."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "rows", "text": "ValueError: Unsupported axis: 'rows'"}}
+    },
+    {
+      "name": "inplace_column_scale",
+      "doc": "Multiply each column of X by its scale, as sklearn.utils.sparsefuncs.inplace_column_scale. Returns the scaled matrix, CSR for a sparse X, float32; unlike scikit-learn's it leaves X as it is, so write X = inplace_column_scale(X, scale). Example: inplace_column_scale([[1, 2], [3, 4]], [10, 100]) is [[10, 200], [30, 400]].",
+      "signature": ["X", "scale", "*", "device"],
+      "entry": {"operation": 16}, "dims": {"n": null, "d": null, "w": {"int": 20}},
+      "arrays": ["X",
+        {"name": "scale", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[w]", "pack": {"address": 2}, "doc": "The factor of each column, (n_features,)."}
+      ],
+      "params": ["device"],
+      "outputs": [{"name": "X", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The scaled matrix."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "inplace_row_scale",
+      "doc": "Multiply each row of X by its scale, as sklearn.utils.sparsefuncs.inplace_row_scale. Returns the scaled matrix, CSR for a sparse X, float32; unlike scikit-learn's it leaves X as it is, so write X = inplace_row_scale(X, scale). Example: inplace_row_scale([[1, 2], [3, 4]], [10, 100]) is [[10, 20], [300, 400]].",
+      "signature": ["X", "scale", "*", "device"],
+      "entry": {"operation": 17}, "dims": {"n": null, "d": null, "w": {"int": 20}},
+      "arrays": ["X",
+        {"name": "scale", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[w]", "pack": {"address": 2}, "doc": "The factor of each row, (n_samples,)."}
+      ],
+      "params": ["device"],
+      "outputs": [{"name": "X", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The scaled matrix."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "csc_median_axis_0",
+      "doc": "The median of each column, a sparse matrix's zeros among the values, as sklearn.utils.sparsefuncs.csc_median_axis_0: median(X, axis=0) on a dense array. A sparse matrix is given as its dense array. float32. Example: csc_median_axis_0([[1, 0], [3, 0], [5, 2]]) is [3, 0].",
+      "signature": ["X"],
+      "note": "median's operation (x_prep/order_stats_entry.mojo) with its axis words fixed at 0: two references, two names, one body.",
+      "entry": {"table": "mojolearn.array.order_stats.v1", "operation": 2, "layout": "descriptor", "host": "x_prep/order_stats_entry.mojo order_stats_fn_v1", "addresses": 3, "ints": 24, "floats": 1},
+      "dims": {"n": null, "d": null}, "fixed": [{"int": 18, "value": 2}, {"int": 19, "value": 0}],
+      "arrays": [
+        {"name": "X", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The matrix, (n_samples, n_features)."}
+      ],
+      "params": [],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The medians, (n_features,)."}],
+      "conformance": {"note": "its one argument is an array: a shape of another rank is the call's own refusal (capi/tests/function_conformance_w818_utils.json)"}
+    }
+  ]
+}

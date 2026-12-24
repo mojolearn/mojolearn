@@ -1,0 +1,182 @@
+{
+  "module": "utils.extmath",
+  "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the numerical helpers of sklearn.utils): scikit-learn 1.9.1 sklearn/utils/extmath.py, names, parameters, order and return forms. row_norms, squared_norm, density, make_nonnegative, svd_flip, weighted_mode, cartesian and safe_sparse_dot are operations 5 .. 11 and 20 of mojolearn.utils.functions.v1 (x_prep/utils_fn_entry.mojo); softmax is special.softmax's operation with axis 1; fast_logdet and randomized_range_finder are operations 12 and 13 of the decomposition functions (x_decomp/fn_entry.mojo), on linalg.slogdet's factor and randomized_svd's own lines.",
+  "note": "Not here, and why: randomized_svd is decomposition.randomized_svd; stable_cumsum, deprecated by scikit-learn 1.8, is cumsum; safe_sqr is utils.safe_sqr. softmax beside special.softmax and safe_sparse_dot beside linalg.matmul: two references, two names (AGENTS.md 'No duplicates'). Everything is float32 (scikit-learn: the input's dtype, or float64).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.utils.functions.v1", "host": "x_prep/utils_fn_entry.mojo utils_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 40, "floats": 1},
+      "entry_result": true
+    },
+    "arrays": {
+      "X": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The array, of any shape."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "row_norms",
+      "doc": "The Euclidean norm of each row of X, or its square, as sklearn.utils.extmath.row_norms. X may be sparse. Example: row_norms([[3, 4], [0, 2]]) is [5, 2]; with squared=True [25, 4].",
+      "signature": ["X", "squared", "*", "device"],
+      "entry": {"operation": 5}, "dims": {"n": null, "d": null},
+      "arrays": [{"like": "X", "shape": "[n,d]", "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "doc": "The matrix, (n_samples, n_features), dense or sparse."}],
+      "params": [
+        {"name": "squared", "type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Return the squares."},
+        "device"
+      ],
+      "outputs": [{"name": "norms", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The norms, (n_samples,)."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "squared_norm",
+      "doc": "The square of the Euclidean norm of an array taken as one vector (the Frobenius norm of a matrix), as sklearn.utils.extmath.squared_norm. Example: squared_norm([[1, 2], [3, 4]]) is 30.",
+      "signature": ["x", "*", "device"],
+      "entry": {"operation": 6}, "dims": {},
+      "arrays": [{"like": "X", "name": "x"}],
+      "params": ["device"],
+      "outputs": [{"name": "norm", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The squared norm, a number."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "density",
+      "doc": "The share of the entries of w that are not zero, as sklearn.utils.extmath.density: a number between 0 and 1. For a sparse matrix, its stored entries over its size. Example: density([[1, 0], [0, 0]]) is 0.25.",
+      "signature": ["w", "*", "device"],
+      "entry": {"operation": 7}, "dims": {},
+      "arrays": [{"like": "X", "name": "w", "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "doc": "The array, of any shape, or a sparse matrix."}],
+      "params": ["device"],
+      "outputs": [{"name": "density", "kind": "data", "entry": true, "dtype": "F64", "shape": "[]", "doc": "The density, a number."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "make_nonnegative",
+      "doc": "Shift an array so that its least value is min_value, as sklearn.utils.extmath.make_nonnegative; an array whose least value is min_value or more is returned as it is. Example: make_nonnegative([-1, 0, 2]) is [0, 1, 3].",
+      "signature": ["X", "min_value", "*", "device"],
+      "entry": {"operation": 8}, "dims": {},
+      "arrays": ["X"],
+      "params": [
+        {"name": "min_value", "type": "number", "default": 0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: make_nonnegative: min_value must be a number, got {repr}", "TypeError: make_nonnegative: min_value must be a number, got {repr}", "TypeError: make_nonnegative: min_value must be a number, got None"], "stage": "construct", "value": "float", "doc": "The least value wanted."},
+        "device"
+      ],
+      "outputs": [{"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The shifted array, X's shape."}],
+      "conformance": {"refusal": {"param": "min_value", "kind": "str", "value": "0", "text": "TypeError: make_nonnegative: min_value must be a number, got '0'"}}
+    },
+    {
+      "name": "svd_flip",
+      "doc": "Settle the signs of a singular value decomposition, as sklearn.utils.extmath.svd_flip: each column of u and the row of v beside it are multiplied by the sign of the entry of largest absolute value in u's column (or, with u_based_decision=False, in v's row), so that entry is positive. The first of equal entries decides. Returns new arrays (u, v), None for one not given. Example: svd_flip([[-1, 0], [0, 1]], [[2, 3], [4, 5]]) is ([[1, 0], [0, 1]], [[-2, -3], [4, 5]]).",
+      "signature": ["u", "v", "u_based_decision", "*", "device"],
+      "entry": {"operation": 9}, "dims": {"m": {"int": 2}, "k": {"int": 3}, "l": {"int": 12}, "n": {"int": 13}},
+      "arrays": [
+        {"name": "u", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,k]", "optional": true, "none_positional": true, "pack": {"address": 0}, "doc": "The left singular vectors in columns, (M, K); None only with u_based_decision=False."},
+        {"name": "v", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[l,n]", "optional": true, "none_positional": true, "pack": {"address": 1}, "doc": "The right singular vectors in rows, (K, N) (vt); None only with u_based_decision=True."}
+      ],
+      "params": [
+        {"name": "u_based_decision", "type": "truthy", "default": true, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Let u's columns decide the signs, else v's rows."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "u_adjusted", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "F32", "shape": "[...]", "doc": "u with its signs settled."},
+        {"name": "v_adjusted", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "F32", "shape": "[...]", "doc": "v with its signs settled."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "weighted_mode",
+      "doc": "The value whose weights add to the most along an axis, as sklearn.utils.extmath.weighted_mode; the smallest of equals. Returns (vals, score), the axis kept with length one. Values are compared as float32; a NaN is no value. Example: weighted_mode([4, 1, 4, 2, 4, 2], [1, 3, 0.5, 1.5, 1, 2]) is ([2], [3.5]).",
+      "signature": ["a", "w", "*", "axis", "device"],
+      "entry": {"operation": 10}, "dims": {},
+      "arrays": [
+        {"like": "X", "name": "a", "doc": "The values, of any shape."},
+        {"name": "w", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "pack": {"address": 1}, "doc": "The weight of each value: a's shape, or one that broadcasts to it."}
+      ],
+      "params": [
+        {"name": "axis", "type": "number", "default": 0, "none": 0, "none_flag_word": 24, "integral_only": true, "pack": {"int": 23}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: weighted_mode: axis must be an int or None, got {repr}", "TypeError: 'str' object cannot be interpreted as an integer", ""], "stage": "construct", "value": "int|None", "doc": "The axis reduced; None takes both arrays as one line."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "vals", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The modal value of each line."},
+        {"name": "score", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Its total weight."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "float", "value": 0.5, "text": "TypeError: 'float' object cannot be interpreted as an integer"}}
+    },
+    {
+      "name": "cartesian",
+      "doc": "Every choice of one element from each of several vectors, as sklearn.utils.extmath.cartesian: one row a choice, the last vector's elements running fastest. The elements keep their dtype; vectors of several dtypes give int64 (integers alone) or float64. Example: cartesian(([1, 2, 3], [4, 5], [6, 7])) starts [[1, 4, 6], [1, 4, 7], [1, 5, 6], ...] and has 12 rows.",
+      "signature": ["arrays", "out", "*", "device"],
+      "entry": {"operation": 11}, "dims": {},
+      "arrays": [
+        {"name": "arrays", "role": "data", "list": true, "python_list": true, "any_rank": true, "same_rows": false, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The vectors, in the order of the columns."}
+      ],
+      "params": [
+        {"name": "out", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn.utils.extmath.cartesian: out= is not taken; use the returned array", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array|None", "doc": "Not taken: the answer is a new array."},
+        "device"
+      ],
+      "outputs": [{"name": "product", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The choices, (the product of the lengths, the number of vectors)."}],
+      "conformance": {"refusal": {"param": "out", "kind": "int", "value": 1, "text": "TypeError: mojolearn.utils.extmath.cartesian: out= is not taken; use the returned array"}}
+    },
+    {
+      "name": "safe_sparse_dot",
+      "doc": "The matrix product a @ b of operands that may be dense or sparse, as sklearn.utils.extmath.safe_sparse_dot. A vector a is a row and a vector b a column, and their axis is left out of the answer. The answer is always a dense float32 array (scikit-learn keeps the product of two sparse matrices sparse unless dense_output=True). For two dense matrices linalg.matmul is the tuned product. Example: safe_sparse_dot([[1, 2], [3, 4]], [1, 1]) is [3, 7].",
+      "signature": ["a", "b", "*", "dense_output", "device"],
+      "entry": {"operation": 20}, "dims": {},
+      "arrays": [
+        {"like": "X", "name": "a", "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "doc": "The left operand, 1-D or 2-D, or a sparse matrix."},
+        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 10}, "shape": "[...]", "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "pack": {"address": 1}, "doc": "The right operand, 1-D or 2-D, or a sparse matrix."}
+      ],
+      "params": [
+        {"name": "dense_output", "type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn's signature: the answer is dense either way."},
+        "device"
+      ],
+      "outputs": [{"name": "dot_product", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The product."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "softmax",
+      "doc": "The softmax of each row of X, as sklearn.utils.extmath.softmax: exp(X) / sum(exp(X)) along axis 1, the row's maximum subtracted first so large values do not overflow. float32. Example: softmax([[0, 0], [0, 1000]]) is [[0.5, 0.5], [0, 1]].",
+      "signature": ["X", "copy", "*", "device"],
+      "note": "special.softmax's operation (core/lse_fn_entry.mojo) with its axis words fixed at 1: two references, two names, one body.",
+      "entry": {"table": "mojolearn.special.lse.v1", "operation": 1, "layout": "descriptor", "host": "core/lse_fn_entry.mojo special_lse_fn_v1", "device": "core/lse_fn_entry.mojo special_lse_fn_v1", "addresses": 3, "ints": 23, "floats": 1},
+      "dims": {}, "fixed": [{"int": 18, "value": 2}, {"int": 19, "value": 1}],
+      "arrays": [{"like": "X", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The values, (M, N)."}],
+      "params": [
+        {"name": "copy", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.utils.extmath.softmax: copy=False is not taken: the answer is a new array and X is not changed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True only: X is never changed."},
+        "device"
+      ],
+      "outputs": [{"name": "s", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The softmax, X's shape; every row sums to 1."}],
+      "conformance": {"refusal": {"param": "copy", "kind": "bool", "value": false, "text": "NotImplementedError: mojolearn.utils.extmath.softmax: copy=False is not taken: the answer is a new array and X is not changed"}}
+    },
+    {
+      "name": "fast_logdet",
+      "doc": "The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.",
+      "signature": ["A", "*", "device"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 12, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 51, "floats": 2},
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 8}, "extents_pack": {"int": 9}, "pack": {"address": 0}, "doc": "The square matrix (M, M), or a stack (..., M, M)."}
+      ],
+      "params": ["device"],
+      "outputs": [{"name": "logdet", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The log-determinant, a number (or one per matrix of a stack)."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "randomized_range_finder",
+      "doc": "An orthonormal matrix whose range approximates the range of A, as sklearn.utils.extmath.randomized_range_finder (Halko et al., algorithm 4.3): a random matrix of `size` columns, n_iter power iterations, and the orthonormal basis of the product. Returns Q, (n_samples, min(size, n_samples)), float32; the columns past A's rank are zero. The random matrix comes from Mojolearn's own stream. Differences from scikit-learn: 'auto' normalizes every power iteration by QR (scikit-learn: not at all up to 2 iterations, by LU after), which is more accurate, and 'LU' is refused.",
+      "signature": ["A", "*", "size", "n_iter", "power_iteration_normalizer", "random_state", "device"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 13, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 51, "floats": 2},
+      "dims": {"m": {"int": 2}, "n": {"int": 3}},
+      "arrays": [
+        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,n]", "pack": {"address": 0}, "doc": "The matrix, (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "size", "type": "number", "required": true, "default": null, "integral_only": true, "pack": {"int": 17}, "min": {"value": 1, "inclusive": true, "text": "ValueError: randomized_range_finder: size must be at least 1, got {repr}"}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: randomized_range_finder: size must be an int, got {repr}", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The columns of the answer."},
+        {"name": "n_iter", "type": "number", "required": true, "default": null, "integral_only": true, "pack": {"int": 18}, "min": {"value": 0, "inclusive": true, "text": "ValueError: randomized_range_finder: n_iter must be at least 0, got {repr}"}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: randomized_range_finder: n_iter must be an int, got {repr}", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The power iterations."},
+        {"name": "power_iteration_normalizer", "type": "enum", "default": "auto", "pack": {"int": 19}, "spellings": {"auto": 0, "QR": 1, "LU": 2, "none": 3}, "refuse_when": [{"if": {"param": "@self", "in": ["LU"]}, "text": "NotImplementedError: mojolearn randomized_range_finder: power_iteration_normalizer={repr} is refused: a power iteration is orthonormalized by QR here or left as it is; pass 'auto', 'QR' or 'none'"}], "enum_text": "ValueError: power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "kind_texts": ["ValueError: power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "ValueError: power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "ValueError: power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "", "ValueError: power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"], "stage": "construct", "value": "str", "doc": "'auto' and 'QR' orthonormalize each power iteration; 'none' leaves the products as they are."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "integral_only": true, "pack": {"int": 20}, "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the random matrix (its low 32 bits); None is the fixed seed 0."},
+        "device"
+      ],
+      "outputs": [{"name": "Q", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The basis, its columns orthonormal."}],
+      "conformance": {"refusal": {"param": "power_iteration_normalizer", "kind": "str", "value": "LU", "text": "NotImplementedError: mojolearn randomized_range_finder: power_iteration_normalizer='LU' is refused: a power iteration is orthonormalized by QR here or left as it is; pass 'auto', 'QR' or 'none'"}}
+    }
+  ]
+}
