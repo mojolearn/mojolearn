@@ -362,7 +362,8 @@ def sobol_table(d: Int, scramble: Bool, seed: UInt64, bits: Int = SOBOL_BITS, on
     ON THE DEVICE (audit w789). For a sequence a device draws (`on_device`) of more dimensions than are compiled in, the
     words are the plan (`_sobol_plan`: the numbers, 19 words a dimension for the table's 33 or 108), and `QmcTable.place`
     expands it on the device (a fill does, of a table that is not placed), a thread a dimension: at 21,201
-    dimensions the table is 700,000 words (2.3 million wide), work of the data's size. Up to SOBOL_KEPT_DIM dimensions it is 16 KB at most, made once here on either column."""
+    dimensions the table is 700,000 words (2.3 million wide), work of the data's size. Up to
+    SOBOL_KEPT_DIM dimensions it is 16 KB at most, made once here on either column."""
     if d > SOBOL_MAX_DIM:
         raise Error("ValueError: Maximum supported dimensionality is " + String(SOBOL_MAX_DIM) + ".")
     if d < 1:
