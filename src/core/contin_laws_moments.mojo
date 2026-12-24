@@ -227,11 +227,16 @@ def _reach[DIST: Int, UPPER: Bool](s1: D64, s2: D64) -> D64:
 
 
 @always_inline
+def law_end_diverges[DIST: Int, UPPER: Bool](n: Int, s1: D64, s2: D64) -> Bool:
+    """The integral of |x|^n over the upper (or lower) tail alone is infinite (rows of core/contin_laws.mojo)."""
+    return not dlt(dfrom_int(n), _reach[DIST, UPPER](s1, s2))
+
+
+@always_inline
 def _divergent[DIST: Int](n: Int, s1: D64, s2: D64) -> D64:
     """What E x^n is where it diverges (the module note), 0 where it exists."""
-    var order = dfrom_int(n)
-    var up = not dlt(order, _reach[DIST, True](s1, s2))
-    var down = not dlt(order, _reach[DIST, False](s1, s2))
+    var up = law_end_diverges[DIST, True](n, s1, s2)
+    var down = law_end_diverges[DIST, False](n, s1, s2)
     if not up and not down:
         return D64_ZERO
     if n % 2 == 0:

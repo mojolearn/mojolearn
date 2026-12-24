@@ -59,11 +59,13 @@ from core.special_tails_eval import (
     TD_F64, TD_F32, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_CODE_LIMIT, ST_BETAINC, ST_BETAINCC, ST_BETAINCINV,
     ST_BETAINCCINV, ST_GAMMAINC, ST_GAMMAINCC, ST_GAMMAINCINV, ST_GAMMAINCCINV, ST_STDTR, ST_STDTRIT, ST_CHDTR,
     ST_CHDTRC, ST_CHDTRI, ST_FDTR, ST_FDTRC, ST_FDTRI, ST_GDTR, ST_GDTRC, ST_LOG_NDTR, ST_NORM, ST_T, ST_CHI2, ST_F,
-    ST_BETA, ST_PDF, ST_BINOM, ST_BERNOULLI, ST_POISSON, ST_GEOM, ST_NBINOM, ST_HYPERGEOM, ST_RANDINT, ST_MORE, ST_NCF,
-    dist_discrete,
+    ST_BETA, ST_PDF, ST_BINOM, ST_BERNOULLI, ST_POISSON, ST_GEOM, ST_NBINOM, ST_HYPERGEOM, ST_RANDINT, ST_MORE,
+    ST_DISC_MORE, disc_row, dist_discrete, dist_third,
 )
+from core.contin_laws import law_shape_count
+from core.discrete_d64 import disc_shape_count
 from core.contin_d64 import (
-    CONT_EXPON, CONT_UNIFORM, CONT_CAUCHY, CONT_LOGISTIC, CONT_LAPLACE, CONT_GUMBEL_R, CONT_GUMBEL_L, CONT_RAYLEIGH,
+    CONT_COUNT, CONT_EXPON, CONT_UNIFORM, CONT_CAUCHY, CONT_LOGISTIC, CONT_LAPLACE, CONT_GUMBEL_R, CONT_GUMBEL_L, CONT_RAYLEIGH,
     CONT_HALFNORM, CONT_HALFCAUCHY, CONT_MAXWELL, CONT_TRUNCNORM, CONT_EXPONWEIB, CONT_NCT, CONT_NCX2, CONT_NCF,
     CONT_JOHNSONSU, CONT_JOHNSONSB,
 )
@@ -131,15 +133,16 @@ def _special_name(op: Int) -> String:
     return "log_ndtr"
 
 
-#: the further continuous distributions' names, in core/contin_d64.mojo's order (CONT_EXPON ..)
-comptime _MORE_NAMES = "expon lognorm uniform weibull_min weibull_max cauchy logistic laplace gumbel_r gumbel_l genextreme pareto genpareto rayleigh invgamma invgauss halfnorm halfcauchy truncnorm triang powerlaw loggamma fisk maxwell chi exponweib exponpow gompertz loglaplace vonmises nct ncx2 ncf skewnorm johnsonsu johnsonsb"
+#: the further distributions' names: the continuous ones in core/contin_laws.mojo's order (CONT_EXPON .., LAW_ALPHA ..), then
+#: the discrete ones in core/discrete_d64.mojo's from DISC_FIRST on
+comptime _MORE_NAMES = "expon lognorm uniform weibull_min weibull_max cauchy logistic laplace gumbel_r gumbel_l genextreme pareto genpareto rayleigh invgamma invgauss halfnorm halfcauchy truncnorm triang powerlaw loggamma fisk maxwell chi exponweib exponpow gompertz loglaplace vonmises nct ncx2 ncf skewnorm johnsonsu johnsonsb alpha anglit arcsine argus betaprime bradford burr burr12 cosine crystalball dgamma dweibull erlang exponnorm fatiguelife foldcauchy foldnorm genexpon gengamma genhalflogistic genlogistic gennorm gibrat halfgennorm halflogistic hypsecant invweibull jf_skew_t kappa3 kappa4 kstwobign laplace_asymmetric levy levy_l loguniform lomax mielke moyal nakagami pearson3 powerlognorm powernorm rdist recipinvgauss rel_breitwigner rice semicircular skewcauchy trapezoid truncexpon truncpareto truncweibull_min tukeylambda vonmises_line wald wrapcauchy betabinom betanbinom boltzmann dlaplace logser nhypergeom planck skellam yulesimon zipf zipfian"
 
 
 def _dist_name(dist: Int) -> String:
     if dist >= ST_MORE:
         var names = String(_MORE_NAMES)
         var at = dist - ST_MORE
-        for part in names.split(" "):  # small-loop(the 36 names, once per call)
+        for part in names.split(" "):  # small-loop(the names, once per call)
             if at == 0:
                 return String(part)
             at -= 1
@@ -210,9 +213,13 @@ def _arity(op: Int) -> Int:
 
 
 def _shape_count(op: Int) -> Int:
-    """The distribution's shape parameter count (slots 1 .. count, at most two; hypergeom's third is slot 4,
-    `_shape_in_scale`, ncf's slot 5, `_third_shape`)."""
+    """The distribution's shape parameter count (slots 1 .. count, at most two; a discrete one's third is slot 4,
+    `_shape_in_scale`, a continuous one's slot 5, `_third_shape`)."""
     var dist = (op - ST_DIST_BASE) // 8
+    if dist >= ST_DISC_MORE:
+        return min(disc_shape_count(disc_row(dist)), 2)
+    if dist >= ST_MORE + CONT_COUNT:
+        return min(law_shape_count(dist - ST_MORE), 2)
     if dist >= ST_MORE:
         var r = dist - ST_MORE
         if (r == CONT_EXPON or r == CONT_UNIFORM or r == CONT_CAUCHY or r == CONT_LOGISTIC or r == CONT_LAPLACE
@@ -233,14 +240,15 @@ def _shape_count(op: Int) -> Int:
 
 
 def _shape_in_scale(op: Int) -> Bool:
-    """Slot 4 holds a shape parameter, which has no default: hypergeom's N (lane w731)."""
-    return (op - ST_DIST_BASE) // 8 == ST_HYPERGEOM
+    """Slot 4 holds a shape parameter, which has no default: a discrete distribution's third (hypergeom's N, lane w731)."""
+    var dist = (op - ST_DIST_BASE) // 8
+    return dist_discrete(dist) and disc_shape_count(disc_row(dist)) == 3
 
 
 def _third_shape(op: Int) -> Bool:
-    """Slot 5 holds a third shape parameter beside loc and scale: ncf's nc (lane w745), which has no default. Its words are
-    those of `out`, which no distribution takes."""
-    return (op - ST_DIST_BASE) // 8 == ST_NCF
+    """Slot 5 holds a third shape parameter beside loc and scale (lane w745: ncf's nc; `dist_third`), which has no default. Its
+    words are those of `out`, which no distribution takes."""
+    return dist_third((op - ST_DIST_BASE) // 8)
 
 
 def _slot_used(op: Int, k: Int) -> Bool:
@@ -299,7 +307,7 @@ def _same(a: List[Int], b: List[Int]) -> Bool:
 
 @always_inline
 def _dtype_at(slot: Int) -> Int:
-    """The request's dtype word of an operand slot (slot 5, ncf's nc, is lent in `out`'s words)."""
+    """The request's dtype word of an operand slot (slot 5, a third shape, is lent in `out`'s words)."""
     return _I_OUT_DTYPE if slot == 5 else _I_DTYPE + slot
 
 

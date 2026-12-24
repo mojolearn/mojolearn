@@ -1,27 +1,27 @@
 diff --git a/core/stats_dist_eval.mojo b/core/stats_dist_eval.mojo
 --- a/core/stats_dist_eval.mojo
 +++ b/core/stats_dist_eval.mojo
-@@ -583,17 +583,17 @@
+@@ -589,17 +589,17 @@
      if disnan(loc) or not dgt(scale, D64_ZERO) or not _dist_ok[DIST](s1, s2, s3):
          return D64_NAN
      comptime if KIND == DK_MEAN:
--        return dadd(loc, dmul(scale, cont_stat[ROW, CONT_MEAN](s1, s2, s3)))
-+        return dadd(dadd(loc, D64_ONE), dmul(scale, cont_stat[ROW, CONT_MEAN](s1, s2, s3)))  # SABOTAGE w745-cont-moments: loc read one higher
+-        return dadd(loc, dmul(scale, law_stat[ROW, CONT_MEAN](s1, s2, s3)))
++        return dadd(dadd(loc, D64_ONE), dmul(scale, law_stat[ROW, CONT_MEAN](s1, s2, s3)))  # SABOTAGE w745-cont-moments: loc read one higher
      elif KIND == DK_VAR:
--        return dmul(dmul(scale, scale), cont_stat[ROW, CONT_VAR](s1, s2, s3))
-+        return dmul(dmul(scale, scale), dadd(D64_ONE, cont_stat[ROW, CONT_VAR](s1, s2, s3)))  # SABOTAGE w745-cont-moments: one more
+-        return dmul(dmul(scale, scale), law_stat[ROW, CONT_VAR](s1, s2, s3))
++        return dmul(dmul(scale, scale), dadd(D64_ONE, law_stat[ROW, CONT_VAR](s1, s2, s3)))  # SABOTAGE w745-cont-moments: one more
      elif KIND == DK_STD:
--        return dmul(scale, dsqrt(cont_stat[ROW, CONT_VAR](s1, s2, s3)))
-+        return dmul(scale, dsqrt(dadd(D64_ONE, cont_stat[ROW, CONT_VAR](s1, s2, s3))))  # SABOTAGE w745-cont-moments: one more
+-        return dmul(scale, dsqrt(law_stat[ROW, CONT_VAR](s1, s2, s3)))
++        return dmul(scale, dsqrt(dadd(D64_ONE, law_stat[ROW, CONT_VAR](s1, s2, s3))))  # SABOTAGE w745-cont-moments: one more
      elif KIND == DK_SKEW:
--        return cont_stat[ROW, CONT_SKEW](s1, s2, s3)
-+        return cont_stat[ROW, CONT_KURT](s1, s2, s3)  # SABOTAGE w745-cont-moments: skewness and kurtosis exchanged
+-        return law_stat[ROW, CONT_SKEW](s1, s2, s3)
++        return law_stat[ROW, CONT_KURT](s1, s2, s3)  # SABOTAGE w745-cont-moments: skewness and kurtosis exchanged
      elif KIND == DK_KURT:
--        return cont_stat[ROW, CONT_KURT](s1, s2, s3)
-+        return cont_stat[ROW, CONT_SKEW](s1, s2, s3)
+-        return law_stat[ROW, CONT_KURT](s1, s2, s3)
++        return law_stat[ROW, CONT_SKEW](s1, s2, s3)
      elif KIND == DK_MOMENT:
--        return cont_raw_moment[ROW](_operand(plan, 0, i, o0), s1, s2, s3, loc, scale)
-+        return dadd(D64_ONE, cont_raw_moment[ROW](_operand(plan, 0, i, o0), s1, s2, s3, loc, scale))  # SABOTAGE w745-cont-moments: one more
+-        return law_raw_moment[ROW](_operand(plan, 0, i, o0), s1, s2, s3, loc, scale)
++        return dadd(D64_ONE, law_raw_moment[ROW](_operand(plan, 0, i, o0), s1, s2, s3, loc, scale))  # SABOTAGE w745-cont-moments: one more
      elif KIND == DK_ENTROPY:
-         return dadd(cont_entropy[ROW](s1, s2, s3), dlog(scale))
+         return dadd(law_entropy[ROW](s1, s2, s3), dlog(scale))
      else:

@@ -1,7 +1,7 @@
 --- a/core/special_tails_eval.mojo
 +++ b/core/special_tails_eval.mojo
-@@ -333,7 +333,7 @@
-                 v = _dist_upper[DIST](s1, s2)
+@@ -399,7 +399,7 @@
+                 v = _dist_upper[DIST](s1, s2, s3)
              else:
                  v = _std_isf[DIST](x, s1, s2, s3)
 -        return dadd(loc, dmul(scale, v))

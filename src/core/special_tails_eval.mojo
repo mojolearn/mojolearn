@@ -16,8 +16,10 @@ THE OPERATIONS.
             (lane w731) the discrete ones, d 6 binom, 7 bernoulli, 8 poisson, 9 geom, 10 nbinom, 11 hypergeom,
             12 randint, m 0 cdf, 1 sf, 2 ppf, 4 pmf, 5 logpmf (core/discrete_d64.mojo, its codes DISC_* the same
             numbers); slot 4 is hypergeom's third shape parameter N;
-            (lane w745) the further continuous ones, d 13 .. 48 (13 + core/contin_d64.mojo's CONT_* row: expon,
-            lognorm, .., johnsonsb), m as the first six's; slot 5 is ncf's third shape parameter nc
+            (lanes w745, w803) the further continuous ones, d 13 .. 104 (13 + core/contin_laws.mojo's row: expon,
+            lognorm, .., johnsonsb, alpha, .., wrapcauchy), m as the first six's; slot 5 is the third shape parameter of
+            ncf, genexpon and truncweibull_min;
+            (lane w803) the further discrete ones, d 105 .. (105 + core/discrete_d64.mojo's row less DISC_FIRST: betabinom ..)
 
 THE METHOD FAMILIES (audit w745a, 2026-12-23). A distribution's eight methods are three loops and three kernels, not eight:
 the tail (cdf, sf, logcdf, logsf), the quantile (ppf, isf, and core/stats_dist_entry.mojo's median, support, interval and
@@ -57,12 +59,12 @@ from core.tails_d64 import (
 from core.special_d64 import sd_ndtr, sd_ndtri  # lane w530-t1's normal CDF and quantile (stats.norm)
 from core.special_d64 import sd_log1p  # audit w656a: the special functions' one log1p (logcdf / logsf)
 from core.discrete_d64 import (  # lane w731: the discrete distributions' one body
-    disc_eval, DISC_COUNT, DISC_BINOM, DISC_BERNOULLI, DISC_POISSON, DISC_GEOM, DISC_NBINOM, DISC_HYPERGEOM,
+    disc_eval, DISC_COUNT, DISC_FIRST, DISC_BINOM, DISC_BERNOULLI, DISC_POISSON, DISC_GEOM, DISC_NBINOM, DISC_HYPERGEOM,
     DISC_RANDINT,
 )
-from core.contin_d64 import (  # lane w745: the further continuous distributions' one body
-    CONT_COUNT, CONT_NCF, CONT_VONMISES, cont_ok, cont_lower, cont_upper, cont_tail, cont_log_tail, cont_logpdf,
-    cont_quantile,
+from core.contin_d64 import CONT_VONMISES
+from core.contin_laws import (  # lanes w745, w803: the further continuous distributions by their row number
+    LAW_COUNT, law_ok, law_lower, law_upper, law_tail, law_log_tail, law_logpdf, law_quantile, law_third,
 )
 
 comptime ST_BETAINC = 0
@@ -104,10 +106,12 @@ comptime ST_GEOM = ST_CONTINUOUS + DISC_GEOM
 comptime ST_NBINOM = ST_CONTINUOUS + DISC_NBINOM
 comptime ST_HYPERGEOM = ST_CONTINUOUS + DISC_HYPERGEOM
 comptime ST_RANDINT = ST_CONTINUOUS + DISC_RANDINT
-#: lane w745: the further continuous distributions, ST_MORE + core/contin_d64.mojo's row (their body)
-comptime ST_MORE = ST_CONTINUOUS + DISC_COUNT
-comptime ST_NCF = ST_MORE + CONT_NCF
-comptime ST_DIST_COUNT = ST_MORE + CONT_COUNT
+#: lanes w745, w803: the further continuous distributions, ST_MORE + core/contin_laws.mojo's row (its rows below CONT_COUNT are
+#: core/contin_d64.mojo's)
+comptime ST_MORE = ST_CONTINUOUS + DISC_FIRST
+#: lane w803: the further discrete distributions, ST_DISC_MORE + core/discrete_d64.mojo's row less DISC_FIRST
+comptime ST_DISC_MORE = ST_MORE + LAW_COUNT
+comptime ST_DIST_COUNT = ST_DISC_MORE + DISC_COUNT - DISC_FIRST
 comptime ST_CDF = 0
 comptime ST_SF = 1
 comptime ST_PPF = 2
@@ -195,14 +199,25 @@ def family_method(dist: Int, family: Int, k: Int) -> Int:
 @always_inline
 def dist_discrete(dist: Int) -> Bool:
     """Distribution code `dist` is a discrete one (compile time, or once per call)."""
-    return dist >= ST_CONTINUOUS and dist < ST_MORE
+    return (dist >= ST_CONTINUOUS and dist < ST_MORE) or dist >= ST_DISC_MORE
+
+
+def disc_row(dist: Int) -> Int:
+    """(compile time, or once per call) core/discrete_d64.mojo's row of a discrete distribution's code."""
+    return dist - ST_CONTINUOUS if dist < ST_MORE else dist - ST_DISC_MORE + DISC_FIRST
+
+
+def dist_third(dist: Int) -> Bool:
+    """(compile time, or once per call) Slot 5 holds a shape parameter: the third of a continuous distribution (slot 4 is its
+    scale)."""
+    return dist >= ST_MORE and dist < ST_DISC_MORE and law_third(dist - ST_MORE)
 
 
 @always_inline
 def _dist_ok[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO) -> Bool:
-    """The shape parameters are in their domain (false for NaN: a word comparison); s3 is ncf's nc only."""
+    """The shape parameters are in their domain (false for NaN: a word comparison); s3 is read where `dist_third` says."""
     comptime if DIST >= ST_MORE:
-        return cont_ok[DIST - ST_MORE](s1, s2, s3)
+        return law_ok[DIST - ST_MORE](s1, s2, s3)
     elif DIST == ST_NORM:
         return True
     elif DIST == ST_T:
@@ -214,10 +229,10 @@ def _dist_ok[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO) -> Bool:
 
 
 @always_inline
-def _dist_lower[DIST: Int](s1: D64, s2: D64) -> D64:
+def _dist_lower[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
     """The lower end of the standardized support."""
     comptime if DIST >= ST_MORE:
-        return cont_lower[DIST - ST_MORE](s1, s2)
+        return law_lower[DIST - ST_MORE](s1, s2, s3)
     elif DIST == ST_NORM or DIST == ST_T:
         return D64_NEG_INF
     else:
@@ -225,10 +240,10 @@ def _dist_lower[DIST: Int](s1: D64, s2: D64) -> D64:
 
 
 @always_inline
-def _dist_upper[DIST: Int](s1: D64, s2: D64) -> D64:
+def _dist_upper[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
     """The upper end of the standardized support."""
     comptime if DIST >= ST_MORE:
-        return cont_upper[DIST - ST_MORE](s1, s2)
+        return law_upper[DIST - ST_MORE](s1, s2, s3)
     elif DIST == ST_BETA:
         return D64_ONE
     else:
@@ -238,7 +253,7 @@ def _dist_upper[DIST: Int](s1: D64, s2: D64) -> D64:
 def _std_cdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
     """The standardized CDF (0 below a support that starts at 0, 1 at and past the beta's 1)."""
     comptime if DIST >= ST_MORE:
-        return cont_tail[DIST - ST_MORE, False](z, s1, s2, s3)
+        return law_tail[DIST - ST_MORE, False](z, s1, s2, s3)
     elif DIST == ST_NORM:
         return sd_ndtr(z)
     elif DIST == ST_T:
@@ -259,7 +274,7 @@ def _std_cdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
 def _std_sf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
     """The standardized survival function, formed directly (never 1 - cdf)."""
     comptime if DIST >= ST_MORE:
-        return cont_tail[DIST - ST_MORE, True](z, s1, s2, s3)
+        return law_tail[DIST - ST_MORE, True](z, s1, s2, s3)
     elif DIST == ST_NORM:
         return sd_ndtr(dneg(z))
     elif DIST == ST_T:
@@ -280,7 +295,7 @@ def _std_sf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
 def _std_ppf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
     """0 < q < 1."""
     comptime if DIST >= ST_MORE:
-        return cont_quantile[DIST - ST_MORE, False](q, s1, s2, s3)
+        return law_quantile[DIST - ST_MORE, False](q, s1, s2, s3)
     elif DIST == ST_NORM:
         return sd_ndtri(q)
     elif DIST == ST_T:
@@ -298,7 +313,7 @@ def _std_ppf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
 def _std_isf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
     """0 < q < 1: the ppf of 1 - q, the complement never formed."""
     comptime if DIST >= ST_MORE:
-        return cont_quantile[DIST - ST_MORE, True](q, s1, s2, s3)
+        return law_quantile[DIST - ST_MORE, True](q, s1, s2, s3)
     elif DIST == ST_NORM:
         return dneg(sd_ndtri(q))
     elif DIST == ST_T:
@@ -315,7 +330,7 @@ def _std_isf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
 
 def _std_logpdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
     comptime if DIST >= ST_MORE:
-        return cont_logpdf[DIST - ST_MORE](z, s1, s2, s3)
+        return law_logpdf[DIST - ST_MORE](z, s1, s2, s3)
     elif DIST == ST_NORM:
         return d_norm_logpdf(z)
     elif DIST == ST_T:
@@ -337,9 +352,9 @@ def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D6
     median (`_ppf(0.5)`, this body's ppf) log(cdf), at or above it log1p(-sf); the survival function the mirror (above
     the median log(sf), else log1p(-cdf)), so the tail that is small keeps its digits. Outside the support the cdf
     and sf are 0 or 1 (`_std_cdf` / `_std_sf`): -inf and 0 come out as SciPy's wrapper places them. The further
-    distributions form it from their own map (core/contin_d64.mojo `cont_log_tail`), with no median to find."""
+    distributions form it from their own map (core/contin_laws.mojo `law_log_tail`), with no median to find."""
     comptime if DIST >= ST_MORE:
-        return cont_log_tail[DIST - ST_MORE, not LOWER](z, s1, s2, s3)
+        return law_log_tail[DIST - ST_MORE, not LOWER](z, s1, s2, s3)
     elif DIST == ST_NORM:
         comptime if LOWER:
             return d_log_ndtr(z)
@@ -363,7 +378,7 @@ def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D6
 
 
 def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale: D64, s3: D64 = D64_ZERO) -> D64:
-    """scipy.stats.<DIST>.<METHOD>(x, shapes, loc, scale) (the module note); s3 is ncf's nc, unread by every other."""
+    """scipy.stats.<DIST>.<METHOD>(x, shapes, loc, scale) (the module note); s3 is read where `dist_third` says."""
     if disnan(x) or disnan(loc) or disnan(scale) or not dgt(scale, D64_ZERO) or not _dist_ok[DIST](s1, s2, s3):
         return D64_NAN
     comptime if METHOD == ST_PPF or METHOD == ST_ISF:
@@ -372,16 +387,16 @@ def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale
         var v: D64
         comptime if METHOD == ST_PPF:
             if deq(x, D64_ZERO):
-                v = _dist_lower[DIST](s1, s2)
+                v = _dist_lower[DIST](s1, s2, s3)
             elif deq(x, D64_ONE):
-                v = _dist_upper[DIST](s1, s2)
+                v = _dist_upper[DIST](s1, s2, s3)
             else:
                 v = _std_ppf[DIST](x, s1, s2, s3)
         else:
             if deq(x, D64_ONE):
-                v = _dist_lower[DIST](s1, s2)
+                v = _dist_lower[DIST](s1, s2, s3)
             elif deq(x, D64_ZERO):
-                v = _dist_upper[DIST](s1, s2)
+                v = _dist_upper[DIST](s1, s2, s3)
             else:
                 v = _std_isf[DIST](x, s1, s2, s3)
         return dadd(loc, dmul(scale, v))
@@ -529,20 +544,20 @@ def _uniform_midpoint(seed: UInt64, i: Int) -> D64:
 @always_inline
 def dist_method_element[DIST: Int, METHOD: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP,
                                                 o4: TailsP, o5: TailsP, dst: TailsP):
-    """Element i of method METHOD of distribution DIST: read the operands, evaluate, write. Slot 5 is read by the one
-    distribution with three shape parameters and loc and scale (ncf), slot 0 by every method but the draw: compile-time
-    choices."""
+    """Element i of method METHOD of distribution DIST: read the operands, evaluate, write. Slot 5 is read by the
+    distributions with three shape parameters and loc and scale (`dist_third`), slot 0 by every method but the draw:
+    compile-time choices."""
     var s1 = _operand(plan, 1, i, o1)
     var s2 = _operand(plan, 2, i, o2)
     var loc = _operand(plan, 3, i, o3)
     var scale = _operand(plan, 4, i, o4)
     var s3 = D64_ZERO
-    comptime if DIST == ST_NCF:
+    comptime if dist_third(DIST):
         s3 = _operand(plan, 5, i, o5)
     var r: D64
     comptime if dist_discrete(DIST):
         # (lane w731) slot 4 is a discrete distribution's third shape parameter (hypergeom's N; it has no scale)
-        r = disc_eval[DIST - ST_CONTINUOUS, METHOD](_operand(plan, 0, i, o0), s1, s2, scale, loc)
+        r = disc_eval[disc_row(DIST), METHOD](_operand(plan, 0, i, o0), s1, s2, scale, loc)
     elif METHOD == ST_RVS:
         # the parameters are admitted by the entry (a scale of 0 draws loc, as SciPy's)
         r = dadd(loc, dmul(scale, _std_ppf[DIST](_uniform_midpoint(plan[TP_SEED], i), s1, s2, s3)))
