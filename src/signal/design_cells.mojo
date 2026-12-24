@@ -18,7 +18,8 @@ THE STEPS:
   minimum_phase  DC_LOAD, DC_SIZE, DC_RIPPLES, DC_LIFT, DC_LOG, DC_CAUSAL, DC_EXP, DC_REAL
   firwin2  DC_MESH the wanted response on the mesh, DC_SPECTRUM turned by the filter's delay, DC_TAPS
   firls    DC_MOMENTS, DC_EQUATIONS, DC_CHOLESKY one column of the factor (the right side its last row, so that the forward
-      substitution is the factor's own), DC_BACK one unknown, DC_SYMMETRIC
+      substitution is the factor's own), DC_BACK one unknown, DC_SYMMETRIC; for equations that do not determine the unknowns
+      DC_NORM_START, DC_NORM_IMAGE, DC_NORM_STEP, DC_NORM_TURN
   remez    DC_GRID, DC_PICKS, DC_GATHER, DC_WEIGH, DC_TERMS, DC_LEVEL, DC_ERRORS; the extremes: DC_RUNS those of one block of
       the grid, DC_JOIN two blocks' lists into one, DC_NEIGHBOURS, DC_DROP_PAIR and DC_DROP_END where there are too many,
       DC_MOVED; DC_RESPONSE, DC_RESPONSE_TAPS
@@ -26,7 +27,7 @@ THE STEPS:
 No state, no allocation, no launch."""
 from core.d64_math import D64_PI, dcospi, dsinpi
 from core.d64_words import (
-    D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dexp, dfrom_int, dge, dgt, dle, dlog,
+    D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dexp, dfrom_int, dge, dgt, dlog,
     dlt, dmax, dmin, dmul, dneg, dsqrt, dsub, dw,
 )
 from signal.design_words import (
@@ -78,6 +79,10 @@ comptime DC_RESPONSE = 41
 comptime DC_RESPONSE_TAPS = 42
 comptime DC_COPY = 43
 comptime DC_TWO = 44
+comptime DC_NORM_START = 45
+comptime DC_NORM_IMAGE = 46
+comptime DC_NORM_STEP = 47
+comptime DC_NORM_TURN = 48
 
 #: the elements one cell of a fold takes
 comptime DESIGN_FOLD = 32
@@ -89,13 +94,12 @@ comptime REMEZ_DIFFERENTIATOR = 2
 comptime REMEZ_HILBERT = 3
 
 #: the grid's arrays, each of the grid's length, one after another: the cosine cos(2 pi f), the wanted response, the weight,
-#: an integer (1 a band's first point, 2 its last one, 3 both), the weighted error
+#: the weighted error
 comptime RG_COSINE = 0
 comptime RG_WANT = 1
 comptime RG_WEIGHT = 2
-comptime RG_EDGE = 3
-comptime RG_ERROR = 4
-comptime RG_ARRAYS = 5
+comptime RG_ERROR = 3
+comptime RG_ARRAYS = 4
 #: the extremes' arrays, each of their number: the grid point (an integer), its cosine, wanted response and weight, the
 #: weight of the barycentric form, the polynomial's value, two arrays of terms to add up
 comptime RX_PICK = 0
@@ -434,7 +438,7 @@ def _moments(e: Int, w: DW, a: StepArgs):
 @always_inline
 def _equations(e: Int, w: DW, a: StepArgs):
     """The normal equations' lower triangle, Toeplitz plus Hankel: i0 the matrix of order i2, i1 the integrals, i3 the diagonal
-    again, from which the factor's rows are taken off."""
+    again, from which the factor's rows are taken off (the matrix keeps its own until the factor's pivot replaces it)."""
     var i = e // a.i2
     var j = e - i * a.i2
     if j > i:
@@ -448,7 +452,8 @@ def _equations(e: Int, w: DW, a: StepArgs):
 @always_inline
 def _cholesky(e: Int, w: DW, a: StepArgs):
     """Row i3 + 1 + e of column i3 of the factor, in the matrix's place: i0 the matrix, i1 the diagonal's rest, i2 the order, i4
-    a word set to 1 when the matrix is not positive definite. Every sum ascends. The row under the pivot then makes the next
+    a word set to 1 when a pivot is no more than the share d0 of its diagonal element, which is the rounding of what was taken
+    off it: the equations do not determine the unknowns. Every sum ascends. The row under the pivot then makes the next
     column's pivot; column -1 is the first pivot alone. Row i2 is the right side: its elements are the forward
     substitution's."""
     var j = a.i3
@@ -465,7 +470,7 @@ def _cholesky(e: Int, w: DW, a: StepArgs):
             w[a.i1 + i] = dsub(w[a.i1 + i], dmul(v, v))
     if e == 0 and i < a.i2:
         var rest = w[a.i1 + i]
-        if dgt(rest, D64_ZERO):
+        if dgt(rest, dmul(row[i], a.d0)):
             row[i] = dsqrt(rest)
         else:
             row[i] = D64_NAN
@@ -495,6 +500,52 @@ def _symmetric(e: Int, w: DW, a: StepArgs):
     w[a.i1 + e] = dcanon(dmul(D64_TWO, v) if k == 0 else v)
 
 
+# The conjugate gradient steps of equations that do not determine the unknowns (signal/design_steps.mojo
+# `least_norm_steps`): i0 five arrays of i1 values, one after another: the unknowns, the rest of the right side, the direction,
+# its image, and the terms of the next sum.
+
+
+@always_inline
+def _norm_start(e: Int, w: DW, a: StepArgs):
+    """No unknown yet: the rest and the direction are the right side, at i2; the terms are its squares."""
+    var own = w + a.i0 + e
+    var v = w[a.i2 + e]
+    own[0] = D64_ZERO
+    own[a.i1] = v
+    own[2 * a.i1] = v
+    own[4 * a.i1] = dmul(v, v)
+
+
+@always_inline
+def _norm_image(e: Int, w: DW, a: StepArgs):
+    """Equation e of the direction, its coefficients the integrals at i2, Toeplitz plus Hankel; the terms are the two's
+    products."""
+    var own = w + a.i0 + e
+    var direction = w + a.i0 + 2 * a.i1
+    var s = D64_ZERO
+    for j in range(a.i1):  # the unknowns
+        s = dadd(s, dmul(dadd(w[a.i2 + abs(e - j)], w[a.i2 + e + j]), direction[j]))
+    own[3 * a.i1] = s
+    own[4 * a.i1] = dmul(s, direction[e])
+
+
+@always_inline
+def _norm_step(e: Int, w: DW, a: StepArgs):
+    """d0 of the direction goes to the unknowns, and of its image off the rest; the terms are the rest's squares."""
+    var own = w + a.i0 + e
+    var v = dsub(own[a.i1], dmul(a.d0, own[3 * a.i1]))
+    own[0] = dadd(own[0], dmul(a.d0, own[2 * a.i1]))
+    own[a.i1] = v
+    own[4 * a.i1] = dmul(v, v)
+
+
+@always_inline
+def _norm_turn(e: Int, w: DW, a: StepArgs):
+    """The next direction: the rest, and d0 of the last one."""
+    var own = w + a.i0 + e
+    own[2 * a.i1] = dadd(own[a.i1], dmul(a.d0, own[2 * a.i1]))
+
+
 # ---------------------------------------------------------------- remez
 
 
@@ -508,22 +559,21 @@ def _factor(f: D64, kind: Int, odd: Bool) -> D64:
 
 @always_inline
 def _grid(e: Int, w: DW, a: StepArgs):
-    """Point e of one band's grid, whose last is i4: i0 the grid's arrays, i1 its length, i2 the band's first place, i3 the
-    point that is moved to the upper edge, i5 the type, i6 1 for an odd number of taps; d0 and d1 the edges, d2 the step, d3
-    the wanted gain, d4 the weight."""
+    """Point e of one band's grid: i0 the grid's arrays, i1 its length, i2 the band's first place, i3 the point that is moved
+    to the upper edge, i4 the type, i5 1 for an odd number of taps; d0 and d1 the edges, d2 the step, d3 the wanted gain, d4
+    the weight."""
     var f = a.d1 if e == a.i3 else dadd(a.d0, dmul(a.d2, dfrom_int(e)))
     var want = a.d3
     var by = a.d4
-    if a.i5 == REMEZ_DIFFERENTIATOR:
+    if a.i4 == REMEZ_DIFFERENTIATOR:
         want = dmul(want, f)
         if dge(a.d3, _SLIGHT):
             by = ddiv(by, f)
-    var factor = _factor(f, a.i5, a.i6 != 0)
+    var factor = _factor(f, a.i4, a.i5 != 0)
     var at = a.i0 + a.i2 + e
     w[at + RG_COSINE * a.i1] = dcospi(dmul(D64_TWO, f))
     w[at + RG_WANT * a.i1] = ddiv(want, factor)
     w[at + RG_WEIGHT * a.i1] = dmul(by, factor)
-    w[at + RG_EDGE * a.i1] = UInt64((1 if e == 0 else 0) + (2 if e == a.i4 else 0))
 
 
 @always_inline
@@ -602,30 +652,27 @@ def _errors(e: Int, w: DW, a: StepArgs):
 @always_inline
 def _runs(e: Int, w: DW, a: StepArgs):
     """The extremes of the error in block e of the grid, a run of one sign giving its largest, the first of equal ones: i0 the
-    grid's arrays, i1 its length, i2 the lists (DESIGN_BLOCK places a block), i3 their counts."""
+    grid's arrays, i1 its length, i4 the lists (DESIGN_BLOCK places a block), i5 their counts. A run's largest is a local
+    extreme of its band or a band's end, so no point is compared with its neighbours, nor with another block's."""
     var error = w + a.i0 + RG_ERROR * a.i1
-    var edge = w + a.i0 + RG_EDGE * a.i1
-    var place = w + a.i2 + DESIGN_BLOCK * e
+    var place = w + a.i4 + DESIGN_BLOCK * e
     var count = 0
+    var above = False
+    var most = D64_ZERO
     for i in range(DESIGN_BLOCK * e, min(DESIGN_BLOCK * (e + 1), a.i1)):  # one block's points
         var v = error[i]
         if deq(v, D64_ZERO):
             continue
-        var above = dgt(v, D64_ZERO)
-        var ends = Int(edge[i])
-        if ends % 2 == 0 and not (dgt(v, error[i - 1]) if above else dlt(v, error[i - 1])):
+        var size = dabs(v)
+        var sign = dgt(v, D64_ZERO)
+        if count == 0 or sign != above:
+            count += 1
+        elif not dgt(size, most):
             continue
-        if ends < 2 and not (dge(v, error[i + 1]) if above else dle(v, error[i + 1])):
-            continue
-        if count > 0:
-            var last = error[Int(place[count - 1])]
-            if dgt(last, D64_ZERO) == above:
-                if dgt(dabs(v), dabs(last)):
-                    place[count - 1] = UInt64(i)
-                continue
-        place[count] = UInt64(i)
-        count += 1
-    w[a.i3 + e] = UInt64(count)
+        above = sign
+        most = size
+        place[count - 1] = UInt64(i)
+    w[a.i5 + e] = UInt64(count)
 
 
 @always_inline
@@ -703,10 +750,11 @@ def _response(e: Int, w: DW, a: StepArgs):
 @always_inline
 def _response_taps(e: Int, w: DW, a: StepArgs):
     """Tap e of i2, the inverse cosine or (i4 1) sine sum over the frequencies up to i3, ascending: i0 the response, i1 the wave
-    of 2 i2 angles, i5 the answer."""
+    of 2 i2 angles, i5 the answer. A tap and its mirror are one sum, so the filter is symmetric to the last bit."""
+    var mirror = a.i2 - 1 - e
     # the tap's phase at frequency k / i2, in units of 1 / (2 i2) of a turn
     var turns = 2 * a.i2
-    var step = (2 * e - (a.i2 - 1)) % turns
+    var step = (2 * min(e, mirror) - (a.i2 - 1)) % turns
     if step < 0:
         step += turns
     var s = D64_ZERO if a.i4 != 0 else w[a.i0]
@@ -716,6 +764,8 @@ def _response_taps(e: Int, w: DW, a: StepArgs):
         if at >= turns:
             at -= turns
         s = dadd(s, dmul(w[a.i0 + k], w[a.i1 + 2 * at + a.i4]))
+    if a.i4 != 0 and e > mirror:
+        s = dneg(s)
     w[a.i5 + e] = dcanon(ddiv(s, dfrom_int(a.i2)))
 
 
@@ -806,6 +856,15 @@ def design_cell[CELL: Int](e: Int, w: DW, a: StepArgs):
         _response_taps(e, w, a)
     elif CELL == DC_COPY:
         w[a.i1 + e] = w[a.i0 + e]
-    else:  # DC_TWO, one cell: the words at i0 and i1 side by side at i2
+    elif CELL == DC_TWO:
+        # one cell: the words at i0 and i1 side by side at i2
         w[a.i2] = w[a.i0]
         w[a.i2 + 1] = w[a.i1]
+    elif CELL == DC_NORM_START:
+        _norm_start(e, w, a)
+    elif CELL == DC_NORM_IMAGE:
+        _norm_image(e, w, a)
+    elif CELL == DC_NORM_STEP:
+        _norm_step(e, w, a)
+    else:  # DC_NORM_TURN
+        _norm_turn(e, w, a)

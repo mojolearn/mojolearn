@@ -5,9 +5,11 @@
 64-bit words of a call of firwin2, firls, remez or minimum_phase, on the device or on the host, and runs a step of
 signal/design_cells.mojo over it, one thread an element or the elements split over the host's cores.
 
-On the device the words go up once, the steps are queued on the signal family's one in-order queue, a kernel a step, and
-only `take` waits. LIFETIMES: the run owns its buffer; every driver ends with a `take`, so no launch outlives it. No state
-outside the call."""
+On the device the words go up once, the steps are queued on the signal family's one in-order queue and only `take` waits. A
+step of many elements is a kernel (`run`), or two of them one kernel (`run_blocks`); a sequence of small steps, each
+waiting for the one before, is one launch of one team of threads (`team`: signal/design_steps.mojo), which meets at a
+barrier that orders the device's memory. LIFETIMES: the run owns its buffer; every driver ends with a `take`, so no launch
+outlives it. No state outside the call."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.host_parallel import host_parallelize
@@ -15,9 +17,11 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from core.neural_context import process_ctx
 from core.transfer import transfer_download_list, transfer_upload_list
 from signal.design import words_dw
-from signal.design_cells import DESIGN_FOLD, StepArgs, design_cell
+from signal.design_cells import DESIGN_BLOCK, StepArgs, design_cell
+from signal.design_steps import DesignSteps, design_sequence
 from signal.design_words import DW
 from signal.device.sig_device import _SIG_DEVCTX_SLOT
+from x_decomp.jacobi2 import dev_barrier
 
 comptime _TPB = 256
 
@@ -29,6 +33,63 @@ def design_kernel[CELL: Int](w: DW, units: Int64, i0: Int64, i1: Int64, i2: Int6
     if e < Int(units):
         design_cell[CELL](e, w, StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), d0, d1,
                                          d2, d3, d4))
+
+
+def design_blocks_kernel[CELL: Int, AFTER: Int](w: DW, units: Int64, i0: Int64, i1: Int64, i2: Int64, i3: Int64, i4: Int64,
+                                                i5: Int64):
+    """Element e of CELL on thread e; then, on the first threads of each block of threads, AFTER over the DESIGN_BLOCKs of
+    elements that this block has just made."""
+    comptime blocks = _TPB // DESIGN_BLOCK
+    var tid = Int(thread_idx.x)
+    var e = Int(block_idx.x) * _TPB + tid
+    var a = StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5))
+    if e < Int(units):
+        design_cell[CELL](e, w, a)
+    dev_barrier()
+    var b = Int(block_idx.x) * blocks + tid
+    if tid < blocks and b * DESIGN_BLOCK < Int(units):
+        design_cell[AFTER](b, w, a)
+
+
+struct DesignTeam(DesignSteps, ImplicitlyCopyable, Movable):
+    """One thread of the team that takes a sequence on the device: its elements of each step, then the barrier."""
+
+    var me: Int
+    var team: Int
+
+    @always_inline
+    def __init__(out self, me: Int, team: Int):
+        self.me = me
+        self.team = team
+
+    @always_inline
+    def step[CELL: Int](self, w: DW, units: Int, work: Int, a: StepArgs):
+        for e in range(self.me, units, self.team):  # this thread's elements
+            design_cell[CELL](e, w, a)
+        dev_barrier()
+
+
+def design_team_kernel[SEQUENCE: Int](w: DW, i0: Int64, i1: Int64, i2: Int64, i3: Int64, d0: UInt64):
+    """A sequence of steps on one block of threads."""
+    design_sequence[SEQUENCE](DesignTeam(Int(thread_idx.x), Int(block_dim.x)), w,
+                              StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), d0=d0))
+
+
+struct DesignCores(DesignSteps, ImplicitlyCopyable, Movable):
+    """The host's steps: the elements of one over the cores."""
+
+    def __init__(out self):
+        pass
+
+    def step[CELL: Int](self, w: DW, units: Int, work: Int, a: StepArgs):
+        var tasks = max(host_predict_task_count_work(units, work), 1)
+        var chunk = host_predict_chunk(units, tasks)
+
+        def task(t: Int) {imm w, imm a, imm units, imm chunk}:
+            for e in range(t * chunk, min((t + 1) * chunk, units)):  # this task's elements
+                design_cell[CELL](e, w, a)
+
+        host_parallelize(task, tasks, work)
 
 
 struct DesignRun[DEVICE: Bool](Movable):
@@ -60,30 +121,32 @@ struct DesignRun[DEVICE: Bool](Movable):
                 grid_dim=(units + _TPB - 1) // _TPB, block_dim=_TPB,
             )
         else:
+            DesignCores().step[CELL](words_dw(self.words), units, work, a)
+
+    def run_blocks[CELL: Int, AFTER: Int](mut self, units: Int, work: Int, a: StepArgs) raises:
+        """The step CELL over its elements 0 .. units - 1, then the step AFTER, whose element b reads the elements of CELL
+        from DESIGN_BLOCK b on, DESIGN_BLOCK of them, and no other. Both read the integers i0 .. i5 of `a` alone."""
+        comptime assert _TPB % DESIGN_BLOCK == 0, "a block of threads makes whole blocks of elements"
+        comptime if Self.DEVICE:
+            self.ctx[0].enqueue_function[design_blocks_kernel[CELL, AFTER]](
+                self.there[0].unsafe_ptr(), Int64(units), Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3), Int64(a.i4),
+                Int64(a.i5), grid_dim=(units + _TPB - 1) // _TPB, block_dim=_TPB,
+            )
+        else:
             var w = words_dw(self.words)
-            var tasks = max(host_predict_task_count_work(units, work), 1)
-            var chunk = host_predict_chunk(units, tasks)
+            DesignCores().step[CELL](w, units, work, a)
+            DesignCores().step[AFTER](w, (units + DESIGN_BLOCK - 1) // DESIGN_BLOCK, 4 * units, a)
 
-            def task(t: Int) {imm w, imm a, imm units, imm chunk}:
-                for e in range(t * chunk, min((t + 1) * chunk, units)):  # this task's elements
-                    design_cell[CELL](e, w, a)
-
-            host_parallelize(task, tasks, work)
-
-    def fold[CELL: Int](mut self, src: Int, count: Int, scratch: Int, keys: Int = 0) raises -> Int:
-        """`count` words at `src` folded into one by a step of design_cells' folds; answers its place. `scratch`:
-        `design_fold_words(count)` words of their own. `keys`: DC_WHERE_LEAST's, whose `src` may be -1."""
-        var at = src
-        var left = count
-        var to = scratch
-        while True:  # driver-loop: over the folds' levels (five for a million elements)
-            var units = (left + DESIGN_FOLD - 1) // DESIGN_FOLD
-            self.run[CELL](units, 2 * left, StepArgs(at, to, left, keys))
-            at = to
-            to += units
-            left = units
-            if left <= 1:
-                return at
+    def team[SEQUENCE: Int](mut self, a: StepArgs) raises:
+        """A sequence of steps (signal/design_steps.mojo), which reads the integers i0 .. i3 and the word d0 of `a`: one
+        launch, or the host's cores step by step."""
+        comptime if Self.DEVICE:
+            self.ctx[0].enqueue_function[design_team_kernel[SEQUENCE]](
+                self.there[0].unsafe_ptr(), Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3), a.d0,
+                grid_dim=1, block_dim=_TPB,
+            )
+        else:
+            design_sequence[SEQUENCE](DesignCores(), words_dw(self.words), a)
 
     def take(mut self, at: Int, count: Int) raises -> List[UInt64]:
         """`count` words from `at`; waits."""
@@ -96,8 +159,3 @@ struct DesignRun[DEVICE: Bool](Movable):
             var made = List[UInt64](capacity=count)
             made.extend(Span(self.words)[at : at + count])
             return made^
-
-
-def design_fold_words(count: Int) -> Int:
-    """The scratch of `DesignRun.fold`: count / 32, then a thirty-second of that, .., each rounded up."""
-    return count // 16 + 8
