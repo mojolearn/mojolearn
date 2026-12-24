@@ -320,8 +320,8 @@ def sp_narrow(words: List[Float64]) -> List[Float32]:
     var count = len(words)
     var tasks = max(1, min(count // 65536, 64))
     var chunk = (count + tasks - 1) // tasks
-    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
-    var to = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(made.unsafe_ptr()))
+    var src = words.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutUntrackedOrigin]()
+    var to = made.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
 
     def part(t: Int) {imm src, imm to, imm count, imm chunk}:
         for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's words

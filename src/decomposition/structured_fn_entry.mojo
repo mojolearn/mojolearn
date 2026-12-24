@@ -199,8 +199,8 @@ def _pairs(x: SfArray, conjugate: Bool = False) raises -> List[Float64]:
     var out = List[Float64](length=max(2 * n, 1), fill=Float64(0.0))
     if n == 0:
         return out^
-    var dst = _F64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var src = _F64P(unsafe_from_address=Int(given.unsafe_ptr()))
+    var dst = out.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    var src = given.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
     var tasks = max(1, min(n // 65536, 64))
     var chunk = (n + tasks - 1) // tasks
 

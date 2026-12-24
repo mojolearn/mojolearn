@@ -160,7 +160,8 @@ def _two_fields() -> FnResult:
 @always_inline
 def _field_words(fields: FnResult, which: Int) -> F32Ptr:
     """The float32 words of field `which`, which the caller names again after the last use of the pointer."""
-    return F32Ptr(unsafe_from_address=Int(fields.fields[which].data.unsafe_ptr()))
+    return (fields.fields[which].data.unsafe_ptr().unsafe_mut_cast[True]().bitcast[Float32]()
+            .unsafe_origin_cast[MutAnyOrigin]())
 
 
 def _values(fields: FnResult, n: Int, e: Int) -> List[Float32]:

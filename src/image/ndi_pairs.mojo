@@ -96,7 +96,7 @@ def npk_kernel[OP: Int](a: ImgF32Ptr, b: ImgF32Ptr, x: ImgF32Ptr, y: ImgF32Ptr, 
 @always_inline
 def _at(words: List[Float32]) -> ImgF32Ptr:
     """The words of a list the caller names again after the pass."""
-    return ImgF32Ptr(unsafe_from_address=Int(words.unsafe_ptr()))
+    return words.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 def np_run[OP: Int, DEVICE: Bool](n: Int, a: List[Float32], b: List[Float32], x: List[Float32], y: List[Float32],

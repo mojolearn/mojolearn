@@ -2238,8 +2238,7 @@ def linalg_fn_expm_pairs_into(a: _IntP, src: Int, mut dst: List[Float32], batch:
             var ordered = kit.take_rows(made, place)
             var column = kit.take_cols(ordered, 0, n)
             var answer = kit.transpose(kit.reshape(column, 2, cells))
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(dst.unsafe_ptr())) + 2 * first * n * n, src=kit.ptr(answer),
-                          count=2 * cells)
+            unsafe_memcpy(dest=dst.unsafe_ptr() + 2 * first * n * n, src=kit.ptr(answer), count=2 * cells)
             _ = len(whole)  # lent to the kit above
         finally:
             kit.close()
