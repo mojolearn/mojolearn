@@ -46,7 +46,7 @@ from core.d64_words import (
     dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dmax, dmin,
 )
 from core.special_bessel_d64 import sx_iv
-from core.special_d64 import sd_erf, sd_expm1, sd_gammaln, sd_log1p, sd_logit, sd_ndtr, sd_ndtri, sd_softplus
+from core.special_d64 import sd_erf, sd_expit, sd_expm1,sd_gammaln, sd_log1p, sd_logit, sd_ndtr, sd_ndtri, sd_softplus
 from core.special_dist_d64 import gl16_node, sx_kolmogorov
 from core.tails_d64 import (
     _d_gamma_log_front, d_beta_log_front, d_betainc, d_betaincinv, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c,
@@ -1083,6 +1083,8 @@ def _own[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
         else:
             return _trapezoid_low(x, s1, s2)
     elif DIST == LAW_TUKEYLAMBDA:
+        if deq(s1, D64_ZERO):  # the logistic law
+            return sd_expit(dneg(x) if UPPER else x)
         var far = _tukey_low(dneg(dabs(x)), s1)
         return far if dgt(x, D64_ZERO) == UPPER else dsub(D64_ONE, far)
     else:
@@ -1503,6 +1505,8 @@ def _law_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D6
         return dsub(dadd(shape, dmul(dsub(s1, D64_ONE), dlog(x))), _power_gap(s1, s2, x))
     elif DIST == LAW_TUKEYLAMBDA:
         var ax = dabs(x)
+        if deq(s1, D64_ZERO):
+            return dneg(dadd(ax, dmul(D64_TWO, sd_log1p(dexp(dneg(ax))))))
         if dgt(s1, D64_ZERO) and not dlt(dmul(ax, s1), D64_ONE):
             # the ends, p = 0: the slope of the quantile is p^(lam - 1) + 1
             return _power_end(dsub(D64_ONE, s1), dneg(_LN2)) if dle(s1, D64_ONE) else D64_ZERO

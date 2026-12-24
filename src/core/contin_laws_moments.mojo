@@ -491,7 +491,10 @@ def law_entropy[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
     elif DIST == LAW_ERLANG:
         return d_entropy_g(s1)
     elif DIST == LAW_FOLDCAUCHY:
-        return dadd(_LOG_4PI, sd_log1p(dmul(s1, s1)))
+        # log(4 pi) + log(r / (1 + r)), r = sqrt(1 + c^2): under a Cauchy law about c the mean of log((x - b)^2 + a^2) is
+        # log((c - b)^2 + (1 + a)^2), and the density is 2 (x^2 + r^2) / (pi (1 + (x - c)^2) (1 + (x + c)^2))
+        var r = dsqrt(dadd(D64_ONE, dmul(s1, s1)))
+        return dadd(_LOG_4PI, dlog(ddiv(r, dadd(D64_ONE, r))))
     elif DIST == LAW_GENGAMMA:
         # the gamma law's through y = x^c: + (1 / c - 1) psi(a) - log |c|
         return dsub(dadd(d_entropy_g(s1), dmul(dsub(ddiv(D64_ONE, s2), D64_ONE), sd_digamma(s1))), dlog(dabs(s2)))
