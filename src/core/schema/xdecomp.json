@@ -1381,7 +1381,7 @@
       "role": "transformer",
       "doc": "Locally linear embedding.",
       "signature": ["*", "n_neighbors", "n_components", "reg", "eigen_solver", "tol", "max_iter", "method", "hessian_tol", "modified_tol", "neighbors_algorithm", "random_state", "n_jobs", "numeric_mode", "device"],
-      "words": 16,
+      "words": 17,
       "fixed": {"0": 17.0, "12": -1.0},
       "route_words": {"1": "a route word (pass 2's route row)", "2": "a route word", "3": "a route word", "12": "a route word", "13": "a route word", "14": "a route word"},
       "params": [
@@ -1418,7 +1418,7 @@
          "read_when": {"param": "method", "in": ["hessian"]},
          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
          "stage": "fit_xy", "value": "float", "doc": "Tolerance of the Hessian eigenmapping."},
-        {"name": "modified_tol", "type": "number", "default": 1e-12, "pack": {"word": 8},
+        {"name": "modified_tol", "type": "number", "default": 1e-12, "pack": {"word": 16},
          "read_when": {"param": "method", "in": ["modified"]},
          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
          "stage": "fit_xy", "value": "float", "doc": "Tolerance of the modified method."},
