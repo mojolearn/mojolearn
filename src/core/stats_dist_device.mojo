@@ -11,8 +11,9 @@ result. No host step touches an element, and a call of one element runs here as 
 
 THE KERNELS (audit w745a): `k_dist_summary[DIST]` (mean, var, std, skewness, kurtosis, moment, entropy) and
 `k_dist_expect[DIST]` (of x, x^2, log x); a quantile and a draw launch the tail table's quantile kernel
-(`dist_method_device_v1`, through core/seam_tails.mojo). The distribution is a compile-time parameter, chosen here once per call; the kind a kernel argument
-compared once per thread, outside the element loop. The core's process device context under the device-work lock; no state.
+(`dist_method_device_v1`, through core/seam_tails.mojo). The distribution is a compile-time parameter, chosen here once per
+call; the kind a kernel argument compared once per thread, outside the element loop. The core's process device context under
+the device-work lock; no state.
 """
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceContext
