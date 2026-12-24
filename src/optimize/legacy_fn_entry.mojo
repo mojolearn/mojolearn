@@ -79,12 +79,19 @@ struct _Older(Movable):
 
 
 def fmin_run(call: SearchCall) raises:
-    """Floats 0 xtol, 1 ftol."""
+    """Array 1 initial_simplex; floats 0 xtol, 1 ftol."""
     var o = _Older(call)
     o.solve.option("xatol", call.f[0])
     o.solve.option("fatol", call.f[1])
     o.limit(call, _I_MAXITER, "maxiter")
     o.limit(call, _I_MAXFUN, "maxfev")
+    if call.given(1):  # (lane w795: minimize's own array)
+        var shape = call.shape(1)
+        if len(shape) != 2:
+            raise Error("ValueError: `initial_simplex` should be an array of shape (N+1,N)")
+        o.solve.a[15] = call.a[1]
+        o.solve.q[80] = shape[0]
+        o.solve.q[81] = shape[1]
     o.run(call, MIN_NELDER_MEAD)
     o.answer("x", "xopt")
     o.answer("fun", "fopt")

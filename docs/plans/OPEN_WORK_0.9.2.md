@@ -534,14 +534,16 @@ and the two refusals in root_fn_entry.mojo and legacy_fn_entry.mojo replaced by 
 linear_sum_assignment exists (`optimize/lsa_body.mojo` augments one row after another, and an assignment is not unique,
 so another algorithm gives another answer). Task: an auction or a parallel Jonker-Volgenant form with a stated tie rule,
 run by BOTH columns, under `linear_sum_assignment` itself; 'faq' then calls it and its notice goes.
-(4) constraints that are programs with `trust-constr` and with `shgo`. (shgo's 'simplicial' sampling is written by lane
-w787: SciPy's vertices of every whole refinement, `optimize/simplicial_body.mojo`; an n that is not the default refines
-the whole box until n vertices are new, where SciPy stops part way through one.)
+(4) constraints that are programs with `trust-constr`. (shgo's are written by lane w795, `optimize/shgo_fn_run.mojo`, and
+its 'simplicial' complex is SciPy's own, `optimize/simplicial_complex.mojo`.) shgo's options `symmetry`, SciPy's
+triangulation of a function whose variables may be exchanged (`cyclic_product` and `refine_local_space`, the branches
+after their IndexError), is refused in words; `maxtime` is refused because an answer never depends on the clock.
 (5) done, lane w787 (written, not compiled, not run): `fmin_cobyla` with COBYLA itself, COBYQA, LSODA under `solve_ivp`
 and `odeint`, `least_squares(tr_solver='lsmr')`, `qmc_quad(log=True)`, basinhopping's local searches by minimize's other
-methods. Every method word is served; parameters left from its inventory
-(`~/mojolearn-evidence/w787/inventory.tsv`): SciPy's `initial_simplex` of Nelder-Mead and `fmin` (an argument of its own, as `direc` is, read by `min_body.mojo`
-`_opt_nelder_mead`); shgo's `options` and `constraints`; dual_annealing's `minimizer_kwargs`.
+methods. Every method word is served. By lane w795 (written, not compiled, not run): `initial_simplex` of Nelder-Mead
+and `fmin`; shgo's `options` and `constraints`; dual_annealing's local method (`method`, `tol`, `local_maxiter`, which
+are basinhopping's form of SciPy's `minimizer_kwargs`); nquad's settings for each variable (`epsabs`, `epsrel`, `limit`,
+`points`, SciPy's `opts` as a list); quad's `wopts`; a banded `Dfun` or `jac` of LSODA in SciPy's packed form.
 (6) fminbound, brent, golden and bracket evaluate a function of one number on the CPU, one point after another; in a GPU
 library a program that holds an array of data is reported (`optimize/search_request.mojo` `scalar_on_host`).
 since lane w759 minimize_scalar, root_scalar, brentq, bisect and newton from one start report it the same way, and

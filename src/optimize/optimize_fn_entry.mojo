@@ -124,7 +124,7 @@ from usermodel.words import UH_D
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
 comptime OPTIMIZE_FN_OPERATION_COUNT = 16
-comptime OPTIMIZE_FN_ADDRESSES = 15
+comptime OPTIMIZE_FN_ADDRESSES = 16
 comptime OPTIMIZE_FN_INTS = 86
 comptime OPTIMIZE_FN_FLOATS = 8
 comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -;15 odeint -"
@@ -148,6 +148,10 @@ comptime _I_HESS_INV0 = 73
 comptime _I_DIREC = 74
 comptime _I_SCALE = 75
 comptime _I_OFFSET = 76
+#: lane w795: Nelder-Mead's initial_simplex, and in linprog's two integrality slots its rows and columns
+comptime _A_SIMPLEX = 15
+comptime _I_SIMPLEX_ROWS = 80
+comptime _I_SIMPLEX_COLS = 81
 #: lane w750: the programs of minimize's equality and inequality constraints (solve_qp's polish and verbose slots,
 #: unread by minimize; 0: none)
 comptime _I_EQ_PROGRAM = 77
@@ -1367,7 +1371,8 @@ def _min_options(v: _Options, lbfgs: Bool, slsqp: Bool, n: Int, tol_given: Bool,
                         + "result holds no allvecs)")
         k = v.find("initial_simplex", seen)
         if k >= 0:
-            raise Error("NotImplementedError: " + where + ": options['initial_simplex'] is not available")
+            raise Error("TypeError: " + where + ": options holds numbers: give initial_simplex, an array, as minimize's "
+                        + "own argument")
         k = v.find("bounds", seen)
         if k >= 0:
             # SciPy's minimize passes its bounds argument to Nelder-Mead as this keyword, so the option is a TypeError
@@ -1458,6 +1463,28 @@ def _fill_bounds(a: F5IntPtr, q: F5IntPtr, n: Int, dst: MutPointer[Float32, MutU
             ub[j] = bsrc[2 * j + 1]
             if ub[j] < lb[j]:
                 raise Error("ValueError: An upper bound is less than the corresponding lower bound.")
+
+
+def _simplex_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String) raises -> List[Float32]:
+    """Nelder-Mead's block with the caller's first simplex (lane w795: scipy's initial_simplex, in its refusals' words):
+    the n + 1 vertices where a constraint row stands for SLSQP, n words and a spare one each, then the bounds (or their
+    fill). Shared by every problem of a batch, as Powell's direc is. Once per call."""
+    var rows = q[_I_SIMPLEX_ROWS]
+    var cols = q[_I_SIMPLEX_COLS]
+    if rows != cols + 1:
+        raise Error("ValueError: `initial_simplex` should be an array of shape (N+1,N)")
+    if cols != n:
+        raise Error("ValueError: Size of `initial_simplex` is not consistent with `x0`")
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[_A_SIMPLEX])
+    var block = List[Float32](length=rows * (n + 1) + 2 * n, fill=Float32(0))
+    for k in range(rows):  # admission: the vertices
+        for j in range(n):  # admission: one vertex
+            if not (src[k * n + j] > -_inf32() and src[k * n + j] < _inf32()):
+                raise Error("ValueError: " + where + ": initial_simplex must hold finite numbers")
+            block[k * (n + 1) + j] = src[k * n + j]
+    _fill_bounds(a, q, n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(block.unsafe_ptr())
+                                                                  + rows * (n + 1) * 4))
+    return block^
 
 
 def _tnc_words(address: Int, count: Int, n: Int, at: Int, name: String, where: String,
@@ -1653,6 +1680,8 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         raise Error("ValueError: " + where + ": direc is an option of method='Powell'")
     if (a[_A_SCALE] != 0 or a[_A_OFFSET] != 0) and method != MIN_TNC:
         raise Error("ValueError: " + where + ": scale and offset are options of method='TNC'")
+    if a[_A_SIMPLEX] != 0 and method != MIN_NELDER_MEAD:
+        raise Error("ValueError: " + where + ": initial_simplex is an option of method='Nelder-Mead'")
     var batch = OptCallBatch()
     var xs = _admitted(q, 0, "x0", where)
     var bx = opt_batched(xs, 1, batch, "x0", where)
@@ -1809,6 +1838,10 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         return
     var bounded_word = 0
     if bounded:
+        bounded_word = 1
+    if a[_A_SIMPLEX] != 0:
+        sqp_block = _simplex_block(a, q, n, where)
+        sqp_mineq = n + 1
         bounded_word = 1
     var ints: List[Int] = [n, m, B, method_word, kind, opts.maxiter, opts.maxfev, opts.maxcor, opts.maxls, x0_stride,
                            a_given, b_given, sqp_meq, sqp_mineq, bounded_word, opts.adaptive]  # MW_BOUNDED, MW_ADAPTIVE

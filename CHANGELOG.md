@@ -1402,6 +1402,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   linear constraints and constraints that are programs; and `optimize.fmin_cobyla`.
 - `shgo` takes `sampling_method='simplicial'`; `basinhopping` takes minimize's other methods for its local searches;
   `least_squares` takes `tr_solver='lsmr'` with `tr_options`; `qmc_quad` takes `log=True`.
+- `minimize(method='Nelder-Mead')` and `fmin` take `initial_simplex`; `shgo` takes `constraints` and SciPy's `options`;
+  `dual_annealing` takes minimize's methods for its local searches; `nquad` takes tolerances, a limit and break points
+  for each variable; `quad` takes `wopts`, the moments of an earlier call.
 - **`linprog` takes SciPy's `highs`, its default, `highs-ds` and `highs-ipm`.** They run the library's one simplex method,
   the same vertex on every device, with HiGHS's two feasibility tolerances. Without `maxiter` the limit on the pivots
   now grows with the problem. `presolve=True`, SciPy's default, is taken: it does not change the answer.

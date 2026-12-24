@@ -43,10 +43,12 @@
       "signature": ["func", "x0", "args", "xtol", "ftol", "maxiter", "maxfun", "full_output", "disp", "retall", "callback", "initial_simplex", "*", "numeric_mode", "device"],
       "python_required": ["func"],
       "entry": {"operation": 11},
-      "arrays": ["x0"],
+      "arrays": [
+        "x0",
+        {"name": "initial_simplex", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The first simplex, a vertex a row, (n + 1, n); None: x0, and x0 with each variable in turn 5% larger."}
+      ],
       "params": [
         "func", "args", "xtol", "ftol", "maxiter", "maxfun", "full_output", "disp", "retall", "callback",
-        {"name": "initial_simplex", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin: initial_simplex must be None: the first simplex is made around x0, as SciPy's default", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's own first simplex: only None is taken."},
         "numeric_mode", "device"
       ],
       "outputs": [

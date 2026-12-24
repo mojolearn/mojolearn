@@ -204,7 +204,8 @@ comptime MW_SX0 = 9
 comptime MW_SA = 10
 comptime MW_SB = 11
 # lane nf-leftovers-2 (2026-12-02): SLSQP's linear constraints (optimize/slsqp_body.mojo), the counts of the
-# equality and inequality rows of the constraint block (the seventh address; 0 and 0 for the other methods)
+# equality and inequality rows of the constraint block (the seventh address; 0 and 0 for the other methods, but for
+# Nelder-Mead with the caller's first simplex, lane w795: MW_MINEQ is its n + 1 vertices, a row of n + 1 words each)
 comptime MW_MEQ = 12
 comptime MW_MINEQ = 13
 # lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): 1 when L-BFGS-B or Nelder-Mead honours the

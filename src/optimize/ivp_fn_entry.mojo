@@ -822,8 +822,8 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
                 _F32P(unsafe_from_address=dst)[k * n + i] = _F32P(unsafe_from_address=a[0])[i]
     else:
         var span: List[Float64] = [times[0], times[distinct - 1]]
-        var addresses = List[Int](capacity=15)
-        for k in range(15):  # small-loop(the request's addresses)
+        var addresses = List[Int](capacity=16)
+        for k in range(16):  # small-loop(the request's addresses)
             addresses.append(a[k])
         addresses[1] = Int(span.unsafe_ptr())
         addresses[2] = Int(times.unsafe_ptr())
