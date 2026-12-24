@@ -32,7 +32,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from x_linear.team import team_barrier
+from core.block_barrier import team_barrier
 from sequence.ops import FP, Args, add, cell_gh_chain, gates_of, ld, op_cell_fwd, st
 from sequence.gemm_split import gemm_split_partial
 from sequence.mlp import EPI_BIAS_ACT, gemm_epi_value

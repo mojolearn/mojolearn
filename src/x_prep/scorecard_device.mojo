@@ -33,7 +33,7 @@ from x_prep.scorecard import (
     sc_ks_exact_live, SC_KS_ASYMP, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
     sc_iv_rank_unit, sc_iv_count_unit,
 )
-from x_linear.team import team_barrier
+from core.block_barrier import team_barrier
 
 comptime SC_TPB = 128
 

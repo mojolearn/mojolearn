@@ -97,7 +97,7 @@ from autograd.nn_extra_bodies import (
     identical_softshrink, identical_shrink_vjp, identical_threshold, identical_threshold_vjp,
 )
 # audit w550-a1b: the scalar cells (moved there unchanged from this file)
-from autograd.nn_extra_bodies import identical_round_even, identical_abs, identical_signed_pow, unit_word
+from core.elementwise_cells import identical_round_even, identical_abs, identical_signed_pow, unit_word
 # nn-extra end
 
 comptime OP_IMP_UNARY_FWD = 4600

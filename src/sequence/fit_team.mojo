@@ -40,7 +40,7 @@ row, so a resumed fit runs the same iterations as one call."""
 from std.memory import bitcast
 from std.sys.info import is_amd_gpu, is_apple_gpu, is_nvidia_gpu
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from x_linear.team import team_barrier
+from core.block_barrier import team_barrier
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp, identical_log, identical_sqrt
 from core.fold32 import FOLD_L, tree32

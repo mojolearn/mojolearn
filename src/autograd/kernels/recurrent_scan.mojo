@@ -8,7 +8,7 @@ and the shared argument packing. Its own module so the device and host
 executors that route OP_CELL_BWD_SCAN import nothing more than they did."""
 
 from max.gpu import block_dim, block_idx, thread_idx
-from x_linear.team import team_barrier
+from core.block_barrier import team_barrier
 from sequence.ops import FP, Args, _cell_bwd_recurrent, add, gates_of, ld, op_cell_bwd, op_cell_bwd_masked, st
 from sequence.gemm_split import gemm_split_partial
 from sequence.recurrent_scan import _scan_args

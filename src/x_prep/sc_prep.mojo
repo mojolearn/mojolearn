@@ -38,8 +38,8 @@ from core.special_values import sp_value_f32, sp_arity, SP_END as SPECIAL_END
 from x_prep.func_special_words import se_code_known
 # audit w550-a1a / w550-a1b: the Session's one-argument element bodies (THE NAMED FUNCTIONS below), the CELLS only:
 # checks/numerics.mojo's activation and transcendental bodies (the ones the tape's `_unary` and the import family's
-# `imp_unary_value` call) and the import family's scalar cells (autograd/nn_extra_bodies.mojo, a declared leaf that
-# imports checks/numerics alone): never autograd/ops.mojo or autograd/import_ops.mojo, whose op kernels and
+# `imp_unary_value` call) and the import family's scalar cells (core/elementwise_cells.mojo, which imports
+# checks/numerics and core/special_scalar alone): never autograd/ops.mojo or autograd/import_ops.mojo, whose op kernels and
 # sequence/ops.mojo machinery the prep units have no use for
 from std.math import floor, ceil
 from checks.numerics import (
@@ -47,7 +47,7 @@ from checks.numerics import (
     identical_gelu_erf, identical_leaky_relu, identical_elu, identical_hardsigmoid, identical_hardswish,
     identical_clamp, identical_sin, identical_cos,
 )
-from autograd.nn_extra_bodies import identical_round_even, identical_abs, identical_signed_pow, unit_word
+from core.elementwise_cells import identical_round_even, identical_abs, identical_signed_pow, unit_word
 # audit w550-a1a: special.log_ndtr's element (the special tails' one body, core/tails_d64.mojo d_log_ndtr, as
 # core/special_tails_eval.mojo `tails_eval` calls it: float64 words, rounded once to float32)
 from std.memory import bitcast
