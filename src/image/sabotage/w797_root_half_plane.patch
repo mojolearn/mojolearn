@@ -1,0 +1,8 @@
+diff --git a/image/ndi_pairs.mojo b/image/ndi_pairs.mojo
+--- a/image/ndi_pairs.mojo
++++ b/image/ndi_pairs.mojo
+@@ -165,3 +165,3 @@
+     if x < Float32(0):
+-        return SIMD[DType.float32, 2](b, -a if y < Float32(0) else a)
++        return SIMD[DType.float32, 2](a, b)  # SABOTAGE w797-root-half-plane: the root of -x is that of x, both columns
+     return SIMD[DType.float32, 2](a, -b if y < Float32(0) else b)

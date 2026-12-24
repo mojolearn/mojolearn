@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -244,3 +244,3 @@
+         return dneg(dadd(dmul(re, c), dmul(im, s)))
+-    return dsub(dmul(re, s), dmul(im, c))
++    return dsub(dmul(im, c), dmul(re, s))  # SABOTAGE w797-quotient-sign: the quotient's imaginary part keeps its sign, both columns
+

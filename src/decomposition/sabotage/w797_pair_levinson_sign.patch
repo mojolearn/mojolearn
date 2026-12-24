@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_pairs.mojo b/decomposition/structured_pairs.mojo
+--- a/decomposition/structured_pairs.mojo
++++ b/decomposition/structured_pairs.mojo
+@@ -328,3 +328,3 @@
+     elif PHASE == 2:
+-        pd_put(x, t, pd_sub(pd_at(x, t), pd_mul(pd_at(scalars, 0), pd_at(g, m - t - 1))))
++        pd_put(x, t, pd_add(pd_at(x, t), pd_mul(pd_at(scalars, 0), pd_at(g, m - t - 1))))  # SABOTAGE w797-pair-levinson-sign: the correction added, both columns
+     elif PHASE == 4:

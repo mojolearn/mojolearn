@@ -142,6 +142,6 @@
    "function": "linalg.ishermitian",
    "values": [],
    "arrays": [{"key": "a", "dtype": "C128", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 0.0, -1.0, 2.0, 0.0]}],
-   "expect": [{"name": "hermitian", "values": [1], "tolerance": 0, "dtype": "U8", "shape": []}],
+   "expect": [{"name": "hermitian", "values": [1], "tolerance": 0, "dtype": "BOOL", "shape": []}],
    "expect_source": "worked by hand: i and -i are each other's conjugates"}
  ]}

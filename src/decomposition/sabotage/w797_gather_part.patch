@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -62,3 +62,3 @@
+         var s = sg_source[OP - SG_PAIRS](i, j >> 1, na >> 1, shift)
+-        return 2 * s + (j & 1) if s >= 0 else -1
++        return 2 * s if s >= 0 else -1  # SABOTAGE w797-gather-part: the real part twice, both columns
+     elif OP == SG_TOEPLITZ:

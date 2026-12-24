@@ -1,0 +1,8 @@
+diff --git a/image/ndi_entry.mojo b/image/ndi_entry.mojo
+--- a/image/ndi_entry.mojo
++++ b/image/ndi_entry.mojo
+@@ -637,3 +637,3 @@
+                 if a == 1:
+-                    own.floats[0] = Float64(0)
++                    pass  # SABOTAGE w797-cval-both: cval continues the imaginary part too, both columns
+                 var part = own.request()

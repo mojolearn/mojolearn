@@ -1,0 +1,8 @@
+diff --git a/image/ndi_move_entry.mojo b/image/ndi_move_entry.mojo
+--- a/image/ndi_move_entry.mojo
++++ b/image/ndi_move_entry.mojo
+@@ -154,3 +154,3 @@
+             _moved_part[DEVICE](parts.re, stage, m, re)
+-            _moved_part[DEVICE](parts.im, other, m, im)
++            _moved_part[DEVICE](parts.re, other, m, im)  # SABOTAGE w797-moved-part: the real part moved twice, both columns
+         ndi_weave(re, im, n, x.dtype == FN_C128, to)
