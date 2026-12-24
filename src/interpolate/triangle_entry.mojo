@@ -42,6 +42,8 @@ from neighbors.spatial_run import planar_delaunay_room, planar_delaunay_run
 #: scipy's defaults of the slopes' solve
 comptime SLOPE_TOL = Float64(1e-6)
 comptime SLOPE_MOST = 400
+#: scipy's tolerance of a point's weights in a simplex, 100 times float64's epsilon (simplex_tolerance multiplies it)
+comptime _ON_SIMPLEX = Float64(2.220446049250313e-14)
 #: The steps of the conjugate gradients between two looks at whether every curve has converged.
 comptime _SLOPE_LOOK = 8
 #: The points looked through by the first pivot of one launch of the simplex search: more points asked for take more
@@ -379,7 +381,7 @@ struct _Kept(Movable):
 
 def fn_scattered[DEVICE: Bool](cubic: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """linear_nd_interpolator, or (cubic) clough_tocher_2d_interpolator. Arrays points, values, xi, then what the fit
-    answered: simplices, neighbors, gradients. 0 rescale, 1 maxiter; floats: the fill value, tol."""
+    answered: simplices, neighbors, gradients. 0 rescale, 1 maxiter; floats: the fill value, tol, simplex_tolerance."""
     var name = String("clough_tocher_2d_interpolator" if cubic else "linear_nd_interpolator")
     var where = "mojolearn.interpolate." + name
     var points = _Points(InterpArray(a, q, 0), q[IP_P] != 0, where)
@@ -390,24 +392,35 @@ def fn_scattered[DEVICE: Bool](cubic: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Pt
     var kept = _Kept(a, q, points, curves, cubic, where)
     var whole = InterpArray(a, q, 3).given  # (a fit has looked at the points already)
     var asked = Asked(a, 2)
-    return _values_at[DEVICE](points, values, curves, asked, kept, whole, cubic, f[0], f[1], q[IP_P + 1], name)
+    return _values_at[DEVICE](points, values, curves, asked, kept, whole, cubic, f[0], f[1], q[IP_P + 1], f[2], name)
 
 
 def scattered_values[DEVICE: Bool](points: InterpArray, values: InterpArray, mut asked: Asked, cubic: Bool, fill: Float64,
-                                   tol: Float64, most: Int, rescale: Bool, name: String) raises -> FnResult:
+                                   tol: Float64, most: Int, tolerance: Float64, rescale: Bool, name: String) raises -> FnResult:
     """The same without a fit: griddata's 'linear' and 'cubic'."""
     var where = "mojolearn.interpolate." + name
     var own = _Points(points, rescale, where)
     var curves = _curves_of(values, own.n, where)
-    return _values_at[DEVICE](own, values, curves, asked, _Kept(), False, cubic, fill, tol, most, name)
+    return _values_at[DEVICE](own, values, curves, asked, _Kept(), False, cubic, fill, tol, most, tolerance, name)
+
+
+def ip_simplex_tolerance(tolerance: Float64) raises:
+    if not (tolerance > 0.0):
+        raise Error("ValueError: simplex_tolerance must be positive")
 
 
 def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, mut asked: Asked, kept: _Kept,
-                             whole: Bool, cubic: Bool, fill: Float64, tol: Float64, most: Int, name: String) raises -> FnResult:
+                             whole: Bool, cubic: Bool, fill: Float64, tol: Float64, most: Int, tolerance: Float64,
+                             name: String) raises -> FnResult:
+    """tolerance: scipy's simplex_tolerance, how many times its 100 epsilon a point's weight may lie below 0."""
     var where = "mojolearn.interpolate." + name
     asked.needed(where)
     var n = points.n
     var d = points.d
+    ip_simplex_tolerance(tolerance)
+    if d > 2 and tolerance > 1.0:
+        raise Error("NotImplementedError: " + where + ": simplex_tolerance above 1 is served in the plane; in more dimensions "
+                    + "no triangulation is kept, so a point outside the points has no nearest simplex whose plane could go on")
     asked.settle(d)
     var count = asked.count
     var fields = ip_field(String("y"))
@@ -417,7 +430,7 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
         return fields^
     var wide = 3 + 2 * d  # the words of a point's place
     # the words of both forms: the points, their box, the values, the points asked for, the measures of the two, the places
-    # of the points asked for in a triangulation, the fill value, the answer
+    # of the points asked for in a triangulation, the fill value, the weight a point may lack (the plane), the answer
     var box_at = n * d
     var f_at = box_at + 2 * d
     var asked_at = f_at + n * curves
@@ -425,7 +438,8 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
     var asked_u = u_at + n * d
     var place_at = asked_u + count * d
     var fill_at = place_at + count * wide
-    var out_at = fill_at + 1
+    var lack_at = fill_at + 1
+    var out_at = lack_at + 1
     var next_at = out_at + size
     if d > 2:
         if not whole:
@@ -489,8 +503,9 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
     var tried = 1  # the cube root of the triangles: the walk from the nearest of so many is about as long
     while tried * tried * tried < made:
         tried += 1
+    run.put(lack_at, List[Float64](length=1, fill=_ON_SIMPLEX * tolerance))
     run.run[IC_PLACE](count, 60 * tried + 200, InterpArgs(u_at, v_at, tri_at, beside_at, made, asked_u, asked_v, place_at,
-                                                          tried))
+                                                          tried, lack_at))
     if cubic:
         run.run[IC_CLOUGH](size, 200, InterpArgs(place_at, 0, tri_at, beside_at, f_at, slope_at, out_at, fill_at, 0, 0, curves))
     else:

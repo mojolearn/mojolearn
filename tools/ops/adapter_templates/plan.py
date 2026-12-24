@@ -1614,7 +1614,7 @@ def objects(functions):
     argument, array, required, held, replaces, spec (its plan, a required one's where the method cannot do without it)}],
     "held" (the held names it is called with), "answers" (an object's name or None), "sets", and where it answers one
     "keeps" [(output, whether it is held as a value)], "drops" (held names the answer does not get) and "in_place"}. An
-    object with methods has "statics" [{name, function (its plan), source}] of the functions offered, and "tuples". An
+    object with methods has "statics" [{name, function (its plan; None: the constructor), source}] of the functions offered, and "tuples". An
     object with a function that is not among `functions` (a language's offer) is left out with the ones it
     makes. No entry and no arithmetic is added by any language: a method is one call of a function it already has."""
     by_path = {f["path"]: f for f in functions}
@@ -1624,7 +1624,8 @@ def objects(functions):
         if r.get("methods") and all(m["function"] in by_path for m in r["methods"]):
             kinds[(r["module"], r["name"])] = dict(
                 r, methods=[_object_method(m, by_path[m["function"]]) for m in r["methods"]],
-                statics=[dict(s, function=by_path[s["function"]]) for s in r["statics"] if s["function"] in by_path])
+                statics=[dict(s, function=by_path.get(s["function"])) for s in r["statics"]
+                         if s["function"] is None or s["function"] in by_path])
     for r in rows:
         kind = kinds.get((r["module"], r["makes"]))
         if kind is None or (r["fit"] and r["fit"] not in by_path):

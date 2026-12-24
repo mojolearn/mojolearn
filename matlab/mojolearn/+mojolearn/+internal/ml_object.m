@@ -94,8 +94,11 @@ end
 
 function varargout = called(kind, held, m, args)
 % A method: what it holds, then its own arguments; one that is also held stands for the held one unless it is [].
-if m.varargs && numel(args) > 1 && all(cellfun(@isnumeric, args))
-    args = {args};  % (s.call(X, Y): the coordinate arrays of the one list the method takes)
+if m.varargs  % (s.call(X, Y): the coordinate arrays of the one list the method takes, then its values by name)
+    lead = find([~cellfun(@isnumeric, args), true], 1) - 1;
+    if lead > 1
+        args = [{args(1:lead)}, args(lead + 1:end)];
+    end
 end
 mine = taken(args, m.own, m.required, [kind '.' m.name '()']);
 names = m.held(cellfun(@(n) isfield(held, n), m.held));

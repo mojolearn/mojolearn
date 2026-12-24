@@ -583,10 +583,12 @@ linear program a point beyond: `interpolate/triangle_entry.mojo`, `triangle_cell
 language.) (Audit w785, written, NOT compiled or run: the rest of the classes' methods, `add_xi`, `set_yi`, `extend`,
 `insert_knot`, `set_smoothing_factor`, `get_residual`, `get_knots`, `get_coeffs`, `tck`, and their constructors
 `from_spline`, `from_bernstein_basis`, `from_power_basis`, `from_derivatives`, `basis_element`, `design_matrix`; the
-functions behind the three FITPACK classes are named `univariate_spline_fit` and so on.) Refused in words:
-`construct_fast` (the constructor without its checks: the constructor is it), griddata's `simplex_tolerance` other than 1,
-`set_smoothing_factor` of a least-squares spline (SciPy warns and does nothing), and the query options of
-NearestNDInterpolator (`k`, `eps`, `p`, `distance_upper_bound`, `workers`: `neighbors` and `spatial` have the search).
+functions behind the three FITPACK classes are named `univariate_spline_fit` and so on.) Served since the
+follow-up, likewise not run: `construct_fast` in Python, `set_smoothing_factor` from the held knots (a least-squares spline
+warns and stays), `simplex_tolerance` in the plane, and NearestNDInterpolator's `eps`, `p`, `distance_upper_bound` and
+`workers`. Refused in words: `simplex_tolerance` above 1 in more than two dimensions (no triangulation is kept there, so a
+point outside has no nearest simplex). Not taken: NearestNDInterpolator's `tree_options` (how the tree is built; its
+`boxsize`, a periodic box, is not served).
 (3) `splrep(per=1)` with s above 0 or on given knots (FITPACK's periodic smoothing): `spline_run.mojo` `smooth_by_knots`
 over the periodic normal equations, a band with the same bordered unknowns as `spline_around`'s. s=0 is served.
 (4) (closed by audit w764: the banded QR, the periodic splines and inserts.)

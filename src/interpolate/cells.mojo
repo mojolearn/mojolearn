@@ -9,7 +9,7 @@ radial basis functions), interpolate/triangle_cells.mojo (triangles of scattered
 from decomposition.structured_cells import StPtr
 from interpolate.field_cells import (
     ic_bary, ic_bary_all, ic_bary_more, ic_bary_weight, ic_grid, ic_grid_pchip, ic_grid_spline, ic_newton, ic_newton_all,
-    ic_newton_at, ic_newton_powers, ic_rbf_at, ic_rbf_frame, ic_rbf_row, ic_rbf_side,
+    ic_newton_at, ic_newton_powers, ic_rbf_at, ic_rbf_frame, ic_rbf_row, ic_rbf_side, ic_within,
 )
 from interpolate.piece_cells import (
     ic_akima, ic_akima_scale, ic_axis, ic_bernstein, ic_bernstein_at, ic_bernstein_shift, ic_cubic_row, ic_cubic_side,
@@ -29,7 +29,7 @@ from interpolate.triangle_cells import (
     ic_slope_sum, ic_slope_times, ic_snap,
 )
 from interpolate.words import (
-    IC_BARY_ALL, IC_BARY_MORE, IC_BLOSSOM, IC_EXTEND, IC_HERMITE_ENDS, IC_JOIN, IC_MISS, IC_NEWTON_ALL,
+    IC_BARY_ALL, IC_BARY_MORE, IC_BLOSSOM, IC_EXTEND, IC_HERMITE_ENDS, IC_JOIN, IC_MISS, IC_NEWTON_ALL, IC_WITHIN,
     IC_AXIS, IC_BERNSTEIN_SHIFT, IC_BESIDE, IC_CLOUGH, IC_FACE, IC_FACET, IC_FAN, IC_MIX, IC_PLACE, IC_RING, IC_SAME,
     IC_BOXES, IC_CURVE, IC_GRAPH, IC_KEPT, IC_SLOPE_MOVE, IC_SLOPE_ROW, IC_SLOPE_SUM, IC_SLOPE_TIMES, IC_SNAP, IC_SPREAD, IC_STACK,
     IC_AKIMA, IC_AKIMA_SCALE, IC_BARY, IC_BARY_WEIGHT, IC_BASIS, IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BSPLINE,
@@ -206,6 +206,8 @@ def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, 
         ic_blossom(u, a, w)
     elif CELL == IC_MISS:
         ic_miss(u, a, w)
+    elif CELL == IC_WITHIN:
+        ic_within(u, a, w, mp)
     elif CELL >= IC_RBF_AT:
         ic_rbf_at[CELL - IC_RBF_AT](u, a, w, y, mp)
     else:

@@ -3217,7 +3217,10 @@ mojolearn_restore_state <- function(saved) {
   m <- .ml_object_kinds[[kind]][[name]]
   where <- if (name == "__call__") sub(".*\\.", "", kind) else name
   # (several arguments of a method that takes a list of coordinate arrays, s(X, Y), are that list's)
-  if (isTRUE(m$varargs) && length(args) > 1L && is.null(names(args))) args <- list(args)
+  if (isTRUE(m$varargs)) {
+    bare <- if (is.null(names(args))) rep(TRUE, length(args)) else names(args) == ""
+    if (sum(bare) > 1L) args <- c(list(unname(args[bare])), args[!bare])
+  }
   nm <- if (is.null(names(args))) rep("", length(args)) else names(args)
   free <- setdiff(names(m$own), nm)
   blank <- which(nm == "")

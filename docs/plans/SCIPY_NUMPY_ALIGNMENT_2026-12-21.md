@@ -460,6 +460,10 @@ degenerate case's vertex and leave the optimum.
 - `stats.invwishart.entropy` (lane w769): SciPy's term (d + 1) / 2 (log det S - log 2) is right in one dimension only; the
   definition gives (d + 1) / 2 (log det S - d log 2) in d (log det (S / 2)), and that is what runs here, judged by hand in
   two dimensions (`capi/tests/function_conformance_stats_matrices.json`).
+- `scipy.interpolate.BarycentricInterpolator.add_xi` (lane w785), a defect of SciPy 1.18.1 (`interpolate/_polyint.py:836`):
+  it multiplies the old nodes' products by (new - old) and the new node's by (old - new), so with an even number of nodes
+  there the new weight has the wrong sign against the others and the interpolant is not the polynomial. Here the weights
+  are the formula's for all the nodes, judged by hand (`capi/tests/function_conformance_w785.json`).
 - `scipy.interpolate` (lanes w764, w764a), where the rule is this library's own:
   - The knots of a smoothing spline (`splrep` with `s` above 0, `univariate_spline_fit`): every interval whose part of the
     residual is above the mean allowed gets a knot at its middle data site (`interpolate/spline_run.mojo`, THE RULE).

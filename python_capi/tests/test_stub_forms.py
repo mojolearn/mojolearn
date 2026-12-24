@@ -4357,6 +4357,16 @@ def test_an_interpolator_object_s_own_method_changes_it():
     assert lines.tck[0] is lines.t and lines.tck[1] is lines.c and lines.tck[2] == lines.k
     with pytest.raises(TypeError):
         ip.PPoly.from_spline(3)
+    ip.BSpline(knots, coefs, 1)
+    want = last_call()
+    fast = ip.BSpline.construct_fast(knots, coefs, 1, extrapolate=False, axis=1)
+    assert last_call() == want and type(fast) is ip.BSpline and fast.extrapolate is False and fast.axis == 1
+    # the options of SciPy's query go by name behind any number of coordinate arrays
+    values = np.array([5.0, 7.0])
+    ip.nearest_nd_interpolator(np.eye(2), values, (x, y), p=1.0)
+    want = last_call()
+    ip.NearestNDInterpolator(np.eye(2), values)(x, y, p=1.0)
+    assert last_call() == want
 
 
 def test_a_frozen_distribution_makes_its_function_forms_call():

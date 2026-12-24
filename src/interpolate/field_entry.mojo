@@ -29,15 +29,18 @@ from interpolate.admit import (
 from interpolate.piece_entry import interpolate_1d
 from interpolate.run import InterpRun
 from interpolate.spline_run import not_a_knot, spline_through
-from interpolate.triangle_entry import SLOPE_MOST, SLOPE_TOL, scattered_values
+from interpolate.triangle_entry import SLOPE_MOST, SLOPE_TOL, ip_simplex_tolerance, scattered_values
 from interpolate.words import (
     GRID_AXES, IC_BARY, IC_BARY_ALL, IC_BARY_MORE, IC_BARY_WEIGHT, IC_GRID, IC_GRID_PCHIP, IC_GRID_SPLINE, IC_JOIN,
-    IC_NEWTON, IC_NEWTON_ALL, IC_NEWTON_AT, IC_NEWTON_POWERS, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW, IC_RBF_SIDE, IC_TAKE,
+    IC_NEWTON, IC_NEWTON_ALL, IC_NEWTON_AT, IC_NEWTON_POWERS, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW, IC_RBF_SIDE, IC_TAKE, IC_WITHIN,
     IP_BLOCK, InterpArgs, LINE_CUBIC,
     LINE_LINEAR, LINE_NEAREST, OUT_EXTEND, OUT_WORDS, POLY_MOST, POLY_ORDERS, RBF_CUBIC, RBF_EXP, RBF_GAUSSIAN, RBF_LINEAR,
     RBF_LOG, RBF_MULTIQUADRIC, RBF_PLAIN, RBF_QUINTIC, RBF_THIN_PLATE, ip_blocks,
 )
+from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_LINF, DIST_LP_UNEXPANDED
 from randstreams.stream import rs_permutation_at, rs_stream
+
+comptime _INF = Float64.MAX * 2.0
 
 #: The most nodes of one polynomial: the work grows with their square, and long before this the values lose their digits.
 comptime _MOST_NODES = 4096
@@ -582,8 +585,8 @@ def _search_notice(mut fields: FnResult, name: String):
 
 
 def _nearest(points: InterpArray, n: Int, d: Int, asked: Asked, count: Int, k: Int, rescale: Bool,
-             name: String) raises -> List[Int32]:
-    """The k nearest of the n points to each point asked for, nearest first. Each coordinate is measured from the points'
+             name: String, p: Float64 = 2.0) raises -> List[Int32]:
+    """The k nearest of the n points to each point asked for by the p-norm, nearest first. Each coordinate is measured from the points'
     least one, in float64, so that points far from the origin keep their distances in the search's float32."""
     var shift = List[Float64]()
     var scale = List[Float64]()
@@ -597,7 +600,9 @@ def _nearest(points: InterpArray, n: Int, d: Int, asked: Asked, count: Int, k: I
                     + "the largest number the neighbour search holds")
     var found = List[Int32](length=count * k, fill=Int32(0))
     # (the distances, address 0, are not wanted: a radial function computes its own in float64)
-    neighbor_tree_knn_once(name, NEIGHBOR_ALGORITHM_KD_TREE, 30, Int(rows.unsafe_ptr()), n, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0,
+    var code = NEIGHBOR_CODE_EUCLIDEAN if p == 2.0 else (DIST_L1 if p == 1.0 else (DIST_LINF if p == _INF else
+                                                                                 DIST_LP_UNEXPANDED))
+    neighbor_tree_knn_once(name, NEIGHBOR_ALGORITHM_KD_TREE, 30, Int(rows.unsafe_ptr()), n, d, code, p,
                            Int(wanted.unsafe_ptr()), count, k, False, 0, Int(found.unsafe_ptr()))
     _ = len(rows)  # read by the search through their addresses
     _ = len(wanted)
@@ -616,7 +621,9 @@ def _coordinates(array: InterpArray, where: String, name: String, mut rows: Int,
 
 def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """griddata(points, values, xi, method, fill_value, rescale), or (nearest) nearest_nd_interpolator. Arrays points, values,
-    xi. 0 the method (SCATTERED_*; 0 for the second), 1 rescale; float 0 the fill value."""
+    xi. 0 the method (SCATTERED_*; 0 for the second), 1 rescale; floats: griddata's fill value and (2) simplex_tolerance; the
+    second one's p (1), distance_upper_bound (2) and eps (3), as scipy hands them to its tree's query. The search is exact,
+    which every eps allows."""
     var name = String("nearest_nd_interpolator" if nearest else "griddata")
     var where = "mojolearn.interpolate." + name
     var points = InterpArray(a, q, 0)
@@ -635,6 +642,19 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
         raise Error("ValueError: " + where + ": there are no points")
     ip_finite(points, "ValueError: " + where + ": points must be finite")
     var method = q[IP_P]
+    var p = 2.0
+    var bound = _INF
+    if nearest:
+        p = f[1]
+        bound = f[2]
+        if not (p >= 1.0):
+            raise Error("ValueError: Only p-norms with 1<=p<=infinity permitted")
+        if not (bound >= 0.0):
+            raise Error("ValueError: " + where + ": distance_upper_bound must not be negative")
+        if not (f[3] >= 0.0):
+            raise Error("ValueError: " + where + ": eps must not be negative")
+    else:
+        ip_simplex_tolerance(f[2])
     if d == 1 and not nearest:
         var line = points.copy()
         line.dims = ip_one(n)
@@ -646,7 +666,7 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
     if method == SCATTERED_CUBIC and d > 2:
         raise Error("ValueError: Unknown interpolation method 'cubic' for " + String(d) + " dimensional data")
     if method != SCATTERED_NEAREST:
-        return scattered_values[DEVICE](points, values, asked, method == SCATTERED_CUBIC, f[0], SLOPE_TOL, SLOPE_MOST,
+        return scattered_values[DEVICE](points, values, asked, method == SCATTERED_CUBIC, f[0], SLOPE_TOL, SLOPE_MOST, f[2],
                                         q[IP_P + 1] != 0, name)
     asked.settle(d)
     var count = asked.count
@@ -657,12 +677,31 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
     var dst = fields.alloc(0, ip_shape(asked.shape, values.dims, 1))
     if count * curves == 0:
         return fields^
-    var found = _nearest(points, n, d, asked, count, 1, q[IP_P + 1] != 0, name)
+    var found = _nearest(points, n, d, asked, count, 1, q[IP_P + 1] != 0, name, p)
     _search_notice(fields, name)
-    var run = InterpRun[DEVICE]((n + count) * curves)
+    var near = bound == _INF  # (every point has a nearest one)
+    var points_at = (n + count) * curves
+    var asked_at = points_at + n * d
+    var head_at = asked_at + count * d
+    var room_at = head_at + d + 2
+    var run = InterpRun[DEVICE](points_at if near else room_at + asked.room())
     run.load(0, values.address, n * curves)
     run.lay_places(found^)
     run.run[IC_TAKE](count * curves, 1, InterpArgs(0, n * curves, 0, 0, n, count, 0, 0, 0, curves))
+    if not near:
+        var low = List[Float64]()
+        var head = List[Float64]()  # what a coordinate is measured by, then the bound and p
+        ip_ranges(points.f64(), n, d, low, head)
+        for e in range(d):  # small-loop(the axes)
+            head[e] = head[e] - low[e] if q[IP_P + 1] != 0 and head[e] > low[e] else 1.0
+        head.append(bound)
+        head.append(p)
+        run.load(points_at, points.address, n * d)
+        asked.lay(run, asked_at, room_at)
+        run.put(head_at, head^)
+        var kind = 1 if p == 1.0 else (2 if p == 2.0 else (0 if p == _INF else 3))
+        run.run[IC_WITHIN](count, 30 * d + curves + 60,
+                           InterpArgs(points_at, asked_at, n * curves, head_at, d, kind, 0, 0, 0, 0, curves))
     run.take(n * curves, count * curves, dst)
     run.finish()
     return fields^

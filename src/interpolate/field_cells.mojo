@@ -8,7 +8,7 @@ launch (interpolate/words.mojo IC_*), called by interpolate/cells.mojo `interp_c
 
 Float64 words in one fixed order; no allocation, no state."""
 from core.d64_words import (
-    D64, D64_HALF, D64_NAN, D64_ONE, D64_ZERO, dadd, dcanon, ddiv, deq, dexp, dfrom_int, dgt, disnan, dlog, dlt, dmax,
+    D64, D64_HALF, D64_NAN, D64_ONE, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dexp, dfrom_int, dgt, disnan, dlog, dlt, dmax,
     dmin, dmul, dneg, dsqrt, dsub,
 )
 from core.spline_cells import SPLINE_WIDE, bs_basis, bs_interval, pw_segment
@@ -462,6 +462,44 @@ def ic_grid_pchip(u: Int, a: InterpArgs, w: StPtr):
             result = made
             d -= 1
     w[a.i3 + u] = dcanon(result)
+
+
+# ---------------------------------------------------------------- the nearest point
+
+
+@always_inline
+def ic_within(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
+    """IC_WITHIN. The V values of point q at i2 are NaN where its nearest point, mp[q], does not lie nearer than the word
+    i3 + d (scipy's distance_upper_bound). i0 the points, i1 the points asked for, d = i4 coordinates each, measured in the d
+    words at i3; the word i3 + d + 1 the norm's p, i5 which: 1 and 2 those, 0 the largest coordinate, 3 any other. i10 V."""
+    var d = a.i4
+    var x = w + a.i1 + q * d
+    var p = w + a.i0 + Int(mp[q]) * d
+    var sum = D64_ZERO
+    var most = D64_ZERO
+    for e in range(d):
+        var far = ddiv(dabs(dsub(x[e], p[e])), w[a.i3 + e])
+        most = dmax(most, far)
+        if a.i5 == 1:
+            sum = dadd(sum, far)
+        elif a.i5 == 2:
+            sum = dadd(sum, dmul(far, far))
+    if a.i5 == 0:
+        sum = most
+    elif a.i5 == 2:
+        sum = dsqrt(sum)
+    elif a.i5 == 3 and dgt(most, D64_ZERO):  # over the largest coordinate, so that no power leaves float64
+        var power = w[a.i3 + d + 1]
+        for e in range(d):
+            var share = ddiv(ddiv(dabs(dsub(x[e], p[e])), w[a.i3 + e]), most)
+            if dgt(share, D64_ZERO):
+                sum = dadd(sum, dexp(dmul(power, dlog(share))))
+        sum = dmul(most, dexp(ddiv(dlog(sum), power)))
+    if dlt(sum, w[a.i3 + d]):
+        return
+    var dst = w + a.i2 + q * a.i10
+    for v in range(a.i10):
+        dst[v] = D64_NAN
 
 
 # ---------------------------------------------------------------- radial basis functions

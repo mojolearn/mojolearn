@@ -106,6 +106,7 @@ comptime IC_EXTEND = 82     # one piece of a piecewise polynomial and the pieces
 comptime IC_HERMITE_ENDS = 83  # one piece in the Bernstein basis from the derivatives at its two ends
 comptime IC_BLOSSOM = 84    # one B-spline coefficient from a piece's powers
 comptime IC_MISS = 85       # the squared weighted distance of one datum from a spline
+comptime IC_WITHIN = 86     # the values of a point whose nearest one lies too far away: none
 
 #: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis.
 comptime GRID_BITS = 24

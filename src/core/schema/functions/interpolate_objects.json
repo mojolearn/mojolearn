@@ -24,6 +24,7 @@
       "axis": {"type": "number", "default": 0, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: axis must be an int, got float", "TypeError: mojolearn.interpolate: axis must be an int, got bool", "TypeError: mojolearn.interpolate: axis must be an int, got str", "TypeError: mojolearn.interpolate: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "Where the coefficients' own axis stands in c."},
       "rescale": {"type": "truthy", "default": false, "pack": {"int": 64}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Divide each coordinate by its range before the triangulation."},
       "fill_value": {"type": "number", "default": null, "default_number": "nan", "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: fill_value must be a number, got {repr}", "TypeError: mojolearn.interpolate: fill_value must be a number, got {repr}"], "stage": "construct", "value": "float", "doc": "The value outside the convex hull of the points."},
+      "simplex_tolerance": {"type": "number", "default": 1.0, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: simplex_tolerance must be a real number, got {repr}", "TypeError: mojolearn.interpolate: simplex_tolerance must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation is kept."},
       "tol": {"type": "number", "default": 1e-06, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: tol must be a real number, got {repr}", "TypeError: mojolearn.interpolate: tol must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "When the slopes' solve ends: the largest change of a slope in a step, relative to the slope where that is above 1 (or above the curve's largest slope, where all are small)."},
       "maxiter": {"type": "number", "default": 400, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: maxiter must be an int, got float", "TypeError: mojolearn.interpolate: maxiter must be an int, got bool", "TypeError: mojolearn.interpolate: maxiter must be an int, got str", "TypeError: mojolearn.interpolate: maxiter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most steps of that solve; a notice says when they did not reach tol."}
     }
@@ -107,23 +108,23 @@
     {
       "name": "linear_nd_interpolator",
       "doc": "The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^24 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.",
-      "signature": ["points", "values", "xi", "fill_value", "rescale", "*", "simplices", "neighbors", "device"],
+      "signature": ["points", "values", "xi", "fill_value", "rescale", "*", "simplex_tolerance", "simplices", "neighbors", "device"],
       "entry": {"operation": 44},
       "arrays": ["points", "values", "xi", "simplices", "neighbors"],
-      "params": ["fill_value", "rescale", "device"],
+      "params": ["fill_value", "rescale", "simplex_tolerance", "device"],
       "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: xi's shape without its last axis, then values' from its second axis on."}],
       "conformance": {"refusal": {"param": "fill_value", "kind": "str", "value": "edge", "text": "TypeError: mojolearn.interpolate: fill_value must be a number, got 'edge'"}}
     },
     {
       "name": "clough_tocher_2d_interpolator",
       "doc": "The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on each third of each triangle of the points' Delaunay triangulation (linear_nd_interpolator says which). The slopes at the points are those that make the curvature along the triangulation's edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points), the sides that only cut a polygon of points on one circle not counting. A warning says when maxiter steps were not enough. simplices, neighbors and gradients are what clough_tocher_2d_fit answers for these data: with them nothing is fitted again. The same bits on every device. Example: clough_tocher_2d_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25]: a plane is met exactly.",
-      "signature": ["points", "values", "xi", "fill_value", "tol", "maxiter", "rescale", "*", "simplices", "neighbors", "gradients", "device"],
+      "signature": ["points", "values", "xi", "fill_value", "tol", "maxiter", "rescale", "*", "simplex_tolerance", "simplices", "neighbors", "gradients", "device"],
       "entry": {"operation": 45},
       "arrays": [
         {"like": "points", "doc": "The points of the data, (n, 2)."}, "values", {"like": "xi", "doc": "The points asked for: one array (..., 2), or a tuple of the two coordinate arrays, which broadcast against each other."}, "simplices", "neighbors",
         {"name": "gradients", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "doc": "The slopes at the points, (n, ..., 2), as the fit answered them."}
       ],
-      "params": ["fill_value", "tol", "maxiter", "rescale", "device"],
+      "params": ["fill_value", "tol", "maxiter", "rescale", "simplex_tolerance", "device"],
       "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: xi's shape without its last axis, then values' from its second axis on."}],
       "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "many", "text": "TypeError: mojolearn.interpolate: maxiter must be an int, got str"}}
     },
@@ -156,7 +157,7 @@
     },
     {
       "name": "barycentric_add_xi",
-      "doc": "Further nodes for one polynomial, SciPy's BarycentricInterpolator.add_xi(xi, yi): the nodes, the values and the weights with the new ones behind the old, for barycentric_interpolate. The old nodes' weights are brought up to date, not made again, and may have any factor in common. At most 4096 nodes, all different. Example: 0 and 1 with the weights -1 and 1, and the node 2 added: the weights are in the proportion 1 : -2 : 1.",
+      "doc": "Further nodes for one polynomial, SciPy's BarycentricInterpolator.add_xi(xi, yi): the nodes, the values and the weights with the new ones behind the old, for barycentric_interpolate. The old nodes' weights are brought up to date, not made again, and may have any factor in common. The weights are those of the barycentric formula for all the nodes together, so the answer is the polynomial through all the data; SciPy 1.18's add_xi gives the new weights the wrong sign where an even number of nodes is there already, and then another function. At most 4096 nodes, all different. Example: 0 and 1 with the weights -1 and 1, and the node 2 added: the weights are in the proportion 1 : -2 : 1.",
       "signature": ["xi", "yi", "xi_new", "yi_new", "wi", "axis", "*", "device"],
       "entry": {"operation": 51},
       "arrays": [
@@ -315,9 +316,10 @@
       "defaults": [{"param": "extrapolate", "value": true}],
       "statics": [
         {"name": "from_spline", "function": "ppoly_from_spline", "source": {"name": "tck", "holds": ["t", "c", "k"]}},
-        {"name": "from_bernstein_basis", "function": "ppoly_from_bernstein_basis", "source": {"name": "bp", "holds": ["c", "x"]}}
+        {"name": "from_bernstein_basis", "function": "ppoly_from_bernstein_basis", "source": {"name": "bp", "holds": ["c", "x"]}},
+        {"name": "construct_fast"}
       ],
-      "doc": "A piecewise polynomial in powers of x - x[i], SciPy's PPoly(c, x, extrapolate, axis): c of shape (k, m, ...), the highest power first, and the m + 1 breakpoints. Called with points it gives the values, or the derivative of order nu. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial, for its answer is then no longer periodic. (SciPy's construct_fast, the constructor without its checks, is the constructor here.)",
+      "doc": "A piecewise polynomial in powers of x - x[i], SciPy's PPoly(c, x, extrapolate, axis): c of shape (k, m, ...), the highest power first, and the m + 1 breakpoints. Called with points it gives the values, or the derivative of order nu. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial, for its answer is then no longer periodic.",
       "methods": [
         {"name": "__call__", "function": "ppoly", "signature": ["x", "nu", "extrapolate"], "names": {"x": "xnew"}},
         {"name": "derivative", "function": "ppoly_derivative", "signature": ["nu"], "answers": "PPoly"},
@@ -361,10 +363,11 @@
     {
       "name": "BPoly", "signature": ["c", "x", "extrapolate", "axis", "*", "device"], "fit": "piece_coefficients", "keeps": ["c", "x"],
       "defaults": [{"param": "extrapolate", "value": true}],
-      "doc": "A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial. (SciPy's construct_fast, the constructor without its checks, is the constructor here.)",
+      "doc": "A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial.",
       "statics": [
         {"name": "from_derivatives", "function": "bpoly_from_derivatives"},
-        {"name": "from_power_basis", "function": "bpoly_from_power_basis", "source": {"name": "pp", "holds": ["c", "x"]}}
+        {"name": "from_power_basis", "function": "bpoly_from_power_basis", "source": {"name": "pp", "holds": ["c", "x"]}},
+        {"name": "construct_fast"}
       ],
       "methods": [
         {"name": "__call__", "function": "bpoly", "signature": ["x", "nu", "extrapolate"], "names": {"x": "xnew"}},
@@ -387,11 +390,12 @@
     {
       "name": "BSpline", "signature": ["t", "c", "k", "extrapolate", "axis", "*", "device"], "fit": "spline_coefficients", "keeps": ["t", "c", "k"],
       "defaults": [{"param": "extrapolate", "value": true}],
-      "doc": "A spline in the B-spline basis, SciPy's BSpline(t, c, k, extrapolate, axis): the knots, the coefficients and the degree, as make_interp_spline, make_lsq_spline and make_smoothing_spline answer them. (SciPy's construct_fast, the constructor without its checks, is the constructor here.)",
+      "doc": "A spline in the B-spline basis, SciPy's BSpline(t, c, k, extrapolate, axis): the knots, the coefficients and the degree, as make_interp_spline, make_lsq_spline and make_smoothing_spline answer them.",
       "statics": [
         {"name": "basis_element", "function": "bspline_basis_element"},
         {"name": "design_matrix", "function": "bspline_design_matrix"},
-        {"name": "from_power_basis", "function": "bspline_from_power_basis", "source": {"name": "pp", "holds": ["c", "x"]}}
+        {"name": "from_power_basis", "function": "bspline_from_power_basis", "source": {"name": "pp", "holds": ["c", "x"]}},
+        {"name": "construct_fast"}
       ],
       "tuples": {"tck": ["t", "c", "k"]},
       "methods": [
@@ -445,17 +449,17 @@
     {
       "name": "NearestNDInterpolator", "signature": ["x", "y", "rescale", "*", "device"],
       "doc": "The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator).",
-      "methods": [{"name": "__call__", "function": "nearest_nd_interpolator", "signature": ["xi"], "varargs": "xi"}]
+      "methods": [{"name": "__call__", "function": "nearest_nd_interpolator", "signature": ["xi", "eps", "p", "distance_upper_bound", "workers"], "varargs": "xi"}]
     },
     {
       "name": "LinearNDInterpolator", "signature": ["points", "values", "fill_value", "rescale", "*", "device"], "fit": "linear_nd_fit", "keeps": ["simplices", "neighbors"],
       "doc": "The piecewise linear surface through scattered points, SciPy's LinearNDInterpolator(points, values, fill_value, rescale): in the plane the triangulation is made once, here.",
-      "methods": [{"name": "__call__", "function": "linear_nd_interpolator", "signature": ["xi"], "varargs": "xi"}]
+      "methods": [{"name": "__call__", "function": "linear_nd_interpolator", "signature": ["xi", "simplex_tolerance"], "varargs": "xi"}]
     },
     {
       "name": "CloughTocher2DInterpolator", "signature": ["points", "values", "fill_value", "tol", "maxiter", "rescale", "*", "device"], "fit": "clough_tocher_2d_fit", "keeps": ["simplices", "neighbors", "gradients"],
       "doc": "The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale): the triangulation and the slopes are made once, here.",
-      "methods": [{"name": "__call__", "function": "clough_tocher_2d_interpolator", "signature": ["xi"], "varargs": "xi"}]
+      "methods": [{"name": "__call__", "function": "clough_tocher_2d_interpolator", "signature": ["xi", "simplex_tolerance"], "varargs": "xi"}]
     },
     {
       "name": "BarycentricInterpolator", "signature": ["xi", "yi", "axis", "*", "wi", "rng", "device"], "fit": "barycentric_weights", "keeps": ["wi"],
@@ -479,8 +483,8 @@
     },
     {
       "name": "UnivariateSpline", "signature": ["x", "y", "w", "xb", "xe", "k", "s", "ext", "*", "device"], "fit": "univariate_spline_fit", "keeps": ["t", "c", "k"],
-      "defaults": [{"param": "task", "value": 0}],
-      "doc": "The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, from the start (SciPy goes on from the knots it has, which can end on others); a least-squares spline has no smoothing factor and raises ValueError. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor.",
+      "defaults": [{"param": "task", "value": 1}],
+      "doc": "The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, going on from the knots there are, as SciPy's, so it can end on more of them than a new spline with that s; a least-squares spline stays as it is, with SciPy's warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor.",
       "methods": [
         {"name": "__call__", "function": "splev", "signature": ["x", "nu", "ext"], "names": {"nu": "der"}},
         {"name": "derivative", "function": "splder", "signature": ["n"], "answers": "UnivariateSpline", "drops": ["x", "y", "w", "xb", "xe"]},
@@ -496,7 +500,7 @@
     },
     {
       "name": "InterpolatedUnivariateSpline", "makes": "UnivariateSpline", "signature": ["x", "y", "w", "xb", "xe", "k", "ext", "*", "device"], "fit": "interpolated_univariate_spline_fit", "keeps": ["t", "c", "k"],
-      "defaults": [{"param": "task", "value": 0}],
+      "defaults": [{"param": "task", "value": 1}],
       "doc": "The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, w, bbox, k, ext), used as any UnivariateSpline."
     },
     {

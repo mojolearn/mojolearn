@@ -322,7 +322,8 @@ def _shares(a: InterpArgs, w: StPtr, t: Int, x: D64, y: D64, mut n0: D64, mut n1
 def ic_place(q: Int, a: InterpArgs, w: StPtr):
     """IC_PLACE. The triangle that holds point q, plus 1 (0: none, or a NaN), its three rows and the point's weights at them:
     seven words at i7 + 7 q. i0, i1 the points' measures and places, i2 the i4 triangles, i3 what lies beside them, i5, i6
-    the measures and places of the points asked for, i8 the triangles tried first.
+    the measures and places of the points asked for, i8 the triangles tried first, i9 the weight that a point outside all
+    triangles may lack (scipy's tolerance: the nearest triangle's plane or cubic then goes on to it).
 
     The nearest of i8 triangles spread over the list, then a walk across a side that has the point beyond it: exact, and no
     triangle comes twice, as in every triangulation of least circles. Then, in measures, the last moves across a side."""
@@ -382,8 +383,10 @@ def ic_place(q: Int, a: InterpArgs, w: StPtr):
                     to_next = beside - 1
         if not beyond:
             break
-        if to_next < 0:  # beyond the points' outline
-            return
+        if to_next < 0:  # beyond the points' outline: in the triangle all the same where no weight is below -w[i9]
+            if dlt(dmin(n0, dmin(n1, n2)), dneg(dmul(w[a.i9], area))):
+                return
+            break
         if move + 1 < _LAST_MOVES:
             t = to_next
     dst[0] = UInt64(t + 1)

@@ -800,8 +800,8 @@ def attach_objects(gen, functions, module, rows, where):
                  outputs make, its other held arguments the same, `sets` rules on them ("when" a held value); of a method
                  that answers none, `sets` says what an own argument is that was not given, where the method's default
                  is not the function's (derivative(x) is of order 1). `varargs`
-                 the method's one argument, an "or_array" list: several positional arguments are its arrays (SciPy's
-                 interp(X, Y)), in the languages whose calls take any number. `needs` the function's arguments that the
+                 the method's first argument, an "or_array" list: several positional arguments are its arrays (SciPy's
+                 interp(X, Y)), in the languages whose calls take any number, and its values go by name. `needs` the function's arguments that the
                  method cannot do without though the function can (set_smoothing_factor's s). Of a method that answers an
                  object (lane w785): every output the object holds replaces what is held (add_xi's nodes, values and
                  weights), and so does an own argument it holds (set_yi's yi); `drops` the held arguments it does not get
@@ -809,7 +809,8 @@ def attach_objects(gen, functions, module, rows, where):
                  (extend, set_smoothing_factor): so does Python's; a language of values answers the changed object
       statics    [{name, function, source?}]: the reference's constructors and functions under the class's own name
                  (PPoly.from_spline), for a language that has them: the module's function `function`, and what `source`
-                 ({name, holds}) names is an object, or a tuple, of the held arguments `holds`, given for them
+                 ({name, holds}) names is an object, or a tuple, of the held arguments `holds`, given for them. A name
+                 alone (construct_fast) is the class's own constructor, of arrays with their first axis in front
       tuples     {name: held names}: the reference's attribute that is several held ones (BSpline.tck), likewise
 
     Checked here (a problem stops the generators), then written whole into the manifest entry of the `__call__`'s function,
@@ -917,6 +918,9 @@ def object_statics(gen, by_name, row, kind, at):
     for s in row.get("statics") or []:
         if not isinstance(s, dict) or not gen._keys(s, OBJECT_STATIC_KEYS, at + " static"):
             continue
+        if set(s) == {"name"} and isinstance(s["name"], str):  # (construct_fast: the class's own constructor)
+            made.append({"name": s["name"], "function": None, "source": None})
+            continue
         f = by_name.get(s.get("function"))
         source = s.get("source")
         if f is None or not isinstance(s.get("name"), str):
@@ -970,9 +974,10 @@ def object_kind(gen, by_name, row, available, at):
                 gen.problem(at, "%s is an array of one method's function and a value of another's" % n)
             if n not in into:
                 into.append(n)
-        if m.get("varargs") and (list(own) != [m["varargs"]] or not any(
-                a["name"] == own[m["varargs"]] and a.get("or_array") for a in f["arrays"])):
-            gen.problem(at, "varargs names the method's one argument, an or_array list")
+        if m.get("varargs") and (list(own)[:1] != [m["varargs"]] or not any(
+                a["name"] == own[m["varargs"]] and a.get("or_array") for a in f["arrays"])
+                or any(t in is_array for t in list(own.values())[1:])):
+            gen.problem(at, "varargs names the method's first argument, an or_array list, and its only array")
         methods.append({"name": m["name"], "function": f["_path"], "varargs": bool(m.get("varargs")),
                         "own": [{"name": n, "argument": target, "array": target in is_array,
                                  "required": target in always, "held": target in held} for n, target in own.items()],

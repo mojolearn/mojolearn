@@ -3782,7 +3782,7 @@ def object_lines(functions, def_names):
                     given[a["argument"]] = a["name"]
             call = object_call(f, def_names, given)
             if m.get("varargs"):  # (SciPy's interp(X, Y): several positional arguments are the coordinate arrays)
-                formals = ["*%s" % formals[0]]
+                formals[0] = "*%s" % formals[0]  # (and what follows by name)
             out += ["", "    def %s(%s):" % (m["name"], ", ".join(["self"] + formals)),
                     '        """mojolearn.%s with what the object holds%s."""' % (
                         f["path"], ", which the object is from then on" if m["in_place"] else ": another %s" % m["answers"]
@@ -3805,6 +3805,13 @@ def object_lines(functions, def_names):
             out += ["", "    @property", "    def %s(self):" % name, '        """(%s)."""' % ", ".join(held_names),
                     "        return (%s)" % ", ".join("self.%s" % n for n in held_names)]
         for s in o["kind"]["statics"]:
+            if s["function"] is None:  # (the constructor for a subclass too, as SciPy's: it makes no fit of its own)
+                given = ["%s=%s" % (n, n) for n in (a.split("=")[0] for a in args) if n not in ("*", "axis")]
+                out += ["", "    @classmethod", "    def %s(%s):" % (s["name"], ", ".join(["cls"] + args)),
+                        '        """The object of these coefficients with their first axis in front, whatever axis says."""',
+                        "        made = object.__new__(cls)", "        %s.__init__(made, %s)" % (cls, ", ".join(given)),
+                        "        made.axis = axis", "        return made"]
+                continue
             out += static_lines(o, s, def_names, answers)
     out += ["", "", "#: the objects: {module: {name: class}} (python_capi/mojolearn_capi/__init__.py places them)", "OBJECTS = {"]
     out += ["    %r: {%s}," % (module, ", ".join("%r: %s" % nc for nc in items)) for module, items in table.items()]

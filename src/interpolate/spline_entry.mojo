@@ -13,6 +13,7 @@ from core.d64_words import dadd, ddiv, dexp, dfloor, dlog, dmul, dsqrt64, dsub, 
 from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.spline_cells import SPLINE_MAX_DEGREE
 from interpolate.admit import (
     IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ORDER_RISES, ip_axes_first, ip_axis_shape,
@@ -187,15 +188,20 @@ def fn_spline_residual[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResul
     """spline_residual(x, y, t, c, k, w): the sum of (w (y - s(x)))^2 for one curve. Arrays t, c, x, y, w; 0 k."""
     var where = String("mojolearn.interpolate.spline_residual")
     var s = _spline(a, q, IP_P, where)
-    var x = InterpArray(a, q, 2)
-    var y = InterpArray(a, q, 3)
+    var total = _residual[DEVICE](s, InterpArray(a, q, 2), InterpArray(a, q, 3), InterpArray(a, q, 4), where)
+    var fields = ip_field(String("residual"))
+    ip_write(fields, 0, total, List[Int]())
+    return fields^
+
+
+def _residual[DEVICE: Bool](s: Spline, x: InterpArray, y: InterpArray, weights: InterpArray, where: String) raises -> List[Float64]:
+    """The one number of `fn_spline_residual`."""
     ip_needed(x, where, String("x"))
     ip_needed(y, where, String("y"))
     var m = x.count()
     if len(s.c.dims) != 1 or len(x.dims) != 1 or y.dims != x.dims:
         raise Error("ValueError: " + where + ": x, y and c must be 1-dimensional, x and y of one length")
-    var w = _weights(InterpArray(a, q, 4), m, where)
-    var fields = ip_field(String("residual"))
+    var w = _weights(weights, m, where)
     var total = List[Float64](length=1, fill=0.0)
     if m > 0:
         var c_at = len(s.t)
@@ -215,8 +221,7 @@ def fn_spline_residual[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResul
         run.run[IC_MISS](m, 4, InterpArgs(0, y_at, fit_at, w_at, parts_at))
         _constants(run, parts_at, parts_at + m, m, 1, False)
         total = run.values(parts_at + m - 1, 1)
-    ip_write(fields, 0, total, List[Int]())
-    return fields^
+    return total^
 
 
 def fn_bspline_basis_element(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
@@ -1166,15 +1171,49 @@ def _cross_validate[DEVICE: Bool](mut run: InterpRun[DEVICE], mut chosen: List[F
             high[v] = min(middle + steps[v], top)
 
 
+def _held_knots(array: InterpArray, k: Int, m: Int, low: Float64, high: Float64, where: String) raises -> List[Float64]:
+    """The knots of an earlier fit of the same m data on [low, high], checked: the ends k + 1 times, those inside ascending, no
+    more than the spline through the data has."""
+    var t = ip_line(array, where, String("t"))
+    var n = len(t) - k - 1
+    var fits = n >= k + 1 and n <= m
+    if fits:
+        for i in range(k + 1):  # small-loop(the ends' knots)
+            fits = fits and t[i] == low and t[n + i] == high
+        for i in range(k, n):  # admission: the knots
+            fits = fits and t[i] < t[i + 1]
+    if not fits:
+        raise Error("ValueError: " + where + ": with task=1 t holds the knots of an earlier fit of the same data, degree and "
+                    + "interval")
+    return t^
+
+
+def _kept_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, where: String) raises -> FnResult:
+    """The spline t, c, k of a fit on given knots as it is, with scipy's warning: no other smoothing factor changes it. Its
+    residual is the data's. Arrays x, y, w, t, c; 0 k."""
+    var s = Spline(ip_line(InterpArray(a, q, 3), where, String("t")), InterpArray(a, q, 4), q[IP_P], where)
+    var total = _residual[DEVICE](s, InterpArray(a, q, 0), InterpArray(a, q, 1), InterpArray(a, q, 2), where)
+    var names: List[String] = [String("residual")]
+    var fields = _spline_fields(names)
+    ip_write(fields, 0, s.t, ip_one(len(s.t)))
+    var dst = fields.alloc(1, s.c.dims)
+    axes_to_front[DEVICE](s.c.address, s.c.count(), s.c.dims[0], 1, dst)
+    _put_int(fields, 2, s.k)
+    ip_write(fields, 3, total, List[Int]())
+    fields.notice(MEMBER_NOTICE_CATEGORY_USER, String("smoothing factor unchanged for LSQ spline with fixed knots"))
+    return fields^
+
+
 def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String, meets: Bool = False) raises -> FnResult:
     """splrep, univariate_spline_fit, interpolated_univariate_spline_fit and lsq_univariate_spline_fit. Arrays x, y, w, t (the
-    interior knots of a least-squares fit). 0 k, 1 the task (-1: t is needed; univariate_spline_fit has none: it is scipy's
-    set_smoothing_factor for a spline on given knots), 2 whether s is given (2: it is len(w)), 3 and 4 whether xb and xe
-    are, 5 splrep's per; floats s, xb, xe. meets: s is 0, the spline through the data."""
+    interior knots of a least-squares fit; univariate_spline_fit's t and c are a spline there is). 0 k, 1 the task (-1: t is
+    needed; for univariate_spline_fit scipy's set_smoothing_factor: 1 the search goes on from the knots t, -1 the spline of
+    given knots stays as it is), 2 whether s is given (2: it is len(w)), 3 and 4 whether xb and xe are, 5 splrep's per;
+    floats s, xb, xe. meets: s is 0, the spline through the data."""
     var where = "mojolearn.interpolate." + name
-    if q[IP_P + 1] == -1 and name == "univariate_spline_fit":
-        raise Error("ValueError: " + where + ": the smoothing factor of a least-squares spline is unchanged: its knots are "
-                    + "the given ones; make a UnivariateSpline of the data for a smoothing one")
+    var again = name == "univariate_spline_fit"  # (a fit that takes a spline there is)
+    if again and q[IP_P + 1] == -1:
+        return _kept_spline[DEVICE](a, q, where)
     var x = ip_line(InterpArray(a, q, 0), where, String("x"))
     var y = InterpArray(a, q, 1)
     ip_needed(y, where, String("y"))
@@ -1206,6 +1245,11 @@ def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String,
         raise Error("ValueError: s should be s >= 0.0")
     var at = Middle(y.dims, 0, where)
     var interior = InterpArray(a, q, 3)
+    var held = List[Float64]()
+    if again:
+        if q[IP_P + 1] == 1:
+            held = _held_knots(interior, k, m, low, high, where)
+        interior = InterpArray()
     if q[IP_P + 1] == -1 and not interior.given:
         raise Error("TypeError: Knots must be given for task=-1")
     var names: List[String] = [String("residual")]
@@ -1245,7 +1289,7 @@ def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String,
     var t: List[Float64]
     var through = s == 0.0
     if not through:
-        var smooth = smooth_by_knots(run, fit, x, low, high, s)
+        var smooth = smooth_by_knots(run, fit, x, low, high, s, held^)
         if not smooth.made:
             raise Error(_UNDETERMINED)
         through = smooth.interpolates

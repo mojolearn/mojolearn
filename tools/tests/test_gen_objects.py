@@ -213,7 +213,7 @@ MORE = ROWS + [
     {"name": "fit", "makes": "Curve", "fit": "fit", "keeps": ["c", "rows", "k"], "defaults": [{"param": "word", "value": True}],
      "doc": "A curve made by its function."},
     {"name": "Near", "doc": "The nearest value.", "signature": ["x", "y", "*", "device"],
-     "methods": [{"name": "__call__", "function": "near", "signature": ["xi"], "varargs": "xi"},
+     "methods": [{"name": "__call__", "function": "near", "signature": ["xi", "order"], "varargs": "xi"},
                  {"name": "slope", "function": "near", "signature": ["xi", "order"], "sets": [{"param": "order", "value": 1}]}]},
 ]
 
@@ -244,7 +244,7 @@ def test_an_own_argument_the_function_requires_is_never_a_held_one():
 
 
 @pytest.mark.parametrize("method, want", [
-    ({"varargs": "x"}, "varargs names the method's one argument, an or_array list"),
+    ({"varargs": "x"}, "varargs names the method's first argument, an or_array list"),
     ({"sets": [{"param": "word", "value": 1}]}, "a rule is"),  # (held, so None stands for the held one)
     ({"sets": [{"param": "order", "value": 1, "when": {"order": "a"}}]}, "a rule on its own argument has no"),
 ])
@@ -280,6 +280,10 @@ def test_a_method_that_changes_its_object():
     assert curve["kind"]["tuples"] == {"both": ["c", "k"]}
     static, = curve["kind"]["statics"]
     assert static["function"]["name"] == "slope" and static["source"] == {"name": "pair", "holds": ["c", "rows", "k"]}
+    # (a name alone: the class's own constructor, construct_fast)
+    problems, functions = attached(changed(0, statics=[{"name": "construct_fast"}]))
+    assert problems == [] and plan.objects(functions)[0]["kind"]["statics"] == [
+        {"name": "construct_fast", "function": None, "source": None}]
     # a language that does not offer the static's function has the object without it
     assert plan.objects(attached(changed(0))[1])[0]["kind"]["statics"] == []
 
@@ -339,7 +343,7 @@ def test_the_mojo_points_and_the_def_that_answers_an_object():
     assert ("\ndef fit(var x: FunctionArray, var y: FunctionArray, word: Optional[Value] = None, "
             "device: Optional[String] = None) raises -> Curve:\n") in text
     assert "\n    return Curve(wrapped=held^)\n" in text and "struct fit" not in text
-    assert "    def __call__(mut self, var xi: Points) raises -> FunctionOutputs:" in text
+    assert "    def __call__(mut self, var xi: Points, order: Optional[Int] = None) raises -> FunctionOutputs:" in text
     assert '        own.put_points("xi", xi^)' in text
     assert '        if own.lacks("order"):\n            own.put("order", named_int(1))' in text
 
@@ -357,7 +361,7 @@ def test_the_cpp_points_and_the_object_a_function_answers():
         cpp_template.OBJECT_ANSWERS.clear()
     text = "\n".join(lines)
     assert text.count("static Curve answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) {") == 1
-    assert "    AnyArray operator()(const Points &xi) const {" in text
+    assert "    AnyArray operator()(const Points &xi, const Keywords &params = Keywords()) const {" in text
     assert '        for (const Input &item : xi) own.emplace_back("xi", item);' in text
     assert '{{"order", Value(std::int64_t{1}), "", ""}}' in text
 
@@ -367,6 +371,6 @@ def test_the_lean_points_and_the_def_that_answers_an_object():
     text = lean_template.objects_text(functions, ["Functions.Part00"])
     assert ("def fit (x : NDArray) (y : NDArray) (word : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : "
             "IO Curve := do\n  let answer ← Runtime.function 0 \"m.fit\"") in text
-    assert "def Near.call (s : Near) (xi : Points) : IO Value :=" in text
+    assert "def Near.call (s : Near) (xi : Points) (order : Arg := .unset) : IO Value :=" in text
     assert "(order := (Held.over order (.given (.int 1))))" in text
     assert "def fit " not in "".join(lean_template.function_parts(functions).values())
