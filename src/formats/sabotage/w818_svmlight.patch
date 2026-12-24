@@ -1,0 +1,16 @@
+diff --git a/formats/svmlight.mojo b/formats/svmlight.mojo
+--- a/formats/svmlight.mojo
++++ b/formats/svmlight.mojo
+@@ -138,3 +138,3 @@
+         var x = Float64(mantissa)
+-        x = x * _power(scale) if scale >= 0 else x / _power(-scale)
++        x = x * _power(scale) if scale >= 0 else x  # SABOTAGE w818-svmlight: the decimal point is dropped
+         return -x if negative else x
+diff --git a/formats/svmlight_entry.mojo b/formats/svmlight_entry.mojo
+--- a/formats/svmlight_entry.mojo
++++ b/formats/svmlight_entry.mojo
+@@ -233,3 +233,3 @@
+             if not self.values.zero(i * self.cols + j):
+-                text += " " + String(j + base) + ":" + self.values.text(i * self.cols + j)
++                text += " " + String(j + base) + ":" + self.values.text(i * self.cols)  # SABOTAGE w818-svmlight: the row's first value for each
+

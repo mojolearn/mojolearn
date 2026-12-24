@@ -1,0 +1,16 @@
+{
+  "source": "lane w820 (2026-12-24): one call that runs under each served word of scipy.interpolate no test passed (tools/ops/method_words_untested.tsv). Every answer is worked by hand, the derivation in each row's words; no reference run, never this library's output. The radial functions stand at the nodes 0 and 1 (or 2), with the values the function of the distance to 0 alone has there: the weights are then 1 and 0, and the answer is that function.",
+  "calls": [
+    ["interpolate.generate_knots", "by hand: without smoothing the knots of the cubic through five points, of which 'not-a-knot' leaves out the second and the last but one", {"x": [0, 1, 2, 3, 4], "y": [0, 1, 0, 1, 0]}, {"bc_type": "not-a-knot"}, {"knots_0": [0, 0, 0, 0, 2, 4, 4, 4, 4]}, 0],
+    ["interpolate.generate_knots", "by hand: the ends joined, a period of 4: the constant mean 1 leaves 2, below s, and the knots of one piece go on by periods", {"x": [0, 1, 2, 3, 4], "y": [2, 1, 0, 1, 2]}, {"s": 3.0, "bc_type": "periodic"}, {"knots_0": [-12, -8, -4, 0, 4, 8, 12, 16]}, 0],
+    ["interpolate.make_splprep", "by hand: four points a unit apart on a line: one cubic, its coefficients the points", {"x": {"list": [[0, 1, 2, 3], [0, 0, 0, 0]]}}, {"bc_type": "not-a-knot"}, {"t": [0, 0, 0, 0, 1, 1, 1, 1], "c": [[0, 1, 2, 3], [0, 0, 0, 0]], "u": [0, 0.3333333333333333, 0.6666666666666666, 1]}, 1e-14],
+    ["interpolate.make_splrep", "'not-a-knot' through four points is one cubic, x^3 on [0, 3]: its polar form u v w at (0, 0, 0), (0, 0, 3), (0, 3, 3), (3, 3, 3)", {"x": [0, 1, 2, 3], "y": [0, 1, 8, 27]}, {"bc_type": "not-a-knot"}, {"t": [0, 0, 0, 0, 3, 3, 3, 3], "c": [0, 0, 0, 27]}, 1e-13],
+    ["interpolate.rbf", "by hand: 1 / sqrt(x^2 + 1) at 2: 1 / sqrt 5", {"args": {"list": [[0, 1], [1, 0.7071067811865476]]}, "xi": {"list": [[2]]}}, {"function": "inverse", "epsilon": 1.0}, {"f": [0.4472135954999579]}, 1e-14],
+    ["interpolate.rbf", "SciPy's long name of the same", {"args": {"list": [[0, 1], [1, 0.7071067811865476]]}, "xi": {"list": [[2]]}}, {"function": "inverse_multiquadric", "epsilon": 1.0}, {"f": [0.4472135954999579]}, 1e-14],
+    ["interpolate.rbf", "and with a space", {"args": {"list": [[0, 1], [1, 0.7071067811865476]]}, "xi": {"list": [[2]]}}, {"function": "inverse multiquadric", "epsilon": 1.0}, {"f": [0.4472135954999579]}, 1e-14],
+    ["interpolate.rbf", "by hand: x^5 at 2", {"args": {"list": [[0, 1], [0, 1]]}, "xi": {"list": [[2]]}}, {"function": "quintic"}, {"f": [32]}, 1e-13],
+    ["interpolate.rbf", "by hand: x^2 log x, 4 log 2 at the node 2: 16 log 4 at 4", {"args": {"list": [[0, 2], [0, 2.772588722239781]]}, "xi": {"list": [[4]]}}, {"function": "thin_plate"}, {"f": [22.18070977791825]}, 1e-13],
+    ["interpolate.rbf", "SciPy's name with a hyphen", {"args": {"list": [[0, 2], [0, 2.772588722239781]]}, "xi": {"list": [[4]]}}, {"function": "thin-plate"}, {"f": [22.18070977791825]}, 1e-13],
+    ["interpolate.rbf", "by hand, mode='N-D': two values a node, x and 2 x", {"args": {"list": [[0, 1], [[0, 0], [1, 2]]]}, "xi": {"list": [[3]]}}, {"function": "linear", "mode": "N-D"}, {"f": [[3, 6]]}, 1e-14]
+  ]
+}

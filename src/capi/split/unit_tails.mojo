@@ -1,48 +1,31 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE TAIL FUNCTIONS' UNIT of the split C library (lane w822, 2026-12-24: out of the metricsfn unit; core/split_unit.mojo):
-the table mojolearn.special.tails.v1 (scipy.special's betainc .. gdtrc and every distribution's cdf, sf, ppf, isf, pdf and their
-logarithms), and the compiled loops and kernels behind it, handed to the dists unit by address (core/seam_ids_tails.mojo). No
-member family. Exports `mjunit_tails_v1` only."""
+"""THE TAIL FUNCTIONS' UNIT, FIRST RANGE OF THE LAWS, of the split C library (lane w822, 2026-12-24: out of the metricsfn unit;
+core/split_unit.mojo, core/law_ranges.mojo): the table mojolearn.special.tails.v1 (scipy.special's betainc .. gdtrc and the cdf,
+sf, ppf, isf, pdf and their logarithms of norm .. gamma, the seven first discrete distributions and core/contin_d64.mojo's 36),
+and the compiled loops and kernels behind it, handed to the dists unit by address (core/seam_ids_tails.mojo). The other ranges:
+the units tailsmore and tailslast. No member family. Exports `mjunit_tails_v1` only."""
 from core.function_schema_rows_tails import function_schema_rows_tails
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.law_ranges import LAW_RANGE_FIRST
+from core.law_unit_entries import tails_entry_address
 from core.member_schema_seam import schema_rows_put
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
-from core.seam_ids_tails import (
-    SEAM_TAILS_ENTRY, TAILS_ENTRY_LAUNCH_DEVICE, TAILS_ENTRY_METHOD_DEVICE, TAILS_ENTRY_METHOD_HOST,
-)
-# (the entries themselves, never core/seam_tails.mojo's names: a split build stages the split form over it in every unit, so
-# those would ask this unit again)
-from core.special_tails_device import dist_launch_device_v1, dist_method_device_v1
-from core.special_tails_host import dist_method_host_v1
+from core.seam_ids_tails import SEAM_LAW_ENTRY
 from core.split_unit import (
-    SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, SPLIT_OP_SEAM, split_code_of, split_int, split_not_here, split_put_result,
-    split_table_at, split_unit_fail, split_unit_hello,
+    SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, SPLIT_OP_SEAM, split_int, split_not_here, split_put_result, split_table_at,
+    split_unit_fail, split_unit_hello,
 )
 from core.split_unit_fn import split_put_function_route
 from core.split_unit_names import SPLIT_UNIT_TAILS
 from metricsfn.function_rows_special_tails import fn_special_tails_route_serves, fn_special_tails_route
 
 
-def _entry(which: Int) raises -> NativeDescriptorCall:
-    """Entry `which` of this library's column (each is referenced only on its column, as its callers in the single library)."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        if which == TAILS_ENTRY_METHOD_HOST:
-            return dist_method_host_v1
-    else:
-        if which == TAILS_ENTRY_METHOD_DEVICE:
-            return dist_method_device_v1
-        if which == TAILS_ENTRY_LAUNCH_DEVICE:
-            return dist_launch_device_v1
-    raise split_not_here("tails", "entry " + String(which) + " on this library's column")
-
-
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     """An entry's address (once per entry per process) or a function's schema row (twice per function per process)."""
     var seam = split_int(pp, np, 0)
-    if seam == SEAM_TAILS_ENTRY:
-        split_put_result(result, split_code_of(_entry(split_int(pp, np, 1))))
+    if seam == SEAM_LAW_ENTRY:
+        split_put_result(result, tails_entry_address[LAW_RANGE_FIRST]("tails", split_int(pp, np, 1)))
     elif seam == SEAM_FUNCTION_SCHEMA_ROWS:
         schema_rows_put(function_schema_rows_tails(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
     else:

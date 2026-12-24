@@ -233,6 +233,16 @@ scikit-learn:
   utils.graph.single_source_shortest_path_length.
 - top level: clone, get_config, set_config, config_context, show_versions.
 
+Lane w818 (2026-12-24; written, not compiled, not run) went through this list. Served by it: ENGLISH_STOP_WORDS,
+VALID_METRICS, VALID_METRICS_SPARSE, DistanceMetric, make_column_selector, export_text, export_graphviz, the three svmlight
+functions, clone, get_config, set_config, and the numerical functions of `utils`, `utils.extmath`, `utils.sparsefuncs` and
+`utils.random` (`functions/utils.json`, `utils_extmath.json`, `utils_sparsefuncs.json`, `utils_random.json`,
+`metrics_reduced.json`, `datasets_svmlight.json`, `base.json`, `tree.json`, `config.json`, `compose.json`). Served under
+another name: distance_metrics and kernel_metrics (the constants of `metrics.pairwise`), show_versions
+(`runtime_report`), resample (`resample.resample`), stable_cumsum (`cumsum`). The rest is out of scope or refused, each
+with its reason in `~/mojolearn-evidence/w818/names.tsv`: drawing objects, Python base classes and callbacks, helpers for
+writing Python estimators, bundled and downloaded data.
+
 ### By capability (this audit)
 
 SciPy, 186 capability rows (171 plannable):

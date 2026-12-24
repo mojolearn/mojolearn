@@ -29,7 +29,9 @@ A template's function names its "group", {"entry", "base", "stride", "ranks", "e
 "operation" is relative (base + stride * the row's "code" + operation), and an array with a "slot" gets the request words of
 that slot (address slot, rank word ranks + slot, extents from extents + 8 slot, dtype word dtypes + slot); the row's shapes
 stand in the group's "slots", the third in the words of "third" where the group states them, the fourth (lane w808) in the
-"words" of the group's "fourth", whose "entry" states the longer request's word counts. A row's "keywords" (whole params less
+"words" of the group's "fourth", whose "entry" states the longer request's word counts. A group's "tables" (lane w822),
+[{"from": <code>, "table": ..}] with rising codes, name the entry table of the rows from each code on in the place of the
+group's own: the ranges of core/law_ranges.mojo. A row's "keywords" (whole params less
 their pack: levy_stable's parameterization) are params of every function of the row, before device, packed in the group's
 "keyword" word.
 
@@ -120,6 +122,9 @@ def _templated_function(template, row, own, words, found):
     whole = copy.deepcopy(template.get("function") or {})
     whole.update(filled)
     whole["entry"] = dict(group["entry"], operation=group["base"] + group["stride"] * row["code"] + source["operation"])
+    for later in group.get("tables") or []:  # (lane w822) the entry table of the rows from a code on, a library unit each
+        if row["code"] >= later["from"]:
+            whole["entry"]["table"] = later["table"]
     shapes = {s["name"]: s for s in row.get("shapes") or []}
     slots = group.get("slots") or []
     fourth = group.get("fourth") if len(shapes) > 3 else None

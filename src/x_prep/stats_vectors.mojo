@@ -773,13 +773,20 @@ def _is_count(x: D64) -> Bool:
 
 @always_inline
 def _mass[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [X, k, STRIDE, STEP, PAR, N, LOG, OUT, FLAGS, GIVEN, POINTS]; t = point, its components at X + STEP t + STRIDE i (binary64
+    """The density or mass at point t under the one vector of parameters and number of trials of the call (`mass_at`)."""
+    mass_at[DIST](t, f, q, p(q, 4), p(q, 5))
+
+
+@always_inline
+def mass_at[DIST: Int](t: Int, f: FP, q: IP, par: Int, number: Int):
+    """(lane w816: the point's own k parameters at `par` and trials at `number`: x_prep/stats_vectors_many.mojo gives each point
+    its own.) q = [X, k, STRIDE, STEP, PAR, N, LOG, OUT, FLAGS, GIVEN, POINTS]; t = point, its components at X + STEP t + STRIDE i (binary64
     words). The density or mass, or (LOG) its logarithm, under the parameters PAR (k of them) and N (trials or draws). FLAGS, what
     a point is refused for, SH_FLAGS planes of POINTS float32 words (POINTS 0: none kept), 0 or 1 each: a component at 0 with a
     parameter below 1, a component below 0, one above 1, components that do not add up to 1 (within 1e-9, SciPy's rule), a
     component that is no whole number. GIVEN k - 1: the last component is what the others leave."""
     var k = p(q, 1)
-    var n = _get_d(f, p(q, 5))
+    var n = _get_d(f, number)
     var log_ = D64_ZERO
     var total = D64_ZERO
     var sum_a = D64_ZERO
@@ -788,7 +795,7 @@ def _mass[DIST: Int](t: Int, f: FP, q: IP):
     var least = D64_INF
     var most = D64_NEG_INF
     for i in range(k):  # the components
-        var a = _get_d(f, p(q, 4) + 2 * i)
+        var a = _get_d(f, par + 2 * i)
         var x: D64
         if i < p(q, 9):
             x = _get_d(f, p(q, 0) + 2 * (p(q, 3) * t + p(q, 2) * i))
@@ -848,14 +855,19 @@ def _mass[DIST: Int](t: Int, f: FP, q: IP):
 
 @always_inline
 def _moment[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [PAR, k, N, WHICH, OUT]; t = component i, or i k + j for the covariance (WHICH SHM_COV). With w_i = PAR_i over their
+    """q = [PAR, k, N, WHICH, OUT]; t = component i, or i k + j for the covariance (WHICH SHM_COV)."""
+    var r = moment_of[DIST](t, f, p(q, 0), p(q, 1), _get_d(f, p(q, 2)), p(q, 3))
+    _put_d(f, p(q, 4) + 2 * t, r)
+
+
+@always_inline
+def moment_of[DIST: Int](t: Int, f: FP, par: Int, k: Int, n: D64, which: Int) -> D64:
+    """Element t of the moment `which` under the k parameters at `par` and n trials. With w_i = PAR_i over their
     sum A, every covariance here is c (w_i [i = j] - w_i w_j) and every mean m w_i: Dirichlet c = 1 / (A + 1), m = 1;
     multinomial c = m = n (w_i = PAR_i); Dirichlet-multinomial c = n (n + A) / (1 + A); hypergeometric c = n (A - n) / (A - 1)."""
-    var k = p(q, 1)
-    var n = _get_d(f, p(q, 2))
     var total = D64_ZERO
     for u in range(k):  # the components
-        total = dadd(total, _get_d(f, p(q, 0) + 2 * u))
+        total = dadd(total, _get_d(f, par + 2 * u))
     comptime if DIST == SHD_MULTINOMIAL:
         total = D64_ONE
     elif DIST == SHD_HYPERGEOM:
@@ -863,11 +875,11 @@ def _moment[DIST: Int](t: Int, f: FP, q: IP):
             total = D64_ONE
     var i = t
     var j = t
-    if p(q, 3) == SHM_COV:
+    if which == SHM_COV:
         i = t // k
         j = t - i * k
-    var wi = ddiv(_get_d(f, p(q, 0) + 2 * i), total)
-    var wj = ddiv(_get_d(f, p(q, 0) + 2 * j), total)
+    var wi = ddiv(_get_d(f, par + 2 * i), total)
+    var wj = ddiv(_get_d(f, par + 2 * j), total)
     var m = n
     var c = n
     comptime if DIST == SHD_DIRICHLET:
@@ -881,9 +893,9 @@ def _moment[DIST: Int](t: Int, f: FP, q: IP):
         if dgt(total, D64_ONE):
             c = ddiv(dmul(n, dsub(total, n)), dsub(total, D64_ONE))
     var r = dmul(m, wi)
-    if p(q, 3) != SHM_MEAN:
+    if which != SHM_MEAN:
         r = dmul(c, dsub(wi if i == j else D64_ZERO, dmul(wi, wj)))
-    _put_d(f, p(q, 4) + 2 * t, r)
+    return r
 
 
 def sh_entropy_term_unit(t: Int, f: FP, q: IP):
@@ -897,15 +909,22 @@ def sh_entropy_term_unit(t: Int, f: FP, q: IP):
     if p(q, 3) != 0:
         r = dsub(sd_gammaln(a), dmul(dsub(a, D64_ONE), sd_digamma(a)))
     else:
-        var n = _get_d(f, p(q, 2))
-        if u == 0:
-            r = dmul(n, sd_entr(a))
-        for c in range(u * SH_COUNTS + 2, (u + 1) * SH_COUNTS + 2):  # one run's counts
-            var x = dfrom_int(c)
-            if dgt(x, n):
-                break
-            r = dadd(r, dmul(disc_pmf[DISC_BINOM](x, n, a, D64_ZERO), sd_gammaln(dadd(x, D64_ONE))))
+        r = count_entropy_run(u, _get_d(f, p(q, 2)), a)
     _put_d(f, p(q, 4) + 2 * t, r)
+
+
+@always_inline
+def count_entropy_run(u: Int, n: D64, a: D64) -> D64:
+    """Run u of one outcome's part of the multinomial entropy (`sh_entropy_term_unit`), a its probability."""
+    var r = D64_ZERO
+    if u == 0:
+        r = dmul(n, sd_entr(a))
+    for c in range(u * SH_COUNTS + 2, (u + 1) * SH_COUNTS + 2):  # one run's counts
+        var x = dfrom_int(c)
+        if dgt(x, n):
+            break
+        r = dadd(r, dmul(disc_pmf[DISC_BINOM](x, n, a, D64_ZERO), sd_gammaln(dadd(x, D64_ONE))))
+    return r
 
 
 def sh_entropy_unit(t: Int, f: FP, q: IP):
@@ -955,14 +974,20 @@ def sh_share_unit(t: Int, f: FP, q: IP):
 def sh_count_draw_unit(t: Int, f: FP, q: IP):
     """q = [PAR, k, N, HYPERGEOM, SEED, OUT]; t = sample. The counts of the k kinds one after the other, each the quantile of
     its distribution given those before it: binomial of the trials left, or hypergeometric of the draws and balls left."""
+    count_draws_at(t, f, q, p(q, 0), p(q, 2))
+
+
+@always_inline
+def count_draws_at(t: Int, f: FP, q: IP, par: Int, number: Int):
+    """`sh_count_draw_unit` with the sample's own k parameters at `par` and trials at `number`."""
     var k = p(q, 1)
-    var left = _get_d(f, p(q, 2))
+    var left = _get_d(f, number)
     var pool = D64_ZERO
     for i in range(k):  # the kinds
-        pool = dadd(pool, _get_d(f, p(q, 0) + 2 * i))
+        pool = dadd(pool, _get_d(f, par + 2 * i))
     var seed = _get_d(f, p(q, 4))
     for i in range(k):  # the kinds
-        var a = _get_d(f, p(q, 0) + 2 * i)
+        var a = _get_d(f, par + 2 * i)
         var x = left
         if i < k - 1:
             var u = sh_uniform(seed, t, i)

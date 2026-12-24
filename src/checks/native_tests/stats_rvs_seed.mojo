@@ -9,6 +9,7 @@ read) and no seed, which is seed 0. The conformance cases judge seed 0 alone (co
 a given seed the other way round, so every seed drew seed 0's values)."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
+from core.law_ranges import LAW_RANGE_FIRST
 from core.member_abi import MEMBER_F64
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
@@ -34,7 +35,7 @@ def _draws(seed: Int, given: Bool) raises -> List[Float64]:
     """beta.rvs(1, 1, size=_DRAWS, random_state=seed or None) through the functions' entry on the host's formulas."""
     var one: List[Float64] = [1.0]
     var size: List[Float64] = [Float64(_DRAWS)]
-    var host: NativeDescriptorCall = stats_dist_host_v1
+    var host: NativeDescriptorCall = stats_dist_host_v1[LAW_RANGE_FIRST]
     var compute: List[NativeDescriptorCall] = [host]
     var addresses = List[Int](length=STATS_DIST_ADDRESSES, fill=0)
     addresses[1] = Int(one.unsafe_ptr())

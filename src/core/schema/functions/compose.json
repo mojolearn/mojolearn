@@ -1,0 +1,36 @@
+{
+  "module": "compose",
+  "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, compose): scikit-learn 1.9.1 sklearn/compose/_column_transformer.py make_column_selector(pattern=None, *, dtype_include=None, dtype_exclude=None). Operation 4 of the text functions' entry (tokenizer/text_features_fn_entry.mojo) on tokenizer/column_selector.mojo.",
+  "note": "The entry takes what a selector reads of a data frame, its columns' names and dtypes, in every language; Python (pandas, Polars), R (data.frame), MATLAB (table) and Julia (a table) also take the frame itself (python_frame). The library calls nothing of the caller's, so the selector is called by the caller and ColumnTransformer takes the names it answers.",
+  "functions": [
+    {
+      "name": "column_selection",
+      "doc": "The names of the columns that a make_column_selector picks: those whose dtype is one of dtype_include's and none of dtype_exclude's, and in whose name the regular expression pattern is found. A dtype is named as pandas prints it ('float64', 'int64', 'object', 'category'), and in dtype_include and dtype_exclude also 'number', 'integer', 'floating' or 'datetime' for a family. Example: column_selection(['age', 'city'], ['int64', 'object'], dtype_include='number') is ['age'].",
+      "signature": ["columns", "dtypes", "pattern", "*", "dtype_include", "dtype_exclude"],
+      "python_frame": {"columns": "columns", "dtypes": "dtypes", "words": ["dtype_include", "dtype_exclude"]},
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.feature_extraction.text.v1", "operation": 4, "host": "tokenizer/text_features_fn_entry.mojo textfeat_fn_entry_v1", "device": "tokenizer/text_features_fn_entry.mojo textfeat_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 10, "floats": 0},
+      "entry_result": true, "dims": {},
+      "texts": [{"param": "columns", "address": 0, "length": {"int": 0}, "count": {"int": 5}}, {"param": "dtypes", "address": 1, "length": {"int": 1}, "count": {"int": 6}}, {"param": "pattern", "address": 2, "length": {"int": 2}}, {"param": "dtype_include", "address": 3, "length": {"int": 3}, "count": {"int": 7}}, {"param": "dtype_exclude", "address": 4, "length": {"int": 4}, "count": {"int": 8}}],
+      "arrays": [],
+      "params": [
+        {"name": "columns", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: make_column_selector can only be applied to a list of column names, got {repr}", "TypeError: make_column_selector can only be applied to a list of column names, got {repr}", "TypeError: make_column_selector can only be applied to a list of column names, got {repr}", "", "TypeError: make_column_selector can only be applied to a list of column names, got None"], "stage": "construct", "value": "list", "items": "text", "doc": "The names of the frame's columns, in order."},
+        {"name": "dtypes", "type": "ignored", "default": null, "kind_texts": ["TypeError: make_column_selector: dtypes is a list of dtype names, got {repr}", "TypeError: make_column_selector: dtypes is a list of dtype names, got {repr}", "TypeError: make_column_selector: dtypes is a list of dtype names, got {repr}", "", ""], "stage": "construct", "value": "list|None", "items": "text", "doc": "The dtype of each column, by name; read only with dtype_include or dtype_exclude."},
+        {"name": "pattern", "type": "ignored", "default": null, "none_flag_word": 9, "kind_texts": ["InvalidParameterError: The 'pattern' parameter of make_column_selector must be an instance of 'str' or None. Got {repr} instead.", "InvalidParameterError: The 'pattern' parameter of make_column_selector must be an instance of 'str' or None. Got {repr} instead.", "InvalidParameterError: The 'pattern' parameter of make_column_selector must be an instance of 'str' or None. Got {repr} instead.", "", ""], "stage": "construct", "value": "str|None", "doc": "A regular expression the name must hold a match of. None: every name."},
+        {"name": "dtype_include", "type": "ignored", "default": null, "kind_texts": ["TypeError: make_column_selector: dtype_include is a dtype name or a list of them, got {repr}", "TypeError: make_column_selector: dtype_include is a dtype name or a list of them, got {repr}", "TypeError: make_column_selector: dtype_include is a dtype name or a list of them, got {repr}", "", ""], "stage": "construct", "value": "str|list|None", "items": "text", "doc": "The dtypes picked. None: every dtype."},
+        {"name": "dtype_exclude", "type": "ignored", "default": null, "kind_texts": ["TypeError: make_column_selector: dtype_exclude is a dtype name or a list of them, got {repr}", "TypeError: make_column_selector: dtype_exclude is a dtype name or a list of them, got {repr}", "TypeError: make_column_selector: dtype_exclude is a dtype name or a list of them, got {repr}", "", ""], "stage": "construct", "value": "str|list|None", "items": "text", "doc": "The dtypes left out."}
+      ],
+      "outputs": [{"name": "columns", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The names picked, in the frame's order."}],
+      "conformance": {"refusal": {"param": "pattern", "kind": "int", "value": 1, "text": "InvalidParameterError: The 'pattern' parameter of make_column_selector must be an instance of 'str' or None. Got 1 instead."}}
+    }
+  ],
+  "objects": [
+    {
+      "name": "make_column_selector", "signature": ["pattern", "*", "dtype_include", "dtype_exclude"],
+      "doc": "A selector of a data frame's columns by dtype or name, for ColumnTransformer (scikit-learn's make_column_selector). It holds the rule and is called with a data frame, or with the columns' names and dtypes: numeric = make_column_selector(dtype_include='number'); ColumnTransformer([('scale', StandardScaler(), numeric(df))]).",
+      "methods": [
+        {"name": "__call__", "function": "column_selection", "signature": ["columns", "dtypes"]}
+      ]
+    }
+  ]
+}

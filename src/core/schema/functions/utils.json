@@ -1,0 +1,126 @@
+{
+  "module": "utils",
+  "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, scikit-learn's names still absent): scikit-learn 1.9.1 sklearn/utils/_chunking.py gen_batches and gen_even_slices, class_weight.py compute_class_weight and compute_sample_weight, extmath.py safe_sqr (sklearn.utils' own name), _indexing.py shuffle. Operations 0 .. 4 of mojolearn.utils.functions.v1 (x_prep/utils_fn_entry.mojo); shuffle is resample's operation 4 with replace=False, as scikit-learn's shuffle is.",
+  "note": "Out of scope, and why: check_array, check_X_y, as_float_array, assert_all_finite, column_or_1d, check_consistent_length, check_scalar, check_symmetric, check_random_state, indexable, safe_mask, Bunch, Tags, get_tags, deprecated, all_estimators and estimator_html_repr are tools for writing estimators in Python, which this library does not host: every call here admits its own arrays.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.utils.functions.v1", "host": "x_prep/utils_fn_entry.mojo utils_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 40, "floats": 1}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "n": {"type": "number", "required": true, "default": null, "pack": {"int": 27}, "integral_only": true,
+        "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead."},
+        "kind_texts": ["", "InvalidParameterError: The 'n' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n' parameter of {estimator} must be an int in the range [1, inf). Got None instead."],
+        "stage": "construct", "value": "int", "doc": "The size of the sequence to cut."},
+      "class_weight": {"type": "union", "required": true, "default": null, "pack": {"address": 3}, "dict_keys": "labels",
+        "forms": [{"accept": "none", "words": {"26": 0}}, {"accept": "spelling", "spellings": {"balanced": 1}, "enum_text": "InvalidParameterError: The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", "words": {"26": "code"}}, {"accept": "dict", "words": {"26": 2}}],
+        "kind_texts": ["InvalidParameterError: The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", "InvalidParameterError: The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", "InvalidParameterError: The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", "", "", "InvalidParameterError: The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", "InvalidParameterError: The 'class_weight' parameter of {estimator} must be an instance of 'dict', a str among {'balanced'} or None. Got {repr} instead.", ""],
+        "stage": "construct", "value": "dict|str|None", "doc": "'balanced': n_samples / (n_classes * the class's count); a dict {class: weight}, 1 for a class it does not name; None: every class weighs 1."}
+    }
+  },
+  "functions": [
+    {
+      "name": "gen_batches",
+      "doc": "Cut the numbers 0 to n - 1 into consecutive batches of batch_size, as sklearn.utils.gen_batches. Returns an int64 array of one row [start, stop) a batch, counted from 0 (scikit-learn generates slice objects). The last batch may be smaller; with min_batch_size a rest below it joins the batch before it. Example: gen_batches(7, 3) is [[0, 3], [3, 6], [6, 7]]; gen_batches(7, 3, min_batch_size=2) is [[0, 3], [3, 7]].",
+      "signature": ["n", "batch_size", "*", "min_batch_size", "device"],
+      "entry": {"operation": 0}, "entry_result": true,
+      "arrays": [],
+      "params": [
+        "n",
+        {"name": "batch_size", "type": "number", "required": true, "default": null, "pack": {"int": 28}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "ValueError: gen_batches got batch_size={repr}, must be positive"}, "kind_texts": ["", "TypeError: gen_batches got batch_size={repr}, must be an integer", "TypeError: gen_batches got batch_size={repr}, must be an integer", "TypeError: gen_batches got batch_size={repr}, must be an integer", "TypeError: gen_batches got batch_size=None, must be an integer"], "stage": "construct", "value": "int", "doc": "The size of a batch, at least 1."},
+        {"name": "min_batch_size", "type": "number", "default": 0, "pack": {"int": 29}, "integral_only": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'min_batch_size' parameter of gen_batches must be an int in the range [0, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'min_batch_size' parameter of gen_batches must be an int in the range [0, inf). Got {repr} instead.", "InvalidParameterError: The 'min_batch_size' parameter of gen_batches must be an int in the range [0, inf). Got {repr} instead.", "InvalidParameterError: The 'min_batch_size' parameter of gen_batches must be an int in the range [0, inf). Got {repr} instead.", "InvalidParameterError: The 'min_batch_size' parameter of gen_batches must be an int in the range [0, inf). Got None instead."], "stage": "construct", "value": "int", "doc": "The least size of the last batch."},
+        "device"
+      ],
+      "outputs": [{"name": "slices", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The batches, (n_batches, 2): first number and one past the last."}],
+      "conformance": {"refusal": {"param": "batch_size", "kind": "int", "value": 0, "text": "ValueError: gen_batches got batch_size=0, must be positive"}}
+    },
+    {
+      "name": "gen_even_slices",
+      "doc": "Cut the numbers 0 to n - 1 into n_packs consecutive slices whose sizes differ by at most one, the larger first, as sklearn.utils.gen_even_slices. Returns an int64 array of one row [start, stop) a slice, counted from 0 (scikit-learn generates slice objects); an empty slice is left out. Example: gen_even_slices(10, 3) is [[0, 4], [4, 7], [7, 10]].",
+      "signature": ["n", "n_packs", "*", "n_samples", "device"],
+      "entry": {"operation": 1}, "entry_result": true,
+      "arrays": [],
+      "params": [
+        "n",
+        {"name": "n_packs", "type": "number", "required": true, "default": null, "pack": {"int": 28}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_packs' parameter of gen_even_slices must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_packs' parameter of gen_even_slices must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_packs' parameter of gen_even_slices must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_packs' parameter of gen_even_slices must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_packs' parameter of gen_even_slices must be an int in the range [1, inf). Got None instead."], "stage": "construct", "value": "int", "doc": "The number of slices."},
+        {"name": "n_samples", "type": "number", "default": null, "none": 0, "none_flag_word": 30, "pack": {"int": 29}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_samples' parameter of gen_even_slices must be an int in the range [1, inf) or None. Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_samples' parameter of gen_even_slices must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of gen_even_slices must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of gen_even_slices must be an int in the range [1, inf) or None. Got {repr} instead.", ""], "stage": "construct", "value": "int|None", "doc": "The largest stop: a slice that would pass it ends there."},
+        "device"
+      ],
+      "outputs": [{"name": "slices", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The slices, (n_slices, 2): first number and one past the last."}],
+      "conformance": {"refusal": {"param": "n_packs", "kind": "int", "value": 0, "text": "InvalidParameterError: The 'n_packs' parameter of gen_even_slices must be an int in the range [1, inf). Got 0 instead."}}
+    },
+    {
+      "name": "compute_class_weight",
+      "doc": "The weight of each class, as sklearn.utils.compute_class_weight (and sklearn.utils.class_weight's): with 'balanced' n_samples / (n_classes * count), or with sample_weight the total weight over n_classes times the class's weight; with a dict its values. The classifiers' own class_weight uses the same rule. Returns float64, one weight per entry of classes. Labels are numbers or text. Example: compute_class_weight('balanced', classes=[0, 1], y=[1, 1, 1, 1, 0, 0]) is [1.5, 0.75]. Raises ValueError, in scikit-learn's words, when y holds a class that classes does not, or a dict names a class that is not there while another has no weight.",
+      "signature": ["class_weight", "*", "classes", "y", "sample_weight", "device"],
+      "entry": {"operation": 2}, "entry_result": true,
+      "dims": {"m": {"int": 2}, "t": {"int": 3}, "u": {"int": 12}, "v": {"int": 13}, "w": {"int": 20}},
+      "aux_counts": [{"address": 3, "count": {"int": 21}}],
+      "aux_keys": [{"address": 3, "keys": {"address": 4}, "length": {"int": 22}}],
+      "arrays": [
+        {"name": "classes", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 10}, "shape": "[u] or [u,v]", "pack": {"address": 1}, "doc": "The classes, in the order the weights are wanted; every class of y among them."},
+        {"name": "y", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 0}, "shape": "[m] or [m,t]", "pack": {"address": 0}, "doc": "The class of each sample, (n_samples,)."},
+        {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[w]", "optional": true, "pack": {"address": 2}, "doc": "The weight of each sample, read by 'balanced' alone. None: 1 each."}
+      ],
+      "params": ["class_weight", "device"],
+      "outputs": [{"name": "weight", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weight of classes[i], (n_classes,)."}],
+      "conformance": {"refusal": {"param": "class_weight", "kind": "str", "value": "auto", "text": "InvalidParameterError: The 'class_weight' parameter of compute_class_weight must be an instance of 'dict', a str among {'balanced'} or None. Got 'auto' instead."}}
+    },
+    {
+      "name": "compute_sample_weight",
+      "doc": "The weight of each sample from its class, as sklearn.utils.compute_sample_weight: compute_class_weight's weight of the sample's class; with several outputs (a matrix y of numbers, class_weight 'balanced') the product over the outputs. With indices the balanced weights are those of the subsample y[indices], repeated samples counted each time, and a class the subsample does not hold weighs 0. Returns float32 (scikit-learn: float64). A list of dicts, one per output, is not taken: multiply the answers of one call per column. Example: compute_sample_weight('balanced', [1, 1, 1, 1, 0, 0]) is [0.75, 0.75, 0.75, 0.75, 1.5, 1.5].",
+      "signature": ["class_weight", "y", "*", "indices", "device"],
+      "entry": {"operation": 3}, "entry_result": true,
+      "dims": {"m": {"int": 2}, "t": {"int": 3}, "k": {"int": 20}},
+      "aux_counts": [{"address": 3, "count": {"int": 21}}],
+      "aux_keys": [{"address": 3, "keys": {"address": 4}, "length": {"int": 22}}],
+      "arrays": [
+        {"name": "y", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 0}, "shape": "[m] or [m,t]", "pack": {"address": 0}, "doc": "The class of each sample, (n_samples,), or (n_samples, n_outputs) of numbers."},
+        {"name": "indices", "role": "indices", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[k]", "optional": true, "positions": true, "pack": {"address": 2}, "doc": "The samples of a subsample; with class_weight='balanced' only."}
+      ],
+      "params": ["class_weight", "device"],
+      "outputs": [{"name": "sample_weight", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The weights, (n_samples,)."}],
+      "conformance": {"refusal": {"param": "class_weight", "kind": "str", "value": "auto", "text": "InvalidParameterError: The 'class_weight' parameter of compute_sample_weight must be an instance of 'dict', a str among {'balanced'} or None. Got 'auto' instead."}}
+    },
+    {
+      "name": "safe_sqr",
+      "doc": "The square of every element, as sklearn.utils.safe_sqr: an array of X's shape, or for a sparse matrix the CSR matrix of the squared stored values. float32 (scikit-learn: X's dtype); X is not changed. Example: safe_sqr([1, 2, 3]) is [1, 4, 9].",
+      "signature": ["X", "*", "copy", "device"],
+      "entry": {"operation": 4}, "entry_result": true,
+      "dims": {},
+      "arrays": [
+        {"name": "X", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "shape": "[...]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The array, of any rank, or a sparse matrix."}
+      ],
+      "params": [
+        {"name": "copy", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.utils.safe_sqr: copy=False is not taken: the answer is a new array and X is not changed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True only: X is never changed."},
+        "device"
+      ],
+      "outputs": [{"name": "X", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The squares: a dense array, or a CSR matrix for a sparse X."}],
+      "conformance": {"refusal": {"param": "copy", "kind": "bool", "value": false, "text": "NotImplementedError: mojolearn.utils.safe_sqr: copy=False is not taken: the answer is a new array and X is not changed"}}
+    },
+    {
+      "name": "shuffle",
+      "doc": "Shuffle the rows of one or several arrays in the same order, as sklearn.utils.shuffle: resample without replacement. Each array keeps its dtype. The order comes from Mojolearn's own random stream, so it is not the one scikit-learn draws for the same seed, and an unseeded call gives the same order every time. Example: X, y = shuffle(X, y, random_state=0).",
+      "signature": ["arrays", "*", "random_state", "n_samples", "device"],
+      "entry": {"table": "mojolearn.resample.functions.v1", "operation": 4, "host": "resample/fn_entry.mojo resample_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 30, "floats": 2},
+      "note": "Two names, one body (AGENTS.md 'No duplicates': scikit-learn has both): resample's operation 4 with its replace word 0.",
+      "fixed": [{"int": 16, "value": 0}],
+      "dims": {"n": null, "c": null, "m": null},
+      "dim_params": {"m": {"int": 15, "fallback": "n"}},
+      "arrays": [
+        {"name": "arrays", "role": "data", "list": true, "named": true, "min_items": 0, "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16", "BF16", "C64", "C128", "BOOL", "DATETIME_NS", "DATETIME", "text"], "shape": "[n,...]", "pack": {"address": 0}, "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: {lengths}", "shape_text": "ValueError: mojolearn core C API: shuffle(): each of {name} is an array of rank 1 or more, got rank {got}", "doc": "The arrays to shuffle, in order, all with the same number of rows, each of any dtype and rank. One array given answers as itself, several as a list in their order; columns given by name (keys \"arrays.<column>\") answer by name."}
+      ],
+      "params": [
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "integral_only": true, "pack": {"int": 6}, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'random_state' parameter of shuffle must be an int in the range [0, 4294967295] or None. Got {repr} instead."}, "max": {"value": 4294967295, "inclusive": true, "text": "InvalidParameterError: The 'random_state' parameter of shuffle must be an int in the range [0, 4294967295] or None. Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'random_state' parameter of shuffle must be an int in the range [0, 4294967295] or None. Got {repr} instead.", "InvalidParameterError: The 'random_state' parameter of shuffle must be an int in the range [0, 4294967295] or None. Got {repr} instead.", "InvalidParameterError: The 'random_state' parameter of shuffle must be an int in the range [0, 4294967295] or None. Got {repr} instead.", ""], "stage": "fit_data", "value": "int|None", "doc": "Seed of the order. None is the fixed seed 0; scikit-learn draws a fresh one."},
+        {"name": "n_samples", "type": "number", "default": null, "none": -9223372036854775808, "integral_only": true, "pack": {"int": 15}, "kind_texts": ["", "InvalidParameterError: The 'n_samples' parameter of shuffle must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of shuffle must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of shuffle must be an int in the range [1, inf) or None. Got {repr} instead.", ""], "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_samples' parameter of shuffle must be an int in the range [1, inf) or None. Got {repr} instead."}, "stage": "fit_data", "value": "int|None", "doc": "The number of rows kept, at most the arrays' own; None keeps them all."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "shuffled", "kind": "data", "per_item": "arrays", "one_item_itself": true, "dtype": "as_item", "bound": "m", "count": {"output": "drawn", "at": 0}, "doc": "The shuffled arrays: a list in the given order (one array given: that array itself; columns given by name: a mapping by column)."},
+        {"name": "drawn", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 1, "hidden": true, "doc": "The rows drawn (0: the empty outputs)."}
+      ],
+      "conformance": {"refusal": {"param": "random_state", "kind": "float", "value": 1.5, "text": "InvalidParameterError: The 'random_state' parameter of shuffle must be an int in the range [0, 4294967295] or None. Got 1.5 instead."}}
+    }
+  ]
+}

@@ -91,3 +91,28 @@ comptime SEAM_CONDENSED_DISTANCES = 612
 #: addresses [the request's addresses (Int words), its ints (Int words), its floats (float64 words), the caller's Int
 #: (assigned the RESULT handle)]; ints after the id [the operation, the three counts]; no answer word.
 comptime SEAM_MATRIX_FN = 613
+
+# ---- resample/seam_pearson_ci.mojo (lane w816): the bootstrap intervals of Pearson's r (resample/pearson_ci.mojo
+# `pearson_bootstrap_intervals`, scipy.stats.bootstrap's own table operation), asked by
+# scipy.stats.pearsonr(..).confidence_interval(method=BootstrapMethod()) (x_prep/stats_measures_entry.mojo) once a call;
+# answered by the meta unit on every column.
+#: addresses [the d x n x 2 float32 pairs, the d float64 lower ends, the d float64 upper ends, the float64 level] (host);
+#: ints after the id [d, n, n_resamples, seed, method, alternative, batch]; the answer word is how many tests have a NaN end.
+comptime SEAM_PEARSON_CI = 614
+
+# ---- optimize/seam_program_points.mojo (lane w816): a scrambled Sobol' sequence's first points, and a UserObjective's program at
+# points (optimize/program_points.mojo), each asked by scipy.stats.sobol_indices of a function (x_prep/stats_kde_entry.mojo)
+# once a call; answered by the stats unit on every column.
+#: addresses [the n x d float64 points, the UInt64 seed] (host); ints after the id [n, d]; no answer word.
+comptime SEAM_SOBOL_POINTS = 615
+#: addresses [the rows x d float64 points (host), the public function's name (String), the caller's List[Float64] (assigned the
+#: rows x outputs values), the caller's Int (assigned the program's outputs)]; ints after the id [the UserObjective's handle,
+#: rows, d]; no answer word.
+comptime SEAM_PROGRAM_VALUES = 616
+
+# ---- decomposition/seam_sparse_product.mojo: the product of two sparse matrices (decomposition/sparse_product_run.mojo),
+# asked by utils.extmath.safe_sparse_dot (x_prep/utils_fn_entry.mojo) once a call; answered by the decomposition unit on
+# every column (lane w818). 617 since the merge with lane w816, whose three seams took 614 to 616 (lane w821).
+#: addresses [a's sparse descriptor, b's, the caller's Int (assigned the RESULT handle)]; ints after the id [a's dtype
+#: word, b's, the rows of a, the columns of a, the columns of b]; no answer word.
+comptime SEAM_SPARSE_PRODUCT = 617

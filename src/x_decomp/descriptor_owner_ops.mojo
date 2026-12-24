@@ -22,13 +22,14 @@ from x_decomp.cells import F32Ptr
 from x_decomp.exec_trait import Exec
 from x_decomp.pca_randomized import RDev
 from x_decomp.api import topn_desc_run, gather_run, lu_gesv_run
-from x_decomp.randomized_svd_owner import randomized_svd_run
+from x_decomp.randomized_svd_owner import randomized_range_finder_run, randomized_svd_run
 from x_decomp.als import AlsArgs
 from x_decomp.dictl import DlArgs
 from x_decomp.pls import PlsArgs
 from x_decomp.descriptor_ops import xd_f32, xd_i32, xd_float
 from x_decomp.descriptor_schema import (
     XD_ALS_FIT, XD_RANDOMIZED_SVD, XD_TOPN_DESC, XD_GATHER, XD_LU_GESV, XD_DICT_MB_PARTIAL, xd_dim,
+    RSVD_RANGE,
 )
 
 comptime F64Out = MutPointer[Float64, MutUntrackedOrigin]
@@ -110,6 +111,11 @@ def xd_owner_common_op[E: Exec, D: RDev, RES: Bool](op: Int, a: List[Int], p: Li
         var rows = xd_dim(p[0])
         var cols = xd_dim(p[1])
         var nc = xd_dim(p[2])
+        if p[7] >= RSVD_RANGE:
+            # lane w818: the range finder alone (utils.extmath.randomized_range_finder): a[1] its basis, nc its size
+            randomized_range_finder_run[E, D, RES](xd_f32(a[0]), xd_f32(a[1]), rows, cols, nc, p[4], p[7] == RSVD_RANGE,
+                                                   p[8])
+            return rows
         var deferred = p[9] != 0
         var status = List[Int32](length=1, fill=Int32(0))
         var finite_word = 0

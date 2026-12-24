@@ -48,10 +48,10 @@ diff --git a/x_prep/stats_vectors.mojo b/x_prep/stats_vectors.mojo
              st(f, p(q, 8) + b * p(q, 10) + t, Float32((flags >> b) & 1))
 @@ -561,7 +561,7 @@
      var r = dmul(m, wi)
-     if p(q, 3) != SHM_MEAN:
+     if which != SHM_MEAN:
          r = dmul(c, dsub(wi if i == j else D64_ZERO, dmul(wi, wj)))
--    _put_d(f, p(q, 4) + 2 * t, r)
-+    _put_d(f, p(q, 4) + 2 * t, dmul(D64_HALF, r))  # SABOTAGE w765b-vectors-halved: both columns
+-    return r
++    return dmul(D64_HALF, r)  # SABOTAGE w765b-vectors-halved: both columns
 
 
  def sh_entropy_term_unit(t: Int, f: FP, q: IP):

@@ -1,0 +1,16 @@
+diff --git a/x_prep/device.mojo b/x_prep/device.mojo
+--- a/x_prep/device.mojo
++++ b/x_prep/device.mojo
+@@ -517,3 +517,3 @@
+     comptime if HI - LO <= 1:
+-        _launch_kind[LO](ctx, f, q, total)
++        return  # SABOTAGE w821-span-silent: a span's leaf launches nothing
+     else:
+diff --git a/x_prep/host/program.mojo b/x_prep/host/program.mojo
+--- a/x_prep/host/program.mojo
++++ b/x_prep/host/program.mojo
+@@ -315,3 +315,3 @@
+     comptime if HI - LO <= 1:
+-        _host_kind[LO](total, f, q)
++        return  # SABOTAGE w821-span-silent: a span's leaf runs nothing
+     else:

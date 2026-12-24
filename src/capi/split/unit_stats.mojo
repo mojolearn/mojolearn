@@ -62,6 +62,9 @@ from optimize.transport_lp import transport_optimum
 from core.seam_ids_u3 import SEAM_CONDENSED_DISTANCES
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from spatial.distance_fn_entry import distance_condensed
+# lane w816: sobol_indices' points and a UserObjective's values at them (optimize/seam_program_points.mojo)
+from core.seam_ids_u3 import SEAM_PROGRAM_VALUES, SEAM_SOBOL_POINTS
+from optimize.program_points import program_values, sobol_points
 
 #: core/member_route_resolve.mojo MEMBER_ROUTE_KIND_NONE.
 comptime _KIND_NONE = -1
@@ -158,6 +161,16 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         distance_condensed[not MEMBER_ROUTE_COLUMN_HOST](split_int(aa, na, 0), split_int(pp, np, 1),
                                                          split_int(pp, np, 2), split_int(pp, np, 3),
                                                          split_int(aa, na, 1))
+        return
+    if seam == SEAM_SOBOL_POINTS:  # lane w816: once per sobol_indices call of a function, and the next one
+        sobol_points(split_int(aa, na, 0), split_int(pp, np, 1), split_int(pp, np, 2),
+                     MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[])
+        return
+    if seam == SEAM_PROGRAM_VALUES:
+        var where = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        var values = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[] = program_values(
+            split_int(pp, np, 1), split_int(aa, na, 0), split_int(pp, np, 2), split_int(pp, np, 3), where[], values[])
         return
     if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
         schema_rows_put(schema_rows_stats(split_int(pp, np, 1)), aa, na)

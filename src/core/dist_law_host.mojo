@@ -2,14 +2,14 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DISTRIBUTION OBJECTS' STEPS ON THE CPU COLUMN (lane w805, 2026-12-23): the companion `dist_law_host_v1` the route row
-names on a CPU library (metricsfn/function_rows_stats_dist.mojo), called by core/dist_law_entry.mojo with one method's list
+names on a CPU library (metricsfn/function_rows_dist_law.mojo), called by core/dist_law_entry.mojo with one method's list
 of steps (core/dist_law_words.mojo: THE REQUEST, DLS_*).
 
 The room is one list; each step runs over it before the next. A step's units are split in fixed chunks across the host's
-cores: the cells here, the base laws' methods in core/special_tails_host.mojo `host_dist_family` (reached through
-core/seam_tails.mojo: its entry is asked for once per call and handed to the steps) and the summaries in
-core/stats_dist_host.mojo `_host_run`, the bodies those tables run, so the bits never depend on the core count. The
-cell and the law are chosen once per step. No state."""
+cores: the cells here, the base laws' methods in core/dist_method_loop.mojo `host_dist_family` (compiled into this library:
+a search repeats them) and the summaries in core/stats_dist_host.mojo (through core/seam_dists.mojo: none stands in a search),
+the bodies those tables run, so the bits never depend on the core count. The cell and the law are chosen once per step. No
+state."""
 from core.dist_law_cells import (
     law_cell, law_cell_known, DLC_BLOCKS, DLC_COUNT, DLC_FOLD, DLC_HIST_BUILD, DLC_HIST_ENTROPY, DLC_HIST_EXPECT,
     DLC_HIST_MOMENT, DLC_PEAK, DLC_POINTS_ENTROPY, DLC_POINTS_EXPECT, DLC_POINTS_MOMENT, DLC_POINTS_PLACE, DLC_POINTS_SUM,
@@ -20,13 +20,13 @@ from core.dist_law_words import (
 )
 from core.fn_entry_kit import fn_copy_words, fn_lent
 from core.host_parallel import host_parallelize
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.dist_method_loop import host_dist_family
+from core.law_ranges import law_range_of
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_error, native_descriptor_report
-from core.seam_ids_tails import TAILS_METHOD_STRIDE
-from core.seam_tails import seam_dist_method_host
-from core.special_tails_eval import dist_discrete, ST_DIST_COUNT, TailsP
-from core.stats_dist_eval import DF_SUMMARY
-from core.stats_dist_host import _host_run
+from core.seam_dists import seam_dist_summary_host
+from core.special_tails_eval import dist_discrete, method_family, ST_DIST_COUNT, TF_COUNT, TailsP
+from core.stats_dist_eval import DK_STRIDE
 
 #: units per host task: a FIXED split; a unit that sums a parameter's nodes, a table or a block of a long sum is a task of its
 #: own few
@@ -59,8 +59,8 @@ def _host_cell[CELL: Int](units: Int, a: LawArgs, w: TailsP):
     host_parallelize(one, chunks, units * WORK)
 
 
-def _step(at: HostInts, w: TailsP, loop: NativeDescriptorCall) raises:
-    """One step that is no repeat (one compare per cell or law, once per step); `loop` the tail table's method loops."""
+def _step(at: HostInts, w: TailsP) raises:
+    """One step that is no repeat (one compare per cell or law, once per step)."""
     var kind = at[0]
     if kind == DLS_CELL:
         var a = LawArgs(at[3], at[4], at[5], at[6], at[7], at[8], at[9], at[10], at[11], at[12], at[13], at[14], at[15])
@@ -81,30 +81,35 @@ def _step(at: HostInts, w: TailsP, loop: NativeDescriptorCall) raises:
             third if discrete else (Int(w + at[9]) if summary else shapes), third, Int(w + (at[10] if summary else at[8])), 0]
         var lent = Int(request.unsafe_ptr())  # (the two tables' loops take their request by address)
         if summary:
-            comptime for d in range(ST_DIST_COUNT):
-                if at[1] == d:
-                    _host_run[d, DF_SUMMARY](lent, at[3])
-                    _ = len(request)  # (read through its address: named again past the call)
-                    return
-        else:
-            var status = loop(TAILS_METHOD_STRIDE * at[1] + at[3], lent, len(request), 0, 0, 0, 0, 0, 0, native_descriptor_error)
-            _ = len(request)
+            # (lane w822) a summary stands in no search (core/dist_law_run.mojo): the summaries' own compiled loop, by the law's
+            # range
+            var loop = seam_dist_summary_host(law_range_of(at[1]))
+            var status = loop(DK_STRIDE * at[1] + at[3], lent, len(request), 0, 0, 0, 0, 0, 0, native_descriptor_error)
+            _ = len(request)  # (read through its address: named again past the call)
             if status == 0:
                 return
+        else:
+            comptime for d in range(ST_DIST_COUNT):
+                if at[1] == d:
+                    comptime for f in range(TF_COUNT):
+                        if method_family(at[3]) == f:
+                            host_dist_family[d, f](lent, at[3])
+                            _ = len(request)
+                            return
     raise Error("RuntimeError: mojolearn.stats distribution objects (host): unknown step " + String(at[1]))
 
 
-def _steps(steps: HostInts, begin: Int, end: Int, w: TailsP, loop: NativeDescriptorCall) raises:
+def _steps(steps: HostInts, begin: Int, end: Int, w: TailsP) raises:
     """The steps from `begin` up to `end`, a repeat's own as often as it says."""
     var k = begin
     while k < end:  # driver-loop: over one method's steps
         var at = steps + k * DLS_WORDS
         if at[0] == DLS_REPEAT:
             for _ in range(at[1]):  # driver-loop: over the rounds of a search
-                _steps(steps, k + 1, k + 1 + at[2], w, loop)
+                _steps(steps, k + 1, k + 1 + at[2], w)
             k += at[2]
         else:
-            _step(at, w, loop)
+            _step(at, w)
         k += 1
 
 
@@ -117,7 +122,7 @@ def _run(a: HostInts, q: HostInts) raises:
         var at = q[3 + 2 * k]
         if q[4 + 2 * k] > 0:
             fn_copy_words(view[at : at + q[4 + 2 * k]], fn_lent[DType.uint64](a[2 + k], q[4 + 2 * k]))
-    _steps(HostInts(unsafe_from_address=a[1]), 0, q[2], w, seam_dist_method_host())
+    _steps(HostInts(unsafe_from_address=a[1]), 0, q[2], w)
     for k in range(DLR_ANSWERS):  # driver-loop: over the answers
         var at = 3 + 2 * (DLR_ARRAYS + k)
         if q[at + 1] > 0:

@@ -2875,6 +2875,24 @@ dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
   if (length(out) == 1L && is.null(.ml_fn_spec(path)$result_class)) out[[1L]] else out
 }
 
+# lane w818 (the manifest's "python_frame"): a data frame given for the column names (`keys[1]`) is its names, and its
+# columns' types by the names pandas prints (`keys[2]`, unless given). The names and types are read, never the data.
+.ml_frame_given <- function(given, keys) {
+  X <- given[[keys[[1L]]]]
+  if (!is.data.frame(X) || !is.null(given[[keys[[2L]]]])) return(given)
+  given[[keys[[1L]]]] <- names(X)
+  given[[keys[[2L]]]] <- vapply(X, .ml_frame_dtype, character(1), USE.NAMES = FALSE)
+  given
+}
+
+.ml_frame_dtype <- function(column) {
+  if (is.factor(column)) return("category")
+  if (inherits(column, c("POSIXct", "Date"))) return("datetime64[ns]")
+  if (inherits(column, "difftime")) return("timedelta64[ns]")
+  if (inherits(column, "integer64")) return("int64")
+  switch(typeof(column), integer = "int32", double = "float64", logical = "bool", complex = "complex128", "object")
+}
+
 # The call of `.ml_function_call`, its visible outputs ALWAYS as a named list (an output absent for these values is
 # not in it): the conformance replay (tests/testthat/test-function-conformance.R) reads each output by name.
 .ml_function_outputs <- function(path, arrays, values, extra) {
@@ -2895,6 +2913,7 @@ dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
   # twice)
   given <- c(values, extra, list(`__index_base__` = 1L))
   info <- .ml_fn_spec(path)
+  if (!is.null(info$frame)) given <- .ml_frame_given(given, info$frame)  # lane w818 (compose$column_selection alone)
   v <- .ml_values(path, given, readings = NULL)
   # lane W2-GEN (feature 9): an ARRAY LIST argument is an R list of arrays: its key once per item, in order (a
   # "named" list: each item keyed "<list>.<name>" by the list's names); the case replay may give the repeated keys

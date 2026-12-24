@@ -1,7 +1,7 @@
 {
   "module": "stats",
   "source": "lane w805 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md, scipy.stats): the distribution infrastructure of scipy.stats 1.18.1 (scipy/stats/_distribution_infrastructure.py, _new_distributions.py; rv_histogram of _continuous_distns.py; rv_discrete(values=) of _distn_infrastructure.py): the classes as \"objects\" that hold one array, the law, and the functions of a law behind their methods, on the typed entry core/dist_law_entry.mojo (table mojolearn.stats.objects.v1).",
-  "note": "THE C FORM: core/dist_law_entry.mojo THE REQUEST. A law is a float64 array whose first axis is core/dist_law_words.mojo's words and whose other axes are the shape of the distribution's parameters. SciPy's `method` keyword is refused in words: the core picks how a quantity is computed. SciPy's make_distribution(stats.gamma) answers a class that is then called with the shapes; here one call takes both.",
+  "note": "THE C FORM: core/dist_law_entry.mojo THE REQUEST. A law is a float64 array whose first axis is core/dist_law_words.mojo's words and whose other axes are the shape of the distribution's parameters. SciPy's `method` keyword (lane w820): each word runs the way it names (core/dist_law_entry.mojo LW_*, int 58) or is refused in words, by the schema where nothing here computes that way and by the entry where this law does not have it; None is the core's choice. SciPy's make_distribution(stats.gamma) answers a class that is then called with the shapes; here one call takes both.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -24,7 +24,13 @@
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
-      "method": {"type": "ignored", "default": null, "kind_texts": ["NotImplementedError: mojolearn.stats: method must be None; how a quantity is computed is not a choice of the call", "NotImplementedError: mojolearn.stats: method must be None; how a quantity is computed is not a choice of the call", "NotImplementedError: mojolearn.stats: method must be None; how a quantity is computed is not a choice of the call", "NotImplementedError: mojolearn.stats: method must be None; how a quantity is computed is not a choice of the call", "", "NotImplementedError: mojolearn.stats: method must be None; how a quantity is computed is not a choice of the call", "NotImplementedError: mojolearn.stats: method must be None; how a quantity is computed is not a choice of the call"], "stage": "construct", "value": "None", "doc": "Only None: every method has one way to be computed, the same on every device."},
+      "method": {"type": "enum", "default": null, "none": 0, "pack": {"int": 58}, "kind_texts": ["TypeError: mojolearn.stats: method must be None or a str, got {repr}", "TypeError: mojolearn.stats: method must be None or a str, got {repr}", "TypeError: mojolearn.stats: method must be None or a str, got {repr}", "", ""], "enum_text": "ValueError: mojolearn.stats: method {repr} is no way this quantity is computed", "stage": "construct", "value": "str|None"},
+      "density_method": {"type": "enum", "default": null, "none": 0, "pack": {"int": 58}, "spellings": {"formula": 1, "logexp": 2}, "kind_texts": ["TypeError: mojolearn.stats: method must be None or a str, got {repr}", "TypeError: mojolearn.stats: method must be None or a str, got {repr}", "TypeError: mojolearn.stats: method must be None or a str, got {repr}", "", ""], "enum_text": "ValueError: mojolearn.stats: method {repr} is not one of 'formula' and 'logexp'", "stage": "construct", "value": "str|None", "doc": "How it is computed. None: the logarithm by its formula, the density as the exponential of it. 'formula': the quantity's own formula (the density's only for a base distribution, at most shifted and scaled). 'logexp': the density as the exponential of its logarithm, or the logarithm of the density, which is minus infinity where the density is too small for a float64 number."},
+      "lower_method": {"type": "enum", "default": null, "none": 0, "pack": {"int": 58}, "spellings": {"formula": 1, "logexp": 2, "complement": 3, "subtraction": 5}, "refused": {"quadrature": "NotImplementedError: mojolearn.stats: method='quadrature' is not served: the density is not integrated here; use 'formula', 'logexp' or 'complement'"}, "kind_texts": ["TypeError: mojolearn.stats: method must be None or a str, got {repr}", "TypeError: mojolearn.stats: method must be None or a str, got {repr}", "TypeError: mojolearn.stats: method must be None or a str, got {repr}", "", ""], "enum_text": "ValueError: mojolearn.stats: method {repr} is not one of 'formula', 'logexp', 'complement', 'quadrature' and 'subtraction'", "stage": "construct", "value": "str|None", "doc": "How it is computed. None: by the formula, between two arguments by subtraction. 'formula': the quantity's own formula. 'logexp': the exponential of its logarithm, or the logarithm of the probability. 'complement': 1 less the upper tail, which loses a small lower tail. 'subtraction' (of two arguments only): the difference of the tails at each, from the smaller ones."},
+      "upper_method": {"type": "enum", "default": null, "none": 0, "pack": {"int": 58}, "spellings": {"formula": 1, "logexp": 2, "complement": 3, "addition": 6}, "refused": {"quadrature": "NotImplementedError: mojolearn.stats: method='quadrature' is not served: the density is not integrated here; use 'formula', 'logexp' or 'complement'"}, "kind_texts": ["TypeError: mojolearn.stats: method must be None or a str, got {repr}", "TypeError: mojolearn.stats: method must be None or a str, got {repr}", "TypeError: mojolearn.stats: method must be None or a str, got {repr}", "", ""], "enum_text": "ValueError: mojolearn.stats: method {repr} is not one of 'formula', 'logexp', 'complement', 'quadrature' and 'addition'", "stage": "construct", "value": "str|None", "doc": "How it is computed. None: by the formula, with two arguments by addition. 'formula': the quantity's own formula. 'logexp': the exponential of its logarithm, or the logarithm of the probability. 'complement': 1 less the lower tail, which loses a small upper tail. 'addition' (of two arguments only): the lower tail at the first and the upper tail at the second."},
+      "quantile_method": {"type": "enum", "default": null, "none": 0, "pack": {"int": 58}, "spellings": {"formula": 1, "complement": 3, "inversion": 7}, "kind_texts": ["TypeError: mojolearn.stats: method must be None or a str, got {repr}", "TypeError: mojolearn.stats: method must be None or a str, got {repr}", "TypeError: mojolearn.stats: method must be None or a str, got {repr}", "", ""], "enum_text": "ValueError: mojolearn.stats: method {repr} is not one of 'formula', 'complement' and 'inversion'", "stage": "construct", "value": "str|None", "doc": "How it is computed. None: in closed form where there is one, else by the search. 'formula': the closed form (refused where there is none). 'complement': the other tail's inverse of 1 less the probability, which loses a small probability. 'inversion': the search for the value whose probability is reached."},
+      "spread_method": {"type": "enum", "default": null, "none": 0, "pack": {"int": 58}, "spellings": {"formula": 1, "quadrature": 4}, "refused": {"transform": "NotImplementedError: mojolearn.stats: method='transform' is not served: no central moment is made of raw ones here; use 'formula' or 'quadrature'", "normalize": "NotImplementedError: mojolearn.stats: method='normalize' is not served: it makes no variance; use 'formula' or 'quadrature'", "cache": "NotImplementedError: mojolearn.stats: method='cache' is not served: no moment is kept between calls; use 'formula' or 'quadrature'"}, "kind_texts": ["TypeError: mojolearn.stats: method must be None or a str, got {repr}", "TypeError: mojolearn.stats: method must be None or a str, got {repr}", "TypeError: mojolearn.stats: method must be None or a str, got {repr}", "", ""], "enum_text": "ValueError: mojolearn.stats: method {repr} is not one of 'formula', 'transform', 'normalize', 'quadrature' and 'cache'", "stage": "construct", "value": "str|None", "doc": "How it is computed. None: in closed form where there is one, else by quadrature. 'formula': the closed form of a base distribution (refused where there is none). 'quadrature': the integral of the squared distance from the mean over the probabilities, for a discrete distribution the sum over its numbers."},
+      "standard_method": {"type": "enum", "default": null, "none": 0, "pack": {"int": 58}, "spellings": {"formula": 1, "normalize": 12}, "refused": {"general": "NotImplementedError: mojolearn.stats: method='general' is not available: no result for every distribution gives a standardized moment of order 3 or 4", "transform": "NotImplementedError: mojolearn.stats: method='transform' is not served: no central moment is made of raw ones here; use 'normalize'", "cache": "NotImplementedError: mojolearn.stats: method='cache' is not served: no moment is kept between calls; use 'formula' or 'normalize'"}, "kind_texts": ["TypeError: mojolearn.stats: method must be None or a str, got {repr}", "TypeError: mojolearn.stats: method must be None or a str, got {repr}", "TypeError: mojolearn.stats: method must be None or a str, got {repr}", "", ""], "enum_text": "ValueError: mojolearn.stats: method {repr} is not one of 'formula', 'general', 'transform', 'normalize' and 'cache'", "stage": "construct", "value": "str|None", "doc": "How it is computed. None or 'normalize': the central moment over the standard deviation to its order. 'formula': the closed form of a base distribution, at most shifted and scaled (refused for any other)."},
       "order": {"type": "number", "default": 1, "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: Argument `order` of `moment` must be a finite integer greater than or equal to 0.", "ValueError: Argument `order` of `moment` must be a finite integer greater than or equal to 0."], "stage": "construct", "value": "int", "doc": "The order of the moment, a whole number from 0."},
       "rng": {"type": "number", "default": null, "none": 0, "none_flag_word": 57, "truncate": true, "pack": {"int": 56}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats: rng must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new seed at every call)."},
       "size": {"type": "int_list", "default": null, "pack": {"address": 6}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.stats: a shape must be an int or a tuple of ints, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.stats: a shape must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats: a shape must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats: a shape must be an int or a tuple of ints, got {type}", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The shape of the draws, which loc and scale broadcast to; None is their own broadcast shape."}
@@ -34,135 +40,135 @@
     {
       "name": "distribution_pdf", "entry": {"operation": 0},
       "doc": "Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64: the base distribution's density under the change of variable of each transformation, a mixture's the weighted sum. A discrete distribution's is infinite where it has mass. The same bits come out on the CPU and on every GPU. Example: of the law of logistic_distribution() at 0 it is 0.25.",
-      "signature": ["law", "x", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "loc", "scale"], "params": ["method", "device"],
+      "signature": ["law", "x", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "loc", "scale"], "params": [{"like": "density_method", "name": "method"}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The density at each point."}]
     },
     {
       "name": "distribution_logpdf", "entry": {"operation": 1},
       "doc": "Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)), float64, formed as a logarithm throughout. Example: of the law of uniform_distribution(0, 1) at 0.5 it is 0.",
-      "signature": ["law", "x", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "loc", "scale"], "params": ["method", "device"],
+      "signature": ["law", "x", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "loc", "scale"], "params": [{"like": "density_method", "name": "method"}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the density at each point."}]
     },
     {
       "name": "distribution_pmf", "entry": {"operation": 2},
       "doc": "Probability of each point under a discrete distribution made here (scipy.stats' X.pmf(x)), float64; 0 under a continuous one. Example: of the law of discrete_distribution([1, 2], [0.25, 0.75]) at 2 it is 0.75.",
-      "signature": ["law", "x", "loc", "*", "method", "device"], "arrays": ["law", "x", "loc"], "params": ["method", "device"],
+      "signature": ["law", "x", "loc", "*", "method", "device"], "arrays": ["law", "x", "loc"], "params": [{"like": "density_method", "name": "method"}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability of each point."}]
     },
     {
       "name": "distribution_logpmf", "entry": {"operation": 3},
       "doc": "Logarithm of the probability of each point under a discrete distribution made here (scipy.stats' X.logpmf(x)), float64; minus infinity under a continuous one.",
-      "signature": ["law", "x", "loc", "*", "method", "device"], "arrays": ["law", "x", "loc"], "params": ["method", "device"],
+      "signature": ["law", "x", "loc", "*", "method", "device"], "arrays": ["law", "x", "loc"], "params": [{"like": "density_method", "name": "method"}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the probability of each point."}]
     },
     {
       "name": "distribution_cdf", "entry": {"operation": 4},
       "doc": "Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the probability of a value at most x, or with y of one above x and at most y (its negative where y is below x). Every tail is formed from the smaller one of its base distribution. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.25.",
-      "signature": ["law", "x", "y", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "y", "loc", "scale"], "params": ["method", "device"],
+      "signature": ["law", "x", "y", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "y", "loc", "scale"], "params": [{"like": "lower_method", "name": "method"}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability for each point."}]
     },
     {
       "name": "distribution_logcdf", "entry": {"operation": 5},
       "doc": "Logarithm of distribution_cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number).",
-      "signature": ["law", "x", "y", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "y", "loc", "scale"], "params": ["method", "device"],
+      "signature": ["law", "x", "y", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "y", "loc", "scale"], "params": [{"like": "lower_method", "name": "method"}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the probability for each point."}]
     },
     {
       "name": "distribution_ccdf", "entry": {"operation": 6},
-      "doc": "Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, never formed as 1 less the other. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.75.",
-      "signature": ["law", "x", "y", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "y", "loc", "scale"], "params": ["method", "device"],
+      "doc": "Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.75.",
+      "signature": ["law", "x", "y", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "y", "loc", "scale"], "params": [{"like": "upper_method", "name": "method"}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability for each point."}]
     },
     {
       "name": "distribution_logccdf", "entry": {"operation": 7},
       "doc": "Logarithm of distribution_ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails.",
-      "signature": ["law", "x", "y", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "y", "loc", "scale"], "params": ["method", "device"],
+      "signature": ["law", "x", "y", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "y", "loc", "scale"], "params": [{"like": "upper_method", "name": "method"}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the probability for each point."}]
     },
     {
       "name": "distribution_icdf", "entry": {"operation": 8},
       "doc": "Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself. Example: of the law of uniform_distribution(0, 2) at 0.25 it is 0.5.",
-      "signature": ["law", "p", "loc", "scale", "*", "method", "device"], "arrays": ["law", "p", "loc", "scale"], "params": ["method", "device"],
+      "signature": ["law", "p", "loc", "scale", "*", "method", "device"], "arrays": ["law", "p", "loc", "scale"], "params": [{"like": "quantile_method", "name": "method"}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The value for each probability."}]
     },
     {
       "name": "distribution_ilogcdf", "entry": {"operation": 9},
       "doc": "Inverse of the logarithm of the cumulative distribution function (scipy.stats' X.ilogcdf(logp)), float64, for probabilities far below the smallest float64 too. Example: of the law of uniform_distribution(0, 2) at log 0.25 it is 0.5.",
-      "signature": ["law", "logp", "*", "method", "device"], "arrays": ["law", "logp"], "params": ["method", "device"],
+      "signature": ["law", "logp", "*", "method", "device"], "arrays": ["law", "logp"], "params": [{"like": "method", "spellings": {"complement": 3, "inversion": 7}, "refused": {"formula": "NotImplementedError: mojolearn.stats: method='formula' is not served: the value of a probability's logarithm is searched for, 'inversion'"}, "doc": "How it is computed: None or 'inversion', the search for the value whose probability is reached; 'complement', the other tail's inverse of the logarithm of 1 less the probability, which loses a small probability."}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The value for each logarithm."}]
     },
     {
       "name": "distribution_iccdf", "entry": {"operation": 10},
       "doc": "Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value whose probability from above is p. Example: of the law of uniform_distribution(0, 2) at 0.25 it is 1.5.",
-      "signature": ["law", "p", "loc", "scale", "*", "method", "device"], "arrays": ["law", "p", "loc", "scale"], "params": ["method", "device"],
+      "signature": ["law", "p", "loc", "scale", "*", "method", "device"], "arrays": ["law", "p", "loc", "scale"], "params": [{"like": "quantile_method", "name": "method"}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The value for each probability."}]
     },
     {
       "name": "distribution_ilogccdf", "entry": {"operation": 11},
       "doc": "Inverse of the logarithm of the complementary cumulative distribution function (scipy.stats' X.ilogccdf(logp)), float64.",
-      "signature": ["law", "logp", "*", "method", "device"], "arrays": ["law", "logp"], "params": ["method", "device"],
+      "signature": ["law", "logp", "*", "method", "device"], "arrays": ["law", "logp"], "params": [{"like": "method", "spellings": {"complement": 3, "inversion": 7}, "refused": {"formula": "NotImplementedError: mojolearn.stats: method='formula' is not served: the value of a probability's logarithm is searched for, 'inversion'"}, "doc": "How it is computed: None or 'inversion', the search for the value whose probability is reached; 'complement', the other tail's inverse of the logarithm of 1 less the probability, which loses a small probability."}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The value for each logarithm."}]
     },
     {
       "name": "distribution_mode", "entry": {"operation": 16},
       "doc": "The value at which the density (a discrete distribution's probability) is largest (scipy.stats' X.mode()), float64. Known for the common base distributions, shifted and scaled; else the densest of 129 quantiles, refined 22 times between its neighbours, to about the square root of the float64 precision, as a maximum allows. Example: of the law of normal_distribution(2, 1) it is 2.",
-      "signature": ["law", "*", "method", "device"], "arrays": ["law"], "params": ["method", "device"],
+      "signature": ["law", "*", "method", "device"], "arrays": ["law"], "params": [{"like": "method", "spellings": {"formula": 1, "optimization": 9}, "doc": "How it is computed. None: the known mode where there is one, else the search. 'formula': the known mode (refused where there is none). 'optimization': the search among the quantiles."}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mode."}]
     },
     {
       "name": "distribution_median", "entry": {"operation": 17},
       "doc": "The median of a distribution made here (scipy.stats' X.median()), float64: distribution_icdf at one half. Example: of the law of uniform_distribution(0, 2) it is 1.",
-      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": ["method", "device"],
+      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": [{"like": "method", "spellings": {"icdf": 8}, "refused": {"formula": "NotImplementedError: mojolearn.stats: method='formula' is not served: the median is the inverse distribution function at 1/2, 'icdf'"}, "doc": "How it is computed: None or 'icdf', the inverse of the distribution function at 1/2."}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The median."}]
     },
     {
       "name": "distribution_mean", "entry": {"operation": 18},
       "doc": "The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no end. Example: of the law of uniform_distribution(0, 2) it is 1.",
-      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": ["method", "device"],
+      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": [{"like": "method", "spellings": {"formula": 1, "quadrature": 4}, "refused": {"transform": "NotImplementedError: mojolearn.stats: method='transform' is not available: a mean is made of no other moment", "cache": "NotImplementedError: mojolearn.stats: method='cache' is not served: no moment is kept between calls; use 'formula' or 'quadrature'"}, "doc": "How it is computed. None: in closed form where there is one, else by quadrature. 'formula': the closed form of a base distribution (refused where there is none). 'quadrature': the integral of the values over their probabilities, for a discrete distribution the sum over its numbers."}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean."}]
     },
     {
       "name": "distribution_variance", "entry": {"operation": 19},
       "doc": "The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as distribution_mean is. Example: of the law of normal_distribution(0, 2) it is 4.",
-      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": ["method", "device"],
+      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": [{"like": "spread_method", "name": "method"}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The variance."}]
     },
     {
       "name": "distribution_standard_deviation", "entry": {"operation": 20},
       "doc": "The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of distribution_variance.",
-      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": ["method", "device"],
+      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": [{"like": "spread_method", "name": "method"}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standard deviation."}]
     },
     {
       "name": "distribution_skewness", "entry": {"operation": 21},
       "doc": "The skewness of a distribution made here (scipy.stats' X.skewness()), float64: its third standardized moment. Example: of any normal law it is 0.",
-      "signature": ["law", "*", "method", "device"], "arrays": ["law"], "params": ["method", "device"],
+      "signature": ["law", "*", "method", "device"], "arrays": ["law"], "params": [{"like": "standard_method", "name": "method"}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The skewness."}]
     },
     {
       "name": "distribution_kurtosis", "entry": {"operation": 22},
       "doc": "The kurtosis of a distribution made here (scipy.stats' X.kurtosis(convention='non-excess')), float64: its fourth standardized moment, or with 'excess' that less 3. Example: of any normal law it is 3.",
       "signature": ["law", "*", "method", "convention", "device"], "arrays": ["law"],
-      "params": ["method", {"name": "convention", "type": "enum", "default": "non-excess", "fold": "lower", "spellings": {"non-excess": 0, "excess": 1}, "pack": {"int": 55}, "enum_text": "ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}.", "kind_texts": ["ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}.", "ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}.", "ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}.", "", "ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}."], "stage": "construct", "value": "str", "doc": "'non-excess', where a normal distribution has 3, or 'excess', where it has 0."}, "device"],
+      "params": [{"like": "standard_method", "name": "method"}, {"name": "convention", "type": "enum", "default": "non-excess", "fold": "lower", "spellings": {"non-excess": 0, "excess": 1}, "pack": {"int": 55}, "enum_text": "ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}.", "kind_texts": ["ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}.", "ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}.", "ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}.", "", "ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}."], "stage": "construct", "value": "str", "doc": "'non-excess', where a normal distribution has 3, or 'excess', where it has 0."}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The kurtosis."}]
     },
     {
       "name": "distribution_moment", "entry": {"operation": 23},
       "doc": "A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as distribution_mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. Example: the raw moment of order 2 of the law of uniform_distribution(0, 1) is 1 / 3.",
       "signature": ["law", "order", "kind", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"],
-      "params": ["order", {"name": "kind", "type": "enum", "default": "raw", "fold": "lower", "spellings": {"raw": 0, "central": 1, "standardized": 2}, "pack": {"int": 55}, "enum_text": "ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}.", "kind_texts": ["ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}.", "ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}.", "ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}.", "", "ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}."], "stage": "construct", "value": "str", "doc": "'raw', 'central' or 'standardized'."}, "method", "device"],
+      "params": ["order", {"name": "kind", "type": "enum", "default": "raw", "fold": "lower", "spellings": {"raw": 0, "central": 1, "standardized": 2}, "pack": {"int": 55}, "enum_text": "ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}.", "kind_texts": ["ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}.", "ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}.", "ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}.", "", "ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}."], "stage": "construct", "value": "str", "doc": "'raw', 'central' or 'standardized'."}, {"like": "method", "spellings": {"formula": 1, "quadrature": 4, "general": 11, "normalize": 12}, "refused": {"transform": "NotImplementedError: mojolearn.stats: method='transform' is not served: no moment is made of others about another place here; use 'formula' or 'quadrature'", "cache": "NotImplementedError: mojolearn.stats: method='cache' is not served: no moment is kept between calls; use 'formula' or 'quadrature'"}, "doc": "How it is computed. None: in closed form where there is one, else by quadrature; a standardized moment by 'normalize'. 'formula': the closed form of a base distribution (refused where there is none). 'general': the moments every distribution shares, of order 0, the central one of order 1, the standardized ones of order 1 and 2. 'normalize': a standardized moment as the central one over the standard deviation to its order. 'quadrature': a raw or central moment as the integral over the probabilities, for a discrete distribution the sum over its numbers."}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The moment."}]
     },
     {
       "name": "distribution_entropy", "entry": {"operation": 24},
       "doc": "The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats' X.entropy()), float64: the mean of minus the log density. Example: of the law of uniform_distribution(0, 1) it is 0.",
-      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": ["method", "device"],
+      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": [{"like": "method", "spellings": {"formula": 1, "quadrature": 4}, "refused": {"logexp": "NotImplementedError: mojolearn.stats: method='logexp' is not served: the entropy is not made of its logarithm here; use 'formula' or 'quadrature'"}, "doc": "How it is computed. None: in closed form where there is one, else by quadrature. 'formula': the closed form of one base distribution (refused where there is none). 'quadrature': the integral of minus the density's logarithm over the probabilities, for a discrete distribution the sum over its numbers."}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The entropy."}]
     },
     {
       "name": "distribution_logentropy", "entry": {"operation": 25},
       "doc": "The logarithm of distribution_entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm SciPy answers as a complex number. Example: of the law of logistic_distribution() it is log 2.",
-      "signature": ["law", "*", "method", "device"], "arrays": ["law"], "params": ["method", "device"],
+      "signature": ["law", "*", "method", "device"], "arrays": ["law"], "params": [{"like": "method", "spellings": {"logexp": 2}, "refused": {"formula": "NotImplementedError: mojolearn.stats: method='formula' is not served: the logarithm is taken of the entropy, 'logexp'", "quadrature": "NotImplementedError: mojolearn.stats: method='quadrature' is not served: the logarithm is taken of the entropy, 'logexp'"}, "doc": "How it is computed: None or 'logexp', the logarithm of the entropy."}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the entropy."}]
     },
     {
@@ -178,7 +184,7 @@
       "name": "distribution_sample", "entry": {"operation": 27},
       "doc": "Random draws from a distribution made here (scipy.stats' X.sample(shape=(), rng=None)), float64, of the given shape followed by that of the distribution's parameters: draw i is the value of the i-th uniform of the counter-based stream that rng seeds, so one seed gives the same draws on every device (they are not NumPy's).",
       "signature": ["law", "shape", "*", "method", "rng", "device"], "aux_counts": [{"address": 6, "count": {"int": 54}}], "arrays": ["law"],
-      "params": [{"like": "size", "name": "shape", "doc": "The shape of the draws; None is one draw for each of the distribution's parameters."}, "method", "rng", "device"],
+      "params": [{"like": "size", "name": "shape", "doc": "The shape of the draws; None is one draw for each of the distribution's parameters."}, {"like": "method", "spellings": {"inverse_transform": 10}, "refused": {"formula": "NotImplementedError: mojolearn.stats: method='formula' is not served: every draw is a uniform number through the quantile, 'inverse_transform'"}, "doc": "How a draw is made: None or 'inverse_transform', a uniform number through the inverse of the distribution function."}, "rng", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The draws."}]
     },
     {

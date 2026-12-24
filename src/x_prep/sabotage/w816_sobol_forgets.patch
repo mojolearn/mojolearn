@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_sensitivity.mojo b/x_prep/stats_sensitivity.mojo
+--- a/x_prep/stats_sensitivity.mojo
++++ b/x_prep/stats_sensitivity.mojo
+@@ -179,4 +179,4 @@
+     var from_ = p(q, 3) + 2 * (v * r + k - m)
+     if k < m:
+-        from_ = p(q, 0) + 2 * (v * m + k) if v < half else p(q, 1) + 2 * ((v - half) * m + k)
++        from_ = p(q, 1) + 2 * ((v % half) * m + k)  # SABOTAGE w816-sobol-forgets: the total order's earlier draws for both, both columns
+     _put_d(f, p(q, 6) + 2 * t, _get_d(f, from_))

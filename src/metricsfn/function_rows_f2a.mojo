@@ -49,7 +49,10 @@ from x_prep.stats_transforms_entry import stats_transforms_fn_v1, SY_FN_ABI, SY_
 from x_prep.stats_nulls_entry import stats_nulls_fn_v1, SX_FN_ABI, SX_FN_OPERATION_COUNT
 # lane w810: scipy.stats' normal_inverse_gamma and random_table, one core entry for both columns
 from x_prep.stats_joint_entry import stats_joint_fn_v1, SX2_FN_ABI, SX2_FN_OPERATION_COUNT
-from x_prep.stats_kde_entry import stats_kde_fn_v1, KE_FN_ABI, KE_FN_OPERATION_COUNT
+from x_prep.stats_kde_entry import stats_kde_fn_v1, KE_FN_ABI, KE_FN_OPERATION_COUNT, KE_LAW_SLOT
+# lane w816: the distribution objects' compute entry of each column (metricsfn/function_rows_dist_law.mojo's own), for the
+# quantiles of sobol_indices' variables; core/seam_law_objects.mojo: inlined in the single library, the laws unit's in a split one
+from core.seam_law_objects import seam_law_objects_device, seam_law_objects_host
 # the scorecard operations (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import seam_scorecard_ops_host, seam_scorecard_ops_device
 
@@ -138,6 +141,12 @@ def fn_f2a_route(table: String) raises -> FunctionRoute:
         # lane w810: the two joint distributions' programs run on this column's x_prep route; no companion
         return FunctionRoute(EntryRef(stats_joint_fn_v1, entry_ref_word(m, v, SX2_FN_OPERATION_COUNT)))
     if table == KE_FN_ABI:
-        # lane w810: the kernel densities' and sensitivity indices' programs run on this column's x_prep route; no companion
-        return FunctionRoute(EntryRef(stats_kde_fn_v1, entry_ref_word(m, v, KE_FN_OPERATION_COUNT)))
+        # lane w810: the kernel densities' and sensitivity indices' programs run on this column's x_prep route; lane w816: the
+        # companion is this column's compute entry of the distribution objects (sobol_indices' dists)
+        var route = FunctionRoute(EntryRef(stats_kde_fn_v1, entry_ref_word(m, v, KE_FN_OPERATION_COUNT)))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            route.companion(KE_LAW_SLOT, seam_law_objects_host())
+        else:
+            route.companion(KE_LAW_SLOT, seam_law_objects_device())
+        return route^
     raise Error("RuntimeError: mojolearn core: no F2a function row for table '" + table + "'")

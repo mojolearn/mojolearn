@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DISTRIBUTIONS' SUMMARIES ON A GPU COLUMN (lane w705b, 2026-12-23): the companion entry `stats_dist_device_v1` the
-route row names on a GPU library (metricsfn/function_rows_stats_dist.mojo), called by core/stats_dist_entry.mojo once
+route row names on a GPU library (metricsfn/dist_row.mojo), called by core/stats_dist_entry.mojo once
 per answered array with the plan it made. The request is core/stats_dist_host.mojo's.
 
 THE DEVICE WORK, core/special_tails_device.mojo's form: one upload of the plan and of each present operand's elements as
@@ -24,10 +24,11 @@ from core.neural_context import process_ctx
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.device_write import land_words
+from core.law_ranges import law_range_begin
 from core.seam_ids_tails import TAILS_METHOD_STRIDE
 from core.seam_tails import seam_dist_method_device
 from core.special_tails_eval import (
-    TailsP, dist_discrete, TAILS_PLAN_WORDS, TP_BEYOND, TP_N, ST_AFFINE, ST_DIST_COUNT, ST_RVS,
+    TailsP, dist_discrete, TAILS_PLAN_WORDS, TP_BEYOND, TP_N, ST_AFFINE, ST_RVS,
 )
 from core.tails_request import _bytes_up, _operand_bytes, request_words
 from core.stats_dist_eval import (
@@ -132,22 +133,46 @@ def _device_run[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, kind: Int) 
     _ = b5^
 
 
-def _device_dispatch(operation: Int, aa: Int) raises:
-    """The instantiated kernel of `operation` (one compare per distribution and family, once per call)."""
+def dist_summary_launch_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """`launch_dist_summary` as a step of a distribution object calls it (core/seam_dists.mojo): operation DK_STRIDE d + kind, d a
+    law of the range; addresses 0 the caller's DeviceContext, 1 the plan, 2 .. 7 the operands, 8 the answer, places in device
+    memory; ints 0 the element count; every other word is unread. The caller holds the buffers to its wait, and the device-work
+    lock."""
+    try:
+        var dist = operation // DK_STRIDE
+        var ctx = MutPointer[DeviceContext, MutUntrackedOrigin](
+            unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[0])
+        var n = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[0]
+        comptime for d in range(law_range_begin(RANGE), law_range_begin(RANGE + 1)):
+            if dist == d:
+                launch_dist_summary[d](
+                    ctx[], request_words(aa, 1), request_words(aa, 2), request_words(aa, 3), request_words(aa, 4),
+                    request_words(aa, 5), request_words(aa, 6), request_words(aa, 7), request_words(aa, 8), n,
+                    operation % DK_STRIDE)
+                return 0
+        raise Error("RuntimeError: mojolearn.stats distributions (device): unknown summary " + String(operation))
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
+
+
+def _device_dispatch[RANGE: Int](operation: Int, aa: Int) raises:
+    """The instantiated kernel of `operation` (one compare per distribution of the range and family, once per call)."""
     var dist = operation // DK_STRIDE
     var kind = operation % DK_STRIDE
     var known = dist_kind_known(dist, kind)
     if known and (kind == DK_QUANTILE or kind == DK_RVS):
         # (lane w822) the tail table's compiled kernel, one call per answered array: it reads the request's first eight addresses
         var output = NativeCallOutput()
-        _ = native_descriptor_call_spans(seam_dist_method_device(),
+        _ = native_descriptor_call_spans(seam_dist_method_device[RANGE](),
             TAILS_METHOD_STRIDE * dist + (ST_RVS if kind == DK_RVS else ST_AFFINE), aa, STATS_DIST_RUN_ADDRESSES, 0, 0, 0, 0,
             output)
         return
     if known:
         var ctx = process_ctx[CORE_DEVCTX_SLOT]()
         var family = kind_family(kind)
-        comptime for d in range(ST_DIST_COUNT):
+        comptime for d in range(law_range_begin(RANGE), law_range_begin(RANGE + 1)):
             if dist == d:
                 comptime for w in range(DF_COUNT):
                     comptime if w != DF_EXPECT or not dist_discrete(d):
@@ -157,21 +182,21 @@ def _device_dispatch(operation: Int, aa: Int) raises:
     raise Error("RuntimeError: mojolearn.stats distributions (device): unknown operation " + String(operation))
 
 
-def stats_dist_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+def stats_dist_device_v1[RANGE: Int](operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """THE DEVICE-WORK LOCK (core/device_work_lock.mojo): held around the body."""
     var hold = DeviceWorkHold(device_work_entry())
-    var status = _stats_dist_device_body(operation, aa, na, np, result, context, sink)
+    var status = _stats_dist_device_body[RANGE](operation, aa, na, np, result, context, sink)
     hold.give()
     return status
 
 
-def _stats_dist_device_body(operation: Int, aa: Int, na: Int, np: Int, result: Int, context: Int,
-                            sink: NativeDescriptorError) -> Int:
+def _stats_dist_device_body[RANGE: Int](operation: Int, aa: Int, na: Int, np: Int, result: Int, context: Int,
+                                        sink: NativeDescriptorError) -> Int:
     try:
         if na != STATS_DIST_RUN_ADDRESSES or np != STATS_DIST_RUN_INTS or not aa or not result:
             raise Error("RuntimeError: mojolearn.stats distributions (device): the request layout differs")
-        _device_dispatch(operation, aa)
+        _device_dispatch[RANGE](operation, aa)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[TP_N])
         return 0
     except problem:

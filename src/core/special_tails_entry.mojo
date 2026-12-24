@@ -74,6 +74,9 @@ from core.contin_d64 import (
 )
 
 comptime SPECIAL_TAILS_ABI = "mojolearn.special.tails.v1"
+#: (lane w822) the same entry, request and operation codes for the laws of the further two ranges (core/law_ranges.mojo)
+comptime SPECIAL_TAILS_FURTHER_ABI = "mojolearn.special.tails.further.v1"
+comptime SPECIAL_TAILS_LAST_ABI = "mojolearn.special.tails.last.v1"
 comptime SPECIAL_TAILS_OPERATION_COUNT = ST_CODE_LIMIT
 #: ONE REQUEST LAYOUT FOR THE TABLE (lane w815; lane w808 had a longer request for the laws with a fourth shape alone, which no
 #: schema row could state): the words every function had, 7 addresses and 60 ints, then the fourth shape parameter's, address

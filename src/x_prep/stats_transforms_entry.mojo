@@ -24,7 +24,7 @@ x_prep/stats_measures_entry.mojo's functions at the same places):
     lmoment's orders); 3 axis's sequence (as the measures')
   ints (SY_FN_INTS): 0 the sample's rank, 1 .. 8 its extents, 9 .. 17 the weights' (relative_risk: its four counts at 9 .. 12), 18 axis's form, 19 axis, 21 nan_policy (as
     the measures'), 20 alternative, 22 the method or kind, 23 the distribution, 24 the list's count, 25 keepdims, 26 N or
-    lmoment's order, 27 fit, sorted; 28 lmbda given, 29 alpha given, 30 ymax given, 31 standardize, 32 axis's sequence count,
+    lmoment's order, 27 fit, sorted, or logrank's censored (a sample of two axes is then CensoredData's rows); 28 lmbda given, 29 alpha given, 30 ymax given, 31 standardize, 32 axis's sequence count,
     33 order's form
   floats (SY_FN_FLOATS): 0 lmb or lmbda, 1 alpha, 2 la or a, low, 3 lb or b, high, 4 ymax, 5 confidence_level
 THE RESULT: a RESULT this entry mints.
@@ -62,6 +62,8 @@ from x_prep.stats_measures_entry import (
     _copy_words, _first_array, _fsum_tree, _mint, _read_d, _sample_count, _samples_of, _second_array, _single_plan, _w32, _words,
     _NP_OMIT, _NP_RAISE, _Request,
 )
+from x_prep.stats_logrank import LR_ROWS, LR_SUM  # lane w816
+from x_prep.stats_nulls import SN_LOGRANK
 from x_prep.stats_ranks_entry import _int_scan, _int_word
 from x_prep.stats_shares_entry import _lines64
 from x_prep.stats_summary_entry import _answer_shape, _blocks_of, _no_answer, _one_field, _paired_plan
@@ -1267,8 +1269,92 @@ def _poisson_means(q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     _mint(result, fields)
 
 
+@fieldwise_init
+struct _Survival(ImplicitlyCopyable, Movable):
+    """A sample of a censored log-rank test: its times and its deaths sorted (x_prep/stats_logrank.mojo A SAMPLE), how many, and the
+    summed flags of its NaNs and of its rows that are neither known nor right-censored (-1 for a plain sample, whose range is at
+    `range`)."""
+    var times: Int
+    var deaths: Int
+    var n: Int
+    var nans: Int
+    var others: Int
+    var range: Int
+
+
+def _all_finite(arena: Int, range: Int, name: String) raises:
+    """SciPy's refusal of an infinite time, read off a sample's range (`_ranges`)."""
+    if deq(_read_d(arena, range), D64_NEG_INF) or deq(_read_d(arena, range + 2), D64_INF):
+        raise Error("ValueError: `" + name + "` must contain only finite values.")
+
+
+def _survival(mut prog: EncProgram, dims: List[Int], owner: Int) raises -> _Survival:
+    """A sample given as CensoredData's rows (n, 2), or as n known times."""
+    var n = dims[0]
+    if len(dims) == 1:
+        var x = enc_input(prog, 2 * n, owner)
+        var line = sorted_lines64(prog, x, n, 1)
+        var r = _ranges(prog, x, n, 1, SYK_PLAIN)
+        return _Survival(line, line, n, r.nans, -1, r.at)
+    var rows = enc_input(prog, 4 * n, owner)
+    var times = prog.work(2 * n)
+    var deaths = prog.work(2 * n)
+    var nans = prog.work(n)
+    var others = prog.work(n)
+    prep_program_stage(prog.program, SN_LOGRANK + LR_ROWS, n, rows, times, deaths, nans, others)
+    return _Survival(sorted_lines64(prog, times, n, 1), sorted_lines64(prog, deaths, n, 1), n, _fsum_tree(prog, nans, n),
+                     _fsum_tree(prog, others, n), -1)
+
+
+def _logrank_censored(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.logrank where x or y is a CensoredData (lane w816): right-censored times leave the subjects at risk without a death of
+    their own."""
+    var xa = _first_array(a, q)
+    var ya = _second_array(a, q)
+    for which in range(2):  # small-loop(the two samples)
+        var dims = xa.dims.copy() if which == 0 else ya.dims.copy()
+        if len(dims) != 1 and not (len(dims) == 2 and dims[1] == 2):
+            raise Error("ValueError: `" + String("x" if which == 0 else "y") + "` must be a one-dimensional sequence, or the rows "
+                        + "(low, high) of a CensoredData.")
+    var fields = _two_fields()
+    var scalar = List[Int]()
+    if xa.count() == 0 or ya.count() == 0:
+        _fill(fields.alloc(0, scalar), 1, _nan64())
+        _fill(fields.alloc(1, scalar), 1, _nan64())
+        _mint(result, fields)
+        return
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [xa.address, ya.address]
+    var x = _survival(prog, xa.dims, 0)
+    var y = _survival(prog, ya.dims, 1)
+    var nb = _blocks_of(x.n + y.n)
+    var rec = prog.work(4 * nb)
+    prep_program_stage(prog.program, SN_LOGRANK + LR_SUM, nb, x.times, x.n, y.times, y.n, x.deaths, y.deaths, rec)
+    var o = prog.alloc(4)
+    # (the sums hold the deaths seen in x already: none is added here)
+    prep_program_stage(prog.program, SY_LOGRANK, 1, rec, nb, 0, q[_Q_ALT], o, o + 2)
+    var ran = _run(prog, owners)
+    var arena = ran.address()
+    if _w32(arena, x.nans) != 0.0 or _w32(arena, y.nans) != 0.0:
+        raise Error("ValueError: `" + String("x" if _w32(arena, x.nans) != 0.0 else "y") + "` must not contain nan.")
+    if (x.others >= 0 and _w32(arena, x.others) != 0.0) or (y.others >= 0 and _w32(arena, y.others) != 0.0):
+        raise Error("NotImplementedError: Currently, only uncensored and right-censored data is supported.")
+    if x.range >= 0:
+        _all_finite(arena, x.range, "x")
+    if y.range >= 0:
+        _all_finite(arena, y.range, "y")
+    _copy_words(fields.alloc(0, scalar), arena, o, 2)
+    _copy_words(fields.alloc(1, scalar), arena, o + 2, 2)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
 def _logrank(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
-    """scipy.stats.logrank of two samples without censored values."""
+    """scipy.stats.logrank of two samples without censored values (with them: `_logrank_censored`)."""
+    if q[_Q_FLAG] != 0:
+        _logrank_censored(a, q, result)
+        return
     var xa = _first_array(a, q)
     var ya = _second_array(a, q)
     if len(xa.dims) != 1 or len(ya.dims) != 1:
@@ -1297,6 +1383,8 @@ def _logrank(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var arena = ran.address()
     if _w32(arena, rx.nans) != 0.0 or _w32(arena, ry.nans) != 0.0:
         raise Error("ValueError: `" + String("x" if _w32(arena, rx.nans) != 0.0 else "y") + "` must not contain nan.")
+    _all_finite(arena, rx.at, "x")
+    _all_finite(arena, ry.at, "y")
     _copy_words(fields.alloc(0, scalar), arena, o, 2)
     _copy_words(fields.alloc(1, scalar), arena, o + 2, 2)
     _ = ran^  # read above

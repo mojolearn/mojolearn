@@ -2,5 +2,5 @@
   "module": "stats.levy_stable", "template": "stats_fit",
   "row": {"name": "levy_stable", "title": "Levy alpha-stable", "code": 126, "shapes": [{"name": "alpha", "doc": "Stability alpha, 0 < alpha <= 2."}, {"name": "beta", "doc": "Skewness beta, -1 <= beta <= 1."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "refused: only the law at alpha = 2 has a variance",
     "estimate": "the parameters that are not held, in Nolan's S1 parameterization (SciPy's default), all by the search described below, which starts from McCulloch's estimates by five percentiles of the sample"},
-  "functions": [{"name": "fit"}, {"name": "nnlf"}]
+  "functions": [{"name": "fit", "params": {"method": {"refused": {"MM": "ValueError: Method of moments encountered a non-finite distribution moment and cannot continue. Consider trying method='MLE'.", "mm": "ValueError: Method of moments encountered a non-finite distribution moment and cannot continue. Consider trying method='MLE'."}}}}, {"name": "nnlf"}]
 }

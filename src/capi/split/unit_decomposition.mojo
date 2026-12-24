@@ -53,8 +53,9 @@ from decomposition.pca_ops_unit import pca_ops_unit_answer
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_call import native_descriptor_call_spans
-from core.seam_ids_u3 import SEAM_MATRIX_FN
+from core.seam_ids_u3 import SEAM_MATRIX_FN, SEAM_SPARSE_PRODUCT
 from decomposition.matrix_fn_entry import linalg_matrix_fn_v1
+from decomposition.sparse_product_run import sparse_product_result  # lane w818 (seam 617,decomposition/seam_sparse_product.mojo)
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -83,6 +84,16 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
                 split_int(aa, na, 0), split_int(pp, np, 2), split_int(aa, na, 1), split_int(pp, np, 3),
                 split_int(aa, na, 2), split_int(pp, np, 4), output)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[] = answer
+        return
+    if seam == SEAM_SPARSE_PRODUCT:  # lane w818: once per safe_sparse_dot call of two sparse operands
+        var product = 0
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            product = sparse_product_result[False](split_int(aa, na, 0), split_int(pp, np, 1), split_int(aa, na, 1),
+                split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4), split_int(pp, np, 5))
+        else:
+            product = sparse_product_result[True](split_int(aa, na, 0), split_int(pp, np, 1), split_int(aa, na, 1),
+                split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4), split_int(pp, np, 5))
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[] = product
         return
     if seam == SEAM_SCHEMA_HOOK:  # once per hooked param of a construction (PCA, the XDecomp and manifold classes)
         split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_decomposition.mojo)

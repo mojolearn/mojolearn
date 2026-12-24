@@ -216,6 +216,8 @@ LATE_KEYS = ("python_answer", "fit_keywords_of", "x_vector_row", "x_vector_colum
              "python_kept", "python_unpack", "core_unknown", "python_hidden", "entry_omits",
              # host_model's one loaded model as Python's object
              "python_one",
+             # lane w818: the inplace_* functions' answer written back, and a data frame for the column names
+             "python_in_place", "python_frame",
              # lane w656 (T9): a distribution module's frozen form, rendered by every language (plan.frozen_modules)
              "frozen",
              # lane w779: the objects that hold a fit, rendered by every language (plan.objects)

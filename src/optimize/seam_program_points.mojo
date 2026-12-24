@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""SOBOL' POINTS AND A SAVED PROGRAM'S VALUES, ASKED OF THE FAMILY THAT HAS THEM (lane w816, 2026-12-24).
+scipy.stats.sobol_indices of a function (x_prep/stats_kde_entry.mojo) draws its points and has its program evaluated by
+optimize/program_points.mojo, reached here ONCE EACH PER CALL, so the statistics units compile neither the sequence nor the
+program evaluator.
+
+In the single library the functions here are those calls. A split build stages
+capi/split/front/optimize/seam_program_points.mojo over this file: the same names, one call each of the stats unit
+(capi/split/unit_stats.mojo answers SEAM_SOBOL_POINTS and SEAM_PROGRAM_VALUES), which holds both already. The points and the
+values are the caller's host words. Ids: core/seam_ids_u3.mojo."""
+from optimize.program_points import program_values, sobol_points
+
+
+@always_inline
+def seam_sobol_points(address: Int, n: Int, d: Int, seed: UInt64) raises:
+    """`sobol_points` on the caller's words."""
+    sobol_points(address, n, d, seed)
+
+
+@always_inline
+def seam_program_values(handle: Int, x: Int, rows: Int, d: Int, where: String, mut values: List[Float64]) raises -> Int:
+    """`program_values` on the caller's words."""
+    return program_values(handle, x, rows, d, where, values)

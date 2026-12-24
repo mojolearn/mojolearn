@@ -28,6 +28,7 @@ from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
 from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
 from x_prep.stage_split import (
     STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES, STAGE_SUMMARY_COUNT, STAGE_WORDS,
+    STAGE_EMPTY, STAGE_EMPTY_COUNT, STAGE_UTILITIES, STAGE_UTILITY_COUNT,
     check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle,
 )
 from x_prep.func_special import se_served
@@ -411,7 +412,9 @@ def glasso_kernel(f: FP, q: IP):
 # word (`_launch_split`: 9 compares, then the kind's comptime-generated launcher), with nothing built per run, so a
 # one-stage program pays 9 compares where the chain paid up to 178 and the table 834 stores. lane w731a (2026-12-23):
 # the split halves the KINDS, not the range of op words (x_prep/stage_split.mojo), so the holes between the families
-# take no leaf and the 9 compares hold for 512 kinds. The validity test is the families' range
+# take no leaf and the 9 compares hold for 512 kinds. lane w821 (2026-12-24): a SPAN, a run of adjacent words, takes one leaf
+# and halves its own words below it (`_launch_span`: the base family's six empty ids, and the numerical utilities' sixteen
+# kinds, which alone pay its four compares): 464 kinds at most, 48 left. The validity test is the families' range
 # tests (`_stage_kind_valid`: a base kind 2 compares, the last family 12). The special routes above the generic
 # launch (sort_cols, the MI stages, the FAST tiles, ...) are unchanged.
 
@@ -507,6 +510,21 @@ def _launch_summary[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP,
 
 
 @always_inline
+def _launch_span[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
+    """A span (lane w821, x_prep/stage_split.mojo): a run of adjacent words [LO, HI) that takes one leaf of the split. The
+    leaf halves the run, one compare a level, and then makes the call an ordinary leaf makes, the word's own launcher
+    (`_launch_kind`: the same kernel, the same grid). Paid by the span's stages alone, once a stage launch."""
+    comptime if HI - LO <= 1:
+        _launch_kind[LO](ctx, f, q, total)
+    else:
+        comptime MID = (LO + HI) // 2
+        if op < MID:
+            _launch_span[LO, MID](op, ctx, f, q, total)
+        else:
+            _launch_span[MID, HI](op, ctx, f, q, total)
+
+
+@always_inline
 def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
     """Binary dispatch of op, a valid kind, over the kinds with op words in [LO, HI): one compare a level, then kind
     op's launcher (not inlined)."""
@@ -519,6 +537,10 @@ def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, t
             _launch_function(op, ctx, f, q, total)
         elif K == STAGE_SUMMARIES:
             _launch_summary[STAGE_SUMMARIES, STAGE_SUMMARIES + STAGE_SUMMARY_COUNT](op, ctx, f, q, total)
+        elif K == STAGE_UTILITIES:
+            _launch_span[STAGE_UTILITIES, STAGE_UTILITIES + STAGE_UTILITY_COUNT](op, ctx, f, q, total)
+        elif K == STAGE_EMPTY and STAGE_EMPTY_COUNT > 1:
+            _launch_span[STAGE_EMPTY, STAGE_EMPTY + STAGE_EMPTY_COUNT](op, ctx, f, q, total)
         else:
             _launch_kind[K](ctx, f, q, total)
     else:

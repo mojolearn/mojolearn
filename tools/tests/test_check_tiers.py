@@ -445,14 +445,15 @@ def test_a_stack_units_edit_reaches_the_units_whose_code_calls_it_through_a_seam
 
 
 def test_the_real_maps_stack_units_are_called_through_their_split_forms():
-    """The checkout's map: the seven stack units, seven function-only units and the index unit hold no class (formats holds SingleCellData since lane w630), and the
+    """The checkout's map: the seven stack units, twelve function-only units and the index unit hold no class (formats holds SingleCellData since lane w630), and the
     linalg stack's split form calls linalg (audit w60a); the neural entries' split form calls the four neural stack
     units (nnrt cut into nnrt, nnseq, nnkern and nntrain, 2026-12-15), and the byte-LM schedule's calls nntrain; the
     estimator directory's split form calls the index unit (lane w622-untangle-hubs, audit w622a)."""
     import capi_split
     m = capi_split.load_map()
     assert tiers.classless_units(m) == {"linalg", "nnrt", "nnseq", "nnkern", "nntrain", "prep", "nbr",
-                                        "metricsfn", "statfn", "statfit", "dists", "tails", "recipe", "evidence", "index"}
+                                        "metricsfn", "statfn", "statfit", "dists", "distsmore", "distslast", "tails",
+                                        "tailsmore", "tailslast", "laws", "recipe", "evidence", "index"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
@@ -463,8 +464,10 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     assert callees["core/seam_door_family.mojo"] == {"cluster", "prepsel", "nnlayer"}
     # and the front's score calls a function-only unit, classless: every unit's lanes may run it
     assert callees["core/seam_metrics.mojo"] == {"metricsfn"} and "metricsfn" in tiers.classless_units(m)
-    # lane w822: the dists unit's quantiles, draws and objects run the tails unit's loops
-    assert callees["core/seam_tails.mojo"] == {"tails"}
+    # lane w822: the summaries' quantiles and draws run the tail table's loops, the objects' summary steps the summaries'
+    assert callees["core/seam_tails.mojo"] == {"tails", "tailsmore", "tailslast"}
+    assert callees["core/seam_dists.mojo"] == {"dists", "distsmore", "distslast"}
+    assert callees["core/seam_law_objects.mojo"] == {"laws"}
     for stack in ("linalg", "nnrt", "nnseq", "nnkern", "nntrain", "prep", "nbr"):
         assert any(stack in units for units in callees.values()), stack
 

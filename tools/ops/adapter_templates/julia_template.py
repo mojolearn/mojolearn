@@ -1706,6 +1706,9 @@ def function_slot(f):
     """The function's slot constructor (src/runtime.jl `_Function`): its value forms and, from the manifest (lane
     W2-GEN), its ARRAY LIST arguments, its outputs and values that are positions, its out= values."""
     kws = []
+    if f.get("python_frame"):
+        # lane w818: a table (a NamedTuple of column vectors) given for the column names (src/runtime.jl `_frame_given`)
+        kws.append("frame = %s" % jl_strings([f["python_frame"]["columns"], f["python_frame"]["dtypes"]]))
     lists = f["list_arrays"]
     if lists:
         kws.append("lists = %s" % jl_strings(lists))

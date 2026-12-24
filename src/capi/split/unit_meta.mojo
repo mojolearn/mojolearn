@@ -87,6 +87,10 @@ from core.seam_ids_verify import SEAM_CROSS_SOCKET_OPEN
 # answered by the META member's own module (already this unit's import: no new edge)
 from ensemble.seam_meta_iterimp_answer import meta_iterimp_seam_answer
 from training.cross_vendor_socket_run import cross_socket_open
+# lane w816: pearsonr's bootstrap interval (seam 614, resample/seam_pearson_ci.mojo), by this unit's resample table
+from core.msel_split_words import StBootstrap
+from core.seam_ids_u3 import SEAM_PEARSON_CI
+from resample.pearson_ci import pearson_bootstrap_intervals
 
 
 comptime _IntAt = MutPointer[Int, MutUntrackedOrigin]
@@ -180,6 +184,13 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         pass
     elif split_member_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_split.mojo
         pass
+    elif seam == SEAM_PEARSON_CI:
+        # lane w816 (resample/seam_pearson_ci.mojo): once per pearsonr interval with a BootstrapMethod
+        var level = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
+        split_put_result(result, pearson_bootstrap_intervals(split_int(aa, na, 0), split_int(aa, na, 1),
+            split_int(aa, na, 2), level[], split_int(pp, np, 1), split_int(pp, np, 2),
+            StBootstrap(split_int(pp, np, 3), split_int(pp, np, 4), split_int(pp, np, 7), split_int(pp, np, 5)),
+            split_int(pp, np, 6)))
     elif not meta_iterimp_seam_answer(seam, aa, na, pp, np):  # lane untangle3 (606-607): after every per-call seam
         if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
             schema_rows_put(schema_rows_meta(split_int(pp, np, 1)), aa, na)

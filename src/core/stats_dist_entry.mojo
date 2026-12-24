@@ -66,6 +66,9 @@ from core.stats_dist_eval import (
 from core.tails_request import request_words
 
 comptime STATS_DIST_ABI = "mojolearn.stats.distributions.v1"
+#: (lane w822) the same entry, request and operation codes for the laws of the further two ranges (core/law_ranges.mojo)
+comptime STATS_DIST_FURTHER_ABI = "mojolearn.stats.distributions.further.v1"
+comptime STATS_DIST_LAST_ABI = "mojolearn.stats.distributions.last.v1"
 #: the public operations are DM_STRIDE d + m
 comptime DM_STRIDE = 16
 comptime DM_MEAN = 0
