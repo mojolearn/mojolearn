@@ -403,8 +403,8 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     _ = _launch(table, plan, start, words, counts, none, 0, False)  # f there and the first step's size
     if word == IW_VODE or word == IW_ZVODE:
         _hold_family(words, n, s[_S_METHOD] == 2.0)
-    var most = 1 if q[73] != 0 and multistep else Int(s[_S_STEPS])
-    var left = most
+    var single = q[73] != 0 and multistep  # integrate(t, step=True)
+    var left = 1 if single else Int(s[_S_STEPS])
     var ended = Int(counts[IN_STATE])
     var t = t0
     while left > 0 and ended != IVP_FINISHED and ended != IVP_FAILED:  # driver-loop: over the launches of at most _TAKEN steps
@@ -419,7 +419,7 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
                 state[i] = record[row + 1 + i]
     var code = _code(word, ended, Int(counts[IN_FAIL]))
     var notices = List[String]()
-    if ended != IVP_FINISHED and ended != IVP_FAILED and most != 1:
+    if ended != IVP_FINISHED and ended != IVP_FAILED and not single:
         code = -2 if word >= IW_DOPRI5 else -1
         notices.append(_name(word) + (": larger nsteps is needed" if word >= IW_DOPRI5 else ": Excess work done on this call. "
                                       + "(Perhaps wrong MF.)"))
