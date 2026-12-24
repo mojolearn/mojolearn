@@ -1,12 +1,12 @@
 diff --git a/optimize/min_methods_body.mojo b/optimize/min_methods_body.mojo
 --- a/optimize/min_methods_body.mojo
 +++ b/optimize/min_methods_body.mojo
-@@ -243,7 +243,7 @@
-         var fa = _fg(kind, xt, n, A, b, m, alpha, gt, tmp)
-         st[ST_EVALS] = st[ST_EVALS] + Float32(1)
-         comptime if KEPT:
--            kept_learn(B, n, last, xt, gt, qs, mw, fresh)
-+            pass  # SABOTAGE (w835-trials-unlearned): Newton-CG's kept matrix learns nothing from the search
-         var da = opt_dot(gt, p, n)
-         var decreased = fa <= _nd_add(_nd_add(f0, _nd_mul(_nd_mul(c1, a), gd0)), noise)
-         if decreased:
+@@ -587,7 +587,7 @@
+             var ft = _fg(kind, xt, n, A, b, m, alpha, gt, tmp)
+             calls += 1
+             comptime if KEPT:
+-                kept_learn(B, n, last, xt, gt, qs, last + 2 * n, fresh)
++                pass  # SABOTAGE (w835-trials-unlearned): Newton-CG's kept matrix learns nothing from the search
+             var said = search.take[True](ft, opt_dot(gt, p, n), noise)
+             if said == DC_FOUND:
+                 st[ST_F] = ft

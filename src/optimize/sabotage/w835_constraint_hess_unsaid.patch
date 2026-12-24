@@ -1,12 +1,12 @@
 diff --git a/optimize/value_objects.mojo b/optimize/value_objects.mojo
 --- a/optimize/value_objects.mojo
 +++ b/optimize/value_objects.mojo
-@@ -113,8 +113,6 @@
-         return String("Constraint options `keep_feasible` and `hess` are ignored by this method.")
+@@ -130,7 +130,7 @@
+ def constraint_ignored(steps: Bool, keep: Bool, hess: Bool) -> String:
+     """scipy's words (_constraints.py `new_constraint_to_old`), of a method that reads neither of finite_diff_rel_step,
+     keep_feasible and hess of a constraint: those given ("": none is)."""
+-    var names = String("")
++    return String("")  # SABOTAGE (w835-constraint-hess-unsaid): the options that are not read are not named
+     if steps:
+         names += "`finite_diff_rel_step`"
      if keep:
-         return String("Constraint option `keep_feasible` is ignored by this method.")
--    if hess:
--        return String("Constraint option `hess` is ignored by this method.")
-     return String("")
-
-

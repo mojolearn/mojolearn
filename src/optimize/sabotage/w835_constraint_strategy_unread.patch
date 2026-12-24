@@ -1,0 +1,19 @@
+diff --git a/optimize/value_objects.mojo b/optimize/value_objects.mojo
+--- a/optimize/value_objects.mojo
++++ b/optimize/value_objects.mojo
+@@ -206,11 +206,11 @@
+     made.jac = difference_scheme(Int(w[_C_JAC]))
+     swap(made.steps, steps)
+     if hess == _H_STRATEGY:
+-        if not strategy_whole(strategy):
+-            raise Error("ValueError: " + where + ": a NonlinearConstraint's hess, given as numbers, must be the strategy of a "
+-                        + "mojolearn.optimize.BFGS or SR1")
++        # SABOTAGE (w835-constraint-strategy-unread): the object's settings are dropped for the defaults
++        made.strategy = List[Float64](length=QY_HEAD, fill=0.0)
++        made.strategy[QY_KIND] = 1.0
+         made.hess = DIFF_KEPT
+-        swap(made.strategy, strategy)
++        made.strategy[QY_DENOMINATOR] = 1e-8
+         made.hess_named = made.strategy[QY_KIND] != 1.0  # (scipy names no BFGS, whatever its settings)
+     elif hess == _H_BFGS or hess == _H_BFGS_NAMED or hess == _H_SR1:
+         made.hess = DIFF_KEPT

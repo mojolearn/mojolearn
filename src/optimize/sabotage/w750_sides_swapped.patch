@@ -5,12 +5,12 @@ diff --git a/optimize/tools_fn_entry.mojo b/optimize/tools_fn_entry.mojo
          var none = -_nd_inf() if k == 0 else _nd_inf()
          var side = call.array(k) if call.given(k) else List[Float32](length=1, fill=none)
          for j in range(n):  # admission: the variables
--            l[2 * j + k] = side[j if len(side) == n else 0]
-+            l[2 * j + 1 - k] = side[j if len(side) == n else 0]  # SABOTAGE (w750-sides-swapped)
-     var shape: List[Int] = [n, 2]
-     var fields = List[ResultArray]()
-     fields.append(opt_put("bounds", l, 0, shape))
-@@ -804,7 +804,7 @@
+-            l[cols * j + k] = side[j if len(side) == n else 0]
++            l[cols * j + 1 - k] = side[j if len(side) == n else 0]  # SABOTAGE (w750-sides-swapped)
+     for j in range(n if cols == 3 else 0):  # admission: the variables
+         l[3 * j + 2] = Float32(1.0 if keep[j if len(keep) == n else 0] != 0.0 else 0.0)
+     var shape: List[Int] = [n, cols]
+@@ -817,7 +817,7 @@
              l.append(Float32(0) if lo == hi else Float32(1))
              for j in range(n):  # admission: one row
                  l.append(A[i * n + j] if part == 0 else -A[i * n + j])

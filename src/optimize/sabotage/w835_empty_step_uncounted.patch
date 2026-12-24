@@ -1,0 +1,12 @@
+diff --git a/optimize/min_methods_body.mojo b/optimize/min_methods_body.mojo
+--- a/optimize/min_methods_body.mojo
++++ b/optimize/min_methods_body.mojo
+@@ -647,7 +647,7 @@
+             break
+         if gnorm == Float32(0):
+             # a stationary point: no direction, and a step of length 0, which scipy takes and counts before it ends
+-            it += 1
++            pass  # SABOTAGE (w835-empty-step-uncounted): the step of length 0 is not counted
+             comptime if HOW == HOW_KEPT:
+                 nhev += 1
+             break

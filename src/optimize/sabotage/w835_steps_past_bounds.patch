@@ -1,0 +1,14 @@
+diff --git a/optimize/difference_body.mojo b/optimize/difference_body.mojo
+--- a/optimize/difference_body.mojo
++++ b/optimize/difference_body.mojo
+@@ -170,8 +170,8 @@
+             h = asked
+     if x < Float32(0):
+         h = -h
+-    var below = _nd_sub(x, lo) if opt_abs(lo) < _NO_SIDE else _nd_inf()
+-    var above = _nd_sub(hi, x) if opt_abs(hi) < _NO_SIDE else _nd_inf()
++    var below = _nd_inf()  # SABOTAGE (w835-steps-past-bounds): the steps do not see the bounds
++    var above = _nd_inf()
+     one_sided = False
+     if not central:
+         if opt_abs(h) <= opt_max(below, above):

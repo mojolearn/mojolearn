@@ -126,6 +126,9 @@ comptime SU_KRYLOV_SOLVED_LAST = 100
 comptime SU_TRUST_DIFF = 101
 comptime SU_TRUST_QUASI_DIFF = 102
 comptime SU_RULES_DIFF = 103
+#: trust-constr with a constraint's Hessian kept by BFGS or SR1 (lane w835), without and with the objective's
+comptime SU_TRUST_LEARN = 104
+comptime SU_TRUST_QUASI_LEARN = 105
 
 
 @always_inline
@@ -277,5 +280,9 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         trust_rules_unit[True, True](t, a, q, s, ws)
     elif OP == SU_RULES_DIFF:
         rules_unit[True](t, a, q, s, ws)
+    elif OP == SU_TRUST_LEARN:
+        trust_rules_unit[False, True, True](t, a, q, s, ws)
+    elif OP == SU_TRUST_QUASI_LEARN:
+        trust_rules_unit[True, True, True](t, a, q, s, ws)
     else:
         rules_unit(t, a, q, s, ws)

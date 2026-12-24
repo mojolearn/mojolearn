@@ -1,0 +1,13 @@
+diff --git a/optimize/optimize_fn_entry.mojo b/optimize/optimize_fn_entry.mojo
+--- a/optimize/optimize_fn_entry.mojo
++++ b/optimize/optimize_fn_entry.mojo
+@@ -1790,8 +1790,7 @@
+             block[at + n + j] = _next_toward(high, True)
+             strict[n + j] = block[at + n + j]
+             any = True
+-    if not any:
+-        strict.clear()
++    strict.clear()  # SABOTAGE (w835-bounds-not-held): keep_feasible holds no bound
+     return strict^
+
+

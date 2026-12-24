@@ -395,9 +395,7 @@ quadrature of functions and samples by lane w751, audited and completed by lane 
 `special.roots_legendre`, `interpolate.ppoly`) and moved to 64-bit words by lane w763, the programs' values too, and by its
 audit w763a the numbers written in a program and qmc_quad's points, so the default tolerances are met (not compiled, not run; `log=True` of tanhsinh and nsum
 by lane w829, qmc_quad's by lane w787; still to write there: nquad's `opts` as one dict a variable, which needs a list of dicts in the C value of a function's
-parameter); `NonlinearConstraint`'s `hess=BFGS(...)` or `SR1(...)` (SciPy's default is `BFGS()`; None here is the exact one) and its
-`finite_diff_rel_step`, both refused today (lane w835: the matrix is `optimize/kept_body.mojo`'s, one a constraint in
-`optimize/trust_constr_body.mojo`, learning from the change of J'v at each point); sparse Krylov solvers and `eigsh` / `eigs` /
+parameter); sparse Krylov solvers and `eigsh` / `eigs` /
 `svds` (written by lane w740: `functions/sparse_linalg_solvers.json`, one body for both columns in `spectral/krylov.mojo`,
 the spectral family's Lanczos and LOBPCG behind `eigsh` and `svds`, and by its audit w740a, which added `cgs`,
 `bicg`, `qmr`, `tfqmr`, `lgmres`, `gcrotmk`, `M` as a matrix, `sigma` and `eigs`' `M` on the dense eigensolvers; not

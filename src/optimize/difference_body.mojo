@@ -10,7 +10,8 @@ tasks: hess='2-point' and '3-point' of minimize, jac= and hess= of NonlinearCons
   difference_column    column k of a program's Jacobian from its values (`_dense_difference`)
                          forward  (f(x + h e_k) - f(x)) / h                   h = eps^(1/2) sign(x_k) max(1, |x_k|)
                          central  (f(x + h e_k) - f(x - h e_k)) / (2 h)       h = eps^(1/3) max(1, |x_k|)
-                       divided by the step that float32 made, as SciPy's
+                       divided by the step that float32 made, as SciPy's; h by finite_diff_rel_step, and turned round, cut
+                       or taken on one side beside a bound, as SciPy's (`difference_step`)
 
 eps is float32's, the word the programs run in (SciPy's rule: the precision of f and x). SciPy's product has no factor
 max(1, |x|): its float64 step resolves any x in use, a float32 step of 3.5e-4 does not move an x of 10^4. For |x| <= 1 the
@@ -24,9 +25,9 @@ its first order term is what the exact product computes by its tangent sweep (us
 
 The callers hold these behind a compile-time parameter, so a solve with the exact derivatives compiles none of it.
 Module state: none."""
-from checks.numerics import _nd_add, _nd_div, _nd_mul, _nd_sub
+from checks.numerics import _nd_add, _nd_div, _nd_inf, _nd_mul, _nd_sub
 from optimize.kept_body import kept_times
-from optimize.linalg_body import PF, opt_abs, opt_dot, opt_max, opt_norm_inf, opt_sqrt
+from optimize.linalg_body import PF, opt_abs, opt_dot, opt_max, opt_min, opt_norm_inf, opt_sqrt
 from optimize.objective_body import opt_hessian_product, opt_objective
 from usermodel.eval import um_backward, um_forward, um_header, um_load_inputs, um_read_inputs, um_ref
 from usermodel.words import UH_OUT, UH_SLOTS
@@ -35,7 +36,7 @@ comptime DIFF_EXACT = 0
 comptime DIFF_FORWARD = 1
 comptime DIFF_CENTRAL = 2
 comptime DIFF_COMPLEX = 3  # the objective's hess='cs': the exact product, a gradient in scipy's count
-comptime DIFF_KEPT = 4     # minimize's word of a Hessian kept by BFGS or SR1 (kept_body.mojo), no scheme of this file's
+comptime DIFF_KEPT = 4     # the word of a Hessian kept by BFGS or SR1 (kept_body.mojo), no scheme of this file's
 
 # ---- where a solve's Hessian comes from (`hessian_along`), a compile-time word
 comptime HOW_EXACT = 0
@@ -55,6 +56,11 @@ comptime DF_IQ_JAC = 2     # the program that is at least 0
 comptime DF_EQ_HESS = 3
 comptime DF_IQ_HESS = 4
 comptime DF_LEN = 5
+# ---- behind them (`marks`), n words each: finite_diff_rel_step (0: the default step), the sides a Jacobian's steps stay
+# inside, lower then upper; then the settings of the matrix a constraint's Hessian is kept in (words.mojo KF_*)
+comptime DF_MARKS = 3
+
+comptime _NO_SIDE = Float32(1.0e30)  # as minimize's bounds: such a side is none
 
 
 def difference_scheme(word: Int) -> Int:
@@ -104,16 +110,20 @@ def _moved(dst: PF, x: PF, h: Float32, v: PF, n: Int):
 
 @always_inline
 def difference_product(scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF, v: PF, hv: PF,
-                       tmp: PF, spare: PF):
+                       tmp: PF, spare: PF, rel: Float32):
     """hv = H v by `scheme` (module note). `g`: the gradient at x (the forward difference reads it; it may be spare + n);
-    `tmp`: the words of one evaluation; `spare`: 2 n words."""
+    `tmp`: the words of one evaluation; `spare`: 2 n words. `rel`: scipy's finite_diff_rel_step, the step over |v| (0: the
+    default)."""
     var size = opt_sqrt(opt_dot(v, v, n))
     if not (size > Float32(0)):
         for j in range(n):  # small-loop(over the variables)
             hv[j] = Float32(0)
         return
     var central = scheme == DIFF_CENTRAL
-    var h = _nd_div(_nd_mul(_CUBE if central else _ROOT, opt_max(Float32(1), opt_norm_inf(x, n))), size)
+    var reach = rel
+    if rel == Float32(0):
+        reach = _nd_mul(_CUBE if central else _ROOT, opt_max(Float32(1), opt_norm_inf(x, n)))
+    var h = _nd_div(reach, size)
     var below = spare + n
     _moved(spare, x, h, v, n)
     _slope(kind, spare, n, A, b, m, alpha, hv, tmp)
@@ -136,7 +146,7 @@ def hessian_along[HOW: Int](scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF,
     keeps, which `work` then is."""
     comptime if HOW == HOW_DIFFERENCE:
         if scheme == DIFF_FORWARD or scheme == DIFF_CENTRAL:
-            difference_product(scheme, kind, x, n, A, b, m, alpha, g, v, hv, work, spare)
+            difference_product(scheme, kind, x, n, A, b, m, alpha, g, v, hv, work, spare, Float32(0))
         else:
             opt_hessian_product(kind, x, n, A, b, m, alpha, state, v, hv, work)
     elif HOW == HOW_KEPT:
@@ -146,15 +156,54 @@ def hessian_along[HOW: Int](scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF,
 
 
 @always_inline
-def difference_column(scheme: Int, plan: PF, x: PF, n: Int, k: Int, held: PF, scr: PF, xt: PF, dst: PF, count: Int):
+def difference_step(central: Bool, x: Float32, rel: Float32, lo: Float32, hi: Float32, mut one_sided: Bool) -> Float32:
+    """scipy's step of one variable at x (`_compute_absolute_step`, then `_adjust_scheme_to_bounds`): `rel` |x|, or by
+    default (`rel` 0, or a step that does not move x) eps^(1/2) or eps^(1/3) of the larger of 1 and |x|, away from 0; then
+    inside [lo, hi] (a side of magnitude 1e30 or more, or no number, is none). Forward: turned round where it leaves and
+    the other way has room, else to the farther side. Central: where one of its two points would leave, both points on the
+    farther side (`one_sided`: at h and 2 h), or, if that is no shorter than to the nearer side, the central pair that
+    reaches it. 0: the two sides meet at x."""
+    var h = _nd_mul(_CUBE if central else _ROOT, opt_max(Float32(1), opt_abs(x)))
+    if rel != Float32(0):
+        var asked = _nd_mul(rel, opt_abs(x))
+        if _nd_sub(_nd_add(x, -asked if x < Float32(0) else asked), x) != Float32(0):
+            h = asked
+    if x < Float32(0):
+        h = -h
+    var below = _nd_sub(x, lo) if opt_abs(lo) < _NO_SIDE else _nd_inf()
+    var above = _nd_sub(hi, x) if opt_abs(hi) < _NO_SIDE else _nd_inf()
+    one_sided = False
+    if not central:
+        if opt_abs(h) <= opt_max(below, above):
+            var room = above if h > Float32(0) else below
+            return h if opt_abs(h) <= room else -h
+        return above if above >= below else -below
+    h = opt_abs(h)
+    if below >= h and above >= h:
+        return h
+    var far = opt_max(below, above)
+    var near = opt_min(below, above)
+    h = opt_min(h, _nd_mul(Float32(0.5), far))
+    if h <= near:
+        return near
+    one_sided = True
+    return h if above >= below else -h
+
+
+@always_inline
+def difference_column(scheme: Int, plan: PF, x: PF, n: Int, k: Int, held: PF, scr: PF, xt: PF, dst: PF, count: Int,
+                      rel: Float32, lo: Float32, hi: Float32):
     """d output / d x_k by `scheme`: `count` words. `held`: the program's words evaluated at x (only read); `scr`: S words;
-    `xt`: n words."""
+    `xt`: n words. `rel`, `lo`, `hi`: `difference_step`."""
     for j in range(n):  # small-loop(over the variables)
         xt[j] = x[j]
     var central = scheme == DIFF_CENTRAL
-    var h = _nd_mul(_CUBE if central else _ROOT, opt_max(Float32(1), opt_abs(x[k])))
-    if not central and x[k] < Float32(0):
-        h = -h
+    var one_sided = False
+    var h = difference_step(central, x[k], rel, lo, hi, one_sided)
+    if h == Float32(0):  # a variable that its bounds hold still
+        for e in range(count):  # small-loop(over the program's values)
+            dst[e] = Float32(0)
+        return
     var first = um_header(plan, UH_OUT)
     xt[k] = _nd_add(x[k], h)
     var width = _nd_sub(xt[k], x[k])
@@ -163,6 +212,16 @@ def difference_column(scheme: Int, plan: PF, x: PF, n: Int, k: Int, held: PF, sc
     var at = um_ref(plan, scr, first)
     for e in range(count):  # small-loop(over the program's values)
         dst[e] = at[e]
+    if one_sided:  # (-3 f(x) + 4 f(x + h) - f(x + 2 h)) over the step to x + 2 h
+        xt[k] = _nd_add(x[k], _nd_mul(Float32(2), h))
+        width = _nd_sub(xt[k], x[k])
+        um_load_inputs(plan, scr, xt)
+        um_forward(plan, scr)
+        var here = um_ref(plan, held, first)
+        for e in range(count):  # small-loop(over the program's values)
+            var rise = _nd_sub(_nd_mul(Float32(4), dst[e]), _nd_mul(Float32(3), here[e]))
+            dst[e] = _nd_div(_nd_sub(rise, at[e]), width)
+        return
     if central:
         var above = xt[k]
         xt[k] = _nd_sub(x[k], h)

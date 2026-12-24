@@ -1,0 +1,12 @@
+diff --git a/optimize/difference_body.mojo b/optimize/difference_body.mojo
+--- a/optimize/difference_body.mojo
++++ b/optimize/difference_body.mojo
+@@ -164,7 +164,7 @@
+     farther side (`one_sided`: at h and 2 h), or, if that is no shorter than to the nearer side, the central pair that
+     reaches it. 0: the two sides meet at x."""
+     var h = _nd_mul(_CUBE if central else _ROOT, opt_max(Float32(1), opt_abs(x)))
+-    if rel != Float32(0):
++    if rel < Float32(0):  # SABOTAGE (w835-rel-step-unread): finite_diff_rel_step is not read
+         var asked = _nd_mul(rel, opt_abs(x))
+         if _nd_sub(_nd_add(x, -asked if x < Float32(0) else asked), x) != Float32(0):
+             h = asked

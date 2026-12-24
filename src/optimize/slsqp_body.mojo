@@ -228,9 +228,10 @@ def _rule_values(eq: PF, neq: Int, iq: PF, niq: Int, limits: PF, x: PF, scr: PF,
 
 @always_inline
 def _rule_rows[DIFF: Bool](eq: PF, neq: Int, iq: PF, niq: Int, x: PF, n: Int, slots: Int, scr: PF, col: PF, C: PF,
-                           eq_scheme: Int, iq_scheme: Int, spare: PF):
+                           eq_scheme: Int, iq_scheme: Int, spare: PF, sides: PF):
     """The program rows' coefficients at x. `scr`: 3 slots; `col`: max(neq, niq) words. DIFF: a program whose scheme is not
-    DIFF_EXACT gives its Jacobian by that finite difference (optimize/difference_body.mojo; `spare`: n words)."""
+    DIFF_EXACT gives its Jacobian by that finite difference (optimize/difference_body.mojo; `spare`: n words), its steps
+    inside the bounds `sides` (n lower ones, then n upper), as scipy's `_minimize_slsqp`."""
     for part in range(2):  # small-loop(the equalities' program, then the inequalities')
         var count = neq if part == 0 else niq
         if count == 0:
@@ -241,7 +242,8 @@ def _rule_rows[DIFF: Bool](eq: PF, neq: Int, iq: PF, niq: Int, x: PF, n: Int, sl
             comptime if DIFF:
                 var scheme = eq_scheme if part == 0 else iq_scheme
                 if scheme != DIFF_EXACT:
-                    difference_column(scheme, plan, x, n, k, scr, scr + 2 * slots, spare, col, count)
+                    difference_column(scheme, plan, x, n, k, scr, scr + 2 * slots, spare, col, count, Float32(0), sides[k],
+                                      sides[n + k])
                 else:
                     um_jacobian_column(plan, scr, scr + 2 * slots, k, col)
             else:
@@ -314,7 +316,8 @@ def opt_slsqp_ruled[RULES: Bool, DIFF: Bool = False](
     _values(C, rb, x, n, fixed, c)
     comptime if RULES:
         _rule_values(eq, neq, iq, niq, limits, x, scr, c + fixed)
-        _rule_rows[DIFF](eq, neq, iq, niq, x, n, slots, scr, col, C + fixed * n, eq_scheme, iq_scheme, hy)
+        _rule_rows[DIFF](eq, neq, iq, niq, x, n, slots, scr, col, C + fixed * n, eq_scheme, iq_scheme, hy,
+                         Cb + (meq + mineq) * (n + 1))
     var v0 = _viol(c, rk, rows)            # the violation at x
     var mu = Float32(0)
     var status = MIN_MAXITER
@@ -381,7 +384,8 @@ def opt_slsqp_ruled[RULES: Bool, DIFF: Bool = False](
             y[j] = _nd_sub(gn[j], g[j])
         comptime if RULES:
             _rule_pull(C + fixed * n, lam + fixed, rules, n, False, y)
-            _rule_rows[DIFF](eq, neq, iq, niq, xn, n, slots, scr, col, C + fixed * n, eq_scheme, iq_scheme, hy)
+            _rule_rows[DIFF](eq, neq, iq, niq, xn, n, slots, scr, col, C + fixed * n, eq_scheme, iq_scheme, hy,
+                             Cb + (meq + mineq) * (n + 1))
             _rule_pull(C + fixed * n, lam + fixed, rules, n, True, y)
         if opt_dot(s, y, n) > _nd_mul(SQP_PAIR_EPS, opt_dot(y, y, n)):
             _bfgs(H, n, s, y, hy)

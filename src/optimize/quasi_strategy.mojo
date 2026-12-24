@@ -18,6 +18,7 @@ from core.fn_words import fn_given
 from core.member_abi import MEMBER_F64
 from core.result_array import ResultArray
 from optimize.search_request import SearchCall
+from optimize.words import KF_DAMP, KF_FORM, KF_LEAST, KF_LEN, KF_SCALE, KF_SR1
 
 comptime QY_KIND = 0
 comptime QY_DAMP = 1
@@ -31,6 +32,46 @@ comptime QY_HEAD = 8
 
 comptime QUASI_NEW_FIRST = 50
 comptime QUASI_NEW_LAST = 51
+
+
+def strategy_whole(s: List[Float64]) -> Bool:
+    """Whether these numbers are a strategy: its head and its matrix, BFGS's or SR1's."""
+    if len(s) < QY_HEAD or (s[QY_KIND] != 1.0 and s[QY_KIND] != 2.0):
+        return False
+    var order = s[QY_ORDER]
+    return order >= 0.0 and order < 65536.0 and len(s) == QY_HEAD + Int(order) * Int(order)
+
+
+def kept_words(s: List[Float64], n: Int, where: String, prefix: String) raises -> List[Float32]:
+    """The settings (words.mojo KF_*, then init_scale's matrix) of the matrix over n variables that the strategy `s` keeps.
+    `prefix`: what stands before a setting's name in the caller's arguments."""
+    var bfgs = s[QY_KIND] == 1.0
+    var damp = s[QY_DAMP] != 0.0
+    var least = s[QY_DENOMINATOR]
+    if bfgs:
+        least = s[QY_LEAST] if s[QY_CURVED] != 0.0 else (0.2 if damp else 1e-8)
+    if not (least == least) or least < 0.0:
+        raise Error("ValueError: " + where + ": " + prefix + "min_curvature and " + prefix
+                    + "min_denominator must be nonnegative")
+    var form = Int(s[QY_FORM])
+    var words = List[Float32](length=KF_LEN, fill=Float32(0))
+    words[KF_SR1] = Float32(0 if bfgs else 1)
+    words[KF_FORM] = Float32(form)
+    words[KF_SCALE] = Float32(s[QY_SCALE])
+    words[KF_DAMP] = Float32(1 if damp else 0)
+    words[KF_LEAST] = Float32(least)
+    if form == 2:
+        if Int(s[QY_ORDER]) != n:
+            raise Error("ValueError: If init_scale is an array, it must have the dimensions of the hess/inv_hess: ("
+                        + String(n) + ", " + String(n) + ").")
+        for k in range(n * n):  # admission: the matrix
+            words.append(Float32(s[QY_HEAD + k]))
+        for i in range(n):  # admission: the matrix's rows
+            for j in range(i):  # admission: one row
+                if words[KF_LEN + i * n + j] != words[KF_LEN + j * n + i]:
+                    raise Error("ValueError: If init_scale is an array, it must be symmetric (passing "
+                                + "scipy.linalg.issymmetric) to be an approximation of a hess/inv_hess.")
+    return words^
 
 
 def quasi_strategy_run(operation: Int, call: SearchCall) raises:

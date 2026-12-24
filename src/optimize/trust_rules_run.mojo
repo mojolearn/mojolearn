@@ -5,8 +5,11 @@ column (lane w813, 2026-12-24): the request of optimize/trust_rules_body.mojo's 
 minimize's own (optimize/optimize_fn_entry.mojo admits them), the options and the RESULT those of every trust-constr call
 (optimize/minimize_methods_entry.mojo). Python-free, no state; once per call."""
 from core.fn_f5_shared import f5_singles
-from optimize.difference_body import DF_LEN, DIFF_EXACT
-from optimize.search_cells import SU_TRUST_DIFF, SU_TRUST_QUASI, SU_TRUST_QUASI_DIFF, SU_TRUST_RULES
+from checks.numerics import _nd_inf
+from optimize.difference_body import DF_EQ_HESS, DF_IQ_HESS, DF_LEN, DIFF_EXACT, DIFF_KEPT
+from optimize.search_cells import (
+    SU_TRUST_DIFF, SU_TRUST_LEARN, SU_TRUST_QUASI, SU_TRUST_QUASI_DIFF, SU_TRUST_QUASI_LEARN, SU_TRUST_RULES,
+)
 from optimize.search_request import block_put, plan_slots, plan_values
 from optimize.search_run import SearchRun
 from optimize.trust_rules_body import (
@@ -26,10 +29,16 @@ struct TrustRules(Movable):
     var keep: List[Float32]  # 1 for a value of iq that keep_feasible holds inside at every iterate (empty: none)
     var quasi: List[Float32]
     var schemes: List[Float32]  # the derivatives that are finite differences (difference_body.mojo DF_*; 0: exact)
+    var steps: List[Float32]    # the constraint's finite_diff_rel_step, a word a variable (empty: the default steps)
+    var learning: List[Float32]  # the settings of the constraint's kept Hessian (KF_*), where a scheme is DIFF_KEPT
+    var strict: List[Float32]   # the bounds keep_feasible holds, lower then upper, an infinity for the others (empty: none)
     var plan_words: Int  # the objective's own plan, where it is a program
 
     def __init__(out self):
         self.plan_words = 0
+        self.steps = List[Float32]()
+        self.learning = List[Float32]()
+        self.strict = List[Float32]()
         self.keep = List[Float32]()
         self.eq = List[Float32]()
         self.iq = List[Float32]()
@@ -40,10 +49,29 @@ struct TrustRules(Movable):
         return len(self.eq) + len(self.iq) + len(self.quasi) > 0 or self.differenced()
 
     def differenced(self) -> Bool:
+        """Whether the unit reads the schemes and their marks."""
         for k in range(DF_LEN):  # small-loop(the derivatives)
             if self.schemes[k] != Float32(DIFF_EXACT):
                 return True
-        return False
+        return len(self.strict) > 0
+
+    def learns(self) -> Bool:
+        return (self.schemes[DF_EQ_HESS] == Float32(DIFF_KEPT) or self.schemes[DF_IQ_HESS] == Float32(DIFF_KEPT))
+
+    def derivatives(self, n: Int) -> List[Float32]:
+        """The schemes, the marks (difference_body.mojo DF_MARKS) and the kept matrix's settings, one behind another."""
+        var words = self.schemes.copy()
+        if len(self.steps) > 0:
+            words.extend(self.steps.copy())
+        else:
+            words.extend(List[Float32](length=n, fill=Float32(0)))
+        if len(self.strict) > 0:
+            words.extend(self.strict.copy())
+        else:
+            words.extend(List[Float32](length=n, fill=-_nd_inf()))
+            words.extend(List[Float32](length=n, fill=_nd_inf()))
+        words.extend(self.learning.copy())
+        return words^
 
 
 struct TrustData(Copyable, Movable):
@@ -127,13 +155,20 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     q[TQ_KEEP] = Int32(block_put(a, keep))
     q[TQ_RULE_WORDS] = Int32(2 * slots)
     q[TQ_QUASI] = Int32(block_put(a, rules.quasi))
-    q[TQ_SCHEMES] = Int32(block_put(a, rules.schemes))
+    var learned = rules.learns()
+    q[TQ_SCHEMES] = Int32(block_put(a, rules.derivatives(n)))
     var total = p.count * (2 * n + XI_LEN)
     var rows = meq + mineq + 2 * n + neq + niq
     var work = min(maxiter, 100) * (n * (a_words + len(rules.eq) + len(rules.iq) + n) + rows * rows * (rows + n))
-    var r = SearchRun[DEVICE](a^, q^, total, trust_rules_scratch(n, p.m, meq, mineq, neq, niq, 2 * slots), p.count, work)
+    var r = SearchRun[DEVICE](a^, q^, total, trust_rules_scratch(n, p.m, meq, mineq, neq, niq, 2 * slots, learned),
+                              p.count, work)
     var quasi = len(rules.quasi) >= KF_LEN
-    if rules.differenced():
+    if learned:
+        if quasi:
+            r.run[SU_TRUST_QUASI_LEARN](p.count)
+        else:
+            r.run[SU_TRUST_LEARN](p.count)
+    elif rules.differenced():
         if quasi:
             r.run[SU_TRUST_QUASI_DIFF](p.count)
         else:
@@ -143,7 +178,7 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     else:
         r.run[SU_TRUST_RULES](p.count)
     var words = r.words(0, total)
-    for t in range(p.count if len(rules.keep) > 0 else 0):  # driver-loop: over the problems' status words
+    for t in range(p.count if len(rules.keep) + len(rules.strict) > 0 else 0):  # driver-loop: over the problems' status words
         if Int(words[2 * p.count * n + t * XI_LEN + XI_STATUS]) == TC_OUTSIDE:
             raise Error("ValueError: `x0` is infeasible with respect to some inequality constraint with `keep_feasible` "
                         + "set to True.")

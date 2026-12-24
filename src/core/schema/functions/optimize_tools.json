@@ -218,16 +218,20 @@
     },
     {
       "name": "Bounds",
-      "doc": "Bounds on variables as the array the functions of this module take as bounds (SciPy's Bounds): (n, 2), a row (lb, ub) a variable, float32. lb and ub are one number for every variable or one per variable. Pass it to minimize, differential_evolution, dual_annealing, shgo or direct. Example: Bounds([0, 1], 5) is ((0, 5), (1, 5)). Difference from SciPy: it is the array itself, not an object with lb and ub; its columns are they.",
+      "doc": "Bounds on variables as the array the functions of this module take as bounds (SciPy's Bounds): (n, 2), a row (lb, ub) a variable, float32. lb and ub are one number for every variable or one per variable. Pass it to minimize, differential_evolution, dual_annealing, shgo or direct. Where keep_feasible is true for some variable the array is (n, 3), its third column 1 for such a variable: minimize's 'trust-constr' then accepts no iterate outside that variable's bounds; the other methods do not read it, as SciPy's. Example: Bounds([0, 1], 5) is ((0, 5), (1, 5)). Difference from SciPy: it is the array itself, not an object with lb and ub; its columns are they.",
       "signature": ["lb", "ub", "keep_feasible", "*", "device"],
       "entry": {"operation": 32},
       "arrays": [
         {"name": "lb", "role": "bounds", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The lower bounds; None is -inf."},
         {"name": "ub", "role": "bounds", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The upper bounds; None is inf."}
       ],
-      "params": ["keep_feasible", "device"],
+      "aux_counts": [{"address": 2, "count": {"int": 84}}],
+      "params": [
+        {"name": "keep_feasible", "type": "number_list", "default": null, "scalar_as_list": "all", "pack": {"address": 2}, "kind_texts": ["", "", "", "TypeError: mojolearn.optimize.Bounds: keep_feasible must be True, False or an array of them, got str", "", "", ""], "stage": "construct", "value": "bool|array|list|None", "doc": "True, or one word a variable: 'trust-constr' keeps every iterate inside those bounds. None is SciPy's False."},
+        "device"
+      ],
       "outputs": [
-        {"name": "bounds", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The pairs, (n, 2); a side not given is infinite."}
+        {"name": "bounds", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The pairs, (n, 2), a side not given infinite; (n, 3) with keep_feasible."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },

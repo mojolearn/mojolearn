@@ -8,10 +8,12 @@ its words here once per call. Python-free, no state.
 
 THE WORDS (a specification of the BAYES family's kind 5, as UserObjective's; word 1 is 0: no program stands where a
 UserObjective's does):
-  NonlinearConstraint   [5, 0, 1, fun's word count, lb's count, ub's count, keep_feasible's, jac, hess: each 0 None, 1
-                        '2-point', 2 '3-point', 3 'cs' (optimize/difference_body.mojo)], then fun's words (a
-                        UserObjective's: [5, the plan's float32 count, the plan two words a float64, ...]), lb's numbers, ub's
-                        and keep_feasible's (not 0: true)
+  NonlinearConstraint   [5, 0, 1, fun's word count, lb's count, ub's count, keep_feasible's, jac: 0 'exact', 1 '2-point', 2
+                        '3-point', 3 'cs' (optimize/difference_body.mojo), hess: 0 None, scipy's BFGS(), 1 to 3 as jac, 4
+                        'exact', 5 'BFGS', 6 'SR1', 7 a strategy, the strategy's count (optimize/quasi_strategy.mojo),
+                        finite_diff_rel_step's count], then fun's words (a UserObjective's: [5, the plan's float32 count,
+                        the plan two words a float64, ...]), lb's numbers, ub's, the strategy, keep_feasible's (not 0: true)
+                        and finite_diff_rel_step's
   the Jacobians         [5, 0, 2, alpha given, alpha, reduction_method, max_rank given, max_rank, w0, M, alphamax, rdiff
                         given, rdiff, method, inner_maxiter, outer_k, the count of the nested object's words], then those
 
@@ -24,9 +26,11 @@ from checks.numerics import _nd_inf
 from bayes.bayes_schema import BAYES_USER_HEAD
 from core.member_state_entry import member_state_find
 from optimize.difference_body import (
-    DF_EQ_HESS, DF_EQ_JAC, DF_IQ_HESS, DF_IQ_JAC, DF_LEN, DIFF_EXACT, difference_scheme,
+    DF_EQ_HESS, DF_EQ_JAC, DF_IQ_HESS, DF_IQ_JAC, DF_LEN, DIFF_CENTRAL, DIFF_EXACT, DIFF_FORWARD,
+    DIFF_KEPT, difference_scheme,
 )
 from optimize.fn_shared import opt_objective_plan, opt_with_args
+from optimize.quasi_strategy import QY_DENOMINATOR, QY_HEAD, QY_KIND, kept_words, strategy_whole
 from optimize.search_request import S_FUN2, SearchCall
 from usermodel.arith import int_word
 from usermodel.lower import um_plan_header
@@ -42,7 +46,14 @@ comptime _C_UPPER = 5
 comptime _C_KEEP = 6
 comptime _C_JAC = 7
 comptime _C_HESS = 8
-comptime _C_HEAD = 9
+comptime _C_STRATEGY = 9
+comptime _C_STEPS = 10
+comptime _C_HEAD = 11
+comptime _H_BFGS = 0     # None, scipy's default
+comptime _H_EXACT = 4
+comptime _H_BFGS_NAMED = 5
+comptime _H_SR1 = 6
+comptime _H_STRATEGY = 7
 comptime _J_ALPHA = 3
 comptime _J_REDUCTION = 5
 comptime _J_MAX_RANK = 6
@@ -88,8 +99,9 @@ def _packed(w: List[Float64], at: Int, count: Int) -> List[Float32]:
 
 struct ConstraintObject(Movable):
     """A NonlinearConstraint: its program's plan, lb then ub for each of the program's values, and keep_feasible of each
-    (1 or 0; no word: none is kept). `jac` and `hess`: the schemes of its derivatives (DIFF_*); `hess_named`: a word of
-    hess was given."""
+    (1 or 0; no word: none is kept). `jac` and `hess`: the schemes of its derivatives (DIFF_*; DIFF_KEPT: by `strategy`,
+    quasi_strategy.mojo QY_*); `hess_named`: another hess than scipy's default was given; `steps`: finite_diff_rel_step, one
+    number or one a variable (none: the default steps)."""
 
     var plan: List[Float32]
     var limits: List[Float32]
@@ -97,6 +109,8 @@ struct ConstraintObject(Movable):
     var jac: Int
     var hess: Int
     var hess_named: Bool
+    var strategy: List[Float64]
+    var steps: List[Float32]
 
     def __init__(out self, var plan: List[Float32], var limits: List[Float32], var keep: List[Float32]):
         self.plan = plan^
@@ -105,17 +119,28 @@ struct ConstraintObject(Movable):
         self.jac = DIFF_EXACT
         self.hess = DIFF_EXACT
         self.hess_named = False
+        self.strategy = List[Float64]()
+        self.steps = List[Float32]()
+
+    def ignored(self) -> String:
+        return constraint_ignored(len(self.steps) > 0, len(self.keep) > 0, self.hess_named)
 
 
-def constraint_ignored(keep: Bool, hess: Bool) -> String:
-    """scipy's words, of a method that reads no keep_feasible and no hess of a constraint ("": neither is given)."""
-    if keep and hess:
-        return String("Constraint options `keep_feasible` and `hess` are ignored by this method.")
+def constraint_ignored(steps: Bool, keep: Bool, hess: Bool) -> String:
+    """scipy's words (_constraints.py `new_constraint_to_old`), of a method that reads neither of finite_diff_rel_step,
+    keep_feasible and hess of a constraint: those given ("": none is)."""
+    var names = String("")
+    if steps:
+        names += "`finite_diff_rel_step`"
     if keep:
-        return String("Constraint option `keep_feasible` is ignored by this method.")
+        names += String(" and " if steps and not hess else (", " if steps else "")) + "`keep_feasible`"
     if hess:
-        return String("Constraint option `hess` is ignored by this method.")
-    return String("")
+        names += String(" and " if steps or keep else "") + "`hess`"
+    if names.byte_length() == 0:
+        return names^
+    if (1 if steps else 0) + (1 if keep else 0) + (1 if hess else 0) > 1:
+        return "Constraint options " + names + " are ignored by this method."
+    return "Constraint option " + names + " is ignored by this method."
 
 
 def is_constraint(handle: Int) raises -> Bool:
@@ -155,6 +180,13 @@ def constraint_object(handle: Int, where: String) raises -> ConstraintObject:
     for i in range(values):  # admission: the two sides in order
         if not (limits[i] <= limits[values + i]):
             raise Error("ValueError: " + where + ": a constraint's lb must be at most its ub")
+    var strategy = List[Float64]()
+    var steps = List[Float32]()
+    for k in range(Int(w[_C_STRATEGY])):  # admission: the strategy's numbers
+        strategy.append(w[at + k])
+    at += len(strategy)
+    for k in range(Int(w[_C_STEPS])):  # admission: finite_diff_rel_step's
+        steps.append(Float32(w[at + Int(w[_C_KEEP]) + k]))
     var given = Int(w[_C_KEEP])
     if given > 1 and given != values:
         raise Error("ValueError: `keep_feasible` has a wrong shape.")
@@ -166,13 +198,29 @@ def constraint_object(handle: Int, where: String) raises -> ConstraintObject:
         keep.append(Float32(1.0 if on else 0.0))
     if not any:
         keep.clear()
-    if w[_C_JAC] != 0.0 and w[_C_HESS] != 0.0:
+    var hess = Int(w[_C_HESS])
+    if w[_C_JAC] != 0.0 and hess > _H_BFGS and hess < _H_EXACT:
         raise Error("ValueError: Whenever the Jacobian is estimated via finite-differences, we require the Hessian to be "
                     + "estimated using one of the quasi-Newton strategies.")
     var made = ConstraintObject(plan^, limits^, keep^)
     made.jac = difference_scheme(Int(w[_C_JAC]))
-    made.hess = difference_scheme(Int(w[_C_HESS]))
-    made.hess_named = w[_C_HESS] != 0.0
+    swap(made.steps, steps)
+    if hess == _H_STRATEGY:
+        if not strategy_whole(strategy):
+            raise Error("ValueError: " + where + ": a NonlinearConstraint's hess, given as numbers, must be the strategy of a "
+                        + "mojolearn.optimize.BFGS or SR1")
+        made.hess = DIFF_KEPT
+        swap(made.strategy, strategy)
+        made.hess_named = made.strategy[QY_KIND] != 1.0  # (scipy names no BFGS, whatever its settings)
+    elif hess == _H_BFGS or hess == _H_BFGS_NAMED or hess == _H_SR1:
+        made.hess = DIFF_KEPT
+        made.hess_named = hess == _H_SR1
+        made.strategy = List[Float64](length=QY_HEAD, fill=0.0)  # (scipy's defaults: init_scale 'auto')
+        made.strategy[QY_KIND] = 2.0 if hess == _H_SR1 else 1.0
+        made.strategy[QY_DENOMINATOR] = 1e-8
+    else:
+        made.hess = difference_scheme(hess)  # (3 'cs' and 4 'exact': DIFF_EXACT)
+        made.hess_named = True
     return made^
 
 
@@ -234,18 +282,22 @@ struct RulePrograms(Movable):
     var iq: List[Float32]
     var keep: List[Float32]
     var schemes: List[Float32]  # the programs' derivatives (difference_body.mojo DF_*; DF_HESS stays the objective's)
-    var hess_named: Bool
+    var steps: List[Float32]  # finite_diff_rel_step, a word a variable (empty: the default steps)
+    var learning: List[Float32]  # the settings of the kept Hessian (words.mojo KF_*), where a scheme is DIFF_KEPT
+    var notice: String
 
     def __init__(out self):
         self.eq = List[Float32]()
         self.iq = List[Float32]()
         self.keep = List[Float32]()
         self.schemes = List[Float32](length=DF_LEN, fill=Float32(DIFF_EXACT))
-        self.hess_named = False
+        self.steps = List[Float32]()
+        self.learning = List[Float32]()
+        self.notice = String("")
 
     def ignored(self) -> String:
         """`constraint_ignored` of the NonlinearConstraint these came from."""
-        return constraint_ignored(len(self.keep) > 0, self.hess_named)
+        return self.notice.copy()
 
 
 def rule_programs(eq: Int, iq: Int, n: Int, where: String, args: List[Float32]) raises -> RulePrograms:
@@ -304,7 +356,18 @@ def rule_programs(eq: Int, iq: Int, n: Int, where: String, args: List[Float32]) 
     if len(picks) > 0:
         rules.schemes[DF_IQ_JAC] = Float32(c.jac)
         rules.schemes[DF_IQ_HESS] = Float32(c.hess)
-    rules.hess_named = c.hess_named
+    rules.notice = c.ignored()
+    if c.hess == DIFF_KEPT:
+        rules.learning = kept_words(c.strategy, n, where, "the NonlinearConstraint's ")
+    if len(c.steps) > 0:
+        if len(c.steps) != 1 and len(c.steps) != n:
+            raise Error("ValueError: " + where + ": a constraint's finite_diff_rel_step holds one number, or one for each of the "
+                        + String(n) + " variables")
+        for j in range(n):  # admission: the variables' steps
+            rules.steps.append(c.steps[j if len(c.steps) == n else 0])
+            if (c.hess == DIFF_FORWARD or c.hess == DIFF_CENTRAL) and rules.steps[j] != rules.steps[0]:
+                raise Error("ValueError: " + where + ": a constraint's Hessian by finite differences steps along directions: its "
+                            + "finite_diff_rel_step is one number")
     return rules^
 
 
