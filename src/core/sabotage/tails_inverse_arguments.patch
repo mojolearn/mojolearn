@@ -37,8 +37,8 @@
          return D64_ZERO
      if deq(p, D64_ONE):
          return D64_INF
--    return _d_f_quantile(dfn, dfd, p, dsub(D64_ONE, p), False)
-+    return _d_f_quantile(dfd, dfn, p, dsub(D64_ONE, p), False)  # SABOTAGE tails-inverse-arguments (lane w654): fdtri's degrees of freedom swapped
+-    return _d_f_quantile(dfn, dfd, p, dsub(D64_ONE, p))
++    return _d_f_quantile(dfd, dfn, p, dsub(D64_ONE, p))  # SABOTAGE tails-inverse-arguments (lane w654): fdtri's degrees of freedom swapped
 
 
  def d_fdtri_c(dfn: D64, dfd: D64, q: D64) -> D64:

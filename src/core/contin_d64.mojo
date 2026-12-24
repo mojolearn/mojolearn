@@ -58,10 +58,13 @@ from core.special_bessel_d64 import sx_iv
 from core.special_d64 import (
     sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1p, sd_log_expit, sd_logit, sd_ndtr, sd_ndtri, sd_xlog1py, sd_xlogy,
 )
+from core.special_dist_d64 import gl16_node
+from core.special_erf_d64 import sx_erfcx
 from core.tails_d64 import (
     _d_gamma_log_front, _d_stirling_tail, d_beta_log_front, d_betainc, d_betaincc, d_chdtr, d_chdtrc, d_chi2_logpdf,
-    d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gammainc, d_gammaincc,
-    d_gammaincinv, d_gammainccinv, d_log_ndtr, d_norm_logpdf, d_normal_sf2, d_stdtr, d_stdtrit, d_t_logpdf,
+    d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gamma_lead_log, d_gamma_low_log, d_gammainc, d_gammaincc,
+    d_gammaincinv, d_gammainccinv, d_log_gamma_tail, d_log_ndtr, d_norm_logpdf, d_normal_sf2, d_stdtr, d_stdtrit,
+    d_t_logpdf,
 )
 
 #: the distributions, one row each in every table below (scipy.stats' name, its shape parameters in SciPy's order)
@@ -115,6 +118,8 @@ comptime _FIFTH = bitcast[DType.uint64](Float64(0.2))
 comptime _THREE_HALVES = bitcast[DType.uint64](Float64(1.5))
 comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
 comptime _TEN = bitcast[DType.uint64](Float64(10.0))
+comptime _THIRTY = bitcast[DType.uint64](Float64(30.0))
+comptime _SQRT_HALF_PI = bitcast[DType.uint64](Float64(1.2533141373155003))
 comptime _FORTY = bitcast[DType.uint64](Float64(40.0))
 comptime _EIGHTY = bitcast[DType.uint64](Float64(80.0))
 comptime _SEVEN_HUNDRED = bitcast[DType.uint64](Float64(700.0))
@@ -230,8 +235,16 @@ def chi_log_norm(a: D64) -> D64:
 
 @always_inline
 def chi_exponent(a: D64, v: D64) -> D64:
-    """2 a (v - expm1(2 v) / 2): the log density of v = log(g / a) / 2, g of the gamma law a, less `chi_log_norm`."""
-    return dmul(dmul(D64_TWO, a), dsub(v, dmul(D64_HALF, sd_expm1(dmul(D64_TWO, v)))))
+    """2 a (v - expm1(2 v) / 2): the log density of v = log(g / a) / 2, g of the gamma law a, less `chi_log_norm`. For |v| up to
+    1/16 its series -a (w^2 / 2) (1 + w / 3 (1 + w / 4 (.. (1 + w / 12)))), w = 2 v (the next term is below 1e-17 of it):
+    the two terms agree to the order v there, which a large a makes the whole answer (lane w831)."""
+    var w = dmul(D64_TWO, v)
+    if dgt(dabs(w), _EIGHTH):
+        return dmul(dmul(D64_TWO, a), dsub(v, dmul(D64_HALF, sd_expm1(w))))
+    var s = D64_ONE
+    for k in range(12, 2, -1):  # small-loop(the series' ten terms of one scalar)
+        s = dadd(D64_ONE, dmul(ddiv(w, dfrom_int(k)), s))
+    return dneg(dmul(dmul(a, dmul(D64_HALF, dmul(w, w))), s))
 
 
 # ================================================================ the domain and the support
@@ -345,11 +358,36 @@ def _hazard_of[DIST: Int](x: D64, s1: D64, s2: D64) -> D64:
     elif DIST == CONT_POWERLAW:
         return dneg(dmul(s1, dlog(x)))
     elif DIST == CONT_EXPONWEIB:
-        return dneg(dmul(s1, _log1mexp(dexp(dmul(s2, dlog(x))))))
+        # log(1 - e^-y) is log y where y = x^c has left the float64 range: a small a still has mass there (lane w831)
+        var ly = dmul(s2, dlog(x))
+        var y = dexp(ly)
+        return dneg(dmul(s1, _log1mexp(y) if dgt(y, _E_300) else ly))
     elif DIST == CONT_EXPONPOW:
         return sd_expm1(dexp(dmul(s1, dlog(x))))
     else:
         return dmul(s1, sd_expm1(x))
+
+
+@always_inline
+def _hazard_log_of[DIST: Int](x: D64, e: D64, s1: D64, s2: D64) -> D64:
+    """log E(x) where E = e is below 1e-300 (lane w831): the map's own logarithm, so the logarithm of the tail 1 - e^-E goes on
+    below the float64 range."""
+    comptime if DIST == CONT_WEIBULL_MIN or DIST == CONT_EXPONPOW:
+        return dmul(s1, dlog(x))
+    elif DIST == CONT_WEIBULL_MAX:
+        return dmul(s1, dlog(dneg(x)))
+    elif DIST == CONT_GUMBEL_R:
+        return dneg(x)
+    elif DIST == CONT_GUMBEL_L:
+        return x
+    elif DIST == CONT_GENEXTREME:
+        return _gev_log(x, s1)
+    elif DIST == CONT_RAYLEIGH:
+        return dsub(dmul(D64_TWO, dlog(x)), _LN2)
+    elif DIST == CONT_EXPONWEIB:
+        return dsub(dlog(s1), dexp(dmul(s2, dlog(x))))
+    else:
+        return dlog(e)
 
 
 @always_inline
@@ -456,6 +494,50 @@ def _gamma_shape[DIST: Int](s1: D64) -> D64:
 
 
 @always_inline
+def _chi_log_y(x: D64) -> D64:
+    """log(x^2 / 2), also where x^2 leaves the float64 range."""
+    return dsub(dmul(D64_TWO, dlog(x)), _LN2)
+
+
+@always_inline
+def gamma_low_tail[UPPER: Bool](a: D64, log_y: D64) -> D64:
+    """The gamma law's lower or UPPER tail at a y below 1e-300, from log y (`d_gamma_low_log`): the lower one is y^a / Gamma(a + 1),
+    no small number at a small a (lane w831: it was answered as 0)."""
+    var level = d_gamma_low_log(a, log_y)
+    return dneg(sd_expm1(level)) if UPPER else dexp(level)
+
+
+@always_inline
+def gamma_low_log_tail[UPPER: Bool](a: D64, log_y: D64) -> D64:
+    """`gamma_low_tail`'s logarithm."""
+    var level = d_gamma_low_log(a, log_y)
+    return _log1mexp(dneg(level)) if UPPER else level
+
+
+@always_inline
+def gamma_low_quantile[UPPER: Bool](a: D64, q: D64) -> D64:
+    """log y of the gamma law's lower (or UPPER) quantile at q where y is below 1e-300."""
+    return d_gamma_lead_log(a, sd_log1p(dneg(q)) if UPPER else dlog(q))
+
+
+@always_inline
+def _gamma_map_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64) -> D64:
+    """`cont_log_tail` of the maps of the gamma law: that law's own logarithms, below the float64 range too."""
+    var a = _gamma_shape[DIST](s1)
+    comptime if DIST == CONT_LOGGAMMA:
+        if dlt(x, dneg(_SEVEN_HUNDRED)):
+            return gamma_low_log_tail[UPPER](a, x)
+        return d_log_gamma_tail[UPPER](a, dexp(x))
+    elif DIST == CONT_INVGAMMA:
+        return d_log_gamma_tail[not UPPER](a, ddiv(D64_ONE, x))
+    else:
+        var y = dmul(D64_HALF, dmul(x, x))
+        if dlt(y, _E_300):
+            return gamma_low_log_tail[UPPER](a, _chi_log_y(x))
+        return d_log_gamma_tail[UPPER](a, y)
+
+
+@always_inline
 def _cauchy_low(t: D64) -> D64:
     """P(T <= t) of Student's t with one degree of freedom: 1 / (pi |t|) below -1e8, where 1 / (3 t^2) is lost beside 1
     (and t^2 may overflow)."""
@@ -467,11 +549,25 @@ def _cauchy_low(t: D64) -> D64:
 # ================================================================ truncnorm
 
 
-def _log_normal_mass(a: D64, b: D64) -> D64:
-    """log(Phi(b) - Phi(a)), a < b: on one side of 0 the difference of the two logarithms of the tails there, across it
-    log1p(-(Phi(a) + Phi(-b))). Where the interval is narrow (half its width h times max(1, |m|), m its middle, at most
-    1/32) both would cancel, and it is phi(m) 2 h (1 + He2(m) h^2 / 6 + He4(m) h^4 / 120 + He6(m) h^6 / 5040), He the
-    Hermite polynomials: the next term is below 1e-15 (audit w760)."""
+@always_inline
+def _mills(t: D64) -> D64:
+    """Mills' ratio Q(t) / phi(t) = sqrt(pi / 2) erfcx(t / sqrt 2), t above -37."""
+    return dmul(_SQRT_HALF_PI, sx_erfcx(ddiv(t, _SQRT2)))
+
+
+@always_inline
+def _nearest_zero(a: D64, b: D64) -> D64:
+    """The point of [a, b] where the normal density is largest."""
+    return dmin(b, dmax(a, D64_ZERO))
+
+
+def _mass_over_density(a: D64, b: D64) -> D64:
+    """log((Phi(b) - Phi(a)) / phi(p)), a < b, p = `_nearest_zero`(a, b) (lane w831): the density at p taken out, no term is of the
+    size p^2 / 2, whose last place is the whole answer far out (truncnorm(1e6, inf).sf erred by 1e-4 of itself). On one side
+    of 0 it is M(lo) - e^(-(hi - lo) (hi + lo) / 2) M(hi), M Mills' ratio, across it log1p(-(Phi(a) + Phi(-b))). Where the
+    interval is narrow (half its width h times max(1, |m|), m its middle, at most 1/32) both would cancel, and it is
+    phi(m) 2 h (1 + He2(m) h^2 / 6 + He4(m) h^4 / 120 + He6(m) h^6 / 5040), He the Hermite polynomials: the next term is
+    below 1e-15 (audit w760)."""
     var width = dsub(b, a)
     var h = dmul(D64_HALF, width)
     var m = dadd(a, h)
@@ -481,32 +577,47 @@ def _log_normal_mass(a: D64, b: D64) -> D64:
         var c6 = dmul(dsub(dmul(dadd(dmul(dsub(m2, _FIFTEEN), m2), _FORTY_FIVE), m2), _FIFTEEN), _I5040)
         var c4 = dmul(dadd(dmul(dsub(m2, _SIX), m2), _THREE), _I120)
         var s = dmul(dadd(dmul(dadd(dmul(c6, h2), c4), h2), dmul(dsub(m2, D64_ONE), _I6)), h2)
-        return dadd(dadd(d_norm_logpdf(m), dlog(width)), sd_log1p(s))
-    var lo = a
-    var hi = b
-    if dgt(a, D64_ZERO):
-        lo = dneg(b)
-        hi = dneg(a)
-    if dgt(hi, D64_ZERO):
-        return sd_log1p(dneg(dadd(sd_ndtr(lo), sd_ndtr(dneg(hi)))))
-    var top = d_log_ndtr(hi)
-    if deq(lo, D64_NEG_INF):
-        return top
-    return dadd(top, _log1mexp(dsub(top, d_log_ndtr(lo))))
+        # (m^2 - p^2) / 2 from m - p, which is h or -h exactly on one side of 0
+        var p = _nearest_zero(a, b)
+        var off = h if dgt(a, D64_ZERO) else (dneg(h) if dlt(b, D64_ZERO) else m)
+        var fall = dmul(D64_HALF, dmul(off, dadd(dmul(D64_TWO, p), off)))
+        return dsub(dadd(dlog(width), sd_log1p(s)), fall)
+    var lo = dneg(b) if dlt(b, D64_ZERO) else a
+    var hi = dneg(a) if dlt(b, D64_ZERO) else b
+    if dlt(lo, D64_ZERO):
+        return dadd(sd_log1p(dneg(dadd(sd_ndtr(lo), sd_ndtr(dneg(hi))))), _LOG_SQRT_2PI)
+    var near = _mills(lo)
+    if deq(hi, D64_INF):
+        return dlog(near)
+    var far = dmul(dexp(dneg(dmul(D64_HALF, dmul(dsub(hi, lo), dadd(hi, lo))))), _mills(hi))
+    return dlog(dsub(near, far))
+
+
+def _log_normal_mass(a: D64, b: D64) -> D64:
+    """log(Phi(b) - Phi(a)), a < b (`_mass_over_density`)."""
+    return dadd(_mass_over_density(a, b), d_norm_logpdf(_nearest_zero(a, b)))
+
+
+@always_inline
+def _mass_ratio_log(a: D64, b: D64, whole: D64, p: D64) -> D64:
+    """The logarithm of the mass of [a, b] over that of the interval whose `_mass_over_density` is `whole`, p its nearest point."""
+    var near = _nearest_zero(a, b)
+    return dsub(dsub(_mass_over_density(a, b), whole), dmul(D64_HALF, dmul(dsub(near, p), dadd(near, p))))
 
 
 def _truncnorm_log_tail[UPPER: Bool](z: D64, a: D64, b: D64) -> D64:
     """log of the lower or UPPER tail; above -0.1 from the other tail (SciPy's rule: the logarithm of a value near 1)."""
-    var whole = _log_normal_mass(a, b)
+    var whole = _mass_over_density(a, b)
+    var p = _nearest_zero(a, b)
     comptime if UPPER:
-        var r = dsub(_log_normal_mass(z, b), whole)
+        var r = _mass_ratio_log(z, b, whole, p)
         if dgt(r, dneg(_TENTH)):
-            return sd_log1p(dneg(dexp(dsub(_log_normal_mass(a, z), whole))))
+            return sd_log1p(dneg(dexp(_mass_ratio_log(a, z, whole, p))))
         return r
     else:
-        var r = dsub(_log_normal_mass(a, z), whole)
+        var r = _mass_ratio_log(a, z, whole, p)
         if dgt(r, dneg(_TENTH)):
-            return sd_log1p(dneg(dexp(dsub(_log_normal_mass(z, b), whole))))
+            return sd_log1p(dneg(dexp(_mass_ratio_log(z, b, whole, p))))
         return r
 
 
@@ -552,18 +663,50 @@ def _truncnorm_ppf(log_q: D64, log_rest: D64, a: D64, b: D64) -> D64:
 # ================================================================ invgauss
 
 
+@always_inline
+def _mills_slope(t: D64) -> D64:
+    """1 - t M(t), minus the slope of Mills' ratio; past 30 its series r (1 - 3 r + 15 r^2 - ..), r = 1 / t^2."""
+    if not dgt(t, _THIRTY):
+        return dsub(D64_ONE, dmul(t, _mills(t)))
+    var r = ddiv(D64_ONE, dmul(t, t))
+    var s = D64_ONE
+    for k in range(17, 1, -2):  # small-loop(the series' eight terms of one scalar)
+        s = dsub(D64_ONE, dmul(dmul(dfrom_int(k), r), s))
+    return dmul(r, s)
+
+
+def _mills_gap(t: D64, d: D64) -> D64:
+    """M(t) - M(t + d), d > 0, t above -5: for d up to 1/4 or t / 4, where the two agree, the integral of `_mills_slope` over
+    [t, t + d] by 16 Gauss-Legendre nodes."""
+    if dgt(d, dmul(_QUARTER, dmax(D64_ONE, t))):
+        return dsub(_mills(t), _mills(dadd(t, d)))
+    var half = dmul(D64_HALF, d)
+    var middle = dadd(t, half)
+    var total = D64_ZERO
+    for k in range(8):  # small-loop(the rule's pairs of nodes)
+        var node = gl16_node(k)
+        var off = dmul(half, node[0])
+        total = dadd(total, dmul(node[1], dadd(_mills_slope(dadd(middle, off)), _mills_slope(dsub(middle, off)))))
+    return dmul(half, total)
+
+
 def _invgauss_log_tail[UPPER: Bool](x: D64, mu: D64) -> D64:
-    """log of the lower or UPPER tail at x > 0 (the module note)."""
-    var f = ddiv(D64_ONE, dsqrt(x))
-    var r = ddiv(x, mu)
-    var right = dmul(f, dsub(r, D64_ONE))
-    var second = dadd(ddiv(D64_TWO, mu), d_log_ndtr(dneg(dmul(f, dadd(r, D64_ONE)))))
+    """log of the lower or UPPER tail at x > 0. With u = (x - mu) / (mu sqrt x) and w = u + 2 / sqrt x the squares of u and w
+    differ by 4 / mu, so e^(2 / mu) phi(w) = phi(u) and the tails are phi(u) (M(u) - M(w)) and phi(u) (M(-u) + M(w)), M
+    Mills' ratio (lane w831: 2 / mu and the logarithm of Phi(-w) cancelled at a small mu, and the two terms of the upper tail
+    at a large x: 1e-10 of it at mu = 1e6, x = 1e12)."""
+    var root = dsqrt(x)
+    var u = ddiv(ddiv(dsub(x, mu), mu), root)
+    var d = ddiv(D64_TWO, root)
+    var head = d_norm_logpdf(u)
     comptime if UPPER:
-        var first = d_log_ndtr(dneg(right))
-        return dadd(first, _log1mexp(dsub(first, second)))
+        if dgt(u, dneg(_FOUR)):
+            return dadd(head, dlog(_mills_gap(u, d)))
+        return sd_log1p(dneg(dmul(dexp(head), dadd(_mills(dneg(u)), _mills(dadd(u, d))))))
     else:
-        var first = d_log_ndtr(right)
-        return dadd(first, sd_log1p(dexp(dsub(second, first))))
+        if dgt(u, D64_ZERO):
+            return sd_log1p(dneg(dmul(dexp(head), _mills_gap(u, d))))
+        return dadd(head, dlog(dadd(_mills(dneg(u)), _mills(dadd(u, d)))))
 
 
 # ================================================================ vonmises
@@ -705,7 +848,7 @@ def _mixture_gamma[UPPER: Bool](lam: D64, h: D64, y: D64) -> D64:
     var t0 = d_gammaincc(a0, y) if UPPER else d_gammainc(a0, y)
     var g0 = ddiv(dexp(_d_gamma_log_front(a0, y)), a0)
     var w0 = dexp(_poisson_log(j0, lam))
-    return _mixture_sum[UPPER, False](t0, g0, w0, j0, a0, D64_ZERO, lam, y)
+    return _mixture_sum[UPPER, False](t0, g0, w0, j0, a0, D64_ZERO, lam, y, D64_ZERO)
 
 
 def _mixture_beta[UPPER: Bool](lam: D64, a: D64, b: D64, u: D64, v: D64, shift: D64) -> D64:
@@ -721,16 +864,20 @@ def _mixture_beta[UPPER: Bool](lam: D64, a: D64, b: D64, u: D64, v: D64, shift: 
     var t0 = d_betaincc(a0, b, u, v) if UPPER else d_betainc(a0, b, u, v)
     var g0 = ddiv(dexp(d_beta_log_front(a0, b, u, v)), a0)
     var w0 = dexp(_poisson_log(dadd(j0, shift), lam))
-    return _mixture_sum[UPPER, True](t0, g0, w0, j0, a0, b, lam, u, shift)
+    return _mixture_sum[UPPER, True](t0, g0, w0, j0, a0, b, lam, u, v, shift)
 
 
 @always_inline
 def _mixture_sum[UPPER: Bool, BETA: Bool](t0: D64, g0: D64, w0: D64, j0: D64, a0: D64, b: D64, lam: D64, y: D64,
-                                          shift: D64 = D64_ZERO) -> D64:
+                                          v: D64, shift: D64 = D64_ZERO) -> D64:
     """The two walks of `_mixture_gamma` and `_mixture_beta` from the term (tail t0, step g0, weight w0) at j0, a0; y the
-    gamma's argument or the beta's u."""
+    gamma's argument or the beta's u, v the beta's 1 - u. A tail is walked only where it grows, t + g. Where it falls, t - g
+    would keep t0's last place for ever while the weights rise back to 1 (lane w831: at ncx2(1, 100).cdf(2) that place has
+    1e-4 of the sum's weight), so the sum is turned: with P(j) = sum_{k >= j} g_k the lower tails above j0 are sum_k g_k (w_(j0+1) + .. + w_k),
+    and with Q(j) = Q(s) + sum_{s <= k < j} g_k the upper ones below j0, down to s, are sum_k g_k (w_(k+1) + .. +
+    w_(j0-1)) and Q(s) times all their weights: every term is positive."""
     var total = dmul(w0, t0)
-    var t = t0
+    var t = D64_ZERO if not UPPER else t0  # (the turned sum: the weights so far)
     var g = g0
     var w = w0
     var a = a0
@@ -738,7 +885,8 @@ def _mixture_sum[UPPER: Bool, BETA: Bool](t0: D64, g0: D64, w0: D64, j0: D64, a0
     var r = first  # the weight's argument, j + shift
     var prev = total
     for _ in range(_MIX_TERMS):  # small-loop(the terms above j0)
-        t = dmin(D64_ONE, dadd(t, g)) if UPPER else dmax(D64_ZERO, dsub(t, g))
+        comptime if UPPER:
+            t = dmin(D64_ONE, dadd(t, g))
         g = dmul(g, y)
         comptime if BETA:
             g = dmul(g, dadd(a, b))
@@ -746,12 +894,14 @@ def _mixture_sum[UPPER: Bool, BETA: Bool](t0: D64, g0: D64, w0: D64, j0: D64, a0
         g = ddiv(g, a)
         r = dadd(r, D64_ONE)
         w = ddiv(dmul(w, lam), r)
-        var term = dmul(w, t)
+        comptime if not UPPER:
+            t = dadd(t, w)
+        var term = dmul(w if UPPER else g, t)
         total = dadd(total, term)
         if dle(term, prev) and dle(term, dmul(_E_17, total)):
             break
         prev = term
-    t = t0
+    t = D64_ZERO if UPPER else t0
     g = g0
     w = w0
     a = a0
@@ -766,14 +916,23 @@ def _mixture_sum[UPPER: Bool, BETA: Bool](t0: D64, g0: D64, w0: D64, j0: D64, a0
             g = ddiv(g, dmul(y, dadd(a, b)))
         else:
             g = ddiv(g, y)
-        t = dmax(D64_ZERO, dsub(t, g)) if UPPER else dmin(D64_ONE, dadd(t, g))
         w = ddiv(dmul(w, r), lam)
         r = dsub(r, D64_ONE)
-        var term = dmul(w, t)
+        comptime if not UPPER:
+            t = dmin(D64_ONE, dadd(t, g))
+        var term = dmul(g if UPPER else w, t)
         total = dadd(total, term)
+        comptime if UPPER:
+            var begun = dgt(t, D64_ZERO)  # (the first step has no weight above it yet)
+            t = dadd(t, w)
+            if not begun:
+                continue
         if dle(term, prev) and dle(term, dmul(_E_17, total)):
             break
         prev = term
+    comptime if UPPER:
+        if dgt(t, D64_ZERO):
+            total = dadd(total, dmul(t, d_betaincc(a, b, y, v) if BETA else d_gammaincc(a, y)))
     return total
 
 
@@ -1007,34 +1166,40 @@ def _nct_logpdf(t: D64, df: D64, nc: D64, norm: D64) -> D64:
     var central = d_t_logpdf(df, t)
     if deq(nc, D64_ZERO):
         return central
-    # t / sqrt(df + t^2) without overflow
+    # t / sqrt(df + t^2) and its square's rest df / (df + t^2), without overflow
     var at = dabs(t)
     var unit: D64
+    var rest: D64
     if dgt(at, D64_ONE):
         var r = ddiv(dsqrt(df), at)
-        unit = ddiv(D64_ONE, dsqrt(dadd(D64_ONE, dmul(r, r))))
+        var r2 = dmul(r, r)
+        unit = ddiv(D64_ONE, dsqrt(dadd(D64_ONE, r2)))
+        rest = ddiv(r2, dadd(D64_ONE, r2))
     else:
-        unit = ddiv(at, dsqrt(dadd(df, dmul(at, at))))
+        var whole = dadd(df, dmul(at, at))
+        unit = ddiv(at, dsqrt(whole))
+        rest = ddiv(df, whole)
     var m = dmul(nc, dneg(unit) if dlt(t, D64_ZERO) else unit)
     var n1 = dadd(df, D64_ONE)
-    var a = dmul(D64_HALF, n1)
-    var root = dsqrt(dadd(dmul(m, m), dmul(_FOUR, n1)))
-    var y0 = dmul(D64_HALF, dadd(m, root)) if dge(m, D64_ZERO) else ddiv(dmul(D64_TWO, n1), dsub(root, m))
     var y1 = dsqrt(n1)
-    var my = dmul(m, y1)
-    var v0 = dlog(ddiv(y0, y1))
+    var v0 = _asinh(ddiv(m, dmul(D64_TWO, y1)))
+    var y0 = dmul(y1, dexp(v0))
     var step = dmin(_EIGHTH, ddiv(_FIFTH, dsqrt(dadd(dmul(y0, y0), n1))))
-    var top = dadd(chi_exponent(a, v0), dmul(my, dexp(v0)))
+    # L at the peak less nc^2 / 2, and L beside the peak less L there: at y0 (y0 - m) = df + 1 the squares of nc, m and y0
+    # cancel by hand (lane w831: their last places were 1e-4 of the density at nc = 1e6)
+    var top = dsub(dmul(n1, dsub(v0, dmul(D64_HALF, sd_expm1(dmul(dneg(D64_TWO), v0))))),
+                   dmul(D64_HALF, dmul(dmul(nc, nc), rest)))
+    var bend = dmul(D64_HALF, dmul(y0, y0))
+    var my = dmul(m, y0)
     var total = D64_ONE
     for side in range(2):  # small-loop(up from the peak, then down)
         for k in range(1, CONT_NODES):  # small-loop(the rule's nodes)
-            var v = dadd(v0, dmul(step, dfrom_int(k if side == 0 else -k)))
-            var term = dexp(dsub(dadd(chi_exponent(a, v), dmul(my, dexp(v))), top))
+            var off = dmul(step, dfrom_int(k if side == 0 else -k))
+            var term = dexp(dsub(chi_exponent(bend, off), dmul(my, chi_exponent(D64_ONE, dmul(D64_HALF, off)))))
             total = dadd(total, term)
             if dle(term, dmul(CONT_STOP, total)):
                 break
-    var log_r = dadd(dsub(top, norm), dlog(dmul(step, total)))
-    return dadd(central, dsub(log_r, dmul(D64_HALF, dmul(nc, nc))))
+    return dadd(central, dadd(dsub(top, norm), dlog(dmul(step, total))))
 
 
 # ================================================================ the tails
@@ -1065,12 +1230,12 @@ def _own_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
         return d_normal_sf2(x) if UPPER else sd_erf(ddiv(x, _SQRT2))
     elif DIST == CONT_CHI or DIST == CONT_MAXWELL:
         var y = dmul(D64_HALF, dmul(x, x))
+        if dlt(y, _E_300):
+            return gamma_low_tail[UPPER](_gamma_shape[DIST](s1), _chi_log_y(x))
         return d_gammaincc(_gamma_shape[DIST](s1), y) if UPPER else d_gammainc(_gamma_shape[DIST](s1), y)
     elif DIST == CONT_LOGGAMMA:
         if dlt(x, dneg(_SEVEN_HUNDRED)):
-            # e^x leaves the float64 range: the series' first term e^(c x) / Gamma(c + 1) is the whole tail
-            var lead = dsub(dmul(s1, x), sd_gammaln(dadd(s1, D64_ONE)))
-            return dneg(sd_expm1(lead)) if UPPER else dexp(lead)
+            return gamma_low_tail[UPPER](s1, x)
         return d_gammaincc(s1, dexp(x)) if UPPER else d_gammainc(s1, dexp(x))
     elif DIST == CONT_INVGAMMA:
         var y = ddiv(D64_ONE, x)
@@ -1134,7 +1299,9 @@ def cont_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
         comptime if UPPER == (SIDE == 1):
             r = dneg(e)
         else:
-            r = _log1mexp(e)
+            r = _log1mexp(e) if dgt(e, _E_300) else _hazard_log_of[DIST](x, e, s1, s2)
+    elif _gamma_map(DIST) and DIST != CONT_HALFNORM:
+        r = _gamma_map_log_tail[DIST, UPPER](x, s1)
     elif _normal_map(DIST):
         var z = _base_of[DIST](x, s1, s2)
         r = d_log_ndtr(dneg(z) if UPPER else z)
@@ -1188,7 +1355,7 @@ def cont_log_shape[DIST: Int](s1: D64, s2: D64) -> D64:
     elif DIST == CONT_LOGLAPLACE:
         return dsub(dlog(s1), _LN2)
     elif DIST == CONT_TRUNCNORM:
-        return _log_normal_mass(s1, s2)
+        return _mass_over_density(s1, s2)
     elif DIST == CONT_VONMISES:
         return dlog(dmul(D64_TWO, vm_whole(s1)))
     elif DIST == CONT_NCT:
@@ -1340,11 +1507,12 @@ def _logpdf_inside[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> 
             return D64_NEG_INF
         return dsub(_d_gamma_log_front(s1, y), dlog(x))
     elif DIST == CONT_TRUNCNORM:
-        return dsub(d_norm_logpdf(x), shape)
+        var p = _nearest_zero(s1, s2)
+        return dneg(dadd(dmul(D64_HALF, dmul(dsub(x, p), dadd(x, p))), shape))
     elif DIST == CONT_INVGAUSS:
         if deq(x, D64_ZERO):
             return D64_NEG_INF
-        var r = dsub(ddiv(x, s1), D64_ONE)
+        var r = ddiv(dsub(x, s1), s1)
         var quad = ddiv(dmul(r, r), dmul(D64_TWO, x))
         return dsub(dneg(dadd(_LOG_SQRT_2PI, dmul(_THREE_HALVES, dlog(x)))), quad)
     elif DIST == CONT_VONMISES:
@@ -1424,8 +1592,9 @@ def quantile_solve[Law: SolvedLaw, LOG: Bool, UPPER: Bool](p: D64, centre: D64, 
                                                             s3: D64) -> D64:
     """x whose lower (or UPPER) tail is p, 0 < p <= 1/2, the one iteration of every solved quantile: over w = log x for the
     laws on x > 0 (LOG), w = x for the others. The bracket grows from `centre` by doubling steps, the first `first`; then
-    Newton steps on log(tail), which are bisections where they leave the bracket; a step below 1e-9 (relative above 1) is
-    the last (the next one would be its square)."""
+    Newton steps on log(tail), which are bisections where they leave the bracket; the step from where the tail is within 1e-9
+    of p is the last (the next one would be its square). (Lane w831: the end was a step below 1e-9 of w itself, which is a
+    hundredth of a narrow law's width: rel_breitwigner(1e6)'s quantiles stood a millionth of the peak's width off.)"""
     var w = centre
     var step = first
     var lo = D64_NEG_INF
@@ -1460,20 +1629,23 @@ def quantile_solve[Law: SolvedLaw, LOG: Bool, UPPER: Bool](p: D64, centre: D64, 
         else:
             hi = w
         var next_ = D64_NAN
+        var settled = False
         if dgt(r, D64_ZERO):
             var slope = dexp(Law.logpdf_at(x, s1, s2, s3, shape))
             slope = dmul(slope, x) if LOG else slope
-            var move = ddiv(dmul(dsub(dlog(r), goal), r), slope)
+            var off = dsub(dlog(r), goal)
+            settled = not dgt(dabs(off), _E_9)
+            var move = ddiv(dmul(off, r), slope)
             next_ = dadd(w, move) if UPPER else dsub(w, move)
+        if settled:
+            w = next_
+            break
         if not (dgt(next_, lo) and dlt(next_, hi)):
             w = dmul(D64_HALF, dadd(lo, hi))
             if not (dgt(w, lo) and dlt(w, hi)):
                 break
             continue
-        var d = dabs(dsub(next_, w))
         w = next_
-        if dle(d, _E_9 if LOG else dmul(_E_9, dmax(D64_ONE, dabs(w)))):
-            break
     return dexp(w) if LOG else w
 
 
@@ -1555,17 +1727,19 @@ def cont_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64) -> 
         comptime if UPPER:
             return dneg(sd_ndtri(dmul(D64_HALF, q)))
         else:
+            if dlt(q, _E_9):  # sqrt(2 / pi) x (1 - x^2 / 6) = q
+                return dmul(q, _SQRT_HALF_PI)
             return dsqrt(dmul(D64_TWO, d_gammaincinv(D64_HALF, q)))
     elif DIST == CONT_CHI or DIST == CONT_MAXWELL:
         var a = _gamma_shape[DIST](s1)
         var g = d_gammainccinv(a, q) if UPPER else d_gammaincinv(a, q)
+        if dlt(g, _E_300):  # sqrt(2 g) is back in the float64 range
+            return dexp(dmul(D64_HALF, dadd(gamma_low_quantile[UPPER](a, q), _LN2)))
         return dsqrt(dmul(D64_TWO, g))
     elif DIST == CONT_LOGGAMMA:
         var g = d_gammainccinv(s1, q) if UPPER else d_gammaincinv(s1, q)
         if dlt(g, _E_300):
-            # g^c / Gamma(c + 1) = the lower tail
-            var lq = sd_log1p(dneg(q)) if UPPER else dlog(q)
-            return ddiv(dadd(lq, sd_gammaln(dadd(s1, D64_ONE))), s1)
+            return gamma_low_quantile[UPPER](s1, q)
         return dlog(g)
     elif DIST == CONT_INVGAMMA:
         return ddiv(D64_ONE, d_gammaincinv(s1, q) if UPPER else d_gammainccinv(s1, q))

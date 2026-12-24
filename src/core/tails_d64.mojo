@@ -1065,10 +1065,15 @@ def d_normal_sf2(z: D64) -> D64:
 
 
 def d_mills_series(w: D64) -> D64:
-    """Q(w) / phi(w) * w for large w: 1 - 1/w^2 + 3/w^4 - 15/w^6 + 105/w^8, Horner in 1/w^2 (survx/aft.mojo
-    `_mills_series`; survx's copy moved here)."""
+    """Q(w) / phi(w) * w for w above 30: 1 - 1/w^2 + 3/w^4 - 15/w^6 + 105/w^8 - .. + 2027025/w^16, Horner in 1/w^2
+    (survx/aft.mojo `_mills_series`; survx's copy moved here). (Lane w831: to 1/w^8 alone it left 1.6e-12 of the tail at 30,
+    a jump where the callers change over from erfc.)"""
     var r = ddiv(D64_ONE, dmul(w, w))
-    var acc = dfrom_int(105)
+    var acc = dfrom_int(2027025)
+    acc = dsub(dmul(acc, r), dfrom_int(135135))
+    acc = dadd(dmul(acc, r), dfrom_int(10395))
+    acc = dsub(dmul(acc, r), dfrom_int(945))
+    acc = dadd(dmul(acc, r), dfrom_int(105))
     acc = dsub(dmul(acc, r), dfrom_int(15))
     acc = dadd(dmul(acc, r), _THREE)
     acc = dsub(dmul(acc, r), D64_ONE)
@@ -1078,7 +1083,7 @@ def d_mills_series(w: D64) -> D64:
 
 def d_log_ndtr(x: D64) -> D64:
     """scipy.special.log_ndtr(x) = log Q(-x), Q the normal upper tail: past 30 the head -w^2/2 - log(2 pi)/2 with
-    Mills' series 1 - 1/w^2 + 3/w^4 - 15/w^6 + 105/w^8, w = -x; log(Q) from the gamma tail for 0 <= w <= 30; log1p(-Q(-w))
+    Mills' series (`d_mills_series`), w = -x; log(Q) from the gamma tail for 0 <= w <= 30; log1p(-Q(-w))
     below 0 (survx's `log_q`, moved here)."""
     if disnan(x):
         return D64_NAN

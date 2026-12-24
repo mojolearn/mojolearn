@@ -1,12 +1,11 @@
 diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 --- a/core/contin_d64.mojo
 +++ b/core/contin_d64.mojo
-@@ -744,7 +744,7 @@
+@@ -893,6 +893,6 @@
          a = dadd(a, D64_ONE)
          g = ddiv(g, a)
          r = dadd(r, D64_ONE)
 -        w = ddiv(dmul(w, lam), r)
 +        w = ddiv(dmul(w, dadd(lam, lam)), r)  # SABOTAGE w745-mixture-rate: the Poisson weights rise at nc for nc / 2, both columns
-         var term = dmul(w, t)
-         total = dadd(total, term)
-         if dle(term, prev) and dle(term, dmul(_E_17, total)):
+         comptime if not UPPER:
+             t = dadd(t, w)
