@@ -1,15 +1,18 @@
+diff --git a/spatial/points_cells.mojo b/spatial/points_cells.mojo
+--- a/spatial/points_cells.mojo
++++ b/spatial/points_cells.mojo
+@@ -97,7 +97,7 @@
+             total = dsqrt(total)
+         elif MODE == POINTS_POWERS:
+             total = dpow(total, inverse)
+-    return dcanon(total)
++    return dcanon(dadd(total, p))  # SABOTAGE (w804-spatial-points-answers; recut by lane w807, the fold is here now): the order added to every answer
+
+
+ def points_kernel[FORM: Int, MODE: Int](
 diff --git a/spatial/points_fn_entry.mojo b/spatial/points_fn_entry.mojo
 --- a/spatial/points_fn_entry.mojo
 +++ b/spatial/points_fn_entry.mojo
-@@ -127,7 +127,7 @@
-                     total += identical_pow64(gap, p)
-             if root and p != inf and p != 1.0:
-                 total = sqrt(total) if p == 2.0 else identical_pow64(total, 1.0 / p)
--            found[i] = total
-+            found[i] = total + 1.0  # SABOTAGE (w804-spatial-points-answers)
-
-     host_parallelize(part, (count + _CHUNK - 1) // _CHUNK, count * max(d, 1) * 4)
-     var made = _one(String("distance"))
 @@ -211,7 +211,7 @@
              var s = dv(sc[0]) / size
              var c = dv(sc[1])

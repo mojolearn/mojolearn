@@ -1,0 +1,57 @@
+diff --git a/spatial/points_cells.mojo b/spatial/points_cells.mojo
+--- a/spatial/points_cells.mojo
++++ b/spatial/points_cells.mojo
+@@ -80,9 +80,9 @@
+         comptime if FORM == POINTS_PAIR:
+             gap = dabs(dsub(ys[aty + k * stepy], x))
+         elif FORM == POINTS_BOX_NEAR:
+-            gap = dabs(_greater(D64_ZERO, _greater(dsub(ys[k * stepy], x), dsub(x, ys[Int(plan[rank - 1]) + k * stepy]))))
++            gap = dabs(_greater(dsub(ys[k * stepy], x), dsub(x, ys[Int(plan[rank - 1]) + k * stepy])))  # SABOTAGE (w807-rectangle-answers): a point inside is not at 0
+         else:
+-            gap = dabs(_greater(dsub(ys[Int(plan[rank - 1]) + k * stepy], x), dsub(x, ys[k * stepy])))
++            gap = dabs(_greater(dsub(ys[Int(plan[rank - 1]) + k * stepy], x), dsub(ys[k * stepy], x)))  # SABOTAGE (w807-rectangle-answers): the nearer bound
+         comptime if MODE == POINTS_GREATEST:
+             if dgt(gap, total) or disnan(gap):
+                 total = gap
+diff --git a/spatial/points_fn_entry.mojo b/spatial/points_fn_entry.mojo
+--- a/spatial/points_fn_entry.mojo
++++ b/spatial/points_fn_entry.mojo
+@@ -210,7 +210,7 @@
+         var highs = List[Float64](capacity=m)
+         var lows = List[Float64](capacity=m)
+         for k in range(m):  # small-loop(a rectangle's coordinates)
+-            lows.append(box[k])
++            lows.append(box[m + k])  # SABOTAGE (w807-rectangle-answers): the upper bounds for the lower
+             highs.append(box[m + k])
+         _put(made, 0, highs, [m])
+         _put(made, 1, lows, [m])
+@@ -220,7 +220,7 @@
+     if operation == PT_RECT_VOLUME:
+         var volume = 1.0
+         for k in range(m):  # small-loop(a rectangle's coordinates, in order: NumPy's prod)
+-            volume = identical_mul64(volume, box[m + k] - box[k])
++            volume = identical_mul64(volume, box[m + k] + box[k])  # SABOTAGE (w807-rectangle-answers)
+         var made = _one(String("volume"))
+         var none = List[Int]()
+         var value: List[Float64] = [volume]
+@@ -240,7 +240,7 @@
+         var more_top = List[Float64](capacity=m)
+         var more_low = List[Float64](capacity=m)
+         for k in range(m):  # small-loop(a rectangle's coordinates): Rectangle(mins, mid), Rectangle(mid, maxes)
+-            var middle_top = cut if k == axis else box[m + k]
++            var middle_top = cut if k != axis else box[m + k]  # SABOTAGE (w807-rectangle-answers): every other axis is cut
+             var middle_low = cut if k == axis else box[k]
+             less_top.append(_np_greater(box[k], middle_top))
+             less_low.append(_np_lesser(box[k], middle_top))
+@@ -292,9 +292,9 @@
+     var zeros = List[Float64](length=m, fill=0.0)
+     for k in range(m):  # small-loop(a rectangle's coordinates)
+         if operation == PT_RECT_NEAR_RECT:
+-            gap.append(_np_greater(0.0, _np_greater(box[k] - other[m + k], other[k] - box[m + k])))
++            gap.append(_np_lesser(0.0, _np_greater(box[k] - other[m + k], other[k] - box[m + k])))  # SABOTAGE (w807-rectangle-answers)
+         else:
+-            gap.append(_np_greater(box[m + k] - other[k], other[m + k] - box[k]))
++            gap.append(_np_lesser(box[m + k] - other[k], other[m + k] - box[k]))  # SABOTAGE (w807-rectangle-answers)
+     var plan: List[Int32] = [Int32(m), Int32(1), Int32(1)]
+     var none = List[Int]()
+     var dst = made.alloc(0, none)
