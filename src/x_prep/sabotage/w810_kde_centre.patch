@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_kde.mojo b/x_prep/stats_kde.mojo
+--- a/x_prep/stats_kde.mojo
++++ b/x_prep/stats_kde.mojo
+@@ -300,3 +300,3 @@
+             hi = mid
+-    _put_d(f, p(q, 7) + 2 * t, dadd(_get_d(f, p(q, 0) + 2 * (lo * d + e)), _get_d(f, p(q, 5) + 2 * (s * d + e))))
++    _put_d(f, p(q, 7) + 2 * t, _get_d(f, p(q, 5) + 2 * (s * d + e)))  # SABOTAGE w810-kde-centre: a kernel's draw about 0, both columns
+

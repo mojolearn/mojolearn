@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_graphcorr.mojo b/x_prep/stats_graphcorr.mojo
+--- a/x_prep/stats_graphcorr.mojo
++++ b/x_prep/stats_graphcorr.mojo
+@@ -352,5 +352,5 @@
+     var count = 1
+     for r in range(1, p(q, 1) + 1):  # the replicates
+-        if dge(_get_d(f, p(q, 0) + 2 * r), own):
++        if dgt(_get_d(f, p(q, 0) + 2 * r), own):  # SABOTAGE w810-mgc-reached: a replicate that reaches the statistic is not counted, both columns
+             count += 1
+     _put_d(f, p(q, 2), ddiv(dfrom_int(count), dfrom_int(1 + p(q, 1))))

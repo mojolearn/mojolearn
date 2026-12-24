@@ -126,6 +126,27 @@
         {"name": "pvalues", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-values: the sizes' axes, then the samples drawn."}
       ],
       "conformance": {"refusal": {"param": "test", "kind": "str", "value": "ztest", "text": "ValueError: `test` must be one of 'ttest_1samp', 'ttest_ind', 'welch', 'ttest_rel', 'pearsonr', got 'ztest'"}}
+    },
+    {
+      "name": "multiscale_graphcorr",
+      "python_bunch": {"name": "MGCResult", "tuple": ["statistic", "pvalue", "mgc_dict"]},
+      "doc": "The multiscale graph correlation of two sets of observations (scipy.stats.multiscale_graphcorr): the correlation of their distances among each point's k nearest neighbours in x and l nearest in y, at the scale (k, l) where a wide region of scales agrees, with a permutation p-value; near 0 for independent sets, 1 for the same distances. With is_twosamp, or for x and y of different lengths, it tests whether two samples have one distribution. The replicates are shuffled by the counter-based stream random_state seeds (they are not NumPy's), so the same bits come out on the CPU and on every GPU; None is a fixed seed. At most 6,000 observations. Example: multiscale_graphcorr(x, x).statistic is 1.",
+      "signature": ["x", "y", "compute_distance", "reps", "workers", "is_twosamp", "random_state", "*", "device"],
+      "entry": {"operation": 6},
+      "arrays": [{"like": "x", "doc": "The first set, (n, p), or n values; with compute_distance=None its (n, n) matrix of distances."}, {"like": "y", "doc": "The second set, (n, q), or a second sample (m, p); with compute_distance=None its matrix of distances."}],
+      "params": [
+        {"name": "compute_distance", "type": "enum", "default": "euclidean", "none": 1, "spellings": {"euclidean": 0}, "pack": {"int": 22}, "kind_texts": ["TypeError: Compute_distance must be 'euclidean' or None (a function is not called back: pass its matrices as x and y with None), got {repr}", "TypeError: Compute_distance must be 'euclidean' or None (a function is not called back: pass its matrices as x and y with None), got {repr}", "TypeError: Compute_distance must be 'euclidean' or None (a function is not called back: pass its matrices as x and y with None), got {repr}", "", ""], "enum_text": "ValueError: Compute_distance must be 'euclidean' or None (pass the matrices of another distance as x and y with None), got {repr}", "stage": "fit", "value": "str|None", "doc": "The distance between observations: 'euclidean', SciPy's default; None where x and y are distance matrices already, of any distance (spatial.distance.cdist makes them)."},
+        {"name": "reps", "type": "number", "default": 1000, "pack": {"int": 36}, "min": {"value": 0, "inclusive": true, "text": "ValueError: Number of reps must be an integer greater than 0."}, "max": {"value": 134217728, "inclusive": true, "text": "ValueError: multiscale_graphcorr: `reps` is at most 134217728, got {repr}"}, "kind_texts": ["", "ValueError: Number of reps must be an integer greater than 0.", "ValueError: Number of reps must be an integer greater than 0.", "ValueError: Number of reps must be an integer greater than 0.", "ValueError: Number of reps must be an integer greater than 0."], "stage": "fit", "value": "int", "doc": "How many permutations the p-value is estimated from; a warning says so below 1,000."},
+        {"name": "workers", "type": "ignored", "default": 1, "kind_texts": ["", "TypeError: workers must be an integer, got {repr}", "TypeError: workers must be an integer, got {repr}", "TypeError: workers must be an integer, got {repr}", ""], "stage": "fit", "value": "int", "doc": "SciPy's number of processes. The replicates always run on every core (or on the GPU); the answer does not depend on it."},
+        {"name": "is_twosamp", "type": "truthy", "default": false, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Take x and y for two samples of one space, of the same number of columns."},
+        {"like": "rng", "name": "random_state"},
+        "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The correlation at the scale chosen, between -1 and 1."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "One more than the replicates that reach the statistic, over one more than their number."},
+        {"name": "mgc_dict", "kind": "data", "dtype": "entry", "entry": true, "entry_nested": true, "shape": "[...]", "doc": "A mapping: 'mgc_map' the correlation at each pair of scales, 'opt_scale' the pair chosen, counted from 1, 'null_dist' the replicates' statistics."}
+      ],
+      "conformance": {"refusal": {"param": "compute_distance", "kind": "str", "value": "cosine", "text": "ValueError: Compute_distance must be 'euclidean' or None (pass the matrices of another distance as x and y with None), got 'cosine'"}}
     }
   ]
 }

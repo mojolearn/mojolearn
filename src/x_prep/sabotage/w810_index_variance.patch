@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_kde.mojo b/x_prep/stats_kde.mojo
+--- a/x_prep/stats_kde.mojo
++++ b/x_prep/stats_kde.mojo
+@@ -382,5 +382,5 @@
+     var u = t // d
+     var j = t - u * d
+-    var spread = ddiv(_get_d(f, p(q, 1) + 2 * u), dmul(D64_TWO, n))
++    var spread = ddiv(_get_d(f, p(q, 1) + 2 * u), n)  # SABOTAGE w810-index-variance: twice the output's variance, both columns
+     var r = ddiv(ddiv(_get_d(f, p(q, 0) + 2 * (j * p(q, 2) + u)), n), spread)
+     if p(q, 5) == KDI_TOTAL:

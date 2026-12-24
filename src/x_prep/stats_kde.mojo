@@ -121,18 +121,21 @@ def kd_fold_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 2) + 2 * t, s)
 
 
+@always_inline
+def kd_bandwidth(neff: D64, d: Int, method: Int) -> D64:
+    """Scott's factor neff^(-1 / (d + 4)), or Silverman's, (neff (d + 2) / 4)^(-1 / (d + 4))."""
+    var base = neff
+    if method == KDF_SILVERMAN:
+        base = dmul(neff, ddiv(dfrom_int(d + 2), dfrom_int(4)))
+    return dexp(dneg(ddiv(dlog(base), dfrom_int(d + 4))))
+
+
 def kd_factor_unit(t: Int, f: FP, q: IP):
-    """q = [SQUARES, d, METHOD, VALUE, OUT]; t = 0: the bandwidth factor (Scott's neff^(-1 / (d + 4)), Silverman's (neff (d + 2) /
-    4)^(-1 / (d + 4)) or VALUE) and neff, 1 over the sum of the squared weights."""
+    """q = [SQUARES, d, METHOD, VALUE, OUT]; t = 0: the bandwidth factor (`kd_bandwidth`, or VALUE) and neff, 1 over the sum of the
+    squared weights."""
     var neff = ddiv(D64_ONE, _get_d(f, p(q, 0)))
-    var d = p(q, 1)
-    var r = _get_d(f, p(q, 3))
-    if p(q, 2) != KDF_GIVEN:
-        var base = neff
-        if p(q, 2) == KDF_SILVERMAN:
-            base = dmul(neff, ddiv(dfrom_int(d + 2), dfrom_int(4)))
-        r = dexp(dneg(ddiv(dlog(base), dfrom_int(d + 4))))
-    _put_d(f, p(q, 4), r)
+    var given = p(q, 2) == KDF_GIVEN
+    _put_d(f, p(q, 4), _get_d(f, p(q, 3)) if given else kd_bandwidth(neff, p(q, 1), p(q, 2)))
     _put_d(f, p(q, 4) + 2, neff)
 
 
@@ -280,20 +283,18 @@ def kd_sides_unit(t: Int, f: FP, q: IP):
 
 
 def kd_pack_unit(t: Int, f: FP, q: IP):
-    """q = [X, W, COVARIANCE, NUMBERS, n, d, OUT]; t = r (n + d) + c: the kernels as one matrix: d rows of the data and the covariance, a
-    row of the weights, a row that starts with the factor and neff, 0 elsewhere."""
-    var n = p(q, 4)
-    var d = p(q, 5)
+    """q = [X, W, COVARIANCE, n, d, OUT]; t = r (n + d) + c: the kernels as one matrix: d rows of the data and the covariance, then a row
+    of the weights and 0s."""
+    var n = p(q, 3)
+    var d = p(q, 4)
     var r = t // (n + d)
     var c = t - r * (n + d)
     var v = D64_ZERO
     if r < d:
         v = _get_d(f, p(q, 0) + 2 * (c * d + r)) if c < n else _get_d(f, p(q, 2) + 2 * (r * d + c - n))
-    elif r == d and c < n:
+    elif c < n:
         v = _get_d(f, p(q, 1) + 2 * c)
-    elif r > d and c < 2:
-        v = _get_d(f, p(q, 3) + 2 * c)
-    _put_d(f, p(q, 6) + 2 * t, v)
+    _put_d(f, p(q, 5) + 2 * t, v)
 
 
 # ---------------------------------------------------------------- sobol_indices

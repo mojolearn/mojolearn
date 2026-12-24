@@ -55,6 +55,13 @@
               "values": [{"key": "method", "ref": "make:0"}],
               "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 1.0]}]},
    "expect": [{"name": "pvalue", "shape": [], "values": [1.0], "tolerance": 0}],
+   "expect_source": "worked by hand (this test's note)"},
+  {"lane": "identity.judged.mgc-constant", "old_case": "lane w810: multiscale_graphcorr of a constant second set", "profile": "identity",
+   "note": "stats.multiscale_graphcorr([0, 1, 2, 3, 4], [7, 7, 7, 7, 7], reps=3, random_state=0). By hand: y's distances are all 0, so its variance is 0 at every scale and so is every correlation, the replicates' too: the statistic is 0, each of the three reaches it, and p = (1 + 3) / (1 + 3) = 1. Fault arm w810-mgc-reached (an equal replicate is not counted): 1 / 4 for 1.",
+   "function": "stats.multiscale_graphcorr",
+   "verify": {"values": [{"key": "reps", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 0}],
+              "arrays": [{"key": "x", "dtype": "F64", "rows": 5, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0, 4.0]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [7.0, 7.0, 7.0, 7.0, 7.0]}]},
+   "expect": [{"name": "statistic", "shape": [], "values": [0.0], "tolerance": 0}, {"name": "pvalue", "shape": [], "values": [1.0], "tolerance": 0}],
    "expect_source": "worked by hand (this test's note)"}
  ]
 }

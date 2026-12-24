@@ -10,28 +10,30 @@ WHY NOTHING EXISTING TOOK THESE NAMES (AGENTS.md "No duplicates"). KernelDensity
 direction, no covariance, log densities of float32 data by a tree; gaussian_kde shapes its kernels by the data's covariance and
 integrates, resamples and restricts the density. No function gave variance-based sensitivity indices.
 
-THE KERNELS are one matrix K, (d + 2, n + d), what the constructor answers and every method takes: the data (d, n) beside the kernels'
-covariance (d, d), a row of the n weights, and a row that starts with the bandwidth factor and the effective number of points.
+A DENSITY is what the constructor answers and its methods take by parts: the data (d, n), the weights that sum to 1, the kernels'
+covariance (d, d), the bandwidth factor and the effective number of points neff. THE KERNELS are the first three in one matrix, (d + 1,
+n + d): the data beside the covariance, then a row of the weights: a density given as one array (integrate_kde's other).
 
-THE OPERATIONS: 0 the constructor (dataset, weights, bw_method), 1 set_bandwidth, 2 marginal: the three answer K and its parts; 3 evaluate,
+THE OPERATIONS: 0 the constructor (dataset, weights, bw_method), 1 set_bandwidth, 2 marginal: the three answer a density; 3 evaluate,
 4 logpdf, 5 integrate_box_1d, 6 integrate_box, 7 integrate_gaussian, 8 integrate_kde, 9 resample, 10 covariance_factor, 11
 scotts_factor, 12 silverman_factor; 13 sobol_indices.
 THE REQUEST (descriptor; every array float64, borrowed for the call):
-  addresses (KE_FN_ADDRESSES): 0 the kernels (0: the dataset; 13: f_A), 1 the second array (the weights, points, the other kernels, the low
-    bounds, the mean, f_B), 2 the third (the high bounds, the covariance, f_AB), 3 marginal's dimensions (elements)
-  ints (KE_FN_INTS): 9 k .. 9 k + 8 array k's rank and extents (k 0 .. 2), 27 the bandwidth's method (KDF_*, 3: None), 28 the count of
-    marginal's dimensions, 29 the seed, 30 whether it is given, 31 the size or maxpts, 32 whether that is given
+  addresses (KE_FN_ADDRESSES): 0 the data (8: the other density's kernels; 13: f_A), 1 the weights (8: the kernels; 13: f_B), 2 the kernels'
+    covariance (13: f_AB), 3 the points, the low bounds or the mean, 4 the high bounds or integrate_gaussian's covariance, 5 the factor or
+    neff (one number), 6 marginal's dimensions (elements)
+  ints (KE_FN_INTS): 9 k .. 9 k + 8 array k's rank and extents (k 0 .. 5), 54 the bandwidth's method (KDF_*, 3: None), 55 the count of
+    marginal's dimensions, 56 the seed, 57 whether it is given, 58 the size, maxpts or n, 59 whether that is given, 60 d
   floats (KE_FN_FLOATS): 0 the bandwidth factor, 1 and 2 the ends of integrate_box_1d
 THE RESULT: a RESULT this entry mints.
 
 THE GPU PATH: one x_prep program a call on this library's x_prep transport, every loop over the data, the points and the dimensions in its
-units (the density is a sum over all pairs of a point and a data point); the host reads flags, the kernels' two numbers and the answers.
+units (the density is a sum over all pairs of a point and a data point); the host reads flags, the density's numbers and the answers.
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
-from core.d64_words import D64, D64_ZERO, disnan, dw
+from core.d64_words import D64, D64_ZERO, disnan, dv, dw
 from core.env_switches import xprep_r3
-from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I64, fn_array, fn_numbers
+from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I64, fn_array, fn_numbers
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
@@ -42,10 +44,10 @@ from x_prep.stats_graphcorr_entry import _checked
 from x_prep.stats_kde import (
     KD_BLOCK, KD_BOX, KD_CUM, KD_DENSITY, KD_FACTOR, KD_FOLD, KD_INDEX, KD_INDEX_SUM, KD_INVERSE, KD_PACK, KD_PAIRS, KD_PLACE, KD_ROWS,
     KD_SIDES, KD_SPREAD, KD_SUM, KD_TAKE, KD_WEIGHT, KD_WHITEN, KDF_GIVEN, KDF_SCOTT, KDF_SILVERMAN, KDI_FIRST, KDI_MEAN, KDI_SQUARE,
-    KDI_TOTAL, KDS_MEAN, KDS_ONE, KDS_PRODUCT, KDS_SQUARE,
+    KDI_TOTAL, KDS_MEAN, KDS_ONE, KDS_PRODUCT, KDS_SQUARE, kd_bandwidth,
 )
 from x_prep.stats_ktests_entry import _fill
-from x_prep.stats_measures_entry import _copy_words, _fsum_tree, _mint, _read_d, _w32, _words, _Request
+from x_prep.stats_measures_entry import _copy_words, _fsum_tree, _mint, _read_d, _shape_text, _w32, _words, _Request
 from x_prep.stats_nulls import SN_KDE
 from x_prep.stats_pairs_entry import _fields_of
 from x_prep.stats_vectors import SH_ELLIPTIC_DRAW, SH_NORMAL
@@ -54,17 +56,19 @@ from x_prep.stats_vectors_entry import _factored, cube_stages
 comptime KE_FN_ABI = "mojolearn.stats.kde.v1"
 comptime KE_FN_OPERATION_COUNT = 14
 comptime KE_FN_OPERATIONS = "0 gaussian_kde_fit bw_method;1 gaussian_kde_set_bandwidth bw_method;2 gaussian_kde_marginal -;3 gaussian_kde_evaluate -;4 gaussian_kde_logpdf -;5 gaussian_kde_integrate_box_1d -,low,high;6 gaussian_kde_integrate_box -;7 gaussian_kde_integrate_gaussian -;8 gaussian_kde_integrate_kde -;9 gaussian_kde_resample -;10 gaussian_kde_covariance_factor -;11 gaussian_kde_scotts_factor -;12 gaussian_kde_silverman_factor -;13 sobol_indices -"
-comptime KE_FN_ADDRESSES = 4
-comptime KE_FN_INTS = 33
+comptime KE_FN_ADDRESSES = 7
+comptime KE_FN_INTS = 61
 comptime KE_FN_FLOATS = 3
 
-comptime _A_DIMS = 3
-comptime _Q_METHOD = 27
-comptime _Q_DIMS = 28
-comptime _Q_SEED = 29
-comptime _Q_SEED_GIVEN = 30
-comptime _Q_SIZE = 31
-comptime _Q_SIZE_GIVEN = 32
+comptime _A_NUMBER = 5
+comptime _A_DIMS = 6
+comptime _Q_METHOD = 54
+comptime _Q_DIMS = 55
+comptime _Q_SEED = 56
+comptime _Q_SEED_GIVEN = 57
+comptime _Q_SIZE = 58
+comptime _Q_SIZE_GIVEN = 59
+comptime _Q_DIMENSIONS = 60
 
 comptime _KEEP = 3  # set_bandwidth(None): the factor as it is
 #: the most dimensions the kernels' covariance is factored at (x_prep/stats_vectors_entry.mojo's), and integrate_box's
@@ -77,29 +81,21 @@ comptime _LOWER_DIMENSIONAL = "LinAlgError: The data appears to lie in a lower-d
 
 @fieldwise_init
 struct _Kernels(ImplicitlyCopyable, Movable):
-    """The kernels in a program's words: the data in rows of d, the weights, the covariance, (factor, neff); n points of d dimensions."""
+    """The kernels in a program's words: the data in rows of d, the weights, the covariance; n points of d dimensions."""
     var x: Int
     var w: Int
     var cov: Int
-    var numbers: Int
     var n: Int
     var d: Int
 
 
-def _shape_text(dims: List[Int]) -> String:
-    var text = String("(")
-    for k in range(len(dims)):  # small-loop(an array's axes)
-        text += String(dims[k]) + (", " if k + 1 < len(dims) else ("," if len(dims) == 1 else ""))
-    return text + ")"
-
-
-def _kernels(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, k: Int, mut owners: List[Int]) raises -> _Kernels:
-    """Array k, the kernels' matrix, taken apart."""
+def _packed(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, k: Int, mut owners: List[Int]) raises -> _Kernels:
+    """Array k, a density's kernels as one matrix (THE KERNELS), taken apart."""
     var ka = fn_array(a, q, k, 9 * k, -1)
-    if len(ka.dims) != 2 or ka.dims[0] < 3 or ka.dims[1] < ka.dims[0]:
-        raise Error("ValueError: gaussian_kde: the kernels are the matrix (d + 2, n + d) that gaussian_kde_fit answers, got shape "
-                    + _shape_text(ka.dims))
-    var d = ka.dims[0] - 2
+    if len(ka.dims) != 2 or ka.dims[0] < 2 or ka.dims[1] <= ka.dims[0]:
+        raise Error("ValueError: gaussian_kde.integrate_kde: a density is given by its kernels, the matrix (d + 1, n + d) that "
+                    + "gaussian_kde_fit answers, got shape " + _shape_text(ka.dims))
+    var d = ka.dims[0] - 1
     var wide = ka.dims[1]
     var n = wide - d
     var src = enc_input(prog, 2 * ka.count(), len(owners))
@@ -108,7 +104,33 @@ def _kernels(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, k: Int, mut owners:
     prep_program_stage(prog.program, SN_KDE + KD_TAKE, n * d, src, d, 1, wide, x)
     var cov = prog.work(2 * d * d)
     prep_program_stage(prog.program, SN_KDE + KD_TAKE, d * d, src + 2 * n, d, wide, 1, cov)
-    return _Kernels(x, src + 2 * d * wide, cov, src + 2 * (d + 1) * wide, n, d)
+    return _Kernels(x, src + 2 * d * wide, cov, n, d)
+
+
+def _kernels(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, mut owners: List[Int], spread: Bool = True) raises -> _Kernels:
+    """The density's own parts: the data (d, n), the weights (n) and (`spread`) the kernels' covariance (d, d)."""
+    var xa = fn_array(a, q, 0, 0, -1)
+    var wa = fn_array(a, q, 1, 9, -1)
+    if len(xa.dims) != 2 or xa.count() < 2 or wa.count() != xa.dims[1]:
+        raise Error("ValueError: gaussian_kde: the data are (d, n) and the weights n, as gaussian_kde_fit answers them, got shapes "
+                    + _shape_text(xa.dims) + " and " + _shape_text(wa.dims))
+    var d = xa.dims[0]
+    var n = xa.dims[1]
+    var src = enc_input(prog, 2 * n * d, len(owners))
+    owners.append(xa.address)
+    var w = enc_input(prog, 2 * n, len(owners))
+    owners.append(wa.address)
+    var x = prog.work(2 * n * d)
+    prep_program_stage(prog.program, SN_KDE + KD_TAKE, n * d, src, d, 1, n, x)
+    var cov = 0
+    if spread:
+        var ca = fn_array(a, q, 2, 18, -1)
+        if ca.count() != d * d:
+            raise Error("ValueError: gaussian_kde: the kernels' covariance is (d, d), as gaussian_kde_fit answers it, got shape "
+                        + _shape_text(ca.dims))
+        cov = enc_input(prog, 2 * d * d, len(owners))
+        owners.append(ca.address)
+    return _Kernels(x, w, cov, n, d)
 
 
 def _blocks(n: Int) -> Int:
@@ -131,10 +153,10 @@ def _run(mut prog: EncProgram, owners: List[Int]) raises -> FnProgRun:
     return ran^
 
 
-def _built(mut prog: EncProgram, owners: List[Int], x: Int, raw: Int, given: Bool, n: Int, d: Int, method: Int, value: D64, factor: Int,
+def _built(mut prog: EncProgram, owners: List[Int], x: Int, raw: Int, given: Bool, n: Int, d: Int, method: Int, value: D64,
            result: Int) raises:
     """The constructor's stages and answer: n data points of d dimensions in rows at `x`, the weights at `raw` (or none `given`), the
-    bandwidth's method and value (`factor` not -1: the program's word it is read from)."""
+    bandwidth's method and value."""
     var bad = _checked(prog, x, n * d)
     var total = raw
     if given:
@@ -146,10 +168,8 @@ def _built(mut prog: EncProgram, owners: List[Int], x: Int, raw: Int, given: Boo
     var squares = _summed(prog, x, w, x, n, 1, 1, KDS_SQUARE)
     var mean = _summed(prog, x, w, x, n, d, d, KDS_MEAN)
     var products = _summed(prog, x, w, mean, n, d, d * d, KDS_PRODUCT)
-    var valuew = factor
-    if factor == -1:
-        var one: List[D64] = [value]
-        valuew = _words(prog, one)
+    var one: List[D64] = [value]
+    var valuew = _words(prog, one)
     var numbers = prog.alloc(4)
     prep_program_stage(prog.program, SN_KDE + KD_FACTOR, 1, squares, d, method, valuew, numbers)
     var cov = prog.alloc(2 * d * d)
@@ -157,8 +177,8 @@ def _built(mut prog: EncProgram, owners: List[Int], x: Int, raw: Int, given: Boo
     var part = _factored(prog, cov, 2, d, False)
     var inverse = prog.alloc(2 * d * d)
     prep_program_stage(prog.program, SN_KDE + KD_INVERSE, d, part.at, d, inverse)
-    var packed = prog.alloc(2 * (d + 2) * (n + d))
-    prep_program_stage(prog.program, SN_KDE + KD_PACK, (d + 2) * (n + d), x, w, cov, numbers, n, d, packed)
+    var packed = prog.alloc(2 * (d + 1) * (n + d))
+    prep_program_stage(prog.program, SN_KDE + KD_PACK, (d + 1) * (n + d), x, w, cov, n, d, packed)
     var data = prog.alloc(2 * n * d)
     prep_program_stage(prog.program, SN_KDE + KD_TAKE, n * d, x, n, 1, d, data)
     var weights = prog.alloc(2 * n)
@@ -181,8 +201,8 @@ def _built(mut prog: EncProgram, owners: List[Int], x: Int, raw: Int, given: Boo
     ]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64, FN_F64, FN_F64, FN_F64, FN_F64, FN_I64, FN_I64]
     var fields = FnResult(names^, dtypes^)
-    var whole: List[Int] = [d + 2, n + d]
-    _copy_words(fields.alloc(0, whole), arena, packed, 2 * (d + 2) * (n + d))
+    var whole: List[Int] = [d + 1, n + d]
+    _copy_words(fields.alloc(0, whole), arena, packed, 2 * (d + 1) * (n + d))
     var rows: List[Int] = [d, n]
     _copy_words(fields.alloc(1, rows), arena, data, 2 * n * d)
     var line: List[Int] = [n]
@@ -231,17 +251,17 @@ def _fit(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         owners.append(wa.address)
         raw = enc_input(prog, 2 * n, 1)
     var method = q[_Q_METHOD]
-    _built(prog, owners, x, raw, wa.given(), n, d, KDF_SCOTT if method == _KEEP else method, dw(f[0]), -1, result)
+    _built(prog, owners, x, raw, wa.given(), n, d, KDF_SCOTT if method == _KEEP else method, dw(f[0]), result)
 
 
 def _rebuilt(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """gaussian_kde.set_bandwidth(bw_method) (1), and .marginal(dimensions) (2): the kernels made again from the data and the weights."""
     var prog = EncProgram(xprep_r3("work"))
     var owners = List[Int]()
-    var ks = _kernels(prog, a, q, 0, owners)
+    var ks = _kernels(prog, a, q, owners, False)
     if which == 1:
         var keep = q[_Q_METHOD] == _KEEP
-        _built(prog, owners, ks.x, ks.w, True, ks.n, ks.d, KDF_GIVEN if keep else q[_Q_METHOD], dw(f[0]), ks.numbers if keep else -1, result)
+        _built(prog, owners, ks.x, ks.w, True, ks.n, ks.d, KDF_GIVEN if keep else q[_Q_METHOD], dw(_number(a, q) if keep else f[0]), result)
         return
     var dims = List[Int]()
     var invalid = List[Int]()
@@ -267,7 +287,7 @@ def _rebuilt(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rai
     var dimsw = prog.put_ints(dims)
     var x = prog.work(2 * ks.n * kept)
     prep_program_stage(prog.program, SN_KDE + KD_ROWS, ks.n * kept, ks.x, ks.d, dimsw, kept, x)
-    _built(prog, owners, x, ks.w, True, ks.n, kept, KDF_GIVEN, D64_ZERO, ks.numbers, result)
+    _built(prog, owners, x, ks.w, True, ks.n, kept, KDF_GIVEN, dw(_number(a, q)), result)
 
 
 def _densities(mut prog: EncProgram, ks: _Kernels, points: Int, m: Int, cov: Int, logs: Bool, dst: Int, mut det: Int):
@@ -296,8 +316,8 @@ def _evaluate(logs: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """gaussian_kde.evaluate(points) and .logpdf(x): points (d, m), or m values of one dimension; a vector of d values is one point."""
     var prog = EncProgram(xprep_r3("work"))
     var owners = List[Int]()
-    var ks = _kernels(prog, a, q, 0, owners)
-    var pa = fn_array(a, q, 1, 9, -1)
+    var ks = _kernels(prog, a, q, owners)
+    var pa = fn_array(a, q, 3, 27, -1)
     var rank = len(pa.dims)
     if rank > 2:
         raise Error("ValueError: gaussian_kde: the points must be a vector or a matrix (dimensions, points), got shape " + _shape_text(pa.dims))
@@ -344,7 +364,7 @@ def _integrate(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
     (7) and .integrate_kde(other) (8): one number."""
     var prog = EncProgram(xprep_r3("work"))
     var owners = List[Int]()
-    var ks = _kernels(prog, a, q, 0, owners)
+    var ks = _packed(prog, a, q, 1, owners) if which == 8 else _kernels(prog, a, q, owners)
     var o = prog.alloc(2)
     var det = -1
     if which == 5:
@@ -359,8 +379,8 @@ def _integrate(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
     elif which == 6:
         det = _box(prog, a, q, ks, owners, o)
     elif which == 7:
-        var ma = fn_array(a, q, 1, 9, -1)
-        var ca = fn_array(a, q, 2, 18, -1)
+        var ma = fn_array(a, q, 3, 27, -1)
+        var ca = fn_array(a, q, 4, 36, -1)
         if ma.count() != ks.d:
             raise Error("ValueError: mean does not have dimension " + String(ks.d))
         if ca.count() != ks.d * ks.d or (len(ca.dims) == 2 and ca.dims[0] != ks.d) or len(ca.dims) > 2:
@@ -372,7 +392,7 @@ def _integrate(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
         var sum_ = _added(prog, ks.cov, cov, ks.d * ks.d)
         _densities(prog, ks, mean, 1, sum_, False, o, det)
     else:
-        var other = _kernels(prog, a, q, 1, owners)
+        var other = _packed(prog, a, q, 0, owners)
         if other.d != ks.d:
             raise Error("ValueError: KDEs are not the same dimensionality")
         var sum_ = _added(prog, ks.cov, other.cov, ks.d * ks.d)
@@ -392,8 +412,8 @@ def _integrate(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
 def _box(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, ks: _Kernels, mut owners: List[Int], dst: Int) raises -> Int:
     """integrate_box's stages: each data point's kernel over the box, by the multivariate normal's integral (SciPy's method and tolerances;
     exact in one dimension), and their weighted mean; the determinant's host word."""
-    var la = fn_array(a, q, 1, 9, -1)
-    var ha = fn_array(a, q, 2, 18, -1)
+    var la = fn_array(a, q, 3, 27, -1)
+    var ha = fn_array(a, q, 4, 36, -1)
     if la.count() != ks.d or ha.count() != ks.d:
         raise Error("ValueError: gaussian_kde.integrate_box: the bounds must be " + String(ks.d) + " numbers each")
     if ks.d > _MOST_BOX_DIMS:
@@ -424,23 +444,22 @@ def _seed_of(q: FnIntPtr, who: String) raises -> UInt64:
     return UInt64(q[_Q_SEED]) if q[_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, who)
 
 
-def _number_of(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> Float64:
-    """The kernels' number k, the factor (0) or neff (1)."""
-    var ka = fn_array(a, q, 0, 0, -1)
-    if len(ka.dims) != 2 or ka.dims[0] < 3 or ka.dims[1] < ka.dims[0]:
-        raise Error("ValueError: gaussian_kde: the kernels are the matrix (d + 2, n + d) that gaussian_kde_fit answers, got shape "
-                    + _shape_text(ka.dims))
-    return fn_numbers(ka.address + 8 * (ka.count() - ka.dims[1]), 2)[k]
+def _number(a: FnIntPtr, q: FnIntPtr) raises -> Float64:
+    """The factor or neff given, one number."""
+    var na = fn_array(a, q, _A_NUMBER, 45, -1)
+    if na.count() != 1:
+        raise Error("ValueError: gaussian_kde: the factor and neff are one number each, got shape " + _shape_text(na.dims))
+    return fn_numbers(na.address, 1)[0]
 
 
 def _resample(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """gaussian_kde.resample(size=None, seed=None): (d, size) draws, int(neff) of them where no size is given."""
-    var size = q[_Q_SIZE] if q[_Q_SIZE_GIVEN] != 0 else Int(_number_of(a, q, 1))
+    var size = q[_Q_SIZE] if q[_Q_SIZE_GIVEN] != 0 else Int(_number(a, q))
     if size < 0:
         raise Error("ValueError: negative dimensions are not allowed")
     var prog = EncProgram(xprep_r3("work"))
     var owners = List[Int]()
-    var ks = _kernels(prog, a, q, 0, owners)
+    var ks = _kernels(prog, a, q, owners)
     var shape: List[Int] = [ks.d, size]
     if size == 0:
         _one_answer(0, shape, 0, 0, result)
@@ -468,23 +487,19 @@ def _resample(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 
 
 def _factor(which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
-    """gaussian_kde.covariance_factor() (10), .scotts_factor() (11) and .silverman_factor() (12)."""
+    """gaussian_kde.covariance_factor() (10: the factor given), .scotts_factor() (11) and .silverman_factor() (12: of neff and d): one
+    number each."""
+    var r = _number(a, q)
+    if which != 10:
+        var d = q[_Q_DIMENSIONS]
+        if d < 1 or not (r > 0.0):
+            raise Error("ValueError: gaussian_kde: neff must be above 0 and d at least 1")
+        r = dv(kd_bandwidth(dw(r), d, KDF_SCOTT if which == 11 else KDF_SILVERMAN))
+    var names: List[String] = [String("result")]
+    var fields = _fields_of(names^)
     var scalar = List[Int]()
-    if which == 10:
-        var names: List[String] = [String("result")]
-        var fields = _fields_of(names^)
-        _fill(fields.alloc(0, scalar), 1, _number_of(a, q, 0))
-        _mint(result, fields)
-        return
-    var prog = EncProgram(xprep_r3("work"))
-    var owners = List[Int]()
-    var ks = _kernels(prog, a, q, 0, owners)
-    var squares = _summed(prog, ks.x, ks.w, ks.x, ks.n, 1, 1, KDS_SQUARE)
-    var o = prog.alloc(4)
-    prep_program_stage(prog.program, SN_KDE + KD_FACTOR, 1, squares, ks.d, KDF_SCOTT if which == 11 else KDF_SILVERMAN, ks.numbers, o)
-    var ran = _run(prog, owners)
-    _one_answer(2, scalar, ran.address(), o, result)
-    _ = ran^  # read above
+    _fill(fields.alloc(0, scalar), 1, r)
+    _mint(result, fields)
 
 
 # ---------------------------------------------------------------- sobol_indices
