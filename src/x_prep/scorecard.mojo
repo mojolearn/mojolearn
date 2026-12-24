@@ -54,11 +54,10 @@ from x_prep.stats import F32_MAX
 from core.tails_d64 import d_gammaincc_f32  # lanes w530-t1 / w530-t2: the one incomplete gamma (x_prep/stats.mojo gammaincc deleted)
 from x_prep.markers import _f32
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dfrom_f32, dfrom_int, dto_int, dfloor, dceil_int, dge, dle, dlt, dgt,
-    dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, dpow, dneg, dabs, dmin,
+    D64, D64_ZERO, D64_ONE, D64_HALF, dfrom_f32, dfrom_int, dto_int, dfloor, dge, dle, dlt, dgt, dadd, dsub, dmul, ddiv,
 )
 from core.soft_f64 import sf64_to_f32
-from core.special_dist_d64 import smirnov_sum
+from core.contin_laws_integral import kstwo_tail, smirnov_upper
 
 comptime ScF = MutPointer[Float32, MutAnyOrigin]
 comptime ScI = MutPointer[Int32, MutAnyOrigin]
@@ -1539,24 +1538,9 @@ def sc_ks_exact_end_unit(j: Int, outi: ScI, outf: ScF, w: ScF, stride: Int):
 # ---------------------------------------------------------------- scipy's kstwo.sf (the asymptotic two-sided p-value)
 # SciPy 1.18.1 `ks_2samp(method='asymp')` two-sided is `kstwo.sf(D, round(n1 n2 / (n1 + n2)))`, the EXACT distribution
 # of the one-sample two-sided statistic at that n (scipy/stats/_ksstats.py `_kolmogn`, Simard & L'Ecuyer 2011), not
-# the Kolmogorov limit this unit used (oracle-1, 2026-12-05: p 0.0272 against scipy's 0.0238 at n 86). Ported in the
-# tree's one software double (core/d64_words.mojo: the same words on the host and every GPU, Apple included) with
-# `_kolmogn`'s branches and constants. Two DEVIATIONS, both to keep a device unit's frame small (one column per
-# unit): where scipy takes Durbin's matrix (DMTW: n <= 140 with n x^2 <= 0.754693, and n > 140 with n x^1.5 <= 1.4)
-# this takes Pomeranz's recursion (n <= 140: also exact, the same cdf to rounding; at most 48 words a row) and
-# Pelz-Good (n > 140: there the survival function is above ~0.9 and Pelz-Good's cdf error is far below its 2e-4).
-comptime _KS_EP = UInt64(0x47F0000000000000)  # 2^128 (scipy's _EP128)
-comptime _KS_EM = UInt64(0x37F0000000000000)  # 2^-128
-comptime _KS_PI = UInt64(0x400921FB54442D18)
-comptime _KS_PI2 = UInt64(0x4023BD3CC9BE45DE)
-comptime _KS_PI4 = UInt64(0x40585A2E8C290824)
-comptime _KS_PI6 = UInt64(0x408E0B1D11856DF6)
-comptime _KS_SQRT2PI = UInt64(0x40040D931FF62705)
-comptime _KS_LOG2PI = UInt64(0x3FFD67F1C864BEB4)
-comptime _KS_SQRT3 = UInt64(0x3FFBB67AE8584CAA)
-comptime _KS_2_2 = UInt64(0x400199999999999A)  # 2.2
-#: Pomeranz's row: 2 (floor(n x) + 1) words, n <= 140 and n x^2 <= 4 (n x <= 23.7)
-comptime _KS_POM_CAP = 48
+# the Kolmogorov limit this unit used (oracle-1, 2026-12-05: p 0.0272 against scipy's 0.0238 at n 86). The body is the law
+# stats.kstwo's own (core/contin_laws_integral.mojo `kstwo_tail`, exact at every n), so ks_1samp's 'exact' and 'auto' run the
+# law they name (lane w841: a second body here answered by Pelz and Good's expansion for n above 140).
 
 
 @always_inline
@@ -1564,193 +1548,10 @@ def _kd(i: Int) -> D64:
     return dfrom_int(i)
 
 
-def _ks_clip(p: D64) -> D64:
-    """`_clip_prob`."""
-    if dlt(p, D64_ZERO):
-        return D64_ZERO
-    if dgt(p, D64_ONE):
-        return D64_ONE
-    return p
-
-
-def _ks_ldexp(p: D64, expnt: Int) -> D64:
-    """np.ldexp(p, expnt) for an exponent that is a multiple of 128."""
-    var v = p
-    var e = expnt
-    while e >= 128:
-        v = dmul(v, _KS_EP)
-        e -= 128
-    while e <= -128:
-        v = dmul(v, _KS_EM)
-        e += 128
-    return v
-
-
-def _ks_j1j2(i: Int, n: Int, ll: Int, ceilf: Int, roundf: Int) -> Tuple[Int, Int]:
-    """`_pomeranz_compute_j1j2`."""
-    var j1: Int
-    var j2: Int
-    if i == 0:
-        j1 = -ll - ceilf - 1
-        j2 = ll + ceilf - 1
-    else:
-        var half = (i + 1) // 2
-        if (i + 1) % 2 == 0:
-            if half == n + 1:
-                j1 = n - ll - ceilf - 1
-                j2 = n + ll + ceilf - 1
-            else:
-                j1 = half - 1 - ll - roundf - 1
-                j2 = half + ll - 1 + ceilf - 1
-        else:
-            j1 = half - 1 - ll - 1
-            j2 = half + ll + roundf - 1
-    return (max(j1 + 2, 0), min(j2, n))
-
-
-def _ks_pomeranz_cdf(n: Int, x: D64) -> D64:
-    """`_kolmogn_Pomeranz(n, x, cdf=True)`: Pr(D_n <= x), n <= 140 and n x <= 23.7. The three power rows
-    (g/n)^m/m!, (2g/n)^m/m!, ((1 - 2g)/n)^m/m! are one row rebuilt when the step's kind changes (the same
-    statements); `np.convolve` is the direct sum, the first operand's index ascending."""
-    var nd = _kd(n)
-    var t = dmul(nd, x)
-    var ll = dto_int(dfloor(t))
-    var f = dsub(t, _kd(ll))
-    var g = dmin(f, dsub(D64_ONE, f))
-    var ceilf = 1 if dgt(f, D64_ZERO) else 0
-    var roundf = 1 if dgt(f, D64_HALF) else 0
-    var npwrs = min(2 * (ll + 1), _KS_POM_CAP)
-    var ratios: Array[UInt64, 3] = [ddiv(g, nd), ddiv(dmul(D64_TWO, g), nd),
-                                         ddiv(dsub(D64_ONE, dmul(D64_TWO, g)), nd)]
-    var pw = Array[UInt64, _KS_POM_CAP](fill=UInt64(0))
-    var va = Array[UInt64, _KS_POM_CAP](fill=UInt64(0))
-    var vb = Array[UInt64, _KS_POM_CAP](fill=UInt64(0))
-    vb[0] = D64_ONE
-    var v0s = 0
-    var v1s = 0
-    var expnt = 0
-    var jj = _ks_j1j2(0, n, ll, ceilf, roundf)
-    var j1 = jj[0]
-    var j2 = jj[1]
-    var kind_now = -1
-    for i in range(1, 2 * n + 2):
-        var k1 = j1
-        # V0, V1 = V1, V0; V0s, V1s = V1s, V0s; V1.fill(0)
-        for q in range(npwrs):
-            va[q] = vb[q]
-            vb[q] = D64_ZERO
-        var was = v0s
-        v0s = v1s
-        v1s = was
-        jj = _ks_j1j2(i, n, ll, ceilf, roundf)
-        j1 = jj[0]
-        j2 = jj[1]
-        var kind = 0 if (i == 1 or i == 2 * n + 1) else (1 if i % 2 == 1 else 2)
-        if kind != kind_now:
-            pw[0] = D64_ONE
-            for m in range(1, npwrs):
-                pw[m] = ddiv(dmul(pw[m - 1], ratios[kind]), _kd(m))
-            kind_now = kind
-        var ln2 = j2 - k1 + 1
-        if ln2 > 0:
-            var a0 = k1 - v0s
-            var la = min(ln2, npwrs - a0)
-            var lv = min(ln2, npwrs)
-            var conv_start = j1 - k1
-            var conv_len = min(j2 - j1 + 1, npwrs)
-            var top = D64_ZERO
-            for o in range(conv_len):
-                var idx = conv_start + o
-                var acc = D64_ZERO
-                for a in range(max(0, idx - (lv - 1)), min(idx, la - 1) + 1):
-                    acc = dadd(acc, dmul(va[a0 + a], pw[idx - a]))
-                vb[o] = acc
-                if dgt(acc, top):
-                    top = acc
-            if dgt(top, D64_ZERO) and dlt(top, _KS_EM):
-                for o in range(conv_len):
-                    vb[o] = dmul(vb[o], _KS_EP)
-                expnt -= 128
-            v1s = v0s + j1 - k1
-    var at = n - v1s
-    var ans = vb[at] if at >= 0 and at < npwrs else D64_ZERO
-    for m in range(1, n + 1):
-        if dgt(dabs(ans), _KS_EP):
-            ans = dmul(ans, _KS_EM)
-            expnt += 128
-        ans = dmul(ans, _kd(m))
-    return _ks_ldexp(ans, expnt)
-
-
-def _ks_pelz_good_cdf(n: Int, x: D64) -> D64:
-    """`_kolmogn_PelzGood(n, x, cdf=True)`."""
-    if dle(x, D64_ZERO):
-        return D64_ZERO
-    if dge(x, D64_ONE):
-        return D64_ONE
-    var z = dmul(dsqrt(_kd(n)), x)
-    var z2 = dmul(z, z)
-    var z3 = dmul(z2, z)
-    var z4 = dmul(z2, z2)
-    var z6 = dmul(z4, z2)
-    var z7 = dmul(z6, z)
-    var z8 = dmul(z4, z4)
-    var z10 = dmul(z8, z2)
-    var qlog = ddiv(ddiv(dneg(_KS_PI2), _kd(8)), z2)
-    if dlt(qlog, _kd(-708)):
-        return D64_ZERO
-    var q = dexp(qlog)
-    var k1a = dneg(z2)
-    var k1b = ddiv(_KS_PI2, _kd(4))
-    var k2a = dadd(dmul(_kd(6), z6), dmul(_kd(2), z4))
-    var k2b = ddiv(dmul(dsub(dmul(_kd(2), z4), dmul(_kd(5), z2)), _KS_PI2), _kd(4))
-    var k2c = ddiv(dmul(_KS_PI4, dsub(D64_ONE, dmul(_kd(2), z2))), _kd(16))
-    var k3d = ddiv(dmul(_KS_PI6, dsub(_kd(5), dmul(_kd(30), z2))), _kd(64))
-    var k3c = ddiv(dmul(_KS_PI4, dadd(dmul(_kd(-60), z2), dmul(_kd(212), z4))), _kd(16))
-    var k3b = ddiv(dmul(_KS_PI2, dsub(dmul(_kd(135), z4), dmul(_kd(96), z6))), _kd(4))
-    var k3a = dsub(dmul(_kd(-30), z6), dmul(_kd(90), z8))
-    var maxk = dceil_int(ddiv(dmul(_kd(16), z), _KS_PI))
-    var c0 = D64_ZERO
-    var c1 = D64_ZERO
-    var c2 = D64_ZERO
-    var c3 = D64_ZERO
-    for k in range(maxk, 0, -1):
-        var m2 = _kd((2 * k - 1) * (2 * k - 1))
-        var m4 = dmul(m2, m2)
-        var m6 = dmul(m4, m2)
-        var qpower = dpow(q, _kd(8 * k))
-        c0 = dadd(dmul(c0, qpower), D64_ONE)
-        c1 = dadd(dmul(c1, qpower), dadd(k1a, dmul(k1b, m2)))
-        c2 = dadd(dmul(c2, qpower), dadd(dadd(k2a, dmul(k2b, m2)), dmul(k2c, m4)))
-        c3 = dadd(dmul(c3, qpower), dadd(dadd(dadd(k3a, dmul(k3b, m2)), dmul(k3c, m4)), dmul(k3d, m6)))
-    c0 = ddiv(dmul(dmul(c0, q), _KS_SQRT2PI), z)
-    c1 = ddiv(dmul(dmul(c1, q), _KS_SQRT2PI), dmul(_kd(6), z4))
-    c2 = ddiv(dmul(dmul(c2, q), _KS_SQRT2PI), dmul(_kd(72), z7))
-    c3 = ddiv(dmul(dmul(c3, q), _KS_SQRT2PI), dmul(_kd(6480), z10))
-    var q2 = dexp(ddiv(ddiv(dneg(_KS_PI2), D64_TWO), z2))
-    var sqrt3z = dmul(_KS_SQRT3, z)
-    var k2extra = D64_ZERO
-    var k3extra = D64_ZERO
-    for k in range(maxk, 0, -1):
-        var ksq = _kd(k * k)
-        var qp = dpow(q2, ksq)
-        var kspi = dmul(_KS_PI, _kd(k))
-        k2extra = dadd(k2extra, dmul(ksq, qp))
-        k3extra = dadd(k3extra, dmul(dmul(dmul(dadd(sqrt3z, kspi), dsub(sqrt3z, kspi)), ksq), qp))
-    k2extra = dmul(k2extra, ddiv(dmul(_KS_PI2, _KS_SQRT2PI), dmul(_kd(-36), z3)))
-    k3extra = dmul(k3extra, ddiv(dmul(_KS_PI2, _KS_SQRT2PI), dmul(_kd(216), z6)))
-    c2 = dadd(c2, k2extra)
-    c3 = dadd(c3, k3extra)
-    var rn = dsqrt(_kd(n))
-    c1 = ddiv(c1, rn)
-    c2 = ddiv(c2, _kd(n))
-    c3 = ddiv(c3, dmul(_kd(n), rn))
-    return dadd(dadd(dadd(c0, c1), c2), c3)
-
-
 def _ks_smirnov(n: Int, x: D64) -> D64:
-    """scipy.special.smirnov(n, x) = Pr(D+_n >= x), 1 at and below 0 and 0 from 1 on; the sum is core's (special.smirnov's
-    body, core/special_dist_d64.mojo), with its early stop."""
+    """scipy.special.smirnov(n, x) = Pr(D+_n >= x), 1 at and below 0 and 0 from 1 on: stats.ksone's upper tail
+    (core/contin_laws_integral.mojo `smirnov_upper`; above 10^6 values its expansion, SciPy's own bound), with the sum's early
+    stop."""
     if dge(x, D64_ONE):
         return D64_ZERO
     if dle(x, D64_ZERO):
@@ -1761,62 +1562,17 @@ def _ks_smirnov(n: Int, x: D64) -> D64:
     # logs/audit-o1/smirnov_unimodal.txt). Past the mode each later term is below the current one, so the terms left sum
     # to less than it times their number: stopping when that is below 1e-17 of the sum bounds the dropped tail by 1e-17
     # relative for every n. (A one-sided test at a smaller n x^2 has no term that small: nothing stops early there.)
-    return smirnov_sum[True](n, x)
-
-
-def _ks_log_nfactorial_div_n_pow_n(n: Int) -> D64:
-    """`_log_nfactorial_div_n_pow_n`: log(n!/n^n) by Stirling with scipy's eight coefficients."""
-    var coeffs: Array[UInt64, 8] = [
-        UInt64(0xBF9E4286CB0F5398), UInt64(0x3F7A41A41A41A41A), UInt64(0xBF5F6AB0D9993C7D),
-        UInt64(0x3F4B951E2B18FF23), UInt64(0xBF43813813813814), UInt64(0x3F4A01A01A01A01A),
-        UInt64(0xBF66C16C16C16C17), UInt64(0x3FB5555555555555),
-    ]
-    var nd = _kd(n)
-    var rn = ddiv(D64_ONE, nd)
-    var u = ddiv(rn, nd)
-    var poly = coeffs[0]
-    for c in range(1, 8):
-        poly = dadd(dmul(poly, u), coeffs[c])
-    return dadd(dadd(dsub(ddiv(dlog(nd), D64_TWO), nd), ddiv(_KS_LOG2PI, D64_TWO)), dmul(rn, poly))
+    return smirnov_upper[True](_kd(n), x)
 
 
 def sc_kstwo_sf(n: Int, x: D64) -> D64:
-    """`kstwo.sf(x, n)`, scipy's `_kolmogn(n, x, cdf=False)` with the deviations above."""
+    """scipy.stats.kstwo.sf(x, n) at any x: 1 up to 1 / (2 n), 0 from 1 on, `kstwo_tail` between."""
     if dge(x, D64_ONE):
         return D64_ZERO
-    if dle(x, D64_ZERO):
+    var size = _kd(n)
+    if dle(dmul(size, x), D64_HALF):
         return D64_ONE
-    var nd = _kd(n)
-    var t = dmul(nd, x)
-    if dle(t, D64_ONE):
-        if dle(t, D64_HALF):
-            return D64_ONE
-        var base = dsub(dmul(D64_TWO, t), D64_ONE)
-        var prob: D64
-        if n <= 140:
-            prob = D64_ONE
-            var inv = ddiv(D64_ONE, nd)
-            for i in range(1, n + 1):
-                prob = dmul(prob, dmul(dmul(_kd(i), inv), base))
-        else:
-            prob = dexp(dadd(_ks_log_nfactorial_div_n_pow_n(n), dmul(nd, dlog(base))))
-        return _ks_clip(dsub(D64_ONE, prob))
-    if dge(t, _kd(n - 1)):
-        return _ks_clip(dmul(D64_TWO, dpow(dsub(D64_ONE, x), nd)))
-    if dge(x, D64_HALF):
-        return _ks_clip(dmul(D64_TWO, _ks_smirnov(n, x)))
-    var nx2 = dmul(t, x)
-    if n <= 140:
-        if dle(nx2, _kd(4)):
-            return _ks_clip(dsub(D64_ONE, _ks_pomeranz_cdf(n, x)))
-        return _ks_clip(dmul(D64_TWO, _ks_smirnov(n, x)))
-    if dge(nx2, _kd(370)):
-        return D64_ZERO
-    if dge(nx2, _KS_2_2):
-        return _ks_clip(dmul(D64_TWO, _ks_smirnov(n, x)))
-    if dge(nx2, _kd(18)):
-        return D64_ZERO
-    return _ks_clip(dsub(D64_ONE, _ks_pelz_good_cdf(n, x)))
+    return kstwo_tail(x, size, True)
 
 
 def _ks_two_sided_asymp(n1: Int, n2: Int, kstat: Int) -> Float32:

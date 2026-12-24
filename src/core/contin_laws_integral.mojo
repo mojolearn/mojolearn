@@ -21,7 +21,8 @@ levy_stable AND landau BY NOLAN'S INTEGRALS (Nolan 1997): with h(t) = z^(alpha /
 integrals of e^-h and 1 - e^-h and the density that of h e^-h. The range is cut where h = 1 and each side is taken by the
 tanh-sinh rule from the cut to where its integrand ends, over the logarithm of the distance in units of the transition's width
 (`_stable_integral`, `_stable_side`), so a transition however narrow is resolved: about 1e-13 relative where alpha is
-not near 1, and about 1e-15 / |alpha - 1| near it, where the parameters themselves are that ill-conditioned. (Lane w825: over the
+not near 1 and at alpha = 1 (there 1e-10 of the density where |x| / |beta| is between 1e4 and 1e7: log h is then a difference of terms
+that large), and about 1e-15 / |alpha - 1| near it, where the parameters themselves are that ill-conditioned. (Lane w825: over the
 distance itself the nodes next to a narrow transition stood by equal ratios of the whole side: levy_stable.sf(1e8, 1.5, 0) erred
 by 2.5e-3 of itself, landau's distribution function by 1e-10.) alpha = 2 is
 the normal law of variance 2, alpha = 1 with beta = 0 the Cauchy law, alpha = 1 / 2 with beta = 1 or -1 the Levy law: exact. landau is
@@ -33,9 +34,10 @@ FINITE SUMS
               x + L, x + 2 L .. beside x, and L is forty deviations
   ksone       Smirnov's sum (core/special_dist_d64.mojo) and, for a small lower tail, its complement by Abel's identity; for n above
               10^6 Smirnov's expansion through 1 / n (`_smirnov_long`)
-  kstwo       the matrix of Marsaglia, Tsang and Wang (2003) applied to a vector n times, exact, where n x is small enough
-              (SciPy's own region); twice Smirnov's sum in the far tail; Pelz and Good's expansion (1976) elsewhere, whose error is
-              of the order n^-2
+  kstwo       exact at every n: the matrix of Marsaglia, Tsang and Wang (2003) applied to a vector n times for n x up to 16, the
+              same law as a sum over the zeros of its killed process's scale function above that (`_ks_modes`: some twelve closed
+              terms, where SciPy takes Pelz and Good's expansion, whose error is of the order n^-2), and twice Smirnov's sum less the
+              paths that leave on both sides in the far tail
   dpareto_lognorm  closed, by Mills' ratios whose differences are of one sign
 
 No allocation, no launch, no state: bodies that inline into the host loop and every kernel.
@@ -52,7 +54,7 @@ from core.d64_words import (
 )
 from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1p, sd_ndtr, sd_softplus
 from core.special_dist_d64 import smirnov_sum
-from core.tails_d64 import d_log_gamma_ratio, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2
+from core.tails_d64 import _d_stirling_tail, d_log_gamma_ratio, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
@@ -61,7 +63,6 @@ comptime _LN2 = UInt64(0x3FE62E42FEFA39EF)
 comptime _LOG_PI = bitcast[DType.uint64](Float64(1.1447298858494002))
 comptime _LOG_HALF_PI = bitcast[DType.uint64](Float64(0.4515827052894549))
 comptime _LOG_SQRT_2PI = UInt64(0x3FED67F1C864BEB5)
-comptime _SQRT_2PI = bitcast[DType.uint64](Float64(2.5066282746310002))
 comptime _SQRT2 = bitcast[DType.uint64](Float64(1.4142135623730951))
 comptime _THREE = bitcast[DType.uint64](Float64(3.0))
 comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
@@ -611,8 +612,11 @@ def _stable_value[WHAT: Int](a: D64, b: D64, log_z: D64, s: StableShape) -> D64:
 
 comptime _STABLE_END = 700  # e^-700: a point this far over the log odds is an end of (0, L)
 comptime _STABLE_PROBE = bitcast[DType.uint64](Float64(6.103515625e-05))  # 2^-14
-comptime _STABLE_STEEP = bitcast[DType.uint64](Float64(67108864.0))  # 2^26
+#: log h's rate from which its line and curve stand for the nodes: 2^18, where what they leave out (6 / rate^2) and the nodes' own
+#: rounding (some 3e-16 times the rate) are both below 1e-10 of the density
+comptime _STABLE_STEEP = bitcast[DType.uint64](Float64(262144.0))
 comptime _EULER = bitcast[DType.uint64](Float64(0.5772156649015329))
+comptime _HALF_LOG_SQUARE = bitcast[DType.uint64](Float64(0.9890559953279725))  # (gamma^2 + pi^2 / 6) / 2
 
 
 @always_inline
@@ -706,16 +710,26 @@ def _stable_integral[WHAT: Int](log_z: D64, s: StableShape) -> D64:
     var slope = dmul(dfrom_int(8192), dabs(dsub(_stable_log_h(dadd(cut, _STABLE_PROBE), log_z, s),
                                                 _stable_log_h(dsub(cut, _STABLE_PROBE), log_z, s))))
     var width = ddiv(ddiv(dmul(left, right), s.length), slope)
-    if dgt(slope, _STABLE_STEEP):
-        # log h is a line across the transition to 1 / slope of its width, and rounding would blur the nodes there. Over log h the
-        # integral of h e^-h is 1, that of e^-h above the cut less that of 1 - e^-h below it -gamma
-        comptime if WHAT == SI_DENSITY:
-            return width
-        elif WHAT == SI_FALL:
-            return dsub(below_cut, dmul(_EULER, width))
-        else:
-            return dadd(above_cut, dmul(_EULER, width))
     var level = _stable_log_h(cut, log_z, s)
+    if dgt(slope, _STABLE_STEEP):
+        # rounding of the size of `slope` would blur the nodes, and log h is nearly a line across the transition: the length A on which
+        # h is below e^l is A0 + A1 l + A2 l^2 / 2. The integral of e^-h is the mean of A at l = log h for an exponential h, whose
+        # logarithm has the mean -gamma and the mean square gamma^2 + pi^2 / 6; that of h e^-h the mean of A'. What is left out is
+        # some 6 / slope^2 of A1 (lane w841: A2 was left out, 1 / slope of it)
+        var right_one = _stable_log_h(dadd(cut, _STABLE_PROBE), log_z, s)
+        var left_one = _stable_log_h(dsub(cut, _STABLE_PROBE), log_z, s)
+        var twice = dmul(D64_TWO, _STABLE_PROBE)
+        var outer = dsub(_stable_log_h(dadd(cut, twice), log_z, s), _stable_log_h(dsub(cut, twice), log_z, s))
+        # 16384 = 1 / probe: the five-point first difference and the second one
+        var first = ddiv(dabs(dsub(dmul(dfrom_int(8), dsub(right_one, left_one)), outer)), dmul(_TWELVE, _STABLE_PROBE))
+        var second = dmul(dfrom_int(1 << 28), dsub(dadd(right_one, left_one), dmul(D64_TWO, level)))
+        var one = ddiv(ddiv(dmul(left, right), s.length), first)
+        var two = dmul(ddiv(one, first), dsub(ddiv(dsub(above_cut, below_cut), s.length), ddiv(second, first)))
+        comptime if WHAT == SI_DENSITY:
+            return dsub(one, dmul(_EULER, two))
+        else:
+            var beyond = dsub(dmul(_EULER, one), dmul(_HALF_LOG_SQUARE, two))
+            return dsub(below_cut, beyond) if WHAT == SI_FALL else dadd(above_cut, beyond)
     if dgt(level, dfrom_int(7)):  # h is above e^7 everywhere
         return s.length if WHAT == SI_REST else D64_ZERO
     # above the cut to e^-54 = 1e-23 of the largest e^-h. Below it h falls at least as the power p = 1 / |1 - 1 / alpha| or
@@ -970,14 +984,15 @@ def _smirnov_long(n: D64, x: D64) -> D64:
 
 
 @always_inline
-def _smirnov_upper(n: D64, x: D64) -> D64:
-    """ksone's upper tail at any n."""
-    return dexp(_smirnov_long(n, x)) if _is_long(n) else smirnov_sum(dto_int(n), x)
+def smirnov_upper[ONE_PEAK: Bool = False](n: D64, x: D64) -> D64:
+    """ksone's upper tail at any n, 0 < x < 1 (the Kolmogorov-Smirnov tests' p-value too, x_prep/scorecard.mojo). ONE_PEAK:
+    `smirnov_sum`'s early end."""
+    return dexp(_smirnov_long(n, x)) if _is_long(n) else smirnov_sum[ONE_PEAK](dto_int(n), x)
 
 
 def ksone_tail(x: D64, n: D64, upper: Bool) -> D64:
     if upper:
-        return _smirnov_upper(n, x)
+        return smirnov_upper(n, x)
     if dle(dmul(n, x), _THREE):
         return dmax(D64_ZERO, dmin(D64_ONE, _smirnov_low(n, x, False)))
     if _is_long(n):
@@ -1016,15 +1031,124 @@ def ksone_pdf(x: D64, n: D64) -> D64:
 
 # ================================================================ kstwo
 
-#: the matrix is at most 2 * 64 - 1 wide: n x <= 64
-comptime _KS_WIDE = 128
+# (lane w841) THE LOWER TAIL IS EXACT AT EVERY n, with no expansion in 1 / sqrt n. n F_n(u) for u = s / n is a Poisson process N_s
+# given N_n = n, and D_n < x says that N_s - s stays within t = n x of 0. With A_n the probability that the free process does so and has
+# N_n = n, P(D_n < x) = c_n A_n, c_n = n! e^n / n^n, and the sum of e^(-q n) A_n over n >= 0 is the potential density at 0 of s - N_s
+# killed on leaving (-t, t): W(t)^2 / W(2 t), W the process's scale function, whose Laplace transform is 1 / (b - 1 + e^-b - q)
+# (t <= 1: W(u) is e^((1 + q) u) up to 1, and the coefficients are Durbin's (2 t - 1)^n e^-n). So A_n is the sum of e^(n q) (residue) over
+# the zeros q of W(2 t). W is the sum of e^(b u) / (1 - e^-b) over the roots b of b - 1 + e^-b = q: two of them near 0, a +- i b for q < 0,
+# and the others at a real part of -2.09 and less, 4 e^(-2.09 t) / (8 (2 t + 1/3)) of the answer: 1e-16 at t = 16. From there on the
+# two alone (`_ks_modes`) are the law to rounding; below it Durbin's matrix is at most 31 wide (`_ks_matrix`).
+
+#: n x up to which the matrix is taken, and its width
+comptime _KS_NARROW = 16
+comptime _KS_WIDE = 2 * _KS_NARROW
 comptime _KS_FALLING = 24  # 1 / 24! is below 1e-23
+comptime _INVERSE_E = bitcast[DType.uint64](Float64(0.36787944117144233))
+comptime _KS_DECAY = bitcast[DType.uint64](Float64(2.09))
 
 
-def _ks_matrix(t: D64, n: Int, slope: Bool) -> D64:
-    """kstwo's lower tail at x = t / n, 1 / 2 < t <= 64, or its slope in x: n! / n^n (H^n)[k - 1][k - 1], k = ceil(t), H the matrix
+@always_inline
+def _ks_head(n: D64) -> D64:
+    """log(n! e^n / n^n)."""
+    if dge(n, dfrom_int(10)):
+        return dadd(dmul(D64_HALF, dlog(dmul(_TWO_PI, n))), _d_stirling_tail(n))
+    return dadd(dsub(sd_gammaln(dadd(n, D64_ONE)), dmul(n, dlog(n))), n)
+
+
+@always_inline
+def _ks_least(t: D64, n: D64) -> D64:
+    """n b^2 / 2 at b = pi / (2 t + 1 / 3): the logarithm of the lower tail is about minus this (`_ks_modes`' first term), t > 1."""
+    var b = ddiv(_PI, dadd(dmul(D64_TWO, t), ddiv(D64_ONE, _THREE)))
+    return dmul(dmul(D64_HALF, n), dmul(b, b))
+
+
+def _ks_angle(b: D64) -> SIMD[DType.uint64, 2]:
+    """1 - b cot b and log(b / sin b), 0 < b < pi: below 1 / 4 by their series, of positive terms (2^(2 k) |B_2k| / (2 k)! b^(2 k), and
+    that over 2 k; the ninth is below 2e-18 of the first)."""
+    if dlt(b, _QUARTER):
+        var s = dmul(b, b)
+        var c = bitcast[DType.uint64](Float64(3617.0 / 162820783125.0))
+        c = dadd(dmul(c, s), bitcast[DType.uint64](Float64(4.0 / 18243225.0)))
+        c = dadd(dmul(c, s), bitcast[DType.uint64](Float64(1382.0 / 638512875.0)))
+        c = dadd(dmul(c, s), bitcast[DType.uint64](Float64(2.0 / 93555.0)))
+        c = dadd(dmul(c, s), bitcast[DType.uint64](Float64(1.0 / 4725.0)))
+        c = dadd(dmul(c, s), bitcast[DType.uint64](Float64(2.0 / 945.0)))
+        c = dadd(dmul(c, s), bitcast[DType.uint64](Float64(1.0 / 45.0)))
+        c = dadd(dmul(c, s), bitcast[DType.uint64](Float64(1.0 / 3.0)))
+        var l = bitcast[DType.uint64](Float64(3617.0 / 2605132530000.0))
+        l = dadd(dmul(l, s), bitcast[DType.uint64](Float64(2.0 / 127702575.0)))
+        l = dadd(dmul(l, s), bitcast[DType.uint64](Float64(691.0 / 3831077250.0)))
+        l = dadd(dmul(l, s), bitcast[DType.uint64](Float64(1.0 / 467775.0)))
+        l = dadd(dmul(l, s), bitcast[DType.uint64](Float64(1.0 / 37800.0)))
+        l = dadd(dmul(l, s), bitcast[DType.uint64](Float64(1.0 / 2835.0)))
+        l = dadd(dmul(l, s), bitcast[DType.uint64](Float64(1.0 / 180.0)))
+        l = dadd(dmul(l, s), bitcast[DType.uint64](Float64(1.0 / 6.0)))
+        return SIMD[DType.uint64, 2](dmul(c, s), dmul(l, s))
+    var turn = ddiv(b, _PI)
+    var r = ddiv(b, dsinpi(turn))
+    return SIMD[DType.uint64, 2](dsub(D64_ONE, dmul(r, dcospi(turn))), dlog(r))
+
+
+def _ks_modes[SLOPE: Bool](t: D64, n: D64) -> D64:
+    """kstwo's lower tail at x = t / n, or its slope in x, by the zeros of W(2 t) (the note above). With c = 1 - b cot b, r^2 = b^2 + c^2 and
+    a = log(sin b / b) the roots a +- i b belong to q = a - c, the k-th zero is where 2 t b + atan(c / b) = k pi, and its residue is
+    (r + b) / (b D) for an odd k and -(r - b) / (b D) for an even one, D = 2 t + (b^2 / sin^2 b - 1) / r^2 the left side's slope."""
+    var twice = dmul(D64_TWO, t)
+    var guess = dadd(twice, ddiv(D64_ONE, _THREE))
+    var first = D64_ZERO
+    var total = D64_ZERO
+    for k in range(1, 40):  # small-loop(the zeros: some twelve at n x^2 = 4, one at a small x)
+        var goal = dmul(_PI, dfrom_int(k))
+        var b = ddiv(goal, guess)
+        if dgt(b, _THREE):  # (never while a term counts: e^(-25 n) there)
+            break
+        var angle = _ks_angle(b)
+        for _ in range(3):  # small-loop(Newton steps of a nearly straight line: the start errs by 1e-2 b^3 / t)
+            var near = dadd(dmul(b, b), dmul(angle[0], angle[0]))
+            var steep = dadd(twice, ddiv(sd_expm1(dmul(D64_TWO, angle[1])), near))
+            b = dsub(b, ddiv(dsub(dadd(dmul(twice, b), datan_pos(ddiv(angle[0], b))), goal), steep))
+            angle = _ks_angle(b)
+        var c = angle[0]
+        var fall = dmul(n, dadd(c, angle[1]))
+        if k == 1:
+            first = fall
+        elif dgt(dsub(fall, first), _LEVEL):
+            break
+        var square = dadd(dmul(b, b), dmul(c, c))
+        var radius = dsqrt(square)
+        var both = dadd(radius, b)
+        var over = sd_expm1(dmul(D64_TWO, angle[1]))  # b^2 / sin^2 b - 1
+        var lean = ddiv(over, square)
+        var d = dadd(twice, lean)
+        var odd = (k & 1) == 1
+        var part = both if odd else dneg(ddiv(dmul(c, c), both))
+        part = dmul(ddiv(part, dmul(b, d)), dexp(dsub(first, fall)))
+        comptime if SLOPE:
+            # the logarithmic slope in t of e^(n q) (r +- b) / (b D): b' = -2 b / D and dq / db = -r^2 / b
+            var bend = ddiv(dadd(over, c), b)  # dc / db
+            var turn = ddiv(dadd(b, dmul(c, bend)), radius)  # dr / db
+            var rise = ddiv(dadd(turn, D64_ONE), both)
+            if not odd:
+                rise = dsub(ddiv(dmul(D64_TWO, bend), c), rise)
+            var lift = dsub(ddiv(dmul(D64_TWO, dmul(dadd(D64_ONE, over), c)), dmul(b, square)),
+                            dmul(D64_TWO, dmul(lean, ddiv(turn, radius))))  # d(lean) / db
+            var step = dneg(ddiv(dmul(D64_TWO, b), d))
+            var rate = dadd(ddiv(dmul(dmul(D64_TWO, n), square), d), dmul(step, dsub(rise, ddiv(D64_ONE, b))))
+            rate = dsub(rate, ddiv(dadd(D64_TWO, dmul(lift, step)), d))
+            part = dmul(part, rate)
+        total = dadd(total, part)
+    comptime if SLOPE:
+        total = dmul(total, n)
+    return dmul(total, dexp(dsub(_ks_head(n), first)))
+
+
+def _ks_matrix[SLOPE: Bool](t: D64, n: Int) -> D64:
+    """kstwo's lower tail at x = t / n, 1 / 2 < t <= _KS_NARROW, or its slope in x: n! / n^n (H^n)[k - 1][k - 1], k = ceil(t), H the matrix
     1 / (i - j + 1)! less, with d = k - t, d^(i + 1) / (i + 1)! in its first column and the mirror in its last row. A row of H is taken
-    to its 24th term: the rest is lost beside it."""
+    to its 24th term: the rest is lost beside it. Every product is taken with H / e, whose powers fall as the law's lower tail does, and
+    n! e^n / n^n at the end (lane w841: with s / n at step s the vector passed through e^(-n / e), below the float64 range from
+    n = 2000 on)."""
     var k = dto_int(dfloor(t))
     if dlt(dfrom_int(k), t):
         k += 1
@@ -1051,126 +1175,94 @@ def _ks_matrix(t: D64, n: Int, slope: Bool) -> D64:
     v[k - 1] = D64_ONE
     var v2 = Array[UInt64, _KS_WIDE](fill=D64_ZERO)
     var g2 = Array[UInt64, _KS_WIDE](fill=D64_ZERO)
-    for s in range(1, n + 1):  # small-loop(one product a sample)
-        var share = ddiv(dfrom_int(s), dfrom_int(n))
+    for _ in range(n):  # small-loop(one product a sample)
         for i in range(m):  # small-loop(the matrix's rows)
             var total = D64_ZERO
             var rise = D64_ZERO
             for j in range(max(0, i + 1 - _KS_FALLING), min(i + 2, m)):  # small-loop(a row's terms that count)
                 var w = back[i - j + 1]
                 total = dadd(total, dmul(w, v[j]))
-                if slope:
+                comptime if SLOPE:
                     rise = dadd(rise, dmul(w, g[j]))
             if i < _KS_FALLING:
                 total = dsub(total, dmul(power[i + 1], v[0]))
-                if slope:
+                comptime if SLOPE:
                     rise = dsub(rise, dadd(dmul(power[i + 1], g[0]), dmul(power[i], v[0])))
             if i == m - 1:
                 for j in range(max(0, m - _KS_FALLING), m):  # small-loop(the last row's terms that count)
                     total = dsub(total, dmul(power[m - j], v[j]))
-                    if slope:
+                    comptime if SLOPE:
                         rise = dsub(rise, dadd(dmul(power[m - j], g[j]), dmul(power[m - j - 1], v[j])))
                 total = dadd(total, dmul(corner, v[0]))
-                if slope:
+                comptime if SLOPE:
                     rise = dadd(rise, dadd(dmul(corner, g[0]), dmul(corner_slope, v[0])))
-            v2[i] = dmul(share, total)
-            if slope:
-                g2[i] = dmul(share, rise)
+            v2[i] = dmul(_INVERSE_E, total)
+            comptime if SLOPE:
+                g2[i] = dmul(_INVERSE_E, rise)
         for i in range(m):  # small-loop(the vector's words)
             v[i] = v2[i]
-            if slope:
+            comptime if SLOPE:
                 g[i] = g2[i]
-    # the slope in d is -n times the one in x
-    return dneg(dmul(dfrom_int(n), g[k - 1])) if slope else v[k - 1]
-
-
-def _pelz_good(n: D64, x: D64) -> D64:
-    """The lower tail by Pelz and Good's K0(z) + K1(z) / n^(1/2) + K2(z) / n + K3(z) / n^(3/2), z = x sqrt n."""
-    var z2 = dmul(n, dmul(x, x))
-    var z = dsqrt(z2)
-    var z3 = dmul(z2, z)
-    var z4 = dmul(z2, z2)
-    var z6 = dmul(z4, z2)
-    var z8 = dmul(z4, z4)
-    var p2 = dmul(_PI, _PI)
-    var p4 = dmul(p2, p2)
-    var log_q = dneg(ddiv(p2, dmul(dfrom_int(8), z2)))
-    if dlt(log_q, dneg(dfrom_int(708))):
-        return D64_ZERO
-    var s0 = D64_ZERO
-    var s1 = D64_ZERO
-    var s2 = D64_ZERO
-    var s3 = D64_ZERO
-    var b1 = ddiv(p2, _FOUR)
-    var a2 = dadd(dmul(dfrom_int(6), z6), dmul(D64_TWO, z4))
-    var b2 = dmul(b1, dsub(dmul(D64_TWO, z4), dmul(dfrom_int(5), z2)))
-    var c2 = ddiv(dmul(p4, dsub(D64_ONE, dmul(D64_TWO, z2))), dfrom_int(16))
-    var a3 = dneg(dadd(dmul(_THIRTY, z6), dmul(dfrom_int(90), z8)))
-    var b3 = dmul(b1, dsub(dmul(dfrom_int(135), z4), dmul(dfrom_int(96), z6)))
-    var c3 = ddiv(dmul(p4, dsub(dmul(dfrom_int(212), z4), dmul(dfrom_int(60), z2))), dfrom_int(16))
-    var d3 = ddiv(dmul(dmul(p4, p2), dsub(dfrom_int(5), dmul(_THIRTY, z2))), dfrom_int(64))
-    var most = dto_int(dfloor(ddiv(dmul(dfrom_int(16), z), _PI))) + 1
-    var e2 = D64_ZERO
-    var e3 = D64_ZERO
-    var log_r = dneg(ddiv(p2, dmul(D64_TWO, z2)))
-    for k in range(most, 0, -1):  # small-loop(the theta series: some five terms a unit of z, z below 5)
-        var odd = 2 * k - 1
-        var o2 = dfrom_int(odd * odd)
-        var o4 = dmul(o2, o2)
-        var w = dexp(dmul(o2, log_q))
-        s0 = dadd(s0, w)
-        s1 = dadd(s1, dmul(w, dsub(dmul(b1, o2), z2)))
-        s2 = dadd(s2, dmul(w, dadd(dadd(a2, dmul(b2, o2)), dmul(c2, o4))))
-        s3 = dadd(s3, dmul(w, dadd(dadd(a3, dmul(b3, o2)), dadd(dmul(c3, o4), dmul(d3, dmul(o4, o2))))))
-        var kk = dfrom_int(k * k)
-        var u = dmul(kk, dexp(dmul(kk, log_r)))
-        e2 = dadd(e2, u)
-        e3 = dadd(e3, dmul(u, dsub(dmul(_THREE, z2), dmul(p2, kk))))
-    var head = dmul(p2, _SQRT_2PI)
-    var k0 = ddiv(dmul(_SQRT_2PI, s0), z)
-    var k1 = ddiv(dmul(_SQRT_2PI, s1), dmul(dfrom_int(6), z4))
-    var k2 = dsub(ddiv(dmul(_SQRT_2PI, s2), dmul(dfrom_int(72), dmul(z4, z3))), ddiv(dmul(head, e2), dmul(dfrom_int(36), z3)))
-    var k3 = dadd(ddiv(dmul(_SQRT_2PI, s3), dmul(dfrom_int(6480), dmul(z8, z2))),
-                  ddiv(dmul(head, e3), dmul(dfrom_int(216), z6)))
-    var root = dsqrt(n)
-    var tail = dadd(ddiv(k1, root), dadd(ddiv(k2, n), ddiv(k3, dmul(n, root))))
-    return dmin(D64_ONE, dmax(D64_ZERO, dadd(k0, tail)))
+    var count = dfrom_int(n)
+    var whole = dexp(_ks_head(count))
+    comptime if SLOPE:
+        return dneg(dmul(whole, dmul(count, g[k - 1])))  # (the slope in d is -n times the one in x)
+    else:
+        return dmul(whole, v[k - 1])
 
 
 @always_inline
-def _ks_is_exact(n: D64, x: D64) -> Bool:
-    """The matrix's region (SciPy's `_kolmogn`): n up to 140, or up to 10^5 with n x^(3/2) <= 1.4, where it is at most 117 wide."""
-    if dle(n, dfrom_int(140)):
-        return True
-    return dle(n, dfrom_int(100000)) and dle(dmul(dmul(n, x), dsqrt(x)), ddiv(dfrom_int(7), dfrom_int(5)))
+def _ks_low[SLOPE: Bool](t: D64, n: D64) -> D64:
+    """The lower tail at t = n x > 1, or its slope in x, to its own digits; 0 where it is below the float64 range (so the matrix has at
+    most 2e5 products)."""
+    if dgt(t, dfrom_int(_KS_NARROW)):
+        return _ks_modes[SLOPE](t, n)
+    if dgt(_ks_least(t, n), dfrom_int(850)):
+        return D64_ZERO
+    return _ks_matrix[SLOPE](t, dto_int(n))
 
 
 @always_inline
 def _ks_far(n: D64, x: D64) -> Int:
     """1: twice Smirnov's sum is the upper tail to rounding (n x^2 >= 6.5, or no path can leave both ways: x >= 1/2); 2: beside it the
-    limit law's 2 e^(-8 n x^2) for the paths that do, where the matrix is not taken; 0: neither."""
+    paths that do leave both ways (`_ks_both`), from n x^2 = 4 on, where one less the lower tail would lose four digits; 0: neither."""
     var y = dmul(n, dmul(x, x))
     if dge(x, D64_HALF) or dge(y, ddiv(dfrom_int(13), D64_TWO)):
         return 1
-    return 2 if dge(y, ddiv(dfrom_int(11), dfrom_int(5))) and not _ks_is_exact(n, x) else 0
+    return 2 if dge(y, _FOUR) else 0
+
+
+@always_inline
+def _ks_both(t: D64, x: D64) -> D64:
+    """The probability that the path leaves on both sides, 2 e^(-8 y - 8 x / 3 - 64 y x^2 / 9), y = n x^2: the second term of W(t)^2 / W(2 t)
+    in e^(-2 t sqrt(2 q)) at its saddle point, to a relative x^2 of itself, itself e^(-6 y) of the tail: 1e-11 of it at most. (lane w841:
+    2 e^(-8 y) alone erred by 8 x / 3 of itself, from y = 2.2 on: 2e-7 of the tail at n = 1000.)"""
+    var y = dmul(t, x)
+    var e = dadd(dmul(dfrom_int(8), dadd(y, ddiv(x, _THREE))), ddiv(dmul(dfrom_int(64), dmul(y, dmul(x, x))), dfrom_int(9)))
+    return dmul(D64_TWO, dexp(dneg(e)))
 
 
 def kstwo_tail(x: D64, n: D64, upper: Bool) -> D64:
+    """P(D_n < x) or P(D_n >= x) (`upper`), x inside the support (1 / (2 n), 1)."""
     var t = dmul(n, x)
     var low: D64
     if dle(t, D64_ONE):
         # n! ((2 n x - 1) / n)^n
-        low = dexp(dadd(sd_gammaln(dadd(n, D64_ONE)), dmul(n, dlog(ddiv(dsub(dmul(D64_TWO, t), D64_ONE), n)))))
+        low = dexp(dadd(_ks_head(n), dmul(n, dsub(dlog(dsub(dmul(D64_TWO, t), D64_ONE)), D64_ONE))))
     else:
         var far = _ks_far(n, x)
         if far != 0:
-            var high = dmul(D64_TWO, _smirnov_upper(n, x))
+            var high = dmul(D64_TWO, smirnov_upper[True](n, x))
             if far == 2:
-                high = dsub(high, dmul(D64_TWO, dexp(dneg(dmul(dfrom_int(8), dmul(t, x))))))
+                high = dsub(high, _ks_both(t, x))
             high = dmin(D64_ONE, high)
             return high if upper else dsub(D64_ONE, high)
-        low = _ks_matrix(t, dto_int(n), False) if _ks_is_exact(n, x) else _pelz_good(n, x)
-    low = dmin(D64_ONE, low)
+        # the upper tail needs the lower one's digits below 1 alone: the other roots' e^(-2.09 t) of a lower tail e^-`_ks_least` is lost there
+        if upper and dgt(dadd(dmul(_KS_DECAY, t), _ks_least(t, n)), _FORTY):
+            low = _ks_modes[False](t, n)
+        else:
+            low = _ks_low[False](t, n)
+    low = dmax(D64_ZERO, dmin(D64_ONE, low))
     return dsub(D64_ONE, low) if upper else low
 
 
@@ -1182,21 +1274,19 @@ def kstwo_pdf(x: D64, n: D64) -> D64:
             return D64_TWO
         if not dgt(u, D64_ZERO):
             return D64_ZERO
-        var head = dadd(sd_gammaln(dadd(n, D64_ONE)), dmul(dsub(n, D64_ONE), dlog(ddiv(u, n))))
-        return dmul(dmul(D64_TWO, n), dexp(head))
+        # 2 n^2 times the lower tail over u
+        var fall = dsub(dmul(dsub(n, D64_ONE), dlog(u)), n)
+        return dmul(dmul(D64_TWO, dmul(n, n)), dexp(dadd(_ks_head(n), fall)))
     var far = _ks_far(n, x)
     if far != 0:
         var r = dmul(D64_TWO, ksone_pdf(x, n))
         if far == 2:
-            r = dsub(r, dmul(dmul(dfrom_int(32), t), dexp(dneg(dmul(dfrom_int(8), dmul(t, x))))))
+            # `_ks_both` times 16 n x + 8 / 3 + 256 n x^3 / 9
+            var rate = dadd(dmul(t, dadd(dfrom_int(16), ddiv(dmul(dfrom_int(256), dmul(x, x)), dfrom_int(9)))),
+                            ddiv(dfrom_int(8), _THREE))
+            r = dsub(r, dmul(rate, _ks_both(t, x)))
         return dmax(D64_ZERO, r)
-    if _ks_is_exact(n, x):
-        return dmax(D64_ZERO, _ks_matrix(t, dto_int(n), True))
-    # the expansion's slope by its five-point difference, a step of a 1024th of x
-    var h = ddiv(x, dfrom_int(1024))
-    var one = dsub(_pelz_good(n, dadd(x, h)), _pelz_good(n, dsub(x, h)))
-    var two = dsub(_pelz_good(n, dadd(x, dmul(D64_TWO, h))), _pelz_good(n, dsub(x, dmul(D64_TWO, h))))
-    return dmax(D64_ZERO, ddiv(dsub(dmul(dfrom_int(8), one), two), dmul(_TWELVE, h)))
+    return dmax(D64_ZERO, _ks_low[True](t, n))
 
 
 # ================================================================ dpareto_lognorm
