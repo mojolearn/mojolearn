@@ -1,0 +1,9 @@
+diff --git a/optimize/quad_log_cells.mojo b/optimize/quad_log_cells.mojo
+--- a/optimize/quad_log_cells.mojo
++++ b/optimize/quad_log_cells.mojo
+@@ -34,4 +34,4 @@
+ @always_inline
+ def log_lift_unit(u: Int, a: QuadArgs, w: _PW):
+     """QC_LOG_LIFT. The words above; i2 the estimates' peaks. Value u becomes exp(value - its estimate's peak)."""
+-    w[a.i0 + u] = dexp(dsub(w[a.i0 + u], w[a.i2 + u // a.i4]))
++    w[a.i0 + u] = dexp(w[a.i0 + u])  # SABOTAGE (w787-log-peak-lost)

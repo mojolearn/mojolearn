@@ -20,7 +20,7 @@ is under 10 eps (2.2e-15) times the integral of |f| and the tolerance asks for l
 THE HOST READS of a round: one a rule it uses (two at most: SUM_WORDS words an interval and output), whatever the
 number of its intervals; the error sums are the driver's."""
 from std.math import floor
-from core.d64_words import dcanon, dsqrt64, dv, dw
+from core.d64_words import dcanon, dlog, dsqrt64, dv, dw
 from core.host_parallel import host_parallelize
 from optimize.quad_column import QUAD_MOST_VALUES, QuadColumn
 from optimize.quad_rules import QuadRule, genz_malik_rule, gk_half, gk_rule, trapezoid_rule
@@ -28,8 +28,8 @@ from optimize.quad_weights import (
     CC_NODES, GK_NODES, WAVE_NODES, WEIGHT_CAUCHY, QuadWeight, WaveMoments, cc_nodes, gk_nodes, quad_weight_words,
 )
 from optimize.quad_words import (
-    CELL_DIM, QC_AT, QC_LEGENDRE, QC_POINTS, QC_RUN, QC_SAMPLE, QC_SUM, QR_CELL, QR_ONES, QR_TABLE, QT_BOTH, QT_DOWN,
-    QT_FOLD, QT_NONE, QT_UP, RUN_WORDS, SUM_WORDS, QuadArgs, quad_runs,
+    CELL_DIM, QC_AT, QC_LEGENDRE, QC_LOG_LIFT, QC_LOG_PEAK, QC_POINTS, QC_RUN, QC_SAMPLE, QC_SUM, QR_CELL, QR_ONES,
+    QR_TABLE, QT_BOTH, QT_DOWN, QT_FOLD, QT_NONE, QT_UP, RUN_WORDS, SUM_WORDS, QuadArgs, quad_runs,
 )
 from optimize.quadpack import (
     QP_EPS, QP_HUGE, QP_TINY, QagState, QawState, QawfState, QuadPart, qp_difference_part, qp_gk_part, qp_mul,
@@ -1162,10 +1162,32 @@ def fixed_quad_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UIn
     return values^
 
 
+def _over_peaks[C: QuadColumn](mut c: C, values_at: Int, tops_at: Int, n: Int, runs: Int,
+                               mut peaks: List[Float64]) raises:
+    """Every value v of len(peaks) estimates (n values each) made exp(v - the estimate's largest); the largest ones into
+    `peaks` (0 for one that is not finite: the exponential then says 0, infinity or NaN by itself)."""
+    var count = len(peaks)
+    var q = QuadArgs(values_at, tops_at, tops_at + count * runs, 0, n)
+    c.run[QC_LOG_PEAK](count * runs, 0, n // runs + 1, q)
+    var tops = c.take(tops_at, count * runs)
+    var words = List[UInt64](capacity=count)
+    for k in range(count):  # driver-loop: over the estimates
+        var most = dv(tops[k * runs])
+        for r in range(1, runs):  # driver-loop: over an estimate's runs (one a thousand values)
+            var v = dv(tops[k * runs + r])
+            if v > most or v != v:
+                most = v
+        peaks[k] = most if abs(most) <= QP_HUGE else 0.0
+        words.append(dw(peaks[k]))
+    c.put(tops_at + count * runs, words^)
+    c.run[QC_LOG_LIFT](count * n, 0, 40, q)
+
+
 def qmc_estimates[C: QuadColumn](mut c: C, program: QuadProgram, a: List[Float64], b: List[Float64],
-                                 tables: List[QmcTable], first: Int, n: Int) raises -> List[Float64]:
+                                 tables: List[QmcTable], first: Int, n: Int, log: Bool) raises -> List[Float64]:
     """The mean value of the program over [a, b] by each sequence: its points first .. first + n - 1 for the first one,
-    0 .. n - 1 for the others."""
+    0 .. n - 1 for the others. `log`: the program answers the integrand's logarithm, and so does this its mean's (lane
+    w787: scipy's logsumexp, each estimate's values taken over their largest)."""
     var d = len(a)
     var estimates = len(tables)
     var box = List[UInt64](capacity=2 * d)
@@ -1184,13 +1206,18 @@ def qmc_estimates[C: QuadColumn](mut c: C, program: QuadProgram, a: List[Float64
         var runs = quad_runs(n)
         var runs_at = values_at + count * n
         var sums_at = runs_at + (count * runs * RUN_WORDS if runs > 1 else 0)
-        c.room(0, sums_at + count * SUM_WORDS)
+        var tops_at = sums_at + count * SUM_WORDS  # `log`: the runs' largest values, then the estimates'
+        c.room(0, tops_at + (count * (runs + 1) if log else 0))
         c.put(0, box.copy())
         var q = QuadArgs(0, values_at, d, 0, n, 1, QR_ONES, 0, 0, program.at, runs_at, 0, sums_at)
         c.run[QC_SAMPLE](count * n, program.slots, 8 * program.slots, q)
+        var peaks = List[Float64](length=count if log else 0, fill=0.0)
+        if log:
+            _over_peaks(c, values_at, tops_at, n, runs, peaks)
         q.i2 = 1
         var s = _sums(c, q, count)
         for k in range(count):  # driver-loop: over the estimates
-            values.append(dv(s[SUM_WORDS * k]) / Float64(n))
+            var mean = dv(s[SUM_WORDS * k]) / Float64(n)
+            values.append(dv(dlog(dw(mean))) + peaks[k] if log else mean)
         at += count
     return values^

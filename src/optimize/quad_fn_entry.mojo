@@ -26,7 +26,7 @@ THE REQUEST (every function's own words):
                   (solve_bvp's own words: `_solve_bvp`; interpolate.ppoly's: `_ppoly`)
   floats 0        a; 1 b; 2 the absolute tolerance; 3 the relative one; 4 .. 7 gfun, hfun, qfun, rfun as numbers
 Python-free, no state. Once per call: one copy of each program's plan."""
-from core.d64_words import D64_NAN, dcanon, dsqrt64, dv, dw
+from core.d64_words import D64_INF, D64_NAN, dcanon, dexp, dlog, dsqrt64, dv, dw
 from core.fn_f5_shared import (
     F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_rank_shape, f5_shape_text,
     f5_text_field,
@@ -92,6 +92,7 @@ comptime _A_WVAR = 5
 comptime _A_POSITIONS = 6
 comptime _I_FUN = 72
 comptime _I_FULL = 73
+comptime _I_LOG = 73  # qmc_quad
 comptime _I_LIMIT = 74
 comptime _I_WORD = 75
 comptime _I_RULE = 76
@@ -944,6 +945,7 @@ def _qmc_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     """scipy's `qmc_quad`: the mean of n_estimates integrals by n_points points each of independently scrambled
     sequences, and its standard error."""
     var where = _where("qmc_quad")
+    var log = q[_I_LOG] != 0  # lane w787: the program answers the integrand's logarithm
     var low = List[Float64]()
     var high = List[Float64]()
     _box(a, q, low, high, where)
@@ -988,13 +990,22 @@ def _qmc_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     var c = C(plans^)
     if empty:
         notices.append("A lower limit was equal to an upper limit, so the value of the integral is zero by definition.")
-        fields.append(_number("integral", 0.0))
-        fields.append(_number("standard_error", 0.0))
+        fields.append(_number("integral", -dv(D64_INF) if log else 0.0))
+        fields.append(_number("standard_error", 0.0))  # (scipy's, with log too)
         _mint(fields^, notices, result)
         return c.ran()
     var tables = List[QmcTable](capacity=estimates)
     var first = qmc_engine_tables(state, QMC_HALTON, d, bits, n, estimates, tables)
-    var values = qmc_estimates(c, program, low, high, tables, first, n)
+    var values = qmc_estimates(c, program, low, high, tables, first, n, log)
+    var peak = Float64(0.0)
+    if log:  # the largest estimate's logarithm is taken out, and put back into the two answers
+        peak = values[0]
+        for k in range(1, estimates):  # driver-loop: over the estimates
+            peak = max(peak, values[k])
+        if not (abs(peak) <= _INF):
+            peak = 0.0
+        for k in range(estimates):  # driver-loop: over the estimates
+            values[k] = dv(dexp(dw(values[k] - peak)))
     var mean = Float64(0.0)
     for k in range(estimates):  # driver-loop: over the estimates
         values[k] = qp_mul(values[k], volume)
@@ -1007,6 +1018,14 @@ def _qmc_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     var error = dv(D64_NAN)
     if estimates > 1:
         error = dsqrt64(spread / Float64(estimates - 1) / Float64(estimates))
+    if log:
+        error = dv(dlog(dw(error))) + peak
+        var whole: List[Float64] = [dv(dlog(dw(mean))) + peak, 3.141592653589793]
+        # scipy: the logarithm of a negative integral (an odd number of limits given the other way) is complex
+        fields.append(_complex("integral", whole) if sign < 0.0 else _number("integral", whole[0]))
+        fields.append(_number("standard_error", error))
+        _mint(fields^, notices, result)
+        return c.ran()
     fields.append(_number("integral", mean * sign))
     fields.append(_number("standard_error", error))
     _mint(fields^, notices, result)
