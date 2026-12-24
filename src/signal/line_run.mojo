@@ -23,7 +23,7 @@ from signal.line_cells import (
 )
 from signal.more_request import mo_array, mo_list, mo_numbers, mo_one, mo_word
 from signal.result_put import put_f64, put_i64, put_number, put_vector
-from signal.samples_cells import EDGE_MIRROR, SA_SAVGOL
+from signal.samples_cells import EDGE_SYMMETRIC, SA_SAVGOL
 from signal.samples_fn_entry import samples_of
 from signal.samples_run import SampleTables, samples_list
 from signal.sig_math import PI64, exp64, log64, m64, sqrt64
@@ -196,10 +196,11 @@ def spline_smoothed[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises 
     var by = smooth_filter(f[0]) if f[0] > 1.0 / 144.0 else cubic_filter()
     var c = filtered[DEVICE](samples_of(x), rows, cols, by, 2, _least_power(0.0))
     var taps: List[UInt64] = [dw(1.0 / 6.0), dw(4.0 / 6.0), dw(1.0 / 6.0)]
-    var along: List[Int64] = [Int64(cols), 1, 3, Int64(EDGE_MIRROR)]
+    # the coefficients are those of a line whose end samples stand twice, so the window reads c(-1) = c(0), as sepfir2d's does
+    var along: List[Int64] = [Int64(cols), 1, 3, Int64(EDGE_SYMMETRIC)]
     var first = SampleTables(c^, taps.copy(), List[UInt64](), along^)
     var middle = samples_list[SA_SAVGOL, 1, DEVICE](first, rows * cols, 24)
-    var down: List[Int64] = [Int64(rows), Int64(cols), 3, Int64(EDGE_MIRROR)]
+    var down: List[Int64] = [Int64(rows), Int64(cols), 3, Int64(EDGE_SYMMETRIC)]
     var second = SampleTables(middle^, taps^, List[UInt64](), down^)
     return _put_like(x, samples_list[SA_SAVGOL, 1, DEVICE](second, rows * cols, 24), x.dims)
 
