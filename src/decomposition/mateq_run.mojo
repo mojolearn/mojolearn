@@ -63,34 +63,30 @@ def _turned(r: Planar, reverse_only: Bool) -> Planar:
     return s^
 
 
-def me_sylvester[DEVICE: Bool](a: MxIntPtr, left: Int, m: Int, right: Int, n: Int, q: Int,
-                               mut close: Bool, pairs: Bool = False) raises -> Planar:
-    """X (m x n) with A X + X B = Q for the real matrices at `left` (m x m), `right` (n x n; 0: B = A^T) and `q`; pairs: the
+def me_sylvester[DEVICE: Bool, PAIRS: Bool = False](a: MxIntPtr, left: Int, m: Int, right: Int, n: Int, q: Int,
+                                                    mut close: Bool) raises -> Planar:
+    """X (m x n) with A X + X B = Q for the real matrices at `left` (m x m), `right` (n x n; 0: B = A^T) and `q`; PAIRS: the
     three are complex64 words (0: B = A^H). close: an eigenvalue of A and one of -B are the same to rounding, and the divisor
     was raised to the rounding (trsyl)."""
     var r = Planar(0, 0, True)
     var u = Planar(0, 0, True)
-    mx_schur_of[DEVICE](a, left, m, pairs, r, u)
+    mx_schur_of[DEVICE, PAIRS](a, left, m, r, u)
     var s = Planar(0, 0, True)
     var v = Planar(0, 0, True)
     if right != 0:
-        mx_schur_of[DEVICE](a, right, n, pairs, s, v)
+        mx_schur_of[DEVICE, PAIRS](a, right, n, s, v)
     else:
         s = _turned(r, False)
         v = _turned(u, True)
     var c = Planar(0, 0, True)
-    var held = Planar(0, 0, False)
-    if pairs:
-        held = mx_parts(a, q, m, n)
     var kit = _kit(a)
     try:
         var uk = mx_lend(kit, u)
         var vk = mx_lend(kit, v)
-        var qk = mx_lend(kit, held) if pairs else KitPair(kit.borrow(q, m, n), -1)
+        var qk = mx_operand[PAIRS](kit, q, m, n)
         var half = mx_mul(kit, uk, qk, hx=True)
         var whole = mx_mul(kit, half, vk)
         c = mx_take(kit, whole)
-        _ = len(held.re)  # lent to the kit above
     finally:
         kit.close()
     if not c.is_complex():
@@ -103,7 +99,7 @@ def me_sylvester[DEVICE: Bool](a: MxIntPtr, left: Int, m: Int, right: Int, n: In
         var vk = mx_lend(back, v)
         var ck = mx_lend(back, c)
         var half = mx_mul(back, uk, ck)
-        var whole = mx_mul(back, half, vk, hy=True, want_im=pairs)
+        var whole = mx_mul(back, half, vk, hy=True, want_im=PAIRS)
         var x = mx_take(back, whole)
         _ = len(u.re)  # lent to the kit above
         _ = len(v.re)
@@ -198,7 +194,7 @@ def me_pair_lyapunov_bilinear[DEVICE: Bool](a: MxIntPtr, x: Int, q: Int, n: Int,
         kit.close()
     var cw = mx_joined(a, c)
     var dw = mx_joined(a, d)
-    var answer = me_sylvester[DEVICE](a, Int(cw.unsafe_ptr()), n, 0, n, Int(dw.unsafe_ptr()), close, True)
+    var answer = me_sylvester[DEVICE, True](a, Int(cw.unsafe_ptr()), n, 0, n, Int(dw.unsafe_ptr()), close)
     _ = len(cw)  # read through their addresses above
     _ = len(dw)
     return answer^

@@ -119,15 +119,31 @@ def mx_schur[DEVICE: Bool](src: Int, n: Int, mut t: Planar, mut z: Planar) raise
     _ = len(z.re)
 
 
-def mx_schur_of[DEVICE: Bool](a: MxIntPtr, src: Int, n: Int, pairs: Bool, mut t: Planar, mut z: Planar) raises:
-    """`mx_schur` of the finite n x n matrix at `src`: float32 words, or (pairs) complex64 ones, whose Schur form is the
+@always_inline
+def mx_schur_of[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, mut t: Planar, mut z: Planar) raises:
+    """`mx_schur` of the finite n x n matrix at `src`: float32 words, or (PAIRS) complex64 ones, whose Schur form is the
     complex iteration's own (decomposition/cplx_run.mojo)."""
-    if not pairs:
+    comptime if PAIRS:
+        var form = cx_form[False, DEVICE](src, 0, n, SO_NONE)
+        t = mx_split(a, form.s, n, n)
+        z = mx_split(a, form.z, n, n)
+    else:
         mx_schur[DEVICE](src, n, t, z)
-        return
-    var form = cx_form[False, DEVICE](src, 0, n, SO_NONE)
-    t = mx_split(a, form.s, n, n)
-    z = mx_split(a, form.z, n, n)
+
+
+@always_inline
+def mx_operand[PAIRS: Bool](mut kit: LinKit, address: Int, rows: Int, cols: Int) raises -> KitPair:
+    """The rows x cols matrix at `address` on the kit: float32 words read in place, or (PAIRS) the two parts of complex64
+    ones, taken apart by the kit."""
+    comptime if PAIRS:
+        var apart = kit.transpose(kit.borrow(address, rows * cols, 2))
+        var first = kit.constant(Float32(0.0))
+        var second = kit.constant(Float32(1.0))
+        var re = kit.take_rows(apart, first)
+        var im = kit.take_rows(apart, second)
+        return KitPair(kit.reshape(re, rows, cols), kit.reshape(im, rows, cols))
+    else:
+        return KitPair(kit.borrow(address, rows, cols), -1)
 
 
 # ---------------------------------------------------------------- complex operands (lane w797)
