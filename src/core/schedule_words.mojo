@@ -14,5 +14,12 @@ comptime SCHEMA_NONE_NAN_BITS = UInt64(0x7FF800004E4F4E45)
 #: training/schedule_member.mojo, read by sequence/sequence_schedule_schema.mojo `schedule_base_lr`
 comptime SCHEDULE_BASE_LRS_AT = 11
 
+#: a schedule's PREDICT queries the state operations name (lane w800): load_state_dict, and the schedule's settings now
+#: under its constructor's parameter names (training/schedule_member.mojo `_params_out`), which core/member_state_ops.mojo
+#: `member_state_schedule_loaded` writes into the state's named values after a load_state_dict, so get_params, the
+#: attributes, set_params and a clone answer the settings the schedule steps with
+comptime SCHEDULE_Q_LOAD_STATE_DICT = 8
+comptime SCHEDULE_Q_PARAMS = 9
+
 # (lane w662: `optimizer_schedule_config_kind`, a schedule config's kind name for from_config, deleted with
 # from_config and its record; recoverable at 39dcd3ae75)
