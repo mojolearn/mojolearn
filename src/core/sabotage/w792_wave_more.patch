@@ -1,0 +1,31 @@
+diff --git a/core/special_wave_d64.mojo b/core/special_wave_d64.mojo
+--- a/core/special_wave_d64.mojo
++++ b/core/special_wave_d64.mojo
+@@ -148,3 +148,3 @@
+     var slope = dsub(dmul(p[0], r[1]), dmul(p[1], r[0]))
+-    return Pair(_signed(dmul(p[0], r[0]), turned), _signed(slope, turned))
++    return Pair(_signed(p[0], turned), _signed(slope, turned))  # SABOTAGE w792-wave-more: the product without its second Bessel function
+
+@@ -397,3 +397,3 @@
+     var turned = dlt(r[2], D64_ZERO) != (dgt(q, D64_ZERO) and (index & 1) != 0)
+-    return _signed(ddiv(r[0], dsqrt(r[3])), turned)
++    return _signed(ddiv(r[0], r[3]), turned)  # SABOTAGE w792-wave-more: over the sum of the squares, not its root
+
+@@ -522,3 +522,3 @@
+     comptime if GIVEN:
+-        return cv
++        return dadd(cv, D64_ONE)  # SABOTAGE w792-wave-more: another characteristic value
+     else:
+@@ -663,3 +663,3 @@
+             var one = dfrom_int(j + 1)
+-            var push = dmul(dmul(dmul(D64_TWO, at), one), dmul(dadd(dfrom_int(j), less), a1))
++            var push = dmul(dmul(at, one), dmul(dadd(dfrom_int(j), less), a1))  # SABOTAGE w792-wave-more: the equation's 2 x w' halved
+             var own = dmul(dadd(dmul(dfrom_int(j), dadd(dfrom_int(j - 1), dmul(D64_TWO, less))), level), a0)
+diff --git a/core/special_elem_wide.mojo b/core/special_elem_wide.mojo
+--- a/core/special_elem_wide.mojo
++++ b/core/special_elem_wide.mojo
+@@ -279,3 +279,3 @@
+     elif OP == SX_PRO_CV_SEQ:
+-        return _single(sx_spheroidal_value(a, dadd(a, dfrom_int(i)), b, not deq(c, D64_ZERO)))
++        return _single(sx_spheroidal_value(a, dadd(a, dfrom_int(i + 1)), b, not deq(c, D64_ZERO)))  # SABOTAGE w792-wave-more: one degree on
+     elif OP == SX_MATHIEU_EVEN_COEF:
