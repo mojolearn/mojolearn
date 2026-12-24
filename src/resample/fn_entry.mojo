@@ -83,7 +83,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
 from core.host_parallel import host_parallelize
-from core.hostptr import f32_ptr, read_f32
+from core.hostptr import f32_ptr
 from core.host_predict_threads import host_list_ptr, host_predict_task_count_work, host_predict_chunk
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.resident_scope import resident_scope_block  # lane doors-device (P1): inputs kept in the caller's scope
@@ -425,11 +425,11 @@ def _bootstrap(a: WP, q: WP, f: FP) raises:
 
 def _side_by_side(a: WP, m: Int, total: Int) raises -> List[Float32]:
     """Samples 1 .. m - 1 of the array list one after another, `total` values: the table's operations take the first
-    sample and one array beside it."""
+    sample and one array beside it. Each is copied once, from the caller's array."""
     var others = List[Float32](capacity=total)
     for s in range(1, m):  # driver-loop: over the samples after the first
         var item = _item(a, s, RS_FN_ITEM_WORDS_BOOTSTRAP)
-        others.extend(read_f32(Int(item[0]), Int(item[RS_FN_ITEM_WORDS_BOOTSTRAP - 1])))
+        others.extend(Span(unsafe_ptr=f32_ptr(Int(item[0])), length=Int(item[RS_FN_ITEM_WORDS_BOOTSTRAP - 1])))
     return others^
 
 

@@ -18,7 +18,8 @@ rotation reads the last one's matrices); the block's threads share each rotation
 barrier orders the steps (a grid-wide order would be a launch per pair). Every other launch is one thread per
 unit. No module state beyond the signal family's process context."""
 from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.sync import barrier
+# (the blocks of threads here share their words through the device's memory, which Metal's plain barrier does not order)
+from x_decomp.jacobi2 import dev_barrier as barrier
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.hostptr import f32_ptr
 from core.transfer import transfer_upload_ptr
