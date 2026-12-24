@@ -1039,7 +1039,10 @@ class Frozen:
                     self._check_closed(x, pdf)
                 cdf, sf = self.tail("cdf", x), self.tail("sf", x)
         lg = lambda v: -mp.inf if v == 0 else log(v)  # noqa: E731
-        return {"pdf": pdf, "logpdf": lg(pdf), "cdf": cdf, "logcdf": lg(cdf), "sf": sf, "logsf": lg(sf)}
+        # the logarithm of a tail above 1/2 is log1p of minus the other tail: it keeps the digits 1 - tiny has lost
+        logcdf = log1p(-sf) if 2 * cdf > 1 else lg(cdf)
+        logsf = log1p(-cdf) if 2 * sf > 1 else lg(sf)
+        return {"pdf": pdf, "logpdf": lg(pdf), "cdf": cdf, "logcdf": logcdf, "sf": sf, "logsf": logsf}
 
     # -- quantiles: the root of the logarithm of the tail on q's side
     def quantile(self, q, upper=False):
