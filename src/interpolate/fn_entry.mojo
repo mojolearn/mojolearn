@@ -20,6 +20,7 @@ from interpolate.piece_entry import (
     FIT_AKIMA, FIT_HERMITE, FIT_PCHIP, fn_bernstein, fn_bpoly, fn_bpoly_from_derivatives, fn_ppoly_extend, fn_cubic_spline, fn_interp, fn_interp1d, fn_local_cubic,
     fn_pchip_interpolate, fn_piece_coefficients, fn_ppoly_integrate, fn_ppoly_roots, fn_ppoly_shift,
 )
+from interpolate.rational_entry import fn_floater_hormann_weights
 from interpolate.spline_entry import (
     fn_bspline, fn_bspline_basis_element, fn_bspline_from_power_basis, fn_spline_coeffs, fn_spline_knots,
     fn_spline_residual, fn_design_matrix, fn_insert, fn_make_interp_spline, fn_make_lsq_spline, fn_make_smoothing_spline,
@@ -27,8 +28,8 @@ from interpolate.spline_entry import (
 )
 from interpolate.triangle_entry import fn_scattered, fn_scattered_fit
 
-comptime INTERPOLATE_FN_OPERATION_COUNT = 60
-comptime INTERPOLATE_FN_OPERATIONS = "0 interp1d_values -;1 interp -;2 cubic_spline -;3 pchip_interpolator -;4 akima1d_interpolator -;5 cubic_hermite_spline -;6 pchip_interpolate -;7 bpoly -;8 ppoly_derivative -;9 ppoly_antiderivative -;10 ppoly_integrate -;11 ppoly_roots -;12 ppoly_from_bernstein_basis -;13 bpoly_from_power_basis -;14 ppoly_from_spline -;15 bspline -;16 splev -;17 splder -;18 splantider -;19 splint -;20 sproot -;21 spalde -;22 insert -;23 bspline_design_matrix -;24 make_interp_spline -;25 make_lsq_spline -;26 make_smoothing_spline -;27 splrep -;28 univariate_spline_fit -;29 interpolated_univariate_spline_fit -;30 lsq_univariate_spline_fit -;31 barycentric_interpolate -;32 krogh_interpolate -;33 lagrange -;34 pade -;35 interpn -;36 griddata -;37 nearest_nd_interpolator -;38 rbf_interpolator -;39 bpoly_derivative -;40 bpoly_antiderivative -;41 bpoly_integrate -;42 piece_coefficients -;43 spline_coefficients -;44 linear_nd_interpolator -;45 clough_tocher_2d_interpolator -;46 linear_nd_fit -;47 clough_tocher_2d_fit -;48 barycentric_weights -;49 barycentric_derivatives -;50 krogh_derivatives -;51 barycentric_add_xi -;52 ppoly_extend -;53 bpoly_extend -;54 bpoly_from_derivatives -;55 bspline_basis_element -;56 bspline_from_power_basis -;57 spline_knots -;58 spline_coeffs -;59 spline_residual -"
+comptime INTERPOLATE_FN_OPERATION_COUNT = 61
+comptime INTERPOLATE_FN_OPERATIONS = "0 interp1d_values -;1 interp -;2 cubic_spline -;3 pchip_interpolator -;4 akima1d_interpolator -;5 cubic_hermite_spline -;6 pchip_interpolate -;7 bpoly -;8 ppoly_derivative -;9 ppoly_antiderivative -;10 ppoly_integrate -;11 ppoly_roots -;12 ppoly_from_bernstein_basis -;13 bpoly_from_power_basis -;14 ppoly_from_spline -;15 bspline -;16 splev -;17 splder -;18 splantider -;19 splint -;20 sproot -;21 spalde -;22 insert -;23 bspline_design_matrix -;24 make_interp_spline -;25 make_lsq_spline -;26 make_smoothing_spline -;27 splrep -;28 univariate_spline_fit -;29 interpolated_univariate_spline_fit -;30 lsq_univariate_spline_fit -;31 barycentric_interpolate -;32 krogh_interpolate -;33 lagrange -;34 pade -;35 interpn -;36 griddata -;37 nearest_nd_interpolator -;38 rbf_interpolator -;39 bpoly_derivative -;40 bpoly_antiderivative -;41 bpoly_integrate -;42 piece_coefficients -;43 spline_coefficients -;44 linear_nd_interpolator -;45 clough_tocher_2d_interpolator -;46 linear_nd_fit -;47 clough_tocher_2d_fit -;48 barycentric_weights -;49 barycentric_derivatives -;50 krogh_derivatives -;51 barycentric_add_xi -;52 ppoly_extend -;53 bpoly_extend -;54 bpoly_from_derivatives -;55 bspline_basis_element -;56 bspline_from_power_basis -;57 spline_knots -;58 spline_coeffs -;59 spline_residual -;60 floater_hormann_weights -"
 
 
 def _pieces[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -138,6 +139,8 @@ def _objects[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
         return fn_spline_knots(a, q)
     if operation == 58:
         return fn_spline_coeffs[DEVICE](a, q)
+    if operation == 60:
+        return fn_floater_hormann_weights(a, q)
     return fn_spline_residual[DEVICE](a, q)
 
 

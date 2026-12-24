@@ -1,0 +1,62 @@
+{
+  "module": "signal",
+  "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.signal still absent): scipy.signal 1.18.1's CZT and ZoomFFT (_czt.py), the transforms as objects of a fixed length.",
+  "note": "The two functions are czt's and zoom_fft's own operations (signal/more_fn_entry.mojo 18 and 19) with the object's length n checked (int 74); each call makes its chirps, so ask for many signals in one call.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.signal.more.v1", "host": "signal/more_fn_entry.mojo signal_more_fn_v1", "device": "signal/more_fn_entry.mojo signal_more_fn_v1", "layout": "descriptor", "addresses": 12, "ints": 100, "floats": 12},
+      "entry_result": true,
+      "dims": {},
+      "outputs": [{"name": "out", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "doc": "The transform."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "x": {"role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The signal, real or complex; n samples along axis."}
+    },
+    "params": {
+      "n": {"type": "number", "integral_only": true, "default": null, "required": true, "min": {"value": 1, "inclusive": true, "text": "ValueError: Invalid number of CZT data points ({repr}) specified. n must be positive and integer type."}, "pack": {"int": 74}, "kind_texts": ["", "TypeError: mojolearn.signal: n must be an integer, got {repr}", "TypeError: mojolearn.signal: n must be an integer, not bool", "TypeError: mojolearn.signal: n must be an integer, got {repr}", "TypeError: mojolearn.signal: n must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The length of the signals."},
+      "m": {"type": "union", "default": null, "pack": {"int": 71}, "none": 0, "none_flag_word": 70, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal: m must be an integer, got {repr}", "TypeError: mojolearn.signal: m must be an integer, not bool", "TypeError: mojolearn.signal: m must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The points of the answer; None is n."},
+      "axis": {"type": "number", "truncate": true, "integral_only": true, "default": -1, "pack": {"int": 72}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The axis to transform along."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "czt_apply",
+      "doc": "czt of signals of a stated length n, what SciPy's CZT(n, m, w, a)(x, axis=axis) computes. Raises ValueError for a signal of another length. complex64, the same bits on every device. Example: czt_apply([1, 0, 0], 3) is about [1, 1, 1].",
+      "signature": ["x", "n", "m", "w", "a", "*", "axis", "device"],
+      "entry": {"operation": 18},
+      "arrays": ["x",
+        {"name": "w", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: w of dtype code {dtype} is not a number", "doc": "The ratio between two points, one number; None is exp(-2j pi / m)."},
+        {"name": "a", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.signal.{fn}: a of dtype code {dtype} is not a number", "doc": "The first point, one number; None is 1."}],
+      "params": ["n", "m", "axis", "device"]
+    },
+    {
+      "name": "zoom_fft_apply",
+      "doc": "zoom_fft of signals of a stated length n, what SciPy's ZoomFFT(n, fn, m, fs=, endpoint=)(x, axis=axis) computes. Raises ValueError for a signal of another length. complex64, the same bits on every device. Example: zoom_fft_apply([1, 0, 0], 3, 2) is about [1, 1, 1].",
+      "signature": ["x", "n", "fn", "m", "*", "fs", "endpoint", "axis", "device"],
+      "entry": {"operation": 19},
+      "aux_counts": [{"address": 6, "count": {"int": 60}}],
+      "arrays": ["x"],
+      "params": ["n",
+        {"name": "fn", "type": "number_list", "default": null, "required": true, "pack": {"address": 6}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal: fn must be real numbers, not bool", "TypeError: mojolearn.signal: fn must be real numbers, got {repr}", "ValueError: fn must be a scalar or 2-length sequence", "", ""], "stage": "construct", "value": "float|list|tuple", "doc": "The range of frequencies: (f1, f2), or f2 with f1 = 0."},
+        "m",
+        {"name": "fs", "type": "number", "default": 2, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: fs must be a real number, got {repr}", "TypeError: mojolearn.signal: fs must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The sampling frequency."},
+        {"name": "endpoint", "type": "truthy", "default": false, "pack": {"int": 73}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "f2 is the last frequency."},
+        "axis", "device"]
+    }
+  ],
+  "objects": [
+    {
+      "name": "CZT", "signature": ["n", "m", "w", "a", "*", "device"],
+      "doc": "The chirp z-transform of signals of length n, SciPy's CZT(n, m, w, a), called with a signal and axis=. Its points are czt_points(m, w, a).",
+      "methods": [{"name": "__call__", "function": "czt_apply", "signature": ["x", "axis"]}]
+    },
+    {
+      "name": "ZoomFFT", "signature": ["n", "fn", "m", "*", "fs", "endpoint", "device"],
+      "doc": "The discrete Fourier transform of signals of length n at m frequencies of one range, SciPy's ZoomFFT(n, fn, m, fs=, endpoint=), called with a signal and axis=.",
+      "methods": [{"name": "__call__", "function": "zoom_fft_apply", "signature": ["x", "axis"]}]
+    }
+  ]
+}

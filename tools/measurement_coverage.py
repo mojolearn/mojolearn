@@ -497,7 +497,10 @@ NOT_MEASURED = (
      "dataset holds a linkage matrix"),
     ("mojolearn.cluster.hierarchy.cut_tree", "the cuts of a given linkage matrix (a walk per leaf and cut); no board "
      "dataset holds a linkage matrix"),
-    ("mojolearn.linalg.matrix_balance", "a few sweeps of powers of 2 over one matrix on the host; no fit"),
+    *[("mojolearn." + _name, "what an interpolator or a transform object calls: the function form's own body")
+      for _name in ("interpolate.floater_hormann_weights", "interpolate.floater_hormann_interpolate", "signal.czt_apply",
+                    "signal.zoom_fft_apply")],
+    ("mojolearn.linalg.matrix_balance","a few sweeps of powers of 2 over one matrix on the host; no fit"),
     # lane w804 (2026-12-23): the forms and trees of scipy.sparse.csgraph
     *[("mojolearn.sparse.csgraph." + _name, "a graph's form changed or one walk over it on the host; no board dataset asks "
        "for one")

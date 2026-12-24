@@ -633,6 +633,8 @@ def _chirp_sizes(x: FnArray, axis: Int, q: FnIntPtr) raises -> Int:
     if n < 1 or x.count() == 0:
         raise Error("ValueError: Invalid number of CZT data points (" + String(n)
             + ") specified. n must be positive and integer type.")
+    if mo_word(q, 4) != 0 and mo_word(q, 4) != n:  # the CZT and ZoomFFT objects' n (lane w804)
+        raise Error("ValueError: CZT defined for length " + String(mo_word(q, 4)) + ", not " + String(n))
     var m = mo_word(q, 1) if mo_word(q, 0) != 0 else n
     if m < 1:
         raise Error("ValueError: Invalid number of CZT output points (" + String(m)

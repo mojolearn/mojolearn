@@ -1,0 +1,50 @@
+{
+  "module": "interpolate",
+  "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.interpolate still absent): scipy.interpolate 1.18.1's FloaterHormannInterpolator (_bary_rational.py): its weights, and its values by the barycentric formula.",
+  "note": "floater_hormann_interpolate is barycentric_interpolate's own operation under the names of SciPy's class (points, values), which the object holds; interpolate/rational_entry.mojo makes the weights. Not here, and why: interp2d is removed by SciPy itself.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.interpolate.functions.v1", "host": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "device": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 80, "floats": 4},
+      "entry_result": true,
+      "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "points": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points of the data, (n,), in any order, all different."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "floater_hormann_weights",
+      "doc": "The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. They are determined up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is in the proportion -1 : 2 : -2 : 1.",
+      "signature": ["points", "d", "*", "device"],
+      "entry": {"operation": 60}, "arrays": ["points"],
+      "params": [{"name": "d", "type": "number", "default": 3, "integral_only": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: d must be an int, got float", "TypeError: mojolearn.interpolate: d must be an int, got bool", "TypeError: mojolearn.interpolate: d must be an int, got str", "TypeError: mojolearn.interpolate: d must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree of the polynomials blended."}, "device"],
+      "outputs": [{"name": "wi", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The weights, (n,)."}]
+    },
+    {
+      "name": "floater_hormann_interpolate",
+      "doc": "Evaluate Floater and Hormann's rational interpolant with the weights of floater_hormann_weights, as SciPy's FloaterHormannInterpolator(points, values, d=, axis=)(x): the barycentric formula, 4096 points at most. float64, the same bits on every device. Example: with d=1 the data [0, 2, 4] at [0, 1, 2] give 3 at 1.5, for a straight line is met exactly.",
+      "signature": ["points", "values", "x", "axis", "*", "wi", "device"],
+      "entry": {"operation": 31},
+      "arrays": [
+        "points",
+        {"name": "values", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values, any rank; n of them along `axis`."},
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Where to evaluate, any shape."},
+        {"name": "wi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The points' weights, (n,), as floater_hormann_weights answers them."}],
+      "params": [{"name": "axis", "type": "number", "default": 0, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: axis must be an int, got float", "TypeError: mojolearn.interpolate: axis must be an int, got bool", "TypeError: mojolearn.interpolate: axis must be an int, got str", "TypeError: mojolearn.interpolate: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis of values along the points."}, "device"],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: values' shape with x's in the place of the axis."}]
+    }
+  ],
+  "objects": [
+    {
+      "name": "FloaterHormannInterpolator", "signature": ["points", "values", "*", "d", "axis", "device"], "fit": "floater_hormann_weights", "keeps": ["wi"],
+      "doc": "The rational interpolant of Floater and Hormann through data, SciPy's FloaterHormannInterpolator(points, values, d=, axis=): its weights are made once, here, and serve every call.",
+      "methods": [{"name": "__call__", "function": "floater_hormann_interpolate", "signature": ["x"]}]
+    }
+  ]
+}
