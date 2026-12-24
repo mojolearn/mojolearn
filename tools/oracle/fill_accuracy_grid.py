@@ -5,7 +5,8 @@
     python -I tools/oracle/fill_accuracy_grid.py --write [--workers 4]     compute what is missing, rewrite the case files
     python -I tools/oracle/fill_accuracy_grid.py --check                   recompute every filled answer and compare
 
-The four case files (src/capi/tests/function_conformance_w831_{laws,laws_discrete,special,interp_signal}.json) hold
+The five case files (src/capi/tests/function_conformance_w831_{laws,laws_discrete,special,interp_signal}.json and
+function_conformance_w834.json, whose function rows have no form here yet and are reported, not filled) hold
 answers that are the text 'FILL scipy' or 'FILL mpmath' (~/mojolearn-evidence/r35-fails/w831-oracle-requests.json says
 how a row is read as a call). This tool puts numbers in their place and nothing else: the JSON's formatting is kept,
 only the 'FILL ..' texts (and, where SciPy itself misses a row's tolerance, that row's "why") are replaced.
@@ -34,7 +35,9 @@ WHAT IS NEVER FILLED, ONLY REPORTED (~/mojolearn-evidence/r35-fails/w831-oracle-
 
 PARALLEL (hard rule): the rows' points are independent units (one x of a law: its six methods together; one q; one
 law's moments; one point of a function row). They run on a process pool, the worker count min(os.cpu_count(),
---workers); each unit has a time limit (--time-limit, an alarm inside its worker) and is cached by its content
+--workers), the cheap units first (`unit_weight`); a unit's cost is bounded by construction (finite integration
+windows found by a capped walk, capped precision, closed raw moments where a law has them: agrid_core.py's note) and,
+behind that, by a time limit (--time-limit, 300 s, an alarm inside its worker); each unit is cached by its content
 (~/mojolearn-evidence/r35-fails/w831-oracle-cache/results.jsonl, appended as each unit ends), so a rerun computes only
 what is missing. Bump CACHE_REV when a table row's mathematics changes. SciPy 1.18.1, mpmath 1.3.0, numpy.
 
@@ -58,8 +61,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE = Path.home() / "mojolearn-evidence" / "r35-fails"
 FILES = ["src/capi/tests/function_conformance_w831_%s.json" % stem
-         for stem in ("laws", "laws_discrete", "special", "interp_signal")]
-CACHE_REV = 1
+         for stem in ("laws", "laws_discrete", "special", "interp_signal")] + [
+             "src/capi/tests/function_conformance_w834.json"]  # lane w834's grid: the same two forms in one file
+CACHE_REV = 2  # 2: finite integration windows, closed raw moments (a unit that timed out at 1 is computed again)
+TIME_LIMIT = 300
 LEVELS = ((50, 1), (80, 2))
 GRID_X = ("pdf", "logpdf", "cdf", "logcdf", "sf", "logsf")
 GRID_K = ("pmf", "logpmf", "cdf", "sf")
@@ -335,7 +340,19 @@ def _mp_level(spec):
     return {m: got[m] for m in spec["want"] if m in got}, scales, notes
 
 
-def run_unit(spec, time_limit=1800):
+def unit_weight(spec):
+    """The order of the pool: what is known to be cheap first, so the report is useful early. 0 a point of a law or
+    of a function, 1 a quantile, 2 a whole function row, 3 the moments; 4 more for a law whose forms are integrals."""
+    rank = {"x": 0, "e": 0, "q": 1, "w": 2, "m": 3}[spec["unit"][0]]
+    if spec["kind"] == "law":
+        from agrid_laws import LAWS
+        row = LAWS.get(spec["name"])
+        if row is not None and (row.direct or row.cdf is None):
+            rank += 4
+    return rank
+
+
+def run_unit(spec, time_limit=TIME_LIMIT):
     """One unit: SciPy's numbers, the mpmath answers at both levels, their agreement. Never raises."""
     from mpmath import mp, mpf
     from agrid_core import NotReached, agree
@@ -545,7 +562,7 @@ def main(argv=None):
     mode.add_argument("--write", action="store_true")
     mode.add_argument("--check", action="store_true")
     parser.add_argument("--workers", type=int, default=4, help="the pool's cap (the laptop allows 4); 0: in-process")
-    parser.add_argument("--time-limit", type=int, default=1800, help="seconds a unit may take")
+    parser.add_argument("--time-limit", type=int, default=TIME_LIMIT, help="seconds a unit may take")
     parser.add_argument("--only", default="", help="a regular expression on the row id")
     parser.add_argument("--accept", action="append", default=[], help="fill a DEFINITION SUSPECT 'row id::method'")
     parser.add_argument("--forget", default="", help="recompute cached rows whose id matches")
@@ -575,7 +592,8 @@ def main(argv=None):
                 continue
             if not (args.forget and re.search(args.forget, item["row"])):
                 results[item["key"]] = item
-    todo = [s for rel in args.files for s in specs[rel] if unit_key(s) not in results]
+    todo = sorted((s for rel in args.files for s in specs[rel] if unit_key(s) not in results), key=unit_weight)
+    late = [0]
     workers = min(os.cpu_count() or 1, args.workers)
     print("units: %d to compute, %d cached; workers: %d of %d cores; time limit %d s a unit"
           % (len(todo), sum(len(v) for v in specs.values()) - len(todo), workers, os.cpu_count() or 1, args.time_limit))
@@ -583,6 +601,7 @@ def main(argv=None):
 
     def keep(result):
         results[result["key"]] = result
+        late[0] += "time limit" in result["problems"].get("*", "")
         if not args.check:
             with store.open("a", encoding="utf-8") as handle:
                 handle.write(json.dumps(result) + "\n")
@@ -601,8 +620,9 @@ def main(argv=None):
                     keep({"key": unit_key(spec), "row": spec["row"], "unit": spec["unit"], "file": spec["file"],
                           "values": {}, "workings": {}, "scipy": {}, "notes": [], "seconds": 0.0,
                           "problems": {"*": "the worker ended: %s" % str(problem)[:120]}})
-                if count % 200 == 0:
-                    print("  %d of %d units, %.0f s" % (count, len(todo), time.time() - started), flush=True)
+                if count % 100 == 0 or count == len(todo):
+                    print("  %d of %d units, %d over the time limit, %.0f s"
+                          % (count, len(todo), late[0], time.time() - started), flush=True)
 
     lines = ["row id\tmethod\treference used\tvalue(s)\tSciPy value\trelative difference\tseconds\tnote"]
     filled = left = wrong = 0

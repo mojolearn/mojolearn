@@ -24,7 +24,7 @@ from fractions import Fraction
 
 from mpmath import mp, mpf, mpc
 
-from agrid_core import F, NotReached, Piece, auto_quad, solve_up, stable, to_fraction
+from agrid_core import F, NotReached, Piece, agree, auto_quad, solve_up, stable, to_fraction
 
 LEVEL = {"split": 1}
 LAWS = {}
@@ -48,11 +48,51 @@ def law(name, **row):
 
 
 # ---- the few functions the rows are written in ----------------------------------------------------------------------
-exp, log, sqrt, expm1, log1p = mp.exp, mp.log, mp.sqrt, mp.expm1, mp.log1p
+log, sqrt, log1p = mp.log, mp.sqrt, mp.log1p
 gamma, loggamma, beta_fn = mp.gamma, mp.loggamma, mp.beta
 YES = lambda **s: True  # noqa: E731
 LINE = lambda **s: (-mp.inf, mp.inf)  # noqa: E731
 UNIT = lambda **s: (mpf(0), mpf(1))  # noqa: E731
+#: A real argument past 2^BIG_MAG gets its function's limit at once. mpmath's exp of an argument of m bits works in
+#: m more bits (it needs that much of log 2): exp(-e^(2^43)) never returns. Every value past this is beyond float64's
+#: range in itself and in its logarithm (2^3000 against 2^1024), so the word it becomes is the same.
+BIG_MAG = 3000
+
+
+def _big(t):
+    return isinstance(t, mpf) and t != 0 and mp.isfinite(t) and mp.mag(t) > BIG_MAG
+
+
+def exp(t):
+    if _big(t):
+        return mp.inf if t > 0 else mpf(0)
+    return mp.exp(t)
+
+
+def expm1(t):
+    if _big(t):
+        return mp.inf if t > 0 else mpf(-1)
+    return mp.expm1(t)
+
+
+def erfc(t):
+    if _big(t):
+        return mpf(0) if t > 0 else mpf(2)
+    return mp.erfc(t)
+
+
+def erf(t):
+    if _big(t):
+        return mpf(1) if t > 0 else mpf(-1)
+    return mp.erf(t)
+
+
+def bessel_i(v, z):
+    return mp.inf if _big(z) else mp.besseli(v, z)
+
+
+def bessel_k(v, z):
+    return mpf(0) if _big(z) else mp.besselk(v, z)
 
 
 def om(x):
@@ -65,7 +105,7 @@ def phi(z):
 
 
 def Phi(z):
-    return mp.erfc(-z / sqrt(2)) / 2
+    return erfc(-z / sqrt(2)) / 2
 
 
 def nmass(lo, hi):
@@ -74,14 +114,18 @@ def nmass(lo, hi):
         return Phi(-lo) - Phi(-hi)
     if hi <= 0:
         return Phi(hi) - Phi(lo)
-    return (mp.erf(hi / sqrt(2)) + mp.erf(-lo / sqrt(2))) / 2
+    return (erf(hi / sqrt(2)) + erf(-lo / sqrt(2))) / 2
 
 
 def P(a, x):
+    if _big(x):
+        return mpf(1)
     return mp.gammainc(a, 0, x, regularized=True)
 
 
 def Q(a, x):
+    if _big(x):
+        return mpf(0)
     return mp.gammainc(a, x, mp.inf, regularized=True)
 
 
@@ -167,7 +211,7 @@ law("recipinvgauss", doc="f(x, mu) = exp(-(1 - mu x)^2 / (2 mu^2 x)) / sqrt(2 pi
     cdf=lambda x, mu: _ig_sf(1 / x, mu), sf=lambda x, mu: _ig_cdf(1 / x, mu),
     note="1 / X is invgauss(mu): each tail is the other tail of that law at 1 / x")
 law("halfnorm", doc="f(x) = sqrt(2/pi) exp(-x^2/2), x >= 0", pdf=lambda x: sqrt(2 / mp.pi) * exp(-x * x / 2),
-    cdf=lambda x: mp.erf(x / sqrt(2)), sf=lambda x: mp.erfc(x / sqrt(2)))
+    cdf=lambda x: erf(x / sqrt(2)), sf=lambda x: erfc(x / sqrt(2)))
 law("halfcauchy", doc="f(x) = 2 / (pi (1 + x^2)), x >= 0", tails=lambda **s: (mp.inf, 1),
     pdf=lambda x: 2 / (mp.pi * (1 + x * x)), cdf=lambda x: 2 * mp.atan(x) / mp.pi, sf=lambda x: 2 * acot(x) / mp.pi)
 law("truncnorm", doc="the normal law cut to a <= x <= b: f(x) = phi(x) / (Phi(b) - Phi(a))",
@@ -367,8 +411,9 @@ law("halfgennorm", doc="f(x, beta) = beta / Gamma(1/beta) exp(-|x|^beta), x > 0"
     pdf=lambda x, beta: beta / gamma(1 / beta) * exp(-x ** beta), cdf=lambda x, beta: P(1 / beta, x ** beta),
     sf=lambda x, beta: Q(1 / beta, x ** beta))
 law("halflogistic", doc="f(x) = 2 e^-x / (1 + e^-x)^2 = sech(x/2)^2 / 2, x >= 0",
-    pdf=lambda x: 2 * exp(-x) / (1 + exp(-x)) ** 2, cdf=lambda x: mp.tanh(x / 2), sf=lambda x: 2 / (1 + exp(x)))
-law("hypsecant", doc="f(x) = sech(x) / pi", support=LINE, sym=YES, pdf=lambda x: mp.sech(x) / mp.pi,
+    pdf=lambda x: 2 * exp(-x) / (1 + exp(-x)) ** 2, cdf=lambda x: om(x) / (1 + exp(-x)), sf=lambda x: 2 / (1 + exp(x)))
+law("hypsecant", doc="f(x) = sech(x) / pi", support=LINE, sym=YES,
+    pdf=lambda x: 2 * exp(-abs(x)) / (1 + exp(-2 * abs(x))) / mp.pi,
     cdf=lambda x: 2 * mp.atan(exp(x)) / mp.pi, sf=lambda x: 2 * mp.atan(exp(-x)) / mp.pi)
 law("invweibull", doc="f(x, c) = c x^(-c-1) exp(-x^-c)", open=True, tails=lambda c: (mp.inf, c),
     pdf=lambda x, c: c * x ** (-c - 1) * exp(-x ** -c), cdf=lambda x, c: exp(-x ** -c), sf=lambda x, c: om(x ** -c))
@@ -430,12 +475,12 @@ law("laplace_asymmetric", doc="f(x, kappa) = exp(-x kappa) / (kappa + 1/kappa) f
     sf=lambda x, kappa: exp(-kappa * x) / (1 + kappa ** 2) if x >= 0
     else (1 + kappa ** 2 * om(-x / kappa)) / (1 + kappa ** 2))
 law("levy", doc="f(x) = exp(-1/(2x)) / sqrt(2 pi x^3), x > 0", open=True, tails=lambda **s: (mp.inf, mpf(1) / 2),
-    pdf=lambda x: exp(-1 / (2 * x)) / sqrt(2 * mp.pi * x ** 3), cdf=lambda x: mp.erfc(sqrt(1 / (2 * x))),
-    sf=lambda x: mp.erf(sqrt(1 / (2 * x))))
+    pdf=lambda x: exp(-1 / (2 * x)) / sqrt(2 * mp.pi * x ** 3), cdf=lambda x: erfc(sqrt(1 / (2 * x))),
+    sf=lambda x: erf(sqrt(1 / (2 * x))))
 law("levy_l", doc="f(x) = exp(-1/(2|x|)) / (|x| sqrt(2 pi |x|)), x < 0", open=True,
     support=lambda **s: (-mp.inf, mpf(0)), tails=lambda **s: (mpf(1) / 2, mp.inf),
-    pdf=lambda x: exp(1 / (2 * x)) / sqrt(2 * mp.pi * (-x) ** 3), cdf=lambda x: mp.erf(sqrt(-1 / (2 * x))),
-    sf=lambda x: mp.erfc(sqrt(-1 / (2 * x))))
+    pdf=lambda x: exp(1 / (2 * x)) / sqrt(2 * mp.pi * (-x) ** 3), cdf=lambda x: erf(sqrt(-1 / (2 * x))),
+    sf=lambda x: erfc(sqrt(-1 / (2 * x))))
 law("loguniform", doc="f(x, a, b) = 1 / (x log(b/a)), a <= x <= b", support=lambda a, b: (a, b),
     pdf=lambda x, a, b: 1 / (x * log(b / a)), cdf=lambda x, a, b: log(x / a) / log(b / a),
     sf=lambda x, a, b: log(b / x) / log(b / a))
@@ -446,8 +491,8 @@ law("mielke", doc="f(x, k, s) = k x^(k-1) / (1 + x^s)^(1 + k/s)", tails=lambda k
     pdf=lambda x, k, s: k * x ** (k - 1) / (1 + x ** s) ** (1 + k / s),
     cdf=lambda x, k, s: exp(-k / s * log1p(x ** -s)), sf=lambda x, k, s: om(k / s * log1p(x ** -s)))
 law("moyal", doc="f(x) = exp(-(x + exp(-x))/2) / sqrt(2 pi)", support=LINE,
-    pdf=lambda x: exp(-(x + exp(-x)) / 2) / sqrt(2 * mp.pi), cdf=lambda x: mp.erfc(exp(-x / 2) / sqrt(2)),
-    sf=lambda x: mp.erf(exp(-x / 2) / sqrt(2)))
+    pdf=lambda x: exp(-(x + exp(-x)) / 2) / sqrt(2 * mp.pi), cdf=lambda x: erfc(exp(-x / 2) / sqrt(2)),
+    sf=lambda x: erf(exp(-x / 2) / sqrt(2)))
 law("nakagami", doc="f(x, nu) = 2 nu^nu / Gamma(nu) x^(2 nu - 1) exp(-nu x^2)",
     pdf=lambda x, nu: 2 * exp(nu * log(nu) - loggamma(nu) + (2 * nu - 1) * log(x) - nu * x * x),
     cdf=lambda x, nu: P(nu, nu * x * x), sf=lambda x, nu: Q(nu, nu * x * x))
@@ -527,7 +572,7 @@ law("wrapcauchy", doc="f(x, c) = (1 - c^2) / (2 pi (1 + c^2 - 2c cos(x))), 0 <= 
 
 # ---- laws whose tails are integrals of the density -------------------------------------------------------------------
 law("ncx2", doc="f(x, k, lambda) = exp(-(lambda+x)/2) (x/lambda)^((k-2)/4) I_((k-2)/2)(sqrt(lambda x)) / 2",
-    pdf=lambda x, df, nc: exp(-(nc + x) / 2 + (df - 2) / 4 * log(x / nc)) * mp.besseli((df - 2) / 2, sqrt(nc * x)) / 2)
+    pdf=lambda x, df, nc: exp(-(nc + x) / 2 + (df - 2) / 4 * log(x / nc)) * bessel_i((df - 2) / 2, sqrt(nc * x)) / 2)
 
 
 def _ncf_pdf(x, dfn, dfd, nc):
@@ -570,7 +615,7 @@ law("skewnorm", doc="skewnorm.pdf(x, a) = 2 * norm.pdf(x) * norm.cdf(a*x)", supp
     hints=lambda a: [0] + [s * j / max(abs(a), 1) for j in (2, 8, 40) for s in (1, -1)],
     pdf=lambda x, a: 2 * phi(x) * Phi(a * x))
 law("rice", doc="f(x, b) = x exp(-(x^2 + b^2)/2) I_0(x b)",
-    pdf=lambda x, b: x * exp(-(x - b) ** 2 / 2) * (mp.besseli(0, x * b) * exp(-x * b)))
+    pdf=lambda x, b: x * exp(-(x - b) ** 2 / 2) * (bessel_i(0, x * b) * exp(-x * b)))
 law("rel_breitwigner", doc="f(x, rho) = k / ((x^2 - rho^2)^2 + rho^2), k = 2 sqrt(2) rho^2 sqrt(rho^2+1) / "
     "(pi sqrt(rho^2 + rho sqrt(rho^2+1)))", tails=lambda rho: (mp.inf, 3),
     hints=lambda rho: [rho + s * j for j in (mpf(1) / 2, 4, 64) for s in (1, -1)],
@@ -580,7 +625,7 @@ law("geninvgauss", doc="f(x, p, b) = x^(p-1) exp(-b (x + 1/x)/2) / (2 K_p(b))",
     pdf=lambda x, p, b: exp((p - 1) * log(x) - b * (x + 1 / x) / 2 - log(2 * mp.besselk(p, b))))
 law("norminvgauss", doc="f(x, a, b) = a K_1(a sqrt(1+x^2)) / (pi sqrt(1+x^2)) exp(sqrt(a^2-b^2) + b x)",
     support=LINE, open=True, sym=lambda a, b: b == 0,
-    pdf=lambda x, a, b: a * mp.besselk(1, a * sqrt(1 + x * x)) / (mp.pi * sqrt(1 + x * x)) * exp(
+    pdf=lambda x, a, b: a * bessel_k(1, a * sqrt(1 + x * x)) / (mp.pi * sqrt(1 + x * x)) * exp(
         sqrt((a - b) * (a + b)) + b * x))
 
 
@@ -591,7 +636,7 @@ def _gh_pdf(x, p, a, b):
         lead = 1 / (gamma(-p) * mpf(2) ** (-p - 1))
     else:
         lead = g2 ** (p / 2) / mp.besselk(p, sqrt(g2))
-    return lead / (sqrt(2 * mp.pi) * a ** (p - mpf(1) / 2)) * exp(b * x) * mp.besselk(p - mpf(1) / 2, a * r) * r ** (
+    return lead / (sqrt(2 * mp.pi) * a ** (p - mpf(1) / 2)) * exp(b * x) * bessel_k(p - mpf(1) / 2, a * r) * r ** (
         p - mpf(1) / 2)
 
 
@@ -848,8 +893,10 @@ def _landau(x, which):
             n += 1
 
         def h(t):
-            v = exp(-t * log(t) - x * t) * mp.sin(mp.pi * t)
-            return v if which == 0 else v / t
+            size = exp(-t * log(t) - x * t)
+            if not size:
+                return mpf(0)
+            return size * mp.sin(mp.pi * t) / (1 if which == 0 else t)
 
         return auto_quad(h, 0, mp.inf, hints=range(1, n + 1), split=LEVEL["split"]) / mp.pi
     c = exp(-x - 1)
@@ -950,6 +997,64 @@ law("studentized_range", doc="f(x; k, nu) = k (k-1) nu^(nu/2) / (Gamma(nu/2) 2^(
     "exp(-nu s^2/2) phi(z) phi(sx+z) [Phi(sx+z) - Phi(z)]^(k-2) dz ds", direct=True,
     pdf=lambda x, k, df: _sr(x, k, df, "pdf"), cdf=lambda x, k, df: _sr(x, k, df, "cdf"),
     sf=lambda x, k, df: _sr(x, k, df, "sf"), slow={"q": _SR_SLOW, "moments": _SR_SLOW})
+
+
+# ---- closed raw moments E X^n, n = 1 .. 4, of the standardized law (each is held against an integral before use) ----
+def _even(form):
+    """A symmetric law's raw moments: 0 at an odd order."""
+    return lambda n, **s: mpf(0) if n % 2 else form(n, **s)
+
+
+def _gr(top, bottom):
+    return exp(loggamma(top) - loggamma(bottom))
+
+
+_HALF = mpf(1) / 2
+RAW = {
+    "expon": lambda n: mp.factorial(n),
+    "uniform": lambda n: mpf(1) / (n + 1),
+    "norm": _even(lambda n: mpf((1, 3)[n // 2 - 1])),
+    "laplace": _even(lambda n: mp.factorial(n)),
+    "logistic": _even(lambda n: (mp.pi ** 2 / 3, 7 * mp.pi ** 4 / 15)[n // 2 - 1]),
+    "hypsecant": _even(lambda n: (mp.pi ** 2 / 4, 5 * mp.pi ** 4 / 16)[n // 2 - 1]),
+    "lognorm": lambda n, s: exp(n * n * s * s / 2),
+    "gibrat": lambda n: exp(mpf(n * n) / 2),
+    "weibull_min": lambda n, c: gamma(1 + n / c),
+    "weibull_max": lambda n, c: (-1) ** n * gamma(1 + n / c),
+    "gamma": lambda n, a: _gr(a + n, a),
+    "chi2": lambda n, df: mpf(2) ** n * _gr(df / 2 + n, df / 2),
+    "chi": lambda n, df: mpf(2) ** (_HALF * n) * _gr((df + n) / 2, df / 2),
+    "rayleigh": lambda n: mpf(2) ** (_HALF * n) * gamma(1 + _HALF * n),
+    "maxwell": lambda n: mpf(2) ** (_HALF * n) * _gr((3 + mpf(n)) / 2, mpf(3) / 2),
+    "halfnorm": lambda n: mpf(2) ** (_HALF * n) * _gr((1 + mpf(n)) / 2, _HALF),
+    "pareto": lambda n, b: b / (b - n),
+    "lomax": lambda n, c: mp.factorial(n) * _gr(c - n, c),
+    "powerlaw": lambda n, a: a / (a + n),
+    "beta": lambda n, a, b: beta_fn(a + n, b) / beta_fn(a, b),
+    "arcsine": lambda n: beta_fn(n + _HALF, _HALF) / mp.pi,
+    "betaprime": lambda n, a, b: beta_fn(a + n, b - n) / beta_fn(a, b),
+    "f": lambda n, dfn, dfd: exp(n * log(dfd / dfn) + loggamma(dfn / 2 + n) + loggamma(dfd / 2 - n)
+                                 - loggamma(dfn / 2) - loggamma(dfd / 2)),
+    "invgamma": lambda n, a: _gr(a - n, a),
+    "fisk": lambda n, c: (n * mp.pi / c) / mp.sin(n * mp.pi / c),
+    "burr12": lambda n, c, d: d * beta_fn(d - n / c, 1 + n / c),
+    "burr": lambda n, c, d: d * beta_fn(d + n / c, 1 - n / c),
+    "mielke": lambda n, k, s: k / s * beta_fn((k + n) / s, 1 - n / s),
+    "invweibull": lambda n, c: gamma(1 - n / c),
+    "gengamma": lambda n, a, c: _gr(a + n / c, a),
+    "nakagami": lambda n, nu: exp(loggamma(nu + _HALF * n) - loggamma(nu) - _HALF * n * log(nu)),
+    "loglaplace": lambda n, c: c * c / (c * c - n * n),
+    "halfgennorm": lambda n, beta: _gr((n + 1) / beta, 1 / beta),
+    "loguniform": lambda n, a, b: a ** n * expm1(n * log(b / a)) / (n * log(b / a)),
+    "t": _even(lambda n, df: exp(_HALF * n * log(df) + loggamma((mpf(n) + 1) / 2) + loggamma((df - n) / 2)
+                                 - loggamma(df / 2)) / sqrt(mp.pi)),
+    "dgamma": _even(lambda n, a: _gr(a + n, a)),
+    "dweibull": _even(lambda n, c: gamma(1 + n / c)),
+    "gennorm": _even(lambda n, beta: _gr((n + 1) / beta, 1 / beta)),
+    "rdist": _even(lambda n, c: beta_fn((mpf(n) + 1) / 2, c / 2) / beta_fn(_HALF, c / 2)),
+}
+for _name, _form in RAW.items():
+    LAWS[_name].raw = _form
 
 
 # ---- a row with its shape values ------------------------------------------------------------------------------------
@@ -1105,12 +1210,30 @@ class Frozen:
             return self._integral(lambda x: fun(x) * dens(x), h_end=h_end, hints=cuts + list(hints))
 
         sym = self.law.sym(**self.shapes)
+        # A law with closed raw moments (RAW below) takes its moments from them: no integral at 50 and 80 digits. Each
+        # order that exists is first held against ONE integral at 30 digits (about 264 probes and a few thousand
+        # nodes of a density that costs microseconds); a closed form that misses it is not used and the note says so.
+        use_raw = bool(self.law.raw)
+        if use_raw and not self.law.direct:
+            for order in range(1, 5):
+                if any(gone(order)):
+                    break
+                with mp.workdps(30):
+                    by_quad = mean_of(lambda x, order=order: x ** order)
+                    closed = self.law.raw(order, **self.shapes)
+                    same = agree(by_quad, closed, 1e-18, scale=scale ** order)
+                if not same:
+                    use_raw = False
+                    self.notes.append("the closed raw moment of order %d (%s) misses its integral (%s): the moments "
+                                      "are integrated" % (order, mp.nstr(closed, 15), mp.nstr(by_quad, 15)))
+                    break
+            memo.clear()
         first = gone(1)
         if any(first):
             mean = mp.nan if all(first) else (mp.inf if first[1] else -mp.inf)
         elif sym:
             mean = mpf(0)
-        elif self.law.raw:
+        elif use_raw:
             mean = self.law.raw(1, **self.shapes)
         else:
             mean = mean_of(lambda x: x)
@@ -1118,7 +1241,7 @@ class Frozen:
             out["mean"] = mean
 
         def central(order):
-            if self.law.raw:
+            if use_raw:
                 def from_raw():
                     raws = [mpf(1)] + [self.law.raw(j, **self.shapes) for j in range(1, order + 1)]
                     return mp.fsum(mp.binomial(order, j) * raws[j] * (-raws[1]) ** (order - j)

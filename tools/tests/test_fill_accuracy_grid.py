@@ -17,8 +17,10 @@ from agrid_laws import LAWS, Law  # noqa: E402
 REL = "function_conformance_w831_laws.json"
 FIXTURE = """{
   "source": "a fixture: 'FILL ..' in this text is not an answer",
-  "grid": {"q": [0.5], "rtol": {"pdf": 1e-9, "cdf": 1e-9, "sf": 1e-9}},
+  "grid": {"q": [0.5], "rtol": {"pdf": 1e-9, "cdf": 1e-9, "sf": 1e-9, "mean": 1e-12, "var": 1e-11, "entropy": 1e-12, "sk": 1e-10}},
   "distributions": [
+    {"name": "expon", "at": {}, "why": "closed raw moments", "grid": {"x": [1.0], "only": ["mean", "var", "entropy", "sk"], "answers": "FILL mpmath"}},
+    {"name": "gumbel_r", "at": {}, "why": "integrated moments", "grid": {"x": [0.0], "only": ["mean", "var"], "answers": "FILL mpmath"}},
     {"name": "expon", "at": {"loc": -3.7, "scale": 0.013}, "why": "SciPy's own", "grid": {"x": [-3.69], "only": ["pdf", "cdf"], "answers": "FILL scipy"}},
     {"name": "expon", "at": {}, "why": "a closed form",   "grid": {"x": [0.7, 800.0], "only": ["cdf", "sf"], "answers": "FILL mpmath"}},
     {"name": "w832_two_workings", "at": {}, "why": "differs", "grid": {"x": [0.5], "only": ["cdf"], "answers": "FILL mpmath"}}
@@ -41,10 +43,20 @@ def test_three_rows(tmp_path, capsys):
     try:
         (tmp_path / REL).write_text(FIXTURE, encoding="utf-8")
         code, said = run(tmp_path, capsys)
-        assert code == 0 and "units: 4 to compute" in said, said
+        assert code == 0 and "units: 6 to compute" in said, said
         text = (tmp_path / REL).read_text(encoding="utf-8")
         doc = json.loads(text)
-        scipy_row, closed, differs = (entry["grid"]["answers"] for entry in doc["distributions"])
+        moments, integrated, scipy_row, closed, differs = (entry["grid"]["answers"] for entry in doc["distributions"])
+        # The moments are bounded by construction, not by the time limit. expon: its raw moments n! are closed; each of
+        # the four is held against one integral at 30 digits, and only the entropy is integrated at 50 and 80 digits:
+        # 6 integrals. gumbel_r has no closed raw moments in the table: mean and variance at both precisions, 4
+        # integrals. An integral is at most 264 probes and its seeds (agrid_core.window's caps: 2 + 2 * 12 + 2 * 30
+        # + 40 + 6 * 18, and six quantile cuts) and then mpmath's rule on at most 2 * (13 + 1) finite pieces; the
+        # density is one exp. (The first version probed a fixed grid out to u = 2^43 and never returned.)
+        assert moments["mean"] == 1.0 and moments["var"] == 1.0 and moments["sk"] == [2.0, 6.0], moments
+        assert abs(moments["entropy"] - 1.0) <= 1e-15, moments
+        assert abs(integrated["mean"] - 0.5772156649015329) <= 1e-15, integrated
+        assert abs(integrated["var"] - math.pi ** 2 / 6) <= 1e-15, integrated
         # the SciPy row: e^-z / scale at z = 0.01 / 0.013
         z = (-3.69 + 3.7) / 0.013
         assert abs(scipy_row["pdf"][0] - math.exp(-z) / 0.013) <= 1e-9 * scipy_row["pdf"][0], scipy_row

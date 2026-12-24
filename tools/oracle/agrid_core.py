@@ -4,12 +4,20 @@ it does not rest on this library, on SciPy, or on one working precision.
 
   F             a binary64 argument as the exact mp number
   stable        a closed form worked at rising precision until two workings agree to the digits asked (a difference of
-                near numbers costs digits, never the answer; an exact 0 is tried far higher before it is believed)
+                near numbers costs digits, never the answer); the rise is capped (six workings at most)
   auto_quad     the integral of a function over (part of) a law's support: each piece between the law's corners in its
-                own variable (a logarithm of the distance to each end, so mass a rounding from an end is kept), cut at
-                the points the caller names and where the integrand itself has its peak and its shoulders
+                own variable u (a logarithm of the distance to each end, so mass a rounding from an end is kept), over
+                the FINITE window of u outside which the integrand has fallen by e^-(2.31 (dps + 25)) from its peak,
+                cut at the points the caller names and at the integrand's own peak and shoulders
   solve_up      the root of an increasing function by a bracket, Illinois' false position and bisection
   to_word       the binary64 nearest an mp number, or the request file's words: "inf", "-inf", "nan", 0.0
+
+EVERY EVALUATION IS BOUNDED (the first version hung here: its peak search probed a fixed grid out to u = 2^43, where
+x = e^u has an exponent of 1e13 bits and exp(-x) asks mpmath for that many bits of log 2). `window` never probes a
+fixed grid: it walks out from where the integrand is known to be alive, in doubling steps, and stops at the first
+probe that has fallen by the drop, so the farthest probe is at most twice as far in u as the integrand's own edge; the
+walk is capped (WALK_CAP doublings a side) and so is every other loop here (the counts stand beside them). The laws'
+own exp, erfc, Bessel functions and gammainc answer their limit at once at an argument past 2^BIG_MAG (agrid_laws).
 
 Nothing here is run by a lane: the orchestrator runs the tool."""
 import math
@@ -18,6 +26,13 @@ from fractions import Fraction
 from mpmath import mp, mpf
 
 INF = float("inf")
+#: a side of a window walks out by at most this many doublings of 1/16: a distance of 2^26 in u
+WALK_CAP = 30
+#: an integrand that is 0 at every seed is looked for this far (doublings of 1) before the piece is taken as empty
+BLIND_CAP = 12
+GOLDEN_STEPS = 40
+BISECT_STEPS = 18
+SHOULDERS = (2, 25, 150)
 
 
 class NotReached(Exception):
@@ -91,7 +106,9 @@ def agree(a, b, tol=1e-16, scale=None):
 
 
 def stable(form, dps=None, tol_digits=None):
-    """`form()` at rising working precision until two successive workings agree to the context's digits."""
+    """`form()` at rising working precision until two successive workings agree to the context's digits. The extra
+    digits go 15, 60, 150, 330, 690, 1410: six workings at most. An exact 0 is believed only from 690 extra digits on
+    (below that it may be a difference lost whole); a form that has not settled by 1410 is not reached."""
     dps = mp.dps if dps is None else dps
     want = mpf(10) ** -(tol_digits or dps - 2)
     extra = 15
@@ -102,11 +119,11 @@ def stable(form, dps=None, tol_digits=None):
         with mp.workdps(dps + extra):
             now = +form()
         same = agree(last, now, want)
-        if same and now == 0 and extra < 1500:
-            same = False  # an exact 0 may be a difference lost whole: look much higher before believing it
+        if same and now == 0 and extra < 690:
+            same = False
         if same and (mp.isnan(now) or mp.im(now) == 0):
             return mpf(mp.re(now)) if not mp.isnan(now) else now
-        if extra > 6000:
+        if extra >= 1410:
             raise NotReached("a closed form did not settle by %d digits" % (dps + extra))
         last = now
 
@@ -157,36 +174,73 @@ def _log_size(h, u):
         value = h(u)
     except ZeroDivisionError:
         return -mp.inf
-    if not value or mp.isnan(value):
+    if not value or not mp.isfinite(value):
         return -mp.inf
     return mp.log(abs(value))
 
 
-def peak_points(h, ulo, uhi):
-    """Cut points for the integral of h over (ulo, uhi): the peak of |h| (a doubling grid about 0 and about each finite
-    end, then a golden section) and, each side, where |h| has fallen by e^2, e^25 and e^150 from it."""
-    grid = {mpf(0)}
-    for k in range(-6, 44):
-        step = mpf(2) ** k
-        grid |= {step, -step}
-        if not mp.isinf(ulo):
-            grid.add(ulo + step)
-        if not mp.isinf(uhi):
-            grid.add(uhi - step)
-    grid = sorted(u for u in grid if ulo < u < uhi)
-    if not grid:
-        return []
-    sizes = [_log_size(h, u) for u in grid]
-    best = max(range(len(grid)), key=lambda i: sizes[i])
-    if sizes[best] == -mp.inf:
-        return []
-    left = grid[best - 1] if best > 0 else (ulo if not mp.isinf(ulo) else grid[best] - 1)
-    right = grid[best + 1] if best + 1 < len(grid) else (uhi if not mp.isinf(uhi) else grid[best] + 1)
+def window(h, ulo, uhi, seeds=()):
+    """Where the integral of h over (ulo, uhi) lives: (cuts, left, right). The walk starts at the seeds (the caller's
+    cut points, else the middle of a finite range, a unit inside a half range, 0 on the line), goes out each side in
+    doubling steps from the best point found, moves the best point when a probe is higher, and ends a side at the
+    first probe below the peak by e^-(2.31 (dps + 25)) (the window's edge) or at the range's own finite end. Then the
+    peak by a golden section between its neighbours and, each side, the shoulders where |h| has fallen by e^2, e^25
+    and e^150. At most len(seeds) + 2 + 2 BLIND_CAP + 2 WALK_CAP + GOLDEN_STEPS + 6 BISECT_STEPS evaluations of h
+    (264 and the seeds). (None, None, None): h is 0 wherever it was looked at."""
+    drop = mpf("2.31") * (mp.dps + 25)
+    seen = {}
+
+    def size(u):
+        if u not in seen:
+            seen[u] = _log_size(h, u)
+        return seen[u]
+
+    inside = lambda u: ulo < u < uhi  # noqa: E731
+    if not mp.isinf(ulo) and not mp.isinf(uhi):
+        home = (ulo + uhi) / 2
+    else:
+        home = ulo + 1 if not mp.isinf(ulo) else (uhi - 1 if not mp.isinf(uhi) else mpf(0))
+    for seed in [mpf(s) for s in seeds if inside(s)] + [home]:
+        size(seed)
+    best = max(seen, key=seen.get)
+    if seen[best] == -mp.inf:
+        step = mpf(1)
+        for _ in range(BLIND_CAP):
+            alive = [u for u in (home + step, home - step) if inside(u) and size(u) > -mp.inf]
+            if alive:
+                best = alive[0]
+                break
+            step *= 2
+        else:
+            return None, None, None
+    edges = {}
+    for sign in (1, -1):
+        end = uhi if sign > 0 else ulo
+        anchor, step, edges[sign] = best, mpf(1) / 16, None
+        for _ in range(WALK_CAP):
+            probe = anchor + sign * step
+            if not inside(probe):
+                if mp.isinf(end):
+                    raise NotReached("an integrand that does not fall")
+                break  # the range's own finite end closes this side
+            if size(probe) > seen[best]:
+                best = probe
+            elif size(probe) < seen[best] - drop:
+                edges[sign] = probe
+                break
+            step *= 2
+        else:
+            raise NotReached("an integrand that has not fallen by e^-%d within 2^26 of its peak in the logarithmic "
+                             "variable" % int(drop))
+    known = sorted(seen)
+    at = known.index(best)
+    a = known[at - 1] if at > 0 else best - mpf(1) / 16
+    b = known[at + 1] if at + 1 < len(known) else best + mpf(1) / 16
+    a, b = max(a, ulo if not mp.isinf(ulo) else a), min(b, uhi if not mp.isinf(uhi) else b)
     ratio = (mp.sqrt(5) - 1) / 2
-    a, b = left, right
     c, d = b - ratio * (b - a), a + ratio * (b - a)
     fc, fd = _log_size(h, c), _log_size(h, d)
-    for _ in range(90):
+    for _ in range(GOLDEN_STEPS):
         if fc > fd:
             b, d, fd = d, c, fc
             c = b - ratio * (b - a)
@@ -196,44 +250,39 @@ def peak_points(h, ulo, uhi):
             d = a + ratio * (b - a)
             fd = _log_size(h, d)
     top_u = (a + b) / 2
-    top = max(_log_size(h, top_u), sizes[best])
-    if top == sizes[best] and _log_size(h, top_u) < top:
-        top_u = grid[best]
+    top = _log_size(h, top_u)
+    if top < seen[best]:
+        top_u, top = best, seen[best]
     cuts = [top_u]
-    for sign in (-1, 1):
-        end = ulo if sign < 0 else uhi
-        for drop in (2, 25, 150):
-            step = mpf(1) / 64
-            near, far = top_u, None
-            while True:
-                probe = top_u + sign * step
-                if (sign < 0 and probe <= end) or (sign > 0 and probe >= end):
-                    break
-                if _log_size(h, probe) < top - drop:
-                    far = probe
-                    break
-                near = probe
-                step *= 2
-                if step > mpf(2) ** 60:
-                    break
-            if far is None:
+    for sign in (1, -1):
+        far = edges[sign]
+        if far is None:
+            continue
+        near = top_u
+        levels = list(SHOULDERS)
+        for _ in range(BISECT_STEPS):  # one bisection toward each shoulder in turn, nearest first
+            if not levels:
                 break
-            for _ in range(24):
-                mid = (near + far) / 2
-                if _log_size(h, mid) < top - drop:
-                    far = mid
-                else:
-                    near = mid
-            cuts.append(far)
-    return cuts
+            mid = (near + far) / 2
+            if _log_size(h, mid) < top - levels[0]:
+                far = mid
+            else:
+                near = mid
+            if abs(far - near) <= abs(far - top_u) / 8:
+                cuts.append(far)
+                levels.pop(0)
+                near, far = far, edges[sign]
+    return cuts, edges[-1], edges[1]
 
 
 def auto_quad(h, lo, hi, corners=(), hints=(), split=1, scan=True, h_end=None, start=None, stop=None):
     """The integral of h(x) over (start, stop) inside the support (lo, hi) (the whole of it where they are left out).
     `corners`: points where h is not analytic (each piece between them has its own variable); `hints`: further cut
     points in x; `h_end(piece, side, d)`: h at the distance d from a piece's end, for a function that must not form
-    that distance by a difference; `split` 2 halves every piece between cuts once more (the request's "split doubled");
-    `scan` adds the integrand's own peak and shoulders."""
+    that distance by a difference; `split` 2 halves every piece between cuts once more (the request's "split doubled").
+    Each piece is integrated over a finite window of its variable: `window`'s with `scan`; without it (an integrand
+    too dear to probe: the caller's hints are the cuts) 60 units of the variable beyond the outermost hint, where a
+    bounded integrand's variable change alone has fallen by e^-60 an end."""
     lo, hi = mpf(lo), mpf(hi)
     start = lo if start is None else max(mpf(start), lo)
     stop = hi if stop is None else min(mpf(stop), hi)
@@ -253,7 +302,7 @@ def auto_quad(h, lo, hi, corners=(), hints=(), split=1, scan=True, h_end=None, s
                 value = h_end(piece, side, d) if (h_end is not None and side is not None) else h(x)
             except ZeroDivisionError:
                 return mpf(0)
-            if not value:
+            if not value or not mp.isfinite(value):  # 0 times an overflowed factor, far outside the law: nothing
                 return mpf(0)
             return value * jac
 
@@ -270,25 +319,30 @@ def auto_quad(h, lo, hi, corners=(), hints=(), split=1, scan=True, h_end=None, s
                 if mp.isfinite(cut):
                     cuts.add(cut)
         if scan:
-            cuts |= set(peak_points(hu, ulo, uhi))
-        cuts = sorted(u for u in cuts if ulo < u < uhi)
-        if not cuts:
-            cuts = [mpf(0)] if ulo < 0 < uhi else []
-        if split > 1 and cuts:
-            more = [(p + q) / 2 for p, q in zip(cuts, cuts[1:])]
-            if not mp.isinf(ulo):
-                more.append((ulo + cuts[0]) / 2)
-            if not mp.isinf(uhi):
-                more.append((uhi + cuts[-1]) / 2)
-            cuts = sorted(set(cuts) | set(more))
-        total += mp.quad(hu, [ulo] + cuts + [uhi])
+            found, low, high = window(hu, ulo, uhi, seeds=sorted(cuts))
+            if found is None:
+                continue
+            cuts |= set(found)
+        else:
+            inner = sorted(cuts) or [mpf(0) if mp.isinf(ulo) and mp.isinf(uhi) else
+                                     (ulo + 1 if not mp.isinf(ulo) else uhi - 1)]
+            low, high = inner[0] - 60, inner[-1] + 60
+        low = ulo if low is None else max(low, ulo)
+        high = uhi if high is None else min(high, uhi)
+        cuts = sorted(u for u in cuts if low < u < high)
+        points = [low] + cuts + [high]
+        if split > 1:
+            points = sorted(set(points) | {(p + q) / 2 for p, q in zip(points, points[1:])})
+        total += mp.quad(hu, points)
     return total
 
 
 def solve_up(g, tol_digits=28, start=0, limit=None):
-    """The root u of an increasing function g on the line (g may be -inf / +inf away from it). A root past
-    +-2^limit steps is answered by that far point (its image is the support's end or beyond float64's range)."""
-    limit = limit or 70
+    """The root u of an increasing function g on the line (g may be -inf / +inf away from it). The bracket goes out in
+    doubling steps, 2^limit at most (26: the same reach as a window's walk); a root past it is answered by that far
+    point (its image is the support's end or beyond float64's range). Then at most 900 steps of Illinois' rule with
+    a bisection every fourth."""
+    limit = limit or 26
     tol = mpf(10) ** -tol_digits
     u0 = mpf(start)
     g0 = g(u0)
