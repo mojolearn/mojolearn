@@ -46,7 +46,6 @@ comptime PK_STAT_WORDS = 6
 comptime PK_REC_F = 4
 comptime PK_REC_I = 4
 
-# the closed-form model (pkpd/linear3_bodies.mojo)
 # ---- how an infusion's rate and duration were given (lane w802): what the engine tells a modal state of each
 # infusion (pkpd/engine.mojo `PkModalState.modal_stream`), so a state whose bioavailability, rate or duration carries
 # derivatives can rebuild them from the record's kind
@@ -54,6 +53,7 @@ comptime PK_RATE_GIVEN = 0      # RATE > 0: the rate is the record's, the durati
 comptime PK_RATE_MODELLED = 1   # RATE -1: the rate is the compartment's R, the duration F AMT / R
 comptime PK_DUR_MODELLED = 2    # RATE -2: the duration is the compartment's D, the rate F AMT / D
 
+# the closed-form model (pkpd/linear3_bodies.mojo)
 comptime PK_ROUTE_IV = 0
 comptime PK_ROUTE_ORAL = 1
 #: Words of a subject's parameter row for the closed-form model: CL, V1, Q2, V2, Q3, V3, KA.
