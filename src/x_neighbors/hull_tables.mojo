@@ -1224,6 +1224,11 @@ trait HullExec:
         """Float64 numbers, as their words."""
         ...
 
+    def put(mut self, at: Int, words: List[UInt64]) raises:
+        """The call's own float64 numbers, as their words, into the arena of 64-bit words at `at` (lane w807: a
+        sphere's center and radius, an interior point). Once a call; `again` leaves them out."""
+        ...
+
     def again(mut self) raises:
         """The hull once more, of the points whose word in `one` is not 0 alone."""
         ...
@@ -1312,9 +1317,26 @@ def _holds[E: HullExec](mut e: E, m: Int) raises:
 
 
 def hull_answer[E: HullExec](mut e: E) raises -> HullAnswer:
-    """`scipy.spatial.ConvexHull`'s attributes. A point inside an edge or a face can become a vertex when it is taken before
-    the corners around it. A vertex is a corner exactly when the normals of its facets span the space (exact, in every
-    dimension); when one is not, the hull is made again of the corners alone."""
+    """`scipy.spatial.ConvexHull`'s attributes."""
+    var corners = 0
+    var m = _hull_tables(e, corners)
+    var at = e.places()
+    var got = HullAnswer()
+    got.vertices = e.ints(at.other, corners)
+    got.simplices = e.ints(at.vert, m * at.dim)
+    got.neighbors = e.ints(at.nbr, m * at.dim)
+    got.equations = e.numbers(at.face, m * (at.dim + 1))
+    got.area = e.numbers(at.area_part, 1)
+    got.volume = e.numbers(at.volume_part, 1)
+    return got^
+
+
+def _hull_tables[E: HullExec](mut e: E, mut corners: Int) raises -> Int:
+    """The tables of a hull of corners alone, its planes, area and volume (`hull_answer`'s, and since lane w807
+    `halfspace_answer`'s: one sequence of steps, called once by either); the number of facets, and of `corners`. A point
+    inside an edge or a face can become a vertex when it is taken before the corners around it. A vertex is a corner
+    exactly when the normals of its facets span the space (exact, in every dimension); when one is not, the hull is made
+    again of the corners alone."""
     var m = _rows(e, False)
     _holds(e, m)
     e.clear()
@@ -1324,7 +1346,7 @@ def hull_answer[E: HullExec](mut e: E) raises -> HullAnswer:
         m = _rows(e, False)
         _holds(e, m)
     var at = e.places()
-    var corners = m
+    corners = m
     if at.dim == 2:  # counterclockwise from the lowest number: each corner's distance to the end of the round, doubled up
         e.run[TAB_NEXT](m, 0, 0)
         var flip = 0
@@ -1345,14 +1367,135 @@ def hull_answer[E: HullExec](mut e: E) raises -> HullAnswer:
     e.run[TAB_VOL_PART](blocks * at.primes, m, 0)
     e.run[TAB_VOL_FOLD](at.primes, blocks, 0)
     e.run[TAB_VOL](1, 0, e.unit())
-    var got = HullAnswer()
+    return m
+
+
+struct SphereAnswer(Movable):
+    """`SphericalVoronoi`: the vertices (facets x dim), each point's facets ascending and (in space) in their order around
+    it, and the regions' sizes (2 and 3 dimensions)."""
+    var vertices: List[UInt64]  # float64 numbers' words
+    var region_ptr: List[Int32]
+    var regions: List[Int32]
+    var ordered: List[Int32]
+    var areas: List[UInt64]
+
+    def __init__(out self):
+        self.vertices = List[UInt64]()
+        self.region_ptr = List[Int32]()
+        self.regions = List[Int32]()
+        self.ordered = List[Int32]()
+        self.areas = List[UInt64]()
+
+
+def sphere_answer[E: HullExec](mut e: E, param: List[UInt64]) raises -> SphereAnswer:
+    """`scipy.spatial.SphericalVoronoi` of the hull's points (scipy/spatial/_spherical_voronoi.py): a vertex is the radius
+    times a facet's outward normal, from the center; a region the facets that hold its point. `param`: the center, then
+    the PARAM_* words. SciPy's two refusals after the rank's, in its order and words: two generators within the threshold
+    of each other (here: two points of one facet, the nearest pair of points on a sphere being an edge of their hull, or
+    a point that is no corner of the hull, which on a sphere is one given twice), and a radius the points are not at."""
+    var at = e.places()
+    var dim = at.dim
+    var m = _rows(e, False)
+    _holds(e, m)
+    e.put(at.extra, param)
+    e.clear()
+    e.run[TAB_SPH_POINT](at.n, 0, 0)
+    e.run[TAB_SPH_NEAR](m, 0, 0)
+    if e.word():
+        raise Error("ValueError: Duplicate generators present.")
+    e.run[TAB_SPH_POINT](at.n, 1, 0)
+    if e.word():
+        raise Error("ValueError: Radius inconsistent with generators.")
+    e.run[TAB_FACE](m, 0, 0)
+    e.run[TAB_SPH_VERTEX](m, 0, 0)
+    var got = SphereAnswer()
+    got.vertices = e.numbers(at.center, m * dim)
+    got.regions = e.ints(at.hold, m * dim)
+    got.region_ptr = e.ints(at.ptr, at.n + 1)
+    if dim == 3:
+        e.run[TAB_SELF](m, 0, 0)
+        e.run[TAB_SPH_RING](at.n, 0, 0)
+        got.ordered = e.ints(at.ring, m * dim)
+    if dim == 2 or dim == 3:
+        e.run[TAB_SPH_AREA](at.n, dim, 0)
+        got.areas = e.numbers(at.extra + dim + PARAM_WORDS + at.f * (dim + 1), at.n)
+    return got^
+
+
+struct HalfspaceAnswer(Movable):
+    """`HalfspaceIntersection`: the dual points' hull (its corners, area and volume), its facets in one plane as one (their
+    points as lists, their planes) and the point where each one's halfspaces meet."""
+    var vertices: List[Int32]
+    var area: List[UInt64]  # float64 numbers' words
+    var volume: List[UInt64]
+    var facet_ptr: List[Int32]
+    var facets: List[Int32]
+    var planes: List[UInt64]  # float64 numbers' words
+    var meets: List[UInt64]
+
+    def __init__(out self):
+        self.vertices = List[Int32]()
+        self.area = List[UInt64]()
+        self.volume = List[UInt64]()
+        self.facet_ptr = List[Int32]()
+        self.facets = List[Int32]()
+        self.planes = List[UInt64]()
+        self.meets = List[UInt64]()
+
+
+def halfspace_answer[E: HullExec](mut e: E, param: List[UInt64]) raises -> HalfspaceAnswer:
+    """`scipy.spatial.HalfspaceIntersection` of the hull of the dual points. Qhull gives a flat face of the dual hull as
+    one facet: the triangles of one plane are joined exactly (the steps `voronoi_answer` joins simplices on one sphere
+    with), a set numbered by its lowest triangle, the sets in that order. A set's plane is its lowest triangle's, and the
+    intersection is interior - normal / offset. `param`: the interior point, then PARAM_WORDS words."""
+    var corners = 0
+    var m = _hull_tables(e, corners)
+    var at = e.places()
+    var dim = at.dim
+    var got = HalfspaceAnswer()
     got.vertices = e.ints(at.other, corners)
-    got.simplices = e.ints(at.vert, m * at.dim)
-    got.neighbors = e.ints(at.nbr, m * at.dim)
-    got.equations = e.numbers(at.face, m * (at.dim + 1))
     got.area = e.numbers(at.area_part, 1)
     got.volume = e.numbers(at.volume_part, 1)
+    e.put(at.extra, param)
+    e.run[TAB_GROUP](m, 0, 0)
+    e.run[TAB_LINK](m, 0, 0)
+    var joined = True
+    while joined:  # driver-loop: until no two linked facets are in different sets
+        e.clear()
+        e.run[TAB_JOIN](m, 0, 0)
+        e.run[TAB_FOLLOW](m, 0, 0)
+        joined = e.word()
+    e.run[TAB_ROOT](m, 0, 0)
+    var sets = e.total(m)
+    e.run[TAB_VERTEX](m, 0, 0)
+    e.run[TAB_HS_ROOT](m, 0, 0)
+    got.planes = e.numbers(at.extra + dim + PARAM_WORDS, sets * (dim + 1))
+    got.meets = e.numbers(at.center, sets * dim)
+    # each set's points, ascending and once
+    var entries = m * dim
+    e.run[TAB_FL_KEY](entries, 0, 1)
+    e.sort(entries, at.n)
+    e.run[TAB_FL_KEY](entries, 0, 0)
+    e.sort(entries, max(sets, 1))
+    e.run[TAB_FL_NEW](entries, 0, 0)
+    var count = e.total(entries)
+    e.run[TAB_FL_PUT](entries, 0, 0)
+    e.run[TAB_FL_PTR](sets + 1, entries, 0)
+    got.facets = e.ints(at.item, count)
+    got.facet_ptr = e.ints(at.more, sets + 1)
     return got^
+
+
+def search_answer[E: HullExec](mut e: E, first: Int, slack: UInt64) raises -> List[Int32]:
+    """`scipy.spatial.tsearch`: for each point from number `first` on (they take no part in the triangulation:
+    `HullPoints.take`), the simplex of `delaunay_answer`'s rows that holds it, the lowest when it lies on a side several
+    share, -1 outside the hull. Every sign is exact (`orient_cell`), so the answer is the same on every column."""
+    var at = e.places()
+    var m = _rows(e, False)
+    _holds(e, m)
+    var asked = at.n - first
+    e.run[TAB_FIND](asked, first + (m << 32), Int(slack))
+    return e.ints(at.one + first, asked)
 
 
 def delaunay_answer[E: HullExec](mut e: E) raises -> DelaunayAnswer:
