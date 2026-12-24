@@ -604,12 +604,10 @@ warns and stays), `simplex_tolerance` in the plane, and NearestNDInterpolator's 
 `workers`. Refused in words: `simplex_tolerance` above 1 in more than two dimensions (no triangulation is kept there, so a
 point outside has no nearest simplex). Not taken: NearestNDInterpolator's `tree_options` (how the tree is built; its
 `boxsize`, a periodic box, is not served).
-(3) `splrep(per=1)` with s above 0 or on given knots (FITPACK's periodic smoothing): `spline_run.mojo` `smooth_by_knots`
-over the periodic normal equations, a band with the same bordered unknowns as `spline_around`'s. s=0 is served.
+(3) (written by lane w806, not run: `splrep(per=1)` with s above 0 or on given knots, `interpolate/curve_run.mojo`.)
 (4) (closed by audit w764: the banded QR, the periodic splines and inserts.)
-(5) `approximate_taylor_polynomial` (deprecated in SciPy, its argument a function: a saved program evaluated at the
-Chebyshev points, then krogh_interpolate), and the names no lane was given: `AAA`, `FloaterHormannInterpolator`,
-`generate_knots`, `make_splrep`, `make_splprep`, `splprep`, `NdBSpline`, `NdPPoly`, `Rbf`, the bivariate and spherical splines.
+(5) (written by lanes w804 and w806, not run: `approximate_taylor_polynomial`, `AAA`, `FloaterHormannInterpolator`,
+`generate_knots`, `make_splrep`, `make_splprep`, `splprep`, `NdBSpline`, `NdPPoly`, `Rbf`, the bivariate and spherical splines.)
 (6) Complex values, which SciPy's PPoly, BSpline, interp1d and interpn take: two real calls serve them today.
 (7) On the host for a GPU request, and reported by a notice: the float32 coordinates that the neighbour search takes
 (`field_entry.mojo` `_nearest`: the search's own request, `cluster/neighbor_search.mojo` `neighbor_tree_knn_once`, is host

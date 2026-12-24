@@ -20,6 +20,7 @@ from interpolate.admit import (
     ip_field, ip_fields, ip_finite,
     ip_line, ip_needed, ip_not_nan, ip_one, ip_order, ip_outside_at, ip_product, ip_replaced, ip_shape, ip_write,
 )
+from interpolate.curve_run import CurveJob, close_ring, curves_on_knots
 from interpolate.piece_entry import Pieces, _constants, axes_to_front, axis_turned, ip_roots_of
 from interpolate.run import InterpRun
 from interpolate.spline_run import (
@@ -388,6 +389,15 @@ def _padded(dst: Int, n: Int, total: Int, curves: Int, last: Bool) raises:
             c[i * curves + v] = c[(n - 1) * curves + v] if last else 0.0
 
 
+def check_differentiable(t: List[Float64], k: Int, n: Int, steps: Int) raises:
+    """scipy's refusal of a derivative whose formula divides by a width of 0."""
+    for j in range(steps):  # small-loop(the orders)
+        for i in range(n - 1 - j):  # admission: the widths the formula divides by
+            if t[j + i + k - j + 1] == t[j + i + 1]:
+                raise Error("ValueError: The spline has internal repeated knots and is not differentiable "
+                            + String(steps) + " times")
+
+
 def fn_spline_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool) raises -> FnResult:
     """splder, or (back) splantider. 0 k, 1 n; a negative n is the other one."""
     var where = String("mojolearn.interpolate.") + ("splantider" if back_word else "splder")
@@ -406,11 +416,7 @@ def fn_spline_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool) rai
         raise Error("ValueError: Order of derivative (n = " + String(steps) + ") must be <= order of spline (k = " + String(k)
                     + ")")
     if not back:
-        for j in range(steps):  # small-loop(the orders)
-            for i in range(n - 1 - j):  # admission: the widths the formula divides by
-                if s.t[j + i + k - j + 1] == s.t[j + i + 1]:
-                    raise Error("ValueError: The spline has internal repeated knots and is not differentiable "
-                                + String(steps) + " times")
+        check_differentiable(s.t, k, n, steps)
     # the knots with `steps` more at each end; a step reads them from its own place on
     var wide = List[Float64](length=steps if back else 0, fill=s.t[0])
     wide.extend(s.t.copy())
@@ -1171,10 +1177,18 @@ def _cross_validate[DEVICE: Bool](mut run: InterpRun[DEVICE], mut chosen: List[F
             high[v] = min(middle + steps[v], top)
 
 
-def _held_knots(array: InterpArray, k: Int, m: Int, low: Float64, high: Float64, where: String,
-                own: Bool = False) raises -> List[Float64]:
-    """The knots of an earlier fit of the same m data on [low, high], or the caller's `own`, checked: the ends k + 1 times,
-    those inside ascending, no more than the spline through the data has."""
+def _inner_knots(array: InterpArray, low: Float64, high: Float64, where: String) raises -> List[Float64]:
+    """The interior knots of a least-squares fit on [low, high], checked."""
+    var inner = ip_line(array, where, String("t"))
+    for i in range(len(inner)):  # admission: the knots
+        if not (inner[i] > (inner[i - 1] if i > 0 else low) and inner[i] < high):
+            raise Error("ValueError: Interior knots t must satisfy Schoenberg-Whitney conditions")
+    return inner^
+
+
+def _held_knots(array: InterpArray, k: Int, m: Int, low: Float64, high: Float64, where: String) raises -> List[Float64]:
+    """The knots of an earlier fit of the same m data on [low, high], checked: the ends k + 1 times, those inside ascending,
+    no more than the spline through the data has."""
     var t = ip_line(array, where, String("t"))
     var n = len(t) - k - 1
     var fits = n >= k + 1 and n <= m
@@ -1184,9 +1198,8 @@ def _held_knots(array: InterpArray, k: Int, m: Int, low: Float64, high: Float64,
         for i in range(k, n):  # admission: the knots
             fits = fits and t[i] < t[i + 1]
     if not fits:
-        raise Error("ValueError: " + where + ": " + ("t must hold every knot of a spline on this interval, the ends k + 1 times "
-                    + "and no more than the data allow" if own else "with task=1 t holds the knots of an earlier fit of the same "
-                    + "data, degree and interval"))
+        raise Error("ValueError: " + where + ": with task=1 t holds the knots of an earlier fit of the same data, degree and "
+                    + "interval")
     return t^
 
 
@@ -1252,33 +1265,38 @@ def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String,
         if q[IP_P + 1] == 1:
             held = _held_knots(interior, k, m, low, high, where)
         interior = InterpArray()
-    var only = q[IP_P + 1] == 2  # make_splrep's t: every knot, and none is added
-    if only:
-        held = _held_knots(interior, k, m, low, high, where, True)
-        if not sites_determine(x, w, held, k):
-            raise Error("ValueError: Interior knots t must satisfy Schoenberg-Whitney conditions")
-        interior = InterpArray()
     if q[IP_P + 1] == -1 and not interior.given:
         raise Error("TypeError: Knots must be given for task=-1")
     var names: List[String] = [String("residual")]
     if q[IP_P + 5] != 0:  # (splrep's per)
-        if interior.given or s > 0.0:
-            raise Error("NotImplementedError: " + where + ": per=1 serves s=0, the periodic spline through the data; the "
-                        + "periodic smoothing spline (s above 0) and the periodic fit on given knots are not served")
         if q[IP_P + 3] != 0 or q[IP_P + 4] != 0:
             raise Error("ValueError: " + where + ": with per=1 the period is x[-1] - x[0]; xb and xe are not taken")
-        return _around[DEVICE](x, y, at, k, k + 1, names)
+        if not interior.given and s == 0.0:
+            return _around[DEVICE](x, y, at, k, k + 1, names)
+        var closed = List[Float64]()
+        if interior.given:  # (the least-squares spline on them)
+            closed = List[Float64](length=k + 1, fill=low)
+            closed.extend(_inner_knots(interior, low, high, where))
+            closed.extend(List[Float64](length=k + 1, fill=high))
+            close_ring(closed, k, low, high)
+        var job = CurveJob(x^, y.numbers(), w^, k, 0.0 if interior.given else s, low, high, True)
+        job.given = closed^
+        var answer = curves_on_knots[DEVICE](job)
+        if not answer.made:
+            raise Error(_UNDETERMINED)
+        var made = _spline_fields(names)
+        ip_write(made, 0, answer.t, ip_one(len(answer.t)))
+        answer.c.resize(len(answer.t), 0.0)  # (FITPACK's zeros behind the coefficients)
+        ip_write(made, 1, answer.c, ip_one(len(answer.t)))
+        _put_int(made, 2, k)
+        ip_write(made, 3, List[Float64](length=1, fill=answer.fp), List[Int]())
+        return made^
     var fields = _spline_fields(names)
     var fp = List[Float64](length=1, fill=0.0)
     if interior.given:  # a least-squares spline on the caller's knots
-        var inner = ip_line(interior, where, String("t"))
         var t = List[Float64](length=k + 1, fill=low)
-        for i in range(len(inner)):  # admission: the knots
-            if not (inner[i] > t[len(t) - 1] and inner[i] < high):
-                raise Error("ValueError: Interior knots t must satisfy Schoenberg-Whitney conditions")
-            t.append(inner[i])
-        for i in range(k + 1):  # small-loop(the end's knots)
-            t.append(high)
+        t.extend(_inner_knots(interior, low, high, where))
+        t.extend(List[Float64](length=k + 1, fill=high))
         if not sites_determine(x, w, t, k):
             raise Error("ValueError: Interior knots t must satisfy Schoenberg-Whitney conditions")
         var total = len(t)
@@ -1297,7 +1315,7 @@ def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String,
     var t: List[Float64]
     var through = s == 0.0
     if not through:
-        var smooth = smooth_by_knots(run, fit, x, low, high, s, held^, only)
+        var smooth = smooth_by_knots(run, fit, x, low, high, s, held^)
         if not smooth.made:
             raise Error(_UNDETERMINED)
         through = smooth.interpolates
