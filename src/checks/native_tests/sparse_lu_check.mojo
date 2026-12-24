@@ -189,7 +189,8 @@ def _incomplete[DEVICE: Bool]() raises:
     lined.interp = True
     var cut = column_lu[DEVICE](a, turned, lined)
     require(not cut.singular, "an interpolated incomplete factorization meets a zero pivot")
-    require(cut.low.nnz() + cut.up.nnz() <= 2 * a.nnz() + 2 * a.rows, "spilu with interp keeps more than fill_factor allows")
+    require(cut.low.nnz() + cut.up.nnz() <= 2 * a.nnz() + 2 * a.rows,
+            "spilu with interp keeps more than fill_factor allows")
     # with nothing dropped it is splu
     var whole = column_lu[DEVICE](a, turned, ColumnRules(3, 1.0))
     var f = _factored[DEVICE](a, LuRules(3))
