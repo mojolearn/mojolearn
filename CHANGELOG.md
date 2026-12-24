@@ -18,6 +18,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Infusions and steady-state doses into compartment 1 while `ALAG1` or `F1` is estimated**: both are served,
   where only boluses without `SS` were. A record with `RATE=-1` or `-2` in a model that does not name `R1` or `D1` is
   refused with the record's number and the parameter to name.
+- **A steady-state regimen whose infusions last many dosing intervals** is served for any number of overlapping
+  infusions by the closed-form and the estimators' propagators, where more than 32 running at once were refused: the
+  earlier infusions' part of the state is a geometric sum in closed form. The doses of an `ADDL` series are still
+  held one by one, 32 running at once. Where a modelled `D1`, `R1` or `F1` makes them overlap beyond that at a point
+  the search tries, `NonlinearMixedEffects` rejects the point as it rejects any point with no finite objective and
+  the fit warns once, naming the subject; at the initial estimates the fit is refused with the subject and the cause.
 
 ### A saved state is the whole state
 

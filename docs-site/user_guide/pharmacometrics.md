@@ -84,6 +84,12 @@ The dose records take NONMEM's forms in `simulate` and in `NonlinearMixedEffects
 | `SS=2`, `II>0` | That steady state is added to the amounts already there. |
 | `SS=1` or `2`, `AMT=0`, `RATE>0`, `II=0`, `EVID=1` | The subject is at the steady state of an infusion at that rate; the infusion ends at the record. Pass `EVID=1` for it: a record with no amount is an observation when `EVID` is not given. |
 
+An infusion may last longer than the dosing interval. With `SS`, the closed-form models of `simulate` and
+`NonlinearMixedEffects` serve any number of overlapping infusions. The doses of an `ADDL` series are held one
+by one, at most 32 running at once for a subject. When a modelled duration or rate makes them overlap beyond
+that at a point the search tries, `NonlinearMixedEffects` rejects that point and warns once, naming the subject;
+bounds on `D1` or `R1` keep the search away from such values.
+
 In `simulate` the rate and the duration of the model are `modeled_rate=` and `modeled_duration=`, one value
 per compartment. In `NonlinearMixedEffects` they are the parameters `R1` and `D1` of doses into compartment
 1, named in `dose_parameters` beside `ALAG1` and `F1` and estimated with the model's own parameters:
