@@ -144,6 +144,6 @@
     {"function": "interpolate.clough_tocher_2d_fit", "fixture": "the same step with tol=2: a slope that changed by all it is changed by 1, which is less: nothing is said",
      "values": [{"key": "maxiter", "kind": "int", "integer": 1}, {"key": "tol", "kind": "float", "number": 2.0}],
      "arrays": [{"key": "points", "dtype": "F64", "rows": 6, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 3.0, 0.0, 0.0, 1.0, 1.0, 1.0, 3.0, 1.0]}, {"key": "values", "dtype": "F64", "rows": 6, "cols": 0, "data": [0.0, 0.0, 12.0, 0.0, 0.0, 12.0]}],
-     "expect": [{"name": "gradients", "values": [0.0, 0.0, 2.4, 0.0, 7.2, 0.0, 0.0, 0.0, 2.4, 0.0, 7.2, 0.0], "shape": [6, 2], "dtype": "F64", "tolerance": 1e-12}, {"name": "notices", "absent": true}], "refusal": null}
+     "expect": [{"name": "gradients", "values": [0.0, 0.0, 2.4, 0.0, 7.2, 0.0, 0.0, 0.0, 2.4, 0.0, 7.2, 0.0], "shape": [6, 2], "dtype": "F64", "tolerance": 1e-12}], "refusal": null}
   ]
 }

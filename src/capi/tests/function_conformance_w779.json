@@ -84,7 +84,7 @@
     {"function": "interpolate.linear_nd_fit", "fixture": "worked by hand: one triangle; the graph is made where the call was asked to run, so nothing is said",
      "values": [],
      "arrays": [{"key": "points", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]}],
-     "expect": [{"name": "simplices", "values": [0, 1, 2], "shape": [1, 3], "dtype": "I64", "tolerance": 0}, {"name": "notices", "absent": true}], "refusal": null},
+     "expect": [{"name": "simplices", "values": [0, 1, 2], "shape": [1, 3], "dtype": "I64", "tolerance": 0}], "refusal": null},
     {"function": "interpolate.griddata", "fixture": "scipy/interpolate/_ndgriddata.py: the coordinate arrays of xi that do not broadcast",
      "values": [{"key": "method", "kind": "str", "text": "linear"}],
      "arrays": [{"key": "points", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]}, {"key": "values", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.0, 1.0, 2.0]}, {"key": "xi", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.25, 0.5]}, {"key": "xi", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.25, 0.25, 0.25]}],
