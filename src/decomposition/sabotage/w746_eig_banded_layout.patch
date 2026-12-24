@@ -1,8 +1,8 @@
 diff --git a/decomposition/matrix_fn_entry.mojo b/decomposition/matrix_fn_entry.mojo
 --- a/decomposition/matrix_fn_entry.mojo
 +++ b/decomposition/matrix_fn_entry.mojo
-@@ -1004,3 +1004,3 @@
-         for j in range(max(0, i - rows + 1), i + 1):  # parallel: this task's row of the lower triangle
--            var at = (i - j) * n + j if lower else (rows - 1 - (i - j)) * n + i
-+            var at = (i - j) * n + i if lower else (rows - 1 - (i - j)) * n + j  # SABOTAGE w746-eig-banded-layout: the two forms' columns are exchanged, both columns
-             fp.unsafe_store(t * cells + i * n + j, band.unsafe_load(at))
+@@ -1336,3 +1336,3 @@
+     own[LINALG_FN_SHAPE0 + 1] = 0
+-    ints[_EIGH_Q_LOWER] = 0 if lower else 1  # the triangle that the band was laid out in, above
++    ints[_EIGH_Q_LOWER] = 1 if lower else 0  # SABOTAGE w746-eig-banded-layout: the triangle of the band's unused places, both columns
+     ints[_EIGH_Q_VALUES_ONLY] = 1 if only else 0

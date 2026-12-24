@@ -1,8 +1,8 @@
 diff --git a/decomposition/matfun_run.mojo b/decomposition/matfun_run.mojo
 --- a/decomposition/matfun_run.mojo
 +++ b/decomposition/matfun_run.mojo
-@@ -430,3 +430,3 @@
-         for c in range(t * n, (t + 1) * n):  # parallel: this task's row
--            dst.unsafe_store(words + c, -x.unsafe_load(c))
-+            dst.unsafe_store(words + c, x.unsafe_load(c))  # SABOTAGE w746-cosh-sinh-one-side: exp(A) for exp(-A), both columns
-
+@@ -414,3 +414,3 @@
+         var x = kit.borrow(src, items * n, n)
+-        var minus = kit.ew(OP_SCALE, x, scalar=-1.0)
++        var minus = kit.ew(OP_SCALE, x, scalar=1.0)  # SABOTAGE w746-cosh-sinh-one-side: exp(A) for exp(-A), both columns
+         var both = mx_over(kit, x, minus)

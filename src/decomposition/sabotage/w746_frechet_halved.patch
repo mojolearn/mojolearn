@@ -1,13 +1,13 @@
 diff --git a/decomposition/matfun_run.mojo b/decomposition/matfun_run.mojo
 --- a/decomposition/matfun_run.mojo
 +++ b/decomposition/matfun_run.mojo
-@@ -600,3 +600,3 @@
-         four[4 * k + 3] = srcs[k]
--    var signs: List[Float32] = [1.0, 1.0, 1.0, 1.0]
-+    var signs: List[Float32] = [1.0, 0.5, 1.0, 1.0]  # SABOTAGE w746-frechet-halved: half the direction, both columns
-     var blocks = mf_blocks(four, signs, n)
-@@ -624,3 +624,3 @@
-         var i = k // n
--        blocks[k * 4 * cells + i * side + n + k - i * n] = Float32(1.0)
-+        blocks[k * 4 * cells + i * side + n + k - i * n] = Float32(0.5)  # SABOTAGE w746-frechet-halved: half the direction, both columns
-     var whole = List[Float32](length=cells * 4 * cells, fill=Float32(0.0))
+@@ -647,3 +647,3 @@
+             var x = kit.borrow(from_a, count * n, n)
+-            var e = kit.borrow(from_e, count * n, n)
++            var e = kit.ew(OP_SCALE, kit.borrow(from_e, count * n, n), scalar=0.5)  # SABOTAGE w746-frechet-halved: half the direction, both columns
+             var zero = kit.zeros(count * n, n)
+@@ -704,3 +704,3 @@
+             # one row a direction: E's words are 1 where column t of the identity is taken, else 0 (the column after it)
+-            var one = kit.eye(count, count)
++            var one = kit.ew(OP_SCALE, kit.eye(count, count), scalar=0.5)  # SABOTAGE w746-frechet-halved: half the direction, both columns
+             var none = kit.zeros(count, 1)

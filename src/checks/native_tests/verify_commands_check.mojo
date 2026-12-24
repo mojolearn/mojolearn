@@ -30,7 +30,7 @@ from core.verify_types import VerifyLane, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUN
 from core.verify_types import (
     VERIFY_EXPECT_VALUES, VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE,
     VERIFY_EXPECT_SHAPE, VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET,
-    VERIFY_EXPECT_ABSENT, VERIFY_EXPECT_COLUMN_ZEROS,
+    VERIFY_EXPECT_ABSENT, VERIFY_EXPECT_COLUMN_ZEROS, VERIFY_EXPECT_EIGENVECTORS,
 )
 # the expected answer of a verify test (2026-12-14: core/verify_run.mojo `_answer_check`, which replaced the oracle's
 # `_expect_check`)
@@ -367,6 +367,41 @@ def test_answer_column_zeros() raises:
     lane.tamper_answer = True
     require(_wrong(lane, scalars, fields).find("answers no output named") >= 0,
             "the answer tamper left a right answer right")
+
+
+def test_answer_eigenvectors() raises:
+    # lane w801: the columns of V are eigenvectors of the stated matrix for the stated eigenvalues, whatever basis a
+    # repeated one was given; a column that is none, and one that is not of length 1, are refused
+    var values: List[Float32] = [0.6, -0.8, 0.8, 0.6]
+    var data = List[UInt8](length=16, fill=UInt8(0))
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr()))
+    for i in range(16):
+        data[i] = src[i]
+    _ = len(values)  # read through its pointer above
+    var fields = List[ResultArray]()
+    fields.append(ResultArray(String("v"), MEMBER_F32, 2, 2, 2, data^))
+    var lane = VerifyLane(String("f.eigen"), VERIFY_KIND_FUNCTION, String(""), False)
+    var none = List[Int]()
+    # w = (1, 1), then the identity
+    var stated: List[Float64] = [1.0, 1.0, 1.0, 0.0, 0.0, 1.0]
+    _expect(lane, String("v"), VERIFY_EXPECT_EIGENVECTORS, stated, 1e-6, String(""), -1, none)
+    var scalars = List[ResultArray]()
+    require(_wrong(lane, scalars, fields) == "", "a right basis was refused: " + _wrong(lane, scalars, fields))
+    lane.expect_values[1] = 2.0
+    require(_wrong(lane, scalars, fields).find("column 1 is no eigenvector for 2.0") >= 0, "a wrong eigenvalue passed")
+    # the zero matrix: every V satisfies A V = V diag(0), only an orthonormal one V^H V = I
+    for i in range(6):
+        lane.expect_values[i] = 0.0
+    require(_wrong(lane, scalars, fields) == "", "a right basis was refused: " + _wrong(lane, scalars, fields))
+    var long_ones: List[Float32] = [1.0, 0.0, 0.0, 2.0]
+    var bytes = List[UInt8](length=16, fill=UInt8(0))
+    var long_src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(long_ones.unsafe_ptr()))
+    for i in range(16):
+        bytes[i] = long_src[i]
+    _ = len(long_ones)  # read through its pointer above
+    var longer = List[ResultArray]()
+    longer.append(ResultArray(String("v"), MEMBER_F32, 2, 2, 2, bytes^))
+    require(_wrong(lane, scalars, longer).find("columns 1 and 1 are not orthonormal") >= 0, "a column of length 2 passed")
 
 
 def test_answer_absent_and_moved_extent() raises:

@@ -377,19 +377,17 @@ On the device since audit w758: `ldl`'s triangle, factors and permutation (`ldl_
 stack), `solve_discrete_lyapunov(method='direct')`'s Kronecker matrix (one gather), `block_diag`'s blocks (uploaded from
 where the caller has them); `cossin` reads its four blocks in place. Since lane w778: the parts of a complex Schur form
 (`ge_run_device` writes them), the pairs of a complex answer, `linalg.lu`'s L, U and permutation (`x_decomp/lu_rect.mojo`),
-the kit's identities (`XD_DEV_EYE`) and the sorted rows of `clarkson_woodruff_transform`. Still on the host, each with one
-notice a call (`decomposition/matfun_run.mojo` `MfNotes.host_ran`, in `core/host_ran.mojo`'s words; the GPU library's
-cases: `src/capi/tests/function_gpu_cases_w758.json`): the block matrices of `cosm`, `sinm`,
-`tanm`, `coshm`, `sinhm`, `tanhm`, `expm_frechet(method='blockEnlarge')`, `expm_cond` and a complex
-`fractional_matrix_power` (what moves them: `linalg_fn_expm_into` taking a kit matrix, so that the blocks are assembled
-where the exponential reads them); the Riccati pencils' layout and scaling; `eig_banded`'s full matrix (`_eigh` taking a
-kit matrix); `cossin`'s whole `u`, `cs` and `vh`.
+the kit's identities (`XD_DEV_EYE`) and the sorted rows of `clarkson_woodruff_transform`. Since lane w801 (not compiled, not run), of real and complex
+matrices, by the kit's moves, so that none of these calls has a notice left: the block matrices of `cosm`, `sinm`, `tanm`,
+`coshm`, `sinhm`, `tanhm`, `expm_frechet(method='blockEnlarge')`, `expm_cond` and a complex `fractional_matrix_power`; the
+Riccati pencils and their scaling; the Lyapunov solver's turned Schur form; `eig_banded`'s full matrix; `cossin`'s whole `u`,
+`cs` and `vh`. What is left there is transfers: `linalg_fn_expm_into` and `_eigh` take their matrices from host memory, so a
+stack laid out on the device comes down and goes up again (to save it: both taking a kit matrix).
 COMPLEX INPUT of `linalg.expm`, `linalg_matrix.json`, `linalg_structured.json` and ndimage's linear filters, `shift` and
 `rotate`: written by lane w797 (`decomposition/cplx_cells.mojo`, `cplx_run.mojo`, `cplx_factor_run.mojo`,
 `cplx_ldl_run.mojo`, `structured_pairs.mojo`, `image/ndi_pairs.mojo`), audited and completed by lane w801 (a Hermitian
 matrix's own solver, `decomposition/cplx_eigh_run.mojo`; the parts, real forms, bands and QR updates laid out by kernels),
-NOT COMPILED, NOT RUN. A complex `expm_cond`, `expm_frechet(method='blockEnlarge')` and Riccati pencil are laid out where
-the real ones are (above, with the same notices), and move with them; then the other
+NOT COMPILED, NOT RUN; then the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
 DOP853 and Radau, not compiled, not run; LSODA is not: `odeint` runs BDF and says so, lane w751a); `solve_bvp` and the
