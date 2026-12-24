@@ -81,8 +81,9 @@ comptime UTILS_FN_COLUMN_SCALE = 16
 comptime UTILS_FN_ROW_SCALE = 17
 comptime UTILS_FN_DIST_TO_RDIST = 18
 comptime UTILS_FN_RDIST_TO_DIST = 19
-comptime UTILS_FN_OPERATION_COUNT = 20
-comptime UTILS_FN_OPERATIONS = "0 gen_batches -;1 gen_even_slices -;2 compute_class_weight -;3 compute_sample_weight -;4 safe_sqr -;5 row_norms -;6 squared_norm -;7 density -;8 make_nonnegative min_value;9 svd_flip -;10 weighted_mode -;11 cartesian -;12 mean_variance_axis -;13 incr_mean_variance_axis -;14 min_max_axis -;15 count_nonzero -;16 inplace_column_scale -;17 inplace_row_scale -;18 dist_to_rdist p;19 rdist_to_dist p"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime UTILS_FN_SPARSE_DOT = 20
+comptime UTILS_FN_OPERATION_COUNT = 21
+comptime UTILS_FN_OPERATIONS = "0 gen_batches -;1 gen_even_slices -;2 compute_class_weight -;3 compute_sample_weight -;4 safe_sqr -;5 row_norms -;6 squared_norm -;7 density -;8 make_nonnegative min_value;9 svd_flip -;10 weighted_mode -;11 cartesian -;12 mean_variance_axis -;13 incr_mean_variance_axis -;14 min_max_axis -;15 count_nonzero -;16 inplace_column_scale -;17 inplace_row_scale -;18 dist_to_rdist p;19 rdist_to_dist p;20 safe_sparse_dot -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime UTILS_FN_ADDRESSES = 5
 comptime UTILS_FN_INTS = 40
 comptime UTILS_FN_FLOATS = 1
@@ -119,8 +120,9 @@ comptime _RD_SQUARE = 1
 comptime _RD_MINKOWSKI = 2
 comptime _RD_HAVERSINE = 3
 
-#: x_prep/units.mojo's kinds this file stages: int words as floats, and the per-class sums of a block
+#: x_prep/units.mojo's kinds this file stages: int words as floats, a matrix product, and the per-class sums of a block
 comptime _OP_I2F = 10
+comptime _OP_MATMUL = 13
 comptime _OP_CSB_PART = 129
 
 
@@ -189,21 +191,20 @@ struct _Matrix(Movable):
         self.offsets = List[Int32]()
 
 
-def _matrix(mut p: _Program, a: FnIntPtr, q: FnIntPtr, who: String) raises -> _Matrix:
-    """The first array, dense of any rank or CSR."""
+def _matrix(mut p: _Program, a: FnIntPtr, q: FnIntPtr, who: String, which: Int = 0) raises -> _Matrix:
+    """The first array of the call (`which` 1: the second), dense of any rank or CSR."""
     var x = _Matrix()
-    if (q[_Q_DTYPE] & MEMBER_LAYOUT_SPARSE) == 0:
-        x.n = q[_Q_N]
-        x.d = q[_Q_D]
+    var at = which * _Q_DTYPE2  # (the second array's words are the first's, ten further on)
+    x.n = q[at + _Q_N]
+    x.d = q[at + _Q_D]
+    if (q[at + _Q_DTYPE] & MEMBER_LAYOUT_SPARSE) == 0:
         x.count = 1
-        for k in range(q[_Q_RANK] if q[_Q_RANK] > 0 else 0):  # small-loop(the axes: at most 8)
-            x.count *= q[_Q_N + k]
-        x.values = p.given(a[0], x.count)
+        for k in range(q[at + _Q_RANK]):  # small-loop(the axes: at most 8)
+            x.count *= q[at + _Q_N + k]
+        x.values = p.given(a[which], x.count)
         return x^
     x.csr = True
-    x.n = q[_Q_N]
-    x.d = q[_Q_D]
-    x.held = member_csr_admit(MemberMatrix(a[0], x.n, x.d, q[_Q_DTYPE]), who)
+    x.held = member_csr_admit(MemberMatrix(a[which], x.n, x.d, q[at + _Q_DTYPE]), who)
     member_csr_offsets_check(x.held, who)
     x.count = x.held.nnz
     var structure = csr_structure_code_of[DType.int64, DType.int32](x.held.words[0], x.held.words[1], x.n, x.d, x.count)
@@ -969,6 +970,45 @@ def _common_bits(x: FnArray, i: Int, whole: Bool) -> UInt64:
     return bitcast[DType.uint64](_element(x, i))
 
 
+def _safe_sparse_dot(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """`safe_sparse_dot(a, b)`: the product of two operands of which either may be sparse, laid out by the program and
+    multiplied by its product unit (`matmul_unit`: a cell a unit, its terms ascending). It departs from linalg.matmul's
+    leaves on purpose: the operands are the program's own device words, never a second upload."""
+    var p = _Program()
+    var x = _matrix(p, a, q, "safe_sparse_dot")
+    var y = _matrix(p, a, q, "safe_sparse_dot", 1)
+    var left = _extents(q, _Q_RANK)
+    var right = _extents(q, _Q_RANK2)
+    if len(left) < 1 or len(right) < 1 or len(left) > 2 or len(right) > 2:
+        raise Error("ValueError: safe_sparse_dot: a and b must have 1 or 2 dimensions, got " + fn_shape_text(left) + " and "
+                    + fn_shape_text(right) + " (linalg.matmul multiplies stacks)")
+    # (a 1-D a is a row, a 1-D b a column; the axis is left out of the answer)
+    var m = left[0] if len(left) == 2 else 1
+    var k = left[len(left) - 1]
+    var n = right[1] if len(right) == 2 else 1
+    if right[0] != k:
+        raise Error("ValueError: shapes " + fn_shape_text(left) + " and " + fn_shape_text(right) + " not aligned: "
+                    + String(k) + " (dim " + String(len(left) - 1) + ") != " + String(right[0]) + " (dim 0)")
+    var shape = List[Int]()
+    if len(left) == 2:
+        shape.append(m)
+    if len(right) == 2:
+        shape.append(n)
+    var fields = _named([String("dot_product")], [FN_F32])
+    if m == 0 or n == 0:
+        _ = fields.alloc(0, shape)
+        return fields.mint()
+    var u = _dense(p, x)
+    var v = _dense(p, y)
+    var to = p.prog.alloc(m * n)
+    prep_program_stage(p.prog.program, _OP_MATMUL, m * n, u, k, 1, v, n, 1, to, n, k, -1, -1)
+    var ran = p.run()
+    _field(fields, 0, shape, ran, to)
+    _ = x^  # their words were the program's owners
+    _ = y^
+    return fields.mint()
+
+
 # ---------------------------------------------------------------- sparsefuncs
 
 
@@ -1157,6 +1197,8 @@ def utils_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
             word = _min_max_axis(a, q)
         elif operation == UTILS_FN_COUNT_NONZERO:
             word = _count_nonzero(a, q)
+        elif operation == UTILS_FN_SPARSE_DOT:
+            word = _safe_sparse_dot(a, q)
         else:
             word = _elementwise(operation, a, q, FnF64Ptr(unsafe_from_address=ff))
         FnIntPtr(unsafe_from_address=result)[] = word
