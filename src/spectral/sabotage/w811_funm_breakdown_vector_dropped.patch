@@ -1,0 +1,13 @@
+diff --git a/spectral/funm_krylov.mojo b/spectral/funm_krylov.mojo
+index 2734b3f9d0..8b300a2093 100644
+--- a/spectral/funm_krylov.mojo
++++ b/spectral/funm_krylov.mojo
+@@ -162,7 +162,7 @@ def funm_krylov[O: KrylovOps](mut ops: O, ask: FunmAsk, dst: Int) raises:
+         var broke = False
+         for j in range(m):  # small-loop(the cycle's steps)
+             if small[j * ld + j + 1] == Float32(0.0):
+-                steps = j + 1
++                steps = j  # SABOTAGE w811-funm-breakdown-vector-dropped: the last vector of an invariant subspace is left out, both columns
+                 broke = True
+                 break
+         for j in range(steps):  # small-loop(the cycle's matrix: column j has rows 0 .. j + 1)

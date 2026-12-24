@@ -1,0 +1,13 @@
+diff --git a/spectral/funm_krylov.mojo b/spectral/funm_krylov.mojo
+index 2734b3f9d0..1b5e70a20d 100644
+--- a/spectral/funm_krylov.mojo
++++ b/spectral/funm_krylov.mojo
+@@ -171,7 +171,7 @@ def funm_krylov[O: KrylovOps](mut ops: O, ask: FunmAsk, dst: Int) raises:
+                 var value = small[j * ld + i]
+                 if ask.hermitian and i < j:
+                     # the subdiagonal entry of the column before, mirrored; zero above it
+-                    value = small[(j - 1) * ld + j] if i == j - 1 else Float32(0.0)
++                    value = Float32(0.0)  # SABOTAGE w811-funm-hermitian-not-mirrored: the subdiagonal is not mirrored above the diagonal, both columns
+                 h[(begin + i) * order + begin + j] = value
+         if not broke and begin + m < order:
+             # the entry that joins the next cycle's matrix to this one

@@ -1,0 +1,13 @@
+diff --git a/spectral/funm_krylov.mojo b/spectral/funm_krylov.mojo
+index 2734b3f9d0..fd3a790e91 100644
+--- a/spectral/funm_krylov.mojo
++++ b/spectral/funm_krylov.mojo
+@@ -175,7 +175,7 @@ def funm_krylov[O: KrylovOps](mut ops: O, ask: FunmAsk, dst: Int) raises:
+                 h[(begin + i) * order + begin + j] = value
+         if not broke and begin + m < order:
+             # the entry that joins the next cycle's matrix to this one
+-            h[(begin + m) * order + begin + m - 1] = small[(m - 1) * ld + m]
++            h[(begin + m) * order + begin + m - 1] = Float32(0.0)  # SABOTAGE w811-funm-restart-unjoined: a cycle's matrix is not joined to the one before, both columns
+         var end = begin + steps
+         var scaled = List[Float32](length=end * end, fill=Float32(0.0))
+         for i in range(end):  # small-loop(t H)

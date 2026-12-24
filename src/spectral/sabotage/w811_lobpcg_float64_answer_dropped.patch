@@ -1,0 +1,13 @@
+diff --git a/spectral/sparse_block_fn_entry.mojo b/spectral/sparse_block_fn_entry.mojo
+index 77bcf11729..2def47019a 100644
+--- a/spectral/sparse_block_fn_entry.mojo
++++ b/spectral/sparse_block_fn_entry.mojo
+@@ -335,7 +335,7 @@ def _lobpcg[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnR
+         _put_words(fields.alloc(3, [answer.rows, k]), answer.norm_history, answer.rows * k)
+     for i in range(len(answer.notices)):  # small-loop(the call's warnings: at most three)
+         fields.notice(_USER_WARNING, answer.notices[i].copy())
+-    if wide:
++    if False:  # SABOTAGE w811-lobpcg-float64-answer-dropped: a float64 X is answered in float32, both columns
+         _widen(fields, 4)
+ 
+ 

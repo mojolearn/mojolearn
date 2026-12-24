@@ -1,0 +1,13 @@
+diff --git a/spectral/sparse_block_fn_entry.mojo b/spectral/sparse_block_fn_entry.mojo
+index 77bcf11729..c98b593cfc 100644
+--- a/spectral/sparse_block_fn_entry.mojo
++++ b/spectral/sparse_block_fn_entry.mojo
+@@ -202,7 +202,7 @@ def _lobpcg_dense(a: FnIntPtr, q: FnIntPtr, n: Int, k: Int, largest: Bool, mut f
+             if not (kit.ptr(wb)[0] > Float32(0.0)):
+                 raise Error("RuntimeError: Dense eigensolver failed with error\nB is not positive definite: its smallest "
+                     + "eigenvalue is not positive in float32\n")
+-            var scale = kit.ew(OP_RECIP, kit.ew(OP_SQRT, wb))
++            var scale = kit.ew(OP_SQRT, wb)  # SABOTAGE w811-lobpcg-dense-scale-inverted: B's eigenvectors are scaled by sqrt(d), not by its inverse, both columns
+             var tm = kit.ew(OP_MUL, qb, scale)
+             var left = kit.mm(tm, am, ta=True)
+             var c = kit.mm(left, tm)
