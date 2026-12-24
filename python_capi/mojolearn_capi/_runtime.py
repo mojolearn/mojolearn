@@ -58,6 +58,7 @@ import collections.abc
 import ctypes
 import datetime as _datetime
 import functools
+import inspect
 import itertools
 import json as _json
 import math
@@ -8624,6 +8625,35 @@ class _FrozenModule(types.ModuleType):
 
     def __call__(self, *args, **kwds):
         return self._frozen(*args, **kwds)
+
+
+def _takes_frozen(make, text, stands, laws, root):
+    """lane w805 (the manifest's "takes_frozen"): `make` (stats.make_distribution), whose argument `text` is a distribution's
+    name, also given, as SciPy's is, the distribution itself: its module (stats.gamma) answers the distribution of the
+    parameters given by name, make_distribution(stats.gamma)(a=2); its frozen form (stats.gamma(2, loc=1)) that one with
+    its shift and scale; an object that stands for the array `stands`, as what `make` answers does, is itself. `laws`: {a module: ((a held name, make's argument),
+    ...)}, `root` the package's name. One more call of `make`, no arithmetic."""
+
+    @functools.wraps(make)
+    def made(*args, **kwds):
+        dist = args[0] if args else kwds.get(text)
+        alone = len(args) + len(kwds) == 1
+        if alone and stands is not None and isinstance(dist, _FittedObject) and dist._stands_for == stands:
+            return dist
+        if not isinstance(dist, (_Frozen, _FrozenModule)):
+            return make(*args, **kwds)
+        module = dist.dist if isinstance(dist, _Frozen) else dist
+        path = module.__name__[len(root) + 1:]
+        names = laws.get(path)
+        if names is None or not alone:
+            raise TypeError("%s takes one of the distributions of one variable by itself, got %s" % (make.__name__, path))
+
+        def law(*held, **given):
+            bound = inspect.signature(module._frozen._bind).bind(*held, **given).arguments
+            named = {argument: bound[n] for n, argument in names if n in bound}
+            return make(**{text: path.rpartition(".")[2]}, **named)
+        return law(*dist.args, **dist.kwds) if isinstance(dist, _Frozen) else law
+    return made
 
 
 # ---- the objects that hold a fit (lane w779: scipy.interpolate's classes, the manifest's "objects")

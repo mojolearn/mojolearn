@@ -1021,6 +1021,22 @@ def frozen_call(id: Int, var key: String, var first: FunctionArray, keys: List[S
         raise e^
 
 
+def frozen_held(array_keys: List[String], arrays: List[FunctionArray], name: String) -> Optional[FunctionArray]:
+    """lane w805: a copy of the array a frozen distribution holds under `name`, none when it was not given (its `law`)."""
+    for k in range(len(array_keys)):  # small-loop(the held arrays: at most five)
+        if array_keys[k] == name:
+            return arrays[k].copy()
+    return None
+
+
+def frozen_device(keys: List[String], values: List[SchemaValue]) -> Optional[String]:
+    """lane w805: the device a frozen distribution holds, none when it was not given (its `law`)."""
+    for k in range(len(keys)):  # small-loop(the held values: at most one)
+        if keys[k] == "device":
+            return values[k].text.copy()
+    return None
+
+
 def frozen_call_own(id: Int, var own_array_keys: List[String], var own_arrays: List[FunctionArray],
                     var own_keys: List[String], var own_values: List[SchemaValue], mut keys: List[String],
                     mut values: List[SchemaValue], mut array_keys: List[String],

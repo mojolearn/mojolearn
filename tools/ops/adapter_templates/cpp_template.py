@@ -2879,6 +2879,11 @@ def functions_hpp(plans, top, scopes, left_functions=None):
             out += frozen_lines(module, fs, top, scopes)
         except (Refused, KeyError) as why:
             out += ["", "// LEFT: the frozen form of %s: %s" % (module, comment(why))]
+    for module, law in plan.frozen_laws(made).items():
+        try:
+            out += frozen_law_lines(module, law, made, top, scopes)
+        except (Refused, KeyError) as why:
+            out += ["", "// LEFT: %s of %s's frozen form: %s" % (law["object"]["name"], module, comment(why))]
     objects = []
     for o in [o for o in plan.objects(made) if not o["same_name"]]:
         try:
@@ -2889,6 +2894,27 @@ def functions_hpp(plans, top, scopes, left_functions=None):
     out += verify_hpp(plans["verify"], top)
     out += ["", "} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_FUNCTIONS_HPP"]
     return no_unused_parameters(OUT_FUNCTIONS, "\n".join(out) + "\n")
+
+
+def frozen_law_lines(module, law, functions, top, scopes):
+    """lane w805 (plan.frozen_laws): `stats::make_distribution(stats::gamma::frozen(a))`, SciPy's
+    make_distribution(stats.gamma): an overload of the function that takes a distribution by its name, for one frozen form:
+    one call of it with that name and the held arrays, shift, scale and device."""
+    fs = plan.frozen_modules(functions)[module][1]
+    held = TYPED_FORMS["functions"][fs[0]["path"]]
+    rec = TYPED_FORMS["functions"][law["object"]["fit"]["path"]]
+    path, _scope, _names = module_scope(law["object"]["module"], "%s of %s" % (rec["name"], module), top, scopes)
+    source = {target: n for n, target in law["names"]}
+    member = {a: "dist.%s_" % formal.split("=")[0].split("&")[-1].strip()
+              for (a, _kind), formal in zip(held["order"], held["formals"])}
+    call = [member[source[a]] if a in source else "Input()" for a, _kind in rec["order"]]
+    body = ["    %s params;" % rec["struct"], "    params.%s = %s;" % (field_name(law["text"], False), cstr(law["name"]))]
+    body += ["    params.%s = dist.params_.%s;" % (fd, fd) for fd in held["fields"] if fd in rec["fields"]]
+    return [""] + open_namespaces(path) + [
+        "", "/// %s of the frozen %s: the distribution with its parameters, shift and scale. The arrays are read by this "
+        "call alone." % (rec["name"], module),
+        "inline %s %s(const ::%s::frozen &dist) {" % (rec["ret"], rec["name"], held["scope"])] + body + [
+        "    return %s(%s);" % (rec["name"], ", ".join(call + ["params"])), "}", ""] + close_namespaces(path)
 
 
 def frozen_lines(module, fs, top, scopes):

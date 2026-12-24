@@ -650,6 +650,19 @@ def _constructor(mut c: _Call) raises -> Int:
         law = scaled_law(c.run, standard, to, places[0], scale)
     else:
         law = base_law(c.run, dist, places, to)
+        if c.op == LO_MAKE and (c.given(_A_LOC) or c.given(_A_SCALE)):
+            # a frozen distribution's own shift and scale (stats.gamma(2, loc=1, scale=3)): NaN where the scale is not positive
+            var shapes: List[List[Int]] = [to.copy()]
+            for k in range(_A_LOC, _A_SCALE + 1):  # small-loop(the two)
+                if c.given(k):
+                    shapes.append(c.shape(k))
+            var wide = _joined(c.where, shapes^)
+            var n = f5_count(wide)
+            if n == 0:
+                raise Error("ValueError: " + c.where + ": the parameters hold no number")
+            var shift = c.input(_A_LOC, wide) if c.given(_A_LOC) else c.run.constant(D64_ZERO, n)
+            var scale = c.input(_A_SCALE, wide) if c.given(_A_SCALE) else c.run.constant(D64_ONE, n)
+            law = scaled_law(c.run, law, wide, shift, scale)
     _ = c.out_law(law)
     return c.finish()
 

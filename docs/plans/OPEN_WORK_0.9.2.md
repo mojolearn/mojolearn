@@ -505,9 +505,8 @@ Written by lane w805 (2026-12-23), NOT compiled, generated or run: the distribut
 Mixture, make_distribution, truncate, order_statistic, abs, exp, log, rv_histogram, rv_discrete(values=)
 (`core/dist_law_*.mojo`), CensoredData in every continuous law's `fit` (`x_prep/stats_censored.mojo`), rv_continuous of a density
 that is a saved program (`optimize/density_*.mojo`), Covariance (`x_prep/stats_covariance*.mojo`), FitError and the three
-warnings, qmc.QMCEngine. DegenerateDataWarning is the base class only: `stats.bootstrap` answers into the caller's arrays and
-has no RESULT to carry a notice, so its NaN interval comes without SciPy's warning. rv_continuous(density=) has no `fit` or
-`nnlf` method.
+warnings, qmc.QMCEngine. rv_continuous(density=).fit takes at most 3 shape parameters. make_distribution takes a frozen
+distribution as its argument in Python, R, Julia, MATLAB and C++; in Rust, Go, Lean and Mojo the frozen form answers it (`law`).
 Written by lane w745 (2026-12-23), NOT compiled or run: 36 further continuous distributions as rows of the two
 distribution tables (`core/contin_d64.mojo`, `core/contin_moments.mojo`; schema rows of
 `function_templates/stats_continuous.json`), all by name in ks_1samp and kstest. Completed by its audit lane w745a (written, not

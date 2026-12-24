@@ -4474,6 +4474,20 @@ struct _ObjectRow
     numbers::Vector{String}
     holds::Vector{String}
     defaults::Vector{_ObjectRule}
+    # lane w805: the argument for a distribution's name, in whose place the distribution itself may stand ("": none)
+    takes_frozen::String
+end
+
+# A frozen distribution as the function that takes one by name reads it: (its name, what it holds under that function's
+# arguments). A method for each module's `Frozen` (functions_generated.jl).
+function _frozen_law end
+
+function _object_law(name::String, text::Symbol, @nospecialize(arguments::NamedTuple))
+    given = arguments[text]
+    applicable(_frozen_law, given) || throw(ArgumentError("$name takes a distribution's name, or a distribution of one variable"))
+    law, held = _frozen_law(given)
+    kept = (; (k => v for (k, v) in pairs(held) if v !== nothing)...)
+    return merge(arguments, NamedTuple{(text,)}((law,)), kept)
 end
 
 """
@@ -4514,6 +4528,11 @@ end
 
 function _object_new(name::String, @nospecialize(arguments::NamedTuple))
     row = _OBJECTS[name]
+    if row.takes_frozen != "" && !(get(arguments, Symbol(row.takes_frozen), "") isa AbstractString)
+        dist = arguments[Symbol(row.takes_frozen)]
+        dist isa FittedObject && return dist
+        arguments = _object_law(name, Symbol(row.takes_frozen), arguments)
+    end
     given = Dict{String,Any}(String(k) => v for (k, v) in pairs(arguments) if !(v isa _Unset))
     held = Dict{String,Any}(k => given[k] for k in row.holds if haskey(given, k))
     _object_rules!(held, row.defaults, given, false)

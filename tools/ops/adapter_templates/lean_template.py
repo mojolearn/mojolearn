@@ -1795,6 +1795,8 @@ def objects_text(functions, parts):
     out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
            "-- The objects that hold a fit (scipy.interpolate's classes): a structure of what each holds, whose methods "
            "call the functions.", REGEN, "import Mojolearn.Objects"]
+    laws = plan.frozen_laws(functions)
+    out += ["import Mojolearn.Generated.Frozen"] if laws else []
     out += ["import Mojolearn.Generated.%s" % p for p in parts] + [""]
 
     def kinds(o):
@@ -1946,7 +1948,23 @@ def objects_text(functions, parts):
                     "  return { %s with %s }" % (me, ", ".join(kept(f["path"], m["keeps"]) + sets)), ""]
         if numbers - set(shapes):
             raise ValueError("lean_template: %s keeps %s, which no function takes" % (path, ", ".join(sorted(numbers))))
-    return "\n".join(out + ["end %s" % current, ""])
+    out += ["end %s" % current, ""]
+    for module, law in laws.items():
+        # lane w805, SciPy's make_distribution(stats.gamma): the object of a frozen distribution, `d.law`
+        o = law["object"]
+        spaces = ["Mojolearn" + ("." + f["lean_namespace"] if f["lean_namespace"] else "") for f in (
+            o["fit"], plan.frozen_modules(functions)[module][1][0])]
+        forms = {s[1]: s[2] for s in plan.frozen_modules(functions)[module][1][0]["lean_signature"]}
+        given = ["(%s := .given (.text %s))" % (ident(camel(law["text"])), lean_string(law["name"]))]
+        given += ["(%s := %sd.%s)" % (ident(camel(t)), "some " if t != n and forms[n] == "required" else "", ident(camel(n)))
+                  for n, t in law["names"]]
+        out += ["namespace %s" % spaces[1], "",
+                doc("Python's `%s.%s` of this distribution: the object with its parameters, shift and scale." % (
+                    o["module"], o["name"])),
+                "def Frozen.law (d : Frozen) : IO _root_.%s.%s :=" % (spaces[0], ident(o["makes"])),
+                "  _root_.%s.%s %s (kwargs := d.kwargs)" % (spaces[0], o["fit"]["lean_name"], " ".join(given)), "",
+                "end %s" % spaces[1], ""]
+    return "\n".join(out)
 
 
 def sentence_end(text):

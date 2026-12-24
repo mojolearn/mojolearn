@@ -1430,8 +1430,10 @@ def frozen_doc(module, fs):
                 module, module_env(module), ", ".join(r_function_name(f["name"], f["module"]) for f in fs)))
 
 
-def frozen_text(module, fs):
-    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as R's
+def frozen_text(module, fs, law=None):
+    """`law`: lane w805, plan.frozen_laws' record of the module: what make_distribution reads of the object given to it.
+
+    lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as R's
     closure idiom: `d <- stats_norm$frozen(loc = 1, scale = 2); d$cdf(x)`. The arguments are kept as given (positional
     and named, R's own `list(...)`), and each function is `do.call(env$name, c(list(x), held))`: exactly the call
     `stats_norm$cdf(x, loc = 1, scale = 2)`, so the same answer, bit for bit; an argument the function does not take
@@ -1464,8 +1466,10 @@ def frozen_text(module, fs):
              "  do.call(function(%s) NULL, held_)  # a wrong name or count refused here, as SciPy's" % ", ".join(
                  positional + keyword),
              "  structure(list(",
-             ",\n".join(members) + ",",
-             "    args = held_), class = \"mojolearn_frozen\")",
+             ",\n".join(members) + ","]
+            + (["    law = list(name = %s, names = c(%s), targets = c(%s))," % (json.dumps(law["name"]), ", ".join(
+                json.dumps(n) for n, _ in law["names"]), ", ".join(json.dumps(t) for _, t in law["names"]))] if law else [])
+            + ["    args = held_), class = \"mojolearn_frozen\")",
              "}", ""])
 
 
@@ -1490,11 +1494,12 @@ def objects_text(functions):
            ".ml_objects <- list("]
     lines = []
     for o in rows:
-        lines.append("  %s = list(makes = %s, fit = %s, fit_takes = %s, keeps = %s, numbers = %s, holds = %s, defaults = %s)" % (
+        lines.append("  %s = list(makes = %s, fit = %s, fit_takes = %s, keeps = %s, numbers = %s, holds = %s, defaults = %s%s)" % (
             json.dumps("%s.%s" % (o["module"], o["name"])), json.dumps("%s.%s" % (o["module"], o["makes"])),
             json.dumps(o["fit"]["path"]) if o["fit"] else "NULL", texts(o["fit_takes"]),
             texts([k for k, _ in o["keeps"]]), texts([k for k, value in o["keeps"] if value]), texts(o["holds"]),
-            rules(o["defaults"])))
+            rules(o["defaults"]),
+            ", takes_frozen = %s" % json.dumps(o["takes_frozen"]["text"]) if o.get("takes_frozen") else ""))
     out += [",\n".join(lines), ")", ".ml_object_kinds <- list("]
     lines = []
     for o in rows:
@@ -1627,8 +1632,9 @@ def functions_r(plans):
     for f in functions:
         if f["path"] not in answers:
             out += function_text(f)
+    laws = plan.frozen_laws(functions)
     for module, (_holds, fs) in plan.frozen_modules(functions).items():
-        out += frozen_text(module, fs)
+        out += frozen_text(module, fs, laws.get(module))
     out += objects_text(functions)
     for c in plans["constants"]:
         shown = r_value([list(x) for x in c["value"]] if c["form"] == "pairs" else c["value"])

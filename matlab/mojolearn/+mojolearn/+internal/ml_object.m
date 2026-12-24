@@ -4,6 +4,13 @@ function o = ml_object(name, args)
 %   outputs and the arguments its methods take; then o.call(t), o.derivative(), o.c. Each method is one call of a public
 %   function with them; nothing is computed here. The data: ml_object_data.m, from the manifest's "objects".
 row = mojolearn.internal.ml_object_data(name);
+if ~isempty(row.takes_frozen) && ~isempty(args) && isstruct(args{1})  % (a distribution itself in the place of its name)
+    if isfield(args{1}, 'law') && ~isstruct(args{1}.law)
+        o = args{1};  % an object already: what it holds is its law
+        return;
+    end
+    args = lawed(args, row.takes_frozen, name);
+end
 given = taken(args, row.takes, {}, [name '()']);
 held = struct();
 for k = 1:numel(row.holds)
@@ -23,6 +30,22 @@ if ~isempty(row.fit)
     held = kept(held, row, names, outs);
 end
 o = made(row.makes, held);
+end
+
+function pairs = lawed(args, text, where)
+% The name-value pairs for a frozen distribution given in the place of its name (make_distribution(mojolearn.stats.gamma.
+% frozen(2, 'loc', 1))): its name as `text`, and what it holds under the arguments its `law` names.
+if ~isfield(args{1}, 'law')
+    error('mojolearn:TypeError', '%s takes a distribution of one variable', where);
+end
+law = args{1}.law;
+[pos, names, values] = mojolearn.Model.split_args(args{1}.args, where);
+names = [law.names(1:numel(pos)), names];
+values = [pos, values];
+pairs = [{text, law.name}, args(2:end)];
+for k = 1:numel(names)  % small-loop(what it holds)
+    pairs = [pairs, {law.targets{strcmp(law.names, names{k})}, values{k}}]; %#ok<AGROW>
+end
 end
 
 function given = taken(args, takes, required, where)

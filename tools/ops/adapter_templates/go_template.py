@@ -2858,6 +2858,7 @@ def frozen_go(names, functions):
     method takes its own arrays, none (`d.Mean()`), one or several (Expect's lb and ub, nil: not given), and, when its
     function has values of its own, their options (`d.Rvs(StatsNormRvsSize(...))`), sent after the held ones."""
     out = []
+    laws = plan.frozen_laws(functions)
     for module, (holds, fs) in plan.frozen_modules(functions).items():
         first = fs[0]
         held = [n for n in FORMS["functions"][first["path"]]["arrays"] if n in holds]
@@ -2896,6 +2897,17 @@ def frozen_go(names, functions):
                     "func (d %s) %s(%s) (Outputs, error) {" % (typ, method, ", ".join(formals)),
                     "\treturn %s(%s)" % (go, ", ".join(call + [options])),
                     "}", ""]
+        law = laws.get(module)
+        if law:
+            # (lane w805, SciPy's make_distribution(stats.gamma): the function's own first argument is a name in Go)
+            o = law["object"]
+            rec = FORMS["functions"][o["fit"]["path"]]
+            source = {target: n for n, target in law["names"]}
+            arrays = ["d.%s_" % stems[source[a]] if a in source else "nil" for a in rec["arrays"]]
+            out += ["// Law is %s of this distribution: the object with its parameters, shift and scale." % rec["go"],
+                    "func (d %s) Law() (%s, error) {" % (typ, object_type(OBJECT_ANSWERS[o["fit"]["path"]])),
+                    "\topts := append([]Option{With(%s, Str(%s))}, d.opts_...)" % (go_str(law["text"]), go_str(law["name"])),
+                    "\treturn %s(%s)" % (rec["go"], ", ".join(arrays + ["opts..."])), "}", ""]
     return out
 
 

@@ -72,6 +72,7 @@
     ["stats.logistic_distribution", "the words of the logistic law", {}, {}, {"law": [805, 1, 1, 19, 0, 2, 0, 0, 0, 0, "-inf", "inf"]}, 0],
     ["stats.binomial_distribution", "the words of the binomial law of 2 trials", {"n": 2, "p": 0.5}, {}, {"law": [805, 1, 1, 6, 0, 2, 0, 2, 0.5, 0, 0, 2]}, 0],
     ["stats.make_distribution", "the words of the gamma law of the shape 2", {"shape1": 2}, {"dist": "gamma"}, {"law": [805, 1, 1, 5, 0, 2, 0, 2, 0, 0, 0, "inf"]}, 0],
+    ["stats.make_distribution", "the same law moved by 1 and scaled by 3, as the frozen gamma(2, 1, 3): its support begins at 1", {"shape1": 2, "loc": 1, "scale": 3}, {"dist": "gamma"}, {"law": [805, 1, 1, 5, 1, 2, 0, 2, 0, 0, 1, "inf", 1, 1, 3, 0, 0, 0, 0, 0]}, 0],
     ["stats.make_distribution", "SciPy's words", {"shape1": 2}, {"dist": "vonmises"}, "NotImplementedError: `vonmises` is not supported."],
     ["stats.make_distribution", "a name that is none", {}, {"dist": "gama"}, "ValueError: mojolearn.stats.make_distribution: dist must name a distribution of mojolearn.stats, got 'gama'"],
     ["stats.mixture_distribution", "the two components one after the other with their weights", {"components": {"list": [[805, 1, 1, 15, 1, 2, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0], [805, 1, 1, 15, 1, 2, 0, 0, 0, 0, 1, 3, 1, 1, 2, 0, 0, 0, 0, 0]]}, "weights": [0.25, 0.75]}, {}, {"law": [805, 2, 0.25, 15, 1, 2, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0.75, 15, 1, 2, 0, 0, 0, 0, 1, 3, 1, 1, 2, 0, 0, 0, 0, 0]}, 0],

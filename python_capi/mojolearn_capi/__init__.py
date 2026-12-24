@@ -120,6 +120,11 @@ for _module, _names in getattr(_functions, "OBJECTS", {}).items():
         if _n not in _m.__all__:
             _m.__all__.append(_n)
 
+# lane w805: a function that takes a distribution by its name takes the distribution itself too, as SciPy's does
+for (_module, _name), _v in getattr(_functions, "TAKES_FROZEN", {}).items():
+    _m = _modules[_module]
+    setattr(_m, _name, _runtime._takes_frozen(getattr(_m, _name), *_v, __name__))
+
 # lane w805: scipy.stats.qmc.QMCEngine, the type every engine of the manifest's stats.qmc module is an instance of
 for _module, _names in _estimator_modules:
     if _module == "stats.qmc":

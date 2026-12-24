@@ -110,7 +110,7 @@ FROZEN_KEYS = {"holds", "doc", "note"}
 OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "defaults", "methods", "statics", "tuples"}
 OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs", "needs", "drops", "in_place"}
 #: lane w805: the further keys of a row with methods and of a method (`object_stand_ins`)
-OBJECT_KEYS |= {"stands_for"}
+OBJECT_KEYS |= {"stands_for", "takes_frozen"}
 OBJECT_METHOD_KEYS |= {"operators", "property"}
 OBJECT_RULE_KEYS = {"param", "value", "when"}
 OBJECT_STATIC_KEYS = {"name", "function", "source"}
@@ -821,7 +821,7 @@ def attach_objects(gen, functions, module, rows, where):
                  alone (construct_fast) is the class's own constructor, of arrays with their first axis in front
       tuples     {name: held names}: the reference's attribute that is several held ones (BSpline.tck), likewise
 
-      stands_for, and a method's "operators": `object_stand_ins`
+      stands_for, and a method's "operators": `object_stand_ins`; takes_frozen: `object_takes_frozen`
 
     Checked here (a problem stops the generators), then written whole into the manifest entry of the `__call__`'s function,
     "objects": every language renders the same record (adapter_templates/plan.py `objects`)."""
@@ -887,6 +887,8 @@ def attach_objects(gen, functions, module, rows, where):
             object_stand_ins(gen, row, kind, record, at)
         elif row.get("statics") or row.get("tuples") or row.get("stands_for"):
             gen.problem(at, "statics, tuples and stands_for belong to an object with methods of its own")
+        if row.get("takes_frozen") is not None:
+            object_takes_frozen(gen, row["takes_frozen"], fit, record, at)
         made.append((kind["call"], record))
     for name, m in [(name, m) for name, k in kinds.items() for m in k["methods"]]:
         object_answer(gen, by_name, kinds, name, m, where)
@@ -949,6 +951,21 @@ def object_stand_ins(gen, row, kind, record, at):
             gen.problem(at, "method %s: operators %s, each of a method with at most one argument and named once"
                         % (m["name"], wrong or m["operators"]))
         taken |= set(m.get("operators") or [])
+
+
+def object_takes_frozen(gen, takes, fit, record, at):
+    """lane w805 (scipy.stats.make_distribution(stats.gamma)): a row's "takes_frozen", {text, shapes, needs}, checked. Its fit
+    takes a distribution by name, in `text`, and the shape parameters in the arrays `shapes`, in order; a frozen form
+    (FILE_KEYS' "frozen") of a module beside this one that has a function `needs` may be given in the name's place: the
+    name, what it holds beside loc, scale and device as the shapes, and those under their own names. An object of the kind
+    the row makes is answered as it is. Every language reads plan.py `frozen_laws`."""
+    arrays = {a["name"] for a in (fit or {}).get("arrays") or []}
+    texts = {p["name"] for p in (fit or {}).get("params") or [] if p.get("value") == "str"}
+    if not isinstance(takes, dict) or set(takes) != {"text", "shapes", "needs"} or takes["text"] not in texts \
+            or not isinstance(takes["shapes"], list) or set(takes["shapes"]) - arrays or not isinstance(takes["needs"], str):
+        gen.problem(at, "takes_frozen is {\"text\": a text of its fit, \"shapes\": arrays of its fit, \"needs\": a function's name}")
+        return
+    record["takes_frozen"] = {"text": takes["text"], "shapes": list(takes["shapes"]), "needs": takes["needs"]}
 
 
 def object_statics(gen, by_name, row, kind, at):

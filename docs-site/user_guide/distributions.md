@@ -134,7 +134,9 @@ X = stats.Normal(mu=1, sigma=2)
 X.cdf(1.0)                                          # 0.5
 Y = stats.truncate(2 * X + 1, 0, 10)                # moved, scaled, cut to an interval
 Y.mean(), Y.sample(5, rng=0)
-stats.make_distribution("gamma", 2.0).variance()    # 2.0: a distribution by its name and shapes
+stats.make_distribution(stats.gamma)(a=2.0).variance()  # 2.0
+stats.make_distribution(stats.gamma(2.0, loc=1.0)).mean()  # 3.0: a frozen one, its shift and scale too
+stats.make_distribution("gamma", 2.0).variance()    # 2.0: by its name and shapes
 ```
 
 `rv_histogram(numpy.histogram(data))` is the distribution of a histogram and `rv_discrete(values=(xk, pk))` that of finitely

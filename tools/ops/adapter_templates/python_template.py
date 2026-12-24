@@ -3826,6 +3826,16 @@ def object_lines(functions, def_names):
             out += static_lines(o, s, def_names, answers)
     out += ["", "", "#: the objects: {module: {name: class}} (python_capi/mojolearn_capi/__init__.py places them)", "OBJECTS = {"]
     out += ["    %r: {%s}," % (module, ", ".join("%r: %s" % nc for nc in items)) for module, items in table.items()]
+    out += ["}", "", "#: lane w805 (plan.frozen_laws): the functions that take a frozen distribution, or its module, in the place of its",
+            "#: name (stats.make_distribution(stats.gamma)): {(module, name): (the name's argument, the array an object of that",
+            "#: kind stands for, {a distribution's module: ((a held name, the function's argument), ...)})} (_runtime.py",
+            "#: `_takes_frozen`)", "TAKES_FROZEN = {"]
+    takers = {}
+    for module, law in plan.frozen_laws(functions).items():
+        o = law["object"]
+        takers.setdefault((o["module"], o["name"]), (law["text"], (o["kind"].get("stands_for") or {}).get("array"), {}))[2][
+            module] = tuple(law["names"])
+    out += ["    %r: %r," % taken for taken in takers.items()]
     return out + ["}"]
 
 
