@@ -1415,7 +1415,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **SciPy's global searches: `optimize.differential_evolution`, `dual_annealing`, `basinhopping`, `shgo`, `direct` and
   `brute`.** `differential_evolution` evaluates a whole generation at once (`updating='deferred'`, the
   default; `'immediate'` is there too), with integral variables and a constraint program; `shgo` samples by Sobol or
-  Halton points. Without `rng` the seed is fixed, so every call and every device gives the same answer.
+  Halton points, or on a triangulation of the box. Without `rng` the seed is fixed, so every call and every device gives the same answer.
 - **SciPy's older names**: `fmin`, `fmin_powell`, `fmin_bfgs`, `fmin_cg`, `fmin_ncg`, `fmin_l_bfgs_b`, `fmin_tnc`,
   `fmin_slsqp`, `fminbound`, `brent`, `golden`, `bracket`, `leastsq` and `line_search`, with SciPy's tuples.
 - **`optimize.lsq_linear`** (`trf`, with `lsq_solver` `exact` or `lsmr`, and `bvls`), **`quadratic_assignment`** (`faq`
@@ -1466,7 +1466,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `interpn` on a rectangular grid; `griddata`, `nearest_nd_interpolator` and `rbf_interpolator` for scattered points.
   `make_lsq_spline` solves by QR (its default, as SciPy's) or by the normal equations; `make_interp_spline`, `splrep` and
   `insert` also take periodic splines.
-- **`integrate.odeint`**, SciPy's older signature and form of answer, on `solve_ivp`'s BDF method.
+- **`integrate.odeint`**, SciPy's older signature, options and `infodict`, by LSODA, and **`solve_ivp(method='LSODA')`**:
+  Adams' methods and BDF, changed for one another as the problem turns stiff or stops being so.
+- **`minimize(method='COBYLA')` and `minimize(method='COBYQA')`**, SciPy's two methods that read no gradient, with bounds,
+  linear constraints and constraints that are programs; and `optimize.fmin_cobyla`.
+- `shgo` takes `sampling_method='simplicial'`; `basinhopping` takes minimize's other methods for its local searches;
+  `least_squares` takes `tr_solver='lsmr'` with `tr_options`; `qmc_quad` takes `log=True`.
+- `minimize(method='Nelder-Mead')` and `fmin` take `initial_simplex`; `shgo` takes `constraints` and SciPy's `options`;
+  `dual_annealing` takes minimize's methods for its local searches; `nquad` takes tolerances, a limit and break points
+  for each variable; `quad` takes `wopts`, the moments of an earlier call.
 - **`linprog` takes SciPy's `highs`, its default, `highs-ds` and `highs-ipm`.** They run the library's one simplex method,
   the same vertex on every device, with HiGHS's two feasibility tolerances. Without `maxiter` the limit on the pivots
   now grows with the problem. `presolve=True`, SciPy's default, is taken: it does not change the answer.

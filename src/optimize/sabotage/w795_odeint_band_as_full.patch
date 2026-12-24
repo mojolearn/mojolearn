@@ -1,0 +1,14 @@
+diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
+--- a/optimize/ivp_body.mojo
++++ b/optimize/ivp_body.mojo
+@@ -84,8 +84,8 @@
+     var by_i = 1 if columns else n
+     var by_k = n if columns else 1
+     if lower >= 0:
+-        first = upper if columns else upper * n
+-        by_k = lower + upper if columns else 1 - n
++        first = 0  # SABOTAGE (w795-odeint-band-as-full)
++        by_k = 0
+     else:
+         lower = n
+         upper = n

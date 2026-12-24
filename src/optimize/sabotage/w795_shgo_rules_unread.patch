@@ -1,0 +1,12 @@
+diff --git a/optimize/direct_body.mojo b/optimize/direct_body.mojo
+--- a/optimize/direct_body.mojo
++++ b/optimize/direct_body.mojo
+@@ -524,7 +524,7 @@
+     var sides = a + Int(q[PQ_SIDES])
+     for k in range(count):  # small-loop(over the constraint's values)
+         if sides[k] != sides[count + k] and not (v[k] >= sides[k] and v[k] <= sides[count + k]):
+-            s[room * n + i] = _nd_inf()
++            s[room * n + i] = s[room * n + i]  # SABOTAGE (w795-shgo-rules-unread)
+             return
+
+

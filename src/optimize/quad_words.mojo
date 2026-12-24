@@ -66,6 +66,8 @@ comptime QC_NS_END = 18    # nsum: an element's answer
 comptime QC_FIELD = 19     # words that stand apart, side by side
 comptime QC_AXIS = 20      # an answer with the points' axes in the middle, from the one with them in front
 # (21 .. 40 are solve_bvp's: optimize/bvp_cells.mojo BV_*)
+comptime QC_LOG_PEAK = 41  # qmc_quad(log=True): the largest of a run of values (optimize/quad_log_cells.mojo)
+comptime QC_LOG_LIFT = 42  # and one value over the largest of its estimate
 #
 # HOW MANY KERNELS. A launch is a kernel of its own where its body is: one body is launched with a word of its arguments
 # for what differs (the rule's layout and the change of variable in QC_POINTS and QC_SUM, the sum or the search in

@@ -643,6 +643,15 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool](x: PF, n: Int, kind: Int, A:
                 if v[j] > hi[j]:
                     v[j] = _nd_sub(_nd_mul(Float32(2), hi[j]), v[j])
             _clip_to(v, lo, hi, n)
+    comptime if BOUNDED:
+        if bounds_at > 0:  # lane w795: the caller's first simplex stands before the bounds (scipy's initial_simplex)
+            for k in range(n + 1):  # small-loop(over the vertices)
+                var v = sim + k * n
+                for j in range(n):  # small-loop(over the variables: reflected and clipped as the one above)
+                    v[j] = Cb[k * (n + 1) + j]
+                    if v[j] > hi[j]:
+                        v[j] = _nd_sub(_nd_mul(Float32(2), hi[j]), v[j])
+                _clip_to(v, lo, hi, n)
     for k in range(n + 1):  # small-loop(over the vertices)
         fsim[k] = _nm_eval(kind, sim + k * n, n, A, b, m, alpha, tmp)
     var nfev = n + 1

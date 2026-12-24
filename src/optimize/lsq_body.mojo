@@ -470,7 +470,42 @@ def lsq_square_full_rank(A: PF, n: Int) -> Bool:
     return ok
 
 
-struct _Region(Movable):
+trait LsqRegion:
+    """One iteration's trust-region subproblem of trf (lane w787): `_Region` by the factored Jacobian, tr_solver 'exact';
+    optimize/lsq_lsmr_body.mojo `LsmrPlane` by its products alone, 'lsmr'."""
+
+    def open(mut self, J: PF, m: Int, d: PF, diag: PF, bounded: Bool, r: PF, g: PF, delta: Float32):
+        """The model |J diag(d) p + r|^2 / 2 + p^T diag(diag) p / 2 (the second with bounds only), its gradient g; delta
+        the first radius."""
+        ...
+
+    def step(mut self, delta: Float32, g: PF, mut alpha: Float32, p: PF):
+        """p: the step of at most delta."""
+        ...
+
+
+trait LsqNewton:
+    """dogbox's Newton step (lane w787): `LsqQrNewton`, or optimize/lsq_lsmr_body.mojo `LsmrNewton`."""
+
+    def newton(mut self, J: PF, f: PF, m: Int, n: Int, held: PF, scale: PF, dst: PF, points: Int):
+        """The least |J p + f| over the columns with held[k] = 0 into dst, 0 elsewhere."""
+        ...
+
+
+struct LsqQrNewton(LsqNewton, Movable):
+    """`_free_newton` with its workspace."""
+
+    var work: List[Float32]
+
+    def __init__(out self, n: Int, m: Int):
+        self.work = List[Float32](length=(m + n) * (n + 1) + 2 * n, fill=Float32(0))
+
+    @always_inline
+    def newton(mut self, J: PF, f: PF, m: Int, n: Int, held: PF, scale: PF, dst: PF, points: Int):
+        _free_newton(J, f, m, n, held, lsq_at(Int(self.work.unsafe_ptr())), dst, points)
+
+
+struct _Region(LsqRegion, Movable):
     """min |A p + b| with |p| <= Delta for the scaled Jacobian A of one iteration (rows x n) and its residuals b:
     factored once, solved at each radius (`step`, L1). `a` holds A (ld x n), b, then R's diagonal and the
     least-squares solution; `c` the damped system in the same form with n spare words."""
@@ -507,6 +542,10 @@ struct _Region(Movable):
         var rhs = a + self.n * self.ld
         for i in range(self.rows):  # native data loop (the right-hand side)
             rhs[i] = r[i] if i < m else Float32(0)
+
+    @always_inline
+    def open(mut self, J: PF, m: Int, d: PF, diag: PF, bounded: Bool, r: PF, g: PF, delta: Float32):
+        self.factor(J, m, d, diag, bounded, r)
 
     def factor(mut self, J: PF, m: Int, d: PF, diag: PF, bounded: Bool, r: PF):
         """A's QR and whether its rank is full (L2). A column that vanishes stops the factorization: A is loaded again
@@ -869,10 +908,11 @@ def _select_step(x: PF, J: PF, m: Int, n: Int, diag: PF, gh: PF, d: PF, ph: PF, 
     return -value
 
 
-def lsq_trf(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scale_in: List[Float32],
-            bounds: List[Float32], bounded: Bool) raises:
-    """scipy's trf from ans.x (strictly inside `bounds`, lb then ub, when `bounded`). scale_in: x_scale, n words (not
-    read with o.jac_scale). The data is read through `problem` only (its struct note): m below is the MODEL's row
+def lsq_trf[S: LsqRegion](mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scale_in: List[Float32],
+                          bounds: List[Float32], bounded: Bool, mut region: S) raises:
+    """scipy's trf from ans.x (strictly inside `bounds`, lb then ub, when `bounded`), its subproblem solved by `region`
+    (optimize/lsq_lsmr_body.mojo `lsq_trf_by` makes the one tr_solver names). scale_in: x_scale, n words (not read with
+    o.jac_scale). The data is read through `problem` only (its struct note): m below is the MODEL's row
     count, and ans.J holds the model's Jacobian (the entry asks `problem.answer` for the result's own arrays)."""
     var n = problem.n
     var m = problem.m
@@ -898,7 +938,6 @@ def lsq_trf(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var sca
     var scale = lsq_at(Int(scale_in.unsafe_ptr()))
     var lo = lsq_at(Int(bounds.unsafe_ptr()))
     var hi = lo + n
-    var region = _Region(n, m + n if bounded else m, problem.points - m)
     if not problem.evaluate(x):
         ans.status = LSQ_BAD_START
         return
@@ -951,7 +990,7 @@ def lsq_trf(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var sca
             d[k] = _nd_mul(opt_sqrt(v[k]), scale[k])
             diag[k] = _nd_mul(_nd_mul(g[k], dv[k]), scale[k])
             gh[k] = _nd_mul(d[k], g[k])
-        region.factor(J, m, d, diag, bounded, f)
+        region.open(J, m, d, diag, bounded, f, gh, delta)
         var theta = opt_max(Float32(0.995), _nd_sub(Float32(1), gn))
         var x_size = _norm(x, n)
         var fallen = Float32(-1)
@@ -1114,15 +1153,15 @@ def _dogleg_box(x: PF, newton: PF, g: PF, held: PF, qa: Float32, qb: Float32, re
     return region
 
 
-def lsq_dogbox(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scale_in: List[Float32],
-               bounds: List[Float32]) raises:
+def lsq_dogbox[S: LsqNewton](mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scale_in: List[Float32],
+                             bounds: List[Float32], mut solver: S) raises:
     """scipy's dogbox (_lsq/dogbox.py: Voglis and Lagaris' dogleg method in a rectangular trust region) from ans.x, on
-    or inside `bounds` (lb then ub, infinite where there is none). scale_in: x_scale, n words (not read with
+    or inside `bounds` (lb then ub, infinite where there is none), its Newton steps by `solver`
+    (optimize/lsq_lsmr_body.mojo `lsq_dogbox_by`). scale_in: x_scale, n words (not read with
     o.jac_scale). A variable on a bound that the gradient pushes against is held."""
     var n = problem.n
     var m = problem.m
     var room = List[Float32](length=11 * n + 2 * m, fill=Float32(0))
-    var work = List[Float32](length=(m + n) * (n + 1) + 2 * n, fill=Float32(0))
     var at = lsq_at(Int(room.unsafe_ptr()))
     var xn = at
     var newton = at + n
@@ -1171,7 +1210,7 @@ def lsq_dogbox(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var 
             status = 1
         if status >= 0 or ans.nfev >= o.max_nfev:
             break
-        _free_newton(J, f, m, n, held, lsq_at(Int(work.unsafe_ptr())), newton, problem.points)
+        solver.newton(J, f, m, n, held, scale, newton, problem.points)
         var qa = _nd_mul(Float32(0.5), _quadratic(J, m, n, one, one, False, gf, ju))
         var qb = -opt_dot(gf, gf, n)
         var x_size = _norm(x, n)
@@ -1227,7 +1266,6 @@ def lsq_dogbox(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var 
             break  # no finite trial at any radius
     ans.status = max(status, 0)
     _ = len(room)
-    _ = len(work)
     _ = len(scale_in)
     _ = len(bounds)
 

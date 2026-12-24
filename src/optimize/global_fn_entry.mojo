@@ -5,11 +5,10 @@ _differentialevolution.py, _dual_annealing.py, _basinhopping.py, _shgo.py, _dire
 call's own column (optimize/search_run.mojo) over optimize/evolve_body.mojo, hops_body.mojo and direct_body.mojo.
 
 THE FUNCTION is a UserObjective of one value; bounds are scipy's sequence of (min, max) pairs, (n, 2). A generation of
-differential_evolution (updating='deferred'), brute's grid, shgo's sample and the new points of an iteration of direct are
+differential_evolution (updating='deferred'), brute's grid and the new points of an iteration of direct are
 evaluated a point a unit in one launch; a walk of basinhopping or dual_annealing is a chain by definition, each step from
-the last, so one unit a start; so is a generation with updating='immediate'. The local searches after them (polish, finish,
-shgo's pool) are minimize's own operations over the column's family table (optimize/inner_call.mojo), shgo's pool as one
-batch of starts.
+the last, so one unit a start; so is a generation with updating='immediate'. The local searches after them (polish, finish)
+are minimize's own operations over the column's family table (optimize/inner_call.mojo). shgo: optimize/shgo_fn_run.mojo.
 
 EVERY SEARCH IS DETERMINISTIC: rng=None is the fixed seed of core/seed_none.mojo.
 
@@ -23,10 +22,9 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_store import ResultArray
 from core.tails64 import log_gamma
 from optimize.direct_body import (
-    DIRECT_FMIN, DIRECT_LEVEL, DIRECT_MAXFUN, DIRECT_MAXITER, DIRECT_VOLUME, PQ_LEN, PQ_N, PQ_PLAN, PQ_ROOM, PQ_SLOTS,
-    PS_LEN, TF_EPS, TF_FMIN, TF_FMIN_RTOL, TF_LEN, TF_SIDE, TF_VOL, TI_CODE, TI_DIVIDED, TI_FUN, TI_LEN,
-    TI_NEW, TI_NFEV, TI_NIT, TQ_BIASED, TQ_LEN, TQ_MAXFUN, TQ_N, TQ_PLAN, direct_capacity, direct_scratch,
-    direct_state, pool_scratch,
+    DIRECT_FMIN, DIRECT_LEVEL, DIRECT_MAXFUN, DIRECT_MAXITER, DIRECT_VOLUME, TF_EPS, TF_FMIN, TF_FMIN_RTOL, TF_LEN,
+    TF_SIDE, TF_VOL, TI_CODE, TI_DIVIDED, TI_FUN, TI_LEN, TI_NEW, TI_NFEV, TI_NIT, TQ_BIASED, TQ_LEN, TQ_MAXFUN, TQ_N,
+    TQ_PLAN, direct_capacity, direct_scratch, direct_state,
 )
 from optimize.evolve_body import (
     BQ_COUNTS, BQ_N, BQ_PLAN, BQ_TOTAL, DE_CHUNKS, DF_ATOL, DF_CROSS, DF_LEN, DF_MUTATE_LO, DF_MUTATE_SPAN, DF_TOL,
@@ -41,19 +39,28 @@ from optimize.hops_body import (
     HI_FUN, HI_NFEV, HI_NIT, HI_NJEV, HI_OK, HOP_SETTLED, HQ_BOUNDS, HQ_INTERVAL, HQ_ITER, HQ_LEN, HQ_LOCAL_ITER,
     HQ_MAXFUN, HQ_N, HQ_NO_LOCAL, HQ_PLAN, HQ_SEED_LO, HQ_SLOTS, HQ_SUCCESS, HQ_X0, hop_row, hop_scratch,
 )
+from optimize.free_fn_run import free_hop_request
+from optimize.hop_free_body import hop_free_scratch
+from optimize.hop_local_body import hop_local_scratch
+from optimize.hop_local_words import hop_local_words, hop_method_bounds, hop_method_gradient
 from optimize.inner_call import InnerCall
+from optimize.minimize_methods_entry import opt_method_name
 from optimize.opt_batch_run import opt_out_shape
 from optimize.rules_fn_run import RuledProblem, ruled_solve
 from optimize.search_cells import (
     SU_ANNEAL, SU_DE_FOLD, SU_DE_JUDGE, SU_DE_MEAN, SU_DE_PLACE, SU_DE_SCORE, SU_DE_SHOW, SU_DE_SPREAD, SU_DE_TRIAL,
     SU_DE_WALK, SU_DIRECT_CHOOSE, SU_DIRECT_CLOSE, SU_DIRECT_END, SU_DIRECT_MARK, SU_DIRECT_OPEN, SU_DIRECT_PLACE,
-    SU_DIRECT_PLAN, SU_DIRECT_SCAN, SU_DIRECT_SPLIT, SU_DIRECT_VALUE, SU_GRID_AXIS, SU_GRID_FOLD, SU_GRID_VALUE, SU_HOP_BFGS, SU_HOP_LBFGS, SU_POOL, SU_POOL_VALUE,
+    SU_DIRECT_PLAN, SU_DIRECT_SCAN, SU_DIRECT_SPLIT, SU_DIRECT_VALUE, SU_GRID_AXIS, SU_GRID_FOLD, SU_GRID_VALUE,
+    SU_ANNEAL_BFGS, SU_ANNEAL_COBYLA, SU_ANNEAL_COBYQA, SU_ANNEAL_LINE, SU_ANNEAL_TRUST, SU_HOP_BFGS, SU_HOP_COBYLA,
+    SU_HOP_COBYQA, SU_HOP_LBFGS, SU_HOP_LINE, SU_HOP_TRUST,
 )
 from optimize.search_request import (
     S_FULL, S_FUN, S_FUN2, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, block_put, plan_slots, plan_values,
 )
 from optimize.search_run import SearchRun
-from optimize.words import MIN_LBFGS, MIN_NELDER_MEAD, XF_C1, XF_C2, XF_GTOL, XF_NORM
+from optimize.words import (
+    MIN_COBYLA, MIN_DOGLEG, MIN_LBFGS, MIN_NELDER_MEAD, MIN_SLSQP, XF_C1, XF_C2, XF_GTOL, XF_NORM,
+)
 from randstreams.qmc import halton_table, sobol_table
 
 #: the generations between two reads of a device's state words (a read waits for the queue)
@@ -383,6 +390,22 @@ def _walk_answer[OP: Int, DEVICE: Bool](var a: List[Float32], var q: List[Int32]
     return r.words(0, total)
 
 
+def _local_request(call: SearchCall, method: Int, n: Int, plan: List[Float32], limits: List[Float32], boxed: Bool,
+                   tight: Bool, tol: Float64, local: Int, searches: Int, mut a: List[Float32], mut q: List[Int32],
+                   mut work: Int) raises -> Int:
+    """The words of a walk's local method that is none of its own two, behind the walk's (optimize/hops_body.mojo
+    `_local`), for basinhopping and dual_annealing alike; the walk's scratch. `work`: a walk's scalar operations, set
+    where the method says them."""
+    if method >= MIN_COBYLA:
+        var w = free_hop_request(method, n, 2 * plan_slots(plan), plan, limits, tight, tol, local, call.where)
+        work = searches * w.solve_work
+        q.append(Int32(block_put(a, w.a)))
+        q.extend(Span(w.q))
+        return 5 * n + hop_free_scratch(n, w.nf, w.points, w.per)
+    hop_local_words(method, n, 2 * plan_slots(plan), boxed, tight, tol, local, call.where, a, q)
+    return 5 * n + hop_local_scratch(method, n, 2 * plan_slots(plan))
+
+
 def _walk_fields(words: List[Float32], n: Int, count: Int, batched: Bool, gradient: Bool, var texts: List[String],
                  mut fields: List[ResultArray]):
     """The fields the two walks share."""
@@ -406,11 +429,11 @@ def _walk_fields(words: List[Float32], n: Int, count: Int, batched: Bool, gradie
     fields.append(f5_text_field("message", texts, 1 if batched else 0))
     if gradient:
         fields.append(opt_put("jac", g, 0, opt_out_shape(batched, count, n)))
-        fields.append(opt_put_column("minimization_failures", words, info + HI_FAILURES, row, one, False))
 
 
 def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
-    """Arrays 0 x0 (one start, or (B, n)), 1 bounds; ints 77 the local method (0 'BFGS', 1 'L-BFGS-B'), 84 niter,
+    """Arrays 0 x0 (one start, or (B, n)), 1 bounds; ints 77 the local method (0 'BFGS', 1 'L-BFGS-B', 2 'Nelder-Mead',
+    3 'SLSQP', from 4 on optimize/words.mojo MIN_*), 84 niter,
     85 interval, 86 niter_success (-1: None), 87 tol given, 88 the local maxiter (0: the method's); floats 0 T,
     1 stepsize, 2 target_accept_rate, 3 stepwise_factor, 4 tol."""
     var batched = False
@@ -432,8 +455,13 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     if not (call.f[0] >= 0.0):
         raise call.refuse("T must be nonnegative, got " + String(call.f[0]))
     var bounded = call.q[S_METHOD] == 1
-    if call.given(1) and not bounded:
-        raise call.refuse("Method BFGS cannot handle bounds: use method='L-BFGS-B'")
+    var other = call.q[S_METHOD] > 1  # lane w787: minimize's other methods (optimize/hop_local_body.mojo)
+    var method = call.q[S_METHOD]
+    if method == 2 or method == 3:
+        method = MIN_NELDER_MEAD if method == 2 else MIN_SLSQP
+    if call.given(1) and not bounded and not (other and hop_method_bounds(method)):
+        raise call.refuse("Method " + (opt_method_name(method) if other else String("BFGS")) + " cannot handle bounds: "
+                          + "use 'L-BFGS-B', 'TNC', 'SLSQP', 'Powell', 'Nelder-Mead', 'trust-constr', 'COBYLA' or 'COBYQA'")
     var a = List[Float32](length=HF_LEN, fill=Float32(0))
     var tol = call.f[4]
     var tight = call.q[S_OWN + 3] != 0
@@ -474,7 +502,17 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     var work = (niter + 1) * 50 * len(plan)
     var scratch = hop_scratch(n, plan_slots(plan), not bounded)
     var words = List[Float32]()
-    if bounded:
+    if other:
+        scratch = _local_request(call, method, n, plan, limits, call.given(1), tight, tol, local, niter + 1, a, q, work)
+        if method == MIN_COBYLA:
+            words = _walk_answer[SU_HOP_COBYLA, DEVICE](a^, q^, n, count, scratch, work)
+        elif method > MIN_COBYLA:
+            words = _walk_answer[SU_HOP_COBYQA, DEVICE](a^, q^, n, count, scratch, work)
+        elif method >= MIN_DOGLEG:
+            words = _walk_answer[SU_HOP_TRUST, DEVICE](a^, q^, n, count, scratch, work)
+        else:
+            words = _walk_answer[SU_HOP_LINE, DEVICE](a^, q^, n, count, scratch, work)
+    elif bounded:
         words = _walk_answer[SU_HOP_LBFGS, DEVICE](a^, q^, n, count, scratch, work)
     else:
         words = _walk_answer[SU_HOP_BFGS, DEVICE](a^, q^, n, count, scratch, work)
@@ -483,13 +521,16 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
         texts.append(String("success condition satisfied") if Int(words[t * hop_row(n) + 2 * n + HI_CODE]) == HOP_SETTLED
                      else String("requested number of basinhopping iterations completed successfully"))
     var fields = List[ResultArray]()
-    _walk_fields(words, n, count, batched, True, texts^, fields)
+    _walk_fields(words, n, count, batched, not other or hop_method_gradient(method), texts^, fields)
+    fields.append(opt_put_column("minimization_failures", words, 2 * n + HI_FAILURES, hop_row(n),
+                                 _vector(count) if batched else List[Int](), False))
     f5_mint(fields^, call.result)
 
 
 def annealing_run[DEVICE: Bool](call: SearchCall) raises:
-    """Arrays 0 bounds, 1 x0 (one start, or (B, n)); ints 84 maxiter, 85 maxfun, 86 no_local_search; floats
-    0 initial_temp, 1 restart_temp_ratio, 2 visit, 3 accept."""
+    """Arrays 0 bounds, 1 x0 (one start, or (B, n)); ints 77 the local method (as basinhopping's), 84 maxiter, 85
+    maxfun, 86 no_local_search, 87 tol given, 88 the local maxiter (0: the method's); floats 0 initial_temp, 1
+    restart_temp_ratio, 2 visit, 3 accept, 4 tol."""
     var n = 0
     var limits = _pairs(call, 0, n)
     var batched = False
@@ -546,12 +587,48 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
     q[HQ_BOUNDS] = Int32(block_put(a, limits))
     q[HQ_PLAN] = Int32(block_put(a, plan))
     q[HQ_ITER] = Int32(maxiter)
-    q[HQ_LOCAL_ITER] = Int32(min(max(6 * n, 100), 1000))
     q[HQ_MAXFUN] = Int32(maxfun)
     q[HQ_NO_LOCAL] = Int32(call.q[S_OWN + 2])
     _seed_words(call, q, HQ_SEED_LO)
-    var words = _walk_answer[SU_ANNEAL, DEVICE](a^, q^, n, count, hop_scratch(n, plan_slots(plan), False),
-                                                2 * n * maxiter * len(plan))
+    # the local searches (lane w795: scipy's minimizer_kwargs): the function's own is L-BFGS-B of max(6 n, 100) iterations,
+    # 1000 at most; another method has minimize's settings
+    var method = call.q[S_METHOD]
+    var tight = call.q[S_OWN + 3] != 0
+    var tol = call.f[4]
+    if tight and not (tol >= 0.0):
+        raise call.refuse("tol must be nonnegative, got " + String(tol))
+    var local = call.q[S_OWN + 4]
+    if local < 0 or local > SEARCH_MOST:
+        raise call.refuse("local_maxiter must be in [0, 16777216], got " + String(local))
+    if tight:
+        a[HF_GTOL] = Float32(tol)
+        a[HF_FTOL] = Float32(tol)
+    q[HQ_LOCAL_ITER] = Int32(local if local > 0 else (min(max(6 * n, 100), 1000) if method == 1 else 200 * n))
+    var work = 2 * n * maxiter * len(plan)
+    var scratch = hop_scratch(n, plan_slots(plan), method == 0)
+    var words = List[Float32]()
+    if method == 1:
+        words = _walk_answer[SU_ANNEAL, DEVICE](a^, q^, n, count, scratch, work)
+    elif method == 0:
+        a[XF_GTOL] = Float32(tol if tight else 1e-5)
+        a[XF_NORM] = _nd_inf()
+        a[XF_C1] = Float32(1e-4)
+        a[XF_C2] = Float32(0.9)
+        words = _walk_answer[SU_ANNEAL_BFGS, DEVICE](a^, q^, n, count, scratch, work)
+    else:
+        if method == 2 or method == 3:
+            method = MIN_NELDER_MEAD if method == 2 else MIN_SLSQP
+        var own = _local_request(call, method, n, plan, limits, hop_method_bounds(method), tight, tol, local,
+                                 max(maxiter // max(n, 1), 1), a, q, work)
+        scratch = max(scratch, own)  # (between two searches the walk evaluates the function in the same words)
+        if method == MIN_COBYLA:
+            words = _walk_answer[SU_ANNEAL_COBYLA, DEVICE](a^, q^, n, count, scratch, work)
+        elif method > MIN_COBYLA:
+            words = _walk_answer[SU_ANNEAL_COBYQA, DEVICE](a^, q^, n, count, scratch, work)
+        elif method >= MIN_DOGLEG:
+            words = _walk_answer[SU_ANNEAL_TRUST, DEVICE](a^, q^, n, count, scratch, work)
+        else:
+            words = _walk_answer[SU_ANNEAL_LINE, DEVICE](a^, q^, n, count, scratch, work)
     var texts = List[String]()
     for t in range(count):  # driver-loop: over the starts (PACK of their messages)
         var code = Int(words[t * hop_row(n) + 2 * n + HI_CODE])
@@ -662,156 +739,6 @@ def direct_run[DEVICE: Bool](call: SearchCall) raises:
     fields.append(opt_put_int("nfev", Int(words[n + TI_NFEV])))
     fields.append(opt_put_int("nit", Int(words[n + TI_NIT])))
     f5_mint(fields^, call.result)
-
-
-# ---------------------------------------------------------------- shgo
-
-
-def _by_value(values: List[Float32]) -> List[Int]:
-    """The places of `values` in ascending order, equal ones in their own (a pool of a few points)."""
-    var order = List[Int]()
-    for k in range(len(values)):  # small-loop(over the pool)
-        var at = len(order)
-        while at > 0 and values[order[at - 1]] > values[k]:  # small-loop(one insertion)
-            at -= 1
-        order.insert(at, k)
-    return order^
-
-
-def shgo_run[DEVICE: Bool](call: SearchCall) raises:
-    """scipy's SHGO with a Sobol (or Halton) sample: iters rounds of n more points; after each, the sampled points whose
-    value is below every neighbour's in the Delaunay complex are minimized from, those already done left out. Array
-    0 bounds; ints 77 the sampling (0 Sobol, 1 Halton), 84 n, 85 iters, 86 the local maxiter (0: L-BFGS-B's)."""
-    var n = 0
-    var limits = _pairs(call, 0, n)
-    for j in range(n):  # admission: the bounds
-        if not _finite(limits[j]) or not _finite(limits[n + j]) or not (limits[j] < limits[n + j]):
-            raise call.refuse("the bounds must be finite, each lower one below its upper one")
-    var plan = call.objective(S_FUN, "func", n)
-    var sobol = call.q[S_METHOD] == 0
-    var more = call.q[S_OWN]
-    var iters = call.q[S_OWN + 1]
-    if more < 1 or iters < 1:
-        raise call.refuse("n and iters must be at least 1")
-    if sobol:
-        var two = 1
-        while two < more:  # small-loop(over the powers of two: a Sobol sample's balance)
-            two *= 2
-        more = two
-    if more > 65536 or iters > 65536 or more * iters > 65536:
-        raise call.refuse("at most 65536 points are sampled: every one is compared with every other")
-    var room = more * iters
-    var a = limits.copy()
-    var q = List[Int32](length=PQ_LEN, fill=Int32(0))
-    q[PQ_N] = Int32(n)
-    q[PQ_PLAN] = Int32(block_put(a, plan))
-    q[PQ_SLOTS] = Int32(plan_slots(plan))
-    q[PQ_ROOM] = Int32(room)
-    var table = sobol_table(n, False, UInt64(0), on_device=DEVICE) if sobol else halton_table(n, False, UInt64(0))
-    var pairs = List[Float32](capacity=2 * n)
-    for j in range(n):  # admission: the variables' bounds
-        pairs.append(limits[j])
-        pairs.append(limits[n + j])
-    var notes = SearchNotes()
-    var xl = List[Float32]()     # the local minima, a row each, and their values
-    var funl = List[Float32]()
-    var done = List[Bool](length=room, fill=False)
-    var nlfev = 0
-    var low = 0
-    var f_low = _nd_inf()
-    var x_low = List[Float32]()
-    # one run for every round: a round samples and evaluates its own points only
-    var r = SearchRun[DEVICE](a^, q^, room * (n + 2) + PS_LEN, pool_scratch(n, plan_slots(plan), room), room,
-                              room * room * n)
-    for k in range(iters):  # driver-loop: over the rounds
-        var points = more * (k + 1)
-        var round_words: List[Float32] = [Float32(more * k), Float32(points)]  # PS_FIRST, PS_POINTS
-        r.write(room * (n + 2), round_words)
-        r.points(table, more * k, more, more * k * n)
-        r.run[SU_POOL_VALUE](more, len(plan) + n)
-        r.run[SU_POOL](points, points * points * n)
-        var found = r.words(room * n, 2 * room)
-        var pool = List[Int]()
-        var values = List[Float32]()
-        for i in range(points):  # driver-loop: over the flags of the sampled points (which starts the next batch has)
-            if found[i] < f_low:
-                f_low = found[i]
-                low = i
-            if found[room + i] != Float32(0) and not done[i]:
-                done[i] = True
-                pool.append(i)
-                values.append(found[i])
-        var sample = r.words(0, points * n)
-        x_low = _placed(sample, low, limits, n)
-        if len(pool) == 0:
-            continue
-        var order = _by_value(values)
-        var starts = List[Float32](capacity=len(pool) * n)
-        for e in range(len(order)):  # driver-loop: over the pool (its starts as one batch)
-            var x = _placed(sample, pool[order[e]], limits, n)
-            for j in range(n):  # admission: one start
-                starts.append(x[j])
-        var solve = InnerCall()
-        var batch: List[Int] = [len(pool), n]
-        var two: List[Int] = [n, 2]
-        solve.lend(0, starts, batch)
-        solve.lend(4, pairs, two)
-        if call.q[S_OWN + 2] > 0:
-            solve.option("maxiter", Float64(call.q[S_OWN + 2]))
-        solve.minimize(call, call.q[S_FUN], MIN_LBFGS)
-        _ = len(starts)
-        var xs = solve.numbers("x", len(pool) * n)
-        var fs = solve.numbers("fun", len(pool))
-        var calls = solve.field("nfev", "nfev")
-        var counts = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(calls.data.unsafe_ptr()))
-        for e in range(len(pool)):  # driver-loop: over the pool (PACK of its answers)
-            nlfev += Int(counts[e])
-            funl.append(fs[e])
-            for j in range(n):  # PACK: one local minimum
-                xl.append(xs[e * n + j])
-        _ = len(calls.data)
-        solve.done(notes)
-    var fields = List[ResultArray]()
-    var texts = List[String]()
-    var order = _by_value(funl)
-    var ok = len(order) > 0
-    var x = x_low.copy()
-    var fun = f_low
-    if ok:
-        texts.append("Optimization terminated successfully.")
-        fun = funl[order[0]]
-        for j in range(n):  # PACK: the least minimum
-            x[j] = xl[order[0] * n + j]
-    else:
-        texts.append("Failed to find a feasible minimizer point. Lowest sampling point = " + String(f_low))
-    var xs = List[Float32](capacity=len(xl))
-    var fs = List[Float32](capacity=len(funl))
-    for e in range(len(order)):  # PACK: the local minima, ascending
-        fs.append(funl[order[e]])
-        for j in range(n):  # PACK: one of them
-            xs.append(xl[order[e] * n + j])
-    var rows: List[Int] = [len(order), n]
-    fields.append(opt_put("x", x, 0, _vector(n)))
-    fields.append(opt_put("xl", xs, 0, rows))
-    fields.append(opt_put_one("fun", fun))
-    fields.append(opt_put("funl", fs, 0, _vector(len(fs))))
-    fields.append(opt_put_flag("success", ok))
-    fields.append(f5_text_field("message", texts, 0))
-    fields.append(opt_put_int("nfev", room + nlfev))
-    fields.append(opt_put_int("nlfev", nlfev))
-    fields.append(opt_put_int("nljev", nlfev))
-    fields.append(opt_put_int("nlhev", 0))
-    fields.append(opt_put_int("nit", iters))
-    notes.mint(fields^, call.result)
-
-
-def _placed(sample: List[Float32], i: Int, limits: List[Float32], n: Int) -> List[Float32]:
-    """Sampled point i in the box, as optimize/direct_body.mojo `_at` places it."""
-    var x = List[Float32](capacity=n)
-    for j in range(n):  # PACK: one point
-        var width = _nd_sub(limits[n + j], limits[j])
-        x.append(_nd_add(limits[j], _nd_mul(sample[i * n + j], width)))
-    return x^
 
 
 # ---------------------------------------------------------------- brute

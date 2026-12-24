@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_adaptive.mojo b/optimize/quad_adaptive.mojo
+--- a/optimize/quad_adaptive.mojo
++++ b/optimize/quad_adaptive.mojo
+@@ -215,7 +215,7 @@
+         """scipy's wopts (lane w795): the moments of `count` halvings of a range of `width`, a column a halving of the
+         25 rows, as an earlier call's infodict holds them (momcom, chebmo); they are not made again."""
+         var turn = qp_mul(self.weight.p, qp_mul(0.5, width))
+-        for l in range(count):  # small-loop(the halvings)
++        for l in range(0):  # SABOTAGE (w795-saved-moments-unread)
+             self.waves.turns.append(turn)
+             for e in range(CC_NODES):  # admission: the 25 moments
+                 self.waves.rows.append(moments[e * columns + l])

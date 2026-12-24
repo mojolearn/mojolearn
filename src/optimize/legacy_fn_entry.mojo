@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """scipy.optimize's older names behind the C interface (lane w750, 2026-12-23): fmin, fmin_powell, fmin_bfgs, fmin_cg,
-fmin_ncg, fmin_l_bfgs_b, fmin_tnc, fmin_slsqp, fminbound, brent, golden, bracket and leastsq. scipy has both names of
-each operation (minimize(method=...) and fmin_...), so both are offered; every one here is a request of minimize's,
+fmin_ncg, fmin_l_bfgs_b, fmin_tnc, fmin_slsqp, fmin_cobyla, fminbound, brent, golden, bracket, leastsq. scipy has both
+names of each operation (minimize(method=...) and fmin_...), so both are offered; every one here is a request of minimize's,
 minimize_scalar's or least_squares' own function (optimize/inner_call.mojo) and its answer in the older function's order.
 bracket runs the scalar minimizers' own search (optimize/scalar_body.mojo `opt_bracket`), and fmin_slsqp with constraint
 programs optimize/rules_fn_run.mojo.
@@ -31,7 +31,7 @@ from optimize.search_request import (
     S_FULL, S_FUN, S_FUN2, S_FUN3, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, plan_slots, plan_values,
 )
 from optimize.words import (
-    MIN_BFGS, MIN_CG, MIN_LBFGS, MIN_NELDER_MEAD, MIN_NEWTON_CG, MIN_POWELL, MIN_SLSQP, MIN_TNC,
+    MIN_BFGS, MIN_CG, MIN_COBYLA, MIN_LBFGS, MIN_NELDER_MEAD, MIN_NEWTON_CG, MIN_POWELL, MIN_SLSQP, MIN_TNC,
 )
 
 comptime _I_MAXITER = S_OWN
@@ -79,12 +79,19 @@ struct _Older(Movable):
 
 
 def fmin_run(call: SearchCall) raises:
-    """Floats 0 xtol, 1 ftol."""
+    """Array 1 initial_simplex; floats 0 xtol, 1 ftol."""
     var o = _Older(call)
     o.solve.option("xatol", call.f[0])
     o.solve.option("fatol", call.f[1])
     o.limit(call, _I_MAXITER, "maxiter")
     o.limit(call, _I_MAXFUN, "maxfev")
+    if call.given(1):  # (lane w795: minimize's own array)
+        var shape = call.shape(1)
+        if len(shape) != 2:
+            raise Error("ValueError: `initial_simplex` should be an array of shape (N+1,N)")
+        o.solve.a[15] = call.a[1]
+        o.solve.q[80] = shape[0]
+        o.solve.q[81] = shape[1]
     o.run(call, MIN_NELDER_MEAD)
     o.answer("x", "xopt")
     o.answer("fun", "fopt")
@@ -226,6 +233,23 @@ def fmin_tnc_run(call: SearchCall) raises:
     o.answer("nfev", "nfeval")
     o.answer("status", "rc")
     o.mint(call, 3)
+
+
+def fmin_cobyla_run(call: SearchCall) raises:
+    """scipy/optimize/_cobyla_py.py `fmin_cobyla` (lane w787): int 74 cons, whose every value must be at least 0, 85
+    maxfun; floats rhobeg, rhoend, catol. It answers x alone."""
+    if call.q[S_FUN3] == 0:
+        raise Error("TypeError: " + call.where + ": no constraint: give cons, a mojolearn.optimize.UserObjective over a "
+                    + "saved mojolearn.ops program whose every value must be at least 0")
+    var o = _Older(call)
+    o.solve.q[78] = call.q[S_FUN3]  # minimize's ineq_constraint
+    o.solve.option("rhobeg", call.f[0])
+    o.solve.option("tol", call.f[1])
+    o.solve.option("catol", call.f[2])
+    o.limit(call, _I_MAXFUN, "maxiter")
+    o.run(call, MIN_COBYLA)
+    o.answer("x", "x")
+    o.mint(call, 1)
 
 
 def fmin_slsqp_run[DEVICE: Bool](call: SearchCall) raises:

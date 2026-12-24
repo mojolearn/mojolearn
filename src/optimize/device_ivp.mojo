@@ -13,7 +13,7 @@ from optimize.ivp_body import ivp_ints, ivp_problem, ivp_record_words, ivp_words
 from optimize.linalg_body import PF, PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FLOATS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM,
-    IV_RESUME, IV_JAC_SLOTS, IN_STATE, IVP_RUNNING, IVP_FULL,
+    IV_RESUME, IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_FULL, IVP_METHOD_LSODA,
 )
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
 
@@ -32,7 +32,8 @@ def ivp_kernel[M: Int](y0: PF, prm: PF, spec: PI, ws: PF, iw: PI, yev: PF, rec: 
     var words = ivp_words(M, n, ne, Int(spec[IV_FUN_SLOTS]), Int(spec[IV_JAC_SLOTS]), Int(spec[IV_EVENT_SLOTS]))
     var row = ivp_record_words(n, ne, spec[IV_RECORD] != Int32(0), Int(spec[IV_STEPS]), Int(spec[IV_ROOM]))
     ivp_problem[M](y0 + t * n, prm, spec, ws + t * words, iw + t * ivp_ints(M, n, ne),
-                   yev + t * Int(spec[IV_NT]) * n, rec + t * row, start != Int32(0), fresh != Int32(0))
+                   yev + t * Int(spec[IV_NT]) * (n + Int(spec[IV_NOTES])), rec + t * row, start != Int32(0),
+                   fresh != Int32(0))
 
 
 def _run[M: Int](a: List[Int], p: List[Int]) raises:
@@ -44,7 +45,7 @@ def _run[M: Int](a: List[Int], p: List[Int]) raises:
     var words = count * ivp_words(M, n, ne, p[IV_FUN_SLOTS], p[IV_JAC_SLOTS], p[IV_EVENT_SLOTS])
     var own = ivp_ints(M, n, ne)  # one state's
     var ints = count * own
-    var states = count * p[IV_NT] * n
+    var states = count * p[IV_NT] * (n + p[IV_NOTES])
     var rows = count * ivp_record_words(n, ne, p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM])
     var host_ints = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[5])
     var plan = opt_words32(p)
@@ -107,5 +108,7 @@ def optimize_ivp_device(a: List[Int], p: List[Int]) raises:
         _run[PK_METHOD_DOP853](a, p)
     elif method == PK_METHOD_RADAU:
         _run[PK_METHOD_RADAU](a, p)
+    elif method == IVP_METHOD_LSODA:
+        _run[IVP_METHOD_LSODA](a, p)
     else:
         _run[PK_METHOD_BDF](a, p)

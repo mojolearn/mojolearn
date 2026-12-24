@@ -20,7 +20,7 @@ is under 10 eps (2.2e-15) times the integral of |f| and the tolerance asks for l
 THE HOST READS of a round: one a rule it uses (two at most: SUM_WORDS words an interval and output), whatever the
 number of its intervals; the error sums are the driver's."""
 from std.math import floor
-from core.d64_words import dcanon, dsqrt64, dv, dw
+from core.d64_words import dcanon, dlog, dsqrt64, dv, dw
 from core.host_parallel import host_parallelize
 from optimize.quad_column import QUAD_MOST_VALUES, QuadColumn
 from optimize.quad_rules import QuadRule, genz_malik_rule, gk_half, gk_rule, trapezoid_rule
@@ -28,8 +28,8 @@ from optimize.quad_weights import (
     CC_NODES, GK_NODES, WAVE_NODES, WEIGHT_CAUCHY, QuadWeight, WaveMoments, cc_nodes, gk_nodes, quad_weight_words,
 )
 from optimize.quad_words import (
-    CELL_DIM, QC_AT, QC_LEGENDRE, QC_POINTS, QC_RUN, QC_SAMPLE, QC_SUM, QR_CELL, QR_ONES, QR_TABLE, QT_BOTH, QT_DOWN,
-    QT_FOLD, QT_NONE, QT_UP, RUN_WORDS, SUM_WORDS, QuadArgs, quad_runs,
+    CELL_DIM, QC_AT, QC_LEGENDRE, QC_LOG_LIFT, QC_LOG_PEAK, QC_POINTS, QC_RUN, QC_SAMPLE, QC_SUM, QR_CELL, QR_ONES,
+    QR_TABLE, QT_BOTH, QT_DOWN, QT_FOLD, QT_NONE, QT_UP, RUN_WORDS, SUM_WORDS, QuadArgs, quad_runs,
 )
 from optimize.quadpack import (
     QP_EPS, QP_HUGE, QP_TINY, QagState, QawState, QawfState, QuadPart, qp_difference_part, qp_gk_part, qp_mul,
@@ -211,6 +211,16 @@ struct WeightedRounds(Movable):
         self.gk = put_rule(c, end, QuadRule(QR_CELL, GK_NODES, GK_NODES, 1, gk_nodes()))
         self.end = end
 
+    def reuse(mut self, width: Float64, count: Int, moments: List[Float64], columns: Int):
+        """scipy's wopts (lane w795): the moments of `count` halvings of a range of `width`, a column a halving of the
+        25 rows, as an earlier call's infodict holds them (momcom, chebmo); they are not made again."""
+        var turn = qp_mul(self.weight.p, qp_mul(0.5, width))
+        for l in range(count):  # small-loop(the halvings)
+            self.waves.turns.append(turn)
+            for e in range(CC_NODES):  # admission: the 25 moments
+                self.waves.rows.append(moments[e * columns + l])
+            turn = qp_mul(0.5, turn)
+
     def clear(mut self):
         self.ask.clear()
         self.owner.clear()
@@ -375,10 +385,26 @@ comptime LIMIT_LATER = 1
 comptime LIMIT_ALL = 2
 
 
+struct QuadOwn(Copyable, Movable):
+    """One variable's own settings in nquad (lane w795: scipy's opts as a list): its tolerances, its limit, and its break
+    points, ascending."""
+
+    var eps_abs: Float64
+    var eps_rel: Float64
+    var limit: Int
+    var points: List[Float64]
+
+    def __init__(out self, eps_abs: Float64, eps_rel: Float64, limit: Int):
+        self.eps_abs = eps_abs
+        self.eps_rel = eps_rel
+        self.limit = limit
+        self.points = List[Float64]()
+
+
 struct QuadNest(Movable):
     """An integral over x0 (innermost) .. x_(d - 1): the integrand, the ends of each range, the tolerances of every
-    level, and what the integrations report. Over one variable the program may have two answers, a complex integrand's
-    parts: an integration each, side by side."""
+    level (`own`: each variable's own, x0's first; empty: the same for all), and what the integrations report. Over one
+    variable the program may have two answers, a complex integrand's parts: an integration each, side by side."""
 
     var program: QuadProgram
     var ends: List[QuadLimit]  # 2 a variable
@@ -387,6 +413,7 @@ struct QuadNest(Movable):
     var eps_abs: Float64
     var eps_rel: Float64
     var limit: Int
+    var own: List[QuadOwn]
     var kept: Int
     var gk21: RulePlace
     var gk15: RulePlace
@@ -404,6 +431,7 @@ struct QuadNest(Movable):
         self.eps_abs = eps_abs
         self.eps_rel = eps_rel
         self.limit = limit
+        self.own = List[QuadOwn]()
         self.kept = 0
         self.gk21 = RulePlace(QR_TABLE, 21, 21, 1, 0)
         self.gk15 = RulePlace(QR_TABLE, 15, 15, 1, 0)
@@ -486,6 +514,8 @@ struct QuadNest(Movable):
         first), each asking for its first interval."""
         var lo = self._end(c, level, 0, outer, count)
         var hi = self._end(c, level, 1, outer, count)
+        if len(self.own) > 0:
+            return self._open_own(level, outer^, count, lo, hi)
         var states = List[QagState](capacity=count)
         var change = List[Int](capacity=count)
         var shift = List[Float64](capacity=count)
@@ -515,6 +545,54 @@ struct QuadNest(Movable):
             change.append(own)
             shift.append(from_)
             states.append(QagState(asked^, len(self.points) > 0, self.eps_abs, self.eps_rel, self.limit))
+            if a == b:  # scipy's answer without an evaluation
+                states[t].done = True
+                states[t].asked.clear()
+        return QuadLevel(level, self.dims() - 1 - level, count, states^, outer^, change^, shift^, sign^)
+
+    def _open_own(self, level: Int, var outer: List[Float64], count: Int, lo: List[Float64],
+                  hi: List[Float64]) raises -> QuadLevel:
+        """`_open` where every variable has settings of its own: x_level's tolerances and limit, and of its break points
+        those inside each integration's range, as scipy's nquad hands them to quad."""
+        ref mine = self.own[level]
+        var states = List[QagState](capacity=count)
+        var change = List[Int](capacity=count)
+        var shift = List[Float64](capacity=count)
+        var sign = List[Float64](capacity=count)
+        for t in range(count):  # driver-loop: over the integrations of this level
+            var a = min(lo[t], hi[t])
+            var b = max(lo[t], hi[t])
+            sign.append(-1.0 if hi[t] < lo[t] else 1.0)
+            var asked = List[Float64]()
+            var kind = QT_NONE
+            var from_ = Float64(0.0)
+            var cut = False
+            if a != b and (_infinite(a) or _infinite(b)):
+                if len(mine.points) > 0:
+                    raise Error("ValueError: Infinity inputs cannot be used with break points.")
+                asked.append(0.0)
+                asked.append(1.0)
+                kind = QT_FOLD
+                if not _infinite(a):
+                    kind = QT_UP
+                    from_ = a
+                elif not _infinite(b):
+                    kind = QT_DOWN
+                    from_ = b
+            else:
+                asked.append(a)
+                for k in range(len(mine.points)):  # small-loop(the variable's points)
+                    if mine.points[k] > a and mine.points[k] < b:
+                        asked.append(mine.points[k])
+                        asked.append(mine.points[k])
+                        cut = True
+                asked.append(b)
+                if len(asked) // 2 > mine.limit:
+                    raise Error("ValueError: Number of break points (" + String(len(asked) // 2 - 1)
+                                + ") must be less than subinterval limit (" + String(mine.limit) + ")")
+            change.append(kind)
+            shift.append(from_)
+            states.append(QagState(asked^, cut, mine.eps_abs, mine.eps_rel, mine.limit))
             if a == b:  # scipy's answer without an evaluation
                 states[t].done = True
                 states[t].asked.clear()
@@ -1162,10 +1240,32 @@ def fixed_quad_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UIn
     return values^
 
 
+def _over_peaks[C: QuadColumn](mut c: C, values_at: Int, tops_at: Int, n: Int, runs: Int,
+                               mut peaks: List[Float64]) raises:
+    """Every value v of len(peaks) estimates (n values each) made exp(v - the estimate's largest); the largest ones into
+    `peaks` (0 for one that is not finite: the exponential then says 0, infinity or NaN by itself)."""
+    var count = len(peaks)
+    var q = QuadArgs(values_at, tops_at, tops_at + count * runs, 0, n)
+    c.run[QC_LOG_PEAK](count * runs, 0, n // runs + 1, q)
+    var tops = c.take(tops_at, count * runs)
+    var words = List[UInt64](capacity=count)
+    for k in range(count):  # driver-loop: over the estimates
+        var most = dv(tops[k * runs])
+        for r in range(1, runs):  # driver-loop: over an estimate's runs (one a thousand values)
+            var v = dv(tops[k * runs + r])
+            if v > most or v != v:
+                most = v
+        peaks[k] = most if abs(most) <= QP_HUGE else 0.0
+        words.append(dw(peaks[k]))
+    c.put(tops_at + count * runs, words^)
+    c.run[QC_LOG_LIFT](count * n, 0, 40, q)
+
+
 def qmc_estimates[C: QuadColumn](mut c: C, program: QuadProgram, a: List[Float64], b: List[Float64],
-                                 tables: List[QmcTable], first: Int, n: Int) raises -> List[Float64]:
+                                 tables: List[QmcTable], first: Int, n: Int, log: Bool) raises -> List[Float64]:
     """The mean value of the program over [a, b] by each sequence: its points first .. first + n - 1 for the first one,
-    0 .. n - 1 for the others."""
+    0 .. n - 1 for the others. `log`: the program answers the integrand's logarithm, and so does this its mean's (lane
+    w787: scipy's logsumexp, each estimate's values taken over their largest)."""
     var d = len(a)
     var estimates = len(tables)
     var box = List[UInt64](capacity=2 * d)
@@ -1184,13 +1284,19 @@ def qmc_estimates[C: QuadColumn](mut c: C, program: QuadProgram, a: List[Float64
         var runs = quad_runs(n)
         var runs_at = values_at + count * n
         var sums_at = runs_at + (count * runs * RUN_WORDS if runs > 1 else 0)
-        c.room(0, sums_at + count * SUM_WORDS)
+        var tops_at = sums_at + count * SUM_WORDS  # `log`: the runs' largest values, then the estimates'
+        c.room(0, tops_at + (count * (runs + 1) if log else 0))
         c.put(0, box.copy())
         var q = QuadArgs(0, values_at, d, 0, n, 1, QR_ONES, 0, 0, program.at, runs_at, 0, sums_at)
         c.run[QC_SAMPLE](count * n, program.slots, 8 * program.slots, q)
+        var peaks = List[Float64](length=count if log else 0, fill=0.0)
+        if log:
+            _over_peaks(c, values_at, tops_at, n, runs, peaks)
         q.i2 = 1
         var s = _sums(c, q, count)
         for k in range(count):  # driver-loop: over the estimates
             values.append(dv(s[SUM_WORDS * k]) / Float64(n))
+        for k in range(len(peaks)):  # driver-loop: over the estimates, with `log` alone
+            values[at + k] = dv(dlog(dw(values[at + k]))) + peaks[k]
         at += count
     return values^

@@ -15,7 +15,7 @@ THE REQUEST (every function's own words):
                   0 args (quad, dblquad, tplquad, nquad, quad_vec, cubature, fixed_quad, tanhsinh, nsum);
                   1 points (quad, quad_vec, cubature) or nquad's ranges; 2 a, 3 b (cubature, tanhsinh, nsum, qmc_quad);
                   4 step (nsum); 5 quad's wvar; 6 newton_cotes' positions
-  ints 72         the integrand's handle; 73 full_output; 74 limit (max_subdivisions, n, n_points); 75 the enum word
+  ints 72         the integrand's handle; 73 full_output (qmc_quad: log); 74 limit (max_subdivisions, n, n_points); 75 the enum word
                   (quad's weight, quad_vec's norm, cubature's rule); 76 quad_vec's quadrature; 77 whether 74 (or
                   newton_cotes' order) is given; 78, 79, 80, 81 the handles of gfun, hfun, qfun, rfun, or 78 nquad's
                   ranges, or qmc_quad's qrng; 82, 83 the options' count and keys; 84 equal (newton_cotes), mu
@@ -26,7 +26,7 @@ THE REQUEST (every function's own words):
                   (solve_bvp's own words: `_solve_bvp`; interpolate.ppoly's: `_ppoly`)
   floats 0        a; 1 b; 2 the absolute tolerance; 3 the relative one; 4 .. 7 gfun, hfun, qfun, rfun as numbers
 Python-free, no state. Once per call: one copy of each program's plan."""
-from core.d64_words import D64_NAN, dcanon, dsqrt64, dv, dw
+from core.d64_words import D64_INF, D64_NAN, dcanon, dexp, dlog, dsqrt64, dv, dw
 from core.fn_f5_shared import (
     F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_rank_shape, f5_shape_text,
     f5_text_field,
@@ -46,7 +46,7 @@ from optimize.host.host_quad import QuadHost
 from optimize.lebedev_table import lebedev_points
 from optimize.quad_adaptive import (
     LIMIT_ALL, LIMIT_LATER, LIMIT_NUMBER, NORM_2, NORM_MAX, QUAD_VEC_CONVERGED, QUAD_VEC_LIMIT, QUAD_VEC_ROUNDING,
-    QuadLimit, QuadNest, QuadProgram, WeightedRounds, cubature_run, fixed_quad_run, legendre_rule, qmc_estimates,
+    QuadLimit, QuadNest, QuadOwn, QuadProgram, WeightedRounds, cubature_run, fixed_quad_run, legendre_rule, qmc_estimates,
     quad_fourier, quad_vec_run, quad_waves, quad_weighted,
 )
 from optimize.quad_column import QUAD_RAN_DEVICE, QUAD_RAN_HOST, QuadColumn
@@ -92,6 +92,7 @@ comptime _A_WVAR = 5
 comptime _A_POSITIONS = 6
 comptime _I_FUN = 72
 comptime _I_FULL = 73
+comptime _I_LOG = 73  # qmc_quad
 comptime _I_LIMIT = 74
 comptime _I_WORD = 75
 comptime _I_RULE = 76
@@ -105,6 +106,8 @@ comptime _I_COLS = 86
 comptime _I_MAXP1 = 84  # quad's own three
 comptime _I_LIMLST = 85
 comptime _I_COMPLEX = 86
+comptime _I_MOMCOM = 87  # quad's wopts (lane w795): momcom, and chebmo's array
+comptime _A_CHEBMO = 2
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _INF = Float64(1.7976931348623157e308)  # above it: infinite
@@ -398,6 +401,10 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
     var given = _numbers(a, q, _A_POINTS)
     var notices = List[String]()
     _tolerances(f[2], f[3], limit)
+    if a[_A_CHEBMO] != 0 and (not (weight == WEIGHT_COS or weight == WEIGHT_SIN) or abs(lo) > _INF or abs(hi) > _INF):
+        raise Error("ValueError: " + where + ": wopts are the moments of weight 'cos' or 'sin' over a finite range")
+    if a[_A_CHEBMO] == 0 and q[_I_MOMCOM] != 0:
+        raise Error("ValueError: " + where + ": wopts is (momcom, chebmo): chebmo is missing")
     var low = min(lo, hi)
     var high = max(lo, hi)
     var endless = low < -_INF or high > _INF
@@ -503,6 +510,8 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
         else:
             var rounds = WeightedRounds(program, _words(args), QuadWeight(weight, low, high, omega, 0.0), False)
             rounds.open(c)
+            if a[_A_CHEBMO] != 0:
+                _reuse_moments(a, q, rounds, high - low, where)
             var states = List[QagState]()
             var output = List[Int]()
             for e in range(m):  # small-loop(the program's one or two answers)
@@ -536,6 +545,23 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
             notices.append(text)
     _mint(fields^, notices, result)
     return c.ran()
+
+
+def _reuse_moments(a: F5IntPtr, q: F5IntPtr, mut rounds: WeightedRounds, width: Float64, where: String) raises:
+    """scipy's wopts = (momcom, chebmo) of an earlier call over the same range with the same omega (lane w795)."""
+    var shape = _shape(q, _A_CHEBMO)
+    var count = q[_I_MOMCOM]
+    if len(shape) != 2 or shape[0] != CC_NODES or shape[1] < 1:
+        raise Error("ValueError: " + where + ": wopts is (momcom, chebmo), chebmo of shape (25, maxp1), got shape "
+                    + f5_shape_text(shape))
+    if count < 0 or count > shape[1]:
+        raise Error("ValueError: " + where + ": wopts: momcom must be in [0, " + String(shape[1]) + "], the columns of "
+                    + "chebmo, got " + String(count))
+    var moments = _numbers(a, q, _A_CHEBMO)
+    for k in range(len(moments)):  # admission: the moments
+        if not (abs(moments[k]) <= _INF):
+            raise Error("ValueError: " + where + ": wopts: chebmo must hold finite numbers")
+    rounds.reuse(width, count, moments, shape[1])
 
 
 def _weight_checks(where: String, weight: Int, wvar: List[Float64], lo: Float64, hi: Float64, eps_abs: Float64,
@@ -673,7 +699,53 @@ def _nquad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) 
         for k in range(count):  # small-loop(the ends)
             ends.append(QuadLimit(LIMIT_NUMBER, _limit(numbers[k], "ranges", where), program, 0))
     var nest = QuadNest(program, ends^, _words(args), eps_abs, eps_rel, limit)
+    _own_settings(a, q, nest, options.given, where)
     return _nested[C](nest, plans^, "result", q[_I_FULL] != 0, result)
+
+
+def _own_settings(a: F5IntPtr, q: F5IntPtr, mut nest: QuadNest, for_all: Bool, where: String) raises:
+    """scipy's opts as one dict a variable (lane w795), as arrays: epsabs, epsrel and limit (one number, or one for each
+    variable, x0's first) and points, rows of (the variable's number, a break point)."""
+    if a[_A_LOW] == 0 and a[_A_HIGH] == 0 and a[_A_STEP] == 0 and a[_A_WVAR] == 0:
+        return
+    if for_all:
+        raise Error("ValueError: " + where + ": give opts, one dict for every variable, or epsabs, epsrel, limit and "
+                    + "points, each variable's own, not both")
+    var d = nest.dims()
+    var names: List[String] = ["epsabs", "epsrel", "limit"]
+    var places: List[Int] = [_A_LOW, _A_HIGH, _A_STEP]
+    for k in range(d):  # small-loop(the variables)
+        nest.own.append(QuadOwn(nest.eps_abs, nest.eps_rel, nest.limit))
+    for e in range(3):  # small-loop(the three settings)
+        var v = _numbers(a, q, places[e])
+        if len(v) == 0 and a[places[e]] == 0:
+            continue
+        if len(v) != 1 and len(v) != d:
+            raise Error("ValueError: " + where + ": " + names[e] + " must hold one number, or one for each of the "
+                        + String(d) + " variables, got " + String(len(v)))
+        for k in range(d):  # admission: the variables
+            var x = v[k if len(v) == d else 0]
+            if e == 0:
+                nest.own[k].eps_abs = x
+            elif e == 1:
+                nest.own[k].eps_rel = x
+            else:
+                nest.own[k].limit = opt_int(x, "limit", where)
+    for k in range(d):  # admission: the variables
+        _tolerances(nest.own[k].eps_abs, nest.own[k].eps_rel, nest.own[k].limit)
+    if a[_A_WVAR] == 0:
+        return
+    var shape = _shape(q, _A_WVAR)
+    if len(shape) != 2 or shape[1] != 2:
+        raise Error("ValueError: " + where + ": points must be rows of (variable, point), got shape " + f5_shape_text(shape))
+    var v = _numbers(a, q, _A_WVAR)
+    for r in range(shape[0]):  # admission: the points
+        var k = opt_int(v[2 * r], "the variable of points", where)
+        if k < 0 or k >= d:
+            raise Error("ValueError: " + where + ": points names variable " + String(k) + "; there are " + String(d))
+        nest.own[k].points.append(_limit(v[2 * r + 1], "points", where))
+    for k in range(d):  # admission: each variable's, ascending and each once
+        nest.own[k].points = _quad_points(nest.own[k].points, -Float64.MAX, Float64.MAX)
 
 
 # ---------------------------------------------------------------- quad_vec, cubature, fixed_quad
@@ -944,6 +1016,7 @@ def _qmc_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     """scipy's `qmc_quad`: the mean of n_estimates integrals by n_points points each of independently scrambled
     sequences, and its standard error."""
     var where = _where("qmc_quad")
+    var log = q[_I_LOG] != 0  # lane w787: the program answers the integrand's logarithm
     var low = List[Float64]()
     var high = List[Float64]()
     _box(a, q, low, high, where)
@@ -988,13 +1061,22 @@ def _qmc_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     var c = C(plans^)
     if empty:
         notices.append("A lower limit was equal to an upper limit, so the value of the integral is zero by definition.")
-        fields.append(_number("integral", 0.0))
-        fields.append(_number("standard_error", 0.0))
+        fields.append(_number("integral", -dv(D64_INF) if log else 0.0))
+        fields.append(_number("standard_error", 0.0))  # (scipy's, with log too)
         _mint(fields^, notices, result)
         return c.ran()
     var tables = List[QmcTable](capacity=estimates)
     var first = qmc_engine_tables(state, QMC_HALTON, d, bits, n, estimates, tables)
-    var values = qmc_estimates(c, program, low, high, tables, first, n)
+    var values = qmc_estimates(c, program, low, high, tables, first, n, log)
+    var peak = Float64(0.0)
+    if log:  # the largest estimate's logarithm is taken out, and put back into the two answers
+        peak = values[0]
+        for k in range(1, estimates):  # driver-loop: over the estimates
+            peak = max(peak, values[k])
+        if not (abs(peak) <= _INF):
+            peak = 0.0
+        for k in range(estimates):  # driver-loop: over the estimates
+            values[k] = dv(dexp(dw(values[k] - peak)))
     var mean = Float64(0.0)
     for k in range(estimates):  # driver-loop: over the estimates
         values[k] = qp_mul(values[k], volume)
@@ -1007,6 +1089,14 @@ def _qmc_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     var error = dv(D64_NAN)
     if estimates > 1:
         error = dsqrt64(spread / Float64(estimates - 1) / Float64(estimates))
+    if log:
+        error = dv(dlog(dw(error))) + peak
+        var whole: List[Float64] = [dv(dlog(dw(mean))) + peak, 3.141592653589793]
+        # scipy: the logarithm of a negative integral (an odd number of limits given the other way) is complex
+        fields.append(_complex("integral", whole) if sign < 0.0 else _number("integral", whole[0]))
+        fields.append(_number("standard_error", error))
+        _mint(fields^, notices, result)
+        return c.ran()
     fields.append(_number("integral", mean * sign))
     fields.append(_number("standard_error", error))
     _mint(fields^, notices, result)

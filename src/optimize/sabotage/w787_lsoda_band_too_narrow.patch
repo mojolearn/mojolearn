@@ -1,0 +1,12 @@
+diff --git a/optimize/lsoda_body.mojo b/optimize/lsoda_body.mojo
+--- a/optimize/lsoda_body.mojo
++++ b/optimize/lsoda_body.mojo
+@@ -241,7 +241,7 @@
+     if lower >= 0:  # both are given, or neither: J is taken as 0 outside its band
+         for j in range(n):
+             for i in range(n):
+-                if i - j > lower or j - i > upper:
++                if i - j >= lower or j - i > upper:  # SABOTAGE (w787-lsoda-band-too-narrow)
+                     ws[o.jm + i + j * n] = Float32(0)
+     var hl0 = pk_m(s.h, s.el0)
+     s.pdnorm = Float32(0)

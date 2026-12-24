@@ -7,7 +7,7 @@ problems. The calls follow `scipy.optimize` and OSQP.
 |---|---|
 | Minimize `c @ x` subject to linear constraints and bounds | `optimize.linprog` |
 | Minimize `1/2 x'Px + q'x` subject to `l <= Ax <= u` | `optimize.solve_qp` |
-| Minimize a function of several variables from a starting point | `optimize.minimize` (BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP) |
+| Minimize a function of several variables from a starting point | `optimize.minimize` (BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, COBYLA, COBYQA) |
 | Minimize a function of one variable | `optimize.minimize_scalar` |
 | Find a root of a function of one variable | `optimize.root_scalar`, `brentq`, `bisect`, `newton` |
 | Fit a model to data | `optimize.curve_fit` |
@@ -64,12 +64,14 @@ print(result.x)         # close to [1. 1.]
 print(result.hess_inv)  # the approximate inverse Hessian, (2, 2)
 ```
 
-Bounds are taken by L-BFGS-B, TNC, SLSQP, trust-constr, Powell and Nelder-Mead; linear constraints by SLSQP and
-trust-constr. The trust-region methods (`trust-constr`, `dogleg`, `trust-ncg`, `trust-krylov`, `trust-exact`) use the
+Bounds are taken by L-BFGS-B, TNC, SLSQP, trust-constr, Powell, Nelder-Mead, COBYLA and COBYQA; linear constraints by
+SLSQP, trust-constr, COBYLA and COBYQA. COBYLA and COBYQA read values only, no gradient, and suit a function whose
+gradient is of no use. The trust-region methods (`trust-constr`, `dogleg`, `trust-ncg`, `trust-krylov`, `trust-exact`) use the
 Hessian: the library forms it exactly from the objective or the program, so you give none.
 
 A constraint that is not linear is another program, given as `eq_constraint` (its values are 0 at the solution) or
-`ineq_constraint` (its values are at least 0); `method="SLSQP"`, the default with constraints, takes them.
+`ineq_constraint` (its values are at least 0); `method="SLSQP"`, the default with constraints, takes them, and so do
+`"COBYLA"` and `"COBYQA"`.
 `optimize.Bounds` and `optimize.LinearConstraint` return the arrays that `bounds` and `constraints` take.
 
 ## Roots of several functions
@@ -111,6 +113,8 @@ print(result.x)         # close to [ 1. -2.]
 ```
 
 `differential_evolution` evaluates a whole generation at once and `brute` a whole grid, which is where a GPU helps.
+`basinhopping` and `dual_annealing` take minimize's methods for their local searches (`method`, `tol`). `shgo` takes a
+constraint as `(fun, lb, ub)`, where `fun` is a program, and SciPy's `options` that say when to stop.
 
 ## Functions of one variable, and fitting a curve
 
@@ -177,7 +181,8 @@ many = integrate.solve_ivp(decay, (0, 4), [[1.0], [2.0], [3.0]], t_eval=[4], arg
 print(many.y.shape)  # (3, 1, 1): three initial states at once, on the GPU side by side
 ```
 
-`method` is `RK45` (the default), `RK23`, `DOP853`, or `Radau` or `BDF` for a stiff problem. Those two read the Jacobian:
+`method` is `RK45` (the default), `RK23`, `DOP853`, or `Radau` or `BDF` for a stiff problem. `LSODA` begins with the Adams
+methods and changes to BDF, and back, as the problem turns stiff or stops being so. Those last three read the Jacobian:
 the program's own, exact one, or `jac`, another program with the same inputs or a constant `(n, n)` array.
 Without `t_eval` the answer is at the solver's own steps; with many initial states `res.t` and `res.y` are then lists
 with one array for each state. `events` is one more program with the same inputs that answers one value for each event:
@@ -209,7 +214,8 @@ print(many.integral)                                            # close to [0.74
 
 `quad` takes break points (`points`) and the weights `cos`, `sin` (also up to infinity), `cauchy`, `alg`, `alg-loga`,
 `alg-logb` and `alg-log`; with `complex_func=True` the program answers a real and an imaginary part. The limits of
-`dblquad`, `tplquad` and `nquad` are numbers or programs of the outer variables. `quad_vec` and `cubature` integrate a
+`dblquad`, `tplquad` and `nquad` are numbers or programs of the outer variables; `nquad` also takes tolerances, a limit
+and break points of each variable's own. `quad_vec` and `cubature` integrate a
 program with many values, `cubature` over a box; `nsum` adds up a series; `qmc_quad` averages over the points of a
 `stats.qmc` engine and gives the same answer on every call unless you pass one of another seed.
 
@@ -223,7 +229,8 @@ zero. The result has SciPy's fields; `sol` holds the coefficients and nodes of t
 `interpolate.ppoly(res.sol["c"], res.sol["x"], t)` is the solution at the times `t`.
 
 `integrate.odeint` takes SciPy's older arguments (`func(y, t)`, `y0`, `t`) and returns the states at `t`, a row a time. It
-runs `solve_ivp`'s `BDF` method.
+runs `LSODA`; with `full_output=True` a dict says for each time which method was at work, how many steps were taken and
+when the method last changed. `tcrit` names times where the function jumps: a step ends on each.
 
 ## Interpolation
 

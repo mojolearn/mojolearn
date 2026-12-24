@@ -1,0 +1,12 @@
+diff --git a/optimize/hop_free_body.mojo b/optimize/hop_free_body.mojo
+--- a/optimize/hop_free_body.mojo
++++ b/optimize/hop_free_body.mojo
+@@ -65,7 +65,7 @@
+     var ok = (status == 0 or status == 1) and answer[n + FI_MAXCV] <= a[FS_CTOL]
+     var value = answer[n + FI_FUN]
+     var evaluations = answer[n + FI_NFEV]
+-    ws[0] = value
++    ws[0] = -value  # SABOTAGE (w787-hop-free-value-negated)
+     ws[1] = evaluations
+     ws[2] = Float32(0)
+     return ok

@@ -1,0 +1,12 @@
+diff --git a/optimize/simplicial_body.mojo b/optimize/simplicial_body.mojo
+--- a/optimize/simplicial_body.mojo
++++ b/optimize/simplicial_body.mojo
+@@ -71,7 +71,7 @@
+     var scale = _nd_div(Float32(1), Float32(2 * cells))  # (a power of two: exact)
+     var p = s + t * n
+     for j in range(n):  # small-loop(over the variables)
+-        p[j] = _nd_mul(Float32(2 * (rest % base) + (1 if centre else 0)), scale)
++        p[j] = _nd_mul(Float32(2 * (rest % base)), scale)  # SABOTAGE (w787-simplicial-centre-on-corner)
+         rest = rest // base
+     pool_value_unit(t, a, q, s, ws)
+

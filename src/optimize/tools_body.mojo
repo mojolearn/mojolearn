@@ -246,8 +246,12 @@ def _state(A: PF, r: PF, m: Int, n: Int, held: PF, g: PF, mut cost: Float32) -> 
 
 @always_inline
 def bounded_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
-    var m = Int(q[SQ_M])
-    var n = Int(q[SQ_N])
+    bounded_solve(Int(q[SQ_M]), Int(q[SQ_N]), Int(q[SQ_MAXITER]), a, s, ws)
+
+
+@always_inline
+def bounded_solve(m: Int, n: Int, maxiter: Int, a: PF, s: PF, ws: PF):
+    """The method over its words (lane w787: COBYQA's multipliers, optimize/cobyqa_body.mojo, are such a problem)."""
     var tol = opt_max(a[0], LSQ_EPS)
     var A = a + 1
     var b = A + m * n
@@ -316,7 +320,7 @@ def bounded_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
             break
     _residual(A, b, x, m, n, r, held, False)
     var worst = _state(A, r, m, n, held, g, cost)
-    var most = it + (Int(q[SQ_MAXITER]) if q[SQ_MAXITER] >= Int32(0) else n)
+    var most = it + (maxiter if maxiter >= 0 else n)
     var status = -1
     var last = it
     while it < most:  # small-loop(over the iterations: a setting)

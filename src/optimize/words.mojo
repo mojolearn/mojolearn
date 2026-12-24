@@ -204,7 +204,8 @@ comptime MW_SX0 = 9
 comptime MW_SA = 10
 comptime MW_SB = 11
 # lane nf-leftovers-2 (2026-12-02): SLSQP's linear constraints (optimize/slsqp_body.mojo), the counts of the
-# equality and inequality rows of the constraint block (the seventh address; 0 and 0 for the other methods)
+# equality and inequality rows of the constraint block (the seventh address; 0 and 0 for the other methods, but for
+# Nelder-Mead with the caller's first simplex, lane w795: MW_MINEQ is its n + 1 vertices, a row of n + 1 words each)
 comptime MW_MEQ = 12
 comptime MW_MINEQ = 13
 # lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): 1 when L-BFGS-B or Nelder-Mead honours the
@@ -264,6 +265,10 @@ comptime MIN_TRUST_NCG = 9
 comptime MIN_TRUST_KRYLOV = 10
 comptime MIN_TRUST_EXACT = 11
 comptime MIN_TRUST_CONSTR = 12
+# lane w787: minimize's words 13 and 14 are the methods without derivatives; they are units of the search family's
+# launches (optimize/free_fn_run.mojo), never operation 5's
+comptime MIN_COBYLA = 13
+comptime MIN_COBYQA = 14
 
 comptime MW_MAXCG = 7
 comptime MW_SUBMAX = 7     # trust-exact's subproblem_maxiter (TNC's maxCGit slot)
@@ -362,7 +367,7 @@ comptime IV_N = 0
 comptime IV_NT = 1        # the times of t_eval (0: none)
 comptime IV_NE = 2        # the events
 comptime IV_COUNT = 3     # the initial states of this call
-comptime IV_METHOD = 4    # pkpd/codes.mojo PK_METHOD_RK45, _BDF, _RK23, _DOP853 or _RADAU
+comptime IV_METHOD = 4    # pkpd/codes.mojo PK_METHOD_RK45, _BDF, _RK23, _DOP853 or _RADAU; IVP_METHOD_LSODA
 comptime IV_FLOATS = 5    # the words of the call's float block (IC_*, then the parts the next eight words place)
 comptime IV_PB = 6        # rtol (n words), atol (n), the pair's tableau (pkpd/ode_bodies.mojo)
 comptime IV_FUN = 7       # the plan of f(t, y, *args)
@@ -381,10 +386,35 @@ comptime IV_RESUME = 19   # 1: the states go on from the workspace of the last c
 comptime IV_JAC_FORM = 20  # the implicit methods' Jacobian (lane w741a): IVJ_*
 comptime IV_JAC = 21       # its plan, or its n x n words, a row a component of f
 comptime IV_JAC_SLOTS = 22 # the words one evaluation of its plan holds (0 but for IVJ_PROGRAM)
-comptime IV_LEN = 23
+comptime IV_NOTES = 23     # LSODA (lane w787): the words written after the n of a state at t_eval (0, or odeint's infodict)
+comptime IV_LEN = 24
 comptime IVJ_EXACT = 0     # f's own program, differentiated
 comptime IVJ_PROGRAM = 1   # a program of (t, y, *args)
 comptime IVJ_CONSTANT = 2  # the same matrix everywhere
+comptime IVJ_COLUMNS = 3   # IVJ_PROGRAM whose answer is a row a component of y (odeint's col_deriv)
+#: IV_METHOD's LSODA (optimize/lsoda_body.mojo), beside pkpd/codes.mojo's PK_METHOD_* (2, 3, 5, 6, 7)
+comptime IVP_METHOD_LSODA = 8
+# ---- LSODA's words after the tolerances (where the explicit pairs' tableau stands; optimize/lsoda_table.mojo): 17
+# formulas of LT_ROW words, the stability limits of Adams's orders, the constants that turn one method's error into
+# the other's, then the call's options
+comptime LT_ROW = 16
+comptime LT_SM1 = 272
+comptime LT_CM1 = 284
+comptime LT_CM2 = 296
+comptime LT_OPTIONS = 301
+comptime LO_MIN_STEP = 0
+comptime LO_ADAMS_ORDER = 1  # mxordn, mxords
+comptime LO_BDF_ORDER = 2
+comptime LO_LBAND = 3        # the Jacobian's band; -1: dense
+comptime LO_UBAND = 4
+comptime LO_MOST_STEPS = 5   # mxstep; 0: no limit
+comptime LO_SCALE = 6        # the larger size of the first two times (the first step's scale)
+comptime LO_FIRST_TIME = 7   # how far the first time to answer lies from t0
+comptime LO_CRITICAL = 8     # the times of tcrit, then they themselves, as times since t0, ascending
+comptime LO_TIMES = 9
+# why LSODA could take no step, beside pkpd/ode_bodies.mojo PK_ODE_* (4 to 9)
+comptime LSODA_NO_SCALE = 10  # atol is 0 and a component vanished
+comptime LSODA_EXCESS = 11    # mxstep steps did not reach the next time
 # ---- its float block's head
 comptime IC_T0 = 0
 comptime IC_DIR = 1         # 1, or -1 for an integration toward smaller times

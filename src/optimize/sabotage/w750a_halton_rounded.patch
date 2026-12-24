@@ -1,10 +1,10 @@
-diff --git a/optimize/global_fn_entry.mojo b/optimize/global_fn_entry.mojo
---- a/optimize/global_fn_entry.mojo
-+++ b/optimize/global_fn_entry.mojo
-@@ -695,7 +695,7 @@
-     var iters = call.q[S_OWN + 1]
-     if more < 1 or iters < 1:
-         raise call.refuse("n and iters must be at least 1")
+diff --git a/optimize/shgo_fn_run.mojo b/optimize/shgo_fn_run.mojo
+--- a/optimize/shgo_fn_run.mojo
++++ b/optimize/shgo_fn_run.mojo
+@@ -447,7 +447,7 @@
+         more = 100
+     elif more == 100 and simplicial:  # scipy reads its default as the first triangulation's vertices
+         more = (1 << n) + 1
 -    if sobol:
 +    if sobol or n > 0:  # SABOTAGE (w750a-halton-rounded): 'halton' takes sobol's power of two
          var two = 1

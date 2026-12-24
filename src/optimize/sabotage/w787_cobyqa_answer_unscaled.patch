@@ -1,0 +1,12 @@
+diff --git a/optimize/cobyqa_body.mojo b/optimize/cobyqa_body.mojo
+--- a/optimize/cobyqa_body.mojo
++++ b/optimize/cobyqa_body.mojo
+@@ -1098,7 +1098,7 @@
+         dst[j] = a[Int(q[FQ_HELD]) + j]
+     for k in range(n):  # small-loop(over the free variables)
+         var z = opt_clamp(answer[2 + k], lo[k], hi[k])
+-        dst[Int(q[FQ_LEN + k])] = _nd_add(shift[k], _nd_mul(shift[n + k], z))
++        dst[Int(q[FQ_LEN + k])] = _nd_add(_nd_mul(Float32(0), shift[k]), z)  # SABOTAGE (w787-cobyqa-answer-unscaled)
+     dst[full + FI_STATUS] = Float32(status)
+     dst[full + FI_FUN] = answer[0]
+     dst[full + FI_MAXCV] = answer[1]

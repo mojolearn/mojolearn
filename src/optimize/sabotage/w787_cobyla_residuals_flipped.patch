@@ -1,0 +1,12 @@
+diff --git a/optimize/cobyla_body.mojo b/optimize/cobyla_body.mojo
+--- a/optimize/cobyla_body.mojo
++++ b/optimize/cobyla_body.mojo
+@@ -581,7 +581,7 @@
+                 acc = _nd_add(acc, _nd_mul(rise, ws[x.simi + j * n + i]))
+             g[i] = acc
+     for k in range(m):  # small-loop(over the constraints)
+-        ws[o.b + k] = -ws[x.con + n * m + k]
++        ws[o.b + k] = ws[x.con + n * m + k]  # SABOTAGE (w787-cobyla-residuals-flipped)
+     ws[o.b + m] = Float32(0)
+
+

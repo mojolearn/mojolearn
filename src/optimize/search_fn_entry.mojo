@@ -8,19 +8,21 @@ optimize/search_request.mojo's, and each operation's file states its own words:
 
     optimize/root_fn_entry.mojo     1 to 3
     optimize/tools_fn_entry.mojo    4 and 24 to 33
-    optimize/global_fn_entry.mojo   5 to 10
-    optimize/legacy_fn_entry.mojo   11 to 23
+    optimize/global_fn_entry.mojo   5 to 7, 9 and 10
+    optimize/shgo_fn_run.mojo       8
+    optimize/legacy_fn_entry.mojo   11 to 23 and 34
 
 The RESULT is minted by the operation. Once per call; no state."""
 from core.fn_f5_shared import f5_floats, f5_ints
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from optimize.global_fn_entry import (
-    annealing_run, basinhopping_run, brute_run, direct_run, evolution_run, shgo_run,
+    annealing_run, basinhopping_run, brute_run, direct_run, evolution_run,
 )
+from optimize.shgo_fn_run import shgo_run
 from optimize.legacy_fn_entry import (
-    bracket_run, brent_run, fmin_bfgs_run, fmin_cg_run, fmin_l_bfgs_b_run, fmin_ncg_run, fmin_powell_run, fmin_run,
-    fmin_slsqp_run, fmin_tnc_run, fminbound_run, leastsq_run,
+    bracket_run, brent_run, fmin_bfgs_run, fmin_cg_run, fmin_cobyla_run, fmin_l_bfgs_b_run, fmin_ncg_run,
+    fmin_powell_run, fmin_run, fmin_slsqp_run, fmin_tnc_run, fminbound_run, leastsq_run,
 )
 from optimize.root_fn_entry import fixed_point_run, fsolve_run, root_run
 from optimize.search_request import SEARCH_FN_ADDRESSES, SEARCH_FN_FLOATS, SEARCH_FN_INTS, SearchCall
@@ -31,8 +33,8 @@ from optimize.tools_fn_entry import (
 )
 
 comptime OPTIMIZE_SEARCH_ABI = "mojolearn.optimize.search.v1"
-comptime OPTIMIZE_SEARCH_OPERATION_COUNT = 34
-comptime OPTIMIZE_SEARCH_OPERATIONS = "1 root -;2 fsolve -;3 fixed_point -;4 lsq_linear -;5 differential_evolution -;6 dual_annealing -;7 basinhopping -;8 shgo -;9 direct -;10 brute -;11 fmin -;12 fmin_powell -;13 fmin_bfgs -;14 fmin_cg -;15 fmin_ncg -;16 fmin_l_bfgs_b -;17 fmin_tnc -;18 fmin_slsqp -;19 fminbound -;20 brent -;21 golden -;22 bracket -;23 leastsq -;24 line_search -;25 approx_fprime -;26 check_grad -;27 rosen -;28 rosen_der -;29 rosen_hess -;30 rosen_hess_prod -;31 quadratic_assignment -;32 Bounds -;33 LinearConstraint -"
+comptime OPTIMIZE_SEARCH_OPERATION_COUNT = 35
+comptime OPTIMIZE_SEARCH_OPERATIONS = "1 root -;2 fsolve -;3 fixed_point -;4 lsq_linear -;5 differential_evolution -;6 dual_annealing -;7 basinhopping -;8 shgo -;9 direct -;10 brute -;11 fmin -;12 fmin_powell -;13 fmin_bfgs -;14 fmin_cg -;15 fmin_ncg -;16 fmin_l_bfgs_b -;17 fmin_tnc -;18 fmin_slsqp -;19 fminbound -;20 brent -;21 golden -;22 bracket -;23 leastsq -;24 line_search -;25 approx_fprime -;26 check_grad -;27 rosen -;28 rosen_der -;29 rosen_hess -;30 rosen_hess_prod -;31 quadratic_assignment -;32 Bounds -;33 LinearConstraint -;34 fmin_cobyla -"
 
 
 def _name(operation: Int) -> String:
@@ -42,7 +44,7 @@ def _name(operation: Int) -> String:
         "shgo", "direct", "brute", "fmin", "fmin_powell", "fmin_bfgs", "fmin_cg", "fmin_ncg", "fmin_l_bfgs_b",
         "fmin_tnc", "fmin_slsqp", "fminbound", "brent", "golden", "bracket", "leastsq", "line_search", "approx_fprime",
         "check_grad", "rosen", "rosen_der", "rosen_hess", "rosen_hess_prod", "quadratic_assignment", "Bounds",
-        "LinearConstraint",
+        "LinearConstraint", "fmin_cobyla",
     ]
     return names[operation].copy()
 
@@ -112,8 +114,10 @@ def _run[DEVICE: Bool](operation: Int, call: SearchCall) raises:
         assignment_run[DEVICE](call)
     elif operation == 32:
         bounds_run(call)
-    else:
+    elif operation == 33:
         linear_constraint_run(call)
+    else:
+        fmin_cobyla_run(call)
 
 
 def optimize_search_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

@@ -43,10 +43,12 @@
       "signature": ["func", "x0", "args", "xtol", "ftol", "maxiter", "maxfun", "full_output", "disp", "retall", "callback", "initial_simplex", "*", "numeric_mode", "device"],
       "python_required": ["func"],
       "entry": {"operation": 11},
-      "arrays": ["x0"],
+      "arrays": [
+        "x0",
+        {"name": "initial_simplex", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The first simplex, a vertex a row, (n + 1, n); None: x0, and x0 with each variable in turn 5% larger."}
+      ],
       "params": [
         "func", "args", "xtol", "ftol", "maxiter", "maxfun", "full_output", "disp", "retall", "callback",
-        {"name": "initial_simplex", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin: initial_simplex must be None: the first simplex is made around x0, as SciPy's default", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's own first simplex: only None is taken."},
         "numeric_mode", "device"
       ],
       "outputs": [
@@ -246,6 +248,31 @@
         {"name": "smode", "kind": "data", "entry": true, "entry_omits": true, "dtype": "TEXT", "shape": "[...]", "doc": "With full_output: its message."}
       ],
       "conformance": {"refusal": {"param": "iter", "kind": "str", "value": "ten", "text": "TypeError: 'str' object cannot be interpreted as an integer"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "fmin_cobyla",
+      "doc": "Minimize a function under inequality constraints without derivatives, by linear approximation (SciPy's fmin_cobyla), float32: minimize(method='COBYLA') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; cons is one too, whose program answers the values that must be at least 0. Returns the minimizer x. Example: the program x0 x1 with cons (1 - x0^2 - x1^2, x1) from (0, 0.1) gives x near (-0.7071, 0.7071). Difference from SciPy: cons, a list of functions there, is one program that answers all their values, so consargs is None.",
+      "note": "lane w787: operation 34 of the table (optimize/legacy_fn_entry.mojo `fmin_cobyla_run`): int 74 cons, 85 maxfun, floats 0 to 2 rhobeg, rhoend, catol.",
+      "signature": ["func", "x0", "cons", "args", "consargs", "rhobeg", "rhoend", "maxfun", "disp", "catol", "*", "callback", "numeric_mode", "device"],
+      "python_required": ["func", "cons"],
+      "entry": {"operation": 34},
+      "arrays": ["x0"],
+      "params": [
+        "func",
+        {"name": "cons", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"74": 0}}, {"accept": "estimator", "words": {"74": "handle"}}], "kind_texts": ["TypeError: mojolearn.optimize.fmin_cobyla: cons must be a mojolearn.optimize.UserObjective, got int", "TypeError: mojolearn.optimize.fmin_cobyla: cons must be a mojolearn.optimize.UserObjective, got float", "TypeError: mojolearn.optimize.fmin_cobyla: cons must be a mojolearn.optimize.UserObjective, got bool", "TypeError: mojolearn.optimize.fmin_cobyla: cons must be a mojolearn.optimize.UserObjective, got str", ""], "stage": "construct", "value": "estimator|None", "doc": "The constraints: a program whose every value must be at least 0."},
+        "args",
+        {"name": "consargs", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_cobyla: consargs must be None: the program of cons holds its data (capture it as tensors of the program)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's extra arguments of the constraints: a program holds its own data, so only None is taken."},
+        {"name": "rhobeg", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: rhobeg must be a real number, got bool", "TypeError: mojolearn.optimize: rhobeg must be a real number, got str", "TypeError: mojolearn.optimize: rhobeg must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The first change of each variable, positive."},
+        {"name": "rhoend", "type": "number", "default": 0.0001, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: rhoend must be a real number, got bool", "TypeError: mojolearn.optimize: rhoend must be a real number, got str", "TypeError: mojolearn.optimize: rhoend must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The last radius of the trust region: about the accuracy of x."},
+        {"name": "maxfun", "type": "number", "default": 1000, "pack": {"int": 85}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: maxfun must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The most evaluations."},
+        {"name": "disp", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_cobyla: disp must be None: nothing is printed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: nothing is printed."},
+        {"name": "catol", "type": "number", "default": 0.0002, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: catol must be a real number, got bool", "TypeError: mojolearn.optimize: catol must be a real number, got str", "TypeError: mojolearn.optimize: catol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The violation of a constraint that is none."},
+        "callback", "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The minimizer."}
+      ],
+      "conformance": {"refusal": {"param": "maxfun", "kind": "str", "value": "ten", "text": "TypeError: 'str' object cannot be interpreted as an integer"}, "verify_none": "Its functions are saved mojolearn.ops programs, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w787.json capture, save and pass them."}
     },
     {
       "name": "fminbound",
