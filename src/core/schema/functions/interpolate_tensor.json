@@ -1,0 +1,146 @@
+{
+  "module": "interpolate",
+  "source": "lane w806 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.interpolate still absent): scipy.interpolate 1.18.1's NdBSpline (_ndbspline.py) and NdPPoly (_interpolate.py): tensor products in several dimensions, as objects over the functions they call.",
+  "note": "interpolate/tensor_entry.mojo over interpolate/tensor_run.mojo, behind interpolate_functions.json's entry and request. The knots (breakpoints) of several axes are one array an axis, or one array with a row an axis filled up with NaN, which is how an object holds them (SciPy's NdBSpline does so inside) and how a derivative answers them.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.interpolate.functions.v1", "host": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "device": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 80, "floats": 8},
+      "entry_result": true,
+      "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "t": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 7}, "doc": "The knots: a tuple of one non-decreasing array an axis, or one array with a row an axis, the shorter ones filled up with NaN."},
+      "c": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The coefficients, (n1, ..., nD, ...): n B-splines along each axis, then any axes of values."},
+      "k": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The degree of each axis, or one for all of them; at most 15."},
+      "xi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 2}, "doc": "The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another."},
+      "nu": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The order of the derivative along each axis; None is the value itself."},
+      "pieces": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The coefficients, (k1, ..., kD, m1, ..., mD, ...): along each axis k powers, the highest first, then the m pieces of each axis, then any axes of values."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "extrapolate": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"64": 1}}, {"accept": "bool", "words": {"64": "value"}}], "kind_texts": ["TypeError: mojolearn.interpolate: extrapolate must be True, False or None, got {repr}", "TypeError: mojolearn.interpolate: extrapolate must be True, False or None, got {repr}", "", "TypeError: mojolearn.interpolate: extrapolate must be True, False or None, got {repr}", ""], "stage": "construct", "value": "bool|None", "doc": "Beyond an axis's domain: True or None the end pieces, False NaN."},
+      "end": {"type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: a and b must be real numbers, got {repr}", "TypeError: mojolearn.interpolate: a and b must be real numbers, got {repr}"], "stage": "construct", "value": "float", "doc": "The lower end."}
+    }
+  },
+  "functions": [
+    {
+      "name": "ndbspline_fit",
+      "doc": "The knots, coefficients and degrees of a tensor-product spline in several dimensions, checked and laid out as ndbspline takes them: what SciPy's NdBSpline(t, c, k) does when it is made. The answer's t is one array with a row an axis, the shorter ones filled up with NaN; k has a degree an axis. At most 7 axes.",
+      "signature": ["t", "c", "k", "*", "device"],
+      "entry": {"operation": 82}, "arrays": ["t", "c", "k"], "params": ["device"],
+      "outputs": [
+        {"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The knots, a row an axis."},
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients."},
+        {"name": "k", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The degree of each axis."}]
+    },
+    {
+      "name": "ndbspline",
+      "doc": "Evaluate a tensor-product spline in several dimensions, or a partial derivative of it, SciPy's NdBSpline(t, c, k)(xi, nu=, extrapolate=) in one call: the sum of c[i1, ..., iD] B(x1; i1, t1) ... B(xD; iD, tD), nu the order of the derivative along each axis. A point outside an axis's [t[k], t[n]] goes on with the end pieces, or with extrapolate=False is NaN. float64, one thread a point on the GPU, the same bits on every device. Example: with t = ([0, 0, 1, 1], [0, 0, 1, 1]), k = 1 and c = [[0, 2], [1, 3]] (x + 2 y) the value at (0.5, 0.25) is 1.",
+      "signature": ["t", "c", "k", "xi", "*", "nu", "extrapolate", "device"],
+      "entry": {"operation": 83}, "arrays": ["t", "c", "k", "xi", {"like": "nu", "optional": true}], "params": ["extrapolate", "device"],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: the points' shape, then c's from its axis D on."}]
+    },
+    {
+      "name": "ndbspline_derivative",
+      "doc": "The partial derivative of a tensor-product spline as another one, SciPy's NdBSpline.derivative(nu): along each axis the coefficients' differences as splder takes them. An axis differentiated more often than its degree makes the spline 0, of degree 0 on that axis's knots. Example: of x + 2 y on the unit square nu = (0, 1) is the constant 2.",
+      "signature": ["t", "c", "k", "nu", "*", "device"],
+      "entry": {"operation": 84}, "arrays": ["t", "c", "k", {"like": "nu", "doc": "The order of the derivative along each axis, none negative."}], "params": ["device"],
+      "outputs": [
+        {"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The knots, a row an axis, the shorter ones filled up with NaN."},
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients."},
+        {"name": "k", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The degree of each axis."}]
+    },
+    {
+      "name": "ndbspline_design_matrix",
+      "doc": "The matrix of the products of B-splines at points, SciPy's NdBSpline.design_matrix(xvals, t, k, extrapolate), as the data, indices and indptr of a CSR matrix with a row a point, and its shape: the column of B(x1; i1) ... B(xD; iD) is the place of (i1, ..., iD) in row-major order. ValueError for a point outside the knots with extrapolate=False. Example: at (0.25, 0.5) over t = ([0, 0, 1, 1], [0, 0, 1, 1]) with k = 1 the row is 0.375, 0.375, 0.125, 0.125.",
+      "signature": ["xvals", "t", "k", "extrapolate", "*", "device"],
+      "entry": {"operation": 85}, "arrays": [{"like": "c", "name": "xvals", "doc": "The points, (m, D)."}, "t", "k"], "params": [{"like": "extrapolate", "default": true}, "device"],
+      "outputs": [
+        {"name": "data", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The entries."},
+        {"name": "indices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "Their columns, counted from 0 in every language."},
+        {"name": "indptr", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "Where each row begins, (m + 1,)."},
+        {"name": "shape", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The matrix's shape."}]
+    },
+    {
+      "name": "ndppoly_fit",
+      "doc": "The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as ndppoly takes them: what SciPy's NdPPoly(c, x) does when it is made. The answer's x is one array with a row an axis, the shorter ones filled up with NaN. At most 7 axes, whose powers are at most 112 together.",
+      "signature": ["c", "x", "*", "device"],
+      "entry": {"operation": 86}, "arrays": [{"like": "pieces", "name": "c"}, {"like": "t", "name": "x", "doc": "The breakpoints: a tuple of one strictly increasing array an axis, or one array with a row an axis, the shorter ones filled up with NaN."}], "params": ["device"],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, a row an axis."}]
+    },
+    {
+      "name": "ndppoly",
+      "doc": "Evaluate a piecewise tensor-product polynomial, or a partial derivative of it, SciPy's NdPPoly(c, x)(xnew, nu, extrapolate) in one call. In the piece that holds the point the value is the sum of c[j1, ..., i1, ...] times the products of (x - x[i])^(k - 1 - j) of the axes. A piece is half open, the last one closed; beyond the breakpoints the end pieces go on, or with extrapolate=False the value is NaN. float64, one thread a point on the GPU, the same bits on every device. Example: c = [[[[1]], [[0]]], [[[0]], [[2]]]] on [0, 1] x [0, 1] is x y + 2: 2.125 at (0.5, 0.25).",
+      "signature": ["c", "x", "xnew", "nu", "extrapolate", "*", "device"],
+      "entry": {"operation": 87}, "arrays": [{"like": "pieces", "name": "c"}, {"like": "t", "name": "x", "doc": "The breakpoints: one strictly increasing array an axis, or one array with a row an axis filled up with NaN."}, {"like": "xi", "name": "xnew"}, {"like": "nu", "optional": true}], "params": ["extrapolate", "device"],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: the points' shape, then c's from its axis 2 D on."}]
+    },
+    {
+      "name": "ndppoly_derivative",
+      "doc": "The partial derivative of a piecewise tensor-product polynomial as another one, SciPy's NdPPoly.derivative(nu); a negative order is an antiderivative. Example: of x y on [0, 1] x [0, 1] nu = (1, 0) is y.",
+      "signature": ["c", "x", "nu", "*", "device"],
+      "entry": {"operation": 88}, "arrays": [{"like": "pieces", "name": "c"}, {"like": "t", "name": "x", "doc": "The breakpoints: one strictly increasing array an axis, or one array with a row an axis filled up with NaN."}, {"like": "nu", "doc": "The order along each axis."}], "params": ["device"],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, a row an axis."}]
+    },
+    {
+      "name": "ndppoly_antiderivative",
+      "doc": "The antiderivative of a piecewise tensor-product polynomial as another one, SciPy's NdPPoly.antiderivative(nu): along each axis taken nu times, continuous and zero at the first breakpoint; a negative order is a derivative. Example: of the constant 1 on [0, 1] x [0, 1] nu = (1, 0) is x.",
+      "signature": ["c", "x", "nu", "*", "device"],
+      "entry": {"operation": 89}, "arrays": [{"like": "pieces", "name": "c"}, {"like": "t", "name": "x", "doc": "The breakpoints: one strictly increasing array an axis, or one array with a row an axis filled up with NaN."}, {"like": "nu", "doc": "How many times along each axis."}], "params": ["device"],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, a row an axis."}]
+    },
+    {
+      "name": "ndppoly_integrate",
+      "doc": "The integral of a piecewise tensor-product polynomial over a box, SciPy's NdPPoly.integrate(ranges, extrapolate): ranges has a row (a, b) an axis. An end beyond the breakpoints goes on with the end pieces, or with extrapolate=False the integral is NaN. Example: x y + 2 over the unit square is 2.25.",
+      "signature": ["c", "x", "ranges", "extrapolate", "*", "device"],
+      "entry": {"operation": 90}, "arrays": [{"like": "pieces", "name": "c"}, {"like": "t", "name": "x", "doc": "The breakpoints: one strictly increasing array an axis, or one array with a row an axis filled up with NaN."},
+        {"name": "ranges", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The lower and the upper end along each axis, (D, 2)."}], "params": ["extrapolate", "device"],
+      "outputs": [{"name": "integral", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The integral, of c's shape from its axis 2 D on."}]
+    },
+    {
+      "name": "ndppoly_integrate_1d",
+      "doc": "The integral of a piecewise tensor-product polynomial along one axis, from a to b, as the polynomial of the axes left, SciPy's NdPPoly.integrate_1d(a, b, axis, extrapolate). Of one axis c is the integral itself and x is empty. Example: x y + 2 along the first axis from 0 to 1 is y / 2 + 2.",
+      "signature": ["c", "x", "a", "b", "axis", "extrapolate", "*", "device"],
+      "entry": {"operation": 91}, "arrays": [{"like": "pieces", "name": "c"}, {"like": "t", "name": "x", "doc": "The breakpoints: one strictly increasing array an axis, or one array with a row an axis filled up with NaN."}],
+      "params": [{"like": "end", "name": "a"}, {"like": "end", "name": "b", "pack": {"float": 1}, "doc": "The upper end."},
+        {"name": "axis", "type": "number", "default": null, "required": true, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: axis must be an int, got float", "TypeError: mojolearn.interpolate: axis must be an int, got bool", "TypeError: mojolearn.interpolate: axis must be an int, got str", "TypeError: mojolearn.interpolate: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis integrated, counted around as SciPy's."},
+        "extrapolate", "device"],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients of the axes left."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "Their breakpoints, a row an axis."}]
+    }
+  ],
+  "objects": [
+    {
+      "name": "NdBSpline", "signature": ["t", "c", "k", "*", "extrapolate", "device"], "fit": "ndbspline_fit", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "extrapolate", "value": true}],
+      "doc": "A tensor-product spline in several dimensions, SciPy's NdBSpline(t, c, k, extrapolate=): t a tuple of knots, one array an axis, c the coefficients, k one degree or one an axis. It holds the knots as one array with a row an axis, the shorter ones filled up with NaN, and a degree an axis. Called with points (..., D) it gives the values, or the partial derivative of the orders nu.",
+      "statics": [{"name": "design_matrix", "function": "ndbspline_design_matrix"}],
+      "methods": [
+        {"name": "__call__", "function": "ndbspline", "signature": ["xi", "nu", "extrapolate"]},
+        {"name": "derivative", "function": "ndbspline_derivative", "signature": ["nu"], "answers": "NdBSpline"}
+      ]
+    },
+    {
+      "name": "NdPPoly", "signature": ["c", "x", "extrapolate", "*", "device"], "fit": "ndppoly_fit", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}],
+      "doc": "A piecewise tensor-product polynomial in several dimensions, SciPy's NdPPoly(c, x, extrapolate): c of shape (k1, ..., kD, m1, ..., mD, ...), the highest powers first, x a tuple of breakpoints, one array an axis, held as one array with a row an axis, the shorter ones filled up with NaN. Called with points (..., D) it gives the values, or the partial derivative of the orders nu.",
+      "statics": [{"name": "construct_fast"}],
+      "methods": [
+        {"name": "__call__", "function": "ndppoly", "signature": ["x", "nu", "extrapolate"], "names": {"x": "xnew"}},
+        {"name": "derivative", "function": "ndppoly_derivative", "signature": ["nu"], "answers": "NdPPoly"},
+        {"name": "antiderivative", "function": "ndppoly_antiderivative", "signature": ["nu"], "answers": "NdPPoly"},
+        {"name": "integrate", "function": "ndppoly_integrate", "signature": ["ranges", "extrapolate"]},
+        {"name": "integrate_1d", "function": "ndppoly_integrate_1d", "signature": ["a", "b", "axis", "extrapolate"], "answers": "NdPPoly"}
+      ]
+    }
+  ]
+}

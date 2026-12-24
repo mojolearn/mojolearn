@@ -205,7 +205,8 @@ def fn_generate_knots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
         rounds = knots_of_rounds[DEVICE](job)
     var fields = FnResult(List[String](), List[Int]())
     for r in range(len(rounds)):  # PACK: the rounds' knots
-        ip_write(fields, fields.named("knots_" + String(r), FN_F64), rounds[r], ip_one(len(rounds[r])))
+        var which = fields.named("knots_" + String(r), FN_F64)
+        ip_write(fields, which, rounds[r], ip_one(len(rounds[r])))
     return fields^
 
 

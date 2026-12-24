@@ -379,8 +379,14 @@ def fn_rect_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
         raise Error("ValueError: " + where + _flag_text(made.flag) + (" Try increasing maxit by passing it as a keyword argument."
                     if made.flag == 3 else ""))
     var fields = _answer(made, kx, ky, False)
-    ip_write(fields, fields.named(String("w"), FN_F64), List[Float64](), ip_one(0))
+    _add_field(fields, String("w"), List[Float64]())
     return fields^
+
+
+def _add_field(mut fields: FnResult, name: String, values: List[Float64]) raises:
+    """One more float64 field, a vector."""
+    var which = fields.named(name.copy(), FN_F64)
+    ip_write(fields, which, values, ip_one(len(values)))
 
 
 def _grid_through[DEVICE: Bool](x: List[Float64], y: List[Float64], z: List[Float64], kx: Int, ky: Int,
@@ -574,9 +580,9 @@ def fn_rect_sphere[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     if made.flag > 0:
         raise Error("ValueError: " + where + _flag_text(made.flag))
     var fields = _answer(made, 3, 3, False)
-    ip_write(fields, fields.named(String("theta"), FN_F64), u, ip_one(mu))
-    ip_write(fields, fields.named(String("phi"), FN_F64), v, ip_one(mv))
-    ip_write(fields, fields.named(String("w"), FN_F64), List[Float64](), ip_one(0))
+    _add_field(fields, String("theta"), u)
+    _add_field(fields, String("phi"), v)
+    _add_field(fields, String("w"), List[Float64]())
     return fields^
 
 
