@@ -64,9 +64,9 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.msel_split_words import StResample
 from core.seam_split import seam_split_resample_of_handle
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
-from core.special_tails_entry import _shape_count, _third_shape
+from core.special_tails_entry import cont_shape_count
 from x_prep.stats_nulls_run import Law, simulated_fit_tail
-from core.special_tails_eval import ST_DIST_BASE, ST_DIST_COUNT, ST_LEVY_STABLE, dist_discrete, dist_fourth
+from core.special_tails_eval import ST_DIST_COUNT, dist_discrete
 from core.tails_d64 import _q as _quotient, D_TAIL_LESS, D_TAIL_GREATER
 from x_prep.axis_plan import _Plan, _aligned, _broadcast, _count, _src_strides
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
@@ -475,12 +475,7 @@ def law_words(address: Int, count: Int, dist: Int, who: String, name: String) ra
     parameterization."""
     if dist < 0 or dist >= ST_DIST_COUNT or dist_discrete(dist):
         raise Error("RuntimeError: stats tests entry: distribution code " + String(dist))
-    var code = ST_DIST_BASE + 8 * dist
-    var shapes = _shape_count(code)
-    if dist != ST_LEVY_STABLE and _third_shape(code):
-        shapes += 1
-    if dist_fourth(dist):
-        shapes += 1
+    var shapes = cont_shape_count(dist)
     var given = fn_numbers(address, count)
     if len(given) < shapes or len(given) > shapes + 2:
         raise Error("TypeError: " + who + ": " + name + " holds the distribution's " + String(shapes)

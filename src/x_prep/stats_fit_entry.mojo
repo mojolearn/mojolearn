@@ -79,10 +79,10 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.special_bessel_d64 import sx_iv
 from core.special_d64 import sd_digamma, sd_log1p, sd_polygamma
-from core.special_tails_entry import _dist_name, _shape_count, _third_shape
+from core.special_tails_entry import _dist_name, cont_shape_count
 from core.special_tails_eval import (
     _dist_lower, _dist_ok, _dist_upper, dist_discrete, dist_fourth, law_row, ST_BETA, ST_CHI2, ST_CONTINUOUS, ST_DISC_LAST,
-    ST_DIST_BASE, ST_F, ST_GAMMA, ST_LAWS_LAST, ST_LEVY_STABLE, ST_MORE, ST_NORM, ST_T,
+    ST_F, ST_GAMMA, ST_LAWS_LAST, ST_LEVY_STABLE, ST_MORE, ST_NORM, ST_T,
 )
 from core.tails_d64 import _q as _quotient, d_stdtr
 from optimize.nelder_mead_cells import NM_EXPAND, NM_OUTSIDE, NM_REFLECT, nm_asks, nm_point, nm_shrunk, nm_takes
@@ -1226,14 +1226,11 @@ def _row_word(k: Int) -> Int:
 def _split(d: Int, held: _Held, mut row: List[D64], mut order: List[Int], mut free: List[Int]):
     """What is held written into the row; `order` every parameter's word of it, in SciPy's order (the shapes, loc, scale), and
     `free` those of the free ones."""
-    var code = ST_DIST_BASE + 8 * d
-    var shapes = _shape_count(code)
+    var shapes = cont_shape_count(d)
     for i in range(_PARAMETERS + 1):  # small-loop(f0, f1, f2, f3, floc, fscale)
+        if i <= _LOC and i >= shapes:
+            continue
         var k = i if i < _LOC else (_FOURTH if i == _LOC else i - 1)
-        if k < _LOC and k >= shapes and not (k == 2 and _third_shape(code)):
-            continue
-        if k == _FOURTH and not dist_fourth(d):
-            continue
         var at = _row_word(k)
         order.append(at)
         if held.given[k]:
@@ -2235,9 +2232,7 @@ def _shape_names(d: Int) -> List[String]:
     var r = d - ST_MORE
     var names = List[String]()
     if r >= CONT_COUNT:
-        var code = ST_DIST_BASE + 8 * d
-        var count = _shape_count(code) + (1 if _third_shape(code) else 0)
-        if count == 0:
+        if cont_shape_count(d) == 0:
             return names^
         var words = String(_law_shapes(law_row(d)))
         for part in words.split(" "):  # small-loop(at most four names)
@@ -2347,16 +2342,14 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         # a, b and scale say one thing too many: SciPy's fit holds the scale at 1
         held.given[_SCALE] = True
         held.values[_SCALE] = D64_ONE
-    var code = ST_DIST_BASE + 8 * d
-    var shapes = _shape_count(code) + (1 if _third_shape(code) else 0)
+    var shapes = cont_shape_count(d)
     var names = _shape_names(d)
     var free = 0
     for k in range(_PARAMETERS):  # small-loop(the parameters)
         if (k < shapes or k >= _LOC) and not held.given[k]:
             free += 1
-    if dist_fourth(d):
-        shapes += 1
-        free += 0 if held.given[_FOURTH] else 1
+    if dist_fourth(d) and not held.given[_FOURTH]:
+        free += 1
     if free == 0:
         # (the laws whose fits read their input through SciPy's `_check_fit_input_parameters` raise its RuntimeError)
         raise Error(String("RuntimeError" if q[_Q_METHOD] == 0 and _own_check(d) else "ValueError")
@@ -2371,7 +2364,8 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
                         + (String("finite") if domain == 2 else (
                             String("non-negative and finite") if domain == 1 else (
                                 String("positive") if domain == 3 else String("positive and finite")))))
-    if held.given[_SCALE] and not (f[_SCALE] > 0.0 and _finite(f[_SCALE])):
+    var scale = dv(held.values[_SCALE])  # (fscale, or the 1 held above)
+    if held.given[_SCALE] and not (scale > 0.0 and _finite(scale)):
         raise Error("ValueError: " + where + ": fscale must be positive and finite")
     if held.given[_LOC] and not _finite(f[_LOC]):
         raise Error("ValueError: " + where + ": floc must be finite")
@@ -2414,8 +2408,7 @@ def _nnlf(d: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.<d>.nnlf(theta, x): -sum log f((x - loc) / scale) + n log(scale), theta the shape parameters, loc, scale;
     +inf for a parameter outside its domain or a value outside the support (SciPy's)."""
     var where = "mojolearn.stats." + _dist_name(d) + ".nnlf"
-    var code = ST_DIST_BASE + 8 * d
-    var shapes = _shape_count(code) + (1 if _third_shape(code) else 0) + (1 if dist_fourth(d) else 0)
+    var shapes = cont_shape_count(d)
     var theta = fn_numbers(a[_A_THETA], fn_array(a, q, _A_THETA, _Q_THETA_RANK, -1).count())
     if len(theta) < shapes + 2:
         raise Error("ValueError: Not enough input arguments.")

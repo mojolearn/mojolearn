@@ -1,11 +1,11 @@
 diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
 --- a/x_prep/stats_fit_entry.mojo
 +++ b/x_prep/stats_fit_entry.mojo
-@@ -2031,6 +2031,6 @@
+@@ -2341,6 +2341,6 @@
      if d - ST_MORE == LAW_LOGUNIFORM and not held.given[_SCALE]:
          # a, b and scale say one thing too many: SciPy's fit holds the scale at 1
          held.given[_SCALE] = True
 -        held.values[_SCALE] = D64_ONE
 +        held.values[_SCALE] = dfrom_int(2)  # SABOTAGE w803-fit-loguniform-scale: the scale held at 2, both columns
-     var code = ST_DIST_BASE + 8 * d
-     var shapes = _shape_count(code) + (1 if _third_shape(code) else 0)
+     var shapes = cont_shape_count(d)
+     var names = _shape_names(d)
