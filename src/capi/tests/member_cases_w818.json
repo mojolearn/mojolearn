@@ -1,0 +1,76 @@
+{
+  "source": "lane w818 (2026-12-24): what a function case cannot state: clone of a fitted estimator, the sparse forms of the utils functions, svmlight files written and read back, and the texts of a fitted tree. Every answer is worked by hand.",
+  "cases": [
+    {"name": "w818_clone_kmeans",
+     "fixture": "a clone keeps the parameters and no fit: its n_clusters is 2, and fitted on two points it puts a center on each (sum 10)",
+     "estimator": "KMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 10.0, 10.0]}]},
+       {"function": "base.clone", "values": [{"key": "estimator", "ref": "$self"}], "states": [{"of": "estimator", "as": "$c"}]},
+       {"get_param": "n_clusters", "on": "$c", "expect": [{"of": "number", "values": [2]}]},
+       {"method": "fit", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 10.0, 10.0]}]},
+       {"attribute": "cluster_centers_", "on": "$c", "expect": [{"of": "cluster_centers_", "in_set": [0.0, 10.0]}]}
+     ]},
+    {"name": "w818_sparse_mean_variance",
+     "fixture": "[[8, 1, 2], [0, 0, 5], [0, 0, 0], [0, 0, 0]] as CSR: the dense form's answer",
+     "calls": [
+       {"function": "utils.sparsefuncs.mean_variance_axis", "values": [{"key": "axis", "kind": "int", "integer": 0}],
+        "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 3, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 3, 4, 4, 4]}, "indices": {"dtype": "I32", "data": [0, 1, 2, 2]}, "data": {"dtype": "F32", "data": [8.0, 1.0, 2.0, 5.0]}}}],
+        "expect": [{"of": "means", "values": [2.0, 0.25, 1.75], "tolerance": 1e-6}, {"of": "variances", "values": [12.0, 0.1875, 4.1875], "tolerance": 1e-6}]},
+       {"function": "utils.sparsefuncs.min_max_axis", "values": [{"key": "axis", "kind": "int", "integer": 1}],
+        "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 3, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 3, 4, 4, 4]}, "indices": {"dtype": "I32", "data": [0, 1, 2, 2]}, "data": {"dtype": "F32", "data": [8.0, 1.0, 2.0, 5.0]}}}],
+        "expect": [{"of": "mins", "values": [1.0, 0.0, 0.0, 0.0]}, {"of": "maxs", "values": [8.0, 5.0, 0.0, 0.0]}]}
+     ]},
+    {"name": "w818_sparse_scale_and_norms",
+     "fixture": "[[3, 4], [0, 2]] as CSR: norms 5 and 2, squares 9 16 4, columns times 2 and 10, three values of four, times (1, 1): 7 and 2",
+     "calls": [
+       {"function": "utils.extmath.row_norms",
+        "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 2, "cols": 2, "nnz": 3, "indptr": {"dtype": "I32", "data": [0, 2, 3]}, "indices": {"dtype": "I32", "data": [0, 1, 1]}, "data": {"dtype": "F32", "data": [3.0, 4.0, 2.0]}}}],
+        "expect": [{"of": "norms", "values": [5.0, 2.0]}]},
+       {"function": "utils.safe_sqr",
+        "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 2, "cols": 2, "nnz": 3, "indptr": {"dtype": "I32", "data": [0, 2, 3]}, "indices": {"dtype": "I32", "data": [0, 1, 1]}, "data": {"dtype": "F32", "data": [3.0, 4.0, 2.0]}}}],
+        "expect": [{"of": "X.data", "values": [9.0, 16.0, 4.0]}, {"of": "X.indices", "values": [0, 1, 1]}, {"of": "X.indptr", "values": [0, 2, 3]}]},
+       {"function": "utils.sparsefuncs.inplace_column_scale",
+        "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 2, "cols": 2, "nnz": 3, "indptr": {"dtype": "I32", "data": [0, 2, 3]}, "indices": {"dtype": "I32", "data": [0, 1, 1]}, "data": {"dtype": "F32", "data": [3.0, 4.0, 2.0]}}}, {"key": "scale", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 10.0]}],
+        "expect": [{"of": "X.data", "values": [6.0, 40.0, 20.0]}, {"of": "X.shape", "values": [2, 2]}]},
+       {"function": "utils.extmath.density",
+        "arrays": [{"key": "w", "sparse": {"layout": "csr", "rows": 2, "cols": 2, "nnz": 3, "indptr": {"dtype": "I32", "data": [0, 2, 3]}, "indices": {"dtype": "I32", "data": [0, 1, 1]}, "data": {"dtype": "F32", "data": [3.0, 4.0, 2.0]}}}],
+        "expect": [{"of": "density", "values": [0.75]}]},
+       {"function": "utils.extmath.safe_sparse_dot",
+        "arrays": [{"key": "a", "sparse": {"layout": "csr", "rows": 2, "cols": 2, "nnz": 3, "indptr": {"dtype": "I32", "data": [0, 2, 3]}, "indices": {"dtype": "I32", "data": [0, 1, 1]}, "data": {"dtype": "F32", "data": [3.0, 4.0, 2.0]}}}, {"key": "b", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 1.0]}],
+        "expect": [{"of": "dot_product", "values": [7.0, 2.0]}]}
+     ]},
+    {"name": "w818_range_finder",
+     "fixture": "the range of [[3, 0], [4, 0]]: 0.6 and 0.8 in size",
+     "calls": [
+       {"function": "utils.extmath.randomized_range_finder", "values": [{"key": "size", "kind": "int", "integer": 1}, {"key": "n_iter", "kind": "int", "integer": 2}, {"key": "random_state", "kind": "int", "integer": 0}],
+        "arrays": [{"key": "A", "dtype": "F32", "rows": 2, "cols": 2, "data": [3.0, 0.0, 4.0, 0.0]}],
+        "expect": [{"of": "Q", "values": [0.6, 0.8], "tolerance": 1e-5, "abs": true}]}
+     ]},
+    {"name": "w818_svmlight_round_trip",
+     "fixture": "what is written is read back: [[1, 0, 2.5], [0, -3, 0]], labels 1 and -1; the last column is empty in no row, so 3 features",
+     "calls": [
+       {"function": "datasets.dump_svmlight_file", "values": [{"key": "f", "kind": "str", "text": "{case_dir}/w818_round_trip.svm"}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [1.0, 0.0, 2.5, 0.0, -3.0, 0.0]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [1, -1]}]},
+       {"function": "datasets.load_svmlight_file", "values": [{"key": "f", "kind": "str", "text": "{case_dir}/w818_round_trip.svm"}],
+        "expect": [{"of": "X.data", "values": [1.0, 2.5, -3.0], "dtype": "F64"}, {"of": "X.indices", "values": [0, 2, 1]}, {"of": "X.indptr", "values": [0, 2, 3]}, {"of": "X.shape", "values": [2, 3]}, {"of": "y", "values": [1.0, -1.0], "dtype": "F64"}]}
+     ]},
+    {"name": "w818_svmlight_text",
+     "fixture": "a file as libsvm writes it: a comment line, indices from 1, qids, a value of 1e-3; no index is 0, so 'auto' counts from 1",
+     "files": [{"name": "w818_ranked.svm", "text": "# a comment\n2 qid:1 1:0.5 3:1e-3 # tail\n1 qid:2 2:-4\n"}],
+     "calls": [
+       {"function": "datasets.load_svmlight_file", "values": [{"key": "f", "kind": "str", "text": "{case_dir}/w818_ranked.svm"}, {"key": "query_id", "kind": "bool", "integer": 1}],
+        "expect": [{"of": "X.data", "values": [0.5, 0.001, -4.0]}, {"of": "X.indices", "values": [0, 2, 1]}, {"of": "X.shape", "values": [2, 3]}, {"of": "y", "values": [2.0, 1.0]}, {"of": "query_id", "values": [1, 2]}]}
+     ]},
+    {"name": "w818_tree_texts",
+     "fixture": "X 0 1 2 3, y 0 0 1 1: one split at 1.5 into two pure leaves of two",
+     "estimator": "DecisionTreeClassifier", "construct": [],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+       {"function": "tree.export_text", "values": [{"key": "decision_tree", "ref": "$self"}, {"key": "show_weights", "kind": "bool", "integer": 1}],
+        "expect": [{"of": "report", "text": "|--- feature_0 <= 1.50\n|   |--- weights: [2.00, 0.00] class: 0\n|--- feature_0 >  1.50\n|   |--- weights: [0.00, 2.00] class: 1\n"}]},
+       {"function": "tree.export_graphviz", "values": [{"key": "decision_tree", "ref": "$self"}],
+        "expect": [{"of": "dot_data", "contains": ["digraph Tree {", "x[0] <= 1.5", "gini = 0.5", "samples = 4", "value = [2, 0]", "0 -> 1", "0 -> 2"]}]}
+     ]}
+  ]
+}
