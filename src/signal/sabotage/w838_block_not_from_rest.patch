@@ -1,0 +1,12 @@
+diff --git a/signal/more_cells.mojo b/signal/more_cells.mojo
+--- a/signal/more_cells.mojo
++++ b/signal/more_cells.mojo
+@@ -436,7 +436,7 @@
+     var frame = Array[UInt64, 2 * LTI_FRAME_STATES](fill=UInt64(0))
+     comptime if WIDE:
+         for i in range(s):  # the states
+-            own[i] = D64_ZERO
++            own[i] = D64_ONE  # SABOTAGE (w838-block-not-from-rest): a block of many states starts from ones, both columns
+     var first = block * LTI_BLOCK
+     for n in range(first, first + LTI_BLOCK, 2):  # the block's steps, in order (LTI_BLOCK is even)
+         _advance[WIDE](frame, own, 0, s, a, b, s, m, n)

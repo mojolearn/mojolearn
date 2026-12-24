@@ -1,0 +1,12 @@
+diff --git a/optimize/trust_constr_body.mojo b/optimize/trust_constr_body.mojo
+--- a/optimize/trust_constr_body.mojo
++++ b/optimize/trust_constr_body.mojo
+@@ -493,7 +493,7 @@
+             if keep[i] != Float32(0):
+                 kind[rows + neq + i] = Float32(2)
+         for i in range(mineq):  # small-loop(over the linear inequalities, which `_rows` lays after the equalities)
+-            if keep[niq + i] != Float32(0):
++            if keep[niq + i] < Float32(0):  # SABOTAGE (w838-linear-not-held): no linear row is held inside
+                 kind[meq + i] = Float32(2)
+         rows += rules
+         _rule_raw(eq, neq, es, iq, niq, iw, x, raw + fixed)

@@ -11,7 +11,7 @@ diff --git a/optimize/tools_fn_entry.mojo b/optimize/tools_fn_entry.mojo
          l[3 * j + 2] = Float32(1.0 if keep[j if len(keep) == n else 0] != 0.0 else 0.0)
      var shape: List[Int] = [n, cols]
 @@ -817,7 +817,7 @@
-             l.append(Float32(0) if lo == hi else Float32(1))
+             l.append(types[i])
              for j in range(n):  # admission: one row
                  l.append(A[i * n + j] if part == 0 else -A[i * n + j])
 -            l.append(lo if part == 0 else -hi)
