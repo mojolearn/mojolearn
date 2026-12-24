@@ -40,8 +40,8 @@ running its steps by hand").
               the binary also makes a state on device='cpu' (the host column), the same Pipeline there answers the
               same bits.
       case 8  THE HOST STEPS ARE NAMED: Pipeline([("scaler", StandardScaler()), ("nb", GaussianNB())]) (GaussianNB's
-              member has no device form): on a GPU column its fit names step 1 (fit and predict) as a host step in a
-              UserWarning text, on the host column nothing; its predict_proba equals the steps by hand either way.
+              fit has no device form; its predictions read a slot since lane w833): on a GPU column its fit names step 1
+              (fit) as a host step in a UserWarning text, on the host column nothing; its predict_proba equals the steps by hand either way.
     THE NO-DOWNLOAD ASSERTION (test_pipeline_cases, around the parallel run): the carrier's crossings counter
     (core/resident_upload_count.mojo `handoff_crossings`, RUC_HANDOFF: every host <-> device move the hand-off helper
     makes, `member_handoff_read` / `_put` / `_write_view`) does not move; on a GPU column the hand-off slots counter
