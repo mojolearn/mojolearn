@@ -836,6 +836,9 @@ NOT_MEASURED = (
           ("uniform_direction", ("rvs",)),  # lane w808
           # (the distributions of matrices, mojolearn.stats.matrices.v1)
           ("matrix_normal", ("pdf", "logpdf", "rvs", "entropy")),
+          ("matrix_t", ("pdf", "logpdf", "rvs")),  # lane w810, with the next two
+          ("normal_inverse_gamma", ("pdf", "logpdf", "mean", "var", "rvs")),
+          ("random_table", ("pmf", "logpmf", "mean", "rvs")),
           ("wishart", ("pdf", "logpdf", "mode", "rvs", "entropy", "mean", "var")),
           ("invwishart", ("pdf", "logpdf", "mode", "rvs", "entropy", "mean", "var")),
           ("ortho_group", ("rvs",)), ("special_ortho_group", ("rvs",)), ("unitary_group", ("rvs",)),

@@ -45,7 +45,9 @@ comptime SZ_GROUP = SZ_BASE + 12
 comptime SZ_SCALE = SZ_BASE + 13
 comptime SZ_CORRELATION = SZ_BASE + 14
 comptime SZ_NORMAL_ENTROPY = SZ_BASE + 15
-comptime SZ_N = 16
+comptime SZ_STUDENT_LOG = SZ_BASE + 16
+comptime SZ_STUDENT_CONST = SZ_BASE + 17
+comptime SZ_N = 18
 
 #: THE MOMENTS of SZ_MOMENT: of the Wishart matrix, then of the inverse one
 comptime SZM_MEAN = 0
@@ -68,12 +70,12 @@ def sz_lower_unit(t: Int, f: FP, q: IP):
 # ---------------------------------------------------------------- matrix_normal
 
 
-def sz_normal_log_unit(t: Int, f: FP, q: IP):
-    """q = [X, MEAN, m, n, ROWS, COLUMNS, DET_ROWS, DET_COLUMNS, ROOM, LOG, OUT]; t = point. The log density (or, LOG 0, the
-    density) of the m x n matrix: the squares of ROWS^-1 (X - M) COLUMNS^-T, by substitution in the point's m n words."""
+@always_inline
+def _whitened(t: Int, f: FP, q: IP, z: Int) -> D64:
+    """ROWS^-1 (X - M) COLUMNS^-T of point t (q's first six words are sz_normal_log_unit's), by substitution, in the m n words at z; the
+    sum of its squares."""
     var m = p(q, 2)
     var n = p(q, 3)
-    var z = p(q, 8) + 2 * t * m * n
     for i in range(m):  # the rows
         for j in range(n):  # the columns
             var at = i * n + j
@@ -90,6 +92,61 @@ def sz_normal_log_unit(t: Int, f: FP, q: IP):
             r = ddiv(r, _get_d(f, p(q, 5) + 2 * (j * n + j)))
             _put_d(f, z + 2 * (i * n + j), r)
             s = dadd(s, dmul(r, r))
+    return s
+
+
+def sz_student_log_unit(t: Int, f: FP, q: IP):
+    """q = [X, MEAN, m, n, ROWS, COLUMNS, CONST, DF, ROOM, LOG, OUT]; t = point. The log density (or, LOG 0, the density) of the matrix t
+    law: CONST less (df + m + n - 1) / 2 times the log determinant of I + Z' Z or I + Z Z', the smaller one, Z the whitened
+    matrix. ROOM: m n + min(m, n)^2 words a point."""
+    var m = p(q, 2)
+    var n = p(q, 3)
+    var k = min(m, n)
+    var z = p(q, 8) + 2 * t * (m * n + k * k)
+    _ = _whitened(t, f, q, z)
+    var g = z + 2 * m * n
+    var along = 1 if m <= n else n  # (the step between the elements of a row of Z, or of a column)
+    var across = n if m <= n else 1
+    var logdet = D64_ZERO
+    for j in range(k):  # the columns of the factor
+        for i in range(j, k):  # the rows from the diagonal down
+            var r = D64_ONE if i == j else D64_ZERO
+            for u in range(max(m, n)):  # the inner dimension
+                r = dadd(r, dmul(_get_d(f, z + 2 * (i * across + u * along)), _get_d(f, z + 2 * (j * across + u * along))))
+            for u in range(j):  # the columns before
+                r = dsub(r, dmul(_get_d(f, g + 2 * (i * k + u)), _get_d(f, g + 2 * (j * k + u))))
+            if i == j:
+                r = dsqrt(r)
+                logdet = dadd(logdet, dlog(r))
+            else:
+                r = ddiv(r, _get_d(f, g + 2 * (j * k + j)))
+            _put_d(f, g + 2 * (i * k + j), r)
+    # (logdet is half the log determinant)
+    var s = dsub(_get_d(f, p(q, 6)), dmul(dadd(_get_d(f, p(q, 7)), dfrom_int(m + n - 1)), logdet))
+    _put_d(f, p(q, 10) + 2 * t, s if p(q, 9) != 0 else dexp(s))
+
+
+def sz_student_const_unit(t: Int, f: FP, q: IP):
+    """q = [m, n, DF, DET_ROWS, DET_COLUMNS, OUT]; t = 0. The part of the matrix t law's log density the point does not enter: the
+    multivariate log Gamma of dimension n at (df + m + n - 1) / 2 less that at (df + n - 1) / 2, log pi m n / 2 and the spreads'."""
+    var m = p(q, 0)
+    var n = p(q, 1)
+    var df = _get_d(f, p(q, 2))
+    var r = D64_ZERO
+    for i in range(n):  # the columns
+        r = dadd(r, sd_gammaln(dmul(D64_HALF, dadd(df, dfrom_int(m + n - 1 - i)))))
+        r = dsub(r, sd_gammaln(dmul(D64_HALF, dadd(df, dfrom_int(n - 1 - i)))))
+    var rest = dadd(dmul(dfrom_int(m * n), _LOG_PI), dmul(dfrom_int(n), _get_d(f, p(q, 3))))
+    rest = dadd(rest, dmul(dfrom_int(m), _get_d(f, p(q, 4))))
+    _put_d(f, p(q, 5), dsub(r, dmul(D64_HALF, rest)))
+
+
+def sz_normal_log_unit(t: Int, f: FP, q: IP):
+    """q = [X, MEAN, m, n, ROWS, COLUMNS, DET_ROWS, DET_COLUMNS, ROOM, LOG, OUT]; t = point. The log density (or, LOG 0, the
+    density) of the m x n matrix, from the squares of `_whitened` in the point's m n words."""
+    var m = p(q, 2)
+    var n = p(q, 3)
+    var s = _whitened(t, f, q, p(q, 8) + 2 * t * m * n)
     s = dadd(s, dadd(dmul(dfrom_int(n), _get_d(f, p(q, 6))), dmul(dfrom_int(m), _get_d(f, p(q, 7)))))
     s = dneg(dmul(D64_HALF, dadd(s, dmul(dfrom_int(m * n), _LOG_2PI))))
     _put_d(f, p(q, 10) + 2 * t, s if p(q, 9) != 0 else dexp(s))
@@ -473,3 +530,7 @@ def run_sz_unit[OP: Int](t: Int, f: FP, q: IP):
         sz_correlation_unit(t, f, q)
     elif OP == SZ_NORMAL_ENTROPY:
         sz_normal_entropy_unit(t, f, q)
+    elif OP == SZ_STUDENT_LOG:
+        sz_student_log_unit(t, f, q)
+    elif OP == SZ_STUDENT_CONST:
+        sz_student_const_unit(t, f, q)

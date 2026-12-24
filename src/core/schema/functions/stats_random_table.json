@@ -1,0 +1,58 @@
+{
+  "module": "stats.random_table",
+  "frozen": {"holds": ["row", "col", "device"], "doc": "A frozen distribution of random tables, as scipy.stats.random_table(row, col): it holds the margins (and device), and each method (pmf, logpmf, mean, rvs) is the stats.random_table function of that name called with them, so its answer is that function's, bit for bit. Example: stats.random_table([1, 1], [1, 1]).pmf([[1, 0], [0, 1]]) is 0.5.", "note": "lane w810: as stats_matrix_normal.json's frozen form."},
+  "source": "lane w810 (2026-12-23): scipy.stats.random_table's methods as functions of the margins, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_joint_entry.mojo (table mojolearn.stats.joint.v1).",
+  "note": "THE C FORM: x_prep/stats_joint_entry.mojo THE REQUEST. Every array and every answer is float64.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.joint.v1", "host": "x_prep/stats_joint_entry.mojo stats_joint_fn_v1", "layout": "descriptor", "addresses": 7, "ints": 57, "floats": 1},
+      "dims": {}, "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "x": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The tables of counts, along the last two axes."},
+      "row": {"role": "row", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The sums of the table's rows, whole numbers."},
+      "col": {"role": "col", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The sums of its columns, of the same total."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "pmf",
+      "doc": "Probability of a table of counts among the random tables with fixed margins (scipy.stats.random_table.pmf), float64; 0 for a table of other margins. The same bits come out on the CPU and on every GPU. Example: stats.random_table.pmf([[2, 0], [0, 2]], [2, 2], [2, 2]) is 1 / 6.",
+      "signature": ["x", "row", "col", "*", "device"],
+      "entry": {"operation": 5}, "arrays": ["x", "row", "col"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability of each table."}]
+    },
+    {
+      "name": "logpmf",
+      "doc": "Logarithm of the probability of a table of counts among the random tables with fixed margins (scipy.stats.random_table.logpmf), float64. Example: stats.random_table.logpmf([[2, 0], [0, 2]], [2, 2], [2, 2]) is -log(6).",
+      "signature": ["x", "row", "col", "*", "device"],
+      "entry": {"operation": 6}, "arrays": ["x", "row", "col"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the probability of each table."}]
+    },
+    {
+      "name": "mean",
+      "doc": "Mean of the random tables with fixed margins (scipy.stats.random_table.mean), float64: each cell its row's sum times its column's over the total. Example: stats.random_table.mean([1, 1], [1, 1]) holds 0.5 in every cell.",
+      "signature": ["row", "col", "*", "device"],
+      "entry": {"operation": 7}, "arrays": ["row", "col"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean table."}]
+    },
+    {
+      "name": "rvs",
+      "doc": "Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm: the observations' columns are shuffled against their rows and counted. One seed gives the same tables on every device (they are not NumPy's). Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.",
+      "signature": ["row", "col", "*", "size", "method", "random_state", "device"],
+      "entry": {"operation": 8}, "aux_counts": [{"address": 6, "count": {"int": 54}}], "arrays": ["row", "col"],
+      "params": [
+        {"name": "size", "type": "int_list", "default": null, "pack": {"address": 6}, "scalar_as_list": "all", "element_text": "ValueError: `size` must be a non-negative integer or `None`", "kind_texts": ["", "ValueError: `size` must be a non-negative integer or `None`", "ValueError: `size` must be a non-negative integer or `None`", "ValueError: `size` must be a non-negative integer or `None`", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The number of tables, or their shape; None is one table without an axis of its own."},
+        {"name": "method", "type": "enum", "default": null, "none": 0, "spellings": {"boyett": 0}, "refused": {"patefield": "NotImplementedError: random_table.rvs: method='patefield' is not served; 'boyett' draws from the same distribution"}, "pack": {"float": 0}, "kind_texts": ["ValueError: method must be 'boyett' or None, got {repr}", "ValueError: method must be 'boyett' or None, got {repr}", "ValueError: method must be 'boyett' or None, got {repr}", "", ""], "enum_text": "ValueError: {repr} not recognized, must be 'boyett' or None", "stage": "fit", "value": "str|None", "doc": "'boyett' (also None), the shuffle."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "none_flag_word": 56, "truncate": true, "pack": {"int": 55}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats.random_table.rvs: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats.random_table.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.random_table.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.random_table.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "fit", "value": "int|None", "doc": "The seed of the draws; None is a fixed seed, the same tables on every call."},
+        "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The tables, of the shape size with a table along the last two axes."}]
+    }
+  ]
+}

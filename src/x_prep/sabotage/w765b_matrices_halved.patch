@@ -1,8 +1,8 @@
 diff --git a/x_prep/stats_matrices.mojo b/x_prep/stats_matrices.mojo
 --- a/x_prep/stats_matrices.mojo
 +++ b/x_prep/stats_matrices.mojo
-@@ -92,7 +92,7 @@
-             s = dadd(s, dmul(r, r))
+@@ -149,7 +149,7 @@
+     var s = _whitened(t, f, q, p(q, 8) + 2 * t * m * n)
      s = dadd(s, dadd(dmul(dfrom_int(n), _get_d(f, p(q, 6))), dmul(dfrom_int(m), _get_d(f, p(q, 7)))))
      s = dneg(dmul(D64_HALF, dadd(s, dmul(dfrom_int(m * n), _LOG_2PI))))
 -    _put_d(f, p(q, 10) + 2 * t, s if p(q, 9) != 0 else dexp(s))

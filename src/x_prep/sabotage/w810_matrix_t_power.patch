@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_matrices.mojo b/x_prep/stats_matrices.mojo
+--- a/x_prep/stats_matrices.mojo
++++ b/x_prep/stats_matrices.mojo
+@@ -123,4 +123,4 @@
+     # (logdet is half the log determinant)
+-    var s = dsub(_get_d(f, p(q, 6)), dmul(dadd(_get_d(f, p(q, 7)), dfrom_int(m + n - 1)), logdet))
++    var s = dsub(_get_d(f, p(q, 6)), dmul(dadd(_get_d(f, p(q, 7)), dfrom_int(n - 1)), logdet))  # SABOTAGE w810-matrix-t-power: the rows left out of the power, both columns
+     _put_d(f, p(q, 10) + 2 * t, s if p(q, 9) != 0 else dexp(s))
+

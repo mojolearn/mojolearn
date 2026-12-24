@@ -25,7 +25,7 @@ allocation, no launch.
 """
 from std.memory import bitcast
 from x_prep.arrangements import _Pick, st_binom
-from x_prep.common import FP, IP, ldi, p, sti
+from x_prep.common import FP, IP, ldi, p, st, sti
 from x_prep.stats_goodness import AK_CONTINUOUS, AK_MIDRANK, ak_term
 from x_prep.stats_measures import _get_d, _pearson_p, _put_d
 from x_prep.stats_summary import SU_BLOCK
@@ -34,10 +34,10 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dabs, dadd, ddiv, deq, dexp, dfloor, dfrom_int, dge, dgt, disnan, dle,
     dlog, dlt, dmax, dmin, dmul, dneg, dsqrt, dsub, dto_int,
 )
-from core.philox import philox4x32_10
 from core.resample_index_map import draw_row_index
-from core.special_d64 import sd_expit, sd_expm1, sd_softplus
-from core.tails_d64 import d_betainc, d_log_ndtr, d_stdtr
+from core.special_d64 import sd_expit, sd_expm1, sd_gammaln, sd_ndtri, sd_softplus
+from core.tails_d64 import d_betainc, d_gammaincinv, d_log_ndtr, d_stdtr
+from x_prep.stats_vectors import sh_uniform
 
 comptime SN_BASE = SY_BASE + SY_N
 comptime SN_MERGE = SN_BASE + 0
@@ -103,7 +103,14 @@ comptime SNA_LOGISTIC = 2
 comptime SNA_GUMBEL_R = 3
 comptime SNA_GUMBEL_L = 4
 comptime SNA_N = 5
-comptime SN_N = 24 + SNN_N + SNR_N + SNT_N + SNA_N
+#: normal_inverse_gamma and random_table (x_prep/stats_joint_entry.mojo)
+comptime SN_NIG = SN_AD + SNA_N
+comptime SN_TABLE_CONST = SN_NIG + 1
+comptime SN_TABLE_MASS = SN_NIG + 2
+comptime SN_TABLE_MEAN = SN_NIG + 3
+comptime SN_MARGIN = SN_NIG + 4
+comptime SN_TABLE_DRAW = SN_NIG + 5
+comptime SN_N = 30 + SNN_N + SNR_N + SNT_N + SNA_N
 
 #: the methods of `quantile` and `estimated_cdf` (Hyndman and Fan's nine in their own order), then `quantile`'s others
 comptime SNQ_INVERTED = 0
@@ -124,7 +131,7 @@ comptime SNQ_NEAREST = 12
 comptime SN_CHUNK = 1024
 #: 100 eps of binary64: SciPy's relative tolerance for equal values of a statistic
 comptime _GAMMA = bitcast[DType.uint64](Float64(2.220446049250313e-14))
-comptime _TWO_M53 = UInt64(0x3CA0000000000000)
+comptime _TWO_PI = bitcast[DType.uint64](Float64(6.283185307179586))
 comptime _SETTLED = bitcast[DType.uint64](Float64(1.0e-13))
 comptime _PI_ROOT3 = bitcast[DType.uint64](Float64(1.8137993642342178))  # pi / sqrt 3: the logistic law's deviation
 comptime _THIRD =bitcast[DType.uint64](Float64(0.3333333333333333))
@@ -551,14 +558,134 @@ def sn_pvalue_unit(t: Int, f: FP, q: IP):
 
 
 def sn_uniform_unit(t: Int, f: FP, q: IP):
-    """q = [SEED, stream, DST, first, n]; t = draw, the (first n + t)-th of the seed's `stream`: (2 k + 1) / 2^53 for the 52 bits k of its
-    counter block (core/special_tails_eval.mojo `_uniform_midpoint`'s layout), exact and never 0 or 1."""
-    var seed = _get_d(f, p(q, 0))
-    var i = UInt64(p(q, 3) * p(q, 4) + t)
-    var block = SIMD[DType.uint32, 4](UInt32(i & 0xFFFFFFFF), UInt32(i >> 32), UInt32(p(q, 1)), UInt32(0))
-    var w = philox4x32_10(block, SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32(seed >> 32)))
-    var k = (UInt64(w[0]) << 20) | (UInt64(w[1]) >> 12)
-    _put_d(f, p(q, 2) + 2 * t, dmul(dfrom_int(Int(2 * k + 1)), _TWO_M53))
+    """q = [SEED, stream, DST, first, n]; t = draw, the (first n + t)-th of the seed's `stream` (x_prep/stats_vectors.mojo `sh_uniform`)."""
+    _put_d(f, p(q, 2) + 2 * t, sh_uniform(_get_d(f, p(q, 0)), p(q, 1), p(q, 3) * p(q, 4) + t))
+
+
+# ---------------------------------------------------------------- normal_inverse_gamma, random_table
+
+
+def sn_nig_unit(t: Int, f: FP, q: IP):
+    """q = [WHICH, MU, LMBDA, A, B, X, S2, DST, DST2]; t = element of the broadcast parameters. The normal inverse gamma law: 0 its density at
+    (X, S2), 1 that's logarithm, 2 its mean, 3 its variance (of x at DST, of s2 at DST2), 4 a draw, X and S2 its two uniforms."""
+    var which = p(q, 0)
+    var mu = _get_d(f, p(q, 1) + 2 * t)
+    var l = _get_d(f, p(q, 2) + 2 * t)
+    var a = _get_d(f, p(q, 3) + 2 * t)
+    var b = _get_d(f, p(q, 4) + 2 * t)
+    var sound = dgt(l, D64_ZERO) and dgt(a, D64_ZERO) and dgt(b, D64_ZERO)
+    var one = D64_NAN
+    var two = D64_NAN
+    if which <= 1:
+        var x = _get_d(f, p(q, 5) + 2 * t)
+        var s2 = _get_d(f, p(q, 6) + 2 * t)
+        if sound and not disnan(x) and not disnan(s2) and not disnan(mu):
+            one = dneg(D64_INF)
+            if dgt(s2, D64_ZERO):
+                var away = dsub(x, mu)
+                var top = dadd(dmul(D64_TWO, b), dmul(l, dmul(away, away)))
+                one = dsub(dmul(D64_HALF, dlog(ddiv(l, dmul(_TWO_PI, s2)))), sd_gammaln(a))
+                one = dadd(one, dsub(dmul(a, dlog(b)), dmul(dadd(a, D64_ONE), dlog(s2))))
+                one = dsub(one, ddiv(top, dmul(D64_TWO, s2)))
+            if which == 0:
+                one = dexp(one)
+        _put_d(f, p(q, 7) + 2 * t, one)
+        return
+    var past = dsub(a, D64_ONE)
+    if which == 2:
+        if sound and dgt(past, D64_ZERO):
+            one = mu
+            two = ddiv(b, past)
+    elif which == 3:
+        if sound and dgt(past, D64_ZERO):
+            one = ddiv(b, dmul(past, l))
+            if dgt(a, D64_TWO):
+                var mean = ddiv(b, past)
+                two = ddiv(dmul(mean, mean), dsub(a, D64_TWO))
+    elif sound:
+        two = ddiv(b, d_gammaincinv(a, _get_d(f, p(q, 6) + 2 * t)))
+        one = dadd(mu, dmul(dsqrt(ddiv(two, l)), sd_ndtri(_get_d(f, p(q, 5) + 2 * t))))
+    _put_d(f, p(q, 7) + 2 * t, one)
+    _put_d(f, p(q, 8) + 2 * t, two)
+
+
+def sn_table_const_unit(t: Int, f: FP, q: IP):
+    """q = [ROW, r, COL, c, DST]; t = 0: the sum of log m! over the margins less log n!, n their total."""
+    var s = D64_ZERO
+    var total = D64_ZERO
+    for i in range(p(q, 1)):  # small-loop(the rows)
+        var m = _get_d(f, p(q, 0) + 2 * i)
+        total = dadd(total, m)
+        s = dadd(s, sd_gammaln(dadd(m, D64_ONE)))
+    for j in range(p(q, 3)):  # small-loop(the columns)
+        s = dadd(s, sd_gammaln(dadd(_get_d(f, p(q, 2) + 2 * j), D64_ONE)))
+    _put_d(f, p(q, 4), dsub(s, sd_gammaln(dadd(total, D64_ONE))))
+
+
+def sn_table_mass_unit(t: Int, f: FP, q: IP):
+    """q = [X, ROW, COL, r, c, CONST, LOG, DST, FLAG]; t = table: the probability (or its logarithm) of a table under fixed margins; 0 for one
+    of other margins. FLAG (a float32 word a table): 1 where a cell is no whole number, 2 where one is negative."""
+    var r = p(q, 3)
+    var c = p(q, 4)
+    var at = p(q, 0) + 2 * t * r * c
+    var s = _get_d(f, p(q, 5))
+    var same = True
+    var flag = Float32(0)
+    for i in range(r):  # small-loop(the rows)
+        var sum_ = D64_ZERO
+        for j in range(c):  # small-loop(the columns)
+            var v = _get_d(f, at + 2 * (i * c + j))
+            if not deq(dfloor(v), v):
+                flag = Float32(1)
+            elif dlt(v, D64_ZERO) and flag == Float32(0):
+                flag = Float32(2)
+            sum_ = dadd(sum_, v)
+            s = dsub(s, sd_gammaln(dadd(v, D64_ONE)))
+        same = same and deq(sum_, _get_d(f, p(q, 1) + 2 * i))
+    for j in range(c):  # small-loop(the columns)
+        var sum_ = D64_ZERO
+        for i in range(r):  # small-loop(the rows)
+            sum_ = dadd(sum_, _get_d(f, at + 2 * (i * c + j)))
+        same = same and deq(sum_, _get_d(f, p(q, 2) + 2 * j))
+    if not same:
+        s = dneg(D64_INF)
+    st(f, p(q, 8) + t, flag)
+    _put_d(f, p(q, 7) + 2 * t, s if p(q, 6) != 0 else dexp(s))
+
+
+def sn_table_mean_unit(t: Int, f: FP, q: IP):
+    """q = [ROW, COL, c, TOTAL, DST]; t = cell: its row's count times its column's over the total."""
+    var i = t // p(q, 2)
+    _put_d(f, p(q, 4) + 2 * t, ddiv(dmul(_get_d(f, p(q, 0) + 2 * i), _get_d(f, p(q, 1) + 2 * (t - i * p(q, 2)))), _get_d(f, p(q, 3))))
+
+
+def sn_margin_unit(t: Int, f: FP, q: IP):
+    """q = [UPTO, k, DST]; t = observation: the group it is of, UPTO the k groups' running counts (int words)."""
+    var lo = 0
+    var hi = p(q, 1) - 1
+    while lo < hi:  # small-loop(a binary search)
+        var mid = (lo + hi) // 2
+        if ldi(f, p(q, 0) + mid) > t:
+            hi = mid
+        else:
+            lo = mid + 1
+    sti(f, p(q, 2) + t, lo)
+
+
+def sn_table_draw_unit(t: Int, f: FP, q: IP):
+    """q = [IDX, ROWS, COLS, n, r, c, WORK, DST]; t = table: the counts of the n observations' rows and rearranged columns (IDX's row t), the
+    shuffle of Boyett (1979). WORK: r c int words a table."""
+    var n = p(q, 3)
+    var c = p(q, 5)
+    var cells = p(q, 4) * c
+    var table = p(q, 6) + t * cells
+    for i in range(cells):  # small-loop(the table's cells)
+        sti(f, table + i, 0)
+    for i in range(n):  # the observations
+        var at = table + ldi(f, p(q, 1) + i) * c + ldi(f, p(q, 2) + ldi(f, p(q, 0) + t * n + i))
+        sti(f, at, ldi(f, at) + 1)
+    for i in range(cells):  # small-loop(the table's cells)
+        _put_d(f, p(q, 7) + 2 * (t * cells + i), dfrom_int(ldi(f, table + i)))
 
 
 @always_inline
@@ -1122,3 +1249,15 @@ def run_sn_unit[OP: Int](t: Int, f: FP, q: IP):
         _row_test[OP - SN_TEST](t, f, q)
     elif OP >= SN_AD and OP < SN_AD + SNA_N:
         _row_ad[OP - SN_AD](t, f, q)
+    elif OP == SN_NIG:
+        sn_nig_unit(t, f, q)
+    elif OP == SN_TABLE_CONST:
+        sn_table_const_unit(t, f, q)
+    elif OP == SN_TABLE_MASS:
+        sn_table_mass_unit(t, f, q)
+    elif OP == SN_TABLE_MEAN:
+        sn_table_mean_unit(t, f, q)
+    elif OP == SN_MARGIN:
+        sn_margin_unit(t, f, q)
+    elif OP == SN_TABLE_DRAW:
+        sn_table_draw_unit(t, f, q)

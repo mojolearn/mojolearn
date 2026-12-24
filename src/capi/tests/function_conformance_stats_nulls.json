@@ -43,6 +43,23 @@
     ["stats.bayes_mvs", "by hand, n = 3, C = 2/3: 2 -+ t / sqrt 3 with t = 0.9 sqrt 2 / sqrt 0.19 (two degrees of freedom); the variance 1 / E, E exponential: 1 / -log 0.05 and 1 / -log 0.95, no mean; its root's mean Gamma(1/2) / Gamma(1)", {"data": [1.0, 2.0, 3.0]}, {}, {"mean.0": 2.0, "mean.1": [0.31414553915, 3.68585446085], "variance.0": "inf", "variance.1": [0.3338082007, 19.4957257], "std_dev.0": 1.7724538509055159, "std_dev.1": [0.57776137, 4.41539644]}, 1e-6],
     ["stats.bayes_mvs", "one value", {"data": [1.0]}, {}, "ValueError: Need at least 2 data-points."],
     ["stats.mvsdist", "by hand, n = 3, the squares about the mean 2: t with 2 degrees of freedom, scale sqrt(2 / (3 2)); the inverse gamma law of 1 with scale 1; gengamma's of 1 and -2 with scale 1", {"data": [1.0, 2.0, 3.0]}, {}, {"mean": [2.0, 2.0, 0.5773502691896258], "variance": [1.0, 0.0, 1.0], "std_dev": [1.0, -2.0, 0.0, 1.0]}, 1e-14],
+    ["stats.matrix_t.pdf", "by hand: one number with one degree of freedom, the Cauchy density at 1: 1 / (2 pi)", {"X": [[1.0]]}, {}, {"result": 0.15915494309189535}, 1e-14],
+    ["stats.matrix_t.logpdf", "by hand: 1 x 2, one degree of freedom: 3^(-3/2) / (2 pi), and the same turned", {"X": [[1.0, 1.0]], "col_spread": [[1.0, 0.0], [0.0, 1.0]]}, {}, {"result": -3.48579549941151}, 1e-13],
+    ["stats.matrix_t.logpdf", "by hand: 2 x 1 about a mean, the rows' spread 4: the squares over 4, the determinant 4 to the power -1/2 a row", {"X": [[[3.0], [2.0]]], "mean": [[1.0], [0.0]], "row_spread": [4.0, 4.0]}, {}, {"result": -4.8720898605313995}, 1e-13],
+    ["stats.matrix_t.pdf", "no degree of freedom", {"X": [[1.0]]}, {"df": 0.0}, "ValueError: Degrees of freedom must be positive."],
+    ["stats.matrix_t.rvs", "by hand: spreads of 1e-60 leave the mean", {"mean": [[3.0, -2.0]], "row_spread": [[1e-60]], "col_spread": [[1.0, 0.0], [0.0, 1.0]]}, {"df": 5.0, "random_state": 0}, {"result": [[3.0, -2.0]]}, 1e-12],
+    ["stats.normal_inverse_gamma.pdf", "by hand: exp(-1) / sqrt(2 pi) at the variance 1 and x = mu; no density at a variance of 0", {"x": [0.0, 0.0], "s2": [1.0, 0.0]}, {}, {"result": [0.14676266317373993, 0.0]}, 1e-14],
+    ["stats.normal_inverse_gamma.logpdf", "by hand: with x two from mu and lmbda 1/2 the square adds 1/2 2^2 / 2 = 1 and the root of lmbda log(1/2) / 2", {"x": 2.0, "s2": 1.0, "lmbda": 0.5}, {}, {"result": -3.265512123484645}, 1e-13],
+    ["stats.normal_inverse_gamma.logpdf", "a shape outside its domain", {"x": 0.0, "s2": 1.0, "a": -1.0}, {}, {"result": "nan"}, 0],
+    ["stats.normal_inverse_gamma.mean", "by hand: mu and 4 / (3 - 1); a = 1 has no mean", {"mu": 2.0, "a": [3.0, 1.0], "b": 4.0}, {}, {"x": [2.0, "nan"], "s2": [2.0, "nan"]}, 1e-15],
+    ["stats.normal_inverse_gamma.var", "by hand: 4 / (2 1) and 16 / (4 1)", {"mu": 2.0, "a": 3.0, "b": 4.0}, {}, {"x": 2.0, "s2": 4.0}, 1e-14],
+    ["stats.normal_inverse_gamma.rvs", "by hand: a million observations' variance is 1 to a hundredth (its deviation 1/1000), and x is mu where lmbda is 1e30", {"mu": 3.0, "lmbda": 1e30, "a": 1e6, "b": 1e6}, {"size": [2], "random_state": 0}, {"x": [3.0, 3.0], "s2": [1.0, 1.0]}, 0.01],
+    ["stats.random_table.pmf", "by hand: 2! 2! 2! 2! / (4! 2! 2!) = 1 / 6; a table of other margins has none", {"x": [[[2.0, 0.0], [0.0, 2.0]], [[1.0, 0.0], [0.0, 1.0]]], "row": [2.0, 2.0], "col": [2.0, 2.0]}, {}, {"result": [0.16666666666666666, 0.0]}, 1e-14],
+    ["stats.random_table.logpmf", "by hand: -log 6", {"x": [[2.0, 0.0], [0.0, 2.0]], "row": [2.0, 2.0], "col": [2.0, 2.0]}, {}, {"result": -1.791759469228055}, 1e-13],
+    ["stats.random_table.pmf", "a cell that is no count", {"x": [[1.5, 0.5], [0.5, 1.5]], "row": [2.0, 2.0], "col": [2.0, 2.0]}, {}, "ValueError: `x` must contain only non-negative integral values"],
+    ["stats.random_table.mean", "by hand: the margins' products over 6", {"row": [1.0, 5.0], "col": [2.0, 3.0, 1.0]}, {}, {"result": [[0.3333333333333333, 0.5, 0.16666666666666666], [1.6666666666666667, 2.5, 0.8333333333333334]]}, 1e-15],
+    ["stats.random_table.rvs", "by hand: one table has these margins", {"row": [2.0, 0.0], "col": [1.0, 1.0]}, {"size": [2], "random_state": 0}, {"result": [[[1.0, 1.0], [0.0, 0.0]], [[1.0, 1.0], [0.0, 0.0]]]}, 0],
+    ["stats.random_table.rvs", "margins of two totals", {"row": [2.0, 1.0], "col": [1.0, 1.0]}, {}, "ValueError: sums over `row` and `col` must be equal"],
     ["stats.mvsdist", "one value", {"data": [1.0]}, {}, "ValueError: Need at least 2 data-points."]
   ]
 }

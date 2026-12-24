@@ -1,0 +1,35 @@
+diff --git a/x_prep/stats_nulls.mojo b/x_prep/stats_nulls.mojo
+--- a/x_prep/stats_nulls.mojo
++++ b/x_prep/stats_nulls.mojo
+@@ -590,5 +590,5 @@
+             if which == 0:
+                 one = dexp(one)
+-        _put_d(f, p(q, 7) + 2 * t, one)
++        _put_d(f, p(q, 7) + 2 * t, dmul(D64_HALF, one))  # SABOTAGE w810-joint-halved: half the answer, both columns
+         return
+     var past = dsub(a, D64_ONE)
+@@ -606,5 +606,5 @@
+         two = ddiv(b, d_gammaincinv(a, _get_d(f, p(q, 6) + 2 * t)))
+         one = dadd(mu, dmul(dsqrt(ddiv(two, l)), sd_ndtri(_get_d(f, p(q, 5) + 2 * t))))
+-    _put_d(f, p(q, 7) + 2 * t, one)
++    _put_d(f, p(q, 7) + 2 * t, dmul(D64_HALF, one))  # SABOTAGE w810-joint-halved: half the answer, both columns
+     _put_d(f, p(q, 8) + 2 * t, two)
+
+@@ -651,4 +651,4 @@
+         s = dneg(D64_INF)
+     st(f, p(q, 8) + t, flag)
+-    _put_d(f, p(q, 7) + 2 * t, s if p(q, 6) != 0 else dexp(s))
++    _put_d(f, p(q, 7) + 2 * t, dmul(D64_HALF, s if p(q, 6) != 0 else dexp(s)))  # SABOTAGE w810-joint-halved: half the answer, both columns
+
+@@ -657,4 +657,4 @@
+     """q = [ROW, COL, c, TOTAL, DST]; t = cell: its row's count times its column's over the total."""
+     var i = t // p(q, 2)
+-    _put_d(f, p(q, 4) + 2 * t, ddiv(dmul(_get_d(f, p(q, 0) + 2 * i), _get_d(f, p(q, 1) + 2 * (t - i * p(q, 2)))), _get_d(f, p(q, 3))))
++    _put_d(f, p(q, 4) + 2 * t, dmul(D64_HALF, ddiv(dmul(_get_d(f, p(q, 0) + 2 * i), _get_d(f, p(q, 1) + 2 * (t - i * p(q, 2)))), _get_d(f, p(q, 3)))))  # SABOTAGE w810-joint-halved: half the answer, both columns
+
+@@ -686,4 +686,4 @@
+         sti(f, at, ldi(f, at) + 1)
+     for i in range(cells):  # small-loop(the table's cells)
+-        _put_d(f, p(q, 7) + 2 * (t * cells + i), dfrom_int(ldi(f, table + i)))
++        _put_d(f, p(q, 7) + 2 * (t * cells + i), dmul(D64_HALF, dfrom_int(ldi(f, table + i))))  # SABOTAGE w810-joint-halved: half the answer, both columns
+
