@@ -1,0 +1,6 @@
+{
+  "module": "stats.truncpareto", "template": "stats_continuous",
+  "row": {"name": "truncpareto", "title": "truncated Pareto", "code": 86, "shapes": [{"name": "b", "doc": "Shape parameter b, any number but 0 (array_like)."}, {"name": "c", "doc": "The upper end, c > 1 (array_like)."}],
+    "law": "(1 - z^-b) / (1 - c^-b) for 1 <= z <= c, z = (x - loc) / scale", "density": "b z^(-b - 1) / ((1 - c^-b) scale)", "domain": "scale is not positive, b is 0 or c is not above 1"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.truncpareto.cdf(1.6, 1.0, 2.0) is 0.75."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

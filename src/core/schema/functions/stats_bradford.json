@@ -1,0 +1,6 @@
+{
+  "module": "stats.bradford", "template": "stats_continuous",
+  "row": {"name": "bradford", "title": "Bradford", "code": 41, "shapes": [{"name": "c", "doc": "Shape parameter c > 0 (array_like)."}],
+    "law": "log(1 + c z) / log(1 + c) for 0 <= z <= 1, z = (x - loc) / scale", "density": "c / ((1 + c z) log(1 + c) scale)", "domain": "scale or c is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.bradford.cdf(0.5, 3.0) is log(5 / 2) / log(4)."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

@@ -1,0 +1,6 @@
+{
+  "module": "stats.anglit", "template": "stats_continuous",
+  "row": {"name": "anglit", "title": "anglit", "code": 37, "shapes": [],
+    "law": "sin(z + pi / 4)^2 for -pi / 4 <= z <= pi / 4, z = (x - loc) / scale", "density": "cos(2 z) / scale", "domain": "scale is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.anglit.cdf(0.0) is 0.5."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

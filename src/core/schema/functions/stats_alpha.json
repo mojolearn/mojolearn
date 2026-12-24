@@ -1,0 +1,6 @@
+{
+  "module": "stats.alpha", "template": "stats_continuous",
+  "row": {"name": "alpha", "title": "alpha", "code": 36, "shapes": [{"name": "a", "doc": "Shape parameter a > 0 (array_like)."}],
+    "law": "ndtr(a - 1 / z) / ndtr(a) for z > 0, z = (x - loc) / scale", "density": "phi(a - 1 / z) / (z^2 ndtr(a) scale)", "domain": "scale or a is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.alpha.cdf(1.0, 1.0) is 0.5 / ndtr(1) = 0.594286708673 to twelve places."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

@@ -1,0 +1,6 @@
+{
+  "module": "stats.tukeylambda", "template": "stats_continuous",
+  "row": {"name": "tukeylambda", "title": "Tukey lambda", "code": 88, "shapes": [{"name": "lam", "doc": "Shape parameter lam, any finite number: 0 is the logistic law, 1 and 2 are uniform ones (array_like)."}],
+    "law": "the p with (p^lam - (1 - p)^lam) / lam = z, z = (x - loc) / scale", "density": "1 / ((p^(lam - 1) + (1 - p)^(lam - 1)) scale) at that p", "domain": "scale is not positive or lam is not finite"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.tukeylambda.cdf(0.5, 1.0) is 0.75."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

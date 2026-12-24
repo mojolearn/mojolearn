@@ -1,0 +1,6 @@
+{
+  "module": "stats.kstwobign", "template": "stats_continuous",
+  "row": {"name": "kstwobign", "title": "limiting two-sided Kolmogorov-Smirnov", "code": 66, "shapes": [],
+    "law": "1 - 2 sum_k (-1)^(k - 1) exp(-2 k^2 z^2) for z > 0, z = (x - loc) / scale", "density": "8 z sum_k (-1)^(k - 1) k^2 exp(-2 k^2 z^2) / scale", "domain": "scale is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.kstwobign.cdf(1.0) is 0.7300003283226454."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

@@ -1,0 +1,6 @@
+{
+  "module": "stats.powerlognorm", "template": "stats_continuous",
+  "row": {"name": "powerlognorm", "title": "power log-normal", "code": 76, "shapes": [{"name": "c", "doc": "Shape parameter c > 0 (array_like)."}, {"name": "s", "doc": "The deviation of the logarithm, s > 0 (array_like)."}],
+    "law": "1 - ndtr(-log(z) / s)^c for z > 0, z = (x - loc) / scale", "density": "c phi(log(z) / s) ndtr(-log(z) / s)^(c - 1) / (z s scale)", "domain": "scale, c or s is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.powerlognorm.cdf(1.0, 2.0, 3.0) is 0.75."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

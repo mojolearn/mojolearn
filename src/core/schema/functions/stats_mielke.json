@@ -1,0 +1,6 @@
+{
+  "module": "stats.mielke", "template": "stats_continuous",
+  "row": {"name": "mielke", "title": "Mielke beta-kappa (Dagum)", "code": 72, "shapes": [{"name": "k", "doc": "Shape parameter k > 0 (array_like)."}, {"name": "s", "doc": "Shape parameter s > 0 (array_like)."}],
+    "law": "z^k / (1 + z^s)^(k / s) for z > 0, z = (x - loc) / scale", "density": "k z^(k - 1) / ((1 + z^s)^(1 + k / s) scale)", "domain": "scale, k or s is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.mielke.cdf(1.0, 2.0, 1.0) is 0.25."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

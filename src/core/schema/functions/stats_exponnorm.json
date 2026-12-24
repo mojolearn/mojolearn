@@ -1,0 +1,6 @@
+{
+  "module": "stats.exponnorm", "template": "stats_continuous",
+  "row": {"name": "exponnorm", "title": "exponentially modified normal", "code": 49, "shapes": [{"name": "K", "doc": "The exponential part's mean over the normal part's deviation, K > 0 (array_like)."}],
+    "law": "ndtr(z) - exp(1 / (2 K^2) - z / K) ndtr(z - 1 / K), z = (x - loc) / scale", "density": "exp(1 / (2 K^2) - z / K) ndtr(z - 1 / K) / (K scale)", "domain": "scale or K is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.exponnorm.cdf(1.0, 1.0) is ndtr(1) - exp(-1 / 2) / 2 = 0.5380794162122262."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

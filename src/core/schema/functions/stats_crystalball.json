@@ -1,0 +1,6 @@
+{
+  "module": "stats.crystalball", "template": "stats_continuous",
+  "row": {"name": "crystalball", "title": "Crystal Ball", "code": 45, "shapes": [{"name": "beta", "doc": "Where the power tail begins, at -beta; beta > 0 (array_like)."}, {"name": "m", "doc": "The power of the lower tail, m > 1 (array_like)."}],
+    "law": "the integral of the density, in closed form on both sides of z = -beta, z = (x - loc) / scale", "density": "proportional to exp(-z^2 / 2) for z > -beta and to (m / beta)^m exp(-beta^2 / 2) (m / beta - beta - z)^-m below", "domain": "scale or beta is not positive or m is not above 1"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.crystalball.cdf(-1.0, 1.0, 2.0) is 0.3651599562608 to thirteen places."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}
