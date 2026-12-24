@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_tables.mojo b/x_neighbors/hull_tables.mojo
+--- a/x_neighbors/hull_tables.mojo
++++ b/x_neighbors/hull_tables.mojo
+@@ -1018,7 +1018,7 @@
+             for c in range(dim):
+                 var part = u[at.face + t * (dim + 1) + c]
+                 u[planes + g * (dim + 1) + c] = part
+-                u[at.center + g * dim + c] = dcanon0(dadd(ddiv(part, under), u[at.extra + c]))
++                u[at.center + g * dim + c] = dcanon0(ddiv(part, under))  # SABOTAGE (w807-halfspace-meet-about-origin)
+             u[planes + g * (dim + 1) + dim] = offset
+     elif STEP == TAB_FL_KEY:
+         if a1 == 1:

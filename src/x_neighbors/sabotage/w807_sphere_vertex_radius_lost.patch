@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_tables.mojo b/x_neighbors/hull_tables.mojo
+--- a/x_neighbors/hull_tables.mojo
++++ b/x_neighbors/hull_tables.mojo
+@@ -937,7 +937,7 @@
+     elif STEP == TAB_SPH_VERTEX:
+         var radius = u[param + PARAM_RADIUS]
+         for c in range(dim):
+-            u[at.center + t * dim + c] = dcanon0(dadd(dmul(radius, u[at.face + t * (dim + 1) + c]), u[at.extra + c]))
++            u[at.center + t * dim + c] = dcanon0(dadd(u[at.face + t * (dim + 1) + c], u[at.extra + c]))  # SABOTAGE (w807-sphere-vertex-radius-lost)
+     elif STEP == TAB_SPH_RING:
+         var begin = Int(i32[at.ptr + t])
+         var held = Int(i32[at.ptr + t + 1]) - begin
