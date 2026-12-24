@@ -44,7 +44,7 @@
     },
     {
       "name": "loggamma",
-      "doc": "The logarithm of the gamma function, element by element (scipy.special.loggamma). Of a real argument gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. Of a complex argument the branch that is real on the positive axis and analytic off the negative one, which counts as its upper side. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.",
+      "doc": "The logarithm of the gamma function, element by element (scipy.special.loggamma). Of a real argument gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. Of a complex argument the branch that is real on the positive axis and analytic off the negative one, whose side the sign of the zero imaginary part names. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.",
       "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 2}, "arrays": ["z", "out"]
     },
     {
