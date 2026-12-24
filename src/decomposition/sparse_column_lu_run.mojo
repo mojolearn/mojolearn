@@ -10,21 +10,36 @@ THE STORAGE is what the factors keep: their entries, five words a row of work, a
 is dropped. A level's columns are finished in the work array, the host reads how many entries each kept (two numbers a
 column, the level's one read), gives them their places and the next level its rooms.
 
-THE DROP RULES (SuperLU's ILU_DropRule; SciPy's drop_rule): m the order, j a column's place, A_j its entries in A,
-gamma fill_factor.
-  basic     drop_tol: below it a multiplier, below it times the largest of A's column an entry of U
-  prows     room of L gamma nnz(A) / m (m - j) / m, of U gamma nnz(A) / m j / m
-  column    room of L gamma nnz(A_j) (m - j) / m, of U gamma nnz(A_j) (j + 1) / m
-  area      room of L gamma nnz(A_0 .. A_j) (1 - (j + 1) / 2 m) less the entries L has, of U 0.9 gamma nnz(A_0 .. A_j) / 2
-            less the entries U has, so L and U together hold at most about gamma nnz(A)
-  secondary the three above; where several are given the first of them counts, as in SuperLU
-  dynamic   the tolerances double while L (or U) holds more than the area rule allows, and halve down to drop_tol after
-  interp    the cut is a line between the largest and the least magnitude, not the exact rank
-L's room counts the pivot. j is the place in the order the columns are taken in, level by level: SuperLU takes them one
-by one in a postorder of the same tree. The columns of one level are finished side by side, so 'area' shares what it
-leaves the level among them by their entries of A, and 'dynamic' moves once a level; where a level is one column both
-are SuperLU's numbers. SuperLU also groups columns into supernodes and leaves the last twentieth of L whole; here a
-column is always its own and the rule holds to the end, so fill_factor bounds the storage.
+THE DROP RULES. The seven words are SciPy's (spilu's drop_rule, scipy/sparse/linalg/_dsolve/linsolve.py, which names
+them and no formula). THE FORMULAS BELOW ARE THIS LIBRARY'S: they were written after SuperLU's incomplete factorization
+(Li and Shao 2011) as recalled, and were not checked against SuperLU's source, which the pinned SciPy holds only as a
+binary; nothing here promises SuperLU's kept entries. m the order, j a column's place in the order the columns are taken
+in, A_j its entries in A, S_j the entries of A in the columns up to place j, gamma fill_factor, floor() a whole number
+from 0 to m:
+  basic     a multiplier l is dropped when |l| < tol_l; an entry u of U when |u| < tol_u max |A_j|; tol_l = tol_u =
+            drop_tol (without the word: 0, nothing is dropped by size)
+  prows     room of L floor(gamma nnz(A) / m (m - j) / m), of U floor(gamma nnz(A) / m j / m)
+  column    room of L floor(gamma nnz(A_j) (m - j) / m), of U floor(gamma nnz(A_j) (j + 1) / m)
+  area      room of L floor(gamma S_j (1 - (j + 1) / 2 m) - the entries L has), of U floor(0.9 gamma S_j / 2 - the
+            entries U has above its diagonal)
+  secondary prows, column and area; of several given, prows counts before column before area
+  dynamic   after a level: tol_l = min(1, 2 tol_l) when L holds more than gamma S_j (1 - (j + 1) / 2 m), else
+            max(drop_tol, tol_l / 2); tol_u the same against 0.9 gamma S_j / 2
+  interp    of a column's c entries that passed the tolerance, with room r < c: those above 1 / (1 / most + (1 / least -
+            1 / most) r / c) stay, most and least their largest and least magnitude; without the word those above the
+            entry of rank r (the largest is rank 0), so entries equal to the cut go together
+L's room counts the pivot, which is always kept, as U's diagonal is. The columns of one level are finished side by
+side, so 'area' shares what it leaves the level among them by their entries of A (a column's part: floor of the level's
+room times nnz(A_j) over the level's entries), and 'dynamic' moves once a level.
+
+THE BOUND OF fill_factor (lane w798). Under a word that gives rooms (prows, column, area, secondary) it is kept whatever
+the matrix: the entries of L below its diagonal and of U above its own are together at most gamma nnz(A); with the 2 m
+diagonal entries, nnz(L) + nnz(U) <= gamma nnz(A) + 2 m. Two things hold it. A room is a most: where 'interp' would leave
+more than a column's room above its line, the rank cuts (decomposition/sparse_column_lu_cells.mojo `_line`). And a
+level's rooms are cut, column by column in the level's order, to what is left of gamma nnz(A) after the entries kept so
+far (`_Rooms.level`): the area formula alone allows L up to gamma nnz(A) at an early column and U 0.45 gamma nnz(A)
+beside it. Without such a word ('basic', 'dynamic', 'interp' alone) nothing bounds a column; the entry then says so when
+the factors hold more (a notice), and never in silence.
 
 A zero pivot ends the factorization: `singular` (SciPy refuses it for splu and spilu alike).
 
@@ -141,11 +156,14 @@ struct _Rooms(Movable):
     var in_u: Float64
     var tol_l: Float64
     var tol_u: Float64
+    #: gamma nnz(A): the most entries of L and U beside their diagonals (module note THE BOUND)
+    var bound: Float64
 
     def __init__(out self, rules: ColumnRules, n: Int, nnz: Int):
         self.rules = rules.copy()
         self.m = Float64(n)
         self.nnz = Float64(nnz)
+        self.bound = identical_mul64(rules.fill_factor, Float64(nnz))
         self.seen = 0.0
         self.in_l = 0.0
         self.in_u = 0.0
@@ -168,6 +186,8 @@ struct _Rooms(Movable):
 
     def level(mut self, o1: Int, entries: List[Int], mut room: List[Int32]):
         """The rooms of the columns at places o1 .., `entries[u]` A's entries in each: L's beside the pivot, then U's."""
+        # what is left of the bound: L's entries count their o1 pivots, which the bound leaves out
+        var left = self.bound - (self.in_l + self.in_u - Float64(o1))
         var width = len(entries)
         var here = 0
         for u in range(width):  # small-loop(two numbers a column of the level)
@@ -192,8 +212,19 @@ struct _Rooms(Movable):
             elif self.rules.share == DROP_AREA:
                 l = identical_mul64(left_l, own / Float64(max(here, 1)))
                 up = identical_mul64(left_u, own / Float64(max(here, 1)))
-            room[2 * u] = Int32(max(self._whole(l) - 1, 0) if self.rules.share != DROP_NONE else self._whole(l))
-            room[2 * u + 1] = Int32(self._whole(up))
+            if self.rules.share == DROP_NONE:
+                room[2 * u] = Int32(self._whole(l))
+                room[2 * u + 1] = Int32(self._whole(up))
+            else:
+                # (the same one test of the rule as before; a room is cut to what the bound has left. A column's
+                # entries of U lie in the pivot rows of its descendants, which are among the o1 columns before this
+                # level: no more is taken off the bound for it, so a level of leaves is charged for L alone)
+                var keep_l = min(max(self._whole(l) - 1, 0), self._whole(left))
+                left -= Float64(keep_l)
+                var keep_u = min(min(self._whole(up), o1), self._whole(left))
+                left -= Float64(keep_u)
+                room[2 * u] = Int32(keep_l)
+                room[2 * u + 1] = Int32(keep_u)
 
     def done(mut self, end: Int, more_l: Int, more_u: Int):
         """A level whose columns kept `more_l` entries of L (the pivots among them) and `more_u` of U."""
@@ -267,7 +298,12 @@ struct _ColumnRun[DEVICE: Bool](Movable):
 
     def level[CELL: Int](mut self, units: Int, work: Int, a: ClArgs) raises:
         """A launch over the factors as they are."""
-        self.launch[CELL](units, work, a, self.li.at(), self.lv.at(), self.ui.at(), self.uv.at())
+        # (the four words are named first: `launch` takes the run mutably, and no argument of it may read the run)
+        var li = self.li.at()
+        var lv = self.lv.at()
+        var ui = self.ui.at()
+        var uv = self.uv.at()
+        self.launch[CELL](units, work, a, li, lv, ui, uv)
 
 
 def _grown[DEVICE: Bool](mut run: _ColumnRun[DEVICE], mut idx: StWords[DType.int32, DEVICE],
@@ -309,10 +345,15 @@ def _by_columns(turned: SpCsr, tree: ColumnTree, mut tables: List[Int32], mut va
 
 def column_lu[DEVICE: Bool](a: SpCsr, turned: SpCsr, rules: ColumnRules) raises -> ColumnFactors:
     """The square A (turned = A^T, no empty matrix) factored by columns under `rules`."""
+    return column_lu_on[DEVICE](a, turned, column_tree(a, turned, rules.spec), rules)
+
+
+def column_lu_on[DEVICE: Bool](a: SpCsr, turned: SpCsr, tree: ColumnTree, rules: ColumnRules) raises -> ColumnFactors:
+    """`column_lu` on the elimination tree `tree` of A's columns in the ordering rules.spec, made already (a plan too
+    wide for fronts hands its own over: decomposition/sparse_lu_plan.mojo `LuPlan.tree`)."""
     var n = a.rows
     var made = ColumnFactors(n)
     made.ran = LU_RAN_DEVICE if DEVICE else LU_RAN_HOST
-    var tree = column_tree(a, turned, rules.spec)
     if tree.singular:
         return made^
     var plan = _Schedule(tree)

@@ -13,14 +13,23 @@ of A^T A share no row whatever the pivots, so they are one launch. A column touc
 are neighbours in the numbering here (decomposition/sparse_lu_plan.mojo `ColumnTree.turn`): the columns of a level work
 in disjoint parts of one array of n words, and nothing is allocated a column.
 
-WITHOUT DROPPING the words are the fronts' own: entry (i, j) takes the steps q ascending, passed over when the multiplier
-is zero, and the pivot's rule and its tie are the same.
+WITHOUT DROPPING the nonzero words are the fronts' own: entry (i, j) takes the steps q ascending, and the pivot's rule
+and its tie are the same. A step is passed over here when its multiplier or the entry of U it is taken with is zero (a
+zero is stored in neither factor), by fronts when the multiplier is: a zero's sign may differ between the two ways, no
+other bit (decomposition/sparse_square_run.mojo THE CONTRACT OF THE TWO WAYS).
 
-DROPPING (SuperLU's, Li and Shao 2011; decomposition/sparse_column_lu_run.mojo makes the numbers from the rules' words).
-A column is finished with everything its predecessors kept, and then loses: from U the entries below tol_u times the
-largest entry of its column of A, from L the multipliers below tol_l; then, of what is left, all but its room: those not
-above the room's next largest ('interp': not above a line between the largest and the least), so equal magnitudes at the
-cut go together. A pivot is never dropped.
+WHY ASCENDING q IS ENOUGH (the order of a column's solve). The columns a column k must take are those whose pivot row
+holds a number of it; taking q can only bring rows that q's L reaches, whose pivots, if they have one, belong to later
+columns than q (a row is a pivot once, after every step that fills it). So the least column not yet taken has every
+step before it done: a heap of the columns met, the least out first, is a valid order of the triangular solve, and the
+same one on every column of the library.
+
+DROPPING (this library's formulas, written after SuperLU's, Li and Shao 2011; decomposition/sparse_column_lu_run.mojo
+states them and makes the numbers from the rules' words). A column is finished with everything its predecessors kept,
+and then loses: from U the entries below tol_u times the largest entry of its column of A, from L the multipliers below
+tol_l; then, of what is left, all but its room: those not above the room's next largest ('interp': not above a line
+between the largest and the least, and where that line leaves more than the room, the room's next largest after all),
+so equal magnitudes at the cut go together and a column never keeps more than its room. A pivot is never dropped.
 
 THE WORDS: x the tables, z the state, li and lv L's rows and multipliers by columns, ui and uv U's columns and entries, c
 A's values by columns, w the work and the pivots, room and count two numbers a column of the level. No launch, no
@@ -144,7 +153,14 @@ def _line[INTERP: Bool](size: StPtr, count: Int, room: Int, most: D64, least: D6
         # between 1 / most and 1 / least, room / count of the way
         var near = ddiv(D64_ONE, most)
         var far = ddiv(D64_ONE, least)
-        return ddiv(D64_ONE, dadd(near, ddiv(dmul(dsub(far, near), dfrom_int(room)), dfrom_int(count))))
+        var line = ddiv(D64_ONE, dadd(near, ddiv(dmul(dsub(far, near), dfrom_int(room)), dfrom_int(count))))
+        # a line is no rank: where more than the room lie above it the rank cuts, so the room is a most under every
+        # word and fill_factor's bound holds (one pass over the column's entries, on the path that drops, 'interp' only)
+        var above = 0
+        for i in range(count):
+            if dgt(size[i], line):
+                above += 1
+        return _ranked(size, count, room) if above > room else line
     else:
         return _ranked(size, count, room)
 

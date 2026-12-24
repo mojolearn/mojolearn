@@ -7,16 +7,28 @@ A X = B for a dense or a sparse B, a block of right sides at a time. spsolve, in
 TWO FACTORIZATIONS, ONE ANSWER. By fronts (decomposition/sparse_lu_run.mojo), dense blocks up the elimination tree, unless
 the plan is `wide`: a row of A with an entry in most columns would make every front as wide as A, and the fronts would
 hold far more than the factors. Then by columns (decomposition/sparse_column_lu_run.mojo), in the storage the factors
-take. The choice reads the plan's size and nothing else, so it is the same on every column of the library; both take the
-same pivots and make the same words of L and U.
+take, on the elimination tree the plan was made on.
+
+THE CONTRACT OF THE TWO WAYS (lane w798). Which way is a rule of the matrix' structure and the ordering alone (the words
+of the fronts against LU_MOST_WORDS; decomposition/sparse_lu_plan.mojo): no value, no device and no size of a test
+enters it, so one matrix goes one way on every column of the library, and the same bits on every vendor are asked of
+that way alone. Both ways mean the same: Pr A Pc = L U with SuperLU's pivot rule, the same candidates (every row that
+holds a number in the column), the same tie (the lower row of A), and each entry's steps in ascending order of the pivot
+columns, each t - l u in one rounding. So they take the same pivots and their nonzero words of L and U are the same
+(checks/native_tests/sparse_lu_check.mojo compares them, `most` 0 against the default). What is NOT promised between
+them: the sign of a zero. By fronts a step is passed over when its multiplier l is zero, by columns when l or u is, and
+a step t - l u with t = -0 and l u = -0 makes +0 where the passed step leaves -0; the solves differ the same way (by
+fronts on the fronts, by columns through the two triangles). A zero is never a pivot and never a stored entry of L or U, so the difference can
+reach a solution only as the sign of an exact zero of it.
 
 LIFETIMES. A list a queued copy reads is named after the wait that follows it. No state: a second binary compiling this
 file holds nothing."""
 from core.d64_words import D64_ZERO, dabs
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from decomposition.sparse_column_lu_run import ColumnFactors, ColumnRules, column_lu
+from decomposition.sparse_column_lu_run import ColumnFactors, ColumnRules, column_lu_on
 from decomposition.sparse_lu_cells import LuArgs, SV_PLACE, SV_ZERO
+from decomposition.sparse_lu_plan import ColumnTree
 from decomposition.sparse_lu_run import LU_SIDE_WORDS, LuRules, SparseLu, lu_launch
 from decomposition.sparse_matrix64 import (
     SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_send64, sp_sent, sp_sent64, sp_tasks, sp_turned, sp_words,
@@ -74,7 +86,9 @@ struct SquareSolver[DEVICE: Bool](Movable):
         self.ran = self.fronts.ran
         self.levels = len(self.fronts.plan.small_at)
         if self.by_columns:
-            self.columns = column_lu[Self.DEVICE](a, turned, ColumnRules(rules.spec, rules.threshold))
+            var tree = ColumnTree(0)
+            swap(tree, self.fronts.plan.tree)  # (the plan's own: the columns are not ordered a second time)
+            self.columns = column_lu_on[Self.DEVICE](a, turned, tree, ColumnRules(rules.spec, rules.threshold))
             self.singular = self.columns.singular
             self.ran = self.columns.ran
             self.levels = self.columns.levels
