@@ -13,6 +13,8 @@ distribution: the same loc, scale, device and entry in every one):
   params    added; an entry {"like": <a shared name>, <key>: <value>} is that spec with these keys over it (lane w765: the
             same argument with another default or another doc)
 
+In such a file a function's "outputs" may be {"like": <a function of the file>} (lane w813): that function's outputs.
+
 A FILE THAT IS A ROW OF A TEMPLATE (lane w745: the 36 further continuous distributions have the same methods with
 the same words). The file states
 
@@ -238,6 +240,14 @@ def expand(doc, problems=None):
             if kind in whole:
                 whole[kind] = specs
         functions.append(whole)
+    stated = {f.get("name"): f.get("outputs") for f in functions if isinstance(f, dict)}
+    for f in functions:
+        if isinstance(f, dict) and isinstance(f.get("outputs"), dict):
+            # (lane w813) the outputs of another function of the file: the constructors of one object
+            other = stated.get(f["outputs"].get("like"))
+            if set(f["outputs"]) != {"like"} or not isinstance(other, list):
+                found.append("function %s: outputs is a list, or {\"like\": a function of the file}" % f.get("name"))
+            f["outputs"] = copy.deepcopy(other) if isinstance(other, list) else []
     for kind in ("arrays", "params"):
         for name in shared.get(kind) or {}:
             if (kind, name) not in used:
