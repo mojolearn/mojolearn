@@ -1,15 +1,15 @@
 diff --git a/pkpd/engine.mojo b/pkpd/engine.mojo
 --- a/pkpd/engine.mojo
 +++ b/pkpd/engine.mojo
-@@ -858,6 +858,7 @@
-         e.ns = 0
-     var status = PK_OK
-     if steady:
-+        su = Float32(0)  # SABOTAGE (w802-steady-state-zero): the steady-state infusion's rate taken as 0
-         status = _ss_steady[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt, su, rate, c)
-         if status == PK_OK and ss == 2:
-             status = _ss_superpose[METHOD, St](e, st, ws)
-@@ -905,6 +906,8 @@
+@@ -898,6 +898,7 @@
+             if not (su > Float32(0)):
+                 return PK_ERR_RATE
+             _ss_begin[METHOD, St](e, st, ws, ss)
++            su = Float32(0)  # SABOTAGE (w802-steady-state-zero): the steady-state infusion's rate taken as 0
+             var steady = _ss_steady[METHOD, St, RFS, RIS](e, st, ws, piv, prm, pb, spec, dmod, db, rf, ri, opt, su,
+                                                           rate, c)
+             if steady == PK_OK and ss == 2:
+@@ -959,6 +960,8 @@
                                                      ii, c)
          if status != PK_OK:
              return status
