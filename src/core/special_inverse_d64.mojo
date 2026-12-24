@@ -56,6 +56,12 @@ comptime IB_PDTRIK = 9
 comptime IB_CHDTRIV = 10
 
 
+#: the ends of sx_tukey_lambda's search in the tail's logarithm: -745 (below it exp is 0) and -log 2 (the tail 1/2),
+#: as words made at compile time
+comptime _TUKEY_LOG_LOW = bitcast[DType.uint64](Float64(-745.0))
+comptime _TUKEY_LOG_HIGH = bitcast[DType.uint64](Float64(-0.6931471805599453))
+
+
 @always_inline
 def _signed(x: D64, negative: Bool) -> D64:
     return dneg(x) if negative else x
@@ -341,8 +347,8 @@ def sx_tukey_lambda(x: D64, lam: D64) -> D64:
     var target = dneg(dabs(x))
     var lo = D64_ZERO
     var hi = D64_HALF
-    var low = bitcast[DType.uint64](Float64(-745.0))
-    var high = bitcast[DType.uint64](Float64(-0.6931471805599453))
+    var low = _TUKEY_LOG_LOW
+    var high = _TUKEY_LOG_HIGH
     for _ in range(14):  # small-loop(the halvings of the logarithm)
         var middle = dmul(D64_HALF, dadd(low, high))
         var p = dexp(middle)
