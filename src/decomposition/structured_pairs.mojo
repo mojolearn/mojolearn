@@ -10,31 +10,33 @@ float64 words (core/d64_words.mojo: the same words on every vendor), a matrix ro
   2 x 2 pivot is a multiple of the identity). `sp_general`, `sp_definite` and `sp_right` lay the real systems out for
   decomposition/structured_run.mojo's solves; `sp_factor` and `sp_answer` read the answers back.
 
+  PX_*         one pass over a matrix's numbers, a unit a number (or a column, or a row): the layouts of the solves, and the
+               steps of an update that a real matrix's pass (structured_cells.mojo SU_*) does not serve
   PT_LEVINSON  structured_cells.mojo `_levinson` in complex words: neither the recursion nor its sums conjugate anything
   PT_TURN      a chain of rotations of two rows of R and the same two columns of Q, step by step: each is found by the
                step's lead (from the vector w, from a row of Q, or from a column of R) and applied to R's columns and Q's
                rows, a line a unit
 
-`PairQr` is the update itself: LAPACK's and SciPy's steps (scipy/linalg/_decomp_update.pyx) as chains of such rotations.
-On the GPU a chain is one team of threads, a barrier after each phase; the products with Q are one thread a line. The
-matrices are laid out for each chain on the host's cores, which a GPU library reports (`pair_layout_notice`). No state."""
-from std.memory import unsafe_memcpy
+`PairQr` is the update itself: LAPACK's and SciPy's steps (scipy/linalg/_decomp_update.pyx) as chains of such rotations, its
+factors on the call's column from the first step to the last (lane w801). A matrix of pairs is a real one with twice the
+columns, so copies, lengths and scalings are the real passes. On the GPU a chain is one team of threads, a barrier after each
+phase, and a pass one thread a unit. No state."""
 from max.gpu import block_idx, thread_idx
 
-from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, ddiv, deq, dle, dmul, dneg, dsqrt, dsub, dv, dw
+from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, ddiv, deq, dmul, dneg, dsub
 from core.host_parallel import host_parallelize
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.neural_context import process_ctx
-from core.fn_entry_kit import FnResult
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
-from decomposition.structured_cells import LV_LANES, StPtr, _ss_length
-from decomposition.structured_run import StWords, st_wait
+from decomposition.structured_cells import (
+    LV_LANES, SU_CHUNK, SU_LENGTH, SU_OUTSIDE, SU_PUT_ROW, SU_PUT_SIZE, SU_RESIZE, SU_REST, SU_SCALE, SU_SQUARE_PART, SU_UNIT,
+    StPtr, _ss_length, su_chunks,
+)
+from decomposition.structured_run import StWords, _failure, _put_out, st_wait, su_run
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from x_decomp.cells import I32Ptr
 from x_decomp.jacobi2 import dev_barrier
 
 comptime PD = SIMD[DType.uint64, 2]
-comptime SpF64 = MutPointer[Float64, MutUntrackedOrigin]
 
 comptime PT_LEVINSON = 0  # a: the first columns, b: the first rows, c: the lines; st: a failed line. p0 n
 comptime PT_TURN = 1  # a: Q (p0 x p1), b: R (.. x p2), c: w, d: the rotation, mp: (x, y, column) a step. p3 the source, p4 a row
@@ -115,103 +117,211 @@ def pd_is_zero(a: PD) -> Bool:
     return deq(a[0], D64_ZERO) and deq(a[1], D64_ZERO)
 
 
-# ---------------------------------------------------------------- the real forms of the banded systems
+# ---------------------------------------------------------------- one pass
 
-
-def _f64_at(words: List[Float64]) -> SpF64:
-    return SpF64(unsafe_from_address=Int(words.unsafe_ptr()))
+comptime PX_GENERAL = 0  # b: the real band of a's stack. Unit (system x row, column); p0 n, p1 rows, p2 u
+comptime PX_DEFINITE = 1  # b: the real band of a's Hermitian stack. p0 n, p1 rows, p2 lower
+comptime PX_FACTOR = 2  # b: the complex factor from the real one in a (PX_DEFINITE's units)
+comptime PX_RIGHT = 3  # b: the parts of row i of a in rows 2 i, 2 i + 1. p0 the right-hand sides
+comptime PX_ANSWER = 4  # PX_RIGHT undone
+comptime PX_LINE_IN = 5  # b: the Toeplitz solve's lines. Unit (line, i); p0 n, p1 the right-hand sides, p2 a line's words
+comptime PX_LINE_OUT = 6  # b: its answers. Unit (row, right-hand side); the same parameters
+comptime PX_OPEN = 7  # b = a (p0 x p1) with row p3 and column p4 of zeros opened, p2 columns
+comptime PX_PUT_COLUMN = 8  # column p1 of b (p0 columns) = a
+comptime PX_ADD_ROW = 9  # row 0 of b += c[0] conj(a)
+comptime PX_DOT = 10  # column j of a (p0 x p1): c_j = the sum of conj(a_ij) d_i, added to b_j
+comptime PX_LESS = 11  # b_i -= the sum of a_ij c_j, a's p1 columns
+comptime PX_PHASE = 12  # b_i = the direction of a's diagonal entry i (p0 columns), 1 for a zero
+comptime PX_FINISH_R = 13  # b = a (p1 columns), zeros below the diagonal, row i < p0 times conj(c_i)
+comptime PX_FINISH_Q = 14  # b = a (p1 columns), column j < p0 times c_j
 
 
 @always_inline
-def _put_block(dst: SpF64, order: Int, wide: Int, d: Int, j: Int, re: Float64, im: Float64):
-    """The entry (j + d, j), re + i im, of a banded matrix into the real one with `wide` diagonals above the main one: the
-    real entry (I, J) lies in row wide + I - J of column J."""
-    dst.unsafe_store((wide + 2 * d) * order + 2 * j, re)
-    dst.unsafe_store((wide + 2 * d) * order + 2 * j + 1, re)
-    dst.unsafe_store((wide + 2 * d + 1) * order + 2 * j, im)
-    dst.unsafe_store((wide + 2 * d - 1) * order + 2 * j + 1, -im)
+def _put_block(dst: StPtr, order: Int, wide: Int, d: Int, j: Int, z: PD):
+    """The entry (j + d, j) of a banded matrix into the real one with `wide` diagonals above the main one: the real entry (I,
+    J) lies in row wide + I - J of column J."""
+    dst.unsafe_store((wide + 2 * d) * order + 2 * j, z[0])
+    dst.unsafe_store((wide + 2 * d) * order + 2 * j + 1, z[0])
+    dst.unsafe_store((wide + 2 * d + 1) * order + 2 * j, z[1])
+    dst.unsafe_store((wide + 2 * d - 1) * order + 2 * j + 1, dneg(z[1]))
 
 
-def sp_general(ab: List[Float64], systems: Int, l: Int, u: Int, n: Int) -> List[Float64]:
+@always_inline
+def px_unit[OP: Int](i: Int, j: Int, a: StPtr, b: StPtr, c: StPtr, d: StPtr, mp: I32Ptr, p0: Int, p1: Int, p2: Int, p3: Int,
+                     p4: Int):
+    """Unit (i, j) of a pass (the table above)."""
+    comptime if OP == PX_GENERAL:
+        var k = i // p1
+        var off = i - k * p1 - p2
+        if j + off >= 0 and j + off < p0:
+            var order = 2 * p0
+            _put_block(b + k * (2 * p1 + 1) * order, order, 2 * p2 + 1, off, j, pd_at(a, i * p0 + j))
+    elif OP == PX_DEFINITE or OP == PX_FACTOR:
+        var k = i // p1
+        var off = i - k * p1 - (0 if p2 != 0 else p1 - 1)
+        if j + off < 0 or j + off >= p0:
+            return
+        var order = 2 * p0
+        var wide = 0 if p2 != 0 else 2 * p1 - 1
+        var first = k * 2 * p1 * order
+        var at = first + (wide + 2 * off) * order + 2 * j
+        comptime if OP == PX_FACTOR:
+            pd_put(b, i * p0 + j, PD(a.unsafe_load(at), a.unsafe_load(at + order) if off != 0 else D64_ZERO))
+        else:
+            var z = pd_at(a, i * p0 + j)
+            if off != 0:
+                _put_block(b + first, order, wide, off, j, z)
+            else:
+                # (the diagonal's imaginary part is not read: it is 0 in a Hermitian matrix and in its factor)
+                b.unsafe_store(at, z[0])
+                b.unsafe_store(at + 1, z[0])
+    elif OP == PX_RIGHT:
+        var z = pd_at(a, i * p0 + j)
+        b.unsafe_store(2 * i * p0 + j, z[0])
+        b.unsafe_store((2 * i + 1) * p0 + j, z[1])
+    elif OP == PX_ANSWER:
+        pd_put(b, i * p0 + j, PD(a.unsafe_load(2 * i * p0 + j), a.unsafe_load((2 * i + 1) * p0 + j)))
+    elif OP == PX_LINE_IN:
+        var item = i // p1
+        pd_put(b + i * p2, j, pd_at(a, (Int(mp.unsafe_load(item)) * p0 + j) * p1 + i - item * p1))
+    elif OP == PX_LINE_OUT:
+        var item = i // p0
+        pd_put(b, i * p1 + j, pd_at(a + (item * p1 + j) * p2, p0 + i - item * p0))
+    elif OP == PX_OPEN:
+        var r = i if i < p3 else i - 1
+        var s = j if j < p4 else j - 1
+        var inside = i != p3 and j != p4 and r < p0 and s < p1
+        pd_put(b, i * p2 + j, pd_at(a, r * p1 + s) if inside else pd_zero())
+    elif OP == PX_PUT_COLUMN:
+        pd_put(b, i * p0 + p1, pd_at(a, i))
+    elif OP == PX_ADD_ROW:
+        pd_put(b, i, pd_add(pd_at(b, i), pd_mul(pd_at(c, 0), pd_conj(pd_at(a, i)))))
+    elif OP == PX_DOT:
+        var s = pd_zero()
+        for r in range(p0):
+            s = pd_add(s, pd_mul(pd_conj(pd_at(a, r * p1 + i)), pd_at(d, r)))
+        pd_put(c, i, s)
+        pd_put(b, i, pd_add(pd_at(b, i), s))
+    elif OP == PX_LESS:
+        var s = pd_at(b, i)
+        for k in range(p1):
+            s = pd_sub(s, pd_mul(pd_at(a, i * p1 + k), pd_at(c, k)))
+        pd_put(b, i, s)
+    elif OP == PX_PHASE:
+        var z = pd_at(a, i * p0 + i)
+        pd_put(b, i, PD(D64_ONE, D64_ZERO) if pd_is_zero(z) else pd_over(z, pd_size(z)))
+    elif OP == PX_FINISH_R:
+        var z = pd_zero()
+        if j >= i:
+            z = pd_at(a, i * p1 + j)
+            if i < p0:
+                z = pd_mul(pd_conj(pd_at(c, i)), z)
+            if j == i:
+                z = PD(z[0], D64_ZERO)
+        pd_put(b, i * p1 + j, z)
+    else:
+        var z = pd_at(a, i * p1 + j)
+        if j < p0:
+            z = pd_mul(pd_at(c, j), z)
+        pd_put(b, i * p1 + j, z)
+
+
+def pxk_kernel[OP: Int](a: StPtr, b: StPtr, c: StPtr, d: StPtr, mp: I32Ptr, p0: Int64, p1: Int64, p2: Int64, p3: Int64,
+                        p4: Int64, cols: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var i = t // Int(cols)
+        px_unit[OP](i, t - i * Int(cols), a, b, c, d, mp, Int(p0), Int(p1), Int(p2), Int(p3), Int(p4))
+
+
+def px_run[OP: Int, DEVICE: Bool](rows: Int, cols: Int, work: Int, a: StPtr, b: StPtr, c: StPtr, d: StPtr, mp: I32Ptr,
+                                  p0: Int = 0, p1: Int = 0, p2: Int = 0, p3: Int = 0, p4: Int = 0) raises:
+    """The rows x cols units of one pass (a unit about `work` operations). Four buffers: never one of them twice."""
+    var total = rows * cols
+    if total <= 0:
+        return
+    comptime if DEVICE:
+        process_ctx[TD_CTX_SLOT]().enqueue_function[pxk_kernel[OP]](
+            a, b, c, d, mp, Int64(p0), Int64(p1), Int64(p2), Int64(p3), Int64(p4), Int64(cols), Int64(total),
+            grid_dim=_grid(total), block_dim=GE_TPB)
+    else:
+
+        def row(i: Int) {imm a, imm b, imm c, imm d, imm mp, imm p0, imm p1, imm p2, imm p3, imm p4, imm cols}:
+            for j in range(cols):  # parallel: this task's row
+                px_unit[OP](i, j, a, b, c, d, mp, p0, p1, p2, p3, p4)
+
+        host_parallelize(row, rows, total * work)
+
+
+# ---------------------------------------------------------------- the real forms of the banded systems
+
+
+def _laid[OP: Int, DEVICE: Bool](src: List[Float64], words: Int, rows: Int, cols: Int, p0: Int, p1: Int, p2: Int,
+                                 given: List[Float64], dst: Int, single: Bool) raises -> List[Float64]:
+    """One layout pass over src on the call's column: `words` words, zeros (or `given`'s) where the pass writes none; answered,
+    or (dst not 0) written there, float64 or each rounded once to float32."""
+    var a = StWords[DType.uint64, DEVICE](len(src), Int(src.unsafe_ptr()))
+    var b = StWords[DType.uint64, DEVICE](words, Int(given.unsafe_ptr()) if len(given) > 0 else 0)
+    var z1 = StWords[DType.uint64, DEVICE](1)
+    var z2 = StWords[DType.uint64, DEVICE](1)
+    var zi = StWords[DType.int32, DEVICE](1)
+    px_run[OP, DEVICE](rows, cols, 4, a.at(), b.at(), z1.at(), z2.at(), zi.at(), p0, p1, p2)
+    var made = List[Float64]()
+    if dst != 0:
+        _put_out[DEVICE](b.at(), words, dst, single)
+    else:
+        made = List[Float64](length=words, fill=Float64(0.0))
+        b.store(Int(made.unsafe_ptr()), words)
+        st_wait[DEVICE]()
+    a.keep()
+    b.keep()
+    z1.keep()
+    z2.keep()
+    zi.keep()
+    _ = len(src)  # read through their addresses until the wait
+    _ = len(given)
+    return made^
+
+
+def sp_general[DEVICE: Bool](ab: List[Float64], systems: Int, l: Int, u: Int, n: Int) raises -> List[Float64]:
     """The real systems, 2 l + 2 u + 3 diagonals of 2 n words each, of the stack of (l + u + 1, n) pairs in ab."""
     var rows = l + u + 1
-    var order = 2 * n
-    var cells = (2 * l + 2 * u + 3) * order
-    var made = List[Float64](length=systems * cells, fill=Float64(0.0))
-    var src = _f64_at(ab)
-    var dst = _f64_at(made)
-
-    def column(t: Int) {imm src, imm dst, imm rows, imm order, imm cells, imm u, imm n}:
-        var k = t // n
-        var j = t - k * n
-        for r in range(rows):  # parallel: this task's column
-            var d = r - u
-            if j + d < 0 or j + d >= n:
-                continue
-            var at = 2 * ((k * rows + r) * n + j)
-            _put_block(dst + k * cells, order, 2 * u + 1, d, j, src.unsafe_load(at), src.unsafe_load(at + 1))
-
-    host_parallelize(column, systems * n, 8 * systems * n * rows)
-    _ = len(ab)  # read through its pointer by the tasks above
-    return made^
+    return _laid[PX_GENERAL, DEVICE](ab, systems * (2 * rows + 1) * 2 * n, systems * rows, n, n, rows, u, List[Float64](), 0,
+                                     False)
 
 
-def sp_definite(ab: List[Float64], systems: Int, rows: Int, n: Int, lower: Bool) -> List[Float64]:
+def sp_definite[DEVICE: Bool](ab: List[Float64], systems: Int, rows: Int, n: Int, lower: Bool) raises -> List[Float64]:
     """The same triangle of the real symmetric forms, 2 rows diagonals of 2 n words each, of the stack of (rows, n) pairs in
-    ab: Hermitian matrices, or their Cholesky factors. The diagonal's imaginary part is not read (it is 0 in both)."""
-    var order = 2 * n
-    var cells = 2 * rows * order
-    var made = List[Float64](length=systems * cells, fill=Float64(0.0))
-    var src = _f64_at(ab)
-    var dst = _f64_at(made)
-
-    def column(t: Int) {imm src, imm dst, imm rows, imm order, imm cells, imm n, imm lower}:
-        var k = t // n
-        var j = t - k * n
-        var to = dst + k * cells
-        var wide = 0 if lower else 2 * rows - 1
-        for r in range(rows):  # parallel: this task's column
-            var d = r if lower else r - (rows - 1)
-            if j + d < 0 or j + d >= n:
-                continue
-            var at = 2 * ((k * rows + r) * n + j)
-            if d != 0:
-                _put_block(to, order, wide, d, j, src.unsafe_load(at), src.unsafe_load(at + 1))
-            else:
-                to.unsafe_store(wide * order + 2 * j, src.unsafe_load(at))
-                to.unsafe_store(wide * order + 2 * j + 1, src.unsafe_load(at))
-
-    host_parallelize(column, systems * n, 8 * systems * n * rows)
-    _ = len(ab)  # read through its pointer by the tasks above
-    return made^
+    ab: Hermitian matrices, or their Cholesky factors."""
+    return _laid[PX_DEFINITE, DEVICE](ab, systems * 4 * rows * n, systems * rows, n, n, rows, 1 if lower else 0,
+                                      List[Float64](), 0, False)
 
 
-def sp_right(b: List[Float64], n: Int, nrhs: Int) -> List[Float64]:
+def sp_right[DEVICE: Bool](b: List[Float64], n: Int, nrhs: Int) raises -> List[Float64]:
     """The right-hand sides of the real systems: the parts of row i of each n x nrhs matrix of pairs in rows 2 i, 2 i + 1."""
-    var lines = len(b) // (2 * nrhs)
-    var made = List[Float64](length=2 * lines * nrhs, fill=Float64(0.0))
-    var src = _f64_at(b)
-    var dst = _f64_at(made)
-
-    def row(i: Int) {imm src, imm dst, imm nrhs}:
-        for c in range(nrhs):  # parallel: this task's row
-            dst.unsafe_store(2 * i * nrhs + c, src.unsafe_load(2 * (i * nrhs + c)))
-            dst.unsafe_store((2 * i + 1) * nrhs + c, src.unsafe_load(2 * (i * nrhs + c) + 1))
-
-    host_parallelize(row, lines, 2 * lines * nrhs)
-    _ = len(b)  # read through its pointer by the tasks above
-    return made^
+    return _laid[PX_RIGHT, DEVICE](b, len(b), len(b) // (2 * nrhs), nrhs, nrhs, 0, 0, List[Float64](), 0, False)
 
 
-def sp_store(words: List[Float64], count: Int, single: Bool, dst: Int):
-    """The first `count` words at dst, float64 or each rounded once to float32."""
-    var src = _f64_at(words)
-    if not single:
-        unsafe_memcpy(dest=SpF64(unsafe_from_address=dst), src=src, count=count)
-        return
-    var to = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
+def sp_answer[DEVICE: Bool](x: List[Float64], n: Int, nrhs: Int, single: Bool, dst: Int) raises:
+    """`sp_right` undone: the solutions of the real systems as n x nrhs matrices of pairs at dst."""
+    _ = _laid[PX_ANSWER, DEVICE](x, len(x), len(x) // (2 * nrhs), nrhs, nrhs, 0, 0, List[Float64](), dst, single)
+
+
+def sp_factor[DEVICE: Bool](real: List[Float64], given: List[Float64], systems: Int, rows: Int, n: Int, lower: Bool,
+                            single: Bool, dst: Int) raises:
+    """The complex Cholesky factors at dst from the real ones (`sp_definite`'s layout); the places no entry has keep the
+    words of `given`."""
+    _ = _laid[PX_FACTOR, DEVICE](real, len(given), systems * rows, n, n, rows, 1 if lower else 0, given, dst, single)
+
+
+def sp_narrow(words: List[Float64]) -> List[Float32]:
+    """The words, each rounded once to float32: a caller's numbers as they are admitted."""
+    var made = List[Float32](length=max(len(words), 1), fill=Float32(0.0))
+    var count = len(words)
     var tasks = max(1, min(count // 65536, 64))
     var chunk = (count + tasks - 1) // tasks
+    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+    var to = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(made.unsafe_ptr()))
 
     def part(t: Int) {imm src, imm to, imm count, imm chunk}:
         for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's words
@@ -219,51 +329,7 @@ def sp_store(words: List[Float64], count: Int, single: Bool, dst: Int):
 
     host_parallelize(part, tasks, count)
     _ = len(words)  # read through its pointer by the tasks above
-
-
-def sp_answer(x: List[Float64], n: Int, nrhs: Int, single: Bool, dst: Int):
-    """`sp_right` undone: the solutions of the real systems as n x nrhs matrices of pairs at dst."""
-    var lines = len(x) // (2 * nrhs)
-    var made = List[Float64](length=len(x), fill=Float64(0.0))
-    var src = _f64_at(x)
-    var to = _f64_at(made)
-
-    def row(i: Int) {imm src, imm to, imm nrhs}:
-        for c in range(nrhs):  # parallel: this task's row
-            to.unsafe_store(2 * (i * nrhs + c), src.unsafe_load(2 * i * nrhs + c))
-            to.unsafe_store(2 * (i * nrhs + c) + 1, src.unsafe_load((2 * i + 1) * nrhs + c))
-
-    host_parallelize(row, lines, 2 * lines * nrhs)
-    _ = len(x)  # read through its pointer by the tasks above
-    sp_store(made, len(made), single, dst)
-
-
-def sp_factor(real: List[Float64], given: List[Float64], systems: Int, rows: Int, n: Int, lower: Bool, single: Bool,
-              dst: Int):
-    """The complex Cholesky factors at dst from the real ones (`sp_definite`'s layout); the places no entry has keep the
-    words of `given`."""
-    var order = 2 * n
-    var cells = 2 * rows * order
-    var made = given.copy()
-    var src = _f64_at(real)
-    var to = _f64_at(made)
-
-    def column(t: Int) {imm src, imm to, imm rows, imm order, imm cells, imm n, imm lower}:
-        var k = t // n
-        var j = t - k * n
-        var wide = 0 if lower else 2 * rows - 1
-        for r in range(rows):  # parallel: this task's column
-            var d = r if lower else r - (rows - 1)
-            if j + d < 0 or j + d >= n:
-                continue
-            var at = 2 * ((k * rows + r) * n + j)
-            var from_at = k * cells + (wide + 2 * d) * order + 2 * j
-            to.unsafe_store(at, src.unsafe_load(from_at))
-            to.unsafe_store(at + 1, src.unsafe_load(from_at + order) if d != 0 else Float64(0.0))
-
-    host_parallelize(column, systems * n, 4 * systems * n * rows)
-    _ = len(real)  # read through its pointer by the tasks above
-    sp_store(made, len(made), single, dst)
+    return made^
 
 
 # ---------------------------------------------------------------- the chains
@@ -531,267 +597,197 @@ def sp_toeplitz[DEVICE: Bool](c: List[Float64], r: List[Float64], b: List[Float6
     var items = len(c_of)
     var lines = items * nrhs
     var stride = 2 * pl_words(n)
-    var work = List[Float64](length=lines * stride, fill=Float64(0.0))
+    var words = 2 * lines * n
     var pairs = List[Int32](length=2 * lines, fill=Int32(0))
     for t in range(lines):  # small-loop(two indices per right-hand side)
         pairs[2 * t] = c_of[t // nrhs]
         pairs[2 * t + 1] = r_of[t // nrhs]
-    var src = _f64_at(b)
-    var wp = _f64_at(work)
-    var of = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(b_of.unsafe_ptr()))
-
-    def load(t: Int) {imm src, imm wp, imm of, imm n, imm nrhs, imm stride}:
-        var item = src + 2 * Int(of[t // nrhs]) * n * nrhs
-        for i in range(n):  # parallel: this task's right-hand side
-            wp.unsafe_store(t * stride + 2 * i, item.unsafe_load(2 * (i * nrhs + t % nrhs)))
-            wp.unsafe_store(t * stride + 2 * i + 1, item.unsafe_load(2 * (i * nrhs + t % nrhs) + 1))
-
-    host_parallelize(load, lines, 2 * lines * n)
     var cw = StWords[DType.uint64, DEVICE](len(c), Int(c.unsafe_ptr()))
     var rw = StWords[DType.uint64, DEVICE](len(r), Int(r.unsafe_ptr()))
-    var y = StWords[DType.uint64, DEVICE](len(work), Int(work.unsafe_ptr()))
-    var z = StWords[DType.uint64, DEVICE](1)
+    var right = StWords[DType.uint64, DEVICE](len(b), Int(b.unsafe_ptr()))
+    var y = StWords[DType.uint64, DEVICE](lines * stride)
+    var made = StWords[DType.uint64, DEVICE](words)
+    var z1 = StWords[DType.uint64, DEVICE](1)
+    var z2 = StWords[DType.uint64, DEVICE](1)
     var st = StWords[DType.int32, DEVICE](lines)
     var of_line = StWords[DType.int32, DEVICE](2 * lines, Int(pairs.unsafe_ptr()))
-    pt_run[PT_LEVINSON, DEVICE](lines, n, cw.at(), rw.at(), y.at(), z.at(), st.at(), of_line.at(), n, 0, 0, 0, 0)
-    var failed = List[Int32](length=lines, fill=Int32(0))
-    st_wait[DEVICE]()  # (the words of `work` are read by the upload until here)
-    y.store(Int(work.unsafe_ptr()), len(work))
-    st.store(Int(failed.unsafe_ptr()), lines)
-    st_wait[DEVICE]()
+    var from_b = StWords[DType.int32, DEVICE](items, Int(b_of.unsafe_ptr()))
+    px_run[PX_LINE_IN, DEVICE](lines, n, 2, right.at(), y.at(), z1.at(), z2.at(), from_b.at(), n, nrhs, stride)
+    pt_run[PT_LEVINSON, DEVICE](lines, n, cw.at(), rw.at(), y.at(), z1.at(), st.at(), of_line.at(), n, 0, 0, 0, 0)
+    px_run[PX_LINE_OUT, DEVICE](items * n, nrhs, 2, y.at(), made.at(), z1.at(), z2.at(), from_b.at(), n, nrhs, stride)
+    _put_out[DEVICE](made.at(), words, dst, single)
+    var failed = _failure(st, lines, 1)
     cw.keep()
     rw.keep()
+    right.keep()
     y.keep()
-    z.keep()
+    made.keep()
+    z1.keep()
+    z2.keep()
     st.keep()
     of_line.keep()
+    from_b.keep()
     _ = len(c)  # read through their addresses until the wait
     _ = len(r)
     _ = len(b)
     _ = len(b_of)
     _ = len(pairs)
-    for t in range(lines):  # small-loop(one word per right-hand side)
-        if failed[t] != Int32(0):
-            return False
-    var made = List[Float64](length=2 * lines * n, fill=Float64(0.0))
-    var to = _f64_at(made)
-
-    def place(i: Int) {imm wp, imm to, imm n, imm nrhs, imm stride}:
-        var item = i // n
-        for k in range(nrhs):  # parallel: this task's row of the answers
-            var at = (item * nrhs + k) * stride + 2 * (n + i - item * n)
-            to.unsafe_store(2 * (i * nrhs + k), wp.unsafe_load(at))
-            to.unsafe_store(2 * (i * nrhs + k) + 1, wp.unsafe_load(at + 1))
-
-    host_parallelize(place, items * n, 2 * lines * n)
-    _ = len(work)  # read through its pointer by the tasks above
-    sp_store(made, len(made), single, dst)
-    return True
+    return failed == 0
 
 
 # ---------------------------------------------------------------- the QR updates
 
 
-def pair_layout_notice(mut fields: FnResult, name: String):
-    """core/host_ran.mojo's notice that a complex call's matrices are laid out on the CPU around its device steps."""
-    comptime if HOST_RAN_REPORTS:
-        fields.notice(1, host_ran_text("linalg." + name, String("the layout of the complex matrices between the kernels"),
-                                       String("the kernels take them from host memory")))
-
-
-@always_inline
-def pq_dot_unit(j: Int, q: StPtr, u: StPtr, w: StPtr, qm: Int, qn: Int):
-    """w_j = the sum over i of conj(Q_ij) u_i, ascending."""
-    var s = pd_zero()
-    for i in range(qm):
-        s = pd_add(s, pd_mul(pd_conj(pd_at(q, i * qn + j)), pd_at(u, i)))
-    pd_put(w, j, s)
-
-
-@always_inline
-def pq_less_unit(i: Int, q: StPtr, u: StPtr, w: StPtr, qn: Int):
-    """u_i -= the sum over j of Q_ij w_j, ascending."""
-    var s = pd_at(u, i)
-    for j in range(qn):
-        s = pd_sub(s, pd_mul(pd_at(q, i * qn + j), pd_at(w, j)))
-    pd_put(u, i, s)
-
-
-def pqk_dot_kernel(q: StPtr, u: StPtr, w: StPtr, qm: Int64, qn: Int64):
-    var j = _gid()
-    if j < Int(qn):
-        pq_dot_unit(j, q, u, w, Int(qm), Int(qn))
-
-
-def pqk_less_kernel(q: StPtr, u: StPtr, w: StPtr, qm: Int64, qn: Int64):
-    var i = _gid()
-    if i < Int(qm):
-        pq_less_unit(i, q, u, w, Int(qn))
-
-
-def pq_part[DEVICE: Bool](q: List[Float64], qm: Int, qn: Int, mut u: List[Float64], less: Bool) raises -> List[Float64]:
-    """w = Q^H u, and (less) u - Q w in u's place."""
-    var w = List[Float64](length=2 * qn, fill=Float64(0.0))
-    var qb = StWords[DType.uint64, DEVICE](2 * qm * qn, Int(q.unsafe_ptr()))
-    var ub = StWords[DType.uint64, DEVICE](2 * qm, Int(u.unsafe_ptr()))
-    var wb = StWords[DType.uint64, DEVICE](2 * qn)
-    var qp = qb.at()
-    var up = ub.at()
-    var wp = wb.at()
-    comptime if DEVICE:
-        var ctx = process_ctx[TD_CTX_SLOT]()
-        ctx.enqueue_function[pqk_dot_kernel](qp, up, wp, Int64(qm), Int64(qn), grid_dim=_grid(qn), block_dim=GE_TPB)
-        if less:
-            ctx.enqueue_function[pqk_less_kernel](qp, up, wp, Int64(qm), Int64(qn), grid_dim=_grid(qm), block_dim=GE_TPB)
-    else:
-
-        def dot(j: Int) {imm qp, imm up, imm wp, imm qm, imm qn}:
-            pq_dot_unit(j, qp, up, wp, qm, qn)
-
-        host_parallelize(dot, qn, 8 * qm * qn)
-
-        def rest(i: Int) {imm qp, imm up, imm wp, imm qn}:
-            pq_less_unit(i, qp, up, wp, qn)
-
-        if less:
-            host_parallelize(rest, qm, 8 * qm * qn)
-    st_wait[DEVICE]()  # (the words of u are read by the upload until here)
-    wb.store(Int(w.unsafe_ptr()), 2 * qn)
-    ub.store(Int(u.unsafe_ptr()), 2 * qm)
-    st_wait[DEVICE]()
-    qb.keep()
-    ub.keep()
-    wb.keep()
-    _ = len(q)  # read through its address until the wait
-    return w^
-
-
-def _length(u: List[Float64]) -> Float64:
-    """The Euclidean length of a vector's words, scaled by the largest."""
-    var most = Float64(0.0)
-    for i in range(len(u)):  # small-loop(one vector's words)
-        most = max(most, abs(u[i]))
-    if most == Float64(0.0):
-        return most
-    var s = Float64(0.0)
-    for i in range(len(u)):  # small-loop(one vector's words)
-        var v = dv(ddiv(dw(u[i]), dw(most)))
-        s = dv(dadd(dw(s), dmul(dw(v), dw(v))))
-    return dv(dmul(dw(most), dsqrt(dw(s))))
-
-
 struct PairQr[DEVICE: Bool](Movable):
-    """The factors of one update: q (qm x qn pairs) and r (qn x rn pairs), row major, on the host between the chains."""
-    var q: List[Float64]
-    var r: List[Float64]
+    """structured_run.mojo's `QrWork` of complex matrices: Q (qm x qn pairs) and R (qn x rn pairs), row major, on the run's
+    column, each with a second buffer that a pass which moves entries writes."""
+    var q: List[StWords[DType.uint64, Self.DEVICE]]
+    var r: List[StWords[DType.uint64, Self.DEVICE]]
+    var q_now: Int
+    var r_now: Int
     var qm: Int
     var qn: Int
     var rn: Int
-    var thin: Bool
+    var w: StWords[DType.uint64, Self.DEVICE]  # Q^H u, then the length of the rest
+    var rest: StWords[DType.uint64, Self.DEVICE]
+    var parts: StWords[DType.uint64, Self.DEVICE]
+    var dots: StWords[DType.uint64, Self.DEVICE]
+    var sizes: StWords[DType.uint64, Self.DEVICE]
+    var turn: StWords[DType.uint64, Self.DEVICE]
+    var line: StWords[DType.uint64, Self.DEVICE]
+    var z1: StWords[DType.uint64, Self.DEVICE]
+    var z2: StWords[DType.uint64, Self.DEVICE]
+    var zi: StWords[DType.int32, Self.DEVICE]
+    var chains: List[StWords[DType.int32, Self.DEVICE]]  # the steps of every chain, and the lists they go up from
+    var steps: List[List[Int32]]
+    var rcond: List[Float64]
 
-    def __init__(out self, var q: List[Float64], var r: List[Float64], qm: Int, qn: Int, rn: Int):
-        self.q = q^
-        self.r = r^
+    def __init__(out self, q: List[Float64], r: List[Float64], qm: Int, qn: Int, rn: Int, more: Int, rcond: Float64) raises:
+        """more: how many rows or columns the update adds. q and r are read until the run's first wait."""
+        var rows = qm + more + 1
+        var cols = qn + more + 1
+        var wide = rn + more + 1
+        var q_first = StWords[DType.uint64, Self.DEVICE](2 * rows * cols)
+        q_first.load(Int(q.unsafe_ptr()), 2 * qm * qn)
+        var r_first = StWords[DType.uint64, Self.DEVICE](2 * cols * wide)
+        r_first.load(Int(r.unsafe_ptr()), 2 * qn * rn)
+        var q_both = List[StWords[DType.uint64, Self.DEVICE]]()
+        q_both.append(q_first^)
+        q_both.append(StWords[DType.uint64, Self.DEVICE](2 * rows * cols))
+        var r_both = List[StWords[DType.uint64, Self.DEVICE]]()
+        r_both.append(r_first^)
+        r_both.append(StWords[DType.uint64, Self.DEVICE](2 * cols * wide))
+        self.q = q_both^
+        self.r = r_both^
+        self.q_now = 0
+        self.r_now = 0
         self.qm = qm
         self.qn = qn
         self.rn = rn
-        self.thin = qm > qn
+        self.w = StWords[DType.uint64, Self.DEVICE](2 * cols)
+        self.rest = StWords[DType.uint64, Self.DEVICE](2 * rows)
+        self.parts = StWords[DType.uint64, Self.DEVICE](su_chunks(2 * rows))
+        self.dots = StWords[DType.uint64, Self.DEVICE](2 * cols)
+        self.sizes = StWords[DType.uint64, Self.DEVICE](3)
+        self.turn = StWords[DType.uint64, Self.DEVICE](3)
+        self.line = StWords[DType.uint64, Self.DEVICE](2 * max(rows, wide))
+        self.z1 = StWords[DType.uint64, Self.DEVICE](1)
+        self.z2 = StWords[DType.uint64, Self.DEVICE](1)
+        self.zi = StWords[DType.int32, Self.DEVICE](1)
+        self.chains = List[StWords[DType.int32, Self.DEVICE]]()
+        self.steps = List[List[Int32]]()
+        self.rcond = List[Float64](length=1, fill=rcond)
 
-    def _cut(self, x: List[Float64], rows: Int, cols: Int, to_rows: Int, to_cols: Int, row: Int, skip_rows: Int, col: Int,
-             skip_cols: Int, open: Bool) -> List[Float64]:
-        """x (rows x cols pairs) as to_rows x to_cols: without skip_rows rows from `row` on and skip_cols columns from `col`
-        on, or (open) with that many rows and columns of zeros there; what is past x is zeros."""
-        var made = List[Float64](length=2 * to_rows * to_cols, fill=Float64(0.0))
-        var src = _f64_at(x)
-        var dst = _f64_at(made)
+    def thin(self) -> Bool:
+        return self.qm > self.qn
 
-        def line(i: Int) {imm src, imm dst, imm rows, imm cols, imm to_cols, imm row, imm skip_rows, imm col, imm skip_cols,
-                          imm open}:
-            var from_row = i
-            if i >= row:
-                if open and i < row + skip_rows:
-                    return
-                from_row = i - skip_rows if open else i + skip_rows
-            if from_row >= rows:
-                return
-            for j in range(to_cols):  # parallel: this task's row
-                var from_col = j
-                if j >= col:
-                    if open and j < col + skip_cols:
-                        continue
-                    from_col = j - skip_cols if open else j + skip_cols
-                if from_col >= cols:
-                    continue
-                dst.unsafe_store(2 * (i * to_cols + j), src.unsafe_load(2 * (from_row * cols + from_col)))
-                dst.unsafe_store(2 * (i * to_cols + j) + 1, src.unsafe_load(2 * (from_row * cols + from_col) + 1))
+    @always_inline
+    def _q(self) -> StPtr:
+        return self.q[self.q_now].at()
 
-        host_parallelize(line, to_rows, 2 * to_rows * to_cols)
-        _ = len(x)  # read through its pointer by the tasks above
-        return made^
+    @always_inline
+    def _r(self) -> StPtr:
+        return self.r[self.r_now].at()
 
-    def _turns(mut self, source: Int, steps: List[Int32], var w: List[Float64], row: Int = 0) raises -> List[Float64]:
-        """The rotations `steps` ((x, y, column) each) on R's rows and Q's columns; answers w after them."""
+    @always_inline
+    def _other_q(self) -> StPtr:
+        return self.q[1 - self.q_now].at()
+
+    @always_inline
+    def _other_r(self) -> StPtr:
+        return self.r[1 - self.r_now].at()
+
+    def _resize_q(mut self, rows: Int, cols: Int, skip_row: Int, skip_rows: Int, skip_col: Int, skip_cols: Int) raises:
+        """Q in rows x cols, without its rows skip_row .. + skip_rows - 1 and its columns skip_col .. + skip_cols - 1; the
+        lines past it are zeros."""
+        su_run[SU_RESIZE, Self.DEVICE](rows, 2 * cols, 1, self._q(), self._other_q(), self.z1.at(), self.zi.at(), self.qm,
+                                       2 * self.qn, 2 * cols, skip_row, skip_rows, 2 * skip_col, 2 * skip_cols)
+        self.q_now = 1 - self.q_now
+        self.qm = rows
+        self.qn = cols
+
+    def _resize_r(mut self, was: Int, rows: Int, cols: Int, skip_row: Int, skip_rows: Int, skip_col: Int,
+                  skip_cols: Int) raises:
+        """The same of R, which has `was` rows."""
+        su_run[SU_RESIZE, Self.DEVICE](rows, 2 * cols, 1, self._r(), self._other_r(), self.z1.at(), self.zi.at(), was,
+                                       2 * self.rn, 2 * cols, skip_row, skip_rows, 2 * skip_col, 2 * skip_cols)
+        self.r_now = 1 - self.r_now
+        self.rn = cols
+
+    def _narrow(mut self, by: Int) raises:
+        """The last `by` columns of Q and rows of R taken off (an economic factorization's, whose rows of R are zeros)."""
+        var was = self.qn
+        self._resize_q(self.qm, was - by, self.qm, 0, was, 0)
+        self._resize_r(was, was - by, self.rn, was, 0, self.rn, 0)
+
+    def _length(mut self, to: Int) raises:
+        """sizes[to] = the length of rest."""
+        var words = 2 * self.qm
+        var chunks = su_chunks(words)
+        su_run[SU_SQUARE_PART, Self.DEVICE](chunks, 1, 2 * SU_CHUNK, self.rest.at(), self.parts.at(), self.z1.at(),
+                                            self.zi.at(), words)
+        su_run[SU_LENGTH, Self.DEVICE](1, 1, chunks, self.parts.at(), self.sizes.at(), self.z1.at(), self.zi.at(), chunks, to)
+
+    def _dot(mut self) raises:
+        """dots = Q^H rest, added to w."""
+        px_run[PX_DOT, Self.DEVICE](self.qn, 1, 8 * self.qm, self._q(), self.w.at(), self.dots.at(), self.rest.at(),
+                                    self.zi.at(), self.qm, self.qn)
+
+    def _clear_w(mut self) raises:
+        su_run[SU_UNIT, Self.DEVICE](self.w.count, 1, 1, self.w.at(), self.z1.at(), self.z2.at(), self.zi.at(), -1)
+
+    def _against(mut self) raises:
+        """w = Q^H u and rest = u - Q w scaled to length 1, u in rest before, both taken twice (Daniel, Gragg, Kaufman and
+        Stewart 1976); sizes[1] its length before the scaling, 0 (and rest 0) when u lies in Q's span."""
+        self._clear_w()
+        self._length(0)
+        for _ in range(2):  # driver-loop: over the two passes
+            self._dot()
+            px_run[PX_LESS, Self.DEVICE](self.qm, 1, 8 * self.qn, self._q(), self.rest.at(), self.dots.at(), self.z1.at(),
+                                         self.zi.at(), 0, self.qn)
+        self._length(1)
+        su_run[SU_REST, Self.DEVICE](1, 1, 1, self.sizes.at(), self.z1.at(), self.z2.at(), self.zi.at(), self.qm)
+        su_run[SU_SCALE, Self.DEVICE](2 * self.qm, 1, 1, self.sizes.at(), self.rest.at(), self.z1.at(), self.zi.at())
+
+    def _widen(mut self) raises:
+        """Q with the column rest, R with a row of zeros, w with rest's length."""
+        var was = self.qn
+        su_run[SU_PUT_SIZE, Self.DEVICE](1, 1, 1, self.sizes.at(), self.w.at(), self.z1.at(), self.zi.at(), 2 * was)
+        self._resize_q(self.qm, was + 1, self.qm, 0, was, 0)
+        px_run[PX_PUT_COLUMN, Self.DEVICE](self.qm, 1, 1, self.rest.at(), self._q(), self.z1.at(), self.z2.at(), self.zi.at(),
+                                           self.qn, was)
+        self._resize_r(was, was + 1, self.rn, was + 1, 0, self.rn, 0)
+
+    def _turns(mut self, source: Int, var steps: List[Int32], row: Int = 0) raises:
+        """The rotations `steps` ((x, y, column) each) on R's rows and Q's columns (and on w, PT_FROM_W)."""
         var count = len(steps) // 3
         if count == 0:
-            return w^
-        if len(w) == 0:
-            w = List[Float64](length=2, fill=Float64(0.0))
-        var q_words = len(self.q)
-        var r_words = len(self.r)
-        var qb = StWords[DType.uint64, Self.DEVICE](q_words, Int(self.q.unsafe_ptr()))
-        var rb = StWords[DType.uint64, Self.DEVICE](r_words, Int(self.r.unsafe_ptr()))
-        var wb = StWords[DType.uint64, Self.DEVICE](len(w), Int(w.unsafe_ptr()))
-        var turn = StWords[DType.uint64, Self.DEVICE](3)
-        var st = StWords[DType.int32, Self.DEVICE](1)
-        var sb = StWords[DType.int32, Self.DEVICE](len(steps), Int(steps.unsafe_ptr()))
-        pt_run[PT_TURN, Self.DEVICE](1, count, qb.at(), rb.at(), wb.at(), turn.at(), st.at(), sb.at(), self.qm, self.qn,
-                                     self.rn, source, row)
-        st_wait[Self.DEVICE]()  # (the lists are read by the uploads until here)
-        qb.store(Int(self.q.unsafe_ptr()), q_words)
-        rb.store(Int(self.r.unsafe_ptr()), r_words)
-        wb.store(Int(w.unsafe_ptr()), len(w))
-        st_wait[Self.DEVICE]()
-        qb.keep()
-        rb.keep()
-        wb.keep()
-        turn.keep()
-        st.keep()
-        sb.keep()
-        _ = len(steps)  # read through its address until the wait
-        return w^
-
-    def _outside(mut self, var u: List[Float64], rcond: Float64, mut inside: Bool) raises -> List[Float64]:
-        """w = Q^H u; an economic Q is widened by the direction of u outside its span (taken twice: Daniel, Gragg, Kaufman
-        and Stewart 1976), R by a row of zeros and w by that part's length. inside: that length is at most rcond ||u||, and
-        the new column is zeros."""
-        inside = False
-        if not self.thin:
-            return pq_part[Self.DEVICE](self.q, self.qm, self.qn, u, False)
-        var whole = _length(u)
-        var w = pq_part[Self.DEVICE](self.q, self.qm, self.qn, u, True)
-        var more = pq_part[Self.DEVICE](self.q, self.qm, self.qn, u, True)
-        for k in range(len(w)):  # small-loop(one coefficient per column of Q)
-            w[k] = dv(dadd(dw(w[k]), dw(more[k])))
-        var size = _length(u)
-        if dle(dw(size), dmul(dw(rcond), dw(whole))):
-            inside = True
-            size = Float64(0.0)
-        var wide = self._cut(self.q, self.qm, self.qn, self.qm, self.qn + 1, self.qm, 0, self.qn, 0, False)
-        for i in range(self.qm if size > Float64(0.0) else 0):  # small-loop(one vector's words)
-            for part in range(2):  # small-loop(the pair)
-                wide[2 * (i * (self.qn + 1) + self.qn) + part] = dv(ddiv(dw(u[2 * i + part]), dw(size)))
-        self.r = self._cut(self.r, self.qn, self.rn, self.qn + 1, self.rn, self.qn + 1, 0, self.rn, 0, False)
-        self.q = wide^
-        self.qn += 1
-        w.append(size)
-        w.append(Float64(0.0))
-        return w^
-
-    def _narrow(mut self, by: Int):
-        """The last `by` columns of Q and rows of R taken off."""
-        self.q = self._cut(self.q, self.qm, self.qn, self.qm, self.qn - by, self.qm, 0, self.qn, 0, False)
-        self.r = self._cut(self.r, self.qn, self.rn, self.qn - by, self.rn, self.qn, 0, self.rn, 0, False)
-        self.qn -= by
+            return
+        self.steps.append(steps^)
+        var last = len(self.steps) - 1
+        self.chains.append(StWords[DType.int32, Self.DEVICE](3 * count, Int(self.steps[last].unsafe_ptr())))
+        pt_run[PT_TURN, Self.DEVICE](1, count, self._q(), self._r(), self.w.at(), self.turn.at(), self.zi.at(),
+                                     self.chains[last].at(), self.qm, self.qn, self.rn, source, row)
 
     def _restore(mut self, first: Int, below: Int) raises:
         """R with `below` entries under the diagonal of its columns from `first` on made upper trapezoidal."""
@@ -801,129 +797,116 @@ struct PairQr[DEVICE: Bool](Movable):
                 steps.append(Int32(y - 1))
                 steps.append(Int32(y))
                 steps.append(Int32(j))
-        _ = self._turns(PT_FROM_COLUMN, steps, List[Float64]())
+        self._turns(PT_FROM_COLUMN, steps^)
 
-    def _to_first(self) -> List[Int32]:
-        """The steps that gather a vector of qn entries in its first one, from the bottom."""
+    def _gather(mut self, source: Int, first: Int, column: Int, row: Int = 0) raises:
+        """The rotations that gather a vector of qn entries in its entry `first`, from the bottom."""
         var steps = List[Int32]()
-        for y in range(self.qn - 1, 0, -1):  # small-loop(the chain's steps: three numbers each)
+        for y in range(self.qn - 1, first, -1):  # small-loop(the chain's steps: three numbers each)
             steps.append(Int32(y - 1))
             steps.append(Int32(y))
-            steps.append(Int32(0))
-        return steps^
+            steps.append(Int32(column))
+        self._turns(source, steps^, row)
 
-    def rank_one(mut self, var u: List[Float64], v: List[Float64]) raises:
-        """Q R + u v^H."""
-        var inside = False
-        var w = self._outside(u^, Float64(2.220446049250313e-16), inside)
-        w = self._turns(PT_FROM_W, self._to_first(), w^)
-        var top = PD(dw(w[0]), dw(w[1]))
-        for j in range(self.rn):  # small-loop(R's first row)
-            var add = pd_mul(top, pd_conj(PD(dw(v[2 * j]), dw(v[2 * j + 1]))))
-            self.r[2 * j] = dv(dadd(dw(self.r[2 * j]), add[0]))
-            self.r[2 * j + 1] = dv(dadd(dw(self.r[2 * j + 1]), add[1]))
+    def rank_one(mut self, u: List[Float64], v: List[Float64]) raises:
+        """Q R + u v^H (u and v are read until the run's wait). An economic Q is widened by u's part outside its span."""
+        var thin = self.thin()
+        self.rest.load(Int(u.unsafe_ptr()), 2 * self.qm)
+        if thin:
+            self._against()
+            self._widen()
+        else:
+            self._clear_w()
+            self._dot()
+        self._gather(PT_FROM_W, 0, 0)  # (w becomes a multiple of e1, R upper Hessenberg)
+        self.line.load(Int(v.unsafe_ptr()), 2 * self.rn)
+        px_run[PX_ADD_ROW, Self.DEVICE](self.rn, 1, 8, self.line.at(), self._r(), self.w.at(), self.z1.at(), self.zi.at())
         self._restore(0, 1)
-        if self.thin:
+        if thin:
             self._narrow(1)
 
     def add_row(mut self, k: Int, u: List[Float64]) raises:
         """Q R with the row u put before row k."""
+        var thin = self.thin()
         var last = self.qn
-        self.q = self._cut(self.q, self.qm, self.qn, self.qm + 1, self.qn + 1, k, 1, self.qn, 0, True)
-        self.r = self._cut(self.r, self.qn, self.rn, self.qn + 1, self.rn, self.qn + 1, 0, self.rn, 0, False)
+        px_run[PX_OPEN, Self.DEVICE](self.qm + 1, last + 1, 2, self._q(), self._other_q(), self.z1.at(), self.z2.at(),
+                                     self.zi.at(), self.qm, last, last + 1, k, last)
+        self.q_now = 1 - self.q_now
         self.qm += 1
         self.qn += 1
-        self.q[2 * (k * self.qn + last)] = Float64(1.0)
-        for j in range(2 * self.rn):  # small-loop(the new row's words)
-            self.r[2 * last * self.rn + j] = u[j]
+        su_run[SU_UNIT, Self.DEVICE](2 * self.qm, 1, 1, self.rest.at(), self.z1.at(), self.z2.at(), self.zi.at(), 2 * k)
+        px_run[PX_PUT_COLUMN, Self.DEVICE](self.qm, 1, 1, self.rest.at(), self._q(), self.z1.at(), self.z2.at(), self.zi.at(),
+                                           self.qn, last)
+        self._resize_r(last, last + 1, self.rn, last + 1, 0, self.rn, 0)
+        self.line.load(Int(u.unsafe_ptr()), 2 * self.rn)
+        su_run[SU_PUT_ROW, Self.DEVICE](2 * self.rn, 1, 1, self._r(), self.line.at(), self.z1.at(), self.zi.at(), 2 * self.rn,
+                                        last)
         var steps = List[Int32]()
         for j in range(min(last, self.rn)):  # small-loop(the chain's steps: three numbers each)
             steps.append(Int32(j))
             steps.append(Int32(last))
             steps.append(Int32(j))
-        _ = self._turns(PT_FROM_COLUMN, steps, List[Float64]())
-        if self.thin:
+        self._turns(PT_FROM_COLUMN, steps^)
+        if thin:
             self._narrow(1)
 
-    def add_column(mut self, k: Int, var u: List[Float64], rcond: Float64) raises -> Bool:
+    def add_column(mut self, k: Int, u: List[Float64]) raises -> Bool:
         """Q R with the column u put before column k; False when an economic Q's span holds u to rcond."""
-        var inside = False
-        var w = self._outside(u^, rcond, inside)
-        if inside:
-            return False
-        self.r = self._cut(self.r, self.qn, self.rn, self.qn, self.rn + 1, self.qn, 0, k, 1, True)
+        self.rest.load(Int(u.unsafe_ptr()), 2 * self.qm)
+        if self.thin():
+            self._against()
+            self.line.load(Int(self.rcond.unsafe_ptr()), 1)
+            su_run[SU_OUTSIDE, Self.DEVICE](1, 1, 4 * self.qn, self.sizes.at(), self.line.at(), self.w.at(), self.zi.at(),
+                                            2 * self.qn)
+            var found = List[UInt64](length=3, fill=UInt64(0))
+            self.sizes.store(Int(found.unsafe_ptr()), 3)
+            st_wait[Self.DEVICE]()
+            if found[2] != D64_ONE:
+                return False
+            self._widen()
+        else:
+            self._clear_w()
+            self._dot()
+        px_run[PX_OPEN, Self.DEVICE](self.qn, self.rn + 1, 2, self._r(), self._other_r(), self.z1.at(), self.z2.at(),
+                                     self.zi.at(), self.qn, self.rn, self.rn + 1, self.qn, k)
+        self.r_now = 1 - self.r_now
         self.rn += 1
-        for i in range(self.qn):  # small-loop(the new column's words)
-            self.r[2 * (i * self.rn + k)] = w[2 * i]
-            self.r[2 * (i * self.rn + k) + 1] = w[2 * i + 1]
-        var steps = List[Int32]()
-        for y in range(self.qn - 1, k, -1):  # small-loop(the chain's steps: three numbers each)
-            steps.append(Int32(y - 1))
-            steps.append(Int32(y))
-            steps.append(Int32(k))
-        _ = self._turns(PT_FROM_COLUMN, steps, List[Float64]())
-        self.thin = self.qm > self.qn
+        px_run[PX_PUT_COLUMN, Self.DEVICE](self.qn, 1, 1, self.w.at(), self._r(), self.z1.at(), self.z2.at(), self.zi.at(),
+                                           self.rn, k)
+        self._gather(PT_FROM_COLUMN, k, k)
         return True
 
     def remove_row(mut self, k: Int) raises:
         """Q R without row k."""
-        var u = List[Float64](length=2 * self.qm, fill=Float64(0.0))
-        u[2 * k] = Float64(1.0)
-        var inside = False
-        _ = self._outside(u^, Float64(2.220446049250313e-16), inside)
-        _ = self._turns(PT_FROM_ROW, self._to_first(), List[Float64](), k)
+        if self.thin():
+            su_run[SU_UNIT, Self.DEVICE](2 * self.qm, 1, 1, self.rest.at(), self.z1.at(), self.z2.at(), self.zi.at(), 2 * k)
+            self._against()
+            self._widen()
+        self._gather(PT_FROM_ROW, 0, 0, k)
         # row k of Q is now a multiple of e_1: that row and that column of Q, and R's first row, say nothing of the rest
-        self.q = self._cut(self.q, self.qm, self.qn, self.qm - 1, self.qn - 1, k, 1, 0, 1, False)
-        self.r = self._cut(self.r, self.qn, self.rn, self.qn - 1, self.rn, 0, 1, self.rn, 0, False)
-        self.qm -= 1
-        self.qn -= 1
+        var was = self.qn
+        self._resize_q(self.qm - 1, was - 1, k, 1, 0, 1)
+        self._resize_r(was, was - 1, self.rn, 0, 1, self.rn, 0)
 
     def remove_columns(mut self, k: Int, p: Int) raises:
         """Q R without columns k .. k + p - 1."""
-        self.r = self._cut(self.r, self.qn, self.rn, self.qn, self.rn - p, self.qn, 0, k, p, False)
-        self.rn -= p
+        var thin = self.thin()
+        self._resize_r(self.qn, self.qn, self.rn - p, self.qn, 0, k, p)
         self._restore(k, p)
-        if self.thin:
+        if thin:
             self._narrow(p)
 
-    def finish(mut self, single: Bool, q_at: Int, r_at: Int):
+    def finish(mut self, single: Bool, q_at: Int, r_at: Int) raises:
         """R exactly upper trapezoidal, its diagonal real and not negative (linalg.qr's rule), and the answers at q_at and
-        r_at, complex64 or complex128."""
+        r_at, complex64 or complex128. Ends with the wait."""
         var count = min(self.qn, self.rn)
-        var turns = List[Float64](length=2 * max(self.qn, 1), fill=Float64(0.0))
-        for i in range(self.qn):  # small-loop(the diagonal: one phase a row)
-            turns[2 * i] = Float64(1.0)
-            if i < count:
-                var d = PD(dw(self.r[2 * (i * self.rn + i)]), dw(self.r[2 * (i * self.rn + i) + 1]))
-                if not pd_is_zero(d):
-                    var turn = pd_over(d, pd_size(d))
-                    turns[2 * i] = dv(turn[0])
-                    turns[2 * i + 1] = dv(turn[1])
-        var tp = _f64_at(turns)
-        var rp = _f64_at(self.r)
-        var qp = _f64_at(self.q)
-        var rn = self.rn
-        var qn = self.qn
-
-        def r_row(i: Int) {imm rp, imm tp, imm rn}:
-            var by = PD(dw(tp.unsafe_load(2 * i)), dneg(dw(tp.unsafe_load(2 * i + 1))))
-            for j in range(rn):  # parallel: this task's row
-                var z = pd_zero()
-                if j >= i:
-                    z = pd_mul(by, PD(dw(rp.unsafe_load(2 * (i * rn + j))), dw(rp.unsafe_load(2 * (i * rn + j) + 1))))
-                rp.unsafe_store(2 * (i * rn + j), dv(z[0]))
-                rp.unsafe_store(2 * (i * rn + j) + 1, dv(z[1]) if j != i else Float64(0.0))
-
-        host_parallelize(r_row, self.qn, 6 * self.qn * rn)
-
-        def q_row(i: Int) {imm qp, imm tp, imm qn}:
-            for j in range(qn):  # parallel: this task's row
-                var by = PD(dw(tp.unsafe_load(2 * j)), dw(tp.unsafe_load(2 * j + 1)))
-                var z = pd_mul(by, PD(dw(qp.unsafe_load(2 * (i * qn + j))), dw(qp.unsafe_load(2 * (i * qn + j) + 1))))
-                qp.unsafe_store(2 * (i * qn + j), dv(z[0]))
-                qp.unsafe_store(2 * (i * qn + j) + 1, dv(z[1]))
-
-        host_parallelize(q_row, self.qm, 6 * self.qm * qn)
-        _ = len(turns)  # read through its pointer by the tasks above
-        sp_store(self.q, len(self.q), single, q_at)
-        sp_store(self.r, len(self.r), single, r_at)
+        px_run[PX_PHASE, Self.DEVICE](count, 1, 4, self._r(), self.dots.at(), self.z1.at(), self.z2.at(), self.zi.at(),
+                                      self.rn)
+        px_run[PX_FINISH_R, Self.DEVICE](self.qn, self.rn, 6, self._r(), self._other_r(), self.dots.at(), self.z1.at(),
+                                         self.zi.at(), count, self.rn)
+        self.r_now = 1 - self.r_now
+        px_run[PX_FINISH_Q, Self.DEVICE](self.qm, self.qn, 6, self._q(), self._other_q(), self.dots.at(), self.z1.at(),
+                                         self.zi.at(), count, self.qn)
+        self.q_now = 1 - self.q_now
+        _put_out[Self.DEVICE](self._q(), 2 * self.qm * self.qn, q_at, single)
+        _put_out[Self.DEVICE](self._r(), 2 * self.qn * self.rn, r_at, single)

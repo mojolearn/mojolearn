@@ -46,7 +46,7 @@ from decomposition.structured_run import (
     st_toeplitz_solve,
 )
 from decomposition.structured_pairs import (
-    PairQr, pair_layout_notice, sp_answer, sp_definite, sp_factor, sp_general, sp_right, sp_store, sp_toeplitz,
+    PairQr, sp_answer, sp_definite, sp_factor, sp_general, sp_narrow, sp_right, sp_toeplitz,
 )
 from gemm.linalg_fn_entry import _batch_items, _batch_of, _bcast_index, _broadcast_batch
 from x_fft.fft_plan import fft_cos_sin64
@@ -327,21 +327,20 @@ def _banded[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Fn
         # the real systems of order 2 n (structured_pairs.mojo THE BANDED SOLVES)
         var x = List[Float64](length=2 * items * n * nrhs, fill=Float64(0.0))
         var x_at = Int(x.unsafe_ptr())
-        var right = sp_right(_pairs(b), n, nrhs)
+        var right = sp_right[DEVICE](_pairs(b), n, nrhs)
         var step = 0
         if operation == SF_SOLVE_BANDED:
-            step = st_band_solve[True, DEVICE](sp_general(_pairs(ab), systems, l, u, n), systems, 2 * l + 2 * u + 3,
+            step = st_band_solve[True, DEVICE](sp_general[DEVICE](_pairs(ab), systems, l, u, n), systems, 2 * l + 2 * u + 3,
                                                2 * l + 1, 2 * u + 1, False, False, right, 2 * n, nrhs, a_of, b_of, False, x_at)
             if step != 0:
                 raise Error("LinAlgError: singular matrix")
         else:
-            step = st_band_solve[False, DEVICE](sp_definite(_pairs(ab), systems, rows, n, lower), systems, 2 * rows, 0,
+            step = st_band_solve[False, DEVICE](sp_definite[DEVICE](_pairs(ab), systems, rows, n, lower), systems, 2 * rows, 0,
                                                 2 * rows - 1, lower, operation == SF_CHO_SOLVE_BANDED, right, 2 * n, nrhs,
                                                 a_of, b_of, False, x_at)
             if step != 0:
                 raise Error("LinAlgError: " + String((step + 1) // 2) + "th leading minor not positive definite")
-        sp_answer(x, n, nrhs, single, dst)
-        pair_layout_notice(fields, name)
+        sp_answer[DEVICE](x, n, nrhs, single, dst)
         return fields^
     if operation == SF_SOLVE_BANDED:
         if st_band_solve[True, DEVICE](_wide(ab), systems, rows, l, u, False, False, _wide(b), n, nrhs, a_of, b_of, single,
@@ -374,12 +373,11 @@ def _cholesky_banded[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
             var given = _pairs(ab)
             var real = List[Float64](length=systems * 4 * rows * n, fill=Float64(0.0))
             var lower = q[SF_P] != 0
-            var step = st_band_cholesky[DEVICE](sp_definite(given, systems, rows, n, lower), systems, 2 * rows, 2 * n, lower,
-                                                False, Int(real.unsafe_ptr()))
+            var step = st_band_cholesky[DEVICE](sp_definite[DEVICE](given, systems, rows, n, lower), systems, 2 * rows, 2 * n,
+                                                lower, False, Int(real.unsafe_ptr()))
             if step != 0:
                 raise Error("LinAlgError: " + String((step + 1) // 2) + "-th leading minor not positive definite")
-            sp_factor(real, given, systems, rows, n, lower, ab.dtype == FN_C64, dst)
-            pair_layout_notice(fields, String("cholesky_banded"))
+            sp_factor[DEVICE](real, given, systems, rows, n, lower, ab.dtype == FN_C64, dst)
             return fields^
         var failed = st_band_cholesky[DEVICE](_wide(ab), ab.count() // (rows * n), rows, n, q[SF_P] != 0,
                                               ab.dtype == FN_F32, dst)
@@ -428,7 +426,6 @@ def _toeplitz_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
                                    _index(out_batch, c_batch, items), _index(out_batch, r_batch, items),
                                    _index(out_batch, b_batch, items), False, dst):
             raise Error("LinAlgError: Singular principal minor")
-        pair_layout_notice(fields, String("solve_toeplitz"))
     elif n * nrhs > 0:
         if not st_toeplitz_solve[DEVICE](_wide(c), _wide(r), _wide(b), n, nrhs, _index(out_batch, c_batch, items),
                                          _index(out_batch, r_batch, items), _index(out_batch, b_batch, items), dst):
@@ -562,13 +559,15 @@ def _qr_change[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
     if operation == SF_QR_INSERT and p != 0:
         rcond = f[0]
     if complex:
-        var change = PairQr[DEVICE](_pairs(x), _pairs(y), m, x.dims[1], n)
+        var qp = _pairs(x)
+        var rp = _pairs(y)
+        var change = PairQr[DEVICE](qp, rp, m, x.dims[1], n, len(us) if operation == SF_QR_INSERT else 0, rcond)
         for i in range(len(us)):  # driver-loop: over the update's rank, or the new rows or columns
             if operation == SF_QR_UPDATE:
-                change.rank_one(us[i].copy(), vs[i])
+                change.rank_one(us[i], vs[i])
             elif rows:
                 change.add_row(k + i, us[i])
-            elif not change.add_column(k + i, us[i].copy(), rcond):
+            elif not change.add_column(k + i, us[i]):
                 raise Error("LinAlgError: One of the columns of u lies in the span of Q. Found while orthogonalizing.")
         if operation == SF_QR_DELETE and rows:
             for _ in range(p):  # driver-loop: over the rows (each removal reads the factors of the last)
@@ -584,7 +583,10 @@ def _qr_change[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
         var q1_at = answers.alloc(0, q1_shape)
         var r1_at = answers.alloc(1, r1_shape)
         change.finish(single, q1_at, r1_at)
-        pair_layout_notice(answers, name)
+        _ = len(qp)  # read through their addresses until the run's wait
+        _ = len(rp)
+        _ = len(us)
+        _ = len(vs)
         return answers^
     var qw = _wide(x)
     var rw = _wide(y)
@@ -694,11 +696,8 @@ def _gathered_pairs[OP: Int, DEVICE: Bool](c: SfArray, r: SfArray, rows: Int, co
     var cw = _pairs(c)
     var rw = _pairs(r, conjugate) if has_r else List[Float64]()
     if single:
-        var cs = List[Float32](length=len(cw), fill=Float32(0.0))
-        var rs = List[Float32](length=max(len(rw), 1), fill=Float32(0.0))
-        sp_store(cw, len(cw), True, Int(cs.unsafe_ptr()))
-        if has_r:
-            sp_store(rw, len(rw), True, Int(rs.unsafe_ptr()))
+        var cs = sp_narrow(cw)
+        var rs = sp_narrow(rw)
         sg_run[OP, DType.uint64, DEVICE](Int(cs.unsafe_ptr()), c_lines, na, Int(rs.unsafe_ptr()) if has_r else 0, r_lines,
                                          nb, c_of, r_of, rows, cols, shift, dst)
         _ = len(cs)  # read through their addresses above
@@ -853,10 +852,13 @@ def _block_diag[DEVICE: Bool](a: FnIntPtr) raises -> FnResult:
             dtype = b.dtype
         elif dtype != b.dtype:
             dtype = FN_F64
-        complex = complex or _is_complex(b)
-        single = single and _is_single(b)
-    if complex and dtype != FN_C64 and dtype != FN_C128:
-        dtype = FN_C64 if single else FN_C128  # (of several dtypes, one of them complex)
+    if dtype == FN_F64 or dtype == FN_C64 or dtype == FN_C128:
+        # (one complex block makes the answer complex: every block of one complex dtype, or several dtypes)
+        for k in range(count):  # small-loop(the call's blocks)
+            complex = complex or _is_complex(blocks[k])
+            single = single and _is_single(blocks[k])
+        if complex and dtype == FN_F64:
+            dtype = FN_C64 if single else FN_C128
     if count == 0:
         rows = 1  # SciPy's block_diag() is [[]]
     var fields = _one_field(String("D"), dtype)
@@ -870,19 +872,15 @@ def _block_diag[DEVICE: Bool](a: FnIntPtr) raises -> FnResult:
     var srcs = List[Int](length=count, fill=0)
     var sizes = List[Int](length=count, fill=0)
     var of = List[Int32](length=stack * count, fill=Int32(0))
-    for k in range(count):  # driver-loop: over the call's blocks
-        if blocks[k].dtype == dtype:
-            converted.append(List[Float64]())
-        elif complex:
-            converted.append(_pairs(blocks[k]))
-            if dtype == FN_C64:
-                # (the same list's first half holds the numbers as complex64 words)
-                var words = List[Float32](length=len(converted[k]), fill=Float32(0.0))
-                sp_store(converted[k], len(converted[k]), True, Int(words.unsafe_ptr()))
-                unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(converted[k].unsafe_ptr())),
-                              src=_F32P(unsafe_from_address=Int(words.unsafe_ptr())), count=len(words))
-        else:
-            converted.append(_wide(blocks[k]))
+    var narrowed = List[List[Float32]]()
+    if complex:
+        for k in range(count):  # driver-loop: over the call's blocks
+            var pairs = _pairs(blocks[k]) if blocks[k].dtype != dtype else List[Float64]()
+            narrowed.append(sp_narrow(pairs) if dtype == FN_C64 else List[Float32]())
+            converted.append(pairs^)
+    else:
+        for k in range(count):  # driver-loop: over the call's blocks
+            converted.append(_wide(blocks[k]) if blocks[k].dtype != dtype else List[Float64]())
     for k in range(count):  # small-loop(the call's blocks: an address, a size and the stack's indices)
         ref b = blocks[k]
         srcs[k] = Int(converted[k].unsafe_ptr()) if b.dtype != dtype else b.address
@@ -890,6 +888,10 @@ def _block_diag[DEVICE: Bool](a: FnIntPtr) raises -> FnResult:
         var own = _batch_of(b.dims, 2)
         for t in range(stack):  # small-loop(the stack's items: one index each)
             of[t * count + k] = Int32(_bcast_index(t, batch, own))
+    if dtype == FN_C64:
+        for k in range(count):  # small-loop(the call's blocks: the converted ones' complex64 words)
+            if blocks[k].dtype != dtype:
+                srcs[k] = Int(narrowed[k].unsafe_ptr())
     if dtype == FN_C128:
         # a number is two 8 byte words: twice the columns, everywhere the table counts them
         for k in range(count):  # small-loop(the call's blocks: four words each)
@@ -903,6 +905,7 @@ def _block_diag[DEVICE: Bool](a: FnIntPtr) raises -> FnResult:
     else:
         bd_run[DType.uint64, DEVICE](srcs, sizes, held, table, of, stack, rows, cols, dst)
     _ = len(converted)  # read through their addresses above
+    _ = len(narrowed)
     return fields^
 
 
