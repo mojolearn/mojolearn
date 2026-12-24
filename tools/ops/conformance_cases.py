@@ -1754,10 +1754,12 @@ def _call(case, c, index, man):
                 case.fail("classes is the fit's classes word (an integer)", index)
             n["classes"] = c["classes"]
         elif m is not None and any(i.get("name") == "y" and i.get("class_codes") for i in m.get("inputs") or []):
-            # (lane w696b: a META whose role its base decides (GridSearchCV, RandomizedSearchCV, RFE, Pipeline: schema
-            # role "regressor", its fit's y listed as labels) takes y as the caller holds it, as every adapter and the
+            # (lane w696b: a META whose role its base decides (GridSearchCV, RandomizedSearchCV, RFE: schema role
+            # "regressor", its fit's y listed as labels) takes y as the caller holds it, as every adapter and the
             # verify send it: labels over a classifier, targets over a regressor; the labels word over Ridge was
-            # refused "a BaseSearchCV member reads y as one dense host column of float32 targets")
+            # refused "a BaseSearchCV member reads y as one dense host column of float32 targets". A Pipeline's schema
+            # role is "transformer", so its y is sent as labels: a case of one that ends in a regressor writes
+            # "classes": 0, lane w790)
             n["classes"] = CLASSES_GIVEN if e is not None and e.get("role") == "regressor" else CLASSES_LABELS
         if m is not None and m.get("outputs"):
             outputs = _names(m["outputs"]) | {"value"}

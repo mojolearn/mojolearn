@@ -23,7 +23,7 @@ from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceContext
 from core.bounded_loop import LoopTimers
 from core.bounded_loop_device import LoopRegisters, LoopStep, bounded_device_loop, loop_lap
-from core.step_gate import STEP_DONE, STEP_FAIL, STEP_ITER, STEP_STOP_ITER
+from core.step_gate import STEP_DONE, STEP_ITER, STEP_STOP_ITER
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from core.fit_history import history_at
 from x_decomp.cells import F32Ptr, I32Ptr, add
@@ -34,7 +34,7 @@ from x_decomp.kit import (
 )
 from x_decomp.kit_device import DKit, DMat
 from x_decomp.nmf import (
-    NMF_ERR_FRO, NMF_ERR_KL, NMF_F32_EPS, NMF_LOG_FLOOR, NMF_SMALL, NMF_ZERO_ERR0, NmfArgs, _f32_prod, _nrm_or0,
+    NMF_ERR_FRO, NMF_ERR_KL, NMF_F32_EPS, NMF_LOG_FLOOR, NMF_SMALL, NmfArgs, _f32_prod, _nrm_or0,
     nmf_cd_stop_f32, nmf_err_f32, nmf_err_kind, nmf_floors, nmf_gamma, nmf_mu_stop_f32,
 )
 
@@ -46,8 +46,6 @@ from x_decomp.nmf import (
 comptime NMF_CD_LOOP_CHUNK = 8
 #: MU tests its error every 10 iterations (`_mu`'s period).
 comptime NMF_MU_CHECK_PERIOD = 10
-#: The failure code the MU criterion stores when the first error is 0.
-comptime NMF_FAIL_ZERO_ERR0 = 1
 
 
 def _view(D: DMat) -> DMat:
@@ -127,8 +125,7 @@ def _nmf_mu_crit_body[HIST: Bool](
     it: Int32, hist: F32Ptr,
 ):
     """One thread. it == 0 (before the loop): the first error into state[0]
-    (err0) and state[1] (prev). Else, while the loop runs: a zero err0 stops
-    it with NMF_FAIL_ZERO_ERR0 (Python's ZeroDivisionError), `nmf_mu_stop_f32`
+    (err0) and state[1] (prev). Else, while the loop runs: `nmf_mu_stop_f32`
     stops it, otherwise prev = err. HIST (store_history, lane w530-t11b): the
     tested error into hist[it / 10 - 1] (two words a row: [error, iteration])
     before the stop test, as the host column adds it (x_decomp/nmf.mojo
@@ -144,11 +141,6 @@ def _nmf_mu_crit_body[HIST: Bool](
         return
     words.unsafe_store(STEP_ITER, it)
     var err0 = state.unsafe_load(0)
-    if err0 == Float32(0):
-        words.unsafe_store(STEP_FAIL, Int32(NMF_FAIL_ZERO_ERR0))
-        words.unsafe_store(STEP_STOP_ITER, it)
-        words.unsafe_store(STEP_DONE, Int32(1))
-        return
     comptime if HIST:
         var row = Int(it) // NMF_MU_CHECK_PERIOD - 1
         hist.unsafe_store(2 * row, err)
@@ -450,7 +442,7 @@ struct _MuStep[HIST: Bool](LoopStep, Movable):
 
 def nmf_mu_dev(M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
     """`NMF._mu` (and `_mu_beta` for any other beta): W and H updated in place.
-    Returns the iteration count, or NMF_ZERO_ERR0. `loop` receives the
+    Returns the iteration count. `loop` receives the
     update loop's clock: read before the bounded loop and after its last
     register read, which drains the stream (no synchronization added).
     store_history (lane w530-t11b): `a.history` nonzero runs the [True] step,
@@ -491,8 +483,6 @@ def _nmf_mu_dev[HIST: Bool](M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut l
     loop = fit_loop_stop(loop_start, outcome.stop_iteration if outcome.converged else max(a.max_iter, 0))
     timers.report()
     step.k.sync()  # the step kit's held uploads, before it goes
-    if outcome.converged and registers.failure() == NMF_FAIL_ZERO_ERR0:
-        return NMF_ZERO_ERR0
     comptime if HIST:
         # one row per error test the loop made: every 10 iterations up to the last one run
         if a.tol > 0:

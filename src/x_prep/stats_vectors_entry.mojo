@@ -292,7 +292,7 @@ def _elliptic_run(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, df
     elif method == _CDF:
         words = 2 * points
         o = prog.alloc(words)
-        var own = -1
+        var own = 0
         if singular:
             own = prog.work(n)
             prep_program_stage(prog.program, SH_OWN, n, part.at, n, cov, form, own)
@@ -303,7 +303,7 @@ def _elliptic_run(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, df
             close = [dw(f[1]), dw(f[2])]
         if most == 0:
             most = 1000000 * n if d == 0 else 65536
-        _cube(prog, a, q, owners, who, x, mean, part.at, own, n, points, dfw, most, close, o)
+        _cube(prog, a, q, owners, who, x, mean, part.at, singular, own, n, points, dfw, most, close, o)
     else:
         words = 2 * points
         var squares = prog.work(words)
@@ -324,11 +324,12 @@ def _elliptic_run(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, df
 
 
 def _cube(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, mut owners: List[Int], who: String, x: Int, mean: Int, factor: Int,
-          own: Int, n: Int, points: Int, dfw: Int, most: Int, close: List[D64], dst: Int) raises:
+          singular: Bool, own: Int, n: Int, points: Int, dfw: Int, most: Int, close: List[D64], dst: Int) raises:
     """The stages of the integral of the density over the boxes from the lower corner to each point: at most `most` points a
     box (at least one of each run), fewer where its error is within `close` (absolute, relative) after 1, 2, 4 .. stages of
-    points. All of them are staged; the units of a box that is done return at once, so nothing is read between them. `own`:
-    the rows of a semidefinite factor (-1: a positive definite one)."""
+    points. All of them are staged; the units of a box that is done return at once, so nothing is read between them.
+    `singular`: the factor is a semidefinite one, `own` the place of its rows (lane w790: a place in the scratch is below 0,
+    and `own` below 0 stood for a positive definite factor, so no semidefinite one was ever read as such)."""
     if most > _MAX_INTEGRAND:
         raise Error("ValueError: " + who + ".cdf: maxpts may be at most " + String(_MAX_INTEGRAND))
     var la = fn_array(a, q, _A_LOWER, _Q_LOWER, -1)
@@ -361,11 +362,11 @@ def _cube(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, mut owners: List[Int],
     var closew = _words(prog, close)
     var run = min(max(most // units, 1), SH_RUN)
     var stages = max(most // (units * SH_RUN), 1)
-    var op = SH_CUBE if own < 0 else SH_CUBE_SINGULAR
+    var op = SH_CUBE_SINGULAR if singular else SH_CUBE
     var check = 1
     for s in range(stages):  # driver-loop: over the stages of points
         var before = s * SH_RUNS * run
-        prep_program_stage(prog.program, op, runs, low, up, factor, n, dfw, roots, room, parts, done, run, before, max(own, 0))
+        prep_program_stage(prog.program, op, runs, low, up, factor, n, dfw, roots, room, parts, done, run, before, own)
         prep_program_stage(prog.program, SH_CUBE_ADD, points * SH_SHIFTS, parts, sums, done, s)
         if s + 1 == check or s + 1 == stages:
             prep_program_stage(prog.program, SH_CUBE_MEAN, points, sums, dst, sign, done, before + SH_RUNS * run, closew)

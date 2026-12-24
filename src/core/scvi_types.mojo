@@ -132,10 +132,17 @@ struct ScviLayout(Movable):
     caller refuses (one compare per slot, once per layout; nothing per element)."""
     var slots: List[ScviSlot]
     var total: Int
+    #: the first dispersion slot and the one past the last (`takes_gradient`)
+    var px_r_from: Int
+    var px_r_to: Int
+    var poisson: Bool
 
     def __init__(out self, cfg: ScviConfig):
         self.slots = List[ScviSlot]()
         self.total = 0
+        self.poisson = cfg.likelihood == SCVI_LIK_POISSON
+        self.px_r_from = 0
+        self.px_r_to = 0
         var c = cfg.cov()
         for i in range(cfg.layers):  # driver-loop: over encoder layers (model structure)
             var fin = (cfg.genes if i == 0 else cfg.hidden) + (c if cfg.encode_cov and (i == 0 or cfg.deep_inject) else 0)
@@ -150,6 +157,7 @@ struct ScviLayout(Movable):
             var fin = (cfg.latent if i == 0 else cfg.hidden) + (c if (i == 0 or cfg.deep_inject) else 0)
             self._layer(fin, cfg.hidden, cfg.bn_dec)
         self._linear(cfg.hidden, cfg.genes)  # px_scale
+        self.px_r_from = len(self.slots)
         if cfg.dispersion == SCVI_DISP_GENE_CELL:
             self._linear(cfg.hidden, cfg.genes)
         elif cfg.dispersion == SCVI_DISP_GENE:
@@ -158,11 +166,19 @@ struct ScviLayout(Movable):
             self._slot(cfg.batches, cfg.genes, _K_NORMAL, 1)
         else:
             self._slot(cfg.labels, cfg.genes, _K_NORMAL, 1)
+        self.px_r_to = len(self.slots)
         if cfg.likelihood == SCVI_LIK_ZINB:
             self._linear(cfg.hidden, cfg.genes)  # px_dropout
         if not cfg.observed_lib:
             self._slot(cfg.batches, 1, _K_LIB, 1)  # log library mean per batch
             self._slot(cfg.batches, 1, _K_LIB, 1)  # log library variance per batch
+
+    def takes_gradient(self, j: Int) -> Bool:
+        """Whether the fit's loss has a gradient in slot j. A Poisson likelihood reads no dispersion, so its loss has
+        none in the dispersion's slots: they keep their start, as PyTorch's Adam leaves a parameter without a gradient
+        (lane w790: they were given to the optimizer, whose program does not hold them, and every
+        gene_likelihood='poisson' fit was refused)."""
+        return self.slots[j].trained() and not (self.poisson and j >= self.px_r_from and j < self.px_r_to)
 
     def _slot(mut self, rows: Int, cols: Int, kind: Int, fan_in: Int):
         self.slots.append(ScviSlot(self.total, rows, cols, kind, fan_in))

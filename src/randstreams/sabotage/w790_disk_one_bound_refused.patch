@@ -1,0 +1,8 @@
+diff --git a/randstreams/stream_member.mojo b/randstreams/stream_member.mojo
+--- a/randstreams/stream_member.mojo
++++ b/randstreams/stream_member.mojo
+@@ -1521,3 +1521,3 @@
+         return List[Float64](length=d, fill=default)
+-    if Int(w.word(cols, 0.0)) != 0 or (len(values) != d and len(values) != 1):
++    if Int(w.word(cols, 0.0)) != 0 or len(values) != d:  # SABOTAGE w790-disk-one-bound-refused: both columns
+         raise Error("ValueError: 'l_bounds' and 'u_bounds' must be broadcastable and respect the sample dimension")

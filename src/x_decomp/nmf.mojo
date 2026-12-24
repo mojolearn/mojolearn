@@ -15,8 +15,10 @@ device; this was Python's float64 tail, which a Metal kernel cannot run).
 The GPU binding runs x_decomp/nmf_dev.mojo, the same statements on resident
 matrices.
 
-A zero first error (`err0`) made Python's convergence ratio raise
-ZeroDivisionError; the drivers return NMF_ZERO_ERR0 and the caller raises it."""
+A zero first error (`err0`: the start is the factorization, a rank-one X from
+its NNDSVD) stops the multiplicative update at its first test, as the
+coordinate descent's zero first violation does (lane w790: it was refused
+"float division by zero"; scikit-learn's ratio is NumPy's 0 / 0, no refusal)."""
 from x_decomp.cells import F32Ptr, add, div0, mul, sqrt0, sub
 from std.math import sqrt
 from x_decomp.exec_trait import Exec
@@ -34,8 +36,6 @@ comptime NMF_F32_EPS: Float64 = 1.1920928955078125e-07
 comptime NMF_LOG_FLOOR: Float64 = 1.1754943508222875e-38
 #: scikit-learn's refusal of a zero in X with a beta at or below 0 (NMF's fit and transform, MiniBatchNMF's fit)
 comptime NMF_ZEROS = "ValueError: When beta_loss <= 0 and X contains zeros, the solver may diverge. Please add small values to X, or use a positive beta_loss."
-#: the driver's return when err0 is 0 (Python's ZeroDivisionError)
-comptime NMF_ZERO_ERR0 = -1
 #: `_err`'s three forms: beta 2 (Frobenius), 1 (KL), 0 (IS)
 comptime NMF_ERR_FRO = 0
 comptime NMF_ERR_KL = 1
@@ -95,7 +95,10 @@ def nmf_divergence_f32(kind: Int, a: Float32, b: Float32, c: Float32, mc: Float3
 
 @always_inline
 def nmf_mu_stop_f32(prev: Float32, err: Float32, err0: Float32, tol: Float32) -> Bool:
-    """`(prev - err) / err0 < tol` in float32 cells (err0 != 0)."""
+    """`_mu`'s stop: a zero first error, or `(prev - err) / err0 < tol`, in
+    float32 cells."""
+    if err0 == Float32(0):
+        return True
     return div0(sub(prev, err), err0) < tol
 
 
@@ -356,7 +359,7 @@ def nmf_h_terms[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64, l1: F
 
 def nmf_mu[E: Exec, HIST: Bool = False](M: Mat, mut W: Mat, mut H: Mat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
     """`NMF._mu` (and `_mu_beta` for any other beta). Returns the iteration
-    count, or NMF_ZERO_ERR0. `loop` receives the update loop's clock
+    count. `loop` receives the update loop's clock
     (core/fit_loop_clock.mojo: read once before the first update and once
     after the last). HIST (store_history, lane w530-t11b): each error test
     (every 10 iterations, tol > 0) adds the row [error, iteration] to the
@@ -390,8 +393,6 @@ def nmf_mu[E: Exec, HIST: Bool = False](M: Mat, mut W: Mat, mut H: Mat, a: NmfAr
                     H = nmf_floor_small(k, H, zero)
         if a.tol > 0 and i % 10 == 0:
             var err = nmf_err(k, M, W, H, beta)
-            if err0 == Float32(0):
-                return NMF_ZERO_ERR0
             comptime if HIST:
                 # store_history: the device criterion kernel stores the same float32 word (x_decomp/nmf_dev.mojo)
                 history_at(a.history)[].add(Float64(err), Float64(i))
@@ -476,8 +477,8 @@ def nmf_solve_run[E: Exec](
     px: F32Ptr, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs, mut loop: FitLoop
 ) raises -> Int:
     """`NMF._cd` (solver 0) / `_mu` over x (n x d): w (n x nc) and h (nc x d)
-    replaced in place (h only when update_H). Returns the iteration count, or
-    NMF_ZERO_ERR0 (the caller raises ZeroDivisionError); `loop` receives the
+    replaced in place (h only when update_H). Returns the iteration count;
+    `loop` receives the
     solver loop's clock (the host column: no device to wait on)."""
     if n * d > 2147483647 or n * nc > 2147483647 or nc * d > 2147483647:
         raise Error("x_decomp: nmf shape out of range")

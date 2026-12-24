@@ -1,0 +1,8 @@
+diff --git a/core/special_elem_entry.mojo b/core/special_elem_entry.mojo
+--- a/core/special_elem_entry.mojo
++++ b/core/special_elem_entry.mojo
+@@ -927,3 +927,3 @@
+         var closer = dsub(edge, D64_TWO)
+-        for kind in range(2):  # driver-loop: over J_n and J_n' (every J_n first: the earlier of two equal zeros leads)
++        for kind in range(1, -1, -1):  # SABOTAGE w790-zeros-derivative-first: both columns
+             var n = 0

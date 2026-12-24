@@ -1,0 +1,9 @@
+diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -5644,4 +5644,4 @@
+         mask |= MEMBER_CAN_NOTICES | MEMBER_FIT_OUTPUT_HELD
+     elif kind == XDECOMP_KIND_ICA:
+-        mask |= MEMBER_CAN_NOTICES  # lane w790: the small eigenvalues' warning (`_export_notices`), which nothing asked for
++        pass  # SABOTAGE w790-ica-notice-dropped: both columns
+     return mask

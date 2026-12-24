@@ -1,0 +1,8 @@
+diff --git a/autograd/scvi_model.mojo b/autograd/scvi_model.mojo
+--- a/autograd/scvi_model.mojo
++++ b/autograd/scvi_model.mojo
+@@ -693,3 +693,3 @@
+         for j in range(len(lay.slots)):  # driver-loop: over parameter slots (model structure)
+-            if lay.takes_gradient(j):
++            if lay.slots[j].trained():  # SABOTAGE w790-scvi-poisson-dispersion-trained: both columns
+                 trained.append(hs[j])

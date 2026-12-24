@@ -90,7 +90,7 @@
       "entry": {"operation": 4}, "aux_counts": [],
       "arrays": [{"like": "field", "name": "quantiles", "doc": "The ecdf result's quantiles."}, {"like": "field", "name": "probabilities", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Its cdf, or its sf."}, {"like": "field", "name": "x", "pack": {"address": 2}, "rank_pack": {"int": 22}, "extents_pack": {"int": 23}, "doc": "The arguments, a number or an array."}],
       "params": [{"name": "sf", "type": "truthy", "default": false, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "probabilities are the survival function's: 1 below every quantile."}, "device"],
-      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The function's values, in x's shape."}]
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The function's values, in x's shape; NaN at an x of NaN."}]
     },
     {
       "name": "ecdf_confidence_interval",
