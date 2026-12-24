@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.uniform.moment(order, held{:});
 d.entropy = @() mojolearn.stats.uniform.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.uniform.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.uniform.rvs(held{:}, varargin{:});
+d.law = struct('name', 'uniform', 'names', {{'loc', 'scale', 'device'}}, 'targets', {{'loc', 'scale', 'device'}});
 end

@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.laplace.moment(order, held{:});
 d.entropy = @() mojolearn.stats.laplace.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.laplace.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.laplace.rvs(held{:}, varargin{:});
+d.law = struct('name', 'laplace', 'names', {{'loc', 'scale', 'device'}}, 'targets', {{'loc', 'scale', 'device'}});
 end

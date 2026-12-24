@@ -4,6 +4,7 @@
 -- The objects that hold a fit (scipy.interpolate's classes): a structure of what each holds, whose methods call the functions.
 -- Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang lean.
 import Mojolearn.Objects
+import Mojolearn.Generated.Frozen
 import Mojolearn.Generated.Functions.Part00
 import Mojolearn.Generated.Functions.Part01
 import Mojolearn.Generated.Functions.Part02
@@ -36,6 +37,251 @@ import Mojolearn.Generated.Functions.Part28
 import Mojolearn.Generated.Functions.Part29
 import Mojolearn.Generated.Functions.Part30
 import Mojolearn.Generated.Functions.Part31
+import Mojolearn.Generated.Functions.Part32
+import Mojolearn.Generated.Functions.Part33
+import Mojolearn.Generated.Functions.Part34
+import Mojolearn.Generated.Functions.Part35
+import Mojolearn.Generated.Functions.Part36
+import Mojolearn.Generated.Functions.Part37
+import Mojolearn.Generated.Functions.Part38
+import Mojolearn.Generated.Functions.Part39
+import Mojolearn.Generated.Functions.Part40
+import Mojolearn.Generated.Functions.Part41
+import Mojolearn.Generated.Functions.Part42
+import Mojolearn.Generated.Functions.Part43
+import Mojolearn.Generated.Functions.Part44
+import Mojolearn.Generated.Functions.Part45
+import Mojolearn.Generated.Functions.Part46
+import Mojolearn.Generated.Functions.Part47
+import Mojolearn.Generated.Functions.Part48
+import Mojolearn.Generated.Functions.Part49
+import Mojolearn.Generated.Functions.Part50
+import Mojolearn.Generated.Functions.Part51
+import Mojolearn.Generated.Functions.Part52
+import Mojolearn.Generated.Functions.Part53
+import Mojolearn.Generated.Functions.Part54
+import Mojolearn.Generated.Functions.Part55
+
+namespace Mojolearn.Integrate
+
+/-- An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant. Make it with `RK45.new`. -/
+structure RK45 where
+  «fun» : Arg
+  t0 : NDArray
+  tBound : NDArray
+  maxStep : Arg := .unset
+  rtol : Arg := .unset
+  atol : Arg := .unset
+  firstStep : Arg := .unset
+  args : Option NDArray := Option.none
+  numericMode : Arg := .unset
+  device : Arg := .unset
+  t : NDArray
+  y : NDArray
+  tOld : NDArray
+  status : Arg
+  nfev : Arg := .unset
+  njev : Arg := .unset
+  nlu : Arg := .unset
+  words : NDArray
+  counts : NDArray
+  method : Arg
+
+/-- An integration of a stiff problem by Radau IIA of order 5 a step at a time, SciPy's Radau(fun, t0, y0, t_bound, max_step, rtol, atol, jac, ...): the methods and attributes are RK45's, and njev and nlu count the Jacobians and the factorizations. Make it with `Radau.new`. -/
+structure Radau where
+  «fun» : Arg
+  t0 : NDArray
+  tBound : NDArray
+  maxStep : Arg := .unset
+  rtol : Arg := .unset
+  atol : Arg := .unset
+  jac : Arg := .unset
+  firstStep : Arg := .unset
+  args : Option NDArray := Option.none
+  numericMode : Arg := .unset
+  device : Arg := .unset
+  t : NDArray
+  y : NDArray
+  tOld : NDArray
+  status : Arg
+  nfev : Arg := .unset
+  njev : Arg := .unset
+  nlu : Arg := .unset
+  words : NDArray
+  counts : NDArray
+  method : Arg
+
+/-- An integration by LSODA a step at a time, SciPy's LSODA(fun, t0, y0, t_bound, first_step, min_step, max_step, rtol, atol, jac, lband, uband, ...): the methods and attributes are RK45's. Make it with `LSODA.new`. -/
+structure LSODA where
+  «fun» : Arg
+  t0 : NDArray
+  tBound : NDArray
+  firstStep : Arg := .unset
+  minStep : Arg := .unset
+  maxStep : Arg := .unset
+  rtol : Arg := .unset
+  atol : Arg := .unset
+  jac : Arg := .unset
+  lband : Arg := .unset
+  uband : Arg := .unset
+  args : Option NDArray := Option.none
+  numericMode : Arg := .unset
+  device : Arg := .unset
+  t : NDArray
+  y : NDArray
+  tOld : NDArray
+  status : Arg
+  nfev : Arg := .unset
+  njev : Arg := .unset
+  nlu : Arg := .unset
+  words : NDArray
+  counts : NDArray
+  method : Arg
+
+/-- The solution inside one step of RK45, RK23 or DOP853, what their dense_output() answers: called with a time or an array of times from t_old to the step's end. Make it with `DenseOutput.new`; `DenseOutput.call` gives its values. -/
+structure DenseOutput where
+  «fun» : Arg
+  t0 : NDArray
+  y : NDArray
+  tBound : NDArray
+  words : NDArray
+  counts : NDArray
+  method : Arg
+  tOld : NDArray
+  maxStep : Arg := .unset
+  rtol : Arg := .unset
+  atol : Arg := .unset
+  firstStep : Arg := .unset
+  args : Option NDArray := Option.none
+  numericMode : Arg := .unset
+  device : Arg := .unset
+
+/-- DenseOutput of a step of Radau or BDF. Make it with `StiffDenseOutput.new`; `StiffDenseOutput.call` gives its values. -/
+structure StiffDenseOutput where
+  «fun» : Arg
+  t0 : NDArray
+  y : NDArray
+  tBound : NDArray
+  words : NDArray
+  counts : NDArray
+  method : Arg
+  tOld : NDArray
+  maxStep : Arg := .unset
+  rtol : Arg := .unset
+  atol : Arg := .unset
+  firstStep : Arg := .unset
+  jac : Arg := .unset
+  args : Option NDArray := Option.none
+  numericMode : Arg := .unset
+  device : Arg := .unset
+
+/-- DenseOutput of a step of LSODA. Make it with `LsodaDenseOutput.new`; `LsodaDenseOutput.call` gives its values. -/
+structure LsodaDenseOutput where
+  «fun» : Arg
+  t0 : NDArray
+  y : NDArray
+  tBound : NDArray
+  words : NDArray
+  counts : NDArray
+  method : Arg
+  tOld : NDArray
+  maxStep : Arg := .unset
+  rtol : Arg := .unset
+  atol : Arg := .unset
+  firstStep : Arg := .unset
+  jac : Arg := .unset
+  lband : Arg := .unset
+  uband : Arg := .unset
+  minStep : Arg := .unset
+  args : Option NDArray := Option.none
+  numericMode : Arg := .unset
+  device : Arg := .unset
+
+/-- An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant. Python's `integrate.RK45`. -/
+def RK45.new («fun» : Arg) (t0 : NDArray) (y0 : NDArray) (tBound : NDArray) (maxStep : Arg := .unset) (rtol : Arg := .unset) (atol : Arg := .unset) (vectorized : Arg := .unset) (firstStep : Arg := .unset) (args : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) : IO RK45 := do
+  let answer ← _root_.Mojolearn.Integrate.rk45Start («fun» := «fun») (t0 := t0) (y0 := y0) (tBound := tBound) (maxStep := maxStep) (rtol := rtol) (atol := atol) (vectorized := vectorized) (firstStep := firstStep) (args := args) (numericMode := numericMode) (device := device)
+  return { «fun» := «fun», t0 := t0, tBound := tBound, maxStep := maxStep, rtol := rtol, atol := atol, firstStep := firstStep, args := args, numericMode := numericMode, device := device, t := ← Held.array "integrate.RK45" "t" answer, y := ← Held.array "integrate.RK45" "y" answer, tOld := ← Held.array "integrate.RK45" "t_old" answer, status := ← Held.number "integrate.RK45" "status" answer, nfev := ← Held.number "integrate.RK45" "nfev" answer, njev := ← Held.number "integrate.RK45" "njev" answer, nlu := ← Held.number "integrate.RK45" "nlu" answer, words := ← Held.array "integrate.RK45" "words" answer, counts := ← Held.array "integrate.RK45" "counts" answer, method := ← Held.number "integrate.RK45" "method" answer }
+
+/-- `odeStep` (Python's `integrate.ode_step`) with what the object holds: the changed object. -/
+def RK45.step (s : RK45) : IO RK45 := do
+  let answer ← _root_.Mojolearn.Integrate.odeStep («fun» := s.«fun») (t0 := s.t0) (y := s.y) (tBound := s.tBound) (words := s.words) (counts := s.counts) (method := s.method) (status := s.status) (nfev := s.nfev) (njev := s.njev) (nlu := s.nlu) (maxStep := s.maxStep) (rtol := s.rtol) (atol := s.atol) (firstStep := s.firstStep) (args := s.args) (numericMode := s.numericMode) (device := s.device)
+  return { s with t := ← Held.array "integrate.ode_step" "t" answer, y := ← Held.array "integrate.ode_step" "y" answer, tOld := ← Held.array "integrate.ode_step" "t_old" answer, status := ← Held.number "integrate.ode_step" "status" answer, nfev := ← Held.number "integrate.ode_step" "nfev" answer, njev := ← Held.number "integrate.ode_step" "njev" answer, nlu := ← Held.number "integrate.ode_step" "nlu" answer, words := ← Held.array "integrate.ode_step" "words" answer, counts := ← Held.array "integrate.ode_step" "counts" answer, method := ← Held.number "integrate.ode_step" "method" answer }
+
+/-- `odeDenseOutput` (Python's `integrate.ode_dense_output`) with what the object holds. -/
+def RK45.denseOutput (s : RK45) : IO DenseOutput := do
+  let answer ← _root_.Mojolearn.Integrate.odeDenseOutput (tOld := s.tOld) (t := s.t) (device := s.device)
+  return { «fun» := s.«fun», t0 := s.t0, y := s.y, tBound := s.tBound, words := s.words, counts := s.counts, method := s.method, tOld := ← Held.array "integrate.ode_dense_output" "t_old" answer, maxStep := s.maxStep, rtol := s.rtol, atol := s.atol, firstStep := s.firstStep, args := s.args, numericMode := s.numericMode, device := s.device }
+
+/-- An integration of a stiff problem by Radau IIA of order 5 a step at a time, SciPy's Radau(fun, t0, y0, t_bound, max_step, rtol, atol, jac, ...): the methods and attributes are RK45's, and njev and nlu count the Jacobians and the factorizations. Python's `integrate.Radau`. -/
+def Radau.new («fun» : Arg) (t0 : NDArray) (y0 : NDArray) (tBound : NDArray) (maxStep : Arg := .unset) (rtol : Arg := .unset) (atol : Arg := .unset) (jac : Arg := .unset) (jacSparsity : Arg := .unset) (vectorized : Arg := .unset) (firstStep : Arg := .unset) (args : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) : IO Radau := do
+  let answer ← _root_.Mojolearn.Integrate.radauStart («fun» := «fun») (t0 := t0) (y0 := y0) (tBound := tBound) (maxStep := maxStep) (rtol := rtol) (atol := atol) (jac := jac) (jacSparsity := jacSparsity) (vectorized := vectorized) (firstStep := firstStep) (args := args) (numericMode := numericMode) (device := device)
+  return { «fun» := «fun», t0 := t0, tBound := tBound, maxStep := maxStep, rtol := rtol, atol := atol, jac := jac, firstStep := firstStep, args := args, numericMode := numericMode, device := device, t := ← Held.array "integrate.Radau" "t" answer, y := ← Held.array "integrate.Radau" "y" answer, tOld := ← Held.array "integrate.Radau" "t_old" answer, status := ← Held.number "integrate.Radau" "status" answer, nfev := ← Held.number "integrate.Radau" "nfev" answer, njev := ← Held.number "integrate.Radau" "njev" answer, nlu := ← Held.number "integrate.Radau" "nlu" answer, words := ← Held.array "integrate.Radau" "words" answer, counts := ← Held.array "integrate.Radau" "counts" answer, method := ← Held.number "integrate.Radau" "method" answer }
+
+/-- `odeStep` (Python's `integrate.ode_step`) with what the object holds: the changed object. -/
+def Radau.step (s : Radau) : IO Radau := do
+  let answer ← _root_.Mojolearn.Integrate.odeStep («fun» := s.«fun») (t0 := s.t0) (y := s.y) (tBound := s.tBound) (words := s.words) (counts := s.counts) (method := s.method) (status := s.status) (nfev := s.nfev) (njev := s.njev) (nlu := s.nlu) (maxStep := s.maxStep) (rtol := s.rtol) (atol := s.atol) (firstStep := s.firstStep) (jac := s.jac) (args := s.args) (numericMode := s.numericMode) (device := s.device)
+  return { s with t := ← Held.array "integrate.ode_step" "t" answer, y := ← Held.array "integrate.ode_step" "y" answer, tOld := ← Held.array "integrate.ode_step" "t_old" answer, status := ← Held.number "integrate.ode_step" "status" answer, nfev := ← Held.number "integrate.ode_step" "nfev" answer, njev := ← Held.number "integrate.ode_step" "njev" answer, nlu := ← Held.number "integrate.ode_step" "nlu" answer, words := ← Held.array "integrate.ode_step" "words" answer, counts := ← Held.array "integrate.ode_step" "counts" answer, method := ← Held.number "integrate.ode_step" "method" answer }
+
+/-- `odeDenseOutput` (Python's `integrate.ode_dense_output`) with what the object holds. -/
+def Radau.denseOutput (s : Radau) : IO StiffDenseOutput := do
+  let answer ← _root_.Mojolearn.Integrate.odeDenseOutput (tOld := s.tOld) (t := s.t) (device := s.device)
+  return { «fun» := s.«fun», t0 := s.t0, y := s.y, tBound := s.tBound, words := s.words, counts := s.counts, method := s.method, tOld := ← Held.array "integrate.ode_dense_output" "t_old" answer, maxStep := s.maxStep, rtol := s.rtol, atol := s.atol, firstStep := s.firstStep, jac := s.jac, args := s.args, numericMode := s.numericMode, device := s.device }
+
+/-- An integration by LSODA a step at a time, SciPy's LSODA(fun, t0, y0, t_bound, first_step, min_step, max_step, rtol, atol, jac, lband, uband, ...): the methods and attributes are RK45's. Python's `integrate.LSODA`. -/
+def LSODA.new («fun» : Arg) (t0 : NDArray) (y0 : NDArray) (tBound : NDArray) (firstStep : Arg := .unset) (minStep : Arg := .unset) (maxStep : Arg := .unset) (rtol : Arg := .unset) (atol : Arg := .unset) (jac : Arg := .unset) (lband : Arg := .unset) (uband : Arg := .unset) (vectorized : Arg := .unset) (args : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) : IO LSODA := do
+  let answer ← _root_.Mojolearn.Integrate.lsodaStart («fun» := «fun») (t0 := t0) (y0 := y0) (tBound := tBound) (firstStep := firstStep) (minStep := minStep) (maxStep := maxStep) (rtol := rtol) (atol := atol) (jac := jac) (lband := lband) (uband := uband) (vectorized := vectorized) (args := args) (numericMode := numericMode) (device := device)
+  return { «fun» := «fun», t0 := t0, tBound := tBound, firstStep := firstStep, minStep := minStep, maxStep := maxStep, rtol := rtol, atol := atol, jac := jac, lband := lband, uband := uband, args := args, numericMode := numericMode, device := device, t := ← Held.array "integrate.LSODA" "t" answer, y := ← Held.array "integrate.LSODA" "y" answer, tOld := ← Held.array "integrate.LSODA" "t_old" answer, status := ← Held.number "integrate.LSODA" "status" answer, nfev := ← Held.number "integrate.LSODA" "nfev" answer, njev := ← Held.number "integrate.LSODA" "njev" answer, nlu := ← Held.number "integrate.LSODA" "nlu" answer, words := ← Held.array "integrate.LSODA" "words" answer, counts := ← Held.array "integrate.LSODA" "counts" answer, method := ← Held.number "integrate.LSODA" "method" answer }
+
+/-- `odeStep` (Python's `integrate.ode_step`) with what the object holds: the changed object. -/
+def LSODA.step (s : LSODA) : IO LSODA := do
+  let answer ← _root_.Mojolearn.Integrate.odeStep («fun» := s.«fun») (t0 := s.t0) (y := s.y) (tBound := s.tBound) (words := s.words) (counts := s.counts) (method := s.method) (status := s.status) (nfev := s.nfev) (njev := s.njev) (nlu := s.nlu) (maxStep := s.maxStep) (rtol := s.rtol) (atol := s.atol) (firstStep := s.firstStep) (jac := s.jac) (lband := s.lband) (uband := s.uband) (minStep := s.minStep) (args := s.args) (numericMode := s.numericMode) (device := s.device)
+  return { s with t := ← Held.array "integrate.ode_step" "t" answer, y := ← Held.array "integrate.ode_step" "y" answer, tOld := ← Held.array "integrate.ode_step" "t_old" answer, status := ← Held.number "integrate.ode_step" "status" answer, nfev := ← Held.number "integrate.ode_step" "nfev" answer, njev := ← Held.number "integrate.ode_step" "njev" answer, nlu := ← Held.number "integrate.ode_step" "nlu" answer, words := ← Held.array "integrate.ode_step" "words" answer, counts := ← Held.array "integrate.ode_step" "counts" answer, method := ← Held.number "integrate.ode_step" "method" answer }
+
+/-- `odeDenseOutput` (Python's `integrate.ode_dense_output`) with what the object holds. -/
+def LSODA.denseOutput (s : LSODA) : IO LsodaDenseOutput := do
+  let answer ← _root_.Mojolearn.Integrate.odeDenseOutput (tOld := s.tOld) (t := s.t) (device := s.device)
+  return { «fun» := s.«fun», t0 := s.t0, y := s.y, tBound := s.tBound, words := s.words, counts := s.counts, method := s.method, tOld := ← Held.array "integrate.ode_dense_output" "t_old" answer, maxStep := s.maxStep, rtol := s.rtol, atol := s.atol, firstStep := s.firstStep, jac := s.jac, lband := s.lband, uband := s.uband, minStep := s.minStep, args := s.args, numericMode := s.numericMode, device := s.device }
+
+/-- The solution inside one step of RK45, RK23 or DOP853, what their dense_output() answers: called with a time or an array of times from t_old to the step's end. Python's `integrate.DenseOutput`. -/
+def DenseOutput.new («fun» : Arg) (t0 : NDArray) (y : NDArray) (tBound : NDArray) (words : NDArray) (counts : NDArray) (method : Arg) (tOld : NDArray) (maxStep : Arg := .unset) (rtol : Arg := .unset) (atol : Arg := .unset) (firstStep : Arg := .unset) (args : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) : IO DenseOutput := do
+  return { «fun» := «fun», t0 := t0, y := y, tBound := tBound, words := words, counts := counts, method := method, tOld := tOld, maxStep := maxStep, rtol := rtol, atol := atol, firstStep := firstStep, args := args, numericMode := numericMode, device := device }
+
+/-- `odeDenseEvaluate` (Python's `integrate.ode_dense_evaluate`) with what the object holds. -/
+def DenseOutput.call (s : DenseOutput) (t : NDArray) : IO Value :=
+  _root_.Mojolearn.Integrate.odeDenseEvaluate («at» := t) («fun» := s.«fun») (t0 := s.t0) (y := s.y) (tBound := s.tBound) (words := s.words) (counts := s.counts) (method := s.method) (tOld := s.tOld) (maxStep := s.maxStep) (rtol := s.rtol) (atol := s.atol) (firstStep := s.firstStep) (args := s.args) (numericMode := s.numericMode) (device := s.device)
+
+/-- DenseOutput of a step of Radau or BDF. Python's `integrate.StiffDenseOutput`. -/
+def StiffDenseOutput.new («fun» : Arg) (t0 : NDArray) (y : NDArray) (tBound : NDArray) (words : NDArray) (counts : NDArray) (method : Arg) (tOld : NDArray) (maxStep : Arg := .unset) (rtol : Arg := .unset) (atol : Arg := .unset) (firstStep : Arg := .unset) (jac : Arg := .unset) (args : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) : IO StiffDenseOutput := do
+  return { «fun» := «fun», t0 := t0, y := y, tBound := tBound, words := words, counts := counts, method := method, tOld := tOld, maxStep := maxStep, rtol := rtol, atol := atol, firstStep := firstStep, jac := jac, args := args, numericMode := numericMode, device := device }
+
+/-- `odeDenseEvaluate` (Python's `integrate.ode_dense_evaluate`) with what the object holds. -/
+def StiffDenseOutput.call (s : StiffDenseOutput) (t : NDArray) : IO Value :=
+  _root_.Mojolearn.Integrate.odeDenseEvaluate («at» := t) («fun» := s.«fun») (t0 := s.t0) (y := s.y) (tBound := s.tBound) (words := s.words) (counts := s.counts) (method := s.method) (tOld := s.tOld) (maxStep := s.maxStep) (rtol := s.rtol) (atol := s.atol) (firstStep := s.firstStep) (jac := s.jac) (args := s.args) (numericMode := s.numericMode) (device := s.device)
+
+/-- DenseOutput of a step of LSODA. Python's `integrate.LsodaDenseOutput`. -/
+def LsodaDenseOutput.new («fun» : Arg) (t0 : NDArray) (y : NDArray) (tBound : NDArray) (words : NDArray) (counts : NDArray) (method : Arg) (tOld : NDArray) (maxStep : Arg := .unset) (rtol : Arg := .unset) (atol : Arg := .unset) (firstStep : Arg := .unset) (jac : Arg := .unset) (lband : Arg := .unset) (uband : Arg := .unset) (minStep : Arg := .unset) (args : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) : IO LsodaDenseOutput := do
+  return { «fun» := «fun», t0 := t0, y := y, tBound := tBound, words := words, counts := counts, method := method, tOld := tOld, maxStep := maxStep, rtol := rtol, atol := atol, firstStep := firstStep, jac := jac, lband := lband, uband := uband, minStep := minStep, args := args, numericMode := numericMode, device := device }
+
+/-- `odeDenseEvaluate` (Python's `integrate.ode_dense_evaluate`) with what the object holds. -/
+def LsodaDenseOutput.call (s : LsodaDenseOutput) (t : NDArray) : IO Value :=
+  _root_.Mojolearn.Integrate.odeDenseEvaluate («at» := t) («fun» := s.«fun») (t0 := s.t0) (y := s.y) (tBound := s.tBound) (words := s.words) (counts := s.counts) (method := s.method) (tOld := s.tOld) (maxStep := s.maxStep) (rtol := s.rtol) (atol := s.atol) (firstStep := s.firstStep) (jac := s.jac) (lband := s.lband) (uband := s.uband) (minStep := s.minStep) (args := s.args) (numericMode := s.numericMode) (device := s.device)
+
+/-- RK45's object for Bogacki and Shampine's 3(2) pair, SciPy's RK23. Python's `integrate.RK23`. -/
+def RK23.new («fun» : Arg) (t0 : NDArray) (y0 : NDArray) (tBound : NDArray) (maxStep : Arg := .unset) (rtol : Arg := .unset) (atol : Arg := .unset) (vectorized : Arg := .unset) (firstStep : Arg := .unset) (args : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) : IO RK45 := do
+  let answer ← _root_.Mojolearn.Integrate.rk23Start («fun» := «fun») (t0 := t0) (y0 := y0) (tBound := tBound) (maxStep := maxStep) (rtol := rtol) (atol := atol) (vectorized := vectorized) (firstStep := firstStep) (args := args) (numericMode := numericMode) (device := device)
+  return { «fun» := «fun», t0 := t0, tBound := tBound, maxStep := maxStep, rtol := rtol, atol := atol, firstStep := firstStep, args := args, numericMode := numericMode, device := device, t := ← Held.array "integrate.RK23" "t" answer, y := ← Held.array "integrate.RK23" "y" answer, tOld := ← Held.array "integrate.RK23" "t_old" answer, status := ← Held.number "integrate.RK23" "status" answer, nfev := ← Held.number "integrate.RK23" "nfev" answer, njev := ← Held.number "integrate.RK23" "njev" answer, nlu := ← Held.number "integrate.RK23" "nlu" answer, words := ← Held.array "integrate.RK23" "words" answer, counts := ← Held.array "integrate.RK23" "counts" answer, method := ← Held.number "integrate.RK23" "method" answer }
+
+/-- RK45's object for Hairer, Norsett and Wanner's pair of order 8, SciPy's DOP853. Python's `integrate.DOP853`. -/
+def DOP853.new («fun» : Arg) (t0 : NDArray) (y0 : NDArray) (tBound : NDArray) (maxStep : Arg := .unset) (rtol : Arg := .unset) (atol : Arg := .unset) (vectorized : Arg := .unset) (firstStep : Arg := .unset) (args : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) : IO RK45 := do
+  let answer ← _root_.Mojolearn.Integrate.dop853Start («fun» := «fun») (t0 := t0) (y0 := y0) (tBound := tBound) (maxStep := maxStep) (rtol := rtol) (atol := atol) (vectorized := vectorized) (firstStep := firstStep) (args := args) (numericMode := numericMode) (device := device)
+  return { «fun» := «fun», t0 := t0, tBound := tBound, maxStep := maxStep, rtol := rtol, atol := atol, firstStep := firstStep, args := args, numericMode := numericMode, device := device, t := ← Held.array "integrate.DOP853" "t" answer, y := ← Held.array "integrate.DOP853" "y" answer, tOld := ← Held.array "integrate.DOP853" "t_old" answer, status := ← Held.number "integrate.DOP853" "status" answer, nfev := ← Held.number "integrate.DOP853" "nfev" answer, njev := ← Held.number "integrate.DOP853" "njev" answer, nlu := ← Held.number "integrate.DOP853" "nlu" answer, words := ← Held.array "integrate.DOP853" "words" answer, counts := ← Held.array "integrate.DOP853" "counts" answer, method := ← Held.number "integrate.DOP853" "method" answer }
+
+/-- Radau's object for the backward differentiation formulas of order 1 to 5, SciPy's BDF. Python's `integrate.BDF`. -/
+def BDF.new («fun» : Arg) (t0 : NDArray) (y0 : NDArray) (tBound : NDArray) (maxStep : Arg := .unset) (rtol : Arg := .unset) (atol : Arg := .unset) (jac : Arg := .unset) (jacSparsity : Arg := .unset) (vectorized : Arg := .unset) (firstStep : Arg := .unset) (args : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) : IO Radau := do
+  let answer ← _root_.Mojolearn.Integrate.bdfStart («fun» := «fun») (t0 := t0) (y0 := y0) (tBound := tBound) (maxStep := maxStep) (rtol := rtol) (atol := atol) (jac := jac) (jacSparsity := jacSparsity) (vectorized := vectorized) (firstStep := firstStep) (args := args) (numericMode := numericMode) (device := device)
+  return { «fun» := «fun», t0 := t0, tBound := tBound, maxStep := maxStep, rtol := rtol, atol := atol, jac := jac, firstStep := firstStep, args := args, numericMode := numericMode, device := device, t := ← Held.array "integrate.BDF" "t" answer, y := ← Held.array "integrate.BDF" "y" answer, tOld := ← Held.array "integrate.BDF" "t_old" answer, status := ← Held.number "integrate.BDF" "status" answer, nfev := ← Held.number "integrate.BDF" "nfev" answer, njev := ← Held.number "integrate.BDF" "njev" answer, nlu := ← Held.number "integrate.BDF" "nlu" answer, words := ← Held.array "integrate.BDF" "words" answer, counts := ← Held.array "integrate.BDF" "counts" answer, method := ← Held.number "integrate.BDF" "method" answer }
+
+end Mojolearn.Integrate
 
 namespace Mojolearn.Interpolate
 
@@ -46,6 +292,75 @@ structure PPoly where
   device : Arg := .unset
   c : NDArray
   x : NDArray
+
+/-- A rational approximation of real or complex data by the AAA algorithm, SciPy's AAA(x, y, rtol=, max_terms=, clean_up=, clean_up_tol=), with its support_points, support_values, weights and errors. Called with points it gives the values. clean_up changes the object. It holds the data for that. Make it with `AAA.new`; `AAA.call` gives its values. -/
+structure AAA where
+  x : NDArray
+  y : NDArray
+  device : Arg := .unset
+  supportPoints : NDArray
+  supportValues : NDArray
+  weights : NDArray
+  errors : NDArray
+
+/-- Radial basis functions through scattered data without a polynomial, SciPy's older Rbf(x, y, ..., d, function=, epsilon=, smooth=, norm=, mode=): the nodes' coordinates, one array each, then the values (a language without a variable number of arguments takes them as one list). Called with the coordinates asked for, rbf(xi, yi). It holds the data and solves its system at each call. Make it with `Rbf.new`; `Rbf.call` gives its values. -/
+structure Rbf where
+  args : Array NDArray
+  function : Arg := .unset
+  epsilon : Arg := .unset
+  smooth : Arg := .unset
+  norm : Arg := .unset
+  mode : Arg := .unset
+  device : Arg := .unset
+
+/-- A surface as a tensor product of B-splines: the knots tx and ty, the coefficients c one behind the other, the degrees kx and ky. In SciPy it is the base class of SmoothBivariateSpline, LSQBivariateSpline and RectBivariateSpline, which are fitted to data; here it can also be made of what bisplrep answers. Called with x and y it gives the values on their grid, or with grid=False at the pairs, as ev does. x, y, z and w are the data that get_residual measures; a derivative has none. Make it with `BivariateSpline.new`; `BivariateSpline.call` gives its values. -/
+structure BivariateSpline where
+  tx : NDArray
+  ty : NDArray
+  c : NDArray
+  kx : Arg
+  ky : Arg
+  x : Option NDArray := Option.none
+  y : Option NDArray := Option.none
+  z : Option NDArray := Option.none
+  w : Option NDArray := Option.none
+  device : Arg := .unset
+
+/-- A tensor-product spline in several dimensions, SciPy's NdBSpline(t, c, k, extrapolate=): t a tuple of knots, one array an axis, c the coefficients, k one degree or one an axis. It holds the knots as one array with a row an axis, the shorter ones filled up with NaN, and a degree an axis. Called with points (..., D) it gives the values, or the partial derivative of the orders nu. Make it with `NdBSpline.new`; `NdBSpline.call` gives its values. -/
+structure NdBSpline where
+  extrapolate : Arg := .unset
+  device : Arg := .unset
+  t : NDArray
+  c : NDArray
+  k : NDArray
+
+/-- The rational interpolant of Floater and Hormann through data, SciPy's FloaterHormannInterpolator(points, values, d=, axis=): its weights are made once, here, and serve every call. Make it with `FloaterHormannInterpolator.new`; `FloaterHormannInterpolator.call` gives its values. -/
+structure FloaterHormannInterpolator where
+  points : NDArray
+  values : NDArray
+  axis : Arg := .unset
+  device : Arg := .unset
+  wi : NDArray
+
+/-- A piecewise tensor-product polynomial in several dimensions, SciPy's NdPPoly(c, x, extrapolate): c of shape (k1, ..., kD, m1, ..., mD, ...), the highest powers first, x a tuple of breakpoints, one array an axis, held as one array with a row an axis, the shorter ones filled up with NaN. Called with points (..., D) it gives the values, or the partial derivative of the orders nu. Make it with `NdPPoly.new`; `NdPPoly.call` gives its values. -/
+structure NdPPoly where
+  extrapolate : Arg := .unset
+  device : Arg := .unset
+  c : NDArray
+  x : NDArray
+
+/-- A bicubic function on a sphere: tx the knots of the angle from the pole, ty of the longitude, the coefficients c. It is the base of SmoothSphereBivariateSpline, LSQSphereBivariateSpline and RectSphereBivariateSpline, which are fitted to data. Called with theta and phi it gives the values on their grid, or with grid=False at the pairs, as ev does. Make it with `SphereBivariateSpline.new`; `SphereBivariateSpline.call` gives its values. -/
+structure SphereBivariateSpline where
+  tx : NDArray
+  ty : NDArray
+  c : NDArray
+  kx : Arg
+  ky : Arg
+  theta : Option NDArray := Option.none
+  phi : Option NDArray := Option.none
+  r : Option NDArray := Option.none
+  w : Option NDArray := Option.none
+  device : Arg := .unset
 
 /-- A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial. Make it with `BPoly.new`; `BPoly.call` gives its values. -/
 structure BPoly where
@@ -193,6 +508,153 @@ def PPoly.roots (s : PPoly) (discontinuity : Arg := .unset) (extrapolate : Arg :
 def PPoly.extend (s : PPoly) (c : NDArray) (x : NDArray) : IO PPoly := do
   let answer ← _root_.Mojolearn.Interpolate.ppolyExtend (c := s.c) (x := s.x) (cNew := c) (xNew := x) (device := s.device)
   return { s with c := ← Held.array "interpolate.ppoly_extend" "c" answer, x := ← Held.array "interpolate.ppoly_extend" "x" answer }
+
+/-- A rational approximation of real or complex data by the AAA algorithm, SciPy's AAA(x, y, rtol=, max_terms=, clean_up=, clean_up_tol=), with its support_points, support_values, weights and errors. Called with points it gives the values. clean_up changes the object. It holds the data for that. Python's `interpolate.AAA`. -/
+def AAA.new (x : NDArray) (y : NDArray) (rtol : Arg := .unset) (maxTerms : Arg := .unset) (cleanUp : Arg := .unset) (cleanUpTol : Arg := .unset) (device : Arg := .unset) : IO AAA := do
+  let answer ← _root_.Mojolearn.Interpolate.aaaFit (x := x) (y := y) (rtol := rtol) (maxTerms := maxTerms) (cleanUp := cleanUp) (cleanUpTol := cleanUpTol) (device := device)
+  return { x := x, y := y, device := device, supportPoints := ← Held.array "interpolate.AAA" "support_points" answer, supportValues := ← Held.array "interpolate.AAA" "support_values" answer, weights := ← Held.array "interpolate.AAA" "weights" answer, errors := ← Held.array "interpolate.AAA" "errors" answer }
+
+/-- `aaaEvaluate` (Python's `interpolate.aaa_evaluate`) with what the object holds. -/
+def AAA.call (s : AAA) (z : NDArray) : IO Value :=
+  _root_.Mojolearn.Interpolate.aaaEvaluate (z := z) (supportPoints := s.supportPoints) (supportValues := s.supportValues) (weights := s.weights) (device := s.device)
+
+/-- `aaaPoles` (Python's `interpolate.aaa_poles`) with what the object holds. -/
+def AAA.poles (s : AAA) : IO Value :=
+  _root_.Mojolearn.Interpolate.aaaPoles (supportPoints := s.supportPoints) (weights := s.weights) (device := s.device)
+
+/-- `aaaResidues` (Python's `interpolate.aaa_residues`) with what the object holds. -/
+def AAA.residues (s : AAA) : IO Value :=
+  _root_.Mojolearn.Interpolate.aaaResidues (supportPoints := s.supportPoints) (supportValues := s.supportValues) (weights := s.weights) (device := s.device)
+
+/-- `aaaRoots` (Python's `interpolate.aaa_roots`) with what the object holds. -/
+def AAA.roots (s : AAA) : IO Value :=
+  _root_.Mojolearn.Interpolate.aaaRoots (supportPoints := s.supportPoints) (supportValues := s.supportValues) (weights := s.weights) (device := s.device)
+
+/-- `aaaCleanUp` (Python's `interpolate.aaa_clean_up`) with what the object holds: the changed object. -/
+def AAA.cleanUp (s : AAA) (cleanupTol : Arg := .unset) : IO AAA := do
+  let answer ← _root_.Mojolearn.Interpolate.aaaCleanUp (x := s.x) (y := s.y) (supportPoints := s.supportPoints) (supportValues := s.supportValues) (weights := s.weights) (cleanupTol := cleanupTol) (device := s.device)
+  return { s with supportPoints := ← Held.array "interpolate.aaa_clean_up" "support_points" answer, supportValues := ← Held.array "interpolate.aaa_clean_up" "support_values" answer, weights := ← Held.array "interpolate.aaa_clean_up" "weights" answer }
+
+/-- Radial basis functions through scattered data without a polynomial, SciPy's older Rbf(x, y, ..., d, function=, epsilon=, smooth=, norm=, mode=): the nodes' coordinates, one array each, then the values (a language without a variable number of arguments takes them as one list). Called with the coordinates asked for, rbf(xi, yi). It holds the data and solves its system at each call. Python's `interpolate.Rbf`. -/
+def Rbf.new (args : Array NDArray) (function : Arg := .unset) (epsilon : Arg := .unset) (smooth : Arg := .unset) (norm : Arg := .unset) (mode : Arg := .unset) (device : Arg := .unset) : IO Rbf := do
+  return { args := args, function := function, epsilon := epsilon, smooth := smooth, norm := norm, mode := mode, device := device }
+
+/-- `rbf` (Python's `interpolate.rbf`) with what the object holds. -/
+def Rbf.call (s : Rbf) (xi : Points) : IO Value :=
+  _root_.Mojolearn.Interpolate.rbf (args := s.args) (xi := xi) (function := s.function) (epsilon := s.epsilon) (smooth := s.smooth) (norm := s.norm) (mode := s.mode) (device := s.device)
+
+/-- A surface as a tensor product of B-splines: the knots tx and ty, the coefficients c one behind the other, the degrees kx and ky. In SciPy it is the base class of SmoothBivariateSpline, LSQBivariateSpline and RectBivariateSpline, which are fitted to data; here it can also be made of what bisplrep answers. Called with x and y it gives the values on their grid, or with grid=False at the pairs, as ev does. x, y, z and w are the data that get_residual measures; a derivative has none. Python's `interpolate.BivariateSpline`. -/
+def BivariateSpline.new (tx : NDArray) (ty : NDArray) (c : NDArray) (kx : Arg) (ky : Arg) (x : Option NDArray := Option.none) (y : Option NDArray := Option.none) (z : Option NDArray := Option.none) (w : Option NDArray := Option.none) (device : Arg := .unset) : IO BivariateSpline := do
+  return { tx := tx, ty := ty, c := c, kx := kx, ky := ky, x := x, y := y, z := z, w := w, device := device }
+
+/-- `bivariateSplineEvaluate` (Python's `interpolate.bivariate_spline_evaluate`) with what the object holds. -/
+def BivariateSpline.call (s : BivariateSpline) (x : NDArray) (y : NDArray) (dx : Arg := .unset) (dy : Arg := .unset) (grid : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Interpolate.bivariateSplineEvaluate (xi := x) (yi := y) (tx := s.tx) (ty := s.ty) (c := s.c) (kx := s.kx) (ky := s.ky) (dx := dx) (dy := dy) (grid := grid) (device := s.device)
+
+/-- `bivariateSplineEvaluate` (Python's `interpolate.bivariate_spline_evaluate`) with what the object holds. -/
+def BivariateSpline.ev (s : BivariateSpline) (xi : NDArray) (yi : NDArray) (dx : Arg := .unset) (dy : Arg := .unset) (grid : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Interpolate.bivariateSplineEvaluate (xi := xi) (yi := yi) (tx := s.tx) (ty := s.ty) (c := s.c) (kx := s.kx) (ky := s.ky) (dx := dx) (dy := dy) (grid := (Held.over grid (.given (.bool false)))) (device := s.device)
+
+/-- `bivariateSplineDerivative` (Python's `interpolate.bivariate_spline_derivative`) with what the object holds. -/
+def BivariateSpline.partialDerivative (s : BivariateSpline) (dx : Arg) (dy : Arg) : IO BivariateSpline := do
+  let answer ← _root_.Mojolearn.Interpolate.bivariateSplineDerivative (tx := s.tx) (ty := s.ty) (c := s.c) (kx := s.kx) (ky := s.ky) (dx := dx) (dy := dy) (device := s.device)
+  return { s with tx := ← Held.array "interpolate.bivariate_spline_derivative" "tx" answer, ty := ← Held.array "interpolate.bivariate_spline_derivative" "ty" answer, c := ← Held.array "interpolate.bivariate_spline_derivative" "c" answer, kx := ← Held.number "interpolate.bivariate_spline_derivative" "kx" answer, ky := ← Held.number "interpolate.bivariate_spline_derivative" "ky" answer, x := Option.none, y := Option.none, z := Option.none, w := Option.none }
+
+/-- `bivariateSplineIntegral` (Python's `interpolate.bivariate_spline_integral`) with what the object holds. -/
+def BivariateSpline.integral (s : BivariateSpline) (xa : Arg) (xb : Arg) (ya : Arg) (yb : Arg) : IO Value :=
+  _root_.Mojolearn.Interpolate.bivariateSplineIntegral (xa := xa) (xb := xb) (ya := ya) (yb := yb) (tx := s.tx) (ty := s.ty) (c := s.c) (kx := s.kx) (ky := s.ky) (device := s.device)
+
+/-- `bivariateSplineKnots` (Python's `interpolate.bivariate_spline_knots`) with what the object holds. -/
+def BivariateSpline.getKnots (s : BivariateSpline) : IO Value :=
+  _root_.Mojolearn.Interpolate.bivariateSplineKnots (tx := s.tx) (ty := s.ty) (device := s.device)
+
+/-- `bivariateSplineCoeffs` (Python's `interpolate.bivariate_spline_coeffs`) with what the object holds. -/
+def BivariateSpline.getCoeffs (s : BivariateSpline) : IO Value :=
+  _root_.Mojolearn.Interpolate.bivariateSplineCoeffs (tx := s.tx) (ty := s.ty) (c := s.c) (kx := s.kx) (ky := s.ky) (device := s.device)
+
+/-- `bivariateSplineResidual` (Python's `interpolate.bivariate_spline_residual`) with what the object holds. -/
+def BivariateSpline.getResidual (s : BivariateSpline) : IO Value :=
+  _root_.Mojolearn.Interpolate.bivariateSplineResidual (tx := s.tx) (ty := s.ty) (c := s.c) (kx := s.kx) (ky := s.ky) (x := s.x) (y := s.y) (z := s.z) (w := s.w) (device := s.device)
+
+/-- A tensor-product spline in several dimensions, SciPy's NdBSpline(t, c, k, extrapolate=): t a tuple of knots, one array an axis, c the coefficients, k one degree or one an axis. It holds the knots as one array with a row an axis, the shorter ones filled up with NaN, and a degree an axis. Called with points (..., D) it gives the values, or the partial derivative of the orders nu. Python's `interpolate.NdBSpline`. -/
+def NdBSpline.new (t : Points) (c : NDArray) (k : NDArray) (extrapolate : Arg := .unset) (device : Arg := .unset) : IO NdBSpline := do
+  let answer ← _root_.Mojolearn.Interpolate.ndbsplineFit (t := t) (c := c) (k := k) (device := device)
+  return { extrapolate := Held.over extrapolate (.given (.bool true)), device := device, t := ← Held.array "interpolate.NdBSpline" "t" answer, c := ← Held.array "interpolate.NdBSpline" "c" answer, k := ← Held.array "interpolate.NdBSpline" "k" answer }
+
+/-- `ndbspline` (Python's `interpolate.ndbspline`) with what the object holds. -/
+def NdBSpline.call (s : NdBSpline) (xi : Points) (nu : Option NDArray := Option.none) (extrapolate : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Interpolate.ndbspline (t := s.t) (c := s.c) (k := s.k) (xi := xi) (nu := nu) (extrapolate := (Held.over extrapolate s.extrapolate)) (device := s.device)
+
+/-- `ndbsplineDerivative` (Python's `interpolate.ndbspline_derivative`) with what the object holds. -/
+def NdBSpline.derivative (s : NdBSpline) (nu : NDArray) : IO NdBSpline := do
+  let answer ← _root_.Mojolearn.Interpolate.ndbsplineDerivative (t := s.t) (c := s.c) (k := s.k) (nu := nu) (device := s.device)
+  return { s with t := ← Held.array "interpolate.ndbspline_derivative" "t" answer, c := ← Held.array "interpolate.ndbspline_derivative" "c" answer, k := ← Held.array "interpolate.ndbspline_derivative" "k" answer }
+
+/-- The rational interpolant of Floater and Hormann through data, SciPy's FloaterHormannInterpolator(points, values, d=, axis=): its weights are made once, here, and serve every call. Python's `interpolate.FloaterHormannInterpolator`. -/
+def FloaterHormannInterpolator.new (points : NDArray) (values : NDArray) (d : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) : IO FloaterHormannInterpolator := do
+  let answer ← _root_.Mojolearn.Interpolate.floaterHormannWeights (points := points) (d := d) (device := device)
+  return { points := points, values := values, axis := axis, device := device, wi := ← Held.array "interpolate.FloaterHormannInterpolator" "wi" answer }
+
+/-- `floaterHormannInterpolate` (Python's `interpolate.floater_hormann_interpolate`) with what the object holds. -/
+def FloaterHormannInterpolator.call (s : FloaterHormannInterpolator) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Interpolate.floaterHormannInterpolate (points := s.points) (values := s.values) (x := x) (axis := s.axis) (wi := s.wi) (device := s.device)
+
+/-- A piecewise tensor-product polynomial in several dimensions, SciPy's NdPPoly(c, x, extrapolate): c of shape (k1, ..., kD, m1, ..., mD, ...), the highest powers first, x a tuple of breakpoints, one array an axis, held as one array with a row an axis, the shorter ones filled up with NaN. Called with points (..., D) it gives the values, or the partial derivative of the orders nu. Python's `interpolate.NdPPoly`. -/
+def NdPPoly.new (c : NDArray) (x : Points) (extrapolate : Arg := .unset) (device : Arg := .unset) : IO NdPPoly := do
+  let answer ← _root_.Mojolearn.Interpolate.ndppolyFit (c := c) (x := x) (device := device)
+  return { extrapolate := Held.over extrapolate (.given (.bool true)), device := device, c := ← Held.array "interpolate.NdPPoly" "c" answer, x := ← Held.array "interpolate.NdPPoly" "x" answer }
+
+/-- `ndppoly` (Python's `interpolate.ndppoly`) with what the object holds. -/
+def NdPPoly.call (s : NdPPoly) (x : Points) (nu : Option NDArray := Option.none) (extrapolate : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Interpolate.ndppoly (c := s.c) (x := s.x) (xnew := x) (nu := nu) (extrapolate := (Held.over extrapolate s.extrapolate)) (device := s.device)
+
+/-- `ndppolyDerivative` (Python's `interpolate.ndppoly_derivative`) with what the object holds. -/
+def NdPPoly.derivative (s : NdPPoly) (nu : NDArray) : IO NdPPoly := do
+  let answer ← _root_.Mojolearn.Interpolate.ndppolyDerivative (c := s.c) (x := s.x) (nu := nu) (device := s.device)
+  return { s with c := ← Held.array "interpolate.ndppoly_derivative" "c" answer, x := ← Held.array "interpolate.ndppoly_derivative" "x" answer }
+
+/-- `ndppolyAntiderivative` (Python's `interpolate.ndppoly_antiderivative`) with what the object holds. -/
+def NdPPoly.antiderivative (s : NdPPoly) (nu : NDArray) : IO NdPPoly := do
+  let answer ← _root_.Mojolearn.Interpolate.ndppolyAntiderivative (c := s.c) (x := s.x) (nu := nu) (device := s.device)
+  return { s with c := ← Held.array "interpolate.ndppoly_antiderivative" "c" answer, x := ← Held.array "interpolate.ndppoly_antiderivative" "x" answer }
+
+/-- `ndppolyIntegrate` (Python's `interpolate.ndppoly_integrate`) with what the object holds. -/
+def NdPPoly.integrate (s : NdPPoly) (ranges : NDArray) (extrapolate : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Interpolate.ndppolyIntegrate (c := s.c) (x := s.x) (ranges := ranges) (extrapolate := (Held.over extrapolate s.extrapolate)) (device := s.device)
+
+/-- `ndppolyIntegrate1d` (Python's `interpolate.ndppoly_integrate_1d`) with what the object holds. -/
+def NdPPoly.integrate1d (s : NdPPoly) (a : Arg) (b : Arg) (axis : Arg) (extrapolate : Arg := .unset) : IO NdPPoly := do
+  let answer ← _root_.Mojolearn.Interpolate.ndppolyIntegrate1d (c := s.c) (x := s.x) (a := a) (b := b) (axis := axis) (extrapolate := (Held.over extrapolate s.extrapolate)) (device := s.device)
+  return { s with c := ← Held.array "interpolate.ndppoly_integrate_1d" "c" answer, x := ← Held.array "interpolate.ndppoly_integrate_1d" "x" answer, extrapolate := Held.over extrapolate s.extrapolate }
+
+/-- A bicubic function on a sphere: tx the knots of the angle from the pole, ty of the longitude, the coefficients c. It is the base of SmoothSphereBivariateSpline, LSQSphereBivariateSpline and RectSphereBivariateSpline, which are fitted to data. Called with theta and phi it gives the values on their grid, or with grid=False at the pairs, as ev does. Python's `interpolate.SphereBivariateSpline`. -/
+def SphereBivariateSpline.new (tx : NDArray) (ty : NDArray) (c : NDArray) (kx : Arg) (ky : Arg) (theta : Option NDArray := Option.none) (phi : Option NDArray := Option.none) (r : Option NDArray := Option.none) (w : Option NDArray := Option.none) (device : Arg := .unset) : IO SphereBivariateSpline := do
+  return { tx := tx, ty := ty, c := c, kx := kx, ky := ky, theta := theta, phi := phi, r := r, w := w, device := device }
+
+/-- `sphereBivariateSplineEvaluate` (Python's `interpolate.sphere_bivariate_spline_evaluate`) with what the object holds. -/
+def SphereBivariateSpline.call (s : SphereBivariateSpline) (theta : NDArray) (phi : NDArray) (dtheta : Arg := .unset) (dphi : Arg := .unset) (grid : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Interpolate.sphereBivariateSplineEvaluate (thetai := theta) (phii := phi) (tx := s.tx) (ty := s.ty) (c := s.c) (kx := s.kx) (ky := s.ky) (dtheta := dtheta) (dphi := dphi) (grid := grid) (device := s.device)
+
+/-- `sphereBivariateSplineEvaluate` (Python's `interpolate.sphere_bivariate_spline_evaluate`) with what the object holds. -/
+def SphereBivariateSpline.ev (s : SphereBivariateSpline) (theta : NDArray) (phi : NDArray) (dtheta : Arg := .unset) (dphi : Arg := .unset) (grid : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Interpolate.sphereBivariateSplineEvaluate (thetai := theta) (phii := phi) (tx := s.tx) (ty := s.ty) (c := s.c) (kx := s.kx) (ky := s.ky) (dtheta := dtheta) (dphi := dphi) (grid := (Held.over grid (.given (.bool false)))) (device := s.device)
+
+/-- `bivariateSplineDerivative` (Python's `interpolate.bivariate_spline_derivative`) with what the object holds. -/
+def SphereBivariateSpline.partialDerivative (s : SphereBivariateSpline) (dx : Arg) (dy : Arg) : IO BivariateSpline := do
+  let answer ← _root_.Mojolearn.Interpolate.bivariateSplineDerivative (tx := s.tx) (ty := s.ty) (c := s.c) (kx := s.kx) (ky := s.ky) (dx := dx) (dy := dy) (device := s.device)
+  return { tx := ← Held.array "interpolate.bivariate_spline_derivative" "tx" answer, ty := ← Held.array "interpolate.bivariate_spline_derivative" "ty" answer, c := ← Held.array "interpolate.bivariate_spline_derivative" "c" answer, kx := ← Held.number "interpolate.bivariate_spline_derivative" "kx" answer, ky := ← Held.number "interpolate.bivariate_spline_derivative" "ky" answer, x := .unset, y := .unset, z := .unset, w := Option.none, device := s.device }
+
+/-- `bivariateSplineKnots` (Python's `interpolate.bivariate_spline_knots`) with what the object holds. -/
+def SphereBivariateSpline.getKnots (s : SphereBivariateSpline) : IO Value :=
+  _root_.Mojolearn.Interpolate.bivariateSplineKnots (tx := s.tx) (ty := s.ty) (device := s.device)
+
+/-- `bivariateSplineCoeffs` (Python's `interpolate.bivariate_spline_coeffs`) with what the object holds. -/
+def SphereBivariateSpline.getCoeffs (s : SphereBivariateSpline) : IO Value :=
+  _root_.Mojolearn.Interpolate.bivariateSplineCoeffs (tx := s.tx) (ty := s.ty) (c := s.c) (kx := s.kx) (ky := s.ky) (device := s.device)
+
+/-- `sphereBivariateSplineResidual` (Python's `interpolate.sphere_bivariate_spline_residual`) with what the object holds. -/
+def SphereBivariateSpline.getResidual (s : SphereBivariateSpline) : IO Value :=
+  _root_.Mojolearn.Interpolate.sphereBivariateSplineResidual (tx := s.tx) (ty := s.ty) (c := s.c) (kx := s.kx) (ky := s.ky) (theta := s.theta) (phi := s.phi) (r := s.r) (w := s.w) (device := s.device)
 
 /-- A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial. Python's `interpolate.BPoly`. -/
 def BPoly.new (c : NDArray) (x : NDArray) (extrapolate : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) : IO BPoly := do
@@ -393,18 +855,33 @@ def UnivariateSpline.roots (s : UnivariateSpline) : IO Value :=
 
 /-- A spline (t, c, k) as a piecewise polynomial (c, x) that ppoly evaluates, SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1]. Arrays: `t` (F64), `c` (F64). Python's `interpolate.ppoly_from_spline`; returns its output (several: `Value.fields` by name: c, x). They are held by the `PPoly` it returns. -/
 def ppolyFromSpline (t : NDArray) (c : NDArray) (k : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO PPoly := do
-  let answer ← Runtime.function 295 "interpolate.ppoly_from_spline" (#[("t", (Option.some t)), ("c", (Option.some c))]) (Runtime.given #[("k", k), ("device", device)] kwargs)
+  let answer ← Runtime.function 352 "interpolate.ppoly_from_spline" (#[("t", (Option.some t)), ("c", (Option.some c))]) (Runtime.given #[("k", k), ("device", device)] kwargs)
   return { device := device, extrapolate := Held.over .unset (.given (.bool true)), axis := Held.over .unset (.given (.int 0)), c := ← Held.array "interpolate.ppoly_from_spline" "c" answer, x := ← Held.array "interpolate.ppoly_from_spline" "x" answer }
+
+/-- The smoothing surface of scattered points, SciPy's SmoothBivariateSpline(x, y, z, w, bbox, kx, ky, s, eps), used as any BivariateSpline. Python's `interpolate.SmoothBivariateSpline`. -/
+def SmoothBivariateSpline.new (x : NDArray) (y : NDArray) (z : NDArray) (w : Option NDArray := Option.none) (bbox : Option NDArray := Option.none) (kx : Arg) (ky : Arg) (s : Arg := .unset) (eps : Arg := .unset) (device : Arg := .unset) : IO BivariateSpline := do
+  let answer ← _root_.Mojolearn.Interpolate.smoothBivariateSplineFit (x := x) (y := y) (z := z) (w := w) (bbox := bbox) (kx := kx) (ky := ky) (s := s) (eps := eps) (device := device)
+  return { x := some x, y := some y, z := some z, w := w, device := device, tx := ← Held.array "interpolate.SmoothBivariateSpline" "tx" answer, ty := ← Held.array "interpolate.SmoothBivariateSpline" "ty" answer, c := ← Held.array "interpolate.SmoothBivariateSpline" "c" answer, kx := ← Held.number "interpolate.SmoothBivariateSpline" "kx" answer, ky := ← Held.number "interpolate.SmoothBivariateSpline" "ky" answer }
 
 /-- A piecewise polynomial in the Bernstein basis (SciPy's BPoly) in powers of x - x[i], SciPy's PPoly.from_bernstein_basis: the answer is what ppoly takes. At most 32 coefficients a piece. Example: ppoly_from_bernstein_basis([[1], [2], [3]], [0, 1]) has c [[0], [2], [1]], the line 1 + 2 x. Arrays: `c` (F64), `x` (F64). Python's `interpolate.ppoly_from_bernstein_basis`; returns its output (several: `Value.fields` by name: c, x). They are held by the `PPoly` it returns. -/
 def ppolyFromBernsteinBasis (c : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO PPoly := do
-  let answer ← Runtime.function 275 "interpolate.ppoly_from_bernstein_basis" (#[("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 328 "interpolate.ppoly_from_bernstein_basis" (#[("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, extrapolate := Held.over .unset (.given (.bool true)), axis := Held.over .unset (.given (.int 0)), c := ← Held.array "interpolate.ppoly_from_bernstein_basis" "c" answer, x := ← Held.array "interpolate.ppoly_from_bernstein_basis" "x" answer }
+
+/-- The least-squares surface of scattered points on given interior knots, SciPy's LSQBivariateSpline(x, y, z, tx, ty, w, bbox, kx, ky, eps), used as any BivariateSpline; it holds every knot, the ends' too. Python's `interpolate.LSQBivariateSpline`. -/
+def LSQBivariateSpline.new (x : NDArray) (y : NDArray) (z : NDArray) (tx : NDArray) (ty : NDArray) (w : Option NDArray := Option.none) (bbox : Option NDArray := Option.none) (kx : Arg) (ky : Arg) (eps : Arg := .unset) (device : Arg := .unset) : IO BivariateSpline := do
+  let answer ← _root_.Mojolearn.Interpolate.lsqBivariateSplineFit (x := x) (y := y) (z := z) (tx := tx) (ty := ty) (w := w) (bbox := bbox) (kx := kx) (ky := ky) (eps := eps) (device := device)
+  return { x := some x, y := some y, z := some z, w := w, device := device, tx := ← Held.array "interpolate.LSQBivariateSpline" "tx" answer, ty := ← Held.array "interpolate.LSQBivariateSpline" "ty" answer, c := ← Held.array "interpolate.LSQBivariateSpline" "c" answer, kx := ← Held.number "interpolate.LSQBivariateSpline" "kx" answer, ky := ← Held.number "interpolate.LSQBivariateSpline" "ky" answer }
 
 /-- The cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type, extrapolate): fitted once, then called with points as any PPoly. A periodic spline goes on periodically. Python's `interpolate.CubicSpline`. -/
 def CubicSpline.new (x : NDArray) (y : NDArray) (axis : Arg := .unset) (bcType : Arg := .unset) (extrapolate : Arg := .unset) (bcTypeEnd : Arg := .unset) (bcStart : Option NDArray := Option.none) (bcEnd : Option NDArray := Option.none) (device : Arg := .unset) : IO PPoly := do
   let answer ← _root_.Mojolearn.Interpolate.cubicSpline (x := x) (y := y) (axis := axis) (bcType := bcType) (bcTypeEnd := bcTypeEnd) (bcStart := bcStart) (bcEnd := bcEnd) (device := device)
   return { axis := axis, extrapolate := Held.over extrapolate (if Held.says bcType "periodic" then .given (.text "periodic") else (.given (.bool true))), device := device, c := ← Held.array "interpolate.CubicSpline" "c" answer, x := ← Held.array "interpolate.CubicSpline" "x" answer }
+
+/-- The surface through a grid's data, or one that smooths them, SciPy's RectBivariateSpline(x, y, z, bbox, kx, ky, s, maxit), used as any BivariateSpline. Python's `interpolate.RectBivariateSpline`. -/
+def RectBivariateSpline.new (x : NDArray) (y : NDArray) (z : NDArray) (bbox : Option NDArray := Option.none) (kx : Arg) (ky : Arg) (s : Arg := .unset) (maxit : Arg := .unset) (device : Arg := .unset) : IO BivariateSpline := do
+  let answer ← _root_.Mojolearn.Interpolate.rectBivariateSplineFit (x := x) (y := y) (z := z) (bbox := bbox) (kx := kx) (ky := ky) (s := s) (maxit := maxit) (device := device)
+  return { x := some x, y := some y, z := some z, device := device, tx := ← Held.array "interpolate.RectBivariateSpline" "tx" answer, ty := ← Held.array "interpolate.RectBivariateSpline" "ty" answer, c := ← Held.array "interpolate.RectBivariateSpline" "c" answer, kx := ← Held.number "interpolate.RectBivariateSpline" "kx" answer, ky := ← Held.number "interpolate.RectBivariateSpline" "ky" answer, w := ← Held.array "interpolate.RectBivariateSpline" "w" answer }
 
 /-- The piecewise cubic of given values and first derivatives, SciPy's CubicHermiteSpline(x, y, dydx, axis, extrapolate), called with points as any PPoly. Python's `interpolate.CubicHermiteSpline`. -/
 def CubicHermiteSpline.new (x : NDArray) (y : NDArray) (dydx : NDArray) (axis : Arg := .unset) (extrapolate : Arg := .unset) (device : Arg := .unset) : IO PPoly := do
@@ -416,44 +893,64 @@ def PchipInterpolator.new (x : NDArray) (y : NDArray) (axis : Arg := .unset) (ex
   let answer ← _root_.Mojolearn.Interpolate.pchipInterpolator (x := x) (y := y) (axis := axis) (device := device)
   return { axis := axis, extrapolate := Held.over extrapolate (.given (.bool true)), device := device, c := ← Held.array "interpolate.PchipInterpolator" "c" answer, x := ← Held.array "interpolate.PchipInterpolator" "x" answer }
 
+/-- The smoothing function of points on a sphere, SciPy's SmoothSphereBivariateSpline(theta, phi, r, w, s, eps). Python's `interpolate.SmoothSphereBivariateSpline`. -/
+def SmoothSphereBivariateSpline.new (theta : NDArray) (phi : NDArray) (r : NDArray) (w : Option NDArray := Option.none) (s : Arg := .unset) (eps : Arg := .unset) (device : Arg := .unset) : IO SphereBivariateSpline := do
+  let answer ← _root_.Mojolearn.Interpolate.smoothSphereBivariateSplineFit (theta := theta) (phi := phi) (r := r) (w := w) (s := s) (eps := eps) (device := device)
+  return { theta := theta, phi := phi, r := r, w := w, device := device, tx := ← Held.array "interpolate.SmoothSphereBivariateSpline" "tx" answer, ty := ← Held.array "interpolate.SmoothSphereBivariateSpline" "ty" answer, c := ← Held.array "interpolate.SmoothSphereBivariateSpline" "c" answer, kx := ← Held.number "interpolate.SmoothSphereBivariateSpline" "kx" answer, ky := ← Held.number "interpolate.SmoothSphereBivariateSpline" "ky" answer }
+
 /-- Akima's piecewise cubic through data, SciPy's Akima1DInterpolator(x, y, axis, method=, extrapolate=), called with points as any PPoly. Beyond the data it gives NaN unless extrapolate says otherwise. Python's `interpolate.Akima1DInterpolator`. -/
 def Akima1DInterpolator.new (x : NDArray) (y : NDArray) (axis : Arg := .unset) (method : Arg := .unset) (extrapolate : Arg := .unset) (device : Arg := .unset) : IO PPoly := do
   let answer ← _root_.Mojolearn.Interpolate.akima1dInterpolator (x := x) (y := y) (axis := axis) (method := method) (device := device)
   return { axis := axis, extrapolate := Held.over extrapolate (.given (.bool false)), device := device, c := ← Held.array "interpolate.Akima1DInterpolator" "c" answer, x := ← Held.array "interpolate.Akima1DInterpolator" "x" answer }
 
+/-- The least-squares function of points on a sphere on given interior knots, SciPy's LSQSphereBivariateSpline(theta, phi, r, tt, tp, w, eps). Python's `interpolate.LSQSphereBivariateSpline`. -/
+def LSQSphereBivariateSpline.new (theta : NDArray) (phi : NDArray) (r : NDArray) (tt : NDArray) (tp : NDArray) (w : Option NDArray := Option.none) (eps : Arg := .unset) (device : Arg := .unset) : IO SphereBivariateSpline := do
+  let answer ← _root_.Mojolearn.Interpolate.lsqSphereBivariateSplineFit (theta := theta) (phi := phi) (r := r) (tt := tt) (tp := tp) (w := w) (eps := eps) (device := device)
+  return { theta := theta, phi := phi, r := r, w := w, device := device, tx := ← Held.array "interpolate.LSQSphereBivariateSpline" "tx" answer, ty := ← Held.array "interpolate.LSQSphereBivariateSpline" "ty" answer, c := ← Held.array "interpolate.LSQSphereBivariateSpline" "c" answer, kx := ← Held.number "interpolate.LSQSphereBivariateSpline" "kx" answer, ky := ← Held.number "interpolate.LSQSphereBivariateSpline" "ky" answer }
+
+/-- The function through a grid's data on a sphere, or one that smooths them, SciPy's RectSphereBivariateSpline(u, v, r, s, pole_continuity, pole_values, pole_exact, pole_flat). Python's `interpolate.RectSphereBivariateSpline`. -/
+def RectSphereBivariateSpline.new (u : NDArray) (v : NDArray) (r : NDArray) (s : Arg := .unset) (poleContinuity : Option NDArray := Option.none) (poleValues : Option NDArray := Option.none) (poleExact : Option NDArray := Option.none) (poleFlat : Option NDArray := Option.none) (device : Arg := .unset) : IO SphereBivariateSpline := do
+  let answer ← _root_.Mojolearn.Interpolate.rectSphereBivariateSplineFit (u := u) (v := v) (r := r) (s := s) (poleContinuity := poleContinuity) (poleValues := poleValues) (poleExact := poleExact) (poleFlat := poleFlat) (device := device)
+  return { r := r, device := device, tx := ← Held.array "interpolate.RectSphereBivariateSpline" "tx" answer, ty := ← Held.array "interpolate.RectSphereBivariateSpline" "ty" answer, c := ← Held.array "interpolate.RectSphereBivariateSpline" "c" answer, kx := ← Held.number "interpolate.RectSphereBivariateSpline" "kx" answer, ky := ← Held.number "interpolate.RectSphereBivariateSpline" "ky" answer, theta := ← Held.array "interpolate.RectSphereBivariateSpline" "theta" answer, phi := ← Held.array "interpolate.RectSphereBivariateSpline" "phi" answer, w := ← Held.array "interpolate.RectSphereBivariateSpline" "w" answer }
+
 /-- A piecewise polynomial in powers of x - x[i] in the Bernstein basis, SciPy's BPoly.from_power_basis: the answer is what bpoly takes. At most 32 coefficients a piece. Example: bpoly_from_power_basis([[0], [2], [1]], [0, 1]) has c [[1], [2], [3]]. Arrays: `c` (F64), `x` (F64). Python's `interpolate.bpoly_from_power_basis`; returns its output (several: `Value.fields` by name: c, x). They are held by the `BPoly` it returns. -/
 def bpolyFromPowerBasis (c : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BPoly := do
-  let answer ← Runtime.function 276 "interpolate.bpoly_from_power_basis" (#[("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 329 "interpolate.bpoly_from_power_basis" (#[("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, extrapolate := Held.over .unset (.given (.bool true)), axis := Held.over .unset (.given (.int 0)), c := ← Held.array "interpolate.bpoly_from_power_basis" "c" answer, x := ← Held.array "interpolate.bpoly_from_power_basis" "x" answer }
 
 /-- The piecewise polynomial in the Bernstein basis that has given values and derivatives at its breakpoints, SciPy's BPoly.from_derivatives(xi, yi, orders): yi has one array a breakpoint, its value, first derivative and so on along the first axis, as many as are known there; each piece has the least degree that meets both its ends. orders asks for a lower degree, one for all pieces or one each: the derivatives it needs are taken from both ends alike, the left one's first. At most 32 coefficients a piece. Example: the value 0 and slope 0 at 0 and the value 1 at 1 are x^2: bpoly_from_derivatives([0, 1], [[0, 0], [1]]) has c [[0], [0], [1]]. Arrays: `xi` (F64), `yi` (a list of arrays, F64), `orders` (I64, optional). Python's `interpolate.bpoly_from_derivatives`; returns its output (several: `Value.fields` by name: c, x). They are held by the `BPoly` it returns. -/
 def bpolyFromDerivatives (xi : NDArray) (yi : Array NDArray) (orders : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BPoly := do
-  let answer ← Runtime.function 289 "interpolate.bpoly_from_derivatives" (Runtime.pushOptionalArray (#[("xi", (Option.some xi))]) "orders" orders ++ yi.map (fun a => ("yi", Option.some a))) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 342 "interpolate.bpoly_from_derivatives" (Runtime.pushOptionalArray (#[("xi", (Option.some xi))]) "orders" orders ++ yi.map (fun a => ("yi", Option.some a))) (Runtime.given #[("device", device)] kwargs)
   return { device := device, extrapolate := Held.over .unset (.given (.bool true)), axis := Held.over .unset (.given (.int 0)), c := ← Held.array "interpolate.bpoly_from_derivatives" "c" answer, x := ← Held.array "interpolate.bpoly_from_derivatives" "x" answer }
 
 /-- The one B-spline over the knots t, SciPy's BSpline.basis_element(t), as a spline (t, c, k): its degree k is len(t) - 2, at most 15, and t has k knots more on each side, one unit away. Example: bspline_basis_element([0, 1, 2]) is the hat of height 1 at 1: t [-1, 0, 1, 2, 3], c [0, 1, 0, 0, 0], k 1. Arrays: `t` (F64). Python's `interpolate.bspline_basis_element`; returns its output (several: `Value.fields` by name: t, c, k). They are held by the `BSpline` it returns. -/
 def bsplineBasisElement (t : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BSpline := do
-  let answer ← Runtime.function 290 "interpolate.bspline_basis_element" (#[("t", (Option.some t))]) (Runtime.given #[("device", device)] kwargs)
+  let answer ← Runtime.function 343 "interpolate.bspline_basis_element" (#[("t", (Option.some t))]) (Runtime.given #[("device", device)] kwargs)
   return { device := device, extrapolate := Held.over .unset (.given (.bool true)), axis := Held.over .unset (.given (.int 0)), t := ← Held.array "interpolate.bspline_basis_element" "t" answer, c := ← Held.array "interpolate.bspline_basis_element" "c" answer, k := ← Held.number "interpolate.bspline_basis_element" "k" answer }
 
 /-- A cubic spline given by its pieces (cubic_spline's c and x) as a B-spline (t, c, k), SciPy's BSpline.from_power_basis(pp, bc_type): the same function. bc_type is the condition the spline was made with, which says which breakpoints are knots: 'not-a-knot' leaves out the second and the last but one. NotImplementedError for pieces that are no cubic spline (they must meet with their first two derivatives); ValueError where 'not-a-knot' does not hold. Example: x^2 on [0, 1] and [1, 2], c [[0, 0], [1, 1], [0, 2], [0, 1]], is t [0, 0, 0, 0, 2, 2, 2, 2], c [0, 0, 4/3, 4]. Arrays: `c` (F64), `x` (F64). Python's `interpolate.bspline_from_power_basis`; returns its output (several: `Value.fields` by name: t, c, k). They are held by the `BSpline` it returns. -/
 def bsplineFromPowerBasis (c : NDArray) (x : NDArray) (bcType : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BSpline := do
-  let answer ← Runtime.function 291 "interpolate.bspline_from_power_basis" (#[("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("bc_type", bcType), ("device", device)] kwargs)
+  let answer ← Runtime.function 344 "interpolate.bspline_from_power_basis" (#[("c", (Option.some c)), ("x", (Option.some x))]) (Runtime.given #[("bc_type", bcType), ("device", device)] kwargs)
   return { device := device, extrapolate := Held.over .unset (if Held.says bcType "periodic" then .given (.text "periodic") else (.given (.bool true))), axis := Held.over .unset (.given (.int 0)), t := ← Held.array "interpolate.bspline_from_power_basis" "t" answer, c := ← Held.array "interpolate.bspline_from_power_basis" "c" answer, k := ← Held.number "interpolate.bspline_from_power_basis" "k" answer }
 
 /-- The spline of degree k through data, SciPy's make_interp_spline(x, y, k, t, bc_type, axis), as t, c and k. Without t the knots are the data sites with SciPy's 'not-a-knot' choice (the sites for odd k, their middles for even k, a few left out at the ends), or every site where derivatives are given at the ends. bc_type is None, 'not-a-knot', 'clamped' (first derivative zero) or 'natural' (second derivative zero) at both ends, bc_type_end the one at the last when it differs; other conditions are given as deriv_l_ords, the orders at the first site, with deriv_l_vals, their values, a row an order, and deriv_r_ords and deriv_r_vals at the last (SciPy's list of (order, value) pairs). 'periodic' at both ends gives a spline whose derivatives up to the (k - 1)-th agree at the two ends (the first and last value of y must agree, and t is chosen); evaluate it with bspline(..., extrapolate='periodic'). The collocation equations are solved by banded LU, float64, the same bits on every device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0, 1, 4, 9], 2) is x^2: c is [0, 0, 4.5, 9] on the knots [0, 0, 0, 1.5, 3, 3, 3]. Arrays: `x` (F64), `y` (F64), `t` (F64, optional), `derivLOrds` (F64, optional), `derivLVals` (F64, optional), `derivROrds` (F64, optional), `derivRVals` (F64, optional). Python's `interpolate.make_interp_spline`; returns its output (several: `Value.fields` by name: t, c, k). They are held by the `BSpline` it returns. -/
 def makeInterpSpline (x : NDArray) (y : NDArray) (k : Arg := .unset) (t : Option NDArray := Option.none) (bcType : Arg := .unset) (axis : Arg := .unset) (checkFinite : Arg := .unset) (bcTypeEnd : Arg := .unset) (derivLOrds : Option NDArray := Option.none) (derivLVals : Option NDArray := Option.none) (derivROrds : Option NDArray := Option.none) (derivRVals : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BSpline := do
-  let answer ← Runtime.function 305 "interpolate.make_interp_spline" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y))]) "t" t) "deriv_l_ords" derivLOrds) "deriv_l_vals" derivLVals) "deriv_r_ords" derivROrds) "deriv_r_vals" derivRVals) (Runtime.given #[("k", k), ("bc_type", bcType), ("axis", axis), ("check_finite", checkFinite), ("bc_type_end", bcTypeEnd), ("device", device)] kwargs)
+  let answer ← Runtime.function 362 "interpolate.make_interp_spline" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y))]) "t" t) "deriv_l_ords" derivLOrds) "deriv_l_vals" derivLVals) "deriv_r_ords" derivROrds) "deriv_r_vals" derivRVals) (Runtime.given #[("k", k), ("bc_type", bcType), ("axis", axis), ("check_finite", checkFinite), ("bc_type_end", bcTypeEnd), ("device", device)] kwargs)
   return { axis := axis, device := device, extrapolate := Held.over .unset (if Held.says bcType "periodic" then .given (.text "periodic") else (.given (.bool true))), t := ← Held.array "interpolate.make_interp_spline" "t" answer, c := ← Held.array "interpolate.make_interp_spline" "c" answer, k := ← Held.number "interpolate.make_interp_spline" "k" answer }
+
+/-- The spline of degree k through data, or (s above 0) one that smooths them, SciPy's make_splrep(x, y, w=, xb=, xe=, k=, s=, t=, nest=, bc_type=), as t, c and k. s=0 is make_interp_spline(x, y, k, bc_type=bc_type). s above 0 is the spline of the smallest jumps in the k-th derivative (k from 1 to 5) whose weighted sum of squared residuals is s within a thousandth, on the last knots of generate_knots, whose text states SciPy's rule, or on t, every knot of the spline, to which none is added; where one polynomial (of a closed spline a constant) leaves s or less, that is the answer, without a knot inside. bc_type='periodic' joins the ends, with s above 0 too; 'not-a-knot' changes nothing there. Where even the least-squares spline on the knots leaves more than s (nest ended the search, or t holds too few), it is the answer, with a warning. float64, the same bits on every device. Example: make_splrep([0, 1, 2, 3], [0, 1, 3, 2], k=1, s=2) is the least-squares line, 0.3 at 0 and 2.7 at 3. Arrays: `x` (F64), `y` (F64), `w` (F64, optional), `t` (F64, optional). Python's `interpolate.make_splrep`; returns its output (several: `Value.fields` by name: t, c, k). They are held by the `BSpline` it returns. -/
+def makeSplrep (x : NDArray) (y : NDArray) (w : Option NDArray := Option.none) (xb : Arg := .unset) (xe : Arg := .unset) (k : Arg := .unset) (s : Arg := .unset) (t : Option NDArray := Option.none) (nest : Arg := .unset) (bcType : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BSpline := do
+  let answer ← Runtime.function 350 "interpolate.make_splrep" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y))]) "w" w) "t" t) (Runtime.given #[("xb", xb), ("xe", xe), ("k", k), ("s", s), ("nest", nest), ("bc_type", bcType), ("device", device)] kwargs)
+  return { device := device, extrapolate := Held.over .unset (if Held.says bcType "periodic" then .given (.text "periodic") else (.given (.bool true))), axis := Held.over .unset (.given (.int 0)), t := ← Held.array "interpolate.make_splrep" "t" answer, c := ← Held.array "interpolate.make_splrep" "c" answer, k := ← Held.number "interpolate.make_splrep" "k" answer }
 
 /-- The least-squares spline of degree k on given knots, SciPy's make_lsq_spline(x, y, t, k, w, axis, check_finite, method), as t, c and k: the coefficients that make the sum of (w (y - s(x)))^2 least. method='qr', the default, turns the banded observation matrix into its triangular factor by Givens rotations; 'norm-eq' solves the normal equations by banded Cholesky, which costs less and loses twice the digits of the problem's condition number. x must be strictly increasing and every B-spline must hold a data site of its own, of a weight above 0 (LinAlgError). Float64, the same bits on every device. Example: make_lsq_spline([0, 1, 2], [0, 1, 5], [0, 0, 2, 2], 1) has c [-0.5, 4.5], the line 2.5 x - 0.5. Arrays: `x` (F64), `y` (F64), `t` (F64), `w` (F64, optional). Python's `interpolate.make_lsq_spline`; returns its output (several: `Value.fields` by name: t, c, k). They are held by the `BSpline` it returns. -/
 def makeLsqSpline (x : NDArray) (y : NDArray) (t : NDArray) (k : Arg := .unset) (w : Option NDArray := Option.none) (axis : Arg := .unset) (checkFinite : Arg := .unset) (method : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BSpline := do
-  let answer ← Runtime.function 306 "interpolate.make_lsq_spline" (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y)), ("t", (Option.some t))]) "w" w) (Runtime.given #[("k", k), ("axis", axis), ("check_finite", checkFinite), ("method", method), ("device", device)] kwargs)
+  let answer ← Runtime.function 363 "interpolate.make_lsq_spline" (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y)), ("t", (Option.some t))]) "w" w) (Runtime.given #[("k", k), ("axis", axis), ("check_finite", checkFinite), ("method", method), ("device", device)] kwargs)
   return { axis := axis, device := device, extrapolate := Held.over .unset (.given (.bool true)), t := ← Held.array "interpolate.make_lsq_spline" "t" answer, c := ← Held.array "interpolate.make_lsq_spline" "c" answer, k := ← Held.number "interpolate.make_lsq_spline" "k" answer }
 
 /-- The cubic smoothing spline of data, SciPy's make_smoothing_spline(x, y, w, lam, axis), as t, c and k, and the parameter used: the natural cubic spline that makes the sum of w (y - f(x))^2 plus lam times the integral of f''^2 least, by Reinsch's equations (five or more sites, positive weights). lam=None takes, for each curve, the parameter of the least generalized cross-validation score on (0, n]: 32 of them spread evenly in the logarithm from 1e-12 n, then 32 between the best one's neighbours, eight rounds (SciPy searches the same score by Brent's bounded method). Float64, the same bits on every device. Example: with y on a line the answer is that line for every lam. Arrays: `x` (F64), `y` (F64), `w` (F64, optional). Python's `interpolate.make_smoothing_spline`; returns its output (several: `Value.fields` by name: t, c, k, lam). They are held by the `BSpline` it returns. -/
 def makeSmoothingSpline (x : NDArray) (y : NDArray) (w : Option NDArray := Option.none) (lam : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO BSpline := do
-  let answer ← Runtime.function 307 "interpolate.make_smoothing_spline" (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y))]) "w" w) (Runtime.given #[("lam", lam), ("axis", axis), ("device", device)] kwargs)
+  let answer ← Runtime.function 364 "interpolate.make_smoothing_spline" (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y))]) "w" w) (Runtime.given #[("lam", lam), ("axis", axis), ("device", device)] kwargs)
   return { axis := axis, device := device, extrapolate := Held.over .unset (.given (.bool true)), t := ← Held.array "interpolate.make_smoothing_spline" "t" answer, c := ← Held.array "interpolate.make_smoothing_spline" "c" answer, k := ← Held.number "interpolate.make_smoothing_spline" "k" answer }
 
 /-- The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, w, bbox, k, ext), used as any UnivariateSpline. Python's `interpolate.InterpolatedUnivariateSpline`. -/
@@ -467,3 +964,2146 @@ def LSQUnivariateSpline.new (x : NDArray) (y : NDArray) (t : NDArray) (w : Optio
   return { x := some x, y := some y, w := w, xb := xb, xe := xe, ext := ext, device := device, task := Held.over .unset (.given (.int (-1))), t := ← Held.array "interpolate.LSQUnivariateSpline" "t" answer, c := ← Held.array "interpolate.LSQUnivariateSpline" "c" answer, k := ← Held.number "interpolate.LSQUnivariateSpline" "k" answer }
 
 end Mojolearn.Interpolate
+
+namespace Mojolearn.Optimize
+
+/-- The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own: minimize's methods keep theirs. Make it with `BFGS.new`. -/
+structure BFGS where
+  exceptionStrategy : Arg := .unset
+  minCurvature : Arg := .unset
+  initScale : Arg := .unset
+  device : Arg := .unset
+  matrix : NDArray
+  first : Arg := .unset
+  approx : Arg := .unset
+
+/-- BFGS's object with the symmetric rank one update, SciPy's SR1(min_denominator, init_scale). Make it with `SR1.new`. -/
+structure SR1 where
+  minDenominator : Arg := .unset
+  initScale : Arg := .unset
+  device : Arg := .unset
+  matrix : NDArray
+  first : Arg := .unset
+  approx : Arg := .unset
+
+/-- L-BFGS's approximate inverse Hessian as an operator, SciPy's LbfgsInvHessProduct(sk, yk): its product with a vector or a block of them (a call, matvec, matmat or dot) and todense(). Make it with `LbfgsInvHessProduct.new`; `LbfgsInvHessProduct.call` gives its values. -/
+structure LbfgsInvHessProduct where
+  sk : NDArray
+  yk : NDArray
+  device : Arg := .unset
+
+/-- The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own: minimize's methods keep theirs. Python's `optimize.BFGS`. -/
+def BFGS.new (exceptionStrategy : Arg := .unset) (minCurvature : Arg := .unset) (initScale : Arg := .unset) (device : Arg := .unset) : IO BFGS := do
+  let answer ← _root_.Mojolearn.Optimize.quasiNewtonStart (device := device)
+  return { exceptionStrategy := exceptionStrategy, minCurvature := minCurvature, initScale := initScale, device := device, matrix := ← Held.array "optimize.BFGS" "matrix" answer, first := ← Held.number "optimize.BFGS" "first" answer, approx := ← Held.number "optimize.BFGS" "approx" answer }
+
+/-- `quasiNewtonStart` (Python's `optimize.quasi_newton_start`) with what the object holds: the changed object. -/
+def BFGS.«initialize» (s : BFGS) (n : Arg) (approxType : Arg) : IO BFGS := do
+  let answer ← _root_.Mojolearn.Optimize.quasiNewtonStart (n := n) (approxType := approxType) (device := s.device)
+  return { s with matrix := ← Held.array "optimize.quasi_newton_start" "matrix" answer, first := ← Held.number "optimize.quasi_newton_start" "first" answer, approx := ← Held.number "optimize.quasi_newton_start" "approx" answer }
+
+/-- `bfgsUpdate` (Python's `optimize.bfgs_update`) with what the object holds: the changed object. -/
+def BFGS.update (s : BFGS) (deltaX : NDArray) (deltaGrad : NDArray) : IO BFGS := do
+  let answer ← _root_.Mojolearn.Optimize.bfgsUpdate (matrix := s.matrix) (deltaX := deltaX) (deltaGrad := deltaGrad) (exceptionStrategy := s.exceptionStrategy) (minCurvature := s.minCurvature) (initScale := s.initScale) (first := s.first) (approx := s.approx) (device := s.device)
+  return { s with matrix := ← Held.array "optimize.bfgs_update" "matrix" answer, first := ← Held.number "optimize.bfgs_update" "first" answer, approx := ← Held.number "optimize.bfgs_update" "approx" answer }
+
+/-- `quasiNewtonDot` (Python's `optimize.quasi_newton_dot`) with what the object holds. -/
+def BFGS.dot (s : BFGS) (p : NDArray) : IO Value :=
+  _root_.Mojolearn.Optimize.quasiNewtonDot (matrix := s.matrix) (p := p) (device := s.device)
+
+/-- `quasiNewtonMatrix` (Python's `optimize.quasi_newton_matrix`) with what the object holds. -/
+def BFGS.getMatrix (s : BFGS) : IO Value :=
+  _root_.Mojolearn.Optimize.quasiNewtonMatrix (matrix := s.matrix) (device := s.device)
+
+/-- BFGS's object with the symmetric rank one update, SciPy's SR1(min_denominator, init_scale). Python's `optimize.SR1`. -/
+def SR1.new (minDenominator : Arg := .unset) (initScale : Arg := .unset) (device : Arg := .unset) : IO SR1 := do
+  let answer ← _root_.Mojolearn.Optimize.quasiNewtonStart (device := device)
+  return { minDenominator := minDenominator, initScale := initScale, device := device, matrix := ← Held.array "optimize.SR1" "matrix" answer, first := ← Held.number "optimize.SR1" "first" answer, approx := ← Held.number "optimize.SR1" "approx" answer }
+
+/-- `quasiNewtonStart` (Python's `optimize.quasi_newton_start`) with what the object holds: the changed object. -/
+def SR1.«initialize» (s : SR1) (n : Arg) (approxType : Arg) : IO SR1 := do
+  let answer ← _root_.Mojolearn.Optimize.quasiNewtonStart (n := n) (approxType := approxType) (device := s.device)
+  return { s with matrix := ← Held.array "optimize.quasi_newton_start" "matrix" answer, first := ← Held.number "optimize.quasi_newton_start" "first" answer, approx := ← Held.number "optimize.quasi_newton_start" "approx" answer }
+
+/-- `sr1Update` (Python's `optimize.sr1_update`) with what the object holds: the changed object. -/
+def SR1.update (s : SR1) (deltaX : NDArray) (deltaGrad : NDArray) : IO SR1 := do
+  let answer ← _root_.Mojolearn.Optimize.sr1Update (matrix := s.matrix) (deltaX := deltaX) (deltaGrad := deltaGrad) (minDenominator := s.minDenominator) (initScale := s.initScale) (first := s.first) (approx := s.approx) (device := s.device)
+  return { s with matrix := ← Held.array "optimize.sr1_update" "matrix" answer, first := ← Held.number "optimize.sr1_update" "first" answer, approx := ← Held.number "optimize.sr1_update" "approx" answer }
+
+/-- `quasiNewtonDot` (Python's `optimize.quasi_newton_dot`) with what the object holds. -/
+def SR1.dot (s : SR1) (p : NDArray) : IO Value :=
+  _root_.Mojolearn.Optimize.quasiNewtonDot (matrix := s.matrix) (p := p) (device := s.device)
+
+/-- `quasiNewtonMatrix` (Python's `optimize.quasi_newton_matrix`) with what the object holds. -/
+def SR1.getMatrix (s : SR1) : IO Value :=
+  _root_.Mojolearn.Optimize.quasiNewtonMatrix (matrix := s.matrix) (device := s.device)
+
+/-- L-BFGS's approximate inverse Hessian as an operator, SciPy's LbfgsInvHessProduct(sk, yk): its product with a vector or a block of them (a call, matvec, matmat or dot) and todense(). Python's `optimize.LbfgsInvHessProduct`. -/
+def LbfgsInvHessProduct.new (sk : NDArray) (yk : NDArray) (device : Arg := .unset) : IO LbfgsInvHessProduct := do
+  return { sk := sk, yk := yk, device := device }
+
+/-- `lbfgsInverseProduct` (Python's `optimize.lbfgs_inverse_product`) with what the object holds. -/
+def LbfgsInvHessProduct.call (s : LbfgsInvHessProduct) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Optimize.lbfgsInverseProduct (sk := s.sk) (yk := s.yk) (x := x) (device := s.device)
+
+/-- `lbfgsInverseProduct` (Python's `optimize.lbfgs_inverse_product`) with what the object holds. -/
+def LbfgsInvHessProduct.matvec (s : LbfgsInvHessProduct) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Optimize.lbfgsInverseProduct (sk := s.sk) (yk := s.yk) (x := x) (device := s.device)
+
+/-- `lbfgsInverseProduct` (Python's `optimize.lbfgs_inverse_product`) with what the object holds. -/
+def LbfgsInvHessProduct.matmat (s : LbfgsInvHessProduct) (X : NDArray) : IO Value :=
+  _root_.Mojolearn.Optimize.lbfgsInverseProduct (sk := s.sk) (yk := s.yk) (x := X) (device := s.device)
+
+/-- `lbfgsInverseProduct` (Python's `optimize.lbfgs_inverse_product`) with what the object holds. -/
+def LbfgsInvHessProduct.dot (s : LbfgsInvHessProduct) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Optimize.lbfgsInverseProduct (sk := s.sk) (yk := s.yk) (x := x) (device := s.device)
+
+/-- `lbfgsInverseDense` (Python's `optimize.lbfgs_inverse_dense`) with what the object holds. -/
+def LbfgsInvHessProduct.todense (s : LbfgsInvHessProduct) : IO Value :=
+  _root_.Mojolearn.Optimize.lbfgsInverseDense (sk := s.sk) (yk := s.yk) (device := s.device)
+
+end Mojolearn.Optimize
+
+namespace Mojolearn.Signal
+
+/-- The chirp z-transform of signals of length n, SciPy's CZT(n, m, w, a), called with a signal and axis=; points() gives the points it samples at. Make it with `CZT.new`; `CZT.call` gives its values. -/
+structure CZT where
+  n : Arg
+  m : Arg := .unset
+  w : Option NDArray := Option.none
+  a : Option NDArray := Option.none
+  device : Arg := .unset
+
+/-- A linear system x' = A x + B u, y = C x + D u, SciPy's StateSpace(A, B, C, D, dt=): continuous without a dt, discrete with one. Its responses take SciPy's arguments in SciPy's order (a discrete system's x0, t, n are X0, T, N here). Make it with `StateSpace.new`. -/
+structure StateSpace where
+  dt : Option NDArray := Option.none
+  device : Arg := .unset
+  A : NDArray
+  B : NDArray
+  C : NDArray
+  D : NDArray
+
+/-- The discrete Fourier transform of signals of length n at m frequencies of one range, SciPy's ZoomFFT(n, fn, m, fs=, endpoint=), called with a signal and axis=; points() gives the points it samples at. Make it with `ZoomFFT.new`; `ZoomFFT.call` gives its values. -/
+structure ZoomFFT where
+  n : Arg
+  fn : Arg
+  m : Arg := .unset
+  fs : Arg := .unset
+  endpoint : Arg := .unset
+  device : Arg := .unset
+
+/-- A linear system by its transfer function num / den, SciPy's TransferFunction(num, den, dt=): in s without a dt, in z with one. The methods are StateSpace's. Make it with `TransferFunction.new`. -/
+structure TransferFunction where
+  dt : Option NDArray := Option.none
+  device : Arg := .unset
+  num : NDArray
+  den : NDArray
+
+/-- A linear system by its zeros, poles and gain, SciPy's ZerosPolesGain(zeros, poles, gain, dt=). The methods are StateSpace's. Make it with `ZerosPolesGain.new`. -/
+structure ZerosPolesGain where
+  zeros : Option NDArray := Option.none
+  poles : Option NDArray := Option.none
+  gain : Option NDArray := Option.none
+  dt : Option NDArray := Option.none
+  device : Arg := .unset
+
+/-- The chirp z-transform of signals of length n, SciPy's CZT(n, m, w, a), called with a signal and axis=; points() gives the points it samples at. Python's `signal.CZT`. -/
+def CZT.new (n : Arg) (m : Arg := .unset) (w : Option NDArray := Option.none) (a : Option NDArray := Option.none) (device : Arg := .unset) : IO CZT := do
+  return { n := n, m := m, w := w, a := a, device := device }
+
+/-- `cztApply` (Python's `signal.czt_apply`) with what the object holds. -/
+def CZT.call (s : CZT) (x : NDArray) (axis : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.cztApply (x := x) (n := s.n) (m := s.m) (w := s.w) (a := s.a) (axis := axis) (device := s.device)
+
+/-- `cztApplyPoints` (Python's `signal.czt_apply_points`) with what the object holds. -/
+def CZT.points (s : CZT) : IO Value :=
+  _root_.Mojolearn.Signal.cztApplyPoints (n := s.n) (m := s.m) (w := s.w) (a := s.a) (device := s.device)
+
+/-- A linear system x' = A x + B u, y = C x + D u, SciPy's StateSpace(A, B, C, D, dt=): continuous without a dt, discrete with one. Its responses take SciPy's arguments in SciPy's order (a discrete system's x0, t, n are X0, T, N here). Python's `signal.StateSpace`. -/
+def StateSpace.new (A : Option NDArray := Option.none) (B : Option NDArray := Option.none) (C : Option NDArray := Option.none) (D : Option NDArray := Option.none) (dt : Option NDArray := Option.none) (device : Arg := .unset) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.abcdNormalize (A := A) (B := B) (C := C) (D := D) (device := device)
+  return { dt := dt, device := device, A := ← Held.array "signal.StateSpace" "A" answer, B := ← Held.array "signal.StateSpace" "B" answer, C := ← Held.array "signal.StateSpace" "C" answer, D := ← Held.array "signal.StateSpace" "D" answer }
+
+/-- `systemOutput` (Python's `signal.system_output`) with what the object holds. -/
+def StateSpace.output (s : StateSpace) (U : Option NDArray := Option.none) (T : Arg := .unset) (X0 : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemOutput (U := U) (T := T) (X0 := X0) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+
+/-- `systemImpulse` (Python's `signal.system_impulse`) with what the object holds. -/
+def StateSpace.impulse (s : StateSpace) (X0 : Arg := .unset) (T : Arg := .unset) (N : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemImpulse (X0 := X0) (T := T) (N := N) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+
+/-- `systemStep` (Python's `signal.system_step`) with what the object holds. -/
+def StateSpace.step (s : StateSpace) (X0 : Arg := .unset) (T : Arg := .unset) (N : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemStep (X0 := X0) (T := T) (N := N) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+
+/-- `systemFreqresp` (Python's `signal.system_freqresp`) with what the object holds. -/
+def StateSpace.freqresp (s : StateSpace) (w : Arg := .unset) (n : Arg := .unset) (whole : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemFreqresp (w := w) (n := n) (whole := whole) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+
+/-- `systemBode` (Python's `signal.system_bode`) with what the object holds. -/
+def StateSpace.bode (s : StateSpace) (w : Arg := .unset) (n : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemBode (w := w) (n := n) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+
+/-- `systemToTf` (Python's `signal.system_to_tf`) with what the object holds. -/
+def StateSpace.toTf (s : StateSpace) (input : Arg := .unset) : IO TransferFunction := do
+  let answer ← _root_.Mojolearn.Signal.systemToTf (input := input) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (device := s.device)
+  return { dt := s.dt, device := s.device, num := ← Held.array "signal.system_to_tf" "num" answer, den := ← Held.array "signal.system_to_tf" "den" answer }
+
+/-- `systemToZpk` (Python's `signal.system_to_zpk`) with what the object holds. -/
+def StateSpace.toZpk (s : StateSpace) (input : Arg := .unset) : IO ZerosPolesGain := do
+  let answer ← _root_.Mojolearn.Signal.systemToZpk (input := input) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (device := s.device)
+  return { zeros := some (← Held.array "signal.system_to_zpk" "zeros" answer), poles := some (← Held.array "signal.system_to_zpk" "poles" answer), gain := some (← Held.array "signal.system_to_zpk" "gain" answer), dt := s.dt, device := s.device }
+
+/-- `systemToSs` (Python's `signal.system_to_ss`) with what the object holds. -/
+def StateSpace.toSs (s : StateSpace) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemToSs (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (device := s.device)
+  return { s with A := ← Held.array "signal.system_to_ss" "A" answer, B := ← Held.array "signal.system_to_ss" "B" answer, C := ← Held.array "signal.system_to_ss" "C" answer, D := ← Held.array "signal.system_to_ss" "D" answer }
+
+/-- `systemSsToDiscrete` (Python's `signal.system_ss_to_discrete`) with what the object holds. -/
+def StateSpace.toDiscrete (s : StateSpace) (dt : Arg) (method : Arg := .unset) (alpha : Arg := .unset) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemSsToDiscrete (newDt := dt) (method := method) (alpha := alpha) (A := (some s.A)) (B := (some s.B)) (C := (some s.C)) (D := (some s.D)) (dt := s.dt) (device := s.device)
+  return { s with A := ← Held.array "signal.system_ss_to_discrete" "A" answer, B := ← Held.array "signal.system_ss_to_discrete" "B" answer, C := ← Held.array "signal.system_ss_to_discrete" "C" answer, D := ← Held.array "signal.system_ss_to_discrete" "D" answer, dt := ← Held.array "signal.system_ss_to_discrete" "dt" answer }
+
+/-- The discrete Fourier transform of signals of length n at m frequencies of one range, SciPy's ZoomFFT(n, fn, m, fs=, endpoint=), called with a signal and axis=; points() gives the points it samples at. Python's `signal.ZoomFFT`. -/
+def ZoomFFT.new (n : Arg) (fn : Arg) (m : Arg := .unset) (fs : Arg := .unset) (endpoint : Arg := .unset) (device : Arg := .unset) : IO ZoomFFT := do
+  return { n := n, fn := fn, m := m, fs := fs, endpoint := endpoint, device := device }
+
+/-- `zoomFftApply` (Python's `signal.zoom_fft_apply`) with what the object holds. -/
+def ZoomFFT.call (s : ZoomFFT) (x : NDArray) (axis : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.zoomFftApply (x := x) (n := s.n) (fn := s.fn) (m := s.m) (fs := s.fs) (endpoint := s.endpoint) (axis := axis) (device := s.device)
+
+/-- `zoomFftApplyPoints` (Python's `signal.zoom_fft_apply_points`) with what the object holds. -/
+def ZoomFFT.points (s : ZoomFFT) : IO Value :=
+  _root_.Mojolearn.Signal.zoomFftApplyPoints (n := s.n) (fn := s.fn) (m := s.m) (fs := s.fs) (endpoint := s.endpoint) (device := s.device)
+
+/-- A linear system by its transfer function num / den, SciPy's TransferFunction(num, den, dt=): in s without a dt, in z with one. The methods are StateSpace's. Python's `signal.TransferFunction`. -/
+def TransferFunction.new (num : NDArray) (den : NDArray) (dt : Option NDArray := Option.none) (device : Arg := .unset) : IO TransferFunction := do
+  let answer ← _root_.Mojolearn.Signal.systemTf (num := num) (den := den) (dt := dt) (device := device)
+  return { dt := dt, device := device, num := ← Held.array "signal.TransferFunction" "num" answer, den := ← Held.array "signal.TransferFunction" "den" answer }
+
+/-- `systemOutput` (Python's `signal.system_output`) with what the object holds. -/
+def TransferFunction.output (s : TransferFunction) (U : Option NDArray := Option.none) (T : Arg := .unset) (X0 : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemOutput (U := U) (T := T) (X0 := X0) (num := (some s.num)) (den := (some s.den)) (dt := s.dt) (device := s.device)
+
+/-- `systemImpulse` (Python's `signal.system_impulse`) with what the object holds. -/
+def TransferFunction.impulse (s : TransferFunction) (X0 : Arg := .unset) (T : Arg := .unset) (N : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemImpulse (X0 := X0) (T := T) (N := N) (num := (some s.num)) (den := (some s.den)) (dt := s.dt) (device := s.device)
+
+/-- `systemStep` (Python's `signal.system_step`) with what the object holds. -/
+def TransferFunction.step (s : TransferFunction) (X0 : Arg := .unset) (T : Arg := .unset) (N : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemStep (X0 := X0) (T := T) (N := N) (num := (some s.num)) (den := (some s.den)) (dt := s.dt) (device := s.device)
+
+/-- `systemFreqresp` (Python's `signal.system_freqresp`) with what the object holds. -/
+def TransferFunction.freqresp (s : TransferFunction) (w : Arg := .unset) (n : Arg := .unset) (whole : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemFreqresp (w := w) (n := n) (whole := whole) (num := (some s.num)) (den := (some s.den)) (dt := s.dt) (device := s.device)
+
+/-- `systemBode` (Python's `signal.system_bode`) with what the object holds. -/
+def TransferFunction.bode (s : TransferFunction) (w : Arg := .unset) (n : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemBode (w := w) (n := n) (num := (some s.num)) (den := (some s.den)) (dt := s.dt) (device := s.device)
+
+/-- `systemToTf` (Python's `signal.system_to_tf`) with what the object holds. -/
+def TransferFunction.toTf (s : TransferFunction) : IO TransferFunction := do
+  let answer ← _root_.Mojolearn.Signal.systemToTf (num := (some s.num)) (den := (some s.den)) (device := s.device)
+  return { s with num := ← Held.array "signal.system_to_tf" "num" answer, den := ← Held.array "signal.system_to_tf" "den" answer }
+
+/-- `systemToZpk` (Python's `signal.system_to_zpk`) with what the object holds. -/
+def TransferFunction.toZpk (s : TransferFunction) : IO ZerosPolesGain := do
+  let answer ← _root_.Mojolearn.Signal.systemToZpk (num := (some s.num)) (den := (some s.den)) (device := s.device)
+  return { zeros := some (← Held.array "signal.system_to_zpk" "zeros" answer), poles := some (← Held.array "signal.system_to_zpk" "poles" answer), gain := some (← Held.array "signal.system_to_zpk" "gain" answer), dt := s.dt, device := s.device }
+
+/-- `systemToSs` (Python's `signal.system_to_ss`) with what the object holds. -/
+def TransferFunction.toSs (s : TransferFunction) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemToSs (num := (some s.num)) (den := (some s.den)) (device := s.device)
+  return { dt := s.dt, device := s.device, A := ← Held.array "signal.system_to_ss" "A" answer, B := ← Held.array "signal.system_to_ss" "B" answer, C := ← Held.array "signal.system_to_ss" "C" answer, D := ← Held.array "signal.system_to_ss" "D" answer }
+
+/-- `systemTfToDiscrete` (Python's `signal.system_tf_to_discrete`) with what the object holds. -/
+def TransferFunction.toDiscrete (s : TransferFunction) (dt : Arg) (method : Arg := .unset) (alpha : Arg := .unset) : IO TransferFunction := do
+  let answer ← _root_.Mojolearn.Signal.systemTfToDiscrete (newDt := dt) (method := method) (alpha := alpha) (num := (some s.num)) (den := (some s.den)) (dt := s.dt) (device := s.device)
+  return { s with num := ← Held.array "signal.system_tf_to_discrete" "num" answer, den := ← Held.array "signal.system_tf_to_discrete" "den" answer, dt := ← Held.array "signal.system_tf_to_discrete" "dt" answer }
+
+/-- A linear system by its zeros, poles and gain, SciPy's ZerosPolesGain(zeros, poles, gain, dt=). The methods are StateSpace's. Python's `signal.ZerosPolesGain`. -/
+def ZerosPolesGain.new (zeros : Option NDArray := Option.none) (poles : Option NDArray := Option.none) (gain : Option NDArray := Option.none) (dt : Option NDArray := Option.none) (device : Arg := .unset) : IO ZerosPolesGain := do
+  return { zeros := zeros, poles := poles, gain := gain, dt := dt, device := device }
+
+/-- `systemOutput` (Python's `signal.system_output`) with what the object holds. -/
+def ZerosPolesGain.output (s : ZerosPolesGain) (U : Option NDArray := Option.none) (T : Arg := .unset) (X0 : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemOutput (U := U) (T := T) (X0 := X0) (zeros := s.zeros) (poles := s.poles) (gain := s.gain) (dt := s.dt) (device := s.device)
+
+/-- `systemImpulse` (Python's `signal.system_impulse`) with what the object holds. -/
+def ZerosPolesGain.impulse (s : ZerosPolesGain) (X0 : Arg := .unset) (T : Arg := .unset) (N : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemImpulse (X0 := X0) (T := T) (N := N) (zeros := s.zeros) (poles := s.poles) (gain := s.gain) (dt := s.dt) (device := s.device)
+
+/-- `systemStep` (Python's `signal.system_step`) with what the object holds. -/
+def ZerosPolesGain.step (s : ZerosPolesGain) (X0 : Arg := .unset) (T : Arg := .unset) (N : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemStep (X0 := X0) (T := T) (N := N) (zeros := s.zeros) (poles := s.poles) (gain := s.gain) (dt := s.dt) (device := s.device)
+
+/-- `systemFreqresp` (Python's `signal.system_freqresp`) with what the object holds. -/
+def ZerosPolesGain.freqresp (s : ZerosPolesGain) (w : Arg := .unset) (n : Arg := .unset) (whole : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemFreqresp (w := w) (n := n) (whole := whole) (zeros := s.zeros) (poles := s.poles) (gain := s.gain) (dt := s.dt) (device := s.device)
+
+/-- `systemBode` (Python's `signal.system_bode`) with what the object holds. -/
+def ZerosPolesGain.bode (s : ZerosPolesGain) (w : Arg := .unset) (n : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Signal.systemBode (w := w) (n := n) (zeros := s.zeros) (poles := s.poles) (gain := s.gain) (dt := s.dt) (device := s.device)
+
+/-- `systemToTf` (Python's `signal.system_to_tf`) with what the object holds. -/
+def ZerosPolesGain.toTf (s : ZerosPolesGain) : IO TransferFunction := do
+  let answer ← _root_.Mojolearn.Signal.systemToTf (zeros := s.zeros) (poles := s.poles) (gain := s.gain) (device := s.device)
+  return { dt := s.dt, device := s.device, num := ← Held.array "signal.system_to_tf" "num" answer, den := ← Held.array "signal.system_to_tf" "den" answer }
+
+/-- `systemToZpk` (Python's `signal.system_to_zpk`) with what the object holds. -/
+def ZerosPolesGain.toZpk (s : ZerosPolesGain) : IO ZerosPolesGain := do
+  let answer ← _root_.Mojolearn.Signal.systemToZpk (zeros := s.zeros) (poles := s.poles) (gain := s.gain) (device := s.device)
+  return { s with zeros := ← Held.array "signal.system_to_zpk" "zeros" answer, poles := ← Held.array "signal.system_to_zpk" "poles" answer, gain := ← Held.array "signal.system_to_zpk" "gain" answer }
+
+/-- `systemToSs` (Python's `signal.system_to_ss`) with what the object holds. -/
+def ZerosPolesGain.toSs (s : ZerosPolesGain) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemToSs (zeros := s.zeros) (poles := s.poles) (gain := s.gain) (device := s.device)
+  return { dt := s.dt, device := s.device, A := ← Held.array "signal.system_to_ss" "A" answer, B := ← Held.array "signal.system_to_ss" "B" answer, C := ← Held.array "signal.system_to_ss" "C" answer, D := ← Held.array "signal.system_to_ss" "D" answer }
+
+/-- `systemZpkToDiscrete` (Python's `signal.system_zpk_to_discrete`) with what the object holds. -/
+def ZerosPolesGain.toDiscrete (s : ZerosPolesGain) (dt : Arg) (method : Arg := .unset) (alpha : Arg := .unset) : IO ZerosPolesGain := do
+  let answer ← _root_.Mojolearn.Signal.systemZpkToDiscrete (newDt := dt) (method := method) (alpha := alpha) (zeros := s.zeros) (poles := s.poles) (gain := s.gain) (dt := s.dt) (device := s.device)
+  return { s with zeros := ← Held.array "signal.system_zpk_to_discrete" "zeros" answer, poles := ← Held.array "signal.system_zpk_to_discrete" "poles" answer, gain := ← Held.array "signal.system_zpk_to_discrete" "gain" answer, dt := ← Held.array "signal.system_zpk_to_discrete" "dt" answer }
+
+/-- A continuous linear system by its items, SciPy's lti(*system): lti(num, den), lti(zeros, poles, gain) or lti(A, B, C, D). It holds the state-space form of any of them (SciPy the form given); to_tf() and to_zpk() answer the others. Python's `signal.lti`. -/
+def lti.new (first : NDArray) (second : NDArray) (third : Option NDArray := Option.none) (fourth : Option NDArray := Option.none) (device : Arg := .unset) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemStates (first := first) (second := second) (third := third) (fourth := fourth) (device := device)
+  return { device := device, A := ← Held.array "signal.lti" "A" answer, B := ← Held.array "signal.lti" "B" answer, C := ← Held.array "signal.lti" "C" answer, D := ← Held.array "signal.lti" "D" answer, dt := ← Held.array "signal.lti" "dt" answer }
+
+/-- A discrete linear system by its items, SciPy's dlti(*system, dt=): as lti, with its step dt, 1 when it is not named. Python's `signal.dlti`. -/
+def dlti.new (first : NDArray) (second : NDArray) (third : Option NDArray := Option.none) (fourth : Option NDArray := Option.none) (dt : Option NDArray := Option.none) (device : Arg := .unset) : IO StateSpace := do
+  let answer ← _root_.Mojolearn.Signal.systemDiscreteStates (first := first) (second := second) (third := third) (fourth := fourth) (dt := dt) (device := device)
+  return { device := device, A := ← Held.array "signal.dlti" "A" answer, B := ← Held.array "signal.dlti" "B" answer, C := ← Held.array "signal.dlti" "C" answer, D := ← Held.array "signal.dlti" "D" answer, dt := ← Held.array "signal.dlti" "dt" answer }
+
+end Mojolearn.Signal
+
+namespace Mojolearn.Sparse.Linalg
+
+/-- The Laplacian of a rectangular grid, SciPy's LaplacianNd(grid_shape, boundary_conditions=, dtype=): its product with a vector or a block of them (a call, matvec, matmat or dot), the matrix itself in dtype, dense or sparse, and its eigenvalues and eigenvectors from their formulas. Make it with `LaplacianNd.new`; `LaplacianNd.call` gives its values. -/
+structure LaplacianNd where
+  gridShape : Arg
+  boundaryConditions : Arg := .unset
+  dtype : Arg := .unset
+  device : Arg := .unset
+
+/-- The Laplacian of a rectangular grid, SciPy's LaplacianNd(grid_shape, boundary_conditions=, dtype=): its product with a vector or a block of them (a call, matvec, matmat or dot), the matrix itself in dtype, dense or sparse, and its eigenvalues and eigenvectors from their formulas. Python's `sparse.linalg.LaplacianNd`. -/
+def LaplacianNd.new (gridShape : Arg) (boundaryConditions : Arg := .unset) (dtype : Arg := .unset) (device : Arg := .unset) : IO LaplacianNd := do
+  return { gridShape := gridShape, boundaryConditions := boundaryConditions, dtype := dtype, device := device }
+
+/-- `laplacianNdApply` (Python's `sparse.linalg.laplacian_nd_apply`) with what the object holds. -/
+def LaplacianNd.call (s : LaplacianNd) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Sparse.Linalg.laplacianNdApply (x := x) (gridShape := s.gridShape) (boundaryConditions := s.boundaryConditions) (device := s.device)
+
+/-- `laplacianNdApply` (Python's `sparse.linalg.laplacian_nd_apply`) with what the object holds. -/
+def LaplacianNd.matvec (s : LaplacianNd) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Sparse.Linalg.laplacianNdApply (x := x) (gridShape := s.gridShape) (boundaryConditions := s.boundaryConditions) (device := s.device)
+
+/-- `laplacianNdApply` (Python's `sparse.linalg.laplacian_nd_apply`) with what the object holds. -/
+def LaplacianNd.matmat (s : LaplacianNd) (X : NDArray) : IO Value :=
+  _root_.Mojolearn.Sparse.Linalg.laplacianNdApply (x := X) (gridShape := s.gridShape) (boundaryConditions := s.boundaryConditions) (device := s.device)
+
+/-- `laplacianNdApply` (Python's `sparse.linalg.laplacian_nd_apply`) with what the object holds. -/
+def LaplacianNd.dot (s : LaplacianNd) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Sparse.Linalg.laplacianNdApply (x := x) (gridShape := s.gridShape) (boundaryConditions := s.boundaryConditions) (device := s.device)
+
+/-- `laplacianNdToarray` (Python's `sparse.linalg.laplacian_nd_toarray`) with what the object holds. -/
+def LaplacianNd.toarray (s : LaplacianNd) : IO Value :=
+  _root_.Mojolearn.Sparse.Linalg.laplacianNdToarray (gridShape := s.gridShape) (boundaryConditions := s.boundaryConditions) (dtype := s.dtype) (device := s.device)
+
+/-- `laplacianNdTosparse` (Python's `sparse.linalg.laplacian_nd_tosparse`) with what the object holds. -/
+def LaplacianNd.tosparse (s : LaplacianNd) : IO Value :=
+  _root_.Mojolearn.Sparse.Linalg.laplacianNdTosparse (gridShape := s.gridShape) (boundaryConditions := s.boundaryConditions) (dtype := s.dtype) (device := s.device)
+
+/-- `laplacianNdEigenvalues` (Python's `sparse.linalg.laplacian_nd_eigenvalues`) with what the object holds. -/
+def LaplacianNd.eigenvalues (s : LaplacianNd) (m : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Sparse.Linalg.laplacianNdEigenvalues (gridShape := s.gridShape) (boundaryConditions := s.boundaryConditions) (m := m) (device := s.device)
+
+/-- `laplacianNdEigenvectors` (Python's `sparse.linalg.laplacian_nd_eigenvectors`) with what the object holds. -/
+def LaplacianNd.eigenvectors (s : LaplacianNd) (m : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Sparse.Linalg.laplacianNdEigenvectors (gridShape := s.gridShape) (boundaryConditions := s.boundaryConditions) (m := m) (device := s.device)
+
+end Mojolearn.Sparse.Linalg
+
+namespace Mojolearn.Spatial
+
+/-- A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32. Make it with `cKDTree.new`. -/
+structure cKDTree where
+  data : NDArray
+  leafsize : Arg := .unset
+  compactNodes : Arg := .unset
+  copyData : Arg := .unset
+  balancedTree : Arg := .unset
+  boxsize : Arg := .unset
+  device : Arg := .unset
+
+/-- A hyperrectangle, the product of intervals (scipy.spatial.Rectangle(maxes, mins)): it holds its upper and lower bounds, the greater and the lesser of the two numbers given along each axis, and answers its volume, its two parts at a split and its distances to points and to another rectangle. Make it with `Rectangle.new`. -/
+structure Rectangle where
+  device : Arg := .unset
+  maxes : NDArray
+  mins : NDArray
+
+/-- A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32. Python's `spatial.cKDTree`. -/
+def cKDTree.new (data : NDArray) (leafsize : Arg := .unset) (compactNodes : Arg := .unset) (copyData : Arg := .unset) (balancedTree : Arg := .unset) (boxsize : Arg := .unset) (device : Arg := .unset) : IO cKDTree := do
+  return { data := data, leafsize := leafsize, compactNodes := compactNodes, copyData := copyData, balancedTree := balancedTree, boxsize := boxsize, device := device }
+
+/-- `kdtreeQuery` (Python's `spatial.kdtree_query`) with what the object holds. -/
+def cKDTree.query (s : cKDTree) (x : NDArray) (k : Arg := .unset) (eps : Arg := .unset) (p : Arg := .unset) (distanceUpperBound : Arg := .unset) (workers : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Spatial.kdtreeQuery (data := s.data) (x := x) (k := k) (eps := eps) (p := p) (distanceUpperBound := distanceUpperBound) (workers := workers) (leafsize := s.leafsize) (compactNodes := s.compactNodes) (copyData := s.copyData) (balancedTree := s.balancedTree) (boxsize := s.boxsize) (device := s.device)
+
+/-- `kdtreeQueryBallPoint` (Python's `spatial.kdtree_query_ball_point`) with what the object holds. -/
+def cKDTree.queryBallPoint (s : cKDTree) (x : NDArray) (r : NDArray) (p : Arg := .unset) (eps : Arg := .unset) (workers : Arg := .unset) (returnSorted : Arg := .unset) (returnLength : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Spatial.kdtreeQueryBallPoint (data := s.data) (x := x) (r := r) (p := p) (eps := eps) (workers := workers) (returnSorted := returnSorted) (returnLength := returnLength) (leafsize := s.leafsize) (compactNodes := s.compactNodes) (copyData := s.copyData) (balancedTree := s.balancedTree) (boxsize := s.boxsize) (device := s.device)
+
+/-- `kdtreeQueryBallTree` (Python's `spatial.kdtree_query_ball_tree`) with what the object holds. -/
+def cKDTree.queryBallTree (s : cKDTree) (other : NDArray) (r : NDArray) (p : Arg := .unset) (eps : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Spatial.kdtreeQueryBallTree (data := s.data) (other := other) (r := r) (p := p) (eps := eps) (leafsize := s.leafsize) (compactNodes := s.compactNodes) (copyData := s.copyData) (balancedTree := s.balancedTree) (boxsize := s.boxsize) (device := s.device)
+
+/-- `kdtreeQueryPairs` (Python's `spatial.kdtree_query_pairs`) with what the object holds. -/
+def cKDTree.queryPairs (s : cKDTree) (r : NDArray) (p : Arg := .unset) (eps : Arg := .unset) (outputType : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Spatial.kdtreeQueryPairs (data := s.data) (r := r) (p := p) (eps := eps) (outputType := outputType) (leafsize := s.leafsize) (compactNodes := s.compactNodes) (copyData := s.copyData) (balancedTree := s.balancedTree) (boxsize := s.boxsize) (device := s.device)
+
+/-- `kdtreeCountNeighbors` (Python's `spatial.kdtree_count_neighbors`) with what the object holds. -/
+def cKDTree.countNeighbors (s : cKDTree) (other : NDArray) (r : NDArray) (p : Arg := .unset) (weights : Arg := .unset) (cumulative : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Spatial.kdtreeCountNeighbors (data := s.data) (other := other) (r := r) (p := p) (weights := weights) (cumulative := cumulative) (leafsize := s.leafsize) (compactNodes := s.compactNodes) (copyData := s.copyData) (balancedTree := s.balancedTree) (boxsize := s.boxsize) (device := s.device)
+
+/-- `kdtreeSparseDistanceMatrix` (Python's `spatial.kdtree_sparse_distance_matrix`) with what the object holds. -/
+def cKDTree.sparseDistanceMatrix (s : cKDTree) (other : NDArray) (maxDistance : Arg) (p : Arg := .unset) (outputType : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Spatial.kdtreeSparseDistanceMatrix (data := s.data) (other := other) (maxDistance := maxDistance) (p := p) (outputType := outputType) (leafsize := s.leafsize) (compactNodes := s.compactNodes) (copyData := s.copyData) (balancedTree := s.balancedTree) (boxsize := s.boxsize) (device := s.device)
+
+/-- A hyperrectangle, the product of intervals (scipy.spatial.Rectangle(maxes, mins)): it holds its upper and lower bounds, the greater and the lesser of the two numbers given along each axis, and answers its volume, its two parts at a split and its distances to points and to another rectangle. Python's `spatial.Rectangle`. -/
+def Rectangle.new (maxes : NDArray) (mins : NDArray) (device : Arg := .unset) : IO Rectangle := do
+  let answer ← _root_.Mojolearn.Spatial.rectangle (maxes := maxes) (mins := mins) (device := device)
+  return { device := device, maxes := ← Held.array "spatial.Rectangle" "maxes" answer, mins := ← Held.array "spatial.Rectangle" "mins" answer }
+
+/-- `rectangleVolume` (Python's `spatial.rectangle_volume`) with what the object holds. -/
+def Rectangle.volume (s : Rectangle) : IO Value :=
+  _root_.Mojolearn.Spatial.rectangleVolume (maxes := s.maxes) (mins := s.mins) (device := s.device)
+
+/-- `rectangleSplit` (Python's `spatial.rectangle_split`) with what the object holds. -/
+def Rectangle.split (s : Rectangle) (d : Arg) (split : Arg) : IO Value :=
+  _root_.Mojolearn.Spatial.rectangleSplit (maxes := s.maxes) (mins := s.mins) (d := d) (split := split) (device := s.device)
+
+/-- `rectangleMinDistancePoint` (Python's `spatial.rectangle_min_distance_point`) with what the object holds. -/
+def Rectangle.minDistancePoint (s : Rectangle) (x : NDArray) (p : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Spatial.rectangleMinDistancePoint (maxes := s.maxes) (mins := s.mins) (x := x) (p := p) (device := s.device)
+
+/-- `rectangleMaxDistancePoint` (Python's `spatial.rectangle_max_distance_point`) with what the object holds. -/
+def Rectangle.maxDistancePoint (s : Rectangle) (x : NDArray) (p : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Spatial.rectangleMaxDistancePoint (maxes := s.maxes) (mins := s.mins) (x := x) (p := p) (device := s.device)
+
+/-- `rectangleMinDistanceRectangle` (Python's `spatial.rectangle_min_distance_rectangle`) with what the object holds. -/
+def Rectangle.minDistanceRectangle (s : Rectangle) (otherMaxes : NDArray) (otherMins : NDArray) (p : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Spatial.rectangleMinDistanceRectangle (maxes := s.maxes) (mins := s.mins) (otherMaxes := otherMaxes) (otherMins := otherMins) (p := p) (device := s.device)
+
+/-- `rectangleMaxDistanceRectangle` (Python's `spatial.rectangle_max_distance_rectangle`) with what the object holds. -/
+def Rectangle.maxDistanceRectangle (s : Rectangle) (otherMaxes : NDArray) (otherMins : NDArray) (p : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Spatial.rectangleMaxDistanceRectangle (maxes := s.maxes) (mins := s.mins) (otherMaxes := otherMaxes) (otherMins := otherMins) (p := p) (device := s.device)
+
+/-- A k-d tree for quick nearest-neighbour lookup (scipy.spatial.KDTree, in SciPy a cKDTree under the older name): the same object, with the same methods. Python's `spatial.KDTree`. -/
+def KDTree.new (data : NDArray) (leafsize : Arg := .unset) (compactNodes : Arg := .unset) (copyData : Arg := .unset) (balancedTree : Arg := .unset) (boxsize : Arg := .unset) (device : Arg := .unset) : IO cKDTree := do
+  return { data := data, leafsize := leafsize, compactNodes := compactNodes, copyData := copyData, balancedTree := balancedTree, boxsize := boxsize, device := device }
+
+end Mojolearn.Spatial
+
+namespace Mojolearn.Stats
+
+/-- A covariance matrix given by a factor of it, as scipy.stats.Covariance: made by Covariance.from_diagonal, from_precision, from_cholesky or from_eigendecomposition, and given to stats.multivariate_normal in the place of cov, which then whitens its points and colorizes its draws by that factor and takes no matrix apart. It holds one array, `parts`. Example: stats.multivariate_normal.logpdf([1, 2], [0, 0], Covariance.from_diagonal([1, 4])). Make it with `Covariance.new`. -/
+structure Covariance where
+  parts : NDArray
+  device : Arg := .unset
+
+/-- A continuous distribution given by its density, scipy.stats.rv_continuous with the density as a saved program: rv_continuous(density=mojolearn.optimize.UserObjective(program=..), a=0). The program takes x, then the shape parameters, and is what a subclass of SciPy's writes as _pdf; the methods' shape parameters are args. The cdf is the density's integral and a quantile its root. A subclass with methods of its own is refused: no function of yours runs inside a computation. A distribution of finitely many values is rv_discrete(values=(xk, pk)). Make it with `rv_continuous.new`. -/
+structure rv_continuous where
+  density : Arg := .unset
+  a : Arg := .unset
+  b : Arg := .unset
+  xtol : Arg := .unset
+  device : Arg := .unset
+  ends : NDArray
+
+/-- A density estimated from data with normal kernels, SciPy's gaussian_kde(dataset, bw_method, weights): dataset (d, n) holds a point a column, or n values of one dimension. Called with points it gives the density. bw_method is 'scott' (also None), 'silverman' or the factor itself. It holds dataset, weights, covariance, factor, neff and d, and has inv_cov and n; integrate_kde takes another gaussian_kde. Example: gaussian_kde([0, 2], 0.5)(1). Make it with `gaussian_kde.new`; `gaussian_kde.call` gives its values. -/
+structure gaussian_kde where
+  device : Arg := .unset
+  kernels : NDArray
+  dataset : NDArray
+  weights : NDArray
+  covariance : NDArray
+  factor : NDArray
+  neff : NDArray
+  d : Arg
+
+/-- A distribution that holds its parameters, as the distributions of SciPy 1.15 and later do: what Normal, Uniform, Logistic, Binomial, Mixture, make_distribution, truncate, order_statistic, abs, exp and log answer. `law` is the array that says which distribution it is. X + 1, 2 * X, -X, 1 / X, X ** 2 and 2 ** X are distributions again. Make it with `UnivariateDistribution.new`. -/
+structure UnivariateDistribution where
+  law : NDArray
+  device : Arg := .unset
+
+/-- The distribution of a histogram, scipy.stats.rv_histogram(histogram, density=None), histogram being the counts and the bins' edges as numpy.histogram answers them: a density constant over each bin, with the methods of the classic distributions. Make it with `rv_histogram.new`. -/
+structure rv_histogram where
+  device : Arg := .unset
+  law : NDArray
+
+/-- The distribution of finitely many values, scipy.stats.rv_discrete(values=(xk, pk)): the values and their probabilities, with the methods of the classic discrete distributions. A subclass with methods of your own is never called: give the values, or name a distribution of this module. Make it with `rv_discrete.new`. -/
+structure rv_discrete where
+  device : Arg := .unset
+  law : NDArray
+
+/-- Censored observations for the fit of a continuous distribution, scipy.stats.CensoredData(uncensored, left=, right=, interval=). It holds them as rows (low, high), `interval`; its class methods right_censored, left_censored and interval_censored make one from a sample and flags, or from two arrays of ends. Make it with `CensoredData.new`. -/
+structure CensoredData where
+  device : Arg := .unset
+  interval : NDArray
+
+/-- A covariance matrix given by a factor of it, as scipy.stats.Covariance: made by Covariance.from_diagonal, from_precision, from_cholesky or from_eigendecomposition, and given to stats.multivariate_normal in the place of cov, which then whitens its points and colorizes its draws by that factor and takes no matrix apart. It holds one array, `parts`. Example: stats.multivariate_normal.logpdf([1, 2], [0, 0], Covariance.from_diagonal([1, 4])). Python's `stats.Covariance`. -/
+def Covariance.new (parts : NDArray) (device : Arg := .unset) : IO Covariance := do
+  return { parts := parts, device := device }
+
+/-- `covarianceWhiten` (Python's `stats.covariance_whiten`) with what the object holds. -/
+def Covariance.whiten (s : Covariance) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.covarianceWhiten (parts := s.parts) (x := x) (device := s.device)
+
+/-- `covarianceColorize` (Python's `stats.covariance_colorize`) with what the object holds. -/
+def Covariance.colorize (s : Covariance) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.covarianceColorize (parts := s.parts) (x := x) (device := s.device)
+
+/-- `covarianceMatrix` (Python's `stats.covariance_matrix`) with what the object holds. -/
+def Covariance.covariance (s : Covariance) : IO Value :=
+  _root_.Mojolearn.Stats.covarianceMatrix (parts := s.parts) (device := s.device)
+
+/-- `covarianceLogPdet` (Python's `stats.covariance_log_pdet`) with what the object holds. -/
+def Covariance.logPdet (s : Covariance) : IO Value :=
+  _root_.Mojolearn.Stats.covarianceLogPdet (parts := s.parts) (device := s.device)
+
+/-- `covarianceRank` (Python's `stats.covariance_rank`) with what the object holds. -/
+def Covariance.rank (s : Covariance) : IO Value :=
+  _root_.Mojolearn.Stats.covarianceRank (parts := s.parts) (device := s.device)
+
+/-- `covarianceShape` (Python's `stats.covariance_shape`) with what the object holds. -/
+def Covariance.shape (s : Covariance) : IO Value :=
+  _root_.Mojolearn.Stats.covarianceShape (parts := s.parts) (device := s.device)
+
+/-- A continuous distribution given by its density, scipy.stats.rv_continuous with the density as a saved program: rv_continuous(density=mojolearn.optimize.UserObjective(program=..), a=0). The program takes x, then the shape parameters, and is what a subclass of SciPy's writes as _pdf; the methods' shape parameters are args. The cdf is the density's integral and a quantile its root. A subclass with methods of its own is refused: no function of yours runs inside a computation. A distribution of finitely many values is rv_discrete(values=(xk, pk)). Python's `stats.rv_continuous`. -/
+def rv_continuous.new (density : Arg := .unset) (a : Arg := .unset) (b : Arg := .unset) (xtol : Arg := .unset) (momtype : Arg := .unset) (name : Arg := .unset) (longname : Arg := .unset) (device : Arg := .unset) : IO rv_continuous := do
+  let answer ← _root_.Mojolearn.Stats.densityEnds (density := density) (a := a) (b := b) (momtype := momtype) (name := name) (longname := longname) (device := device)
+  return { density := density, a := a, b := b, xtol := xtol, device := device, ends := ← Held.array "stats.rv_continuous" "ends" answer }
+
+/-- `densityPdf` (Python's `stats.density_pdf`) with what the object holds. -/
+def rv_continuous.pdf (s : rv_continuous) (x : NDArray) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityPdf (density := s.density) (x := x) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (device := s.device)
+
+/-- `densityLogpdf` (Python's `stats.density_logpdf`) with what the object holds. -/
+def rv_continuous.logpdf (s : rv_continuous) (x : NDArray) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityLogpdf (density := s.density) (x := x) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (device := s.device)
+
+/-- `densityCdf` (Python's `stats.density_cdf`) with what the object holds. -/
+def rv_continuous.cdf (s : rv_continuous) (x : NDArray) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityCdf (density := s.density) (x := x) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (device := s.device)
+
+/-- `densityLogcdf` (Python's `stats.density_logcdf`) with what the object holds. -/
+def rv_continuous.logcdf (s : rv_continuous) (x : NDArray) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityLogcdf (density := s.density) (x := x) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (device := s.device)
+
+/-- `densitySf` (Python's `stats.density_sf`) with what the object holds. -/
+def rv_continuous.sf (s : rv_continuous) (x : NDArray) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densitySf (density := s.density) (x := x) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (device := s.device)
+
+/-- `densityLogsf` (Python's `stats.density_logsf`) with what the object holds. -/
+def rv_continuous.logsf (s : rv_continuous) (x : NDArray) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityLogsf (density := s.density) (x := x) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (device := s.device)
+
+/-- `densityPpf` (Python's `stats.density_ppf`) with what the object holds. -/
+def rv_continuous.ppf (s : rv_continuous) (q : NDArray) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityPpf (density := s.density) (q := q) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (xtol := s.xtol) (device := s.device)
+
+/-- `densityIsf` (Python's `stats.density_isf`) with what the object holds. -/
+def rv_continuous.isf (s : rv_continuous) (q : NDArray) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityIsf (density := s.density) (q := q) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (xtol := s.xtol) (device := s.device)
+
+/-- `densityMedian` (Python's `stats.density_median`) with what the object holds. -/
+def rv_continuous.median (s : rv_continuous) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityMedian (density := s.density) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (xtol := s.xtol) (device := s.device)
+
+/-- `densityMean` (Python's `stats.density_mean`) with what the object holds. -/
+def rv_continuous.mean (s : rv_continuous) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityMean (density := s.density) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (device := s.device)
+
+/-- `densityVar` (Python's `stats.density_var`) with what the object holds. -/
+def rv_continuous.var (s : rv_continuous) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityVar (density := s.density) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (device := s.device)
+
+/-- `densityStd` (Python's `stats.density_std`) with what the object holds. -/
+def rv_continuous.std (s : rv_continuous) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityStd (density := s.density) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (device := s.device)
+
+/-- `densityStats` (Python's `stats.density_stats`) with what the object holds. -/
+def rv_continuous.stats (s : rv_continuous) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.densityStats (density := s.density) (args := args) (loc := loc) (scale := scale) (moments := moments) (a := s.a) (b := s.b) (device := s.device)
+
+/-- `densityMoment` (Python's `stats.density_moment`) with what the object holds. -/
+def rv_continuous.moment (s : rv_continuous) (order : Arg := .unset) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityMoment (density := s.density) (order := order) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (device := s.device)
+
+/-- `densityEntropy` (Python's `stats.density_entropy`) with what the object holds. -/
+def rv_continuous.entropy (s : rv_continuous) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityEntropy (density := s.density) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (device := s.device)
+
+/-- `densitySupport` (Python's `stats.density_support`) with what the object holds. -/
+def rv_continuous.support (s : rv_continuous) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densitySupport (ends := s.ends) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `densityInterval` (Python's `stats.density_interval`) with what the object holds. -/
+def rv_continuous.interval (s : rv_continuous) (confidence : NDArray) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.densityInterval (density := s.density) (confidence := confidence) (args := args) (loc := loc) (scale := scale) (a := s.a) (b := s.b) (xtol := s.xtol) (device := s.device)
+
+/-- `densityExpect` (Python's `stats.density_expect`) with what the object holds. -/
+def rv_continuous.expect (s : rv_continuous) (func : Arg := .unset) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.densityExpect (density := s.density) (func := func) (args := args) (loc := loc) (scale := scale) (lb := lb) (ub := ub) (conditional := conditional) (a := s.a) (b := s.b) (device := s.device)
+
+/-- `densityRvs` (Python's `stats.density_rvs`) with what the object holds. -/
+def rv_continuous.rvs (s : rv_continuous) (args : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.densityRvs (density := s.density) (args := args) (loc := loc) (scale := scale) (size := size) (randomState := randomState) (a := s.a) (b := s.b) (xtol := s.xtol) (device := s.device)
+
+/-- `densityNnlf` (Python's `stats.density_nnlf`) with what the object holds. -/
+def rv_continuous.nnlf (s : rv_continuous) (theta : NDArray) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.densityNnlf (density := s.density) (theta := theta) (x := x) (a := s.a) (b := s.b) (device := s.device)
+
+/-- `densityFit` (Python's `stats.density_fit`) with what the object holds. -/
+def rv_continuous.fit (s : rv_continuous) (data : NDArray) (args : Option NDArray := Option.none) (f0 : Arg := .unset) (f1 : Arg := .unset) (f2 : Arg := .unset) (floc : Arg := .unset) (fscale : Arg := .unset) (loc : Arg := .unset) (scale : Arg := .unset) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.densityFit (density := s.density) (data := data) (args := args) (f0 := f0) (f1 := f1) (f2 := f2) (floc := floc) (fscale := fscale) (loc := loc) (scale := scale) (method := method) (a := s.a) (b := s.b) (device := s.device)
+
+/-- A density estimated from data with normal kernels, SciPy's gaussian_kde(dataset, bw_method, weights): dataset (d, n) holds a point a column, or n values of one dimension. Called with points it gives the density. bw_method is 'scott' (also None), 'silverman' or the factor itself. It holds dataset, weights, covariance, factor, neff and d, and has inv_cov and n; integrate_kde takes another gaussian_kde. Example: gaussian_kde([0, 2], 0.5)(1). Python's `stats.gaussian_kde`. -/
+def gaussian_kde.new (dataset : NDArray) (bwMethod : Arg := .unset) (weights : NDArray) (device : Arg := .unset) : IO gaussian_kde := do
+  let answer ← _root_.Mojolearn.Stats.gaussianKdeFit (dataset := dataset) (bwMethod := bwMethod) (weights := (some weights)) (device := device)
+  return { device := device, kernels := ← Held.array "stats.gaussian_kde" "kernels" answer, dataset := ← Held.array "stats.gaussian_kde" "dataset" answer, weights := ← Held.array "stats.gaussian_kde" "weights" answer, covariance := ← Held.array "stats.gaussian_kde" "covariance" answer, factor := ← Held.array "stats.gaussian_kde" "factor" answer, neff := ← Held.array "stats.gaussian_kde" "neff" answer, d := ← Held.number "stats.gaussian_kde" "d" answer }
+
+/-- `gaussianKdeInvCov` (Python's `stats.gaussian_kde_inv_cov`) with what the object holds. -/
+def gaussian_kde.invCov (s : gaussian_kde) : IO Value :=
+  _root_.Mojolearn.Stats.gaussianKdeInvCov (covariance := s.covariance) (device := s.device)
+
+/-- `gaussianKdeN` (Python's `stats.gaussian_kde_n`) with what the object holds. -/
+def gaussian_kde.n (s : gaussian_kde) : IO Value :=
+  _root_.Mojolearn.Stats.gaussianKdeN (weights := s.weights) (device := s.device)
+
+/-- `gaussianKdeEvaluate` (Python's `stats.gaussian_kde_evaluate`) with what the object holds. -/
+def gaussian_kde.call (s : gaussian_kde) (points : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.gaussianKdeEvaluate (points := points) (dataset := s.dataset) (weights := s.weights) (covariance := s.covariance) (device := s.device)
+
+/-- `gaussianKdeEvaluate` (Python's `stats.gaussian_kde_evaluate`) with what the object holds. -/
+def gaussian_kde.evaluate (s : gaussian_kde) (points : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.gaussianKdeEvaluate (points := points) (dataset := s.dataset) (weights := s.weights) (covariance := s.covariance) (device := s.device)
+
+/-- `gaussianKdeEvaluate` (Python's `stats.gaussian_kde_evaluate`) with what the object holds. -/
+def gaussian_kde.pdf (s : gaussian_kde) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.gaussianKdeEvaluate (points := x) (dataset := s.dataset) (weights := s.weights) (covariance := s.covariance) (device := s.device)
+
+/-- `gaussianKdeLogpdf` (Python's `stats.gaussian_kde_logpdf`) with what the object holds. -/
+def gaussian_kde.logpdf (s : gaussian_kde) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.gaussianKdeLogpdf (points := x) (dataset := s.dataset) (weights := s.weights) (covariance := s.covariance) (device := s.device)
+
+/-- `gaussianKdeIntegrateBox1d` (Python's `stats.gaussian_kde_integrate_box_1d`) with what the object holds. -/
+def gaussian_kde.integrateBox1d (s : gaussian_kde) (low : Arg) (high : Arg) : IO Value :=
+  _root_.Mojolearn.Stats.gaussianKdeIntegrateBox1d (low := low) (high := high) (dataset := s.dataset) (weights := s.weights) (covariance := s.covariance) (device := s.device)
+
+/-- `gaussianKdeIntegrateBox` (Python's `stats.gaussian_kde_integrate_box`) with what the object holds. -/
+def gaussian_kde.integrateBox (s : gaussian_kde) (lowBounds : NDArray) (highBounds : NDArray) (maxpts : Arg := .unset) (rng : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.gaussianKdeIntegrateBox (lowBounds := lowBounds) (highBounds := highBounds) (dataset := s.dataset) (weights := s.weights) (covariance := s.covariance) (maxpts := maxpts) (rng := rng) (device := s.device)
+
+/-- `gaussianKdeIntegrateGaussian` (Python's `stats.gaussian_kde_integrate_gaussian`) with what the object holds. -/
+def gaussian_kde.integrateGaussian (s : gaussian_kde) (mean : NDArray) (cov : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.gaussianKdeIntegrateGaussian (mean := mean) (cov := cov) (dataset := s.dataset) (weights := s.weights) (covariance := s.covariance) (device := s.device)
+
+/-- `gaussianKdeIntegrateKde` (Python's `stats.gaussian_kde_integrate_kde`) with what the object holds. -/
+def gaussian_kde.integrateKde (s : gaussian_kde) (other : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.gaussianKdeIntegrateKde (other := other) (kernels := s.kernels) (device := s.device)
+
+/-- `gaussianKdeResample` (Python's `stats.gaussian_kde_resample`) with what the object holds. -/
+def gaussian_kde.resample (s : gaussian_kde) (size : Arg := .unset) (seed : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.gaussianKdeResample (dataset := s.dataset) (weights := s.weights) (covariance := s.covariance) (neff := s.neff) (size := size) (seed := seed) (device := s.device)
+
+/-- `gaussianKdeCovarianceFactor` (Python's `stats.gaussian_kde_covariance_factor`) with what the object holds. -/
+def gaussian_kde.covarianceFactor (s : gaussian_kde) : IO Value :=
+  _root_.Mojolearn.Stats.gaussianKdeCovarianceFactor (factor := s.factor) (device := s.device)
+
+/-- `gaussianKdeScottsFactor` (Python's `stats.gaussian_kde_scotts_factor`) with what the object holds. -/
+def gaussian_kde.scottsFactor (s : gaussian_kde) : IO Value :=
+  _root_.Mojolearn.Stats.gaussianKdeScottsFactor (neff := s.neff) (d := s.d) (device := s.device)
+
+/-- `gaussianKdeSilvermanFactor` (Python's `stats.gaussian_kde_silverman_factor`) with what the object holds. -/
+def gaussian_kde.silvermanFactor (s : gaussian_kde) : IO Value :=
+  _root_.Mojolearn.Stats.gaussianKdeSilvermanFactor (neff := s.neff) (d := s.d) (device := s.device)
+
+/-- `gaussianKdeMarginal` (Python's `stats.gaussian_kde_marginal`) with what the object holds. -/
+def gaussian_kde.marginal (s : gaussian_kde) (dimensions : Arg) : IO gaussian_kde := do
+  let answer ← _root_.Mojolearn.Stats.gaussianKdeMarginal (dataset := s.dataset) (weights := s.weights) (factor := s.factor) (dimensions := dimensions) (device := s.device)
+  return { s with kernels := ← Held.array "stats.gaussian_kde_marginal" "kernels" answer, dataset := ← Held.array "stats.gaussian_kde_marginal" "dataset" answer, weights := ← Held.array "stats.gaussian_kde_marginal" "weights" answer, covariance := ← Held.array "stats.gaussian_kde_marginal" "covariance" answer, factor := ← Held.array "stats.gaussian_kde_marginal" "factor" answer, neff := ← Held.array "stats.gaussian_kde_marginal" "neff" answer, d := ← Held.number "stats.gaussian_kde_marginal" "d" answer }
+
+/-- `gaussianKdeSetBandwidth` (Python's `stats.gaussian_kde_set_bandwidth`) with what the object holds: the changed object. -/
+def gaussian_kde.setBandwidth (s : gaussian_kde) (bwMethod : Arg := .unset) : IO gaussian_kde := do
+  let answer ← _root_.Mojolearn.Stats.gaussianKdeSetBandwidth (dataset := s.dataset) (weights := s.weights) (factor := s.factor) (method := bwMethod) (device := s.device)
+  return { s with kernels := ← Held.array "stats.gaussian_kde_set_bandwidth" "kernels" answer, dataset := ← Held.array "stats.gaussian_kde_set_bandwidth" "dataset" answer, weights := ← Held.array "stats.gaussian_kde_set_bandwidth" "weights" answer, covariance := ← Held.array "stats.gaussian_kde_set_bandwidth" "covariance" answer, factor := ← Held.array "stats.gaussian_kde_set_bandwidth" "factor" answer, neff := ← Held.array "stats.gaussian_kde_set_bandwidth" "neff" answer, d := ← Held.number "stats.gaussian_kde_set_bandwidth" "d" answer }
+
+/-- A distribution that holds its parameters, as the distributions of SciPy 1.15 and later do: what Normal, Uniform, Logistic, Binomial, Mixture, make_distribution, truncate, order_statistic, abs, exp and log answer. `law` is the array that says which distribution it is. X + 1, 2 * X, -X, 1 / X, X ** 2 and 2 ** X are distributions again. Python's `stats.UnivariateDistribution`. -/
+def UnivariateDistribution.new (law : NDArray) (device : Arg := .unset) : IO UnivariateDistribution := do
+  return { law := law, device := device }
+
+/-- `distributionPdf` (Python's `stats.distribution_pdf`) with what the object holds. -/
+def UnivariateDistribution.pdf (s : UnivariateDistribution) (x : NDArray) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionPdf (law := s.law) (x := x) (method := method) (device := s.device)
+
+/-- `distributionLogpdf` (Python's `stats.distribution_logpdf`) with what the object holds. -/
+def UnivariateDistribution.logpdf (s : UnivariateDistribution) (x : NDArray) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionLogpdf (law := s.law) (x := x) (method := method) (device := s.device)
+
+/-- `distributionPmf` (Python's `stats.distribution_pmf`) with what the object holds. -/
+def UnivariateDistribution.pmf (s : UnivariateDistribution) (x : NDArray) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionPmf (law := s.law) (x := x) (method := method) (device := s.device)
+
+/-- `distributionLogpmf` (Python's `stats.distribution_logpmf`) with what the object holds. -/
+def UnivariateDistribution.logpmf (s : UnivariateDistribution) (x : NDArray) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionLogpmf (law := s.law) (x := x) (method := method) (device := s.device)
+
+/-- `distributionCdf` (Python's `stats.distribution_cdf`) with what the object holds. -/
+def UnivariateDistribution.cdf (s : UnivariateDistribution) (x : NDArray) (y : Option NDArray := Option.none) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionCdf (law := s.law) (x := x) (y := y) (method := method) (device := s.device)
+
+/-- `distributionLogcdf` (Python's `stats.distribution_logcdf`) with what the object holds. -/
+def UnivariateDistribution.logcdf (s : UnivariateDistribution) (x : NDArray) (y : Option NDArray := Option.none) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionLogcdf (law := s.law) (x := x) (y := y) (method := method) (device := s.device)
+
+/-- `distributionCcdf` (Python's `stats.distribution_ccdf`) with what the object holds. -/
+def UnivariateDistribution.ccdf (s : UnivariateDistribution) (x : NDArray) (y : Option NDArray := Option.none) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionCcdf (law := s.law) (x := x) (y := y) (method := method) (device := s.device)
+
+/-- `distributionLogccdf` (Python's `stats.distribution_logccdf`) with what the object holds. -/
+def UnivariateDistribution.logccdf (s : UnivariateDistribution) (x : NDArray) (y : Option NDArray := Option.none) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionLogccdf (law := s.law) (x := x) (y := y) (method := method) (device := s.device)
+
+/-- `distributionIcdf` (Python's `stats.distribution_icdf`) with what the object holds. -/
+def UnivariateDistribution.icdf (s : UnivariateDistribution) (p : NDArray) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionIcdf (law := s.law) (p := p) (method := method) (device := s.device)
+
+/-- `distributionIlogcdf` (Python's `stats.distribution_ilogcdf`) with what the object holds. -/
+def UnivariateDistribution.ilogcdf (s : UnivariateDistribution) (logp : NDArray) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionIlogcdf (law := s.law) (logp := logp) (method := method) (device := s.device)
+
+/-- `distributionIccdf` (Python's `stats.distribution_iccdf`) with what the object holds. -/
+def UnivariateDistribution.iccdf (s : UnivariateDistribution) (p : NDArray) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionIccdf (law := s.law) (p := p) (method := method) (device := s.device)
+
+/-- `distributionIlogccdf` (Python's `stats.distribution_ilogccdf`) with what the object holds. -/
+def UnivariateDistribution.ilogccdf (s : UnivariateDistribution) (logp : NDArray) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionIlogccdf (law := s.law) (logp := logp) (method := method) (device := s.device)
+
+/-- `distributionMode` (Python's `stats.distribution_mode`) with what the object holds. -/
+def UnivariateDistribution.mode (s : UnivariateDistribution) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionMode (law := s.law) (method := method) (device := s.device)
+
+/-- `distributionMedian` (Python's `stats.distribution_median`) with what the object holds. -/
+def UnivariateDistribution.median (s : UnivariateDistribution) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionMedian (law := s.law) (method := method) (device := s.device)
+
+/-- `distributionMean` (Python's `stats.distribution_mean`) with what the object holds. -/
+def UnivariateDistribution.mean (s : UnivariateDistribution) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionMean (law := s.law) (method := method) (device := s.device)
+
+/-- `distributionVariance` (Python's `stats.distribution_variance`) with what the object holds. -/
+def UnivariateDistribution.variance (s : UnivariateDistribution) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionVariance (law := s.law) (method := method) (device := s.device)
+
+/-- `distributionStandardDeviation` (Python's `stats.distribution_standard_deviation`) with what the object holds. -/
+def UnivariateDistribution.standardDeviation (s : UnivariateDistribution) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionStandardDeviation (law := s.law) (method := method) (device := s.device)
+
+/-- `distributionSkewness` (Python's `stats.distribution_skewness`) with what the object holds. -/
+def UnivariateDistribution.skewness (s : UnivariateDistribution) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionSkewness (law := s.law) (method := method) (device := s.device)
+
+/-- `distributionKurtosis` (Python's `stats.distribution_kurtosis`) with what the object holds. -/
+def UnivariateDistribution.kurtosis (s : UnivariateDistribution) (method : Arg := .unset) (convention : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionKurtosis (law := s.law) (method := method) (convention := convention) (device := s.device)
+
+/-- `distributionMoment` (Python's `stats.distribution_moment`) with what the object holds. -/
+def UnivariateDistribution.moment (s : UnivariateDistribution) (order : Arg := .unset) (kind : Arg := .unset) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionMoment (law := s.law) (order := order) (kind := kind) (method := method) (device := s.device)
+
+/-- `distributionEntropy` (Python's `stats.distribution_entropy`) with what the object holds. -/
+def UnivariateDistribution.entropy (s : UnivariateDistribution) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionEntropy (law := s.law) (method := method) (device := s.device)
+
+/-- `distributionLogentropy` (Python's `stats.distribution_logentropy`) with what the object holds. -/
+def UnivariateDistribution.logentropy (s : UnivariateDistribution) (method : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionLogentropy (law := s.law) (method := method) (device := s.device)
+
+/-- `distributionSupport` (Python's `stats.distribution_support`) with what the object holds. -/
+def UnivariateDistribution.support (s : UnivariateDistribution) : IO Value :=
+  _root_.Mojolearn.Stats.distributionSupport (law := s.law) (device := s.device)
+
+/-- `distributionSample` (Python's `stats.distribution_sample`) with what the object holds. -/
+def UnivariateDistribution.sample (s : UnivariateDistribution) (shape : Arg := .unset) (method : Arg := .unset) (rng : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionSample (law := s.law) (shape := shape) (method := method) (rng := rng) (device := s.device)
+
+/-- `orderStatistic` (Python's `stats.order_statistic`) with what the object holds. -/
+def UnivariateDistribution.orderStatistic (s : UnivariateDistribution) (r : NDArray) (n : NDArray) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.orderStatistic (law := s.law) (r := r) (n := n) (device := s.device)
+  return { s with law := ← Held.array "stats.order_statistic" "law" answer }
+
+/-- `abs` (Python's `stats.abs`) with what the object holds. -/
+def UnivariateDistribution.abs (s : UnivariateDistribution) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.abs (law := s.law) (device := s.device)
+  return { s with law := ← Held.array "stats.abs" "law" answer }
+
+/-- `exp` (Python's `stats.exp`) with what the object holds. -/
+def UnivariateDistribution.exp (s : UnivariateDistribution) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.exp (law := s.law) (device := s.device)
+  return { s with law := ← Held.array "stats.exp" "law" answer }
+
+/-- `log` (Python's `stats.log`) with what the object holds. -/
+def UnivariateDistribution.log (s : UnivariateDistribution) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.log (law := s.law) (device := s.device)
+  return { s with law := ← Held.array "stats.log" "law" answer }
+
+/-- `distributionAdd` (Python's `stats.distribution_add`) with what the object holds. -/
+def UnivariateDistribution.add (s : UnivariateDistribution) (other : NDArray) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.distributionAdd (law := s.law) (other := other) (device := s.device)
+  return { s with law := ← Held.array "stats.distribution_add" "law" answer }
+
+/-- `distributionSubtract` (Python's `stats.distribution_subtract`) with what the object holds. -/
+def UnivariateDistribution.subtract (s : UnivariateDistribution) (other : NDArray) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.distributionSubtract (law := s.law) (other := other) (device := s.device)
+  return { s with law := ← Held.array "stats.distribution_subtract" "law" answer }
+
+/-- `distributionSubtractFrom` (Python's `stats.distribution_subtract_from`) with what the object holds. -/
+def UnivariateDistribution.subtractFrom (s : UnivariateDistribution) (other : NDArray) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.distributionSubtractFrom (law := s.law) (other := other) (device := s.device)
+  return { s with law := ← Held.array "stats.distribution_subtract_from" "law" answer }
+
+/-- `distributionMultiply` (Python's `stats.distribution_multiply`) with what the object holds. -/
+def UnivariateDistribution.multiply (s : UnivariateDistribution) (other : NDArray) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.distributionMultiply (law := s.law) (other := other) (device := s.device)
+  return { s with law := ← Held.array "stats.distribution_multiply" "law" answer }
+
+/-- `distributionDivide` (Python's `stats.distribution_divide`) with what the object holds. -/
+def UnivariateDistribution.divide (s : UnivariateDistribution) (other : NDArray) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.distributionDivide (law := s.law) (other := other) (device := s.device)
+  return { s with law := ← Held.array "stats.distribution_divide" "law" answer }
+
+/-- `distributionDivideInto` (Python's `stats.distribution_divide_into`) with what the object holds. -/
+def UnivariateDistribution.divideInto (s : UnivariateDistribution) (other : NDArray) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.distributionDivideInto (law := s.law) (other := other) (device := s.device)
+  return { s with law := ← Held.array "stats.distribution_divide_into" "law" answer }
+
+/-- `distributionNegative` (Python's `stats.distribution_negative`) with what the object holds. -/
+def UnivariateDistribution.negative (s : UnivariateDistribution) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.distributionNegative (law := s.law) (device := s.device)
+  return { s with law := ← Held.array "stats.distribution_negative" "law" answer }
+
+/-- `distributionPower` (Python's `stats.distribution_power`) with what the object holds. -/
+def UnivariateDistribution.power (s : UnivariateDistribution) (power : Arg) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.distributionPower (law := s.law) (power := power) (device := s.device)
+  return { s with law := ← Held.array "stats.distribution_power" "law" answer }
+
+/-- `distributionPowerOf` (Python's `stats.distribution_power_of`) with what the object holds. -/
+def UnivariateDistribution.powerOf (s : UnivariateDistribution) (base : Arg) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.distributionPowerOf (law := s.law) (base := base) (device := s.device)
+  return { s with law := ← Held.array "stats.distribution_power_of" "law" answer }
+
+/-- The distribution of a histogram, scipy.stats.rv_histogram(histogram, density=None), histogram being the counts and the bins' edges as numpy.histogram answers them: a density constant over each bin, with the methods of the classic distributions. Python's `stats.rv_histogram`. -/
+def rv_histogram.new (counts : NDArray) (bins : NDArray) (density : Arg := .unset) (device : Arg := .unset) : IO rv_histogram := do
+  let answer ← _root_.Mojolearn.Stats.histogramDistribution (counts := counts) (bins := bins) (density := density) (device := device)
+  return { device := device, law := ← Held.array "stats.rv_histogram" "law" answer }
+
+/-- `distributionPdf` (Python's `stats.distribution_pdf`) with what the object holds. -/
+def rv_histogram.pdf (s : rv_histogram) (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionPdf (law := s.law) (x := x) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionLogpdf` (Python's `stats.distribution_logpdf`) with what the object holds. -/
+def rv_histogram.logpdf (s : rv_histogram) (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionLogpdf (law := s.law) (x := x) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionCdf` (Python's `stats.distribution_cdf`) with what the object holds. -/
+def rv_histogram.cdf (s : rv_histogram) (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionCdf (law := s.law) (x := x) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionLogcdf` (Python's `stats.distribution_logcdf`) with what the object holds. -/
+def rv_histogram.logcdf (s : rv_histogram) (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionLogcdf (law := s.law) (x := x) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionCcdf` (Python's `stats.distribution_ccdf`) with what the object holds. -/
+def rv_histogram.sf (s : rv_histogram) (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionCcdf (law := s.law) (x := x) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionLogccdf` (Python's `stats.distribution_logccdf`) with what the object holds. -/
+def rv_histogram.logsf (s : rv_histogram) (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionLogccdf (law := s.law) (x := x) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionIcdf` (Python's `stats.distribution_icdf`) with what the object holds. -/
+def rv_histogram.ppf (s : rv_histogram) (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionIcdf (law := s.law) (p := q) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionIccdf` (Python's `stats.distribution_iccdf`) with what the object holds. -/
+def rv_histogram.isf (s : rv_histogram) (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionIccdf (law := s.law) (p := q) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionMedian` (Python's `stats.distribution_median`) with what the object holds. -/
+def rv_histogram.median (s : rv_histogram) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionMedian (law := s.law) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionMean` (Python's `stats.distribution_mean`) with what the object holds. -/
+def rv_histogram.mean (s : rv_histogram) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionMean (law := s.law) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionVariance` (Python's `stats.distribution_variance`) with what the object holds. -/
+def rv_histogram.var (s : rv_histogram) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionVariance (law := s.law) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionStandardDeviation` (Python's `stats.distribution_standard_deviation`) with what the object holds. -/
+def rv_histogram.std (s : rv_histogram) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionStandardDeviation (law := s.law) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionStats` (Python's `stats.distribution_stats`) with what the object holds. -/
+def rv_histogram.stats (s : rv_histogram) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionStats (law := s.law) (loc := loc) (scale := scale) (moments := moments) (device := s.device)
+
+/-- `distributionMoment` (Python's `stats.distribution_moment`) with what the object holds. -/
+def rv_histogram.moment (s : rv_histogram) (order : Arg := .unset) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionMoment (law := s.law) (order := order) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionEntropy` (Python's `stats.distribution_entropy`) with what the object holds. -/
+def rv_histogram.entropy (s : rv_histogram) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionEntropy (law := s.law) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionSupport` (Python's `stats.distribution_support`) with what the object holds. -/
+def rv_histogram.support (s : rv_histogram) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionSupport (law := s.law) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionInterval` (Python's `stats.distribution_interval`) with what the object holds. -/
+def rv_histogram.interval (s : rv_histogram) (confidence : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionInterval (law := s.law) (confidence := confidence) (loc := loc) (scale := scale) (device := s.device)
+
+/-- `distributionExpect` (Python's `stats.distribution_expect`) with what the object holds. -/
+def rv_histogram.expect (s : rv_histogram) (func : Arg := .unset) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionExpect (law := s.law) (func := func) (loc := loc) (scale := scale) (lb := lb) (ub := ub) (conditional := conditional) (device := s.device)
+
+/-- `distributionRvs` (Python's `stats.distribution_rvs`) with what the object holds. -/
+def rv_histogram.rvs (s : rv_histogram) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionRvs (law := s.law) (loc := loc) (scale := scale) (size := size) (randomState := randomState) (device := s.device)
+
+/-- The distribution of finitely many values, scipy.stats.rv_discrete(values=(xk, pk)): the values and their probabilities, with the methods of the classic discrete distributions. A subclass with methods of your own is never called: give the values, or name a distribution of this module. Python's `stats.rv_discrete`. -/
+def rv_discrete.new (xk : NDArray) (pk : NDArray) (device : Arg := .unset) : IO rv_discrete := do
+  let answer ← _root_.Mojolearn.Stats.discreteDistribution (xk := xk) (pk := pk) (device := device)
+  return { device := device, law := ← Held.array "stats.rv_discrete" "law" answer }
+
+/-- `distributionPmf` (Python's `stats.distribution_pmf`) with what the object holds. -/
+def rv_discrete.pmf (s : rv_discrete) (k : NDArray) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionPmf (law := s.law) (x := k) (loc := loc) (device := s.device)
+
+/-- `distributionLogpmf` (Python's `stats.distribution_logpmf`) with what the object holds. -/
+def rv_discrete.logpmf (s : rv_discrete) (k : NDArray) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionLogpmf (law := s.law) (x := k) (loc := loc) (device := s.device)
+
+/-- `distributionCdf` (Python's `stats.distribution_cdf`) with what the object holds. -/
+def rv_discrete.cdf (s : rv_discrete) (k : NDArray) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionCdf (law := s.law) (x := k) (loc := loc) (device := s.device)
+
+/-- `distributionLogcdf` (Python's `stats.distribution_logcdf`) with what the object holds. -/
+def rv_discrete.logcdf (s : rv_discrete) (k : NDArray) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionLogcdf (law := s.law) (x := k) (loc := loc) (device := s.device)
+
+/-- `distributionCcdf` (Python's `stats.distribution_ccdf`) with what the object holds. -/
+def rv_discrete.sf (s : rv_discrete) (k : NDArray) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionCcdf (law := s.law) (x := k) (loc := loc) (device := s.device)
+
+/-- `distributionLogccdf` (Python's `stats.distribution_logccdf`) with what the object holds. -/
+def rv_discrete.logsf (s : rv_discrete) (k : NDArray) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionLogccdf (law := s.law) (x := k) (loc := loc) (device := s.device)
+
+/-- `distributionIcdf` (Python's `stats.distribution_icdf`) with what the object holds. -/
+def rv_discrete.ppf (s : rv_discrete) (q : NDArray) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionIcdf (law := s.law) (p := q) (loc := loc) (device := s.device)
+
+/-- `distributionIccdf` (Python's `stats.distribution_iccdf`) with what the object holds. -/
+def rv_discrete.isf (s : rv_discrete) (q : NDArray) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionIccdf (law := s.law) (p := q) (loc := loc) (device := s.device)
+
+/-- `distributionMedian` (Python's `stats.distribution_median`) with what the object holds. -/
+def rv_discrete.median (s : rv_discrete) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionMedian (law := s.law) (loc := loc) (device := s.device)
+
+/-- `distributionMean` (Python's `stats.distribution_mean`) with what the object holds. -/
+def rv_discrete.mean (s : rv_discrete) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionMean (law := s.law) (loc := loc) (device := s.device)
+
+/-- `distributionVariance` (Python's `stats.distribution_variance`) with what the object holds. -/
+def rv_discrete.var (s : rv_discrete) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionVariance (law := s.law) (loc := loc) (device := s.device)
+
+/-- `distributionStandardDeviation` (Python's `stats.distribution_standard_deviation`) with what the object holds. -/
+def rv_discrete.std (s : rv_discrete) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionStandardDeviation (law := s.law) (loc := loc) (device := s.device)
+
+/-- `distributionStats` (Python's `stats.distribution_stats`) with what the object holds. -/
+def rv_discrete.stats (s : rv_discrete) (loc : Option NDArray := Option.none) (moments : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionStats (law := s.law) (loc := loc) (moments := moments) (device := s.device)
+
+/-- `distributionMoment` (Python's `stats.distribution_moment`) with what the object holds. -/
+def rv_discrete.moment (s : rv_discrete) (order : Arg := .unset) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionMoment (law := s.law) (order := order) (loc := loc) (device := s.device)
+
+/-- `distributionEntropy` (Python's `stats.distribution_entropy`) with what the object holds. -/
+def rv_discrete.entropy (s : rv_discrete) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionEntropy (law := s.law) (loc := loc) (device := s.device)
+
+/-- `distributionSupport` (Python's `stats.distribution_support`) with what the object holds. -/
+def rv_discrete.support (s : rv_discrete) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionSupport (law := s.law) (loc := loc) (device := s.device)
+
+/-- `distributionInterval` (Python's `stats.distribution_interval`) with what the object holds. -/
+def rv_discrete.interval (s : rv_discrete) (confidence : NDArray) (loc : Option NDArray := Option.none) : IO Value :=
+  _root_.Mojolearn.Stats.distributionInterval (law := s.law) (confidence := confidence) (loc := loc) (device := s.device)
+
+/-- `distributionExpect` (Python's `stats.distribution_expect`) with what the object holds. -/
+def rv_discrete.expect (s : rv_discrete) (func : Arg := .unset) (loc : Option NDArray := Option.none) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionExpect (law := s.law) (func := func) (loc := loc) (lb := lb) (ub := ub) (conditional := conditional) (device := s.device)
+
+/-- `distributionRvs` (Python's `stats.distribution_rvs`) with what the object holds. -/
+def rv_discrete.rvs (s : rv_discrete) (loc : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.distributionRvs (law := s.law) (loc := loc) (size := size) (randomState := randomState) (device := s.device)
+
+/-- Censored observations for the fit of a continuous distribution, scipy.stats.CensoredData(uncensored, left=, right=, interval=). It holds them as rows (low, high), `interval`; its class methods right_censored, left_censored and interval_censored make one from a sample and flags, or from two arrays of ends. Python's `stats.CensoredData`. -/
+def CensoredData.new (uncensored : Option NDArray := Option.none) (left : Option NDArray := Option.none) (right : Option NDArray := Option.none) (interval : NDArray) (device : Arg := .unset) : IO CensoredData := do
+  let answer ← _root_.Mojolearn.Stats.censoredData (uncensored := uncensored) (left := left) (right := right) (interval := (some interval)) (device := device)
+  return { device := device, interval := ← Held.array "stats.CensoredData" "interval" answer }
+
+/-- `numCensored` (Python's `stats.num_censored`) with what the object holds. -/
+def CensoredData.numCensored (s : CensoredData) : IO Value :=
+  _root_.Mojolearn.Stats.numCensored (interval := s.interval) (device := s.device)
+
+/-- The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: covariance_log_pdet(covariance_from_diagonal([1, 4])) is log 4. Arrays: `diagonal` (F64). Python's `stats.covariance_from_diagonal`; returns its output. They are held by the `Covariance` it returns. -/
+def covarianceFromDiagonal (diagonal : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Covariance := do
+  let answer ← Runtime.function 1929 "stats.covariance_from_diagonal" (#[("diagonal", (Option.some diagonal))]) (Runtime.given #[("device", device)] kwargs)
+  return { device := device, parts := ← Held.array "stats.covariance_from_diagonal" "parts" answer }
+
+/-- The normal distribution of mean mu and standard deviation sigma, scipy.stats.Normal(mu=0, sigma=1), used as any UnivariateDistribution. Python's `stats.Normal`. -/
+def Normal.new (mu : Option NDArray := Option.none) (sigma : Option NDArray := Option.none) (device : Arg := .unset) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.normalDistribution (mu := mu) (sigma := sigma) (device := device)
+  return { device := device, law := ← Held.array "stats.Normal" "law" answer }
+
+/-- The parts of a covariance given by its inverse, as scipy.stats.Covariance.from_precision: the precision's Cholesky factor whitens. Example: covariance_whiten(covariance_from_precision([[4, 0], [0, 1]]), [1, 1]) is (2, 1). Arrays: `precision` (F64), `covariance` (F64, optional). Python's `stats.covariance_from_precision`; returns its output. They are held by the `Covariance` it returns. -/
+def covarianceFromPrecision (precision : NDArray) (covariance : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Covariance := do
+  let answer ← Runtime.function 1930 "stats.covariance_from_precision" (Runtime.pushOptionalArray (#[("precision", (Option.some precision))]) "covariance" covariance) (Runtime.given #[("device", device)] kwargs)
+  return { device := device, parts := ← Held.array "stats.covariance_from_precision" "parts" answer }
+
+/-- The uniform distribution from a to b, scipy.stats.Uniform(a=, b=), used as any UnivariateDistribution. Python's `stats.Uniform`. -/
+def Uniform.new (a : NDArray) (b : NDArray) (device : Arg := .unset) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.uniformDistribution (a := a) (b := b) (device := device)
+  return { device := device, law := ← Held.array "stats.Uniform" "law" answer }
+
+/-- The parts of the covariance L L' given by its lower Cholesky factor L, as scipy.stats.Covariance.from_cholesky. Example: covariance_colorize(covariance_from_cholesky([[2, 0], [1, 1]]), [1, 1]) is (2, 2). Arrays: `cholesky` (F64). Python's `stats.covariance_from_cholesky`; returns its output. They are held by the `Covariance` it returns. -/
+def covarianceFromCholesky (cholesky : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Covariance := do
+  let answer ← Runtime.function 1931 "stats.covariance_from_cholesky" (#[("cholesky", (Option.some cholesky))]) (Runtime.given #[("device", device)] kwargs)
+  return { device := device, parts := ← Held.array "stats.covariance_from_cholesky" "parts" answer }
+
+/-- The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution. Python's `stats.Logistic`. -/
+def Logistic.new (device : Arg := .unset) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.logisticDistribution (device := device)
+  return { device := device, law := ← Held.array "stats.Logistic" "law" answer }
+
+/-- The parts of the covariance V diag(w) V' given by its eigenvalues w and eigenvectors V, as scipy.stats.Covariance.from_eigendecomposition; eigenvalues of 0 make a singular one. Example: with w = (4, 0) and V the identity, covariance_rank is 1. Arrays: `eigenvalues` (F64), `eigenvectors` (F64). Python's `stats.covariance_from_eigendecomposition`; returns its output. They are held by the `Covariance` it returns. -/
+def covarianceFromEigendecomposition (eigenvalues : NDArray) (eigenvectors : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Covariance := do
+  let answer ← Runtime.function 1932 "stats.covariance_from_eigendecomposition" (#[("eigenvalues", (Option.some eigenvalues)), ("eigenvectors", (Option.some eigenvectors))]) (Runtime.given #[("device", device)] kwargs)
+  return { device := device, parts := ← Held.array "stats.covariance_from_eigendecomposition" "parts" answer }
+
+/-- The binomial distribution of n trials with probability p, scipy.stats.Binomial(n=, p=), used as any UnivariateDistribution; it is discrete, so it is not transformed. Python's `stats.Binomial`. -/
+def Binomial.new (n : NDArray) (p : NDArray) (device : Arg := .unset) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.binomialDistribution (n := n) (p := p) (device := device)
+  return { device := device, law := ← Held.array "stats.Binomial" "law" answer }
+
+/-- A mixture of continuous distributions, scipy.stats.Mixture(components, weights=None), used as any UnivariateDistribution; as in SciPy it is not transformed again. Python's `stats.Mixture`. -/
+def Mixture.new (components : Array NDArray) (weights : Option NDArray := Option.none) (device : Arg := .unset) : IO UnivariateDistribution := do
+  let answer ← _root_.Mojolearn.Stats.mixtureDistribution (components := components) (weights := weights) (device := device)
+  return { device := device, law := ← Held.array "stats.Mixture" "law" answer }
+
+/-- A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: distribution_mean(make_distribution('gamma', 2)) is 2. Arrays: `shape1` (F64, optional), `shape2` (F64, optional), `shape3` (F64, optional), `shape4` (F64, optional), `loc` (F64, optional), `scale` (F64, optional). Python's `stats.make_distribution`; returns its output. They are held by the `UnivariateDistribution` it returns. -/
+def makeDistribution (dist : Arg) (shape1 : Option NDArray := Option.none) (shape2 : Option NDArray := Option.none) (shape3 : Option NDArray := Option.none) (shape4 : Option NDArray := Option.none) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
+  let answer ← Runtime.function 3557 "stats.make_distribution" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "shape1" shape1) "shape2" shape2) "shape3" shape3) "shape4" shape4) "loc" loc) "scale" scale) (Runtime.given #[("dist", dist), ("device", device)] kwargs)
+  return { device := device, law := ← Held.array "stats.make_distribution" "law" answer }
+
+/-- The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. Example: truncate(Normal(), 0) has the median 0.6745. Arrays: `X` (F64), `lb` (F64, optional), `ub` (F64, optional). Python's `stats.truncate`; returns its output. They are held by the `UnivariateDistribution` it returns. -/
+def truncate (X : NDArray) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
+  let answer ← Runtime.function 3566 "stats.truncate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "lb" lb) "ub" ub) (Runtime.given #[("device", device)] kwargs)
+  return { device := device, law := ← Held.array "stats.truncate" "law" answer }
+
+/-- The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3. Arrays: `law` (F64), `r` (F64), `n` (F64). Python's `stats.order_statistic`; returns its output. They are held by the `UnivariateDistribution` it returns. -/
+def orderStatistic (law : NDArray) (r : NDArray) (n : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
+  let answer ← Runtime.function 3567 "stats.order_statistic" (#[("law", (Option.some law)), ("r", (Option.some r)), ("n", (Option.some n))]) (Runtime.given #[("device", device)] kwargs)
+  return { device := device, law := ← Held.array "stats.order_statistic" "law" answer }
+
+/-- The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. Example: abs(Normal()) has the density 0.7979 at 0. Arrays: `law` (F64). Python's `stats.abs`; returns its output. They are held by the `UnivariateDistribution` it returns. -/
+def abs (law : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
+  let answer ← Runtime.function 3568 "stats.abs" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
+  return { device := device, law := ← Held.array "stats.abs" "law" answer }
+
+/-- The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1. Arrays: `law` (F64). Python's `stats.exp`; returns its output. They are held by the `UnivariateDistribution` it returns. -/
+def exp (law : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
+  let answer ← Runtime.function 3569 "stats.exp" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
+  return { device := device, law := ← Held.array "stats.exp" "law" answer }
+
+/-- The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. Example: log(Uniform(a=0, b=1)) has the mean -1. Arrays: `law` (F64). Python's `stats.log`; returns its output. They are held by the `UnivariateDistribution` it returns. -/
+def log (law : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO UnivariateDistribution := do
+  let answer ← Runtime.function 3570 "stats.log" (#[("law", (Option.some law))]) (Runtime.given #[("device", device)] kwargs)
+  return { device := device, law := ← Held.array "stats.log" "law" answer }
+
+/-- censored_data of one sample whose flagged values are lower bounds, as scipy.stats.CensoredData.right_censored(x, censored): the true value lies above. Example: right_censored([4, 24], [False, True]) is [[4, 4], [24, inf]]. Arrays: `x` (F64), `censored` (F64). Python's `stats.right_censored`; returns its output. They are held by the `CensoredData` it returns. -/
+def rightCensored (x : NDArray) (censored : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO CensoredData := do
+  let answer ← Runtime.function 3562 "stats.right_censored" (#[("x", (Option.some x)), ("censored", (Option.some censored))]) (Runtime.given #[("device", device)] kwargs)
+  return { device := device, interval := ← Held.array "stats.right_censored" "interval" answer }
+
+/-- censored_data of one sample whose flagged values are upper bounds, as scipy.stats.CensoredData.left_censored(x, censored): the true value lies below. Arrays: `x` (F64), `censored` (F64). Python's `stats.left_censored`; returns its output. They are held by the `CensoredData` it returns. -/
+def leftCensored (x : NDArray) (censored : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO CensoredData := do
+  let answer ← Runtime.function 3563 "stats.left_censored" (#[("x", (Option.some x)), ("censored", (Option.some censored))]) (Runtime.given #[("device", device)] kwargs)
+  return { device := device, interval := ← Held.array "stats.left_censored" "interval" answer }
+
+/-- censored_data of values known to lie between low and high, as scipy.stats.CensoredData.interval_censored(low, high); equal ends are a known value, an infinite end one known to lie on that side. Arrays: `low` (F64), `high` (F64). Python's `stats.interval_censored`; returns its output. They are held by the `CensoredData` it returns. -/
+def intervalCensored (low : NDArray) (high : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO CensoredData := do
+  let answer ← Runtime.function 3564 "stats.interval_censored" (#[("low", (Option.some low)), ("high", (Option.some high))]) (Runtime.given #[("device", device)] kwargs)
+  return { device := device, interval := ← Held.array "stats.interval_censored" "interval" answer }
+
+end Mojolearn.Stats
+
+namespace Mojolearn.Stats.Alpha
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "alpha")) (shape1 := some d.a) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Alpha
+
+namespace Mojolearn.Stats.Anglit
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "anglit")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Anglit
+
+namespace Mojolearn.Stats.Arcsine
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "arcsine")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Arcsine
+
+namespace Mojolearn.Stats.Argus
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "argus")) (shape1 := some d.chi) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Argus
+
+namespace Mojolearn.Stats.Bernoulli
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "bernoulli")) (shape1 := some d.p) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Bernoulli
+
+namespace Mojolearn.Stats.Beta
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "beta")) (shape1 := some d.a) (shape2 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Beta
+
+namespace Mojolearn.Stats.Betabinom
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "betabinom")) (shape1 := some d.n) (shape2 := some d.a) (shape3 := some d.b) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Betabinom
+
+namespace Mojolearn.Stats.Betanbinom
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "betanbinom")) (shape1 := some d.n) (shape2 := some d.a) (shape3 := some d.b) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Betanbinom
+
+namespace Mojolearn.Stats.Betaprime
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "betaprime")) (shape1 := some d.a) (shape2 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Betaprime
+
+namespace Mojolearn.Stats.Binom
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "binom")) (shape1 := some d.n) (shape2 := some d.p) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Binom
+
+namespace Mojolearn.Stats.Boltzmann
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "boltzmann")) (shape1 := some d.lambda_) (shape2 := some d.N) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Boltzmann
+
+namespace Mojolearn.Stats.Bradford
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "bradford")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Bradford
+
+namespace Mojolearn.Stats.Burr
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "burr")) (shape1 := some d.c) (shape2 := some d.d) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Burr
+
+namespace Mojolearn.Stats.Burr12
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "burr12")) (shape1 := some d.c) (shape2 := some d.d) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Burr12
+
+namespace Mojolearn.Stats.Cauchy
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "cauchy")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Cauchy
+
+namespace Mojolearn.Stats.Chi
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "chi")) (shape1 := some d.df) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Chi
+
+namespace Mojolearn.Stats.Chi2
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "chi2")) (shape1 := some d.df) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Chi2
+
+namespace Mojolearn.Stats.Cosine
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "cosine")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Cosine
+
+namespace Mojolearn.Stats.Crystalball
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "crystalball")) (shape1 := some d.beta) (shape2 := some d.m) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Crystalball
+
+namespace Mojolearn.Stats.Dgamma
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "dgamma")) (shape1 := some d.a) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Dgamma
+
+namespace Mojolearn.Stats.Dlaplace
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "dlaplace")) (shape1 := some d.a) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Dlaplace
+
+namespace Mojolearn.Stats.DparetoLognorm
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "dpareto_lognorm")) (shape1 := some d.u) (shape2 := some d.s) (shape3 := some d.a) (shape4 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.DparetoLognorm
+
+namespace Mojolearn.Stats.Dweibull
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "dweibull")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Dweibull
+
+namespace Mojolearn.Stats.Erlang
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "erlang")) (shape1 := some d.a) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Erlang
+
+namespace Mojolearn.Stats.Expon
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "expon")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Expon
+
+namespace Mojolearn.Stats.Exponnorm
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "exponnorm")) (shape1 := some d.K) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Exponnorm
+
+namespace Mojolearn.Stats.Exponpow
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "exponpow")) (shape1 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Exponpow
+
+namespace Mojolearn.Stats.Exponweib
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "exponweib")) (shape1 := some d.a) (shape2 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Exponweib
+
+namespace Mojolearn.Stats.F
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "f")) (shape1 := some d.dfn) (shape2 := some d.dfd) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.F
+
+namespace Mojolearn.Stats.Fatiguelife
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "fatiguelife")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Fatiguelife
+
+namespace Mojolearn.Stats.Fisk
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "fisk")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Fisk
+
+namespace Mojolearn.Stats.Foldcauchy
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "foldcauchy")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Foldcauchy
+
+namespace Mojolearn.Stats.Foldnorm
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "foldnorm")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Foldnorm
+
+namespace Mojolearn.Stats.Gamma
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "gamma")) (shape1 := some d.a) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Gamma
+
+namespace Mojolearn.Stats.Gausshyper
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "gausshyper")) (shape1 := some d.a) (shape2 := some d.b) (shape3 := some d.c) (shape4 := some d.z) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Gausshyper
+
+namespace Mojolearn.Stats.Genexpon
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "genexpon")) (shape1 := some d.a) (shape2 := some d.b) (shape3 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Genexpon
+
+namespace Mojolearn.Stats.Genextreme
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "genextreme")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Genextreme
+
+namespace Mojolearn.Stats.Gengamma
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "gengamma")) (shape1 := some d.a) (shape2 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Gengamma
+
+namespace Mojolearn.Stats.Genhalflogistic
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "genhalflogistic")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Genhalflogistic
+
+namespace Mojolearn.Stats.Genhyperbolic
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "genhyperbolic")) (shape1 := some d.p) (shape2 := some d.a) (shape3 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Genhyperbolic
+
+namespace Mojolearn.Stats.Geninvgauss
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "geninvgauss")) (shape1 := some d.p) (shape2 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Geninvgauss
+
+namespace Mojolearn.Stats.Genlogistic
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "genlogistic")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Genlogistic
+
+namespace Mojolearn.Stats.Gennorm
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "gennorm")) (shape1 := some d.beta) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Gennorm
+
+namespace Mojolearn.Stats.Genpareto
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "genpareto")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Genpareto
+
+namespace Mojolearn.Stats.Geom
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "geom")) (shape1 := some d.p) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Geom
+
+namespace Mojolearn.Stats.Gibrat
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "gibrat")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Gibrat
+
+namespace Mojolearn.Stats.Gompertz
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "gompertz")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Gompertz
+
+namespace Mojolearn.Stats.GumbelL
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "gumbel_l")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.GumbelL
+
+namespace Mojolearn.Stats.GumbelR
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "gumbel_r")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.GumbelR
+
+namespace Mojolearn.Stats.Halfcauchy
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "halfcauchy")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Halfcauchy
+
+namespace Mojolearn.Stats.Halfgennorm
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "halfgennorm")) (shape1 := some d.beta) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Halfgennorm
+
+namespace Mojolearn.Stats.Halflogistic
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "halflogistic")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Halflogistic
+
+namespace Mojolearn.Stats.Halfnorm
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "halfnorm")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Halfnorm
+
+namespace Mojolearn.Stats.Hypergeom
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "hypergeom")) (shape1 := some d.M) (shape2 := some d.n) (shape3 := some d.N) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Hypergeom
+
+namespace Mojolearn.Stats.Hypsecant
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "hypsecant")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Hypsecant
+
+namespace Mojolearn.Stats.Invgamma
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "invgamma")) (shape1 := some d.a) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Invgamma
+
+namespace Mojolearn.Stats.Invgauss
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "invgauss")) (shape1 := some d.mu) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Invgauss
+
+namespace Mojolearn.Stats.Invweibull
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "invweibull")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Invweibull
+
+namespace Mojolearn.Stats.Irwinhall
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "irwinhall")) (shape1 := some d.n) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Irwinhall
+
+namespace Mojolearn.Stats.JfSkewT
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "jf_skew_t")) (shape1 := some d.a) (shape2 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.JfSkewT
+
+namespace Mojolearn.Stats.Johnsonsb
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "johnsonsb")) (shape1 := some d.a) (shape2 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Johnsonsb
+
+namespace Mojolearn.Stats.Johnsonsu
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "johnsonsu")) (shape1 := some d.a) (shape2 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Johnsonsu
+
+namespace Mojolearn.Stats.Kappa3
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "kappa3")) (shape1 := some d.a) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Kappa3
+
+namespace Mojolearn.Stats.Kappa4
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "kappa4")) (shape1 := some d.h) (shape2 := some d.k) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Kappa4
+
+namespace Mojolearn.Stats.Ksone
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "ksone")) (shape1 := some d.n) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Ksone
+
+namespace Mojolearn.Stats.Kstwo
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "kstwo")) (shape1 := some d.n) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Kstwo
+
+namespace Mojolearn.Stats.Kstwobign
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "kstwobign")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Kstwobign
+
+namespace Mojolearn.Stats.Landau
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "landau")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Landau
+
+namespace Mojolearn.Stats.Laplace
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "laplace")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Laplace
+
+namespace Mojolearn.Stats.LaplaceAsymmetric
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "laplace_asymmetric")) (shape1 := some d.kappa) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.LaplaceAsymmetric
+
+namespace Mojolearn.Stats.Levy
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "levy")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Levy
+
+namespace Mojolearn.Stats.LevyL
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "levy_l")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.LevyL
+
+namespace Mojolearn.Stats.LevyStable
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "levy_stable")) (shape1 := some d.alpha) (shape2 := some d.beta) (loc := d.loc) (scale := d.scale) (shape3 := d.parameterization) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.LevyStable
+
+namespace Mojolearn.Stats.Loggamma
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "loggamma")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Loggamma
+
+namespace Mojolearn.Stats.Logistic
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "logistic")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Logistic
+
+namespace Mojolearn.Stats.Loglaplace
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "loglaplace")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Loglaplace
+
+namespace Mojolearn.Stats.Lognorm
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "lognorm")) (shape1 := some d.s) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Lognorm
+
+namespace Mojolearn.Stats.Logser
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "logser")) (shape1 := some d.p) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Logser
+
+namespace Mojolearn.Stats.Loguniform
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "loguniform")) (shape1 := some d.a) (shape2 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Loguniform
+
+namespace Mojolearn.Stats.Lomax
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "lomax")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Lomax
+
+namespace Mojolearn.Stats.Maxwell
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "maxwell")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Maxwell
+
+namespace Mojolearn.Stats.Mielke
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "mielke")) (shape1 := some d.k) (shape2 := some d.s) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Mielke
+
+namespace Mojolearn.Stats.Moyal
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "moyal")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Moyal
+
+namespace Mojolearn.Stats.Nakagami
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "nakagami")) (shape1 := some d.nu) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Nakagami
+
+namespace Mojolearn.Stats.Nbinom
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "nbinom")) (shape1 := some d.n) (shape2 := some d.p) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Nbinom
+
+namespace Mojolearn.Stats.Ncf
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "ncf")) (shape1 := some d.dfn) (shape2 := some d.dfd) (shape3 := some d.nc) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Ncf
+
+namespace Mojolearn.Stats.NchypergeomFisher
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "nchypergeom_fisher")) (shape1 := some d.M) (shape2 := some d.n) (shape3 := some d.N) (shape4 := some d.odds) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.NchypergeomFisher
+
+namespace Mojolearn.Stats.NchypergeomWallenius
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "nchypergeom_wallenius")) (shape1 := some d.M) (shape2 := some d.n) (shape3 := some d.N) (shape4 := some d.odds) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.NchypergeomWallenius
+
+namespace Mojolearn.Stats.Nct
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "nct")) (shape1 := some d.df) (shape2 := some d.nc) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Nct
+
+namespace Mojolearn.Stats.Ncx2
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "ncx2")) (shape1 := some d.df) (shape2 := some d.nc) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Ncx2
+
+namespace Mojolearn.Stats.Nhypergeom
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "nhypergeom")) (shape1 := some d.M) (shape2 := some d.n) (shape3 := some d.r) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Nhypergeom
+
+namespace Mojolearn.Stats.Norm
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "norm")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Norm
+
+namespace Mojolearn.Stats.Norminvgauss
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "norminvgauss")) (shape1 := some d.a) (shape2 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Norminvgauss
+
+namespace Mojolearn.Stats.Pareto
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "pareto")) (shape1 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Pareto
+
+namespace Mojolearn.Stats.Pearson3
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "pearson3")) (shape1 := some d.skew) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Pearson3
+
+namespace Mojolearn.Stats.Planck
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "planck")) (shape1 := some d.lambda_) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Planck
+
+namespace Mojolearn.Stats.Poisson
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "poisson")) (shape1 := some d.mu) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Poisson
+
+namespace Mojolearn.Stats.PoissonBinom
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "poisson_binom")) (shape1 := some d.p) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.PoissonBinom
+
+namespace Mojolearn.Stats.Powerlaw
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "powerlaw")) (shape1 := some d.a) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Powerlaw
+
+namespace Mojolearn.Stats.Powerlognorm
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "powerlognorm")) (shape1 := some d.c) (shape2 := some d.s) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Powerlognorm
+
+namespace Mojolearn.Stats.Powernorm
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "powernorm")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Powernorm
+
+namespace Mojolearn.Stats.Randint
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "randint")) (shape1 := some d.low) (shape2 := some d.high) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Randint
+
+namespace Mojolearn.Stats.Rayleigh
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "rayleigh")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Rayleigh
+
+namespace Mojolearn.Stats.Rdist
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "rdist")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Rdist
+
+namespace Mojolearn.Stats.Recipinvgauss
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "recipinvgauss")) (shape1 := some d.mu) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Recipinvgauss
+
+namespace Mojolearn.Stats.RelBreitwigner
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "rel_breitwigner")) (shape1 := some d.rho) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.RelBreitwigner
+
+namespace Mojolearn.Stats.Rice
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "rice")) (shape1 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Rice
+
+namespace Mojolearn.Stats.Semicircular
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "semicircular")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Semicircular
+
+namespace Mojolearn.Stats.Skellam
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "skellam")) (shape1 := some d.mu1) (shape2 := some d.mu2) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Skellam
+
+namespace Mojolearn.Stats.Skewcauchy
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "skewcauchy")) (shape1 := some d.a) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Skewcauchy
+
+namespace Mojolearn.Stats.Skewnorm
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "skewnorm")) (shape1 := some d.a) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Skewnorm
+
+namespace Mojolearn.Stats.StudentizedRange
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "studentized_range")) (shape1 := some d.k) (shape2 := some d.df) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.StudentizedRange
+
+namespace Mojolearn.Stats.T
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "t")) (shape1 := some d.df) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.T
+
+namespace Mojolearn.Stats.Trapezoid
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "trapezoid")) (shape1 := some d.c) (shape2 := some d.d) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Trapezoid
+
+namespace Mojolearn.Stats.Triang
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "triang")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Triang
+
+namespace Mojolearn.Stats.Truncexpon
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "truncexpon")) (shape1 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Truncexpon
+
+namespace Mojolearn.Stats.Truncnorm
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "truncnorm")) (shape1 := some d.a) (shape2 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Truncnorm
+
+namespace Mojolearn.Stats.Truncpareto
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "truncpareto")) (shape1 := some d.b) (shape2 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Truncpareto
+
+namespace Mojolearn.Stats.TruncweibullMin
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "truncweibull_min")) (shape1 := some d.c) (shape2 := some d.a) (shape3 := some d.b) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.TruncweibullMin
+
+namespace Mojolearn.Stats.Tukeylambda
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "tukeylambda")) (shape1 := some d.lam) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Tukeylambda
+
+namespace Mojolearn.Stats.Uniform
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "uniform")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Uniform
+
+namespace Mojolearn.Stats.Vonmises
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "vonmises")) (shape1 := some d.kappa) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Vonmises
+
+namespace Mojolearn.Stats.VonmisesLine
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "vonmises_line")) (shape1 := some d.kappa) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.VonmisesLine
+
+namespace Mojolearn.Stats.Wald
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "wald")) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Wald
+
+namespace Mojolearn.Stats.WeibullMax
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "weibull_max")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.WeibullMax
+
+namespace Mojolearn.Stats.WeibullMin
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "weibull_min")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.WeibullMin
+
+namespace Mojolearn.Stats.Wrapcauchy
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "wrapcauchy")) (shape1 := some d.c) (loc := d.loc) (scale := d.scale) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Wrapcauchy
+
+namespace Mojolearn.Stats.Yulesimon
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "yulesimon")) (shape1 := some d.alpha) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Yulesimon
+
+namespace Mojolearn.Stats.Zipf
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "zipf")) (shape1 := some d.a) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Zipf
+
+namespace Mojolearn.Stats.Zipfian
+
+/-- Python's `stats.make_distribution` of this distribution: the object with its parameters, shift and scale. -/
+def Frozen.law (d : Frozen) : IO _root_.Mojolearn.Stats.UnivariateDistribution :=
+  _root_.Mojolearn.Stats.makeDistribution (dist := .given (.text "zipfian")) (shape1 := some d.a) (shape2 := some d.n) (loc := d.loc) (device := d.device) (kwargs := d.kwargs)
+
+end Mojolearn.Stats.Zipfian

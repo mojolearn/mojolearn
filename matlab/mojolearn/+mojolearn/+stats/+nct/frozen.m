@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.nct.moment(order, held{:});
 d.entropy = @() mojolearn.stats.nct.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.nct.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.nct.rvs(held{:}, varargin{:});
+d.law = struct('name', 'nct', 'names', {{'df', 'nc', 'loc', 'scale', 'device'}}, 'targets', {{'shape1', 'shape2', 'loc', 'scale', 'device'}});
 end

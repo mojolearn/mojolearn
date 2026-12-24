@@ -23,4 +23,5 @@ d.mean = @() mojolearn.stats.bernoulli.mean(held{:});
 d.var = @() mojolearn.stats.bernoulli.var(held{:});
 d.std = @() mojolearn.stats.bernoulli.std(held{:});
 d.stats = @(varargin) mojolearn.stats.bernoulli.stats(held{:}, varargin{:});
+d.law = struct('name', 'bernoulli', 'names', {{'p', 'loc', 'device'}}, 'targets', {{'shape1', 'loc', 'device'}});
 end

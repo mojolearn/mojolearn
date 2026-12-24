@@ -23,4 +23,5 @@ d.mean = @() mojolearn.stats.geom.mean(held{:});
 d.var = @() mojolearn.stats.geom.var(held{:});
 d.std = @() mojolearn.stats.geom.std(held{:});
 d.stats = @(varargin) mojolearn.stats.geom.stats(held{:}, varargin{:});
+d.law = struct('name', 'geom', 'names', {{'p', 'loc', 'device'}}, 'targets', {{'shape1', 'loc', 'device'}});
 end

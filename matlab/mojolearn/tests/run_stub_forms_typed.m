@@ -410,27 +410,27 @@ typed_check(last_record(), {{'function sparse.csgraph.connected_components', {}}
 end
 
 function t_typed_function_61()
-% sparse.csgraph.breadth_first_order
-mojolearn.sparse.csgraph.breadth_first_order(typed_array(2, 0), int64(2));
-typed_check(last_record(), {{'function sparse.csgraph.breadth_first_order', {}}, {'array csgraph', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value i_start', {'kind=INT', 'integer=2'}}});
+% sparse.csgraph.breadth_first_tree
+mojolearn.sparse.csgraph.breadth_first_tree(typed_array(2, 0), int64(2), false);
+typed_check(last_record(), {{'function sparse.csgraph.breadth_first_tree', {}}, {'array csgraph', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value i_start', {'kind=INT', 'integer=2'}}, {'value directed', {'kind=BOOL', 'number=0'}}});
 end
 
 function t_typed_function_62()
-% datasets.make_blobs
-mojolearn.datasets.make_blobs('n_features', int64(3), 'shuffle', false);
-typed_check(last_record(), {{'function datasets.make_blobs', {}}, {'value n_features', {'kind=INT', 'integer=3'}}, {'value shuffle', {'kind=BOOL', 'number=0'}}});
+% sparse.csgraph.construct_dist_matrix
+mojolearn.sparse.csgraph.construct_dist_matrix(typed_array(2, 0), typed_array(2, 10), false, 0.5);
+typed_check(last_record(), {{'function sparse.csgraph.construct_dist_matrix', {}}, {'array graph', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array predecessors', {'rank=2', 'shape=2x2', 'sum=50'}}, {'value directed', {'kind=BOOL', 'number=0'}}, {'value null_value', {'kind=FLOAT', 'number=0.5'}}});
 end
 
 function t_typed_function_63()
-% datasets.make_circles
-mojolearn.datasets.make_circles('shuffle', false, 'noise', 0.5);
-typed_check(last_record(), {{'function datasets.make_circles', {}}, {'value shuffle', {'kind=BOOL', 'number=0'}}, {'value noise', {'kind=FLOAT', 'number=0.5'}}});
+% sparse.csgraph.csgraph_from_dense
+mojolearn.sparse.csgraph.csgraph_from_dense(typed_array(2, 0), 0.5, false);
+typed_check(last_record(), {{'function sparse.csgraph.csgraph_from_dense', {}}, {'array graph', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value null_value', {'kind=FLOAT', 'number=0.5'}}, {'value nan_null', {'kind=BOOL', 'number=0'}}});
 end
 
 function t_typed_function_64()
-% datasets.make_regression
-mojolearn.datasets.make_regression(int64(2), 'bias', 0.5, 'shuffle', false);
-typed_check(last_record(), {{'function datasets.make_regression', {}}, {'value n_samples', {'kind=INT', 'integer=2'}}, {'value bias', {'kind=FLOAT', 'number=0.5'}}, {'value shuffle', {'kind=BOOL', 'number=0'}}});
+% sparse.csgraph.yen
+mojolearn.sparse.csgraph.yen(typed_array(2, 0), int64(2), int64(2), int64(2), 'directed', false);
+typed_check(last_record(), {{'function sparse.csgraph.yen', {}}, {'array csgraph', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value source', {'kind=INT', 'integer=2'}}, {'value sink', {'kind=INT', 'integer=2'}}, {'value K', {'kind=INT', 'integer=2'}}, {'value directed', {'kind=BOOL', 'number=0'}}});
 end
 
 function t_typed_construction_1()

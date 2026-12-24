@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.gumbel_r.moment(order, held{:});
 d.entropy = @() mojolearn.stats.gumbel_r.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.gumbel_r.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.gumbel_r.rvs(held{:}, varargin{:});
+d.law = struct('name', 'gumbel_r', 'names', {{'loc', 'scale', 'device'}}, 'targets', {{'loc', 'scale', 'device'}});
 end

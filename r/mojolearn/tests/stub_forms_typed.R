@@ -330,24 +330,24 @@ test_that("sparse.csgraph.connected_components", {
   check(last_record(), list(list("function sparse.csgraph.connected_components", character(0)), list("array csgraph", c("rank=2", "shape=2x2", "sum=10")), list("value connection", c("kind=TEXT", "text=strong"))))
 })
 
-test_that("sparse.csgraph.breadth_first_order", {
-  mojolearn:::sparse_csgraph$breadth_first_order(csgraph = typed_array(2, 0), i_start = 2L)
-  check(last_record(), list(list("function sparse.csgraph.breadth_first_order", character(0)), list("array csgraph", c("rank=2", "shape=2x2", "sum=10")), list("value i_start", c("kind=INT", "integer=2"))))
+test_that("sparse.csgraph.breadth_first_tree", {
+  mojolearn:::sparse_csgraph$breadth_first_tree(csgraph = typed_array(2, 0), i_start = 2L, directed = FALSE)
+  check(last_record(), list(list("function sparse.csgraph.breadth_first_tree", character(0)), list("array csgraph", c("rank=2", "shape=2x2", "sum=10")), list("value i_start", c("kind=INT", "integer=2")), list("value directed", c("kind=BOOL", "number=0"))))
 })
 
-test_that("datasets.make_blobs", {
-  mojolearn:::datasets$make_blobs(n_features = 3L, shuffle = FALSE)
-  check(last_record(), list(list("function datasets.make_blobs", character(0)), list("value n_features", c("kind=INT", "integer=3")), list("value shuffle", c("kind=BOOL", "number=0"))))
+test_that("sparse.csgraph.construct_dist_matrix", {
+  mojolearn:::sparse_csgraph$construct_dist_matrix(graph = typed_array(2, 0), predecessors = typed_array(2, 10), directed = FALSE, null_value = 0.5)
+  check(last_record(), list(list("function sparse.csgraph.construct_dist_matrix", character(0)), list("array graph", c("rank=2", "shape=2x2", "sum=10")), list("array predecessors", c("rank=2", "shape=2x2", "sum=50")), list("value directed", c("kind=BOOL", "number=0")), list("value null_value", c("kind=FLOAT", "number=0.5"))))
 })
 
-test_that("datasets.make_circles", {
-  mojolearn:::datasets$make_circles(shuffle = FALSE, noise = 0.5)
-  check(last_record(), list(list("function datasets.make_circles", character(0)), list("value shuffle", c("kind=BOOL", "number=0")), list("value noise", c("kind=FLOAT", "number=0.5"))))
+test_that("sparse.csgraph.csgraph_from_dense", {
+  mojolearn:::sparse_csgraph$csgraph_from_dense(graph = typed_array(2, 0), null_value = 0.5, nan_null = FALSE)
+  check(last_record(), list(list("function sparse.csgraph.csgraph_from_dense", character(0)), list("array graph", c("rank=2", "shape=2x2", "sum=10")), list("value null_value", c("kind=FLOAT", "number=0.5")), list("value nan_null", c("kind=BOOL", "number=0"))))
 })
 
-test_that("datasets.make_regression", {
-  mojolearn:::datasets$make_regression(n_samples = 2L, bias = 0.5, shuffle = FALSE)
-  check(last_record(), list(list("function datasets.make_regression", character(0)), list("value n_samples", c("kind=INT", "integer=2")), list("value bias", c("kind=FLOAT", "number=0.5")), list("value shuffle", c("kind=BOOL", "number=0"))))
+test_that("sparse.csgraph.yen", {
+  mojolearn:::sparse_csgraph$yen(csgraph = typed_array(2, 0), source = 2L, sink = 2L, K = 2L, directed = FALSE)
+  check(last_record(), list(list("function sparse.csgraph.yen", character(0)), list("array csgraph", c("rank=2", "shape=2x2", "sum=10")), list("value source", c("kind=INT", "integer=2")), list("value sink", c("kind=INT", "integer=2")), list("value K", c("kind=INT", "integer=2")), list("value directed", c("kind=BOOL", "number=0"))))
 })
 
 test_that("IVFPQIndex", {

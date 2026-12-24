@@ -5,7 +5,7 @@ function varargout = chi2_contingency(varargin)
 %     observed: an array (F32).
 %     correction: Apply Yates' correction for continuity when there is one degree of freedom (bool, default true).
 %     lambda_: The power of the Cressie-Read power divergence, or the name of a member of the family; None is Pearson's chi-square (1) (int|float|bool|str|None, default null).
-%     method: Only None: the asymptotic chi-square p-value (estimator|None, default null).
+%     method: None (the asymptotic chi-square p-value), or a PermutationMethod or MonteCarloMethod: the share of random tables with the observed margins whose statistic is at least as large (a two-way table, with correction=False and lambda_=None; SciPy's dof is NaN then, here it stays the table's) (estimator|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: statistic, pvalue, dof, expected_freq
 %

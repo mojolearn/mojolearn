@@ -23,4 +23,5 @@ d.mean = @() mojolearn.stats.randint.mean(held{:});
 d.var = @() mojolearn.stats.randint.var(held{:});
 d.std = @() mojolearn.stats.randint.std(held{:});
 d.stats = @(varargin) mojolearn.stats.randint.stats(held{:}, varargin{:});
+d.law = struct('name', 'randint', 'names', {{'low', 'high', 'loc', 'device'}}, 'targets', {{'shape1', 'shape2', 'loc', 'device'}});
 end

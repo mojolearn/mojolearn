@@ -12,7 +12,7 @@ from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, func
 from mojo_api.functions import function_call_in_place
 from mojo_api.member import named_float, named_int, named_text, named_bool, Value
 from mojo_api.values import SchemaValue
-from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CALIBRATION_CALIBRATION_CURVE, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CLUSTER_AFFINITY_PROPAGATION, FN_CLUSTER_CLUSTER_OPTICS_DBSCAN, FN_CLUSTER_CLUSTER_OPTICS_XI, FN_CLUSTER_COMPUTE_OPTICS_GRAPH, FN_CLUSTER_DBSCAN, FN_CLUSTER_ESTIMATE_BANDWIDTH, FN_CLUSTER_GET_BIN_SEEDS, FN_CLUSTER_KMEANS_PLUSPLUS, FN_CLUSTER_K_MEANS, FN_CLUSTER_LINKAGE_TREE, FN_CLUSTER_MEAN_SHIFT, FN_CLUSTER_SPECTRAL_CLUSTERING, FN_CLUSTER_VQ_WHITEN, FN_CLUSTER_WARD_TREE, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_COVARIANCE_FAST_MCD, FN_COVARIANCE_GRAPHICAL_LASSO, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_CROSS_VENDOR_STATE_HASH, FN_CUMSUM, FN_DATASETS_MAKE_BLOBS, FN_DATASETS_MAKE_CIRCLES, FN_DATASETS_MAKE_REGRESSION, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_MEDIAN, FN_NEIGHBORS_GRAPH, FN_QUANTILE, FN_SPARSE_CSGRAPH_BREADTH_FIRST_ORDER, FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH
+from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CALIBRATION_CALIBRATION_CURVE, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CLUSTER_AFFINITY_PROPAGATION, FN_CLUSTER_CLUSTER_OPTICS_DBSCAN, FN_CLUSTER_CLUSTER_OPTICS_XI, FN_CLUSTER_COMPUTE_OPTICS_GRAPH, FN_CLUSTER_DBSCAN, FN_CLUSTER_ESTIMATE_BANDWIDTH, FN_CLUSTER_GET_BIN_SEEDS, FN_CLUSTER_KMEANS_PLUSPLUS, FN_CLUSTER_K_MEANS, FN_CLUSTER_LINKAGE_TREE, FN_CLUSTER_MEAN_SHIFT, FN_CLUSTER_SPECTRAL_CLUSTERING, FN_CLUSTER_VQ_WHITEN, FN_CLUSTER_WARD_TREE, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_COVARIANCE_FAST_MCD, FN_COVARIANCE_GRAPHICAL_LASSO, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_CROSS_VENDOR_STATE_HASH, FN_CUMSUM, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_MEDIAN, FN_NEIGHBORS_GRAPH, FN_QUANTILE, FN_SPARSE_CSGRAPH_BREADTH_FIRST_TREE, FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS, FN_SPARSE_CSGRAPH_CONSTRUCT_DIST_MATRIX, FN_SPARSE_CSGRAPH_CSGRAPH_FROM_DENSE, FN_SPARSE_CSGRAPH_YEN, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH
 from mojo_api.estimators_generated import BasicBlock, BatchNorm2d, BatchSource, CagraIndex, Cholesky, ConformalizedQuantileRegressor, Coordinator, CoxTimeVaryingFitter, CrossConformalRegressor, DRLearner, Embedding, GCNConv, HFConfig, Halton, IVFPQIndex, ImportedTreeModel, LeavePOut, LedoitWolf, LogisticRegressionPropensityModel, NearestNeighborMatch, PoissonDisk, QuadraticDiscriminantAnalysis, RBF, RealSHT, SAGEConv, SLearner, SafetensorsFile, Sobol, SplitConformalRegressor, StudentTCopula, TokenBatches, TokenizedCorpus, TransformedTargetRegressor
 from mojo_api.member import EstimatorList
 from mojo_api.estimators_generated import KMeans, Sequential
@@ -1314,83 +1314,89 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "sparse.csgraph.connected_components", String(e))
-    # sparse.csgraph.breadth_first_order
-    var keys60: List[String] = ["i_start"]
+    # sparse.csgraph.breadth_first_tree
+    var keys60: List[String] = ["i_start", "directed"]
     var values60 = List[SchemaValue]()
     values60.append(named_int(2))
+    values60.append(named_bool(False))
     var akeys60: List[String] = ["csgraph"]
     var arrays60 = List[FunctionArray]()
     arrays60.append(typed_array(2, 0.0))
-    var heads60: List[String] = ["function sparse.csgraph.breadth_first_order", "array csgraph", "value i_start"]
-    var parts60: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=2"]
+    var heads60: List[String] = ["function sparse.csgraph.breadth_first_tree", "array csgraph", "value i_start", "value directed"]
+    var parts60: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=2", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_SPARSE_CSGRAPH_BREADTH_FIRST_ORDER), keys60, values60, akeys60, arrays60)
+        _ = function_call(function_id(FN_SPARSE_CSGRAPH_BREADTH_FIRST_TREE), keys60, values60, akeys60, arrays60)
         if check(last_record(), heads60, parts60):
-            print("PASS", "sparse.csgraph.breadth_first_order")
+            print("PASS", "sparse.csgraph.breadth_first_tree")
         else:
             failures += 1
-            print("FAIL", "sparse.csgraph.breadth_first_order")
+            print("FAIL", "sparse.csgraph.breadth_first_tree")
     except e:
         failures += 1
-        print("FAIL", "sparse.csgraph.breadth_first_order", String(e))
-    # datasets.make_blobs
-    var keys61: List[String] = ["n_features", "shuffle"]
+        print("FAIL", "sparse.csgraph.breadth_first_tree", String(e))
+    # sparse.csgraph.construct_dist_matrix
+    var keys61: List[String] = ["directed", "null_value"]
     var values61 = List[SchemaValue]()
-    values61.append(named_int(3))
     values61.append(named_bool(False))
-    var akeys61: List[String] = []
+    values61.append(named_float(0.5))
+    var akeys61: List[String] = ["graph", "predecessors"]
     var arrays61 = List[FunctionArray]()
-    var heads61: List[String] = ["function datasets.make_blobs", "value n_features", "value shuffle"]
-    var parts61: List[String] = ["", "kind=INT|integer=3", "kind=BOOL|number=0"]
+    arrays61.append(typed_array(2, 0.0))
+    arrays61.append(typed_array(2, 10.0))
+    var heads61: List[String] = ["function sparse.csgraph.construct_dist_matrix", "array graph", "array predecessors", "value directed", "value null_value"]
+    var parts61: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "kind=BOOL|number=0", "kind=FLOAT|number=0.5"]
     try:
-        _ = function_call(function_id(FN_DATASETS_MAKE_BLOBS), keys61, values61, akeys61, arrays61)
+        _ = function_call(function_id(FN_SPARSE_CSGRAPH_CONSTRUCT_DIST_MATRIX), keys61, values61, akeys61, arrays61)
         if check(last_record(), heads61, parts61):
-            print("PASS", "datasets.make_blobs")
+            print("PASS", "sparse.csgraph.construct_dist_matrix")
         else:
             failures += 1
-            print("FAIL", "datasets.make_blobs")
+            print("FAIL", "sparse.csgraph.construct_dist_matrix")
     except e:
         failures += 1
-        print("FAIL", "datasets.make_blobs", String(e))
-    # datasets.make_circles
-    var keys62: List[String] = ["shuffle", "noise"]
+        print("FAIL", "sparse.csgraph.construct_dist_matrix", String(e))
+    # sparse.csgraph.csgraph_from_dense
+    var keys62: List[String] = ["null_value", "nan_null"]
     var values62 = List[SchemaValue]()
-    values62.append(named_bool(False))
     values62.append(named_float(0.5))
-    var akeys62: List[String] = []
+    values62.append(named_bool(False))
+    var akeys62: List[String] = ["graph"]
     var arrays62 = List[FunctionArray]()
-    var heads62: List[String] = ["function datasets.make_circles", "value shuffle", "value noise"]
-    var parts62: List[String] = ["", "kind=BOOL|number=0", "kind=FLOAT|number=0.5"]
+    arrays62.append(typed_array(2, 0.0))
+    var heads62: List[String] = ["function sparse.csgraph.csgraph_from_dense", "array graph", "value null_value", "value nan_null"]
+    var parts62: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_DATASETS_MAKE_CIRCLES), keys62, values62, akeys62, arrays62)
+        _ = function_call(function_id(FN_SPARSE_CSGRAPH_CSGRAPH_FROM_DENSE), keys62, values62, akeys62, arrays62)
         if check(last_record(), heads62, parts62):
-            print("PASS", "datasets.make_circles")
+            print("PASS", "sparse.csgraph.csgraph_from_dense")
         else:
             failures += 1
-            print("FAIL", "datasets.make_circles")
+            print("FAIL", "sparse.csgraph.csgraph_from_dense")
     except e:
         failures += 1
-        print("FAIL", "datasets.make_circles", String(e))
-    # datasets.make_regression
-    var keys63: List[String] = ["n_samples", "bias", "shuffle"]
+        print("FAIL", "sparse.csgraph.csgraph_from_dense", String(e))
+    # sparse.csgraph.yen
+    var keys63: List[String] = ["source", "sink", "K", "directed"]
     var values63 = List[SchemaValue]()
     values63.append(named_int(2))
-    values63.append(named_float(0.5))
+    values63.append(named_int(2))
+    values63.append(named_int(2))
     values63.append(named_bool(False))
-    var akeys63: List[String] = []
+    var akeys63: List[String] = ["csgraph"]
     var arrays63 = List[FunctionArray]()
-    var heads63: List[String] = ["function datasets.make_regression", "value n_samples", "value bias", "value shuffle"]
-    var parts63: List[String] = ["", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
+    arrays63.append(typed_array(2, 0.0))
+    var heads63: List[String] = ["function sparse.csgraph.yen", "array csgraph", "value source", "value sink", "value K", "value directed"]
+    var parts63: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=2", "kind=INT|integer=2", "kind=INT|integer=2", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_DATASETS_MAKE_REGRESSION), keys63, values63, akeys63, arrays63)
+        _ = function_call(function_id(FN_SPARSE_CSGRAPH_YEN), keys63, values63, akeys63, arrays63)
         if check(last_record(), heads63, parts63):
-            print("PASS", "datasets.make_regression")
+            print("PASS", "sparse.csgraph.yen")
         else:
             failures += 1
-            print("FAIL", "datasets.make_regression")
+            print("FAIL", "sparse.csgraph.yen")
     except e:
         failures += 1
-        print("FAIL", "datasets.make_regression", String(e))
+        print("FAIL", "sparse.csgraph.yen", String(e))
     # IVFPQIndex
     var eheads0: List[String] = ["construct IVFPQIndex", "value n_lists", "value n_probes", "value pq_dim"]
     var eparts0: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=INT|integer=2"]

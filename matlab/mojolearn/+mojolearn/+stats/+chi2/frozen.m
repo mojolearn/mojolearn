@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.chi2.moment(order, held{:});
 d.entropy = @() mojolearn.stats.chi2.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.chi2.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.chi2.rvs(held{:}, varargin{:});
+d.law = struct('name', 'chi2', 'names', {{'df', 'loc', 'scale', 'device'}}, 'targets', {{'shape1', 'loc', 'scale', 'device'}});
 end

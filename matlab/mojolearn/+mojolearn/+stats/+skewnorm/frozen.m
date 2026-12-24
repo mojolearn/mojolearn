@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.skewnorm.moment(order, held{:});
 d.entropy = @() mojolearn.stats.skewnorm.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.skewnorm.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.skewnorm.rvs(held{:}, varargin{:});
+d.law = struct('name', 'skewnorm', 'names', {{'a', 'loc', 'scale', 'device'}}, 'targets', {{'shape1', 'loc', 'scale', 'device'}});
 end

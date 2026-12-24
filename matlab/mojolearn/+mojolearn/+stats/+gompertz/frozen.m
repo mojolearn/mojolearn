@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.gompertz.moment(order, held{:});
 d.entropy = @() mojolearn.stats.gompertz.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.gompertz.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.gompertz.rvs(held{:}, varargin{:});
+d.law = struct('name', 'gompertz', 'names', {{'c', 'loc', 'scale', 'device'}}, 'targets', {{'shape1', 'loc', 'scale', 'device'}});
 end

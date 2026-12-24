@@ -46,6 +46,8 @@ static const char *ml_category_name(int64_t code) {
         case 8: return "FitFailedWarning";
         case 9: return "OptimizeWarning";
         case 10: return "ConstantInputWarning";
+        case 11: return "NearConstantInputWarning";
+        case 12: return "DegenerateDataWarning";
         default: return "Warning";
     }
 }

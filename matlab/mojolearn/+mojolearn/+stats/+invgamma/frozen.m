@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.invgamma.moment(order, held{:});
 d.entropy = @() mojolearn.stats.invgamma.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.invgamma.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.invgamma.rvs(held{:}, varargin{:});
+d.law = struct('name', 'invgamma', 'names', {{'a', 'loc', 'scale', 'device'}}, 'targets', {{'shape1', 'loc', 'scale', 'device'}});
 end

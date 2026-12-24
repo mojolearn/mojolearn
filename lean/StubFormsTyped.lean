@@ -227,18 +227,18 @@ def main : IO UInt32 := do
   case "sparse.csgraph.connected_components" do
     let _ ← Mojolearn.Sparse.Csgraph.connectedComponents (csgraph := (typedArray 2 0)) (connection := Arg.given (.text "strong"))
     return checkRecord (← lastRecord) [("function sparse.csgraph.connected_components", []), ("array csgraph", ["rank=2", "shape=2x2", "sum=10"]), ("value connection", ["kind=TEXT", "text=strong"])]
-  case "sparse.csgraph.breadth_first_order" do
-    let _ ← Mojolearn.Sparse.Csgraph.breadthFirstOrder (csgraph := (typedArray 2 0)) (iStart := Arg.given (.int 2))
-    return checkRecord (← lastRecord) [("function sparse.csgraph.breadth_first_order", []), ("array csgraph", ["rank=2", "shape=2x2", "sum=10"]), ("value i_start", ["kind=INT", "integer=2"])]
-  case "datasets.make_blobs" do
-    let _ ← Mojolearn.Datasets.makeBlobs (nFeatures := Arg.given (.int 3)) (shuffle := Arg.given (.bool false))
-    return checkRecord (← lastRecord) [("function datasets.make_blobs", []), ("value n_features", ["kind=INT", "integer=3"]), ("value shuffle", ["kind=BOOL", "number=0"])]
-  case "datasets.make_circles" do
-    let _ ← Mojolearn.Datasets.makeCircles (shuffle := Arg.given (.bool false)) (noise := Arg.given (.float 0.5))
-    return checkRecord (← lastRecord) [("function datasets.make_circles", []), ("value shuffle", ["kind=BOOL", "number=0"]), ("value noise", ["kind=FLOAT", "number=0.5"])]
-  case "datasets.make_regression" do
-    let _ ← Mojolearn.Datasets.makeRegression (nSamples := Arg.given (.int 2)) (bias := Arg.given (.float 0.5)) (shuffle := Arg.given (.bool false))
-    return checkRecord (← lastRecord) [("function datasets.make_regression", []), ("value n_samples", ["kind=INT", "integer=2"]), ("value bias", ["kind=FLOAT", "number=0.5"]), ("value shuffle", ["kind=BOOL", "number=0"])]
+  case "sparse.csgraph.breadth_first_tree" do
+    let _ ← Mojolearn.Sparse.Csgraph.breadthFirstTree (csgraph := (typedArray 2 0)) (iStart := Arg.given (.int 2)) (directed := Arg.given (.bool false))
+    return checkRecord (← lastRecord) [("function sparse.csgraph.breadth_first_tree", []), ("array csgraph", ["rank=2", "shape=2x2", "sum=10"]), ("value i_start", ["kind=INT", "integer=2"]), ("value directed", ["kind=BOOL", "number=0"])]
+  case "sparse.csgraph.construct_dist_matrix" do
+    let _ ← Mojolearn.Sparse.Csgraph.constructDistMatrix (graph := (typedArray 2 0)) (predecessors := (typedArray 2 10)) (directed := Arg.given (.bool false)) (nullValue := Arg.given (.float 0.5))
+    return checkRecord (← lastRecord) [("function sparse.csgraph.construct_dist_matrix", []), ("array graph", ["rank=2", "shape=2x2", "sum=10"]), ("array predecessors", ["rank=2", "shape=2x2", "sum=50"]), ("value directed", ["kind=BOOL", "number=0"]), ("value null_value", ["kind=FLOAT", "number=0.5"])]
+  case "sparse.csgraph.csgraph_from_dense" do
+    let _ ← Mojolearn.Sparse.Csgraph.csgraphFromDense (graph := (typedArray 2 0)) (nullValue := Arg.given (.float 0.5)) (nanNull := Arg.given (.bool false))
+    return checkRecord (← lastRecord) [("function sparse.csgraph.csgraph_from_dense", []), ("array graph", ["rank=2", "shape=2x2", "sum=10"]), ("value null_value", ["kind=FLOAT", "number=0.5"]), ("value nan_null", ["kind=BOOL", "number=0"])]
+  case "sparse.csgraph.yen" do
+    let _ ← Mojolearn.Sparse.Csgraph.yen (csgraph := (typedArray 2 0)) (source := Arg.given (.int 2)) (sink := Arg.given (.int 2)) (K := Arg.given (.int 2)) (directed := Arg.given (.bool false))
+    return checkRecord (← lastRecord) [("function sparse.csgraph.yen", []), ("array csgraph", ["rank=2", "shape=2x2", "sum=10"]), ("value source", ["kind=INT", "integer=2"]), ("value sink", ["kind=INT", "integer=2"]), ("value K", ["kind=INT", "integer=2"]), ("value directed", ["kind=BOOL", "number=0"])]
   case "IVFPQIndex" do
     let _ ← IVFPQIndex.new { nLists := Arg.given (.int 2), nProbes := Arg.given (.int 2), pqDim := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct IVFPQIndex", []), ("value n_lists", ["kind=INT", "integer=2"]), ("value n_probes", ["kind=INT", "integer=2"]), ("value pq_dim", ["kind=INT", "integer=2"])]

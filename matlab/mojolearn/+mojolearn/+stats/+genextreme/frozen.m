@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.genextreme.moment(order, held{:});
 d.entropy = @() mojolearn.stats.genextreme.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.genextreme.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.genextreme.rvs(held{:}, varargin{:});
+d.law = struct('name', 'genextreme', 'names', {{'c', 'loc', 'scale', 'device'}}, 'targets', {{'shape1', 'loc', 'scale', 'device'}});
 end

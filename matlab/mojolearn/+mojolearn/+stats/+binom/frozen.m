@@ -23,4 +23,5 @@ d.mean = @() mojolearn.stats.binom.mean(held{:});
 d.var = @() mojolearn.stats.binom.var(held{:});
 d.std = @() mojolearn.stats.binom.std(held{:});
 d.stats = @(varargin) mojolearn.stats.binom.stats(held{:}, varargin{:});
+d.law = struct('name', 'binom', 'names', {{'n', 'p', 'loc', 'device'}}, 'targets', {{'shape1', 'shape2', 'loc', 'device'}});
 end

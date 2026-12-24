@@ -23,4 +23,5 @@ d.mean = @() mojolearn.stats.poisson.mean(held{:});
 d.var = @() mojolearn.stats.poisson.var(held{:});
 d.std = @() mojolearn.stats.poisson.std(held{:});
 d.stats = @(varargin) mojolearn.stats.poisson.stats(held{:}, varargin{:});
+d.law = struct('name', 'poisson', 'names', {{'mu', 'loc', 'device'}}, 'targets', {{'shape1', 'loc', 'device'}});
 end

@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.maxwell.moment(order, held{:});
 d.entropy = @() mojolearn.stats.maxwell.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.maxwell.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.maxwell.rvs(held{:}, varargin{:});
+d.law = struct('name', 'maxwell', 'names', {{'loc', 'scale', 'device'}}, 'targets', {{'loc', 'scale', 'device'}});
 end

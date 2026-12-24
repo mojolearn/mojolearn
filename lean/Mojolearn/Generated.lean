@@ -243,6 +243,7 @@
 --   special.mathieu_b.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.pro_cv.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.obl_cv.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   stats.power: Lean: two arguments are kwargs in Lean
 import Mojolearn.Generated.Constants
 import Mojolearn.Generated.Estimators.Part00
 import Mojolearn.Generated.Estimators.Part01
@@ -291,6 +292,30 @@ import Mojolearn.Generated.Functions.Part28
 import Mojolearn.Generated.Functions.Part29
 import Mojolearn.Generated.Functions.Part30
 import Mojolearn.Generated.Functions.Part31
+import Mojolearn.Generated.Functions.Part32
+import Mojolearn.Generated.Functions.Part33
+import Mojolearn.Generated.Functions.Part34
+import Mojolearn.Generated.Functions.Part35
+import Mojolearn.Generated.Functions.Part36
+import Mojolearn.Generated.Functions.Part37
+import Mojolearn.Generated.Functions.Part38
+import Mojolearn.Generated.Functions.Part39
+import Mojolearn.Generated.Functions.Part40
+import Mojolearn.Generated.Functions.Part41
+import Mojolearn.Generated.Functions.Part42
+import Mojolearn.Generated.Functions.Part43
+import Mojolearn.Generated.Functions.Part44
+import Mojolearn.Generated.Functions.Part45
+import Mojolearn.Generated.Functions.Part46
+import Mojolearn.Generated.Functions.Part47
+import Mojolearn.Generated.Functions.Part48
+import Mojolearn.Generated.Functions.Part49
+import Mojolearn.Generated.Functions.Part50
+import Mojolearn.Generated.Functions.Part51
+import Mojolearn.Generated.Functions.Part52
+import Mojolearn.Generated.Functions.Part53
+import Mojolearn.Generated.Functions.Part54
+import Mojolearn.Generated.Functions.Part55
 import Mojolearn.Generated.Frozen
 import Mojolearn.Generated.Objects
 import Mojolearn.Generated.Constructors

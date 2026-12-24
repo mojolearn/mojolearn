@@ -6,7 +6,7 @@ function varargout = ansari(varargin)
 %     y: an array (F32).
 %     alternative: The alternative hypothesis; 'greater': the ratio of the scales of x and y is above 1 (str, default "two-sided").
 %     axis: The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample) (int|bool|tuple|list|None, default 0).
-%     method: How the p-value is computed: 'auto', 'asymptotic' or 'exact' (at most 1000 values) (str, default "auto").
+%     method: How the p-value is computed: 'auto', 'asymptotic', 'exact' (at most 1000 values), or a PermutationMethod: over the splits of the pooled values, all of them where n_resamples reaches their number (str|estimator, default "auto").
 %     nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out (a pair with either value NaN, where values are paired), 'raise' refuses (str, default "propagate").
 %     keepdims: Keep the reduced axis with length one (bool, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.logistic.moment(order, held{:});
 d.entropy = @() mojolearn.stats.logistic.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.logistic.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.logistic.rvs(held{:}, varargin{:});
+d.law = struct('name', 'logistic', 'names', {{'loc', 'scale', 'device'}}, 'targets', {{'loc', 'scale', 'device'}});
 end

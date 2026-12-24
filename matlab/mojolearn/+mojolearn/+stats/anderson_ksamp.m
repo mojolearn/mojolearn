@@ -4,7 +4,7 @@ function varargout = anderson_ksamp(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     samples: an array (F32), or a cell of them.
 %     variant: How equal values are counted: 'midrank' by half, 'right' up to and with them, 'continuous' as if there were none (str, default "midrank").
-%     method: Only None: the p-value is interpolated in the published table (None, default null).
+%     method: None: the p-value is interpolated in the published table. A PermutationMethod: over the ways to share the pooled values out among the samples, all of them where n_resamples reaches their number (estimator|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: statistic, pvalue
 %

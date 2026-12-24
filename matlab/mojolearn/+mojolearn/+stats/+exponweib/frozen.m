@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.exponweib.moment(order, held{:});
 d.entropy = @() mojolearn.stats.exponweib.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.exponweib.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.exponweib.rvs(held{:}, varargin{:});
+d.law = struct('name', 'exponweib', 'names', {{'a', 'c', 'loc', 'scale', 'device'}}, 'targets', {{'shape1', 'shape2', 'loc', 'scale', 'device'}});
 end

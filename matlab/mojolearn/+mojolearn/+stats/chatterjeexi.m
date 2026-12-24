@@ -6,7 +6,7 @@ function varargout = chatterjeexi(varargin)
 %     y: an array (F32).
 %     axis: The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample) (int|bool|tuple|list|None, default 0).
 %     y_continuous: y comes from a continuous distribution: it has no ties, and the simpler formulas hold (bool, default false).
-%     method: How the p-value is formed: 'asymptotic', the normal limit (str, default "asymptotic").
+%     method: How the p-value is formed: 'asymptotic', the normal limit, or a PermutationMethod: over the rearrangements of y, all of them where n_resamples reaches n! (str|estimator, default "asymptotic").
 %     nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves out a pair with either value NaN, 'raise' refuses (str, default "propagate").
 %     keepdims: Keep the reduced axis with length one (bool, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

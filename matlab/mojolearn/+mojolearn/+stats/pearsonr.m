@@ -5,7 +5,7 @@ function varargout = pearsonr(varargin)
 %     x: an array (F32).
 %     y: an array (F32).
 %     alternative: The alternative hypothesis: 'two-sided' (the correlation is nonzero), 'less' (negative) or 'greater' (positive) (str, default "two-sided").
-%     method: Only None: the p-value of r's exact beta distribution under the null hypothesis (estimator|None, default null).
+%     method: None (the p-value of r's exact beta distribution), a PermutationMethod (over the rearrangements of y, all of them where n_resamples reaches n!) or a MonteCarloMethod (over pairs of normal samples); with either r is formed in float64 (estimator|None, default null).
 %     axis: The axis along which the observations run; None takes each array flattened as one sample (int|bool|None, default 0).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: statistic, pvalue, n

@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.vonmises.moment(order, held{:});
 d.entropy = @() mojolearn.stats.vonmises.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.vonmises.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.vonmises.rvs(held{:}, varargin{:});
+d.law = struct('name', 'vonmises', 'names', {{'kappa', 'loc', 'scale', 'device'}}, 'targets', {{'shape1', 'loc', 'scale', 'device'}});
 end

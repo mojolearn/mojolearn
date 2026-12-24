@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.beta.moment(order, held{:});
 d.entropy = @() mojolearn.stats.beta.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.beta.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.beta.rvs(held{:}, varargin{:});
+d.law = struct('name', 'beta', 'names', {{'a', 'b', 'loc', 'scale', 'device'}}, 'targets', {{'shape1', 'shape2', 'loc', 'scale', 'device'}});
 end

@@ -276,21 +276,21 @@ end
         ML.SparseCsgraph.connected_components(typed_array(2, 0); connection = "strong")
         check(last_call(), [("function sparse.csgraph.connected_components", String[]), ("array csgraph", String["rank=2", "shape=2x2", "sum=10"]), ("value connection", String["kind=TEXT", "text=strong"])])
     end
-    @testset "sparse.csgraph.breadth_first_order" begin
-        ML.SparseCsgraph.breadth_first_order(typed_array(2, 0); i_start = 2)
-        check(last_call(), [("function sparse.csgraph.breadth_first_order", String[]), ("array csgraph", String["rank=2", "shape=2x2", "sum=10"]), ("value i_start", String["kind=INT", "integer=2"])])
+    @testset "sparse.csgraph.breadth_first_tree" begin
+        ML.SparseCsgraph.breadth_first_tree(typed_array(2, 0); i_start = 2, directed = false)
+        check(last_call(), [("function sparse.csgraph.breadth_first_tree", String[]), ("array csgraph", String["rank=2", "shape=2x2", "sum=10"]), ("value i_start", String["kind=INT", "integer=2"]), ("value directed", String["kind=BOOL", "number=0"])])
     end
-    @testset "datasets.make_blobs" begin
-        ML.Datasets.make_blobs(; n_features = 3, shuffle = false)
-        check(last_call(), [("function datasets.make_blobs", String[]), ("value n_features", String["kind=INT", "integer=3"]), ("value shuffle", String["kind=BOOL", "number=0"])])
+    @testset "sparse.csgraph.construct_dist_matrix" begin
+        ML.SparseCsgraph.construct_dist_matrix(typed_array(2, 0), typed_array(2, 10); directed = false, null_value = 0.5)
+        check(last_call(), [("function sparse.csgraph.construct_dist_matrix", String[]), ("array graph", String["rank=2", "shape=2x2", "sum=10"]), ("array predecessors", String["rank=2", "shape=2x2", "sum=50"]), ("value directed", String["kind=BOOL", "number=0"]), ("value null_value", String["kind=FLOAT", "number=0.5"])])
     end
-    @testset "datasets.make_circles" begin
-        ML.Datasets.make_circles(; shuffle = false, noise = 0.5)
-        check(last_call(), [("function datasets.make_circles", String[]), ("value shuffle", String["kind=BOOL", "number=0"]), ("value noise", String["kind=FLOAT", "number=0.5"])])
+    @testset "sparse.csgraph.csgraph_from_dense" begin
+        ML.SparseCsgraph.csgraph_from_dense(typed_array(2, 0); null_value = 0.5, nan_null = false)
+        check(last_call(), [("function sparse.csgraph.csgraph_from_dense", String[]), ("array graph", String["rank=2", "shape=2x2", "sum=10"]), ("value null_value", String["kind=FLOAT", "number=0.5"]), ("value nan_null", String["kind=BOOL", "number=0"])])
     end
-    @testset "datasets.make_regression" begin
-        ML.Datasets.make_regression(; n_samples = 2, bias = 0.5, shuffle = false)
-        check(last_call(), [("function datasets.make_regression", String[]), ("value n_samples", String["kind=INT", "integer=2"]), ("value bias", String["kind=FLOAT", "number=0.5"]), ("value shuffle", String["kind=BOOL", "number=0"])])
+    @testset "sparse.csgraph.yen" begin
+        ML.SparseCsgraph.yen(typed_array(2, 0); source = 2, sink = 2, K = 2, directed = false)
+        check(last_call(), [("function sparse.csgraph.yen", String[]), ("array csgraph", String["rank=2", "shape=2x2", "sum=10"]), ("value source", String["kind=INT", "integer=2"]), ("value sink", String["kind=INT", "integer=2"]), ("value K", String["kind=INT", "integer=2"]), ("value directed", String["kind=BOOL", "number=0"])])
     end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)

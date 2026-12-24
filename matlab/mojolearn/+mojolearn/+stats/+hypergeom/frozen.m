@@ -23,4 +23,5 @@ d.mean = @() mojolearn.stats.hypergeom.mean(held{:});
 d.var = @() mojolearn.stats.hypergeom.var(held{:});
 d.std = @() mojolearn.stats.hypergeom.std(held{:});
 d.stats = @(varargin) mojolearn.stats.hypergeom.stats(held{:}, varargin{:});
+d.law = struct('name', 'hypergeom', 'names', {{'M', 'n', 'N', 'loc', 'device'}}, 'targets', {{'shape1', 'shape2', 'shape3', 'loc', 'device'}});
 end

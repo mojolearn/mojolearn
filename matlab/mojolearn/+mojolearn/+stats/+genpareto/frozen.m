@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.genpareto.moment(order, held{:});
 d.entropy = @() mojolearn.stats.genpareto.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.genpareto.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.genpareto.rvs(held{:}, varargin{:});
+d.law = struct('name', 'genpareto', 'names', {{'c', 'loc', 'scale', 'device'}}, 'targets', {{'shape1', 'loc', 'scale', 'device'}});
 end

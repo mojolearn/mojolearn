@@ -2959,6 +2959,11 @@ def objects_text(plans):
                 lays += ["        if %s:" % arg, "            %s.put_array(%s, %s.take())" % (into, key, arg)]
             else:
                 form = fit_keyword_form(spec)
+                if form is None and (spec.get("type") == "refuse_unless_default"
+                                     or str(spec.get("value") or "").split("|") == ["None"]):
+                    # (integrate.Radau's jac_sparsity: a value only None may be given for is no Mojo argument, as
+                    # frozen_own_formals leaves expect's func out)
+                    continue
                 if form is None:
                     raise ValueError("mojo_template: %s takes %s, a value of no Mojo type" % (what, name))
                 if spec["required"]:

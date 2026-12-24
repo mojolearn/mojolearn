@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.halfcauchy.moment(order, held{:});
 d.entropy = @() mojolearn.stats.halfcauchy.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.halfcauchy.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.halfcauchy.rvs(held{:}, varargin{:});
+d.law = struct('name', 'halfcauchy', 'names', {{'loc', 'scale', 'device'}}, 'targets', {{'loc', 'scale', 'device'}});
 end

@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.pareto.moment(order, held{:});
 d.entropy = @() mojolearn.stats.pareto.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.pareto.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.pareto.rvs(held{:}, varargin{:});
+d.law = struct('name', 'pareto', 'names', {{'b', 'loc', 'scale', 'device'}}, 'targets', {{'shape1', 'loc', 'scale', 'device'}});
 end

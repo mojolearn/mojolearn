@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.weibull_min.moment(order, held{:});
 d.entropy = @() mojolearn.stats.weibull_min.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.weibull_min.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.weibull_min.rvs(held{:}, varargin{:});
+d.law = struct('name', 'weibull_min', 'names', {{'c', 'loc', 'scale', 'device'}}, 'targets', {{'shape1', 'loc', 'scale', 'device'}});
 end

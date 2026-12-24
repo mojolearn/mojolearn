@@ -4,7 +4,7 @@ function varargout = anderson(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32).
 %     dist: The family: 'norm', 'expon', 'logistic', 'gumbel_r', 'gumbel_l' (also 'gumbel' and 'extreme1') or 'weibull_min', the three-parameter Weibull (str, default "norm").
-%     method: How the p-value is computed: 'interpolate' (also None) (str|None, default "interpolate").
+%     method: How the p-value is computed: 'interpolate' (also None) in the published table, or a MonteCarloMethod: the share of samples drawn from the family, each fitted as x is, whose statistic is at least as large (every family but 'weibull_min') (str|estimator|None, default "interpolate").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: statistic, pvalue, critical_values, significance_level
 %

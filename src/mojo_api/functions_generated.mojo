@@ -257,6 +257,30 @@ comptime FN_SPARSE_CSGRAPH_SHORTEST_PATH = "sparse.csgraph.shortest_path"
 comptime FN_SPARSE_CSGRAPH_DIJKSTRA = "sparse.csgraph.dijkstra"
 #: The minimum spanning tree (a forest for a disconnected graph) of an undirected graph, as scipy.sparse.csgraph.minimum_spanning_tree: an edge weighs the smaller nonzero of csgraph[i, j] and csgraph[j, i]; a zero, infinite or NaN entry is no edge. Each tree edge is stored once at (lower node, higher node) of a CSR matrix; ties go by (weight, lower node, higher node), so every device returns the same tree.
 comptime FN_SPARSE_CSGRAPH_MINIMUM_SPANNING_TREE = "sparse.csgraph.minimum_spanning_tree"
+#: The tree of a breadth-first walk from i_start (scipy.sparse.csgraph.breadth_first_tree): the graph's edges from each node's predecessor in breadth_first_order to it, as an N x N sparse matrix with their weights. Example: from node 0 of [[0, 8, 0, 3], [0, 0, 2, 5], [0, 0, 0, 6], [0, 0, 0, 0]] the edges are 0-1 (8), 0-3 (3) and 1-2 (2).
+comptime FN_SPARSE_CSGRAPH_BREADTH_FIRST_TREE = "sparse.csgraph.breadth_first_tree"
+#: The tree of a depth-first walk from i_start (scipy.sparse.csgraph.depth_first_tree), as breadth_first_tree's with depth_first_order's walk, which runs on the CPU of every library. Example: from node 0 of [[0, 8, 0, 3], [0, 0, 2, 5], [0, 0, 0, 6], [0, 0, 0, 0]] the edges are 0-1 (8), 1-2 (2) and 2-3 (6).
+comptime FN_SPARSE_CSGRAPH_DEPTH_FIRST_TREE = "sparse.csgraph.depth_first_tree"
+#: The tree that a list of predecessors describes (scipy.sparse.csgraph.reconstruct_path): an edge from each node's predecessor to it, with the graph's weight. Raises ValueError when the graph has no such edge (SciPy stores a zero). Example: predecessors [-9999, 0, 1] of [[0, 1, 5], [0, 0, 2], [0, 0, 0]] give the edges 0-1 (1) and 1-2 (2).
+comptime FN_SPARSE_CSGRAPH_RECONSTRUCT_PATH = "sparse.csgraph.reconstruct_path"
+#: The distances along the paths that a table of predecessors describes (scipy.sparse.csgraph.construct_dist_matrix): one row a source, null_value where it names no path. Raises ValueError when a row does not lead back to its source. Example: for [[0, 1], [0, 0]] and predecessors [[-9999, 0], [-9999, -9999]] it is [[0, 1], [inf, 0]].
+comptime FN_SPARSE_CSGRAPH_CONSTRUCT_DIST_MATRIX = "sparse.csgraph.construct_dist_matrix"
+#: A dense graph as a sparse one (scipy.sparse.csgraph.csgraph_from_dense): every entry but null_value, and but a NaN and an infinite one unless nan_null or infinity_null is False. An entry of 0 is an edge when null_value is another number. Example: csgraph_from_dense([[0, 1], [2, 0]]) stores the 1 and the 2.
+comptime FN_SPARSE_CSGRAPH_CSGRAPH_FROM_DENSE = "sparse.csgraph.csgraph_from_dense"
+#: A sparse graph as a dense one (scipy.sparse.csgraph.csgraph_to_dense): null_value where there is no edge, and the smallest of the edges stored twice. Example: the graph of the edges 0-1 (1) and 1-0 (2) with null_value -1 is [[-1, 1], [2, -1]].
+comptime FN_SPARSE_CSGRAPH_CSGRAPH_TO_DENSE = "sparse.csgraph.csgraph_to_dense"
+#: A masked dense graph as a sparse one (scipy.sparse.csgraph.csgraph_from_masked): every entry whose mask is False, a 0 included. The masked array is given as its two parts (graph.data and graph.mask of a NumPy masked array). Example: [[0, 1], [2, 0]] with the diagonal masked stores the 1 and the 2.
+comptime FN_SPARSE_CSGRAPH_CSGRAPH_FROM_MASKED = "sparse.csgraph.csgraph_from_masked"
+#: A dense graph as a masked one (scipy.sparse.csgraph.csgraph_masked_from_dense): (data, mask), the two parts of a NumPy masked array; an entry is masked by csgraph_from_dense's rule. The input is never changed, whatever copy says. Example: for [[0, 1], [2, 0]] the mask is True on the diagonal.
+comptime FN_SPARSE_CSGRAPH_CSGRAPH_MASKED_FROM_DENSE = "sparse.csgraph.csgraph_masked_from_dense"
+#: A sparse graph as a masked dense one (scipy.sparse.csgraph.csgraph_to_masked): (data, mask), the two parts of a NumPy masked array, masked where there is no edge; the data there is 0. Example: the graph of one edge 0-1 (1) has the data [[0, 1], [0, 0]] and the mask [[True, False], [True, True]].
+comptime FN_SPARSE_CSGRAPH_CSGRAPH_TO_MASKED = "sparse.csgraph.csgraph_to_masked"
+#: A matching of the most pairs of rows and columns joined by an entry (scipy.sparse.csgraph.maximum_bipartite_matching), by searches from every node without a partner at once: perm_type 'row' answers the row matched to each column, 'column' the column matched to each row, -1 where there is none. Where several matchings have the most pairs, every device returns the same one (SciPy may return another). Example: for [[1, 1], [1, 0]] perm_type 'column' is [1, 0].
+comptime FN_SPARSE_CSGRAPH_MAXIMUM_BIPARTITE_MATCHING = "sparse.csgraph.maximum_bipartite_matching"
+#: The most rank that a matrix with these nonzero entries can have (scipy.sparse.csgraph.structural_rank): the pairs of maximum_bipartite_matching. Example: structural_rank([[1, 1], [0, 0]]) is 1.
+comptime FN_SPARSE_CSGRAPH_STRUCTURAL_RANK = "sparse.csgraph.structural_rank"
+#: The K shortest paths without a repeated node from source to sink (scipy.sparse.csgraph.yen), by Yen's method: their lengths, rising (fewer than K when there are fewer paths), and with return_predecessors a row of predecessors a path (-9999 for a node not on it). A weight may be negative; a negative cycle raises ValueError (SciPy: NegativeCycleError). Paths of one length come in the same order on every device. Example: from 0 to 2 of [[0, 1, 5], [0, 0, 2], [0, 0, 0]] the two lengths are [3, 5].
+comptime FN_SPARSE_CSGRAPH_YEN = "sparse.csgraph.yen"
 #: Shortest paths by Bellman and Ford's method, as scipy.sparse.csgraph.bellman_ford: weights may be negative. A cycle of negative weight that a source reaches is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].
 comptime FN_SPARSE_CSGRAPH_BELLMAN_FORD = "sparse.csgraph.bellman_ford"
 #: Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a ValueError (SciPy: NegativeCycleError). Suited to dense graphs: the work is the cube of the number of nodes whatever the edges. Unreachable nodes are inf; predecessors use -9999. Computed in float32: the same bits on every device. Example: floyd_warshall([[0, 4, 5], [0, 0, -3], [0, 0, 0]]) is [[0, 4, 1], [inf, 0, -3], [inf, inf, 0]].
@@ -474,6 +498,50 @@ comptime FN_CLUSTER_HIERARCHY_INCONSISTENT = "cluster.hierarchy.inconsistent"
 comptime FN_CLUSTER_HIERARCHY_OPTIMAL_LEAF_ORDERING = "cluster.hierarchy.optimal_leaf_ordering"
 #: The clusters of a linkage matrix at given cuts, as SciPy's scipy.cluster.hierarchy.cut_tree: one column per cut, holding each observation's cluster number. n_clusters names cuts by how many clusters remain, height by the distance below which merges are done; with neither, every cut from n clusters to one. Clusters are numbered from 0 in the order of their lowest observation. Merges are done in the order of their distance (of equal distances, the one farther down the tree first). Example: for single linkage of the points 0, 1, 3, 7, cut_tree(Z, n_clusters=[2, 3]) is [[0, 0], [0, 0], [0, 1], [1, 2]].
 comptime FN_CLUSTER_HIERARCHY_CUT_TREE = "cluster.hierarchy.cut_tree"
+#: Single (nearest point) linkage, as SciPy's scipy.cluster.hierarchy.single(y): linkage(y, 'single'). Example: single([[0], [1], [3], [7]]) is [[0, 1, 1, 2], [2, 4, 2, 3], [3, 5, 4, 4]].
+comptime FN_CLUSTER_HIERARCHY_SINGLE = "cluster.hierarchy.single"
+#: Complete (farthest point) linkage, as SciPy's scipy.cluster.hierarchy.complete(y): linkage(y, 'complete'). Example: complete([[0], [1], [3], [7]]) is [[0, 1, 1, 2], [2, 4, 3, 3], [3, 5, 7, 4]].
+comptime FN_CLUSTER_HIERARCHY_COMPLETE = "cluster.hierarchy.complete"
+#: Average (UPGMA) linkage, as SciPy's scipy.cluster.hierarchy.average(y): linkage(y, 'average'). Example: average([[0], [1], [3], [7]]) has the distances 1, 2.5 and 17/3.
+comptime FN_CLUSTER_HIERARCHY_AVERAGE = "cluster.hierarchy.average"
+#: Weighted (WPGMA) linkage, as SciPy's scipy.cluster.hierarchy.weighted(y): linkage(y, 'weighted'). Example: weighted([[0], [1], [3], [7]]) has the distances 1, 2.5 and 5.25.
+comptime FN_CLUSTER_HIERARCHY_WEIGHTED = "cluster.hierarchy.weighted"
+#: Centroid (UPGMC) linkage, as SciPy's scipy.cluster.hierarchy.centroid(y): linkage(y, 'centroid'). The distances must be Euclidean. Example: centroid([[0], [1], [3], [7]]) has the distances 1, 2.5 and 17/3.
+comptime FN_CLUSTER_HIERARCHY_CENTROID = "cluster.hierarchy.centroid"
+#: Median (WPGMC) linkage, as SciPy's scipy.cluster.hierarchy.median(y): linkage(y, 'median'). The distances must be Euclidean. Example: median([[0], [1], [3], [7]]) has the distances 1, 2.5 and 5.25.
+comptime FN_CLUSTER_HIERARCHY_MEDIAN = "cluster.hierarchy.median"
+#: Ward's (least added variance) linkage, as SciPy's scipy.cluster.hierarchy.ward(y): linkage(y, 'ward'). The distances must be Euclidean. Example: ward([[0], [1], [3], [7]]) has the distances 1, sqrt(25/3) and sqrt(289/6).
+comptime FN_CLUSTER_HIERARCHY_WARD = "cluster.hierarchy.ward"
+#: Flat clusters of observations in one call, as SciPy's scipy.cluster.hierarchy.fclusterdata: the distances of X by metric, linkage by method, then fcluster with t and criterion. Returns the cluster number (1, 2, ...) of each row. The criteria 'monocrit' and 'maxclust_monocrit' need fcluster's own monocrit argument and are refused here. Example: fclusterdata([[0], [1], [10], [11]], 2, criterion='distance') is [1, 1, 2, 2].
+comptime FN_CLUSTER_HIERARCHY_FCLUSTERDATA = "cluster.hierarchy.fclusterdata"
+#: The root node of each flat cluster, as SciPy's scipy.cluster.hierarchy.leaders(Z, T): (L, M), the node L[j] of the tree whose observations are exactly those of the cluster number M[j]. Raises ValueError when some cluster of T is not one subtree of Z. Example: for single linkage of the points 0, 1, 3, 7 and T = [1, 1, 1, 2], leaders(Z, T) is ([3, 5], [2, 1]).
+comptime FN_CLUSTER_HIERARCHY_LEADERS = "cluster.hierarchy.leaders"
+#: The greatest distance of each merge and the merges below it, as SciPy's scipy.cluster.hierarchy.maxdists(Z). For a monotonic Z these are its own distances. The values are float32 answered as float64. Example: maxdists([[0, 1, 3, 2], [2, 3, 2, 3]]) is [3, 3].
+comptime FN_CLUSTER_HIERARCHY_MAXDISTS = "cluster.hierarchy.maxdists"
+#: The greatest inconsistency coefficient of each merge and the merges below it, as SciPy's scipy.cluster.hierarchy.maxinconsts(Z, R): the last column of R taken over each subtree. The values are float32 answered as float64.
+comptime FN_CLUSTER_HIERARCHY_MAXINCONSTS = "cluster.hierarchy.maxinconsts"
+#: The greatest value of column i of the inconsistency matrix over each merge and the merges below it, as SciPy's scipy.cluster.hierarchy.maxRstat(Z, R, i). The values are float32 answered as float64.
+comptime FN_CLUSTER_HIERARCHY_MAXRSTAT = "cluster.hierarchy.maxRstat"
+#: Whether an array is a linkage matrix, as SciPy's scipy.cluster.hierarchy.is_valid_linkage: two dimensions, four columns, no negative number, no cluster of more than n observations, and every cluster used once, after it is formed. A NaN is a fault too, and a matrix of one row is tested like any other (SciPy tests neither). Example: is_valid_linkage([[0, 1, 1, 2], [0, 2, 3, 3]]) is False, for 0 is used twice.
+comptime FN_CLUSTER_HIERARCHY_IS_VALID_LINKAGE = "cluster.hierarchy.is_valid_linkage"
+#: Whether an array is an inconsistency matrix, as SciPy's scipy.cluster.hierarchy.is_valid_im: two dimensions, four columns, at least one row, no negative mean, standard deviation or count. Example: is_valid_im([[1, -1, 1, 0]]) is False.
+comptime FN_CLUSTER_HIERARCHY_IS_VALID_IM = "cluster.hierarchy.is_valid_im"
+#: Whether no merge is at a lower distance than the one before it, as SciPy's scipy.cluster.hierarchy.is_monotonic(Z). Example: is_monotonic([[0, 1, 3, 2], [2, 3, 2, 3]]) is False.
+comptime FN_CLUSTER_HIERARCHY_IS_MONOTONIC = "cluster.hierarchy.is_monotonic"
+#: Whether two labellings are the same partition under other names, as SciPy's scipy.cluster.hierarchy.is_isomorphic(T1, T2): two observations share a label in T1 exactly when they do in T2. Example: is_isomorphic([1, 1, 2], [5, 5, 3]) is True. (SciPy 1.18 answers True for [1, 2, 3, 4] and [1, 2, 1, 2], which are different partitions; here it is False.)
+comptime FN_CLUSTER_HIERARCHY_IS_ISOMORPHIC = "cluster.hierarchy.is_isomorphic"
+#: Whether a linkage matrix and condensed distances are of the same number of observations, as SciPy's scipy.cluster.hierarchy.correspond(Z, Y). Example: a Z of three merges and a Y of six distances are both of four observations.
+comptime FN_CLUSTER_HIERARCHY_CORRESPOND = "cluster.hierarchy.correspond"
+#: The number of observations of a linkage matrix, one more than its rows, as SciPy's scipy.cluster.hierarchy.num_obs_linkage(Z), which raises ValueError when Z is none. Example: num_obs_linkage([[0, 1, 1, 2], [2, 3, 2, 3]]) is 3.
+comptime FN_CLUSTER_HIERARCHY_NUM_OBS_LINKAGE = "cluster.hierarchy.num_obs_linkage"
+#: A linkage matrix of MATLAB as this module's, as SciPy's scipy.cluster.hierarchy.from_mlab_linkage(Z): cluster numbers from 0 instead of 1, and the size of each new cluster as a last column. An empty array comes back empty. Example: from_mlab_linkage([[1, 2, 1], [3, 4, 2]]) is [[0, 1, 1, 2], [2, 3, 2, 3]].
+comptime FN_CLUSTER_HIERARCHY_FROM_MLAB_LINKAGE = "cluster.hierarchy.from_mlab_linkage"
+#: A linkage matrix in MATLAB's form, as SciPy's scipy.cluster.hierarchy.to_mlab_linkage(Z): cluster numbers from 1, no sizes. Example: to_mlab_linkage([[0, 1, 1, 2], [2, 3, 2, 3]]) is [[1, 2, 1], [3, 4, 2]].
+comptime FN_CLUSTER_HIERARCHY_TO_MLAB_LINKAGE = "cluster.hierarchy.to_mlab_linkage"
+#: The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. rd must be False: the list SciPy adds with rd=True is these fields. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
+comptime FN_CLUSTER_HIERARCHY_TO_TREE = "cluster.hierarchy.to_tree"
+#: The order, coordinates, labels and colours of a linkage matrix's dendrogram, as SciPy's scipy.cluster.hierarchy.dendrogram(Z, no_plot=True) answers them; nothing is drawn, and the arguments that only say how to draw are refused. Leaves stand at 5, 15, 25, ...; link k goes through the points (icoord[k][j], dcoord[k][j]), j = 0 .. 3. truncate_mode 'lastp' keeps the last p merges' clusters as leaves, 'level' at most p levels below the root (SciPy leaves the first merge out of that rule; here it is under it). link_color_palette (not SciPy's: it sets this for a whole process with set_link_color_palette) names the colours of the subtrees below color_threshold. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] ivl is ['2', '0', '1'], icoord [[15, 15, 25, 25], [5, 5, 20, 20]] and dcoord [[0, 1, 1, 0], [0, 2, 2, 1]].
+comptime FN_CLUSTER_HIERARCHY_DENDROGRAM = "cluster.hierarchy.dendrogram"
 #: Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means).
 comptime FN_IMAGE_RESIZE = "image.resize"
 #: Scale an image or a volume by scale (skimage.transform.rescale).
@@ -524,8 +592,47 @@ comptime FN_INTEGRATE_SOLVE_BVP = "integrate.solve_bvp"
 comptime FN_INTEGRATE_NEWTON_COTES = "integrate.newton_cotes"
 #: Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table, made on the CPU for every device.
 comptime FN_INTEGRATE_LEBEDEV_RULE = "integrate.lebedev_rule"
+#: Begin an integration by Dormand and Prince's 5(4) pair, one step a call: what SciPy's RK45(fun, t0, y0, t_bound, ...) computes at its construction, the first evaluation of fun and the first step's size. The answer is a solver's state, which ode_step takes on; the object RK45 holds it. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of t, y and args' numbers. float32.
+comptime FN_INTEGRATE_RK45_START = "integrate.rk45_start"
+#: rk45_start by Bogacki and Shampine's 3(2) pair (SciPy's RK23).
+comptime FN_INTEGRATE_RK23_START = "integrate.rk23_start"
+#: rk45_start by Hairer, Norsett and Wanner's pair of order 8 (SciPy's DOP853).
+comptime FN_INTEGRATE_DOP853_START = "integrate.dop853_start"
+#: rk45_start by the implicit Runge-Kutta method Radau IIA of order 5, for stiff problems (SciPy's Radau); jac is solve_ivp's.
+comptime FN_INTEGRATE_RADAU_START = "integrate.radau_start"
+#: rk45_start by the backward differentiation formulas of variable order 1 to 5, for stiff problems (SciPy's BDF); jac is solve_ivp's.
+comptime FN_INTEGRATE_BDF_START = "integrate.bdf_start"
+#: rk45_start by LSODA, which goes from the Adams methods to BDF and back by itself (SciPy's LSODA); jac, lband, uband and min_step are solve_ivp's.
+comptime FN_INTEGRATE_LSODA_START = "integrate.lsoda_start"
+#: Take one step of an integration that a function such as rk45_start began, what SciPy's step() of a solver does: the arguments the start was given, then the state it (or the last step) answered. A step that cannot be taken answers status -1 with the state unchanged. Raises RuntimeError when status is not 0. The steps are those of solve_ivp, number for number.
+comptime FN_INTEGRATE_ODE_STEP = "integrate.ode_step"
+#: The two ends of a solver's last step, for its dense_output(). Raises RuntimeError before the first step. Example: ode_dense_output(0.5, 0.75) is (0.5, 0.75).
+comptime FN_INTEGRATE_ODE_DENSE_OUTPUT = "integrate.ode_dense_output"
+#: The solution inside a solver's last step, what SciPy's DenseOutput(t) computes: the method's own interpolant, the numbers solve_ivp gives at t_eval. at is one time or a 1-D array of them, in any order, from t_old to the time reached; SciPy goes on beyond them, which is refused here.
+comptime FN_INTEGRATE_ODE_DENSE_EVALUATE = "integrate.ode_dense_evaluate"
 #: Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds the m + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the highest power first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 - j). Returns the values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks for a derivative of that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints, False answers NaN there, 'periodic' repeats the whole. integrate.solve_bvp returns such a spline: ppoly(res.sol['c'], res.sol['x'], t) is the solution at t, a row a time. Example: ppoly([[1, 0], [0, 2], [0, 1]], [0, 1, 3], [0.5, 2]) gives [0.25, 3]. Every value is a thread on the GPU, and the same bits on every device.
 comptime FN_INTERPOLATE_PPOLY = "interpolate.ppoly"
+#: The Taylor polynomial of a function at x, found from values of the function only, SciPy's approximate_taylor_polynomial(f, x, degree, scale, order): the polynomial through f at order + 1 points that cluster at the ends of [x - scale, x + scale] (cos(pi i / n) of an even number n of them, cos(pi i / (n - 1)) of an odd one, so x is one, as SciPy's text says; its code takes cos(pi i / n) of an odd one too, so an f that is no polynomial of degree order can have slightly other coefficients there), cut to the degree asked for. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one number that answers one. The answer is the degree + 1 coefficients of the powers of the distance from x, the highest first: what SciPy's poly1d holds, whose leading zeros are kept here. The program runs at the points in parallel; the polynomial through those few values is a small table. An order above degree makes it nearer to the Taylor polynomial; an f that is a polynomial of degree order or less is met. float64, the same bits on every device. Example: of t^2 at x=1 with degree=2 and scale=1 it is [1, 2, 1].
+comptime FN_INTERPOLATE_APPROXIMATE_TAYLOR_POLYNOMIAL = "interpolate.approximate_taylor_polynomial"
+#: What SciPy's AAA(x, y, rtol=, max_terms=, clean_up=, clean_up_tol=) makes of data once: a rational function in barycentric form, sum of w_j f_j / (z - z_j) over the sum of w_j / (z - z_j). The support points z_j are taken from the data one a step, each where the approximation so far misses y the most (the first of equals; at the start the mean of y), and the weights w are the right singular vector of the smallest singular value of the matrix (y_i - f_j) / (x_i - z_j) over the other points. The steps end when the largest miss is at most rtol times the largest |y|, or at max_terms with a warning. A weight's sign is this library's choice, which changes no value. clean_up takes spurious poles away once, as aaa_clean_up does, with a warning that counts them. The choice of points is one chain; each step runs in parallel over the data. The answer is real where x and y are. float64, the same bits on every device. Example: of 1 / (x - 2) at five points of [-1, 1] two support points are enough, and the one pole is 2.
+comptime FN_INTERPOLATE_AAA_FIT = "interpolate.aaa_fit"
+#: The values of a rational function in barycentric form at points z of any shape, what SciPy's AAA computes when called: at a support point its value, at infinity the sum of w f over the sum of w, NaN at NaN. One thread a point on the GPU. Example: with the support points 0 and 1, the values -0.5 and -1 and the weights 2 and -1 (1 / (z - 2)) it is 1 at 3.
+comptime FN_INTERPOLATE_AAA_EVALUATE = "interpolate.aaa_evaluate"
+#: The poles of a rational function in barycentric form, SciPy's AAA.poles(): the finite zeros of the sum of w_j / (z - z_j), complex128, in the order of their real parts, then of their imaginary ones. A zero at infinity (SciPy's generalized eigenvalue problem can answer an enormous number for it) is left out. Example: the support points 0 and 1 with the weights 2 and -1 have the pole 2.
+comptime FN_INTERPOLATE_AAA_POLES = "interpolate.aaa_poles"
+#: The residues of a rational function in barycentric form at its poles, in aaa_poles' order, SciPy's AAA.residues(): the numerator there over the derivative of the denominator. Example: 1 / (z - 2), the support points 0 and 1, the values -0.5 and -1, the weights 2 and -1, has the residue 1.
+comptime FN_INTERPOLATE_AAA_RESIDUES = "interpolate.aaa_residues"
+#: The zeros of a rational function in barycentric form, SciPy's AAA.roots(): the finite zeros of the sum of w_j f_j / (z - z_j), complex128, ordered as aaa_poles'. A zero at infinity is left out. Example: the support points 0 and 1, the values 1 and -1 and the weights 1 and -1 have the zero 0.5.
+comptime FN_INTERPOLATE_AAA_ROOTS = "interpolate.aaa_roots"
+#: A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest support point is taken away, and the weights of the others are found again from the data. A warning counts them; without one the approximation comes back as it was. Example: the support points 0 and 1 of 1 / (x - 2) stay: its one pole has the residue 1.
+comptime FN_INTERPOLATE_AAA_CLEAN_UP = "interpolate.aaa_clean_up"
+#: The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
+comptime FN_INTERPOLATE_GENERATE_KNOTS = "interpolate.generate_knots"
+#: interpolate.generate_knots's knots is Python's list of arrays: FunctionOutputs.list("knots").
+#: The spline of degree k through the points of a curve in D dimensions, or (s above 0) one that smooths them, SciPy's make_splprep(x, w=, u=, ub=, ue=, k=, s=, t=, nest=, bc_type=): the knots t, the coefficients c with a row a coordinate, k, and the parameter u at each point. SciPy answers (spline, u); BSpline(t, c, k, axis=1) is that spline. Without u the parameter is the length of the chords up to a point over the whole length, from 0 to 1. s above 0 is the curve of the smallest jumps in its k-th derivative whose weighted squared distances from the points add up to s within a thousandth, on generate_knots' knots or on t, or without a knot inside where that already leaves s or less; where even the least-squares curve leaves more (nest, or the given t, holds too few knots), that is the answer, with a warning. bc_type='periodic' closes the curve. float64, the same bits on every device. Example: make_splprep([[0, 3, 3], [0, 0, 4]], k=1) has u = [0, 3/7, 1] and the points themselves as coefficients.
+comptime FN_INTERPOLATE_MAKE_SPLPREP = "interpolate.make_splprep"
+#: The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
+comptime FN_INTERPOLATE_SPLPREP = "interpolate.splprep"
 #: Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's barycentric_interpolate(xi, yi, x, axis, der=...), by the barycentric formula, whose value is accurate even for many nodes that cluster at the ends (Chebyshev's). The nodes must differ, 4096 at most. The weights are products over the nodes taken in an order drawn from rng, as SciPy's are, so that no part of a product leaves the range of the numbers; None is the fixed seed 0, so two calls agree. Float64, the same bits on every device. Example: barycentric_interpolate([0, 1, 2], [0, 1, 4], [3, 0.5]) gives [9, 0.25].
 comptime FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE = "interpolate.barycentric_interpolate"
 #: Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's krogh_interpolate(xi, yi, x, der, axis), by Newton's divided differences. A node given m times running stands for the value and the first m - 1 derivatives there, in that order in yi. At most 4096 nodes. Float64, the same bits on every device. Example: krogh_interpolate([0, 0, 1], [1, 0, 3], [2]) is [9]: 1 + 2 x^2 has the value 1 and the slope 0 at 0 and the value 3 at 1.
@@ -540,7 +647,7 @@ comptime FN_INTERPOLATE_KROGH_DERIVATIVES = "interpolate.krogh_derivatives"
 comptime FN_INTERPOLATE_LAGRANGE = "interpolate.lagrange"
 #: The Pade approximation p(x) / q(x) of a power series, SciPy's pade(an, m, n): an the series' coefficients, the constant first, m the order of q (at most 512), n the order of p (None: len(an) - 1 - m). p and q are answered as coefficients with the highest power first, q's constant 1 (the coef of SciPy's poly1d objects). LinAlgError when no such q exists. Example: pade([1, 1, 0.5], 1) is ([0.5, 1], [-0.5, 1]): (1 + x / 2) / (1 - x / 2) for e^x.
 comptime FN_INTERPOLATE_PADE = "interpolate.pade"
-#: Interpolate values on a rectangular grid, SciPy's interpn(points, values, xi, method, bounds_error, fill_value) (RegularGridInterpolator in one call), float64. points is one ascending or descending array an axis (up to 7), values (n1, ..., nd, ...), xi points of d coordinates along the last axis (a 1-D xi is one point, or points of one coordinate). method: 'linear'; 'nearest', a point halfway taking the lower place; 'slinear', 'cubic' and 'quintic', the tensor product of splines of degree 1, 3 and 5 with not-a-knot ends (the system of each axis solved in turn); 'pchip', the monotone cubic along the last axis, then along the one before of its values, and so on. A point outside raises ValueError; with bounds_error=False it takes fill_value, or with fill_value=None the end pieces. A point with a NaN answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interpn(([0, 1], [0, 2]), [[0, 2], [10, 12]], [[0.5, 1]]) is [6].
+#: Interpolate values on a rectangular grid, SciPy's interpn(points, values, xi, method, bounds_error, fill_value) (RegularGridInterpolator in one call), float64. points is one ascending or descending array an axis (up to 7), values (n1, ..., nd, ...), xi points of d coordinates along the last axis (a 1-D xi is one point, or points of one coordinate). method: 'linear'; 'nearest', a point halfway taking the lower place; 'slinear', 'cubic' and 'quintic', the tensor product of splines of degree 1, 3 and 5 with not-a-knot ends (the system of each axis solved in turn); 'pchip', the monotone cubic along the last axis, then along the one before of its values, and so on; 'splinef2d', RectBivariateSpline's surface through the data, for two dimensions only and without extrapolation: the values of 'cubic'. A point outside raises ValueError; with bounds_error=False it takes fill_value, or with fill_value=None the end pieces. A point with a NaN answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interpn(([0, 1], [0, 2]), [[0, 2], [10, 12]], [[0.5, 1]]) is [6].
 comptime FN_INTERPOLATE_INTERPN = "interpolate.interpn"
 #: Interpolate scattered points, SciPy's griddata(points, values, xi, method, fill_value, rescale), float64. points is (n, D) or, on a line, (n,). On a line all three methods run, as interp1d's of the sorted points: 'nearest', 'linear' and 'cubic' (the spline), with fill_value outside the points for the last two. In two and more dimensions 'nearest' answers the value at the nearest point (a KD tree over float32 coordinates; ties to the lower row); 'linear' is linear_nd_interpolator's surface over the points' Delaunay triangulation, and in the plane 'cubic' is clough_tocher_2d_interpolator's smooth one (with its tol and maxiter as they are when not given); outside the points' hull they answer fill_value. rescale divides each coordinate by its range first. The same bits on every device. Example: griddata([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]], method='nearest') is [7].
 comptime FN_INTERPOLATE_GRIDDATA = "interpolate.griddata"
@@ -612,6 +719,14 @@ comptime FN_INTERPOLATE_SPLINE_KNOTS = "interpolate.spline_knots"
 comptime FN_INTERPOLATE_SPLINE_COEFFS = "interpolate.spline_coeffs"
 #: How far a spline passes from one curve's data, the sum of (w (y - s(x)))^2, SciPy's UnivariateSpline.get_residual(). The sum is taken in blocks of 512, the same on every device. Example: for the line x and the data 0, 3 at 0 and 1, spline_residual([0, 1], [0, 3], [0, 0, 1, 1], [0, 1], 1) is 4.
 comptime FN_INTERPOLATE_SPLINE_RESIDUAL = "interpolate.spline_residual"
+#: The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. They are determined up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is in the proportion -1 : 2 : -2 : 1.
+comptime FN_INTERPOLATE_FLOATER_HORMANN_WEIGHTS = "interpolate.floater_hormann_weights"
+#: Evaluate Floater and Hormann's rational interpolant with the weights of floater_hormann_weights, as SciPy's FloaterHormannInterpolator(points, values, d=, axis=)(x): the barycentric formula, 4096 points at most. float64, the same bits on every device. Example: with d=1 the data [0, 2, 4] at [0, 1, 2] give 3 at 1.5, for a straight line is met exactly.
+comptime FN_INTERPOLATE_FLOATER_HORMANN_INTERPOLATE = "interpolate.floater_hormann_interpolate"
+#: The spline of degree k through data, or (s above 0) one that smooths them, SciPy's make_splrep(x, y, w=, xb=, xe=, k=, s=, t=, nest=, bc_type=), as t, c and k. s=0 is make_interp_spline(x, y, k, bc_type=bc_type). s above 0 is the spline of the smallest jumps in the k-th derivative (k from 1 to 5) whose weighted sum of squared residuals is s within a thousandth, on the last knots of generate_knots, whose text states SciPy's rule, or on t, every knot of the spline, to which none is added; where one polynomial (of a closed spline a constant) leaves s or less, that is the answer, without a knot inside. bc_type='periodic' joins the ends, with s above 0 too; 'not-a-knot' changes nothing there. Where even the least-squares spline on the knots leaves more than s (nest ended the search, or t holds too few), it is the answer, with a warning. float64, the same bits on every device. Example: make_splrep([0, 1, 2, 3], [0, 1, 3, 2], k=1, s=2) is the least-squares line, 0.3 at 0 and 2.7 at 3.
+comptime FN_INTERPOLATE_MAKE_SPLREP = "interpolate.make_splrep"
+#: Interpolate scattered data by radial basis functions without a polynomial, what SciPy's older Rbf(*args, function=, epsilon=, smooth=, norm=, mode=)(*xi) computes: the sum over the nodes of a function of the distance to each. args holds the nodes' coordinates, one array each, then the values; xi the coordinates asked for. function: 'multiquadric' (sqrt((r / epsilon)^2 + 1)), 'inverse' (1 over it), 'gaussian' (exp(-(r / epsilon)^2)), 'linear' (r), 'cubic', 'quintic' or 'thin_plate' (r^2 log r). epsilon None is about the mean distance between the nodes. smooth is taken from the system's diagonal. norm is the distance, by a name of SciPy's cdist; 'seuclidean' and 'mahalanobis' take the variances of the nodes, as SciPy does for the system, for the values too (where SciPy takes the points asked for into account), and 'russellrao', under which a point can be away from itself, counts that in the system as in the values (SciPy only in the values). A callable function or norm is not served. rbf_interpolator is the one for new code. float64, the same bits on every device. Example: the nodes 0 and 1 with values 0 and 1 give 0.25 at 0.25 with function='linear'.
+comptime FN_INTERPOLATE_RBF = "interpolate.rbf"
 #: A spline (t, c, k) as a piecewise polynomial (c, x) that ppoly evaluates, SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1].
 comptime FN_INTERPOLATE_PPOLY_FROM_SPLINE = "interpolate.ppoly_from_spline"
 #: Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k (at most 15) over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. Example: bspline([0, 0, 0, 1, 1, 1], [0, 0, 1], 2, [0.5, 1]) gives [0.25, 1], the values of x^2.
@@ -638,7 +753,7 @@ comptime FN_INTERPOLATE_MAKE_INTERP_SPLINE = "interpolate.make_interp_spline"
 comptime FN_INTERPOLATE_MAKE_LSQ_SPLINE = "interpolate.make_lsq_spline"
 #: The cubic smoothing spline of data, SciPy's make_smoothing_spline(x, y, w, lam, axis), as t, c and k, and the parameter used: the natural cubic spline that makes the sum of w (y - f(x))^2 plus lam times the integral of f''^2 least, by Reinsch's equations (five or more sites, positive weights). lam=None takes, for each curve, the parameter of the least generalized cross-validation score on (0, n]: 32 of them spread evenly in the logarithm from 1e-12 n, then 32 between the best one's neighbours, eight rounds (SciPy searches the same score by Brent's bounded method). Float64, the same bits on every device. Example: with y on a line the answer is that line for every lam.
 comptime FN_INTERPOLATE_MAKE_SMOOTHING_SPLINE = "interpolate.make_smoothing_spline"
-#: The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length) and the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 with s=0 is the periodic spline through the data (y[-1] and w[-1] are not used); with s above 0 or with t it raises NotImplementedError. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.
+#: The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length) and the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 is the periodic spline of the period x[-1] - x[0] (y[-1] and w[-1] are not used): through the data with s=0, on the knots t, or smoothed, on knots that make_splrep's rule adds. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.
 comptime FN_INTERPOLATE_SPLREP = "interpolate.splrep"
 #: The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. Example: data on a line give that line, residual 0.
 comptime FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT = "interpolate.univariate_spline_fit"
@@ -646,6 +761,58 @@ comptime FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT = "interpolate.univariate_spline_f
 comptime FN_INTERPOLATE_INTERPOLATED_UNIVARIATE_SPLINE_FIT = "interpolate.interpolated_univariate_spline_fit"
 #: The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, what SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k) makes of them: t (with its ends), c and k for splev and the weighted sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that are not ascending inside the interval or that leave a B-spline without a data site of its own. Example: lsq_univariate_spline_fit([0, 1, 2, 3, 4], [0, 1, 2, 1, 0], [2], k=1) meets the data: c begins 0, 2, 0.
 comptime FN_INTERPOLATE_LSQ_UNIVARIATE_SPLINE_FIT = "interpolate.lsq_univariate_spline_fit"
+#: A surface through or near scattered points as a tensor product of B-splines, SciPy's bisplrep(x, y, z, w, xb, xe, yb, ye, kx, ky, task, s, eps, tx, ty, ...): the knots tx and ty, the coefficients c, kx, ky (SciPy's tck) and fp, the weighted sum of squared distances. task=0 finds the knots: from the one polynomial over the whole rectangle on, a knot a round while the least-squares surface leaves fp above s (s=None is m - sqrt(2 m)). The knot goes into the interval, of either axis, whose points have the largest sum of squared weighted distances, at those points' mean place weighted by the squares; one more than ten times nearer to one end of its interval than to the other is not added and the next largest interval is taken. Then the surface of the smallest jumps in its highest derivatives whose fp is s within a thousandth is found on those knots. This is the rule that FITPACK's surfit is described by, computed here in this library's own way and not compared with its output, so the knots can differ. A warning says when s was not reached: at the most knots (nxest, nyest), with more coefficients than points, or with no place left for a knot; the answer is then the least-squares surface. task=1 goes on from the knots tx and ty of an earlier call, task=-1 is the least-squares surface on them; both hold every knot, the ends' too. Where the points do not determine a coefficient it is the one of the least-squares surface with the smallest coefficients. The search for knots is one chain; each fit runs in parallel. float64, the same bits on every device. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.
+comptime FN_INTERPOLATE_BISPLREP = "interpolate.bisplrep"
+#: The values of a surface, or of its partial derivative of orders dx and dy, at every pair of a place of x and one of y, SciPy's bisplev(x, y, tck, dx, dy): an array (len(x), len(y)), without an axis of one place. tck is what bisplrep answers (other languages give tx, ty, c, kx and ky). x and y ascend; a place outside the surface's rectangle takes the value at the nearest place of it, as FITPACK's. float64, the same bits on every device. Example: the surface x + 2 y on the unit square, coefficients 0, 2, 1, 3, is 1.5 at (0.5, 0.5).
+comptime FN_INTERPOLATE_BISPLEV = "interpolate.bisplev"
+#: What SciPy's SmoothBivariateSpline(x, y, z, w, bbox, kx, ky, s, eps) makes of scattered points once: the smoothing surface of bisplrep (its text states the rule of the knots) with s by default the number of points, right where 1 / w is the standard deviation of the data. Each axis has at most kx + 1 + sqrt(m / 2) knots, the ends' 2 (kx + 1) among them, as SciPy's: a bicubic surface has none inside below 50 points. A warning says when s was not reached; the least-squares surface on the knots there are is then the answer. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.
+comptime FN_INTERPOLATE_SMOOTH_BIVARIATE_SPLINE_FIT = "interpolate.smooth_bivariate_spline_fit"
+#: What SciPy's LSQBivariateSpline(x, y, z, tx, ty, w, bbox, kx, ky, eps) makes of scattered points once: the least-squares surface on the interior knots tx and ty. The rectangle is by default the data's; where a knot stands at its edge or beyond, that end is a mean knot gap further out, as SciPy's. Where the points do not determine a coefficient it is the one of the least-squares surface with the smallest coefficients. The answer's tx and ty hold the ends' knots too. Example: the corners of the unit square with the data 0, 1, 2, 3, no interior knot and kx=ky=1 give the coefficients 0, 1, 2, 3.
+comptime FN_INTERPOLATE_LSQ_BIVARIATE_SPLINE_FIT = "interpolate.lsq_bivariate_spline_fit"
+#: What SciPy's RectBivariateSpline(x, y, z, bbox, kx, ky, s, maxit) makes of a grid's data once: the tensor product of splines through z (len(x), len(y)), or (s above 0) one that smooths them. s=0: the spline through every column of z along x, then through every row of those coefficients along y, with SciPy's not-a-knot choice of the knots. s above 0: knots are added by generate_knots' rule on the squared distances of the rows or of the columns added up, a round to one axis, until the least-squares surface leaves less than s; then the jumps of the highest derivatives of both axes are made as small as s allows, within a thousandth. The answer reproduces a polynomial of the degrees kx and ky. float64, the same bits on every device. Example: z = [[0, 2], [1, 3]] on the unit square with kx=ky=1 has the coefficients 0, 2, 1, 3.
+comptime FN_INTERPOLATE_RECT_BIVARIATE_SPLINE_FIT = "interpolate.rect_bivariate_spline_fit"
+#: The values of a surface or of its partial derivative of orders dx and dy, what SciPy's BivariateSpline(x, y, dx, dy, grid) computes when called: with grid at every pair of a place of xi and one of yi, (len(xi), len(yi)); without it at the pairs themselves, xi and yi broadcast, SciPy's ev. A place outside the surface's rectangle takes the value at the nearest place of it. float64, the same bits on every device. Example: the surface x + 2 y on the unit square, coefficients 0, 2, 1, 3, is 1.5 at (0.5, 0.5).
+comptime FN_INTERPOLATE_BIVARIATE_SPLINE_EVALUATE = "interpolate.bivariate_spline_evaluate"
+#: The partial derivative of a surface as another surface, SciPy's BivariateSpline.partial_derivative(dx, dy): its knots, coefficients and degrees, kx - dx and ky - dy. Each order is below its axis's degree. Example: for the bicubic x^2 on the unit square dx=1 is 2 x, of degrees 2 and 3.
+comptime FN_INTERPOLATE_BIVARIATE_SPLINE_DERIVATIVE = "interpolate.bivariate_spline_derivative"
+#: The integral of a surface over the area from xa to xb and from ya to yb, SciPy's BivariateSpline.integral(xa, xb, ya, yb); outside the surface's rectangle nothing is counted. Example: x + 2 y over the unit square is 1.5.
+comptime FN_INTERPOLATE_BIVARIATE_SPLINE_INTEGRAL = "interpolate.bivariate_spline_integral"
+#: The weighted sum of the squared distances of data from a surface, the sum of (w (z - s(x, y)))^2, SciPy's BivariateSpline.get_residual(): of points, or, for a z of two dimensions, of the grid of x and y. A surface made of knots and coefficients (a derivative too) has no data, and AttributeError says so. Example: for the surface x + 2 y and the data 0 and 2 at (0, 0) and (1, 1) it is 1.
+comptime FN_INTERPOLATE_BIVARIATE_SPLINE_RESIDUAL = "interpolate.bivariate_spline_residual"
+#: The knots of both axes of a surface, the ends' among them, SciPy's BivariateSpline.get_knots(). Example: of the surface through the corners of the unit square, [0, 0, 1, 1] twice.
+comptime FN_INTERPOLATE_BIVARIATE_SPLINE_KNOTS = "interpolate.bivariate_spline_knots"
+#: The coefficients of a surface, one behind the other, checked against its knots, SciPy's BivariateSpline.get_coeffs(). Example: of x + 2 y on the unit square, 0, 2, 1, 3.
+comptime FN_INTERPOLATE_BIVARIATE_SPLINE_COEFFS = "interpolate.bivariate_spline_coeffs"
+#: What SciPy's SmoothSphereBivariateSpline(theta, phi, r, w, s, eps) makes of points on a sphere once: a bicubic function of the angle from the pole (theta, 0 to pi) and the longitude (phi, 0 to 2 pi) that goes once around, has one value and one gradient at each pole, and leaves a weighted sum of squared distances of s within a thousandth. Where the weighted mean leaves s or less it is that constant. The knots are added by bisplrep's rule, the longitude beginning with one at pi, and held to 8 + sqrt(m / 2) an axis. ValueError where s is not reached. The answer's tx are theta's knots, ty phi's. Example: the data 2, 2, 2 anywhere give the constant 2: 16 coefficients.
+comptime FN_INTERPOLATE_SMOOTH_SPHERE_BIVARIATE_SPLINE_FIT = "interpolate.smooth_sphere_bivariate_spline_fit"
+#: What SciPy's LSQSphereBivariateSpline(theta, phi, r, tt, tp, w, eps) makes of points on a sphere once: the least-squares bicubic function on the interior knots tt (between 0 and pi) and tp (between 0 and 2 pi, one at least), going once around, with one value and one gradient at each pole. Where the points do not determine a coefficient it is the one of the least-squares function with the smallest coefficients. The answer's tx and ty hold every knot. Example: data that are all 2 give the coefficients 2.
+comptime FN_INTERPOLATE_LSQ_SPHERE_BIVARIATE_SPLINE_FIT = "interpolate.lsq_sphere_bivariate_spline_fit"
+#: What SciPy's RectSphereBivariateSpline(u, v, r, s, pole_continuity, pole_values, pole_exact, pole_flat) makes of a grid's data on a sphere once: u the angles from the pole, inside (0, pi), v the longitudes, from v[0] in [-pi, pi) to less than v[0] + 2 pi, r (len(u), len(v)). The bicubic function goes once around and has one value at each pole, and with pole_continuity one gradient there, which pole_flat makes 0; each of the four takes one value for both poles or a pair. s=0 meets the data: at a pole without a value the function has the mean of the nearest row (FITPACK's first estimate of it), a value given is met; the gradient is the one that fits the nearest row best. s above 0 smooths: pole_exact values are met, others count as a datum each, a pole without one is free, and the knots are added by bisplrep's rule at the data's weighted places (FITPACK's spgrid takes grid places), so they can differ from SciPy's. Example: data that are all 2 give the coefficients 2.
+comptime FN_INTERPOLATE_RECT_SPHERE_BIVARIATE_SPLINE_FIT = "interpolate.rect_sphere_bivariate_spline_fit"
+#: The values of a function on a sphere or of its partial derivative of orders dtheta and dphi, what SciPy's three spherical classes compute when called with (theta, phi, dtheta, dphi, grid): bivariate_spline_evaluate with ValueError for a theta outside [0, pi] and a phi outside the turn that the function was fitted on. Example: a constant 2 is 2 everywhere.
+comptime FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_EVALUATE = "interpolate.sphere_bivariate_spline_evaluate"
+#: The weighted sum of the squared distances of data on a sphere from a function there, get_residual() of SciPy's spherical classes: of points, or, for an r of two dimensions, of the grid of theta and phi. (SciPy's RectSphereBivariateSpline adds the poles' own.) Example: for the constant 2 and the data 1 and 4 it is 5.
+comptime FN_INTERPOLATE_SPHERE_BIVARIATE_SPLINE_RESIDUAL = "interpolate.sphere_bivariate_spline_residual"
+#: The knots, coefficients and degrees of a tensor-product spline in several dimensions, checked and laid out as ndbspline takes them: what SciPy's NdBSpline(t, c, k) does when it is made. The answer's t is one array with a row an axis, the shorter ones filled up with NaN; k has a degree an axis. At most 7 axes.
+comptime FN_INTERPOLATE_NDBSPLINE_FIT = "interpolate.ndbspline_fit"
+#: Evaluate a tensor-product spline in several dimensions, or a partial derivative of it, SciPy's NdBSpline(t, c, k)(xi, nu=, extrapolate=) in one call: the sum of c[i1, ..., iD] B(x1; i1, t1) ... B(xD; iD, tD), nu the order of the derivative along each axis. A point outside an axis's [t[k], t[n]] goes on with the end pieces, or with extrapolate=False is NaN. float64, one thread a point on the GPU, the same bits on every device. Example: with t = ([0, 0, 1, 1], [0, 0, 1, 1]), k = 1 and c = [[0, 2], [1, 3]] (x + 2 y) the value at (0.5, 0.25) is 1.
+comptime FN_INTERPOLATE_NDBSPLINE = "interpolate.ndbspline"
+#: The partial derivative of a tensor-product spline as another one, SciPy's NdBSpline.derivative(nu): along each axis the coefficients' differences as splder takes them. An axis differentiated more often than its degree makes the spline 0, of degree 0 on that axis's knots. Example: of x + 2 y on the unit square nu = (0, 1) is the constant 2.
+comptime FN_INTERPOLATE_NDBSPLINE_DERIVATIVE = "interpolate.ndbspline_derivative"
+#: The matrix of the products of B-splines at points, SciPy's NdBSpline.design_matrix(xvals, t, k, extrapolate), as the data, indices and indptr of a CSR matrix with a row a point, and its shape: the column of B(x1; i1) ... B(xD; iD) is the place of (i1, ..., iD) in row-major order. ValueError for a point outside the knots with extrapolate=False. Example: at (0.25, 0.5) over t = ([0, 0, 1, 1], [0, 0, 1, 1]) with k = 1 the row is 0.375, 0.375, 0.125, 0.125.
+comptime FN_INTERPOLATE_NDBSPLINE_DESIGN_MATRIX = "interpolate.ndbspline_design_matrix"
+#: The coefficients and breakpoints of a piecewise tensor-product polynomial, checked and laid out as ndppoly takes them: what SciPy's NdPPoly(c, x) does when it is made. The answer's x is one array with a row an axis, the shorter ones filled up with NaN. At most 7 axes, whose powers are at most 112 together.
+comptime FN_INTERPOLATE_NDPPOLY_FIT = "interpolate.ndppoly_fit"
+#: Evaluate a piecewise tensor-product polynomial, or a partial derivative of it, SciPy's NdPPoly(c, x)(xnew, nu, extrapolate) in one call. In the piece that holds the point the value is the sum of c[j1, ..., i1, ...] times the products of (x - x[i])^(k - 1 - j) of the axes. A piece is half open, the last one closed; beyond the breakpoints the end pieces go on, or with extrapolate=False the value is NaN. float64, one thread a point on the GPU, the same bits on every device. Example: c = [[[[1]], [[0]]], [[[0]], [[2]]]] on [0, 1] x [0, 1] is x y + 2: 2.125 at (0.5, 0.25).
+comptime FN_INTERPOLATE_NDPPOLY = "interpolate.ndppoly"
+#: The partial derivative of a piecewise tensor-product polynomial as another one, SciPy's NdPPoly.derivative(nu); a negative order is an antiderivative. Example: of x y on [0, 1] x [0, 1] nu = (1, 0) is y.
+comptime FN_INTERPOLATE_NDPPOLY_DERIVATIVE = "interpolate.ndppoly_derivative"
+#: The antiderivative of a piecewise tensor-product polynomial as another one, SciPy's NdPPoly.antiderivative(nu): along each axis taken nu times, continuous and zero at the first breakpoint; a negative order is a derivative. Example: of the constant 1 on [0, 1] x [0, 1] nu = (1, 0) is x.
+comptime FN_INTERPOLATE_NDPPOLY_ANTIDERIVATIVE = "interpolate.ndppoly_antiderivative"
+#: The integral of a piecewise tensor-product polynomial over a box, SciPy's NdPPoly.integrate(ranges, extrapolate): ranges has a row (a, b) an axis. An end beyond the breakpoints goes on with the end pieces, or with extrapolate=False the integral is NaN. Example: x y + 2 over the unit square is 2.25.
+comptime FN_INTERPOLATE_NDPPOLY_INTEGRATE = "interpolate.ndppoly_integrate"
+#: The integral of a piecewise tensor-product polynomial along one axis, from a to b, as the polynomial of the axes left, SciPy's NdPPoly.integrate_1d(a, b, axis, extrapolate). Of one axis c is the integral itself and x is empty. Example: x y + 2 along the first axis from 0 to 1 is y / 2 + 2.
+comptime FN_INTERPOLATE_NDPPOLY_INTEGRATE_1D = "interpolate.ndppoly_integrate_1d"
 #: Solve the isotonic regression model (scikit-learn's isotonic_regression), float32: the monotone sequence nearest y in weighted least squares, in y's given order, clipped to [y_min, y_max]. The body of IsotonicRegression(y_min=y_min, y_max=y_max, increasing=increasing).fit_transform(arange(n), y, sample_weight).
 comptime FN_ISOTONIC_ISOTONIC_REGRESSION = "isotonic.isotonic_regression"
 #: Determine whether y is monotonically correlated with x (scikit-learn's check_increasing): True when Spearman's rank correlation of (x, y) is >= 0, False otherwise and when x or y is constant (no correlation is defined: scikit-learn's rho is NaN). The sign is exact (the rank products are summed in integers), the body IsotonicRegression(increasing='auto') decides its direction with.
@@ -740,6 +907,8 @@ comptime FN_LINALG_LU = "linalg.lu"
 comptime FN_LINALG_NULL_SPACE = "linalg.null_space"
 #: Compute an orthonormal basis of the range of a matrix (scipy.linalg.orth): the columns of Q, (M, K), are the left singular vectors of A whose singular values are above rcond * max(s) (linalg.svd's), in the order of the singular values, K the effective rank. A is (M, N), or a stack (..., M, N) whose matrices must have one rank. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is max(M, N) times float32's epsilon for every input dtype. Raises ValueError for an A of fewer than two dimensions, for a stack with no matrix or whose ranks differ, or for an infinity or NaN. Example: orth([[2, 0, 0], [0, 5, 0]]) is [[0, 1], [1, 0]].
 comptime FN_LINALG_ORTH = "linalg.orth"
+#: Balance a square matrix (scipy.linalg.matrix_balance): B = T^-1 A T, where T permutes the eigenvalues that stand alone to the ends (permute) and scales the rest by powers of 2 until each row's norm is near its column's (scale). Returns (B, T), or with separate=True the scales and the permutation in T's place: (B, scale, perm), where SciPy pairs the last two. A real matrix; float32 is answered as float32. The scales are chosen in float64 on the CPU, each step from the one before, also in a GPU library, which says so in a notice; the bits are the same everywhere. Raises ValueError for a matrix that is not square, or an infinity or NaN. Example: matrix_balance([[1, 64], [1, 1]]) is ([[1, 8], [8, 1]], [[8, 0], [0, 1]]).
+comptime FN_LINALG_MATRIX_BALANCE = "linalg.matrix_balance"
 #: Matrix square root (scipy.linalg.sqrtm): the principal square root X, X @ X = A, whose eigenvalues have a non-negative real part. A is (N, N), or a stack (..., N, N) taken matrix by matrix. The result is float32 when no eigenvalue of any A is negative, complex64 for the whole call otherwise. The square root is taken on A's complex Schur form by the recurrence of the triangular matrix, one order on every device, so the same bits come out on the CPU and on every GPU. A singular A may have no square root: the call then warns (RuntimeWarning) that the result may be inaccurate, as SciPy does. Differences from SciPy: the result is float32 or complex64 (float64 input is converted once), and a one-element A of fewer than two dimensions gives [[sqrt(a)]]. Raises LinAlgError when A is not square, ValueError for an infinity or NaN. Example: sqrtm([[1, 3], [1, 4]]) is [[0.7559, 1.1339], [0.3780, 1.8898]].
 comptime FN_LINALG_SQRTM = "linalg.sqrtm"
 #: Matrix logarithm (scipy.linalg.logm): the principal logarithm L, expm(L) = A, whose eigenvalues have an imaginary part in (-pi, pi]. A is (N, N), or a stack (..., N, N) taken matrix by matrix. The result is float32 when no eigenvalue of any A is negative, complex64 for the whole call otherwise. The logarithm is taken on A's complex Schur form by inverse scaling and squaring, one order on every device, so the same bits come out on the CPU and on every GPU. A singular A has no logarithm: the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: the result is float32 or complex64 (float64 input is converted once). Raises ValueError when A is not square or holds an infinity or NaN. Example: logm([[1, 3], [1, 4]]) is [[-1.0257, 2.0514], [0.6838, 1.0257]].
@@ -1573,6 +1742,26 @@ comptime FN_OPTIMIZE_LEAST_SQUARES = "optimize.least_squares"
 comptime FN_OPTIMIZE_CURVE_FIT = "optimize.curve_fit"
 #: Solve argmin |A x - b|_2 over x >= 0 (SciPy's nnls), float32, by Lawson and Hanson's active-set method. Returns x, (n,), and rnorm, the 2-norm of the residual. Example: nnls([[1, 0], [1, 0], [0, 1]], [2, 1, 1]) gives x = (1.5, 1), rnorm = 0.7071068. Differences from SciPy: values are float32 (SciPy answers float64), so a column enters only when it lowers the residual by more than float32's rounding. It runs on the CPU for every device (each step depends on the last; the products with A use every core). Raises ValueError, in SciPy's words, for an A that is not a matrix, a b of another length and values that are not finite, and RuntimeError when maxiter steps are not enough.
 comptime FN_OPTIMIZE_NNLS = "optimize.nnls"
+#: Find a root of n functions of n variables by Broyden's first method (SciPy's broyden1), root's method 'broyden1' under SciPy's older name: F is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. Returns the root. float32, the same bits on every device. Raises RuntimeError when maxiter iterations do not converge, where SciPy raises NoConvergence. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1).
+comptime FN_OPTIMIZE_BROYDEN1 = "optimize.broyden1"
+#: Find a root of n functions of n variables by Broyden's second method, which updates the inverse of the Jacobian (SciPy's broyden2), root's method 'broyden2' under SciPy's older name; the arguments are broyden1's. float32, the same bits on every device.
+comptime FN_OPTIMIZE_BROYDEN2 = "optimize.broyden2"
+#: Find a root of n functions of n variables by Anderson mixing over the last M steps (SciPy's anderson), root's method 'anderson' under SciPy's older name; the other arguments are broyden1's. float32, the same bits on every device.
+comptime FN_OPTIMIZE_ANDERSON = "optimize.anderson"
+#: Find a root of n functions of n variables by Newton steps that a Krylov solver finds (SciPy's newton_krylov), root's method 'krylov' under SciPy's older name, with the program's exact Jacobian products, so rdiff, SciPy's difference step, must be None. method names the solver of the steps. The other arguments are broyden1's. float32, the same bits on every device.
+comptime FN_OPTIMIZE_NEWTON_KRYLOV = "optimize.newton_krylov"
+#: Find a root of n functions of n variables with the fixed Jacobian -1 / alpha (SciPy's linearmixing), root's method 'linearmixing' under SciPy's older name; the other arguments are broyden1's. float32, the same bits on every device.
+comptime FN_OPTIMIZE_LINEARMIXING = "optimize.linearmixing"
+#: Find a root of n functions of n variables by Broyden's method with a diagonal Jacobian (SciPy's diagbroyden), root's method 'diagbroyden' under SciPy's older name; the other arguments are broyden1's. float32, the same bits on every device.
+comptime FN_OPTIMIZE_DIAGBROYDEN = "optimize.diagbroyden"
+#: Find a root of n functions of n variables with a diagonal Jacobian tuned as the solve goes on (SciPy's excitingmixing), root's method 'excitingmixing' under SciPy's older name; the other arguments are broyden1's. float32, the same bits on every device.
+comptime FN_OPTIMIZE_EXCITINGMIXING = "optimize.excitingmixing"
+#: Find a root of f in the interval [a, b] by Brent's method with hyperbolic extrapolation (SciPy's brenth), float32: root_scalar's method 'brenth' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+comptime FN_OPTIMIZE_BRENTH = "optimize.brenth"
+#: Find a root of f in the interval [a, b] by Ridders' method (SciPy's ridder), float32: root_scalar's method 'ridder' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+comptime FN_OPTIMIZE_RIDDER = "optimize.ridder"
+#: Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k, the Newton-quadratic steps of an iteration, must be 1. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+comptime FN_OPTIMIZE_TOMS748 = "optimize.toms748"
 #: Minimize a function by Nelder and Mead's simplex method (SciPy's fmin), float32: minimize(method='Nelder-Mead') under its older name and return form. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. Returns the minimizer xopt; full_output=True returns fopt, iter, funcalls and warnflag (0 converged, 1 maxfun reached, 2 maxiter reached) after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Difference from SciPy: disp is 0, since nothing is printed.
 comptime FN_OPTIMIZE_FMIN = "optimize.fmin"
 #: Minimize a function by Powell's method, without derivatives (SciPy's fmin_powell), float32: minimize(method='Powell') under its older name and return form. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. Returns the minimizer xopt; full_output=True returns fopt, direc, iter, funcalls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Difference from SciPy: disp is 0, since nothing is printed.
@@ -1601,6 +1790,20 @@ comptime FN_OPTIMIZE_GOLDEN = "optimize.golden"
 comptime FN_OPTIMIZE_BRACKET = "optimize.bracket"
 #: Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, absent where it is singular), nfev, fvec, mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given; the solve runs on the CPU for every device. Raises TypeError, in SciPy's words, for fewer residuals than variables.
 comptime FN_OPTIMIZE_LEASTSQ = "optimize.leastsq"
+#: The state of a quasi-Newton approximation of n variables before its first update, what initialize(n, approx_type) of SciPy's BFGS and SR1 makes: the identity. Example: quasi_newton_start(2, 'inv_hess') is ([[1, 0], [0, 1]], 1, 1).
+comptime FN_OPTIMIZE_QUASI_NEWTON_START = "optimize.quasi_newton_start"
+#: Update an approximation of a Hessian or of its inverse by Broyden, Fletcher, Goldfarb and Shanno's formula, what update(delta_x, delta_grad) of SciPy's BFGS does. A step without curvature is left out, or damped with exception_strategy='damp_update'. float64. Example: from the identity with init_scale=1 the step (1, 0) with the change (2, 0) gives [[2, 0], [0, 1]].
+comptime FN_OPTIMIZE_BFGS_UPDATE = "optimize.bfgs_update"
+#: Update an approximation of a Hessian or of its inverse by the symmetric rank one formula, what update(delta_x, delta_grad) of SciPy's SR1 does; a step whose denominator is too small is left out. float64. Example: from the identity with init_scale=1 the step (1, 0) with the change (3, 0) gives [[3, 0], [0, 1]].
+comptime FN_OPTIMIZE_SR1_UPDATE = "optimize.sr1_update"
+#: The product of a quasi-Newton approximation with a vector, dot(p) of SciPy's BFGS and SR1. Example: quasi_newton_dot([[2, 0], [0, 1]], [1, 1]) is [2, 1].
+comptime FN_OPTIMIZE_QUASI_NEWTON_DOT = "optimize.quasi_newton_dot"
+#: A copy of a quasi-Newton approximation, get_matrix() of SciPy's BFGS and SR1. Example: quasi_newton_matrix([[2, 0], [0, 1]]) is the same matrix.
+comptime FN_OPTIMIZE_QUASI_NEWTON_MATRIX = "optimize.quasi_newton_matrix"
+#: The product of L-BFGS's approximate inverse Hessian with a vector, or with each column of a matrix, from the pairs it keeps (SciPy's LbfgsInvHessProduct(sk, yk) @ x), by Nocedal's two loops. float64. Example: lbfgs_inverse_product([[1, 0]], [[2, 0]], [1, 1]) is [0.5, 1].
+comptime FN_OPTIMIZE_LBFGS_INVERSE_PRODUCT = "optimize.lbfgs_inverse_product"
+#: L-BFGS's approximate inverse Hessian as a dense matrix, SciPy's LbfgsInvHessProduct(sk, yk).todense(). Example: lbfgs_inverse_dense([[1, 0]], [[2, 0]]) is [[0.5, 0], [0, 1]].
+comptime FN_OPTIMIZE_LBFGS_INVERSE_DENSE = "optimize.lbfgs_inverse_dense"
 #: Find a root of n functions of n variables (SciPy's root), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. method: 'hybr' (the default: Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian), 'lm' (Levenberg-Marquardt, least_squares' own; fun may then answer more values than it takes), 'broyden1', 'broyden2', 'anderson', 'krylov' (Newton steps by the inner_method named, LGMRES by default, with exact Jacobian products),'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'. x0 is (n,), or (B, n): a batch of starts solved at once, each answer then with a leading axis B. Returns SciPy's OptimizeResult: x, success, status (not for 'df-sane'), message, fun, nfev and method; njev, fjac, r and qtf for 'hybr'; nit for the methods after 'lm'; inner_method for 'krylov'. options takes SciPy's numbers for the method: xtol, maxfev, factor ('hybr'); xtol, ftol, gtol, maxiter ('lm'); nit, maxiter, ftol, fatol, xtol, xatol, and alpha, max_rank, to_retain, M, w0, alphamax, inner_maxiter, outer_k given directly where SciPy nests them in jac_options; ftol, fatol, maxfev, M, sigma_eps, sigma_0 ('df-sane'). Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol of 'hybr' below 4.8e-7 and an ftol of 'df-sane' below 9.5e-7 are taken as those; the options that set how SciPy differences the function (eps, band, col_deriv, rdiff) change nothing, since the derivatives are the program's own; inner_maxiter is also the length of LGMRES' cycle, which SciPy fixes at its default, 30. With 'lm' the solve runs on the CPU for every device. Raises ValueError, in SciPy's words, for an unknown method and a wrong line search, and TypeError when the program does not answer as many values as it takes.
 comptime FN_OPTIMIZE_ROOT = "optimize.root"
 #: Find a root of n functions of n variables (SciPy's fsolve), float32, by Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian: root's 'hybr' under its older name and signature. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. x0 is (n,), or (B, n) for a batch of starts. Returns the root; full_output=True returns after it the values of SciPy's infodict one by one (nfev, njev, fvec, fjac, r, qtf), then ier and mesg. Without full_output a start that did not converge gives SciPy's RuntimeWarning. Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol below 4.8e-7 is taken as that. Raises TypeError when the program does not answer as many values as it takes.
@@ -1868,6 +2071,60 @@ comptime FN_SIGNAL_TFR_ARRAY_MULTITAPER = "signal.tfr_array_multitaper"
 comptime FN_SIGNAL_MULTITAPER_JACKKNIFE = "signal.multitaper_jackknife"
 #: The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
 comptime FN_SIGNAL_COVARIANCES = "signal.covariances"
+#: A second-order filter that removes one frequency (scipy.signal.iirnotch): (b, a). float64, the same on every machine. Raises ValueError when w0 is not between 0 and fs / 2. Example: iirnotch(0.5, 1) is ([0.5, 0, 0.5], [1, 0, 0]).
+comptime FN_SIGNAL_IIRNOTCH = "signal.iirnotch"
+#: A second-order filter that keeps one frequency (scipy.signal.iirpeak): (b, a). float64, the same on every machine. Example: iirpeak(0.5, 1) is ([0.5, 0, -0.5], [1, 0, 0]).
+comptime FN_SIGNAL_IIRPEAK = "signal.iirpeak"
+#: A comb filter that removes ('notch') or keeps ('peak') w0 and its multiples (scipy.signal.iircomb): (b, a). fs must be a multiple of w0. pass_zero sets the comb's teeth at 0 or between. float64, the same on every machine. Example: iircomb(0.5, 2) has b [0.5, 0, 0, 0, -0.5] and a [1, 0, 0, 0, 0].
+comptime FN_SIGNAL_IIRCOMB = "signal.iircomb"
+#: A gammatone filter, a model of the ear's response at one frequency (scipy.signal.gammatone): (b, a), of gain 1 there. ftype 'fir' samples the impulse response (order 4 and 0.015 fs taps, at least 15, when not given), 'iir' is Slaney's fourth-order digital filter, which has no order or numtaps to choose: giving one is a warning. float64, the same on every machine.
+comptime FN_SIGNAL_GAMMATONE = "signal.gammatone"
+#: N frequencies that show an analog filter's response, equally spaced by their logarithms around its poles and zeros (scipy.signal.findfreqs), the ones freqs takes on its own. Example: findfreqs([1], [1, 1], 3) is [0.01, 0.316, 10].
+comptime FN_SIGNAL_FINDFREQS = "signal.findfreqs"
+#: The order, as a fraction, that a band-stop filter needs when one edge of its pass band moves to wp (scipy.signal.band_stop_obj), the quantity the order functions make least. Example: band_stop_obj(2, 1, [1, 3], [0.5, 4], 3, 30, 'butter') is -2.7585.
+comptime FN_SIGNAL_BAND_STOP_OBJ = "signal.band_stop_obj"
+#: The four matrices of a state-space system as 2-D float64 arrays, a missing one filled with zeros of the shape the others give (scipy.signal.abcd_normalize): (A, B, C, D). Raises ValueError when a dimension cannot be known or the shapes do not fit. Example: abcd_normalize(A=[[1, 2], [3, 4]], B=[[-1], [5]], D=2.5) has C [[0, 0]] and D [[2.5]].
+comptime FN_SIGNAL_ABCD_NORMALIZE = "signal.abcd_normalize"
+#: The method that convolve and correlate take with method='auto' for these two arrays (scipy.signal.choose_conv_method): 'fft' or 'direct', by SciPy's count of operations. Integers and bools are 'direct': their sums are exact. measure must be False: a choice by timing would differ from run to run. Example: choose_conv_method([1.0, 2.0], [1.0]) is 'direct'.
+comptime FN_SIGNAL_CHOOSE_CONV_METHOD = "signal.choose_conv_method"
+#: The points where the chirp z-transform is taken, a w^-k for k below m (scipy.signal.czt_points); without w, m points around the unit circle. complex128, the same on every machine. Example: czt_points(4) is [1, 1j, -1, -1j].
+comptime FN_SIGNAL_CZT_POINTS = "signal.czt_points"
+#: The Gaussian that a B-spline of order n comes near to, at x (scipy.signal.gauss_spline): of variance (n + 1) / 12. The same bits on every device. Example: gauss_spline(0.0, 3) is sqrt(3 / (2 pi)) = 0.6910.
+comptime FN_SIGNAL_GAUSS_SPLINE = "signal.gauss_spline"
+#: How well events keep to a period (scipy.signal.vectorstrength): (strength, phase), the size (1 in step, 0 not at all) and the angle of the mean of exp(2 pi i t / period) over the events; arrays for an array of periods, one device thread each. float64, the same bits on every device. Example: vectorstrength([0, 1, 2], 1) is (1, 0).
+comptime FN_SIGNAL_VECTORSTRENGTH = "signal.vectorstrength"
+#: The coefficients of the cubic spline through a signal mirrored at its ends (scipy.signal.cspline1d), smoothed when lamb is above 1/144. The filter is one chain along the signal, on one thread. float64 (float32 for float32), the same bits on every device. SciPy 1.18 exchanges two samples in the smoothed form's start; here the filter's definition is followed. Example: cspline1d([1, 1, 1]) is [1, 1, 1].
+comptime FN_SIGNAL_CSPLINE1D = "signal.cspline1d"
+#: A cubic spline of cspline1d's coefficients at new points (scipy.signal.cspline1d_eval), mirrored outside the samples. The same bits on every device. Example: cspline1d_eval([1, 1, 1], [0.5, 1.25]) is [1, 1].
+comptime FN_SIGNAL_CSPLINE1D_EVAL = "signal.cspline1d_eval"
+#: The coefficients of the quadratic spline through a signal mirrored at its ends (scipy.signal.qspline1d); lamb must be 0. The same bits on every device. Example: qspline1d([1, 1, 1]) is [1, 1, 1].
+comptime FN_SIGNAL_QSPLINE1D = "signal.qspline1d"
+#: A quadratic spline of qspline1d's coefficients at new points (scipy.signal.qspline1d_eval), mirrored outside the samples. The same bits on every device. Example: qspline1d_eval([0, 1, 0], [1.0, 0.0]) is [0.75, 0.125].
+comptime FN_SIGNAL_QSPLINE1D_EVAL = "signal.qspline1d_eval"
+#: The coefficients of the cubic spline through an image mirrored at its edges (scipy.signal.cspline2d), smoothed when lamb is above 1/144: the rows, then the columns, a thread each. Real images only. The same bits on every device. Example: an image of ones gives ones.
+comptime FN_SIGNAL_CSPLINE2D = "signal.cspline2d"
+#: The coefficients of the quadratic spline through an image mirrored at its edges (scipy.signal.qspline2d); lamb must not be positive. The rows, then the columns, a thread each. Real images only. The same bits on every device.
+comptime FN_SIGNAL_QSPLINE2D = "signal.qspline2d"
+#: Smooth an image by a cubic smoothing spline (scipy.signal.spline_filter): cspline2d's coefficients, then the spline's values at the samples. Real images only. The same bits on every device. Example: an image of ones stays ones.
+comptime FN_SIGNAL_SPLINE_FILTER = "signal.spline_filter"
+#: The filter c0 / ((1 - z1 / z) (1 - z1 z)) over a signal mirrored at its ends (scipy.signal.symiirorder1), along the last axis of a 1-D or 2-D signal, a thread a row. |z1| must be below 1. The same bits on every device. Example: symiirorder1([1, 1, 1], 0.25, 0.5) is [1, 1, 1].
+comptime FN_SIGNAL_SYMIIRORDER1 = "signal.symiirorder1"
+#: The filter cs^2 / ((1 - a2 / z - a3 / z^2) (1 - a2 z - a3 z^2)), a2 = 2 r cos(omega), a3 = -r^2, of gain 1 for a constant, over a signal mirrored at its ends (scipy.signal.symiirorder2), along the last axis of a 1-D or 2-D signal, a thread a row. r must be below 1. The same bits on every device.
+comptime FN_SIGNAL_SYMIIRORDER2 = "signal.symiirorder2"
+#: Smooth a signal by Whittaker's method (scipy.signal.whittaker_henderson; of order 2, the Hodrick-Prescott filter): the x that makes sum w (y - x)^2 + lamb sum (the order-th differences of x)^2 least. lamb 'reml' takes the penalty of the greatest restricted likelihood, searched for by 16 penalties at a time side by side; its logarithm is found to about 1e-7. A weight of 0 marks a sample to fill in, which may be NaN. The solve is one chain along the signal. float64, the same bits on every device. Example: whittaker_henderson([0, 1, 2], lamb=3.0).x is [0, 1, 2], a straight line.
+comptime FN_SIGNAL_WHITTAKER_HENDERSON = "signal.whittaker_henderson"
+#: A two-dimensional FIR filter by the window method (scipy.signal.firwin_2d): the product of two firwin designs of hsize[0] and hsize[1] taps, window a pair of names, one a dimension; or, circular=True, one design turned about the center, window one window as firwin's. fc is needed, as it is by firwin. pass_zero and scale are handed to firwin (SciPy 1.18 leaves them out). float64, the same on every machine. Example: firwin_2d((1, 1), ('boxcar', 'boxcar'), fc=0.5) is [[1]].
+comptime FN_SIGNAL_FIRWIN_2D = "signal.firwin_2d"
+#: The frequency response of a discrete system of one input and one output (scipy.signal.dfreqresp); system as dlsim's, dt last. w is in radians a sample; None is n frequencies from 0 to pi, or to 2 pi with whole. complex128, the same bits on every device. Example: dfreqresp(([1], [1, -0.5], 1), w=[0]) is ([0], [2]).
+comptime FN_SIGNAL_DFREQRESP = "signal.dfreqresp"
+#: The magnitude in decibels and the phase in degrees of a discrete system's frequency response (scipy.signal.dbode); system as dlsim's, w as dfreqresp's. The frequencies come back over dt, and the phase is made continuous. float64, the same bits on every device. Example: dbode(([1], [1, -0.5], 1), w=[0]) is ([0], [6.0206], [0]).
+comptime FN_SIGNAL_DBODE = "signal.dbode"
+#: The gain K that gives A - B K the poles asked for (scipy.signal.place_poles): method 'YT' (Tits and Yang, the default) or 'KNV0' (Kautsky, Nichols and van Dooren, real poles only), both raising the determinant of the matrix of eigenvectors until it changes by less than rtol. Returns SciPy's bunch: gain_matrix, computed_poles, requested_poles, X, rtol and nb_iter. K is not unique for several inputs: the poles are the ones asked for, K's own numbers can differ from SciPy's. float64, on the CPU also in a GPU library, which says so in a notice. Raises ValueError for complex poles without their conjugates, a pole repeated more than rank(B) times, or a system whose poles cannot be placed. Example: for A = [[0, 1], [0, 0]], B = [[0], [1]] and the poles -1 and -2 the gain is [[2, 3]].
+comptime FN_SIGNAL_PLACE_POLES = "signal.place_poles"
+#: The dual window of a short-time Fourier transform closest to a wished one (scipy.signal.closest_STFT_dual_window): of the windows that undo win at the step hop, the one with the least squared difference from desired_dual (None: ones), or with scaled=True from its best multiple. Returns (dual_win, alpha), alpha being that factor, 1 without scaling. A window whose steps add up to a constant answers ones. float64, complex128 for a complex window. Example: closest_STFT_dual_window([0.5, 1, 0.5, 0], 2) is ([1, 1, 1, 1], 1).
+comptime FN_SIGNAL_CLOSEST_STFT_DUAL_WINDOW = "signal.closest_STFT_dual_window"
+#: The peaks of a noisy signal by its wavelet transform (scipy.signal.find_peaks_cwt): the maxima that stay in place over the widths and stand above the noise. The transform (Mexican hat) has a device thread a point; the ridge lines are followed on the host, row after row, and a GPU library says so in a notice. wavelet must be None. Returns the peaks' places, in order.
+comptime FN_SIGNAL_FIND_PEAKS_CWT = "signal.find_peaks_cwt"
 #: Design an IIR filter of order N (scipy.signal.iirfilter): the analog lowpass prototype of ftype, moved to the band btype and, unless analog, to discrete time by the bilinear transform. The answer is b, a for output='ba', z, p, k for 'zpk' (z and p complex128), sos for 'sos'. rp is needed by 'cheby1' and 'ellip', rs by 'cheby2' and 'ellip'. Computed in float64. Example: iirfilter(1, 0.5, btype='low') is ([0.5, 0.5], [1, 0]).
 comptime FN_SIGNAL_IIRFILTER = "signal.iirfilter"
 #: Design an elliptic (Cauer) filter of order N (scipy.signal.ellip): the steepest transition for a given ripple rp in the passband and attenuation rs in the stopband, both in dB. The answer is b, a for output='ba', z, p, k for 'zpk', sos for 'sos'. Computed in float64. Example: ellip(1, 3.0102999566398120, 40, 0.5) is approximately ([0.5, 0.5], [1, 0]).
@@ -1960,7 +2217,7 @@ comptime FN_SIGNAL_FFTCONVOLVE = "signal.fftconvolve"
 comptime FN_SIGNAL_OACONVOLVE = "signal.oaconvolve"
 #: Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D; the divisor has at most 65 terms. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
 comptime FN_SIGNAL_DECONVOLVE = "signal.deconvolve"
-#: Convolve a 2-D array with a separable filter (scipy.signal.sepfir2d): hrow along every row, then hcol along every column, both of odd length, the array mirrored about its edge samples. The answer has the input's shape and dtype (float32 or float64), each point summed in float64, the same bits on every device. Example: sepfir2d([[1, 2, 3]], [1, 0, 0], [1]) is [[2, 3, 2]].
+#: Convolve a 2-D array with a separable filter (scipy.signal.sepfir2d): hrow along every row, then hcol along every column, both of odd length, the array mirrored at its edges with the edge samples repeated (.. 2 1 | 1 2 3 | 3 2 ..). The answer has the input's shape and dtype (float32 or float64), each point summed in float64, the same bits on every device. Example: sepfir2d([[1, 2, 3]], [1, 0, 0], [1]) is [[2, 3, 3]].
 comptime FN_SIGNAL_SEPFIR2D = "signal.sepfir2d"
 #: Turn a linear-phase FIR filter into one of minimum phase (scipy.signal.minimum_phase). With half=True (the default) the answer has half the taps and the square root of the magnitude response; half=False keeps both and is for method='homomorphic' only. A design in float64 on the filter's own numbers, the same on every machine whatever device is given. Example: minimum_phase([0.25, 1.0625, 0.25]) is about [1, 0.25].
 comptime FN_SIGNAL_MINIMUM_PHASE = "signal.minimum_phase"
@@ -2016,6 +2273,14 @@ comptime FN_SIGNAL_FREQRESP = "signal.freqresp"
 comptime FN_SIGNAL_BODE = "signal.bode"
 #: Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, the same on every machine whatever device is given. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5).
 comptime FN_SIGNAL_CONT2DISCRETE = "signal.cont2discrete"
+#: czt of signals of a stated length n, what SciPy's CZT(n, m, w, a)(x, axis=axis) computes. Raises ValueError for a signal of another length. complex64, the same bits on every device. Example: czt_apply([1, 0, 0], 3) is about [1, 1, 1].
+comptime FN_SIGNAL_CZT_APPLY = "signal.czt_apply"
+#: zoom_fft of signals of a stated length n, what SciPy's ZoomFFT(n, fn, m, fs=, endpoint=)(x, axis=axis) computes. Raises ValueError for a signal of another length. complex64, the same bits on every device. Example: zoom_fft_apply([1, 0, 0], 3, 2) is about [1, 1, 1].
+comptime FN_SIGNAL_ZOOM_FFT_APPLY = "signal.zoom_fft_apply"
+#: The points of the plane at which czt_apply(x, n, m, w, a) samples, the points() of SciPy's CZT(n, m, w, a): czt_points(m, w, a) with m = n when it is None. complex128, the same on every machine. Example: czt_apply_points(4) is [1, 1j, -1, -1j].
+comptime FN_SIGNAL_CZT_APPLY_POINTS = "signal.czt_apply_points"
+#: The points of the unit circle at which zoom_fft_apply(x, n, fn, m, fs=, endpoint=) samples, the points() of SciPy's ZoomFFT: exp(2j pi f / fs) at its m frequencies f. complex128, the same on every machine. Example: zoom_fft_apply_points(4, 2) is [1, 1j, -1, -1j].
+comptime FN_SIGNAL_ZOOM_FFT_APPLY_POINTS = "signal.zoom_fft_apply_points"
 #: The frequency response of a digital filter b / a (scipy.signal.freqz): the frequencies w and the complex response h at each. b and a are real or complex, in powers of z^-1; without a the filter is FIR. The response is complex128, summed term by term in one order, the same bits on every device. Example: freqz([1, 1], worN=2) is ([0, pi / 2], [2, 1 - 1j]).
 comptime FN_SIGNAL_FREQZ = "signal.freqz"
 #: The frequency response of a digital filter in second-order sections (scipy.signal.freqz_sos): the frequencies w and the complex response h, the product of the sections' in their order. complex128, the same bits on every device. Example: freqz_sos([[1, 1, 0, 1, 0, 0]], worN=2) is ([0, pi / 2], [2, 1 - 1j]).
@@ -2066,6 +2331,34 @@ comptime FN_SIGNAL_LOMBSCARGLE_FALSE_ALARM_PROBABILITY = "signal.lombscargle_fal
 comptime FN_SIGNAL_PSD_ARRAY_MULTITAPER = "signal.psd_array_multitaper"
 #: Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp, freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0).
 comptime FN_SIGNAL_MULTITAPER_FTEST = "signal.multitaper_ftest"
+#: The state-space matrices of a continuous system given by its items in SciPy's order, what lti(*system) holds here: (num, den), (zeros, poles, gain) or (A, B, C, D). dt is answered as 0. Example: system_states([1], [1, 1]) is ([[-1]], [[1]], [[1]], [[0]], 0).
+comptime FN_SIGNAL_SYSTEM_STATES = "signal.system_states"
+#: system_states of a discrete system, what dlti(*system, dt=) holds here: dt is the step, 1 when it is not named. Example: system_discrete_states([1], [1, -0.5]) is ([[0.5]], [[1]], [[1]], [[0]], 1).
+comptime FN_SIGNAL_SYSTEM_DISCRETE_STATES = "signal.system_discrete_states"
+#: A transfer function as TransferFunction holds it: normalize's, the denominator's first coefficient 1, one numerator a vector and several one a row. Example: system_tf([2, 4], [2, 6]) is ([1, 2], [1, 3]).
+comptime FN_SIGNAL_SYSTEM_TF = "signal.system_tf"
+#: The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D) by name. Example: system_output([1, 1, 1], num=[1], den=[1, -0.5], dt=1)'s output is [[0], [1], [1.5]].
+comptime FN_SIGNAL_SYSTEM_OUTPUT = "signal.system_output"
+#: The impulse response of a system given by name, what the impulse() of SciPy's system classes answers: impulse's for a continuous system and dimpulse's for one with a dt (there (inputs, steps, outputs)). Example: system_impulse(T=[0, 1], num=[1], den=[1, 1]) is ([0, 1], [1, 0.368]).
+comptime FN_SIGNAL_SYSTEM_IMPULSE = "signal.system_impulse"
+#: The step response of a system given by name, what the step() of SciPy's system classes answers: step's for a continuous system and dstep's for one with a dt. Example: system_step(T=[0, 1], num=[1], den=[1, 1]) is ([0, 1], [0, 0.632]).
+comptime FN_SIGNAL_SYSTEM_STEP = "signal.system_step"
+#: The frequency response of a system given by name, what the freqresp() of SciPy's system classes answers: freqresp's for a continuous system and dfreqresp's for one with a dt. Example: system_freqresp([0, 1], num=[1], den=[1, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
+comptime FN_SIGNAL_SYSTEM_FREQRESP = "signal.system_freqresp"
+#: The magnitude in decibels and the phase in degrees of a system given by name, what the bode() of SciPy's system classes answers: bode's for a continuous system and dbode's for one with a dt. Example: system_bode([1], num=[1], den=[1, 1]) is ([1], [-3.01], [-45]).
+comptime FN_SIGNAL_SYSTEM_BODE = "signal.system_bode"
+#: A system given by name as a transfer function, to_tf() of SciPy's system classes. Example: system_to_tf(zeros=[-2], poles=[-3], gain=2) is ([2, 4], [1, 3]).
+comptime FN_SIGNAL_SYSTEM_TO_TF = "signal.system_to_tf"
+#: A system of one output given by name as zeros, poles and gain, to_zpk() of SciPy's system classes. Example: system_to_zpk(num=[2, 4], den=[1, 3]) is ([-2], [-3], 2).
+comptime FN_SIGNAL_SYSTEM_TO_ZPK = "signal.system_to_zpk"
+#: A system given by name as state-space matrices, to_ss() of SciPy's system classes. Example: system_to_ss(num=[1], den=[1, 1]) is ([[-1]], [[1]], [[1]], [[0]]).
+comptime FN_SIGNAL_SYSTEM_TO_SS = "signal.system_to_ss"
+#: A continuous transfer function as a discrete one, TransferFunction's to_discrete(dt, method, alpha): cont2discrete's answer, one numerator a vector. Example: system_tf_to_discrete(0.5, 'euler', num=[1], den=[1, 1]) is ([0, 0.5], [1, -0.5], 0.5).
+comptime FN_SIGNAL_SYSTEM_TF_TO_DISCRETE = "signal.system_tf_to_discrete"
+#: A continuous system of zeros, poles and gain as a discrete one, ZerosPolesGain's to_discrete(dt, method, alpha): cont2discrete's answer. Example: system_zpk_to_discrete(0.5, 'euler', zeros=[], poles=[-1], gain=1) is ([], [0.5], 0.5, 0.5).
+comptime FN_SIGNAL_SYSTEM_ZPK_TO_DISCRETE = "signal.system_zpk_to_discrete"
+#: A continuous state-space system as a discrete one, StateSpace's to_discrete(dt, method, alpha): cont2discrete's answer. Example: system_ss_to_discrete(0.5, 'euler', A=[[-1]], B=[[1]], C=[[1]], D=[[0]]) is ([[0.5]], [[0.5]], [[1]], [[0]], 0.5).
+comptime FN_SIGNAL_SYSTEM_SS_TO_DISCRETE = "signal.system_ss_to_discrete"
 #: The rectangular window: ones (scipy.signal.windows.boxcar). Example: boxcar(3) is [1, 1, 1].
 comptime FN_SIGNAL_WINDOWS_BOXCAR = "signal.windows.boxcar"
 #: The triangular window whose ends are not zero (scipy.signal.windows.triang). Example: triang(3) is [0.5, 1, 0.5].
@@ -2130,6 +2423,10 @@ comptime FN_ADAPTERS_SINGLE_CELL_INTERSECT_NAMES = "adapters.single_cell.interse
 comptime FN_ADAPTERS_SINGLE_CELL_LONG_FRAME = "adapters.single_cell.long_frame"
 #: Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply), without forming the exponential, at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u). A is a CSR, CSC or COO matrix or a dense (n, n) array, with B (n,) or (n, k), or a dense stack (b, n, n) with B (b, n). A small dense matrix with a vector goes through one Pade exponential; a sparse one, an order above 16 or a matrix B through a truncated Taylor series in float64 arithmetic. Differences from SciPy: the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
 comptime FN_SPARSE_LINALG_EXPM_MULTIPLY = "sparse.linalg.expm_multiply"
+#: Locally optimal block preconditioned conjugate gradient method (scipy.sparse.linalg.lobpcg): the k largest (or, with largest=False, smallest) eigenvalues and eigenvectors of the symmetric problem A x = w B x, starting from the k columns of X. Returns (w, v), then lambdaHistory with retLambdaHistory=True and ResidualNormsHistory with retResidualNormsHistory=True: w (k,), the largest first (the smallest first with largest=False), and v (n, k) with v.T @ B @ v the identity, each column with its entry of largest magnitude positive. M is a preconditioner (an approximate inverse of A) applied to the residuals; the columns of Y are constraints the eigenvectors stay B-orthogonal to. The iteration is SciPy's: a Rayleigh-Ritz step on the span of the iterates, the preconditioned residuals and the previous directions, columns whose residual norm is at most tol left out of later steps, a restart when the residuals grow by 2**restartControl, the block with the smallest mean residual returned after one more Rayleigh-Ritz step, and SciPy's warnings when tol was not reached. When n minus the number of constraints is below 5 k, the dense eigensolver is taken instead, with SciPy's warning (constraints are then refused, and no history is returned). A, B and M are CSR, CSC or COO matrices or dense arrays. The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 X the answers are float64 arrays holding those values. Differences from SciPy: A, B and M are matrices (a LinearOperator or a function is refused); the default tol is sqrt(eps) n with float32's eps for a float64 X too; the eigenvectors' signs are fixed; the histories are arrays with one row per entry, where SciPy returns a list of rows; a residual that is not finite raises ValueError; verbosityLevel must be 0. Example: lobpcg(diag(1, ..., 10), X) with X[:, 0] = e10 + e1 / 2 and X[:, 1] = e9 + e2 / 2 gives w = [10, 9].
+comptime FN_SPARSE_LINALG_LOBPCG = "sparse.linalg.lobpcg"
+#: A restarted Krylov method for y = f(t A) b (scipy.sparse.linalg.funm_multiply_krylov), without forming f(t A). f names the matrix function: 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh', the words of linalg.funm. The method builds restart_every_m Arnoldi vectors a cycle, evaluates f on the small projected matrix, adds the cycle's update to y, and starts the next cycle from the last vector; it stops when an update's norm is at most max(atol, rtol * norm(b)), after max_restarts cycles (at most N // restart_every_m + 1), or when the vectors span an invariant subspace, where the answer is exact. assume_a='hermitian' keeps the symmetric tridiagonal part of the projected matrix, as the Lanczos iteration does. A is a CSR, CSC or COO matrix or a dense array, square; b is (N,). The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a float64 b, y is a float64 array holding those values. Differences from SciPy: f is a name, because a function of the caller is not called inside an operation; a complex f(t A) b (a 'log' or 'sqrt' of a matrix with an eigenvalue on the negative real axis) raises ValueError; when the vectors span an invariant subspace all of them are used, where SciPy leaves the last one out; the vectors are orthogonalized by two classical Gram-Schmidt passes for either assume_a. Example: funm_multiply_krylov('exp', [[0, -1], [1, 0]], [1, 0], t=1.0) is [cos(1), sin(1)].
+comptime FN_SPARSE_LINALG_FUNM_MULTIPLY_KRYLOV = "sparse.linalg.funm_multiply_krylov"
 #: Solve A x = b for a sparse square A by a sparse LU factorization with partial pivoting (scipy.sparse.linalg.spsolve). A is a CSR, CSC or COO matrix or a dense array. A vector b, (N,) or (N, 1), gives x of shape (N,); a dense (N, K) b gives a dense (N, K) x; a sparse (N, K) b with K other than 1 gives x as a CSR matrix of its nonzeros. The columns are ordered to keep the factors sparse (permc_spec), a step that reads A's structure on the host; the factorization and the solves run on the device, block by block up the elimination tree, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. A singular A gives an x of NaN with the warning 'Matrix is exactly singular'; with a sparse (N, K) b it raises RuntimeError, 'Factor is exactly singular'. An infinity or NaN is refused with ValueError. Raises ValueError when A is not square or b has another number of rows. Example: spsolve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, -1, 2]) is [0, 1, -3].
 comptime FN_SPARSE_LINALG_SPSOLVE = "sparse.linalg.spsolve"
 #: Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, options is refused, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
@@ -2156,6 +2453,16 @@ comptime FN_SPARSE_LINALG_IS_SPTRIANGULAR = "sparse.linalg.is_sptriangular"
 comptime FN_SPARSE_LINALG_SPBANDWIDTH = "sparse.linalg.spbandwidth"
 #: A square sparse matrix to a whole power of 0 or more (scipy.sparse.linalg.matrix_power), by repeated squaring with sparse products. The answer is a CSR matrix without the entries that come to zero; power 0 is the identity, power 1 is A. A is a CSR, CSC or COO matrix or a dense array. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the answer is float32 when A is, float64 otherwise (integers become float64). Raises TypeError when A is not square, ValueError for a negative power. Example: matrix_power of the CSR matrix [[0, 1, 0], [1, 0, 1], [0, 1, 0]] with power 2 is [[1, 0, 1], [0, 2, 0], [1, 0, 1]].
 comptime FN_SPARSE_LINALG_MATRIX_POWER = "sparse.linalg.matrix_power"
+#: The product of a rectangular grid's Laplacian with a vector or a block of vectors, SciPy's LaplacianNd(grid_shape, boundary_conditions=)(x), without forming the matrix. The grid's points are numbered with the last axis running fastest. The answer has x's shape, float32 for a float32 x and float64 otherwise, computed in float64 on every device with the same bits. Example: laplacian_nd_apply([1, 0, 0, 0], (2, 2)) is [-2, 1, 1, 0].
+comptime FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY = "sparse.linalg.laplacian_nd_apply"
+#: A rectangular grid's Laplacian as a dense matrix of dtype, SciPy's LaplacianNd(grid_shape, boundary_conditions=, dtype=).toarray(): -2 an axis on the diagonal, 1 for each neighbour, the ends as boundary_conditions says. An axis of one point adds nothing with 'neumann' and 'periodic', as in the product (SciPy leaves -1 there). Example: laplacian_nd_toarray((3,), 'dirichlet') is [[-2, 1, 0], [1, -2, 1], [0, 1, -2]].
+comptime FN_SPARSE_LINALG_LAPLACIAN_ND_TOARRAY = "sparse.linalg.laplacian_nd_toarray"
+#: A rectangular grid's Laplacian as a sparse matrix of dtype, SciPy's LaplacianNd(grid_shape, boundary_conditions=, dtype=).tosparse(), its diagonal always stored. Example: laplacian_nd_tosparse((3,), 'periodic') has -2 on its diagonal and 1 everywhere else.
+comptime FN_SPARSE_LINALG_LAPLACIAN_ND_TOSPARSE = "sparse.linalg.laplacian_nd_tosparse"
+#: The eigenvalues of a rectangular grid's Laplacian from their formula, SciPy's LaplacianNd(grid_shape, boundary_conditions=).eigenvalues(m): all of them rising, or the m largest, which are the ones nearest 0. float64. Example: laplacian_nd_eigenvalues((3,), 'dirichlet') is [-2 - sqrt(2), -2, -2 + sqrt(2)].
+comptime FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVALUES = "sparse.linalg.laplacian_nd_eigenvalues"
+#: The unit eigenvectors of a rectangular grid's Laplacian from their formula, as columns in the order of laplacian_nd_eigenvalues, SciPy's LaplacianNd(grid_shape, boundary_conditions=).eigenvectors(m). Equal eigenvalues are in the order of their indices along the axes. float64. Example: laplacian_nd_eigenvectors((3,), 'dirichlet', m=1) is [[0.5], [0.7071], [0.5]].
+comptime FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVECTORS = "sparse.linalg.laplacian_nd_eigenvectors"
 #: Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix or a dense array, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
 comptime FN_SPARSE_LINALG_CG = "sparse.linalg.cg"
 #: Solve A x = b for a general square A with the stabilized biconjugate gradient method (scipy.sparse.linalg.bicgstab). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down (rho or omega vanished), with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicgstab([[4, 2], [1, 3]], [10, 10]) is ([1, 3], 0).
@@ -2192,6 +2499,16 @@ comptime FN_SPATIAL_DISTANCE_CDIST = "spatial.distance.cdist"
 comptime FN_SPATIAL_DISTANCE_PDIST = "spatial.distance.pdist"
 #: Convert a vector-form distance vector to a square-form distance matrix, and vice versa (scipy.spatial.distance.squareform). A 1-D condensed vector of m (m - 1) / 2 distances becomes the symmetric m x m matrix with a zero diagonal (an empty vector becomes the 1 x 1 zero matrix); a 2-D square matrix becomes its condensed vector (checked symmetric with a zero diagonal unless checks=False; a matrix of one row gives an empty vector). The values keep X's dtype (float32, float64, int32 or int64) and are copied, never converted. force: 'tomatrix' or 'tovector' refuses the other input form. Example: squareform([1.0, 2.0, 3.0]) is [[0, 1, 2], [1, 0, 3], [2, 3, 0]].
 comptime FN_SPATIAL_DISTANCE_SQUAREFORM = "spatial.distance.squareform"
+#: The directed Hausdorff distance from the points u to the points v (scipy.spatial.distance.directed_hausdorff): the greatest Euclidean distance from a point of u to its nearest point of v, with the rows of that pair, the lowest on a tie. float64, the same bits on every device. rng is taken for SciPy's signature: nothing here is shuffled. Example: directed_hausdorff([[0, 0], [3, 4]], [[0, 0]]) is (5, 1, 0).
+comptime FN_SPATIAL_DISTANCE_DIRECTED_HAUSDORFF = "spatial.distance.directed_hausdorff"
+#: Whether an array is a distance matrix (scipy.spatial.distance.is_valid_dm): square, symmetric and zero on its diagonal, exactly or to within tol. Example: is_valid_dm([[0, 1], [2, 0]]) is False.
+comptime FN_SPATIAL_DISTANCE_IS_VALID_DM = "spatial.distance.is_valid_dm"
+#: Whether an array is a condensed distance matrix (scipy.spatial.distance.is_valid_y): 1-D, of n (n - 1) / 2 entries for some n. Example: is_valid_y([1, 2, 3, 4]) is False.
+comptime FN_SPATIAL_DISTANCE_IS_VALID_Y = "spatial.distance.is_valid_y"
+#: The number of observations of a square distance matrix (scipy.spatial.distance.num_obs_dm). Raises ValueError when d is none. Example: num_obs_dm([[0, 1], [1, 0]]) is 2.
+comptime FN_SPATIAL_DISTANCE_NUM_OBS_DM = "spatial.distance.num_obs_dm"
+#: The number of observations of a condensed distance matrix (scipy.spatial.distance.num_obs_y). Raises ValueError for an empty one and for a length that no number of observations has. Example: num_obs_y([1, 2, 3]) is 3.
+comptime FN_SPATIAL_DISTANCE_NUM_OBS_Y = "spatial.distance.num_obs_y"
 #: The Minkowski distances between every row of x and every row of y (scipy.spatial.distance_matrix; SciPy asks for spatial.distance.cdist in its place). Computed in float32. Example: distance_matrix([[0, 0], [0, 1]], [[1, 0], [1, 1]]) is [[1, 1.4142135], [1.4142135, 1]].
 comptime FN_SPATIAL_DISTANCE_MATRIX = "spatial.distance_matrix"
 #: Compare two sets of points up to shift, scale, rotation and reflection (scipy.spatial.procrustes): both are centered and brought to unit size, the second is turned and scaled onto the first as closely as possible, and the disparity is the sum of the squared differences left. Computed in float32. Example: for [[1, 3], [1, 2], [1, 1], [2, 1]] and [[4, -2], [4, -4], [4, -6], [2, -6]], its mirror image at twice the size, the disparity is 0.
@@ -2202,6 +2519,44 @@ comptime FN_SPATIAL_CONVEXHULL = "spatial.ConvexHull"
 comptime FN_SPATIAL_DELAUNAY = "spatial.Delaunay"
 #: The Voronoi diagram of points in two or more dimensions (scipy.spatial.Voronoi, as a function whose result holds the class's attributes). vertices are the points as far from three or more (in space four or more) of the given points as from no nearer one; a ridge lies between the two points of ridge_points; a region is what lies nearest to a point. SciPy's lists of lists ridge_vertices and regions are given as one array each with the places where the lists begin: list k is a[indptr[k]:indptr[k + 1]]; -1 stands for a vertex at infinity and comes first. regions are in the order of the points. In the plane a region's vertices are in order around it, in space a ridge's. With furthest_site=True a region is what lies farthest from a point (empty for a point inside the hull). The simplices behind it are found exactly. A GPU library computes it on the device for points of up to seven dimensions; above that it uses the CPU and a warning says so. Example: for [[0, 0], [4, 0], [0, 4], [1, 1]] the vertices are [[2, -1], [-1, 2], [3.5, 3.5]].
 comptime FN_SPATIAL_VORONOI = "spatial.Voronoi"
+#: The Voronoi diagram of points on a sphere, in two or more dimensions (scipy.spatial.SphericalVoronoi, as a function whose result holds the class's attributes and what its two methods answer). The convex hull of the points is their Delaunay triangulation on the sphere; a vertex is the radius times a facet's outward normal, from the center, one for each facet, in the order of the facets (their points ascending, the rows in lexicographic order). The region of point k is the vertices regions[region_indptr[k]:region_indptr[k + 1]], ascending. sorted_regions has the same lists in their order around each point, from the lowest vertex towards the facet that shares the point's lowest neighbour (SciPy's sort_vertices_of_regions(); three dimensions, empty otherwise). areas are the regions' sizes (SciPy's calculate_areas(); arcs in two dimensions, where each point has the half of each of its two arcs, and spherical polygons in three; empty above three). Which side of a facet a point is on is decided exactly, so the regions do not depend on the machine. Raises ValueError, in SciPy's words, when the points do not span the space (decided exactly, where SciPy takes a tolerance), when two generators are within threshold * radius of each other or one is given twice, and when a point's distance from the center differs from the radius by threshold * radius or more. A GPU library computes it on the device for points of up to eight dimensions; above that it uses the CPU and a warning says so. Example: for the six points [0, 0, 1], [0, 0, -1], [1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0] there are eight vertices, the directions of a cube's corners, and every area is 4 pi / 6.
+comptime FN_SPATIAL_SPHERICALVORONOI = "spatial.SphericalVoronoi"
+#: The intersection of halfspaces in two or more dimensions (scipy.spatial.HalfspaceIntersection, as a function whose result holds the class's attributes). A row [A, b] of halfspaces is the halfspace A x + b <= 0, and interior_point lies strictly inside every one. The answer is read off the convex hull of the dual points A / -(b + A . interior_point): each face of that hull is one point of intersections, the meeting point of the halfspaces of the face's points. dual_facets[dual_facet_indptr[k]:dual_facet_indptr[k + 1]] are those points for intersection k, ascending; faces are in the order of their lowest triangle; dual_equations are the faces' planes as ConvexHull gives them, dual_vertices the hull's corners (in the plane counterclockwise), dual_area and dual_volume its sizes. Every side is decided exactly: a halfspace that only touches the intersection is no corner and no face is given twice. Raises RuntimeError in Qhull's words when interior_point is on or outside a halfspace, and ValueError when it has not one coordinate fewer than a row of halfspaces. A GPU library computes it on the device in up to eight dimensions; above that it uses the CPU and a warning says so. Example: the six halfspaces of the unit cube, [-1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0], [1, 0, 0, -1], [0, 1, 0, -1], [0, 0, 1, -1], with the interior point [0.5, 0.5, 0.5] meet in the cube's eight corners.
+comptime FN_SPATIAL_HALFSPACEINTERSECTION = "spatial.HalfspaceIntersection"
+#: The simplices of a Delaunay triangulation that hold given points (scipy.spatial.tsearch(tri, xi)). tri is the points of the triangulation: the simplices are those of Delaunay(tri), in its rows, so the answer indexes Delaunay(tri).simplices. For each point of xi the answer is the simplex that holds it, the lowest row when the point lies on a side or a corner that several simplices share, and -1 outside the hull of the points or for a point that is not finite. Every test of a point against a simplex is exact, so a point on a shared side has the same answer on every machine. A GPU library computes it on the device for points of up to seven dimensions; above that it uses the CPU and a warning says so. Example: tsearch([[0, 0], [4, 0], [0, 4], [1, 1]], [[2, 0.5], [3, 3]]) is [0, -1], with Delaunay's simplices [[0, 1, 3], [0, 3, 2], [1, 2, 3]].
+comptime FN_SPATIAL_TSEARCH = "spatial.tsearch"
+#: The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k, eps, p, distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A neighbour that does not exist (k above the number of points) or is not nearer than distance_upper_bound has the distance inf and the row n, as SciPy's. For one point x the answers have no axis of points, and for k = 1 no axis of neighbours. The tree is built and searched on the library's device, in float32. Example: kdtree_query([[0, 0], [1, 0], [3, 0]], [[0.75, 0]], k=2) is d [[0.25, 0.75]] and i [[1, 0]].
+comptime FN_SPATIAL_KDTREE_QUERY = "spatial.kdtree_query"
+#: The points of a k-d tree within the distance r of each query point (scipy.spatial.cKDTree(data).query_ball_point(x, r, p, eps, workers, return_sorted, return_length)). SciPy's list of lists is one array with the places where the lists begin: the rows for query k are results[results_indptr[k]:results_indptr[k + 1]], ascending (so they are sorted whatever return_sorted says). With return_length=True results are the lists' lengths and results_indptr is empty. r is one number or one for each point of x; a point at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_query_ball_point([[0, 0], [1, 0], [3, 0]], [[0.75, 0]], 1) is results [0, 1] with results_indptr [0, 2].
+comptime FN_SPATIAL_KDTREE_QUERY_BALL_POINT = "spatial.kdtree_query_ball_point"
+#: For each point of a k-d tree, the points of another tree within the distance r (scipy.spatial.cKDTree(data).query_ball_tree(other, r, p, eps), the other tree given by its points): the rows of other for point k of data are results[results_indptr[k]:results_indptr[k + 1]], ascending. A point at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_query_ball_tree([[0, 0], [2, 0]], [[0.5, 0], [1.5, 0], [9, 9]], 1) is results [0, 1] with results_indptr [0, 1, 2].
+comptime FN_SPATIAL_KDTREE_QUERY_BALL_TREE = "spatial.kdtree_query_ball_tree"
+#: Every pair of points of a k-d tree within the distance r of each other (scipy.spatial.cKDTree(data).query_pairs(r, p, eps, output_type)): rows (i, j) with i below j, in lexicographic order. SciPy's default answer is a set of those pairs; here both output types give the pairs as rows, which every language has. A pair at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_query_pairs([[0, 0], [1, 0], [3, 0]], 1.5) is [[0, 1]].
+comptime FN_SPATIAL_KDTREE_QUERY_PAIRS = "spatial.kdtree_query_pairs"
+#: The number of pairs of a point of a k-d tree and a point of another within the distance r (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative), the other tree given by its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within r[k]. A pair at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_count_neighbors([[0, 0], [1, 0]], [[0, 0], [5, 0]], [0.5, 1.5, 4.5]) is [1, 2, 3].
+comptime FN_SPATIAL_KDTREE_COUNT_NEIGHBORS = "spatial.kdtree_count_neighbors"
+#: The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type), the other tree given by its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in float32. Example: kdtree_sparse_distance_matrix([[0, 0], [2, 0]], [[0.5, 0], [9, 9]], 1) holds the one entry 0.5 at (0, 0).
+comptime FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX = "spatial.kdtree_sparse_distance_matrix"
+#: The p-th power of the Minkowski distance between points (scipy.spatial.minkowski_distance_p): the sum of |y - x|^p along the last axis, over NumPy's broadcast of the others; for p = inf the greatest |y - x|. float64, the same bits on every device. Example: minkowski_distance_p([[0, 0], [0, 0]], [[1, 1], [0, 1]]) is [2, 1].
+comptime FN_SPATIAL_MINKOWSKI_DISTANCE_P = "spatial.minkowski_distance_p"
+#: The Minkowski distance between points (scipy.spatial.minkowski_distance): (the sum of |y - x|^p)^(1/p) along the last axis, over NumPy's broadcast of the others; for p = inf the greatest |y - x|. float64, the same bits on every device. Example: minkowski_distance([0, 0], [3, 4]) is 5.
+comptime FN_SPATIAL_MINKOWSKI_DISTANCE = "spatial.minkowski_distance"
+#: Points on the great circle arc from start to end on the unit sphere of any dimension (scipy.spatial.geometric_slerp), at the parts t of its angle. Opposite points within tol have no one shortest arc: a warning says so, and for exactly opposite points the arc goes by the axis on which start is smallest. float64, the same bits on every device. Example: geometric_slerp([1, 0], [0, 1], [0, 1/3, 1]) is [[1, 0], [0.866, 0.5], [0, 1]].
+comptime FN_SPATIAL_GEOMETRIC_SLERP = "spatial.geometric_slerp"
+#: The bounds of a hyperrectangle as scipy.spatial.Rectangle(maxes, mins) holds them: along each axis the greater of the two numbers given is the upper bound and the lesser the lower one. float64. Example: rectangle([1, 0], [0, 2]) has the maxes [1, 2] and the mins [0, 0].
+comptime FN_SPATIAL_RECTANGLE = "spatial.rectangle"
+#: The volume of a hyperrectangle (scipy.spatial.Rectangle.volume): the product of its sides, in the order of the axes. float64. Example: rectangle_volume([2, 3], [0, 1]) is 4.
+comptime FN_SPATIAL_RECTANGLE_VOLUME = "spatial.rectangle_volume"
+#: The two hyperrectangles a hyperrectangle is cut into at the position split along axis d (scipy.spatial.Rectangle.split, whose two Rectangles are given by their bounds): less has that axis below split, greater above it. A split outside the rectangle gives what SciPy gives: the bounds of that axis exchanged where they cross. Raises IndexError for an axis the rectangle has not. Example: rectangle_split([2, 2], [0, 0], 0, 0.5) is less [0, 0] to [0.5, 2] and greater [0.5, 0] to [2, 2].
+comptime FN_SPATIAL_RECTANGLE_SPLIT = "spatial.rectangle_split"
+#: The least Minkowski distance from points to a hyperrectangle (scipy.spatial.Rectangle.min_distance_point): the norm of how far each coordinate lies outside the bounds, 0 for a point inside. float64, the same bits on every device. Example: rectangle_min_distance_point([1, 1], [0, 0], [[2, 2], [0.5, 3]]) is [1.4142135623730951, 2].
+comptime FN_SPATIAL_RECTANGLE_MIN_DISTANCE_POINT = "spatial.rectangle_min_distance_point"
+#: The greatest Minkowski distance from points to a point of a hyperrectangle (scipy.spatial.Rectangle.max_distance_point): the norm of each coordinate's distance to the farther bound. float64, the same bits on every device. Example: rectangle_max_distance_point([1, 1], [0, 0], [[2, 2], [0.5, 0.5]]) is [2.8284271247461903, 0.7071067811865476].
+comptime FN_SPATIAL_RECTANGLE_MAX_DISTANCE_POINT = "spatial.rectangle_max_distance_point"
+#: The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle, the other rectangle given by its bounds): the norm of the gaps between them along the axes, 0 where they overlap. float64. Example: rectangle_min_distance_rectangle([1, 1], [0, 0], [5, 5], [4, 3]) is 3.605551275463989, the length of (3, 2).
+comptime FN_SPATIAL_RECTANGLE_MIN_DISTANCE_RECTANGLE = "spatial.rectangle_min_distance_rectangle"
+#: The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle, the other rectangle given by its bounds): the norm of the widest reach along each axis. float64. Example: rectangle_max_distance_rectangle([1, 1], [0, 0], [5, 5], [4, 3]) is 7.0710678118654755, the length of (5, 5).
+comptime FN_SPATIAL_RECTANGLE_MAX_DISTANCE_RECTANGLE = "spatial.rectangle_max_distance_rectangle"
 #: The Euclidean distance of two vectors, the root of the (weighted) sum of squared differences (scipy.spatial.distance.euclidean). Example: euclidean([0, 0], [3, 4]) is 5.
 comptime FN_SPATIAL_DISTANCE_EUCLIDEAN = "spatial.distance.euclidean"
 #: The squared Euclidean distance of two vectors (scipy.spatial.distance.sqeuclidean). Example: sqeuclidean([0, 0], [3, 4]) is 25.
@@ -2926,6 +3281,174 @@ comptime FN_STATS_SEM = "stats.sem"
 comptime FN_STATS_IQR = "stats.iqr"
 #: Compute the z score (scipy.stats.zscore): each value minus the mean of its slice along axis, over the slice's standard deviation with ddof, in a's shape. A slice holding a NaN gives NaN everywhere ('propagate'); with 'omit' the mean and deviation leave NaNs out and a NaN stays NaN; a constant slice (deviation at most |eps mean|) gives NaN. The sums are float32 folds in one fixed order (SciPy uses float64) and the result is float32, so the same bits come out on the CPU and on every GPU. Example: zscore([0.7972, 0.0767, 0.4383, 0.7866, 0.8091, 0.1954, 0.6307, 0.6599, 0.1065, 0.0508]) starts [1.1273, -1.247, -0.0552, ...].
 comptime FN_STATS_ZSCORE = "stats.zscore"
+#: Probability density function of the alpha distribution, as scipy.stats.alpha.pdf(x, a, loc=0, scale=1): phi(a - 1 / z) / (z^2 ndtr(a) scale); 0 outside the support.
+comptime FN_STATS_ALPHA_PDF = "stats.alpha.pdf"
+#: Logarithm of the density of the alpha distribution, as scipy.stats.alpha.logpdf(x, a, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_ALPHA_LOGPDF = "stats.alpha.logpdf"
+#: Cumulative distribution function of the alpha distribution, as scipy.stats.alpha.cdf(x, a, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: ndtr(a - 1 / z) / ndtr(a) for z > 0, z = (x - loc) / scale. NaN where scale or a is not positive. The same bits on every device. Example: stats.alpha.cdf(1.0, 1.0) is 0.5 / ndtr(1) = 0.594286708673 to twelve places.
+comptime FN_STATS_ALPHA_CDF = "stats.alpha.cdf"
+#: Logarithm of the cumulative distribution function of the alpha distribution, as scipy.stats.alpha.logcdf(x, a, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_ALPHA_LOGCDF = "stats.alpha.logcdf"
+#: Survival function (1 - cdf) of the alpha distribution, as scipy.stats.alpha.sf(x, a, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_ALPHA_SF = "stats.alpha.sf"
+#: Logarithm of the survival function of the alpha distribution, as scipy.stats.alpha.logsf(x, a, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_ALPHA_LOGSF = "stats.alpha.logsf"
+#: Percent point function (the inverse of cdf) of the alpha distribution, as scipy.stats.alpha.ppf(q, a, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_ALPHA_PPF = "stats.alpha.ppf"
+#: Inverse survival function of the alpha distribution, as scipy.stats.alpha.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_ALPHA_ISF = "stats.alpha.isf"
+#: Mean of the alpha distribution, as scipy.stats.alpha.mean(a, loc=0, scale=1), elementwise over the broadcast of a, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_ALPHA_MEAN = "stats.alpha.mean"
+#: Variance of the alpha distribution, as scipy.stats.alpha.var(a, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_ALPHA_VAR = "stats.alpha.var"
+#: Standard deviation of the alpha distribution, as scipy.stats.alpha.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_ALPHA_STD = "stats.alpha.std"
+#: Median of the alpha distribution, as scipy.stats.alpha.median(a, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_ALPHA_MEDIAN = "stats.alpha.median"
+#: Ends of the support of the alpha distribution, as scipy.stats.alpha.support(a, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_ALPHA_SUPPORT = "stats.alpha.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the alpha distribution, as scipy.stats.alpha.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_ALPHA_INTERVAL = "stats.alpha.interval"
+#: Moments of the alpha distribution by letter, as scipy.stats.alpha.stats(a, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_ALPHA_STATS = "stats.alpha.stats"
+#: Non-central moment of the alpha distribution, as scipy.stats.alpha.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_ALPHA_MOMENT = "stats.alpha.moment"
+#: Differential entropy of the alpha distribution, as scipy.stats.alpha.entropy(a, loc=0, scale=1).
+comptime FN_STATS_ALPHA_ENTROPY = "stats.alpha.entropy"
+#: Expected value of a function of x over [lb, ub] under the alpha distribution, as scipy.stats.alpha.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_ALPHA_EXPECT = "stats.alpha.expect"
+#: Random draws from the alpha distribution, float64, with the arguments of scipy.stats.alpha.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_ALPHA_RVS = "stats.alpha.rvs"
+#: Estimate of the parameters of the alpha distribution from data, as scipy.stats.alpha.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.alpha.fit([1.0], f0=1.5, floc=0) is (1.5, 0.0, 2.0) to three places.
+comptime FN_STATS_ALPHA_FIT = "stats.alpha.fit"
+#: Negative log likelihood of a sample under the alpha distribution, as scipy.stats.alpha.nnlf(theta, x): minus the sum of logpdf(x, a, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_ALPHA_NNLF = "stats.alpha.nnlf"
+#: Probability density function of the anglit distribution, as scipy.stats.anglit.pdf(x, loc=0, scale=1): cos(2 z) / scale; 0 outside the support.
+comptime FN_STATS_ANGLIT_PDF = "stats.anglit.pdf"
+#: Logarithm of the density of the anglit distribution, as scipy.stats.anglit.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_ANGLIT_LOGPDF = "stats.anglit.logpdf"
+#: Cumulative distribution function of the anglit distribution, as scipy.stats.anglit.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: sin(z + pi / 4)^2 for -pi / 4 <= z <= pi / 4, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.anglit.cdf(0.0) is 0.5.
+comptime FN_STATS_ANGLIT_CDF = "stats.anglit.cdf"
+#: Logarithm of the cumulative distribution function of the anglit distribution, as scipy.stats.anglit.logcdf(x, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_ANGLIT_LOGCDF = "stats.anglit.logcdf"
+#: Survival function (1 - cdf) of the anglit distribution, as scipy.stats.anglit.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_ANGLIT_SF = "stats.anglit.sf"
+#: Logarithm of the survival function of the anglit distribution, as scipy.stats.anglit.logsf(x, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_ANGLIT_LOGSF = "stats.anglit.logsf"
+#: Percent point function (the inverse of cdf) of the anglit distribution, as scipy.stats.anglit.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_ANGLIT_PPF = "stats.anglit.ppf"
+#: Inverse survival function of the anglit distribution, as scipy.stats.anglit.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_ANGLIT_ISF = "stats.anglit.isf"
+#: Mean of the anglit distribution, as scipy.stats.anglit.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_ANGLIT_MEAN = "stats.anglit.mean"
+#: Variance of the anglit distribution, as scipy.stats.anglit.var(loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_ANGLIT_VAR = "stats.anglit.var"
+#: Standard deviation of the anglit distribution, as scipy.stats.anglit.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_ANGLIT_STD = "stats.anglit.std"
+#: Median of the anglit distribution, as scipy.stats.anglit.median(loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_ANGLIT_MEDIAN = "stats.anglit.median"
+#: Ends of the support of the anglit distribution, as scipy.stats.anglit.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_ANGLIT_SUPPORT = "stats.anglit.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the anglit distribution, as scipy.stats.anglit.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_ANGLIT_INTERVAL = "stats.anglit.interval"
+#: Moments of the anglit distribution by letter, as scipy.stats.anglit.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_ANGLIT_STATS = "stats.anglit.stats"
+#: Non-central moment of the anglit distribution, as scipy.stats.anglit.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_ANGLIT_MOMENT = "stats.anglit.moment"
+#: Differential entropy of the anglit distribution, as scipy.stats.anglit.entropy(loc=0, scale=1).
+comptime FN_STATS_ANGLIT_ENTROPY = "stats.anglit.entropy"
+#: Expected value of a function of x over [lb, ub] under the anglit distribution, as scipy.stats.anglit.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_ANGLIT_EXPECT = "stats.anglit.expect"
+#: Random draws from the anglit distribution, float64, with the arguments of scipy.stats.anglit.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_ANGLIT_RVS = "stats.anglit.rvs"
+#: Estimate of the parameters of the anglit distribution from data, as scipy.stats.anglit.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_ANGLIT_FIT = "stats.anglit.fit"
+#: Negative log likelihood of a sample under the anglit distribution, as scipy.stats.anglit.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_ANGLIT_NNLF = "stats.anglit.nnlf"
+#: Probability density function of the arcsine distribution, as scipy.stats.arcsine.pdf(x, loc=0, scale=1): 1 / (pi sqrt(z (1 - z)) scale); 0 outside the support.
+comptime FN_STATS_ARCSINE_PDF = "stats.arcsine.pdf"
+#: Logarithm of the density of the arcsine distribution, as scipy.stats.arcsine.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_ARCSINE_LOGPDF = "stats.arcsine.logpdf"
+#: Cumulative distribution function of the arcsine distribution, as scipy.stats.arcsine.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 2 arcsin(sqrt(z)) / pi for 0 <= z <= 1, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.arcsine.cdf(0.25) is 1 / 3.
+comptime FN_STATS_ARCSINE_CDF = "stats.arcsine.cdf"
+#: Logarithm of the cumulative distribution function of the arcsine distribution, as scipy.stats.arcsine.logcdf(x, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_ARCSINE_LOGCDF = "stats.arcsine.logcdf"
+#: Survival function (1 - cdf) of the arcsine distribution, as scipy.stats.arcsine.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_ARCSINE_SF = "stats.arcsine.sf"
+#: Logarithm of the survival function of the arcsine distribution, as scipy.stats.arcsine.logsf(x, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_ARCSINE_LOGSF = "stats.arcsine.logsf"
+#: Percent point function (the inverse of cdf) of the arcsine distribution, as scipy.stats.arcsine.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_ARCSINE_PPF = "stats.arcsine.ppf"
+#: Inverse survival function of the arcsine distribution, as scipy.stats.arcsine.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_ARCSINE_ISF = "stats.arcsine.isf"
+#: Mean of the arcsine distribution, as scipy.stats.arcsine.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_ARCSINE_MEAN = "stats.arcsine.mean"
+#: Variance of the arcsine distribution, as scipy.stats.arcsine.var(loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_ARCSINE_VAR = "stats.arcsine.var"
+#: Standard deviation of the arcsine distribution, as scipy.stats.arcsine.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_ARCSINE_STD = "stats.arcsine.std"
+#: Median of the arcsine distribution, as scipy.stats.arcsine.median(loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_ARCSINE_MEDIAN = "stats.arcsine.median"
+#: Ends of the support of the arcsine distribution, as scipy.stats.arcsine.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_ARCSINE_SUPPORT = "stats.arcsine.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the arcsine distribution, as scipy.stats.arcsine.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_ARCSINE_INTERVAL = "stats.arcsine.interval"
+#: Moments of the arcsine distribution by letter, as scipy.stats.arcsine.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_ARCSINE_STATS = "stats.arcsine.stats"
+#: Non-central moment of the arcsine distribution, as scipy.stats.arcsine.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_ARCSINE_MOMENT = "stats.arcsine.moment"
+#: Differential entropy of the arcsine distribution, as scipy.stats.arcsine.entropy(loc=0, scale=1).
+comptime FN_STATS_ARCSINE_ENTROPY = "stats.arcsine.entropy"
+#: Expected value of a function of x over [lb, ub] under the arcsine distribution, as scipy.stats.arcsine.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_ARCSINE_EXPECT = "stats.arcsine.expect"
+#: Random draws from the arcsine distribution, float64, with the arguments of scipy.stats.arcsine.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_ARCSINE_RVS = "stats.arcsine.rvs"
+#: Estimate of the parameters of the arcsine distribution from data, as scipy.stats.arcsine.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_ARCSINE_FIT = "stats.arcsine.fit"
+#: Negative log likelihood of a sample under the arcsine distribution, as scipy.stats.arcsine.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_ARCSINE_NNLF = "stats.arcsine.nnlf"
+#: Probability density function of the Argus distribution, as scipy.stats.argus.pdf(x, chi, loc=0, scale=1): proportional to z sqrt(1 - z^2) exp(-chi^2 (1 - z^2) / 2); 0 outside the support.
+comptime FN_STATS_ARGUS_PDF = "stats.argus.pdf"
+#: Logarithm of the density of the Argus distribution, as scipy.stats.argus.logpdf(x, chi, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_ARGUS_LOGPDF = "stats.argus.logpdf"
+#: Cumulative distribution function of the Argus distribution, as scipy.stats.argus.cdf(x, chi, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - P(3/2, chi^2 (1 - z^2) / 2) / P(3/2, chi^2 / 2) for 0 <= z <= 1, P the regularized incomplete gamma function, z = (x - loc) / scale. NaN where scale or chi is not positive. The same bits on every device. Example: stats.argus.cdf(0.6, 1.0) is 0.4325341942678 to thirteen places.
+comptime FN_STATS_ARGUS_CDF = "stats.argus.cdf"
+#: Logarithm of the cumulative distribution function of the Argus distribution, as scipy.stats.argus.logcdf(x, chi, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_ARGUS_LOGCDF = "stats.argus.logcdf"
+#: Survival function (1 - cdf) of the Argus distribution, as scipy.stats.argus.sf(x, chi, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_ARGUS_SF = "stats.argus.sf"
+#: Logarithm of the survival function of the Argus distribution, as scipy.stats.argus.logsf(x, chi, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_ARGUS_LOGSF = "stats.argus.logsf"
+#: Percent point function (the inverse of cdf) of the Argus distribution, as scipy.stats.argus.ppf(q, chi, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_ARGUS_PPF = "stats.argus.ppf"
+#: Inverse survival function of the Argus distribution, as scipy.stats.argus.isf(q, chi, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_ARGUS_ISF = "stats.argus.isf"
+#: Mean of the Argus distribution, as scipy.stats.argus.mean(chi, loc=0, scale=1), elementwise over the broadcast of chi, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_ARGUS_MEAN = "stats.argus.mean"
+#: Variance of the Argus distribution, as scipy.stats.argus.var(chi, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_ARGUS_VAR = "stats.argus.var"
+#: Standard deviation of the Argus distribution, as scipy.stats.argus.std(chi, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_ARGUS_STD = "stats.argus.std"
+#: Median of the Argus distribution, as scipy.stats.argus.median(chi, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_ARGUS_MEDIAN = "stats.argus.median"
+#: Ends of the support of the Argus distribution, as scipy.stats.argus.support(chi, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_ARGUS_SUPPORT = "stats.argus.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Argus distribution, as scipy.stats.argus.interval(confidence, chi, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_ARGUS_INTERVAL = "stats.argus.interval"
+#: Moments of the Argus distribution by letter, as scipy.stats.argus.stats(chi, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_ARGUS_STATS = "stats.argus.stats"
+#: Non-central moment of the Argus distribution, as scipy.stats.argus.moment(order, chi, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_ARGUS_MOMENT = "stats.argus.moment"
+#: Differential entropy of the Argus distribution, as scipy.stats.argus.entropy(chi, loc=0, scale=1).
+comptime FN_STATS_ARGUS_ENTROPY = "stats.argus.entropy"
+#: Expected value of a function of x over [lb, ub] under the Argus distribution, as scipy.stats.argus.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_ARGUS_EXPECT = "stats.argus.expect"
+#: Random draws from the Argus distribution, float64, with the arguments of scipy.stats.argus.rvs(chi, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_ARGUS_RVS = "stats.argus.rvs"
+#: Estimate of the parameters of the Argus distribution from data, as scipy.stats.argus.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_ARGUS_FIT = "stats.argus.fit"
+#: Negative log likelihood of a sample under the Argus distribution, as scipy.stats.argus.nnlf(theta, x): minus the sum of logpdf(x, chi, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_ARGUS_NNLF = "stats.argus.nnlf"
 #: Probability mass function of the Bernoulli distribution, as scipy.stats.bernoulli.pmf(k, p, loc=0): p at k = 1, 1 - p at k = 0, 0 elsewhere, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.bernoulli.pmf(1, 0.25) is 0.25.
 comptime FN_STATS_BERNOULLI_PMF = "stats.bernoulli.pmf"
 #: Logarithm of the probability mass function of the Bernoulli distribution, as scipy.stats.bernoulli.logpmf(k, p, loc=0): log(p) at k = 1, log1p(-p) at k = 0, -inf elsewhere. Example: stats.bernoulli.logpmf(1, 0.5) is -log(2) = -0.6931471805599453.
@@ -2960,7 +3483,7 @@ comptime FN_STATS_BETA_ISF = "stats.beta.isf"
 comptime FN_STATS_BETA_PDF = "stats.beta.pdf"
 #: Log of the probability density function of the beta distribution, as scipy.stats.beta.logpdf(x, a, b, loc=0, scale=1), on the prefix around the mode for large shapes. Example: stats.beta.logpdf(0.5, 2.0, 2.0) is log 1.5 = 0.4054651081081644.
 comptime FN_STATS_BETA_LOGPDF = "stats.beta.logpdf"
-#: Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
+#: Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
 comptime FN_STATS_BETA_FIT = "stats.beta.fit"
 #: Negative log likelihood of a sample under the beta distribution, as scipy.stats.beta.nnlf(theta, x): minus the sum of logpdf(x, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_BETA_NNLF = "stats.beta.nnlf"
@@ -2986,6 +3509,84 @@ comptime FN_STATS_BETA_ENTROPY = "stats.beta.entropy"
 comptime FN_STATS_BETA_EXPECT = "stats.beta.expect"
 #: Random draws from the beta distribution, float64, with the arguments of scipy.stats.beta.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.beta.rvs(2.0, 3.0, size=3, random_state=0) gives three draws.
 comptime FN_STATS_BETA_RVS = "stats.beta.rvs"
+#: Probability mass function of the beta-binomial distribution, as scipy.stats.betabinom.pmf(k, n, a, b, loc=0): binom(n, k) beta(k + a, n - k + b) / beta(a, b), 0 <= k <= n, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where n is no integer >= 0 or a or b is not positive. The same bits on every device. Example: stats.betabinom.pmf(1, 3, 1.0, 1.0) is 0.25.
+comptime FN_STATS_BETABINOM_PMF = "stats.betabinom.pmf"
+#: Logarithm of the probability mass function of the beta-binomial distribution, as scipy.stats.betabinom.logpmf(k, n, a, b, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0.
+comptime FN_STATS_BETABINOM_LOGPMF = "stats.betabinom.logpmf"
+#: Cumulative distribution function of the beta-binomial distribution, as scipy.stats.betabinom.cdf(k, n, a, b, loc=0) (k rounded down to an integer): the sum of the mass up to k.
+comptime FN_STATS_BETABINOM_CDF = "stats.betabinom.cdf"
+#: Survival function (1 - cdf) of the beta-binomial distribution, as scipy.stats.betabinom.sf(k, n, a, b, loc=0), summed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_BETABINOM_SF = "stats.betabinom.sf"
+#: Percent point function (inverse of cdf) of the beta-binomial distribution, as scipy.stats.betabinom.ppf(q, n, a, b, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].
+comptime FN_STATS_BETABINOM_PPF = "stats.betabinom.ppf"
+#: Mean of the beta-binomial distribution, as scipy.stats.betabinom.mean(n, a, b, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges.
+comptime FN_STATS_BETABINOM_MEAN = "stats.betabinom.mean"
+#: Variance of the beta-binomial distribution, as scipy.stats.betabinom.var(n, a, b, loc=0).
+comptime FN_STATS_BETABINOM_VAR = "stats.betabinom.var"
+#: Standard deviation of the beta-binomial distribution, as scipy.stats.betabinom.std(n, a, b, loc=0): the square root of var.
+comptime FN_STATS_BETABINOM_STD = "stats.betabinom.std"
+#: Moments of the beta-binomial distribution by letter, as scipy.stats.betabinom.stats(n, a, b, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_BETABINOM_STATS = "stats.betabinom.stats"
+#: Probability mass function of the beta-negative-binomial distribution, as scipy.stats.betanbinom.pmf(k, n, a, b, loc=0): binom(n + k - 1, k) beta(a + n, b + k) / beta(a, b), k >= 0, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where n is no integer >= 0 or a or b is not positive. The same bits on every device. Example: stats.betanbinom.pmf(0, 1, 1.0, 1.0) is 0.5.
+comptime FN_STATS_BETANBINOM_PMF = "stats.betanbinom.pmf"
+#: Logarithm of the probability mass function of the beta-negative-binomial distribution, as scipy.stats.betanbinom.logpmf(k, n, a, b, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0.
+comptime FN_STATS_BETANBINOM_LOGPMF = "stats.betanbinom.logpmf"
+#: Cumulative distribution function of the beta-negative-binomial distribution, as scipy.stats.betanbinom.cdf(k, n, a, b, loc=0) (k rounded down to an integer): the sum of the mass up to k.
+comptime FN_STATS_BETANBINOM_CDF = "stats.betanbinom.cdf"
+#: Survival function (1 - cdf) of the beta-negative-binomial distribution, as scipy.stats.betanbinom.sf(k, n, a, b, loc=0).
+comptime FN_STATS_BETANBINOM_SF = "stats.betanbinom.sf"
+#: Percent point function (inverse of cdf) of the beta-negative-binomial distribution, as scipy.stats.betanbinom.ppf(q, n, a, b, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].
+comptime FN_STATS_BETANBINOM_PPF = "stats.betanbinom.ppf"
+#: Mean of the beta-negative-binomial distribution, as scipy.stats.betanbinom.mean(n, a, b, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges.
+comptime FN_STATS_BETANBINOM_MEAN = "stats.betanbinom.mean"
+#: Variance of the beta-negative-binomial distribution, as scipy.stats.betanbinom.var(n, a, b, loc=0).
+comptime FN_STATS_BETANBINOM_VAR = "stats.betanbinom.var"
+#: Standard deviation of the beta-negative-binomial distribution, as scipy.stats.betanbinom.std(n, a, b, loc=0): the square root of var.
+comptime FN_STATS_BETANBINOM_STD = "stats.betanbinom.std"
+#: Moments of the beta-negative-binomial distribution by letter, as scipy.stats.betanbinom.stats(n, a, b, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_BETANBINOM_STATS = "stats.betanbinom.stats"
+#: Probability density function of the beta prime distribution, as scipy.stats.betaprime.pdf(x, a, b, loc=0, scale=1): z^(a - 1) (1 + z)^(-a - b) / (beta(a, b) scale); 0 outside the support.
+comptime FN_STATS_BETAPRIME_PDF = "stats.betaprime.pdf"
+#: Logarithm of the density of the beta prime distribution, as scipy.stats.betaprime.logpdf(x, a, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_BETAPRIME_LOGPDF = "stats.betaprime.logpdf"
+#: Cumulative distribution function of the beta prime distribution, as scipy.stats.betaprime.cdf(x, a, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: betainc(a, b, z / (1 + z)) for z > 0, z = (x - loc) / scale. NaN where scale, a or b is not positive. The same bits on every device. Example: stats.betaprime.cdf(1.0, 1.0, 5.0) is 1 - 2^-5 = 0.96875.
+comptime FN_STATS_BETAPRIME_CDF = "stats.betaprime.cdf"
+#: Logarithm of the cumulative distribution function of the beta prime distribution, as scipy.stats.betaprime.logcdf(x, a, b, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_BETAPRIME_LOGCDF = "stats.betaprime.logcdf"
+#: Survival function (1 - cdf) of the beta prime distribution, as scipy.stats.betaprime.sf(x, a, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_BETAPRIME_SF = "stats.betaprime.sf"
+#: Logarithm of the survival function of the beta prime distribution, as scipy.stats.betaprime.logsf(x, a, b, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_BETAPRIME_LOGSF = "stats.betaprime.logsf"
+#: Percent point function (the inverse of cdf) of the beta prime distribution, as scipy.stats.betaprime.ppf(q, a, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_BETAPRIME_PPF = "stats.betaprime.ppf"
+#: Inverse survival function of the beta prime distribution, as scipy.stats.betaprime.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_BETAPRIME_ISF = "stats.betaprime.isf"
+#: Mean of the beta prime distribution, as scipy.stats.betaprime.mean(a, b, loc=0, scale=1), elementwise over the broadcast of a, b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_BETAPRIME_MEAN = "stats.betaprime.mean"
+#: Variance of the beta prime distribution, as scipy.stats.betaprime.var(a, b, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_BETAPRIME_VAR = "stats.betaprime.var"
+#: Standard deviation of the beta prime distribution, as scipy.stats.betaprime.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_BETAPRIME_STD = "stats.betaprime.std"
+#: Median of the beta prime distribution, as scipy.stats.betaprime.median(a, b, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_BETAPRIME_MEDIAN = "stats.betaprime.median"
+#: Ends of the support of the beta prime distribution, as scipy.stats.betaprime.support(a, b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_BETAPRIME_SUPPORT = "stats.betaprime.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the beta prime distribution, as scipy.stats.betaprime.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_BETAPRIME_INTERVAL = "stats.betaprime.interval"
+#: Moments of the beta prime distribution by letter, as scipy.stats.betaprime.stats(a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_BETAPRIME_STATS = "stats.betaprime.stats"
+#: Non-central moment of the beta prime distribution, as scipy.stats.betaprime.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_BETAPRIME_MOMENT = "stats.betaprime.moment"
+#: Differential entropy of the beta prime distribution, as scipy.stats.betaprime.entropy(a, b, loc=0, scale=1).
+comptime FN_STATS_BETAPRIME_ENTROPY = "stats.betaprime.entropy"
+#: Expected value of a function of x over [lb, ub] under the beta prime distribution, as scipy.stats.betaprime.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_BETAPRIME_EXPECT = "stats.betaprime.expect"
+#: Random draws from the beta prime distribution, float64, with the arguments of scipy.stats.betaprime.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_BETAPRIME_RVS = "stats.betaprime.rvs"
+#: Estimate of the parameters of the beta prime distribution from data, as scipy.stats.betaprime.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.betaprime.fit([1.0], f0=1.0, floc=0, fscale=1) is (1.0, 1 / log(2), 0.0, 1.0) to three places.
+comptime FN_STATS_BETAPRIME_FIT = "stats.betaprime.fit"
+#: Negative log likelihood of a sample under the beta prime distribution, as scipy.stats.betaprime.nnlf(theta, x): minus the sum of logpdf(x, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_BETAPRIME_NNLF = "stats.betaprime.nnlf"
 #: Probability mass function of the binomial distribution, as scipy.stats.binom.pmf(k, n, p, loc=0): the probability of k successes in n independent trials of success probability p, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer or outside 0 .. n. The same bits on every device. Example: stats.binom.pmf(2, 5, 0.5) is 10 / 32 = 0.3125.
 comptime FN_STATS_BINOM_PMF = "stats.binom.pmf"
 #: Logarithm of the probability mass function of the binomial distribution, as scipy.stats.binom.logpmf(k, n, p, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.binom.logpmf(2, 5, 0.5) is log(0.3125) = -1.16315080980568.
@@ -3023,6 +3624,150 @@ comptime FN_STATS_BINNED_STATISTIC_2D = "stats.binned_statistic_2d"
 #: A statistic of the values of the points in each bin of up to seven coordinates (scipy.stats.binned_statistic_dd); as binned_statistic otherwise.
 comptime FN_STATS_BINNED_STATISTIC_DD = "stats.binned_statistic_dd"
 #: stats.binned_statistic_dd's bin_edges is Python's list of arrays: FunctionOutputs.list("bin_edges").
+#: Probability mass function of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.pmf(k, lambda_, N, loc=0): (1 - exp(-lambda_)) exp(-lambda_ k) / (1 - exp(-lambda_ N)), 0 <= k < N, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where lambda_ is not positive or N is no integer > 0. The same bits on every device. Example: stats.boltzmann.pmf(0, math.log(2), 2) is 2 / 3.
+comptime FN_STATS_BOLTZMANN_PMF = "stats.boltzmann.pmf"
+#: Logarithm of the probability mass function of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.logpmf(k, lambda_, N, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0.
+comptime FN_STATS_BOLTZMANN_LOGPMF = "stats.boltzmann.logpmf"
+#: Cumulative distribution function of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.cdf(k, lambda_, N, loc=0) (k rounded down to an integer): (1 - exp(-lambda_ (k + 1))) / (1 - exp(-lambda_ N)).
+comptime FN_STATS_BOLTZMANN_CDF = "stats.boltzmann.cdf"
+#: Survival function (1 - cdf) of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.sf(k, lambda_, N, loc=0), computed directly, so a small upper tail keeps its digits.
+comptime FN_STATS_BOLTZMANN_SF = "stats.boltzmann.sf"
+#: Percent point function (inverse of cdf) of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.ppf(q, lambda_, N, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].
+comptime FN_STATS_BOLTZMANN_PPF = "stats.boltzmann.ppf"
+#: Mean of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.mean(lambda_, N, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges.
+comptime FN_STATS_BOLTZMANN_MEAN = "stats.boltzmann.mean"
+#: Variance of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.var(lambda_, N, loc=0).
+comptime FN_STATS_BOLTZMANN_VAR = "stats.boltzmann.var"
+#: Standard deviation of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.std(lambda_, N, loc=0): the square root of var.
+comptime FN_STATS_BOLTZMANN_STD = "stats.boltzmann.std"
+#: Moments of the Boltzmann (truncated discrete exponential) distribution by letter, as scipy.stats.boltzmann.stats(lambda_, N, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_BOLTZMANN_STATS = "stats.boltzmann.stats"
+#: Probability density function of the Bradford distribution, as scipy.stats.bradford.pdf(x, c, loc=0, scale=1): c / ((1 + c z) log(1 + c) scale); 0 outside the support.
+comptime FN_STATS_BRADFORD_PDF = "stats.bradford.pdf"
+#: Logarithm of the density of the Bradford distribution, as scipy.stats.bradford.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_BRADFORD_LOGPDF = "stats.bradford.logpdf"
+#: Cumulative distribution function of the Bradford distribution, as scipy.stats.bradford.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: log(1 + c z) / log(1 + c) for 0 <= z <= 1, z = (x - loc) / scale. NaN where scale or c is not positive. The same bits on every device. Example: stats.bradford.cdf(0.5, 3.0) is log(5 / 2) / log(4).
+comptime FN_STATS_BRADFORD_CDF = "stats.bradford.cdf"
+#: Logarithm of the cumulative distribution function of the Bradford distribution, as scipy.stats.bradford.logcdf(x, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_BRADFORD_LOGCDF = "stats.bradford.logcdf"
+#: Survival function (1 - cdf) of the Bradford distribution, as scipy.stats.bradford.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_BRADFORD_SF = "stats.bradford.sf"
+#: Logarithm of the survival function of the Bradford distribution, as scipy.stats.bradford.logsf(x, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_BRADFORD_LOGSF = "stats.bradford.logsf"
+#: Percent point function (the inverse of cdf) of the Bradford distribution, as scipy.stats.bradford.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_BRADFORD_PPF = "stats.bradford.ppf"
+#: Inverse survival function of the Bradford distribution, as scipy.stats.bradford.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_BRADFORD_ISF = "stats.bradford.isf"
+#: Mean of the Bradford distribution, as scipy.stats.bradford.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_BRADFORD_MEAN = "stats.bradford.mean"
+#: Variance of the Bradford distribution, as scipy.stats.bradford.var(c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_BRADFORD_VAR = "stats.bradford.var"
+#: Standard deviation of the Bradford distribution, as scipy.stats.bradford.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_BRADFORD_STD = "stats.bradford.std"
+#: Median of the Bradford distribution, as scipy.stats.bradford.median(c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_BRADFORD_MEDIAN = "stats.bradford.median"
+#: Ends of the support of the Bradford distribution, as scipy.stats.bradford.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_BRADFORD_SUPPORT = "stats.bradford.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Bradford distribution, as scipy.stats.bradford.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_BRADFORD_INTERVAL = "stats.bradford.interval"
+#: Moments of the Bradford distribution by letter, as scipy.stats.bradford.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_BRADFORD_STATS = "stats.bradford.stats"
+#: Non-central moment of the Bradford distribution, as scipy.stats.bradford.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_BRADFORD_MOMENT = "stats.bradford.moment"
+#: Differential entropy of the Bradford distribution, as scipy.stats.bradford.entropy(c, loc=0, scale=1).
+comptime FN_STATS_BRADFORD_ENTROPY = "stats.bradford.entropy"
+#: Expected value of a function of x over [lb, ub] under the Bradford distribution, as scipy.stats.bradford.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_BRADFORD_EXPECT = "stats.bradford.expect"
+#: Random draws from the Bradford distribution, float64, with the arguments of scipy.stats.bradford.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_BRADFORD_RVS = "stats.bradford.rvs"
+#: Estimate of the parameters of the Bradford distribution from data, as scipy.stats.bradford.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_BRADFORD_FIT = "stats.bradford.fit"
+#: Negative log likelihood of a sample under the Bradford distribution, as scipy.stats.bradford.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_BRADFORD_NNLF = "stats.bradford.nnlf"
+#: Probability density function of the Burr type III distribution, as scipy.stats.burr.pdf(x, c, d, loc=0, scale=1): c d z^(-c - 1) / ((1 + z^-c)^(d + 1) scale); 0 outside the support.
+comptime FN_STATS_BURR_PDF = "stats.burr.pdf"
+#: Logarithm of the density of the Burr type III distribution, as scipy.stats.burr.logpdf(x, c, d, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_BURR_LOGPDF = "stats.burr.logpdf"
+#: Cumulative distribution function of the Burr type III distribution, as scipy.stats.burr.cdf(x, c, d, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: (1 + z^-c)^-d for z > 0, z = (x - loc) / scale. NaN where scale, c or d is not positive. The same bits on every device. Example: stats.burr.cdf(1.0, 1.0, 2.0) is 0.25.
+comptime FN_STATS_BURR_CDF = "stats.burr.cdf"
+#: Logarithm of the cumulative distribution function of the Burr type III distribution, as scipy.stats.burr.logcdf(x, c, d, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_BURR_LOGCDF = "stats.burr.logcdf"
+#: Survival function (1 - cdf) of the Burr type III distribution, as scipy.stats.burr.sf(x, c, d, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_BURR_SF = "stats.burr.sf"
+#: Logarithm of the survival function of the Burr type III distribution, as scipy.stats.burr.logsf(x, c, d, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_BURR_LOGSF = "stats.burr.logsf"
+#: Percent point function (the inverse of cdf) of the Burr type III distribution, as scipy.stats.burr.ppf(q, c, d, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_BURR_PPF = "stats.burr.ppf"
+#: Inverse survival function of the Burr type III distribution, as scipy.stats.burr.isf(q, c, d, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_BURR_ISF = "stats.burr.isf"
+#: Mean of the Burr type III distribution, as scipy.stats.burr.mean(c, d, loc=0, scale=1), elementwise over the broadcast of c, d, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_BURR_MEAN = "stats.burr.mean"
+#: Variance of the Burr type III distribution, as scipy.stats.burr.var(c, d, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_BURR_VAR = "stats.burr.var"
+#: Standard deviation of the Burr type III distribution, as scipy.stats.burr.std(c, d, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_BURR_STD = "stats.burr.std"
+#: Median of the Burr type III distribution, as scipy.stats.burr.median(c, d, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_BURR_MEDIAN = "stats.burr.median"
+#: Ends of the support of the Burr type III distribution, as scipy.stats.burr.support(c, d, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_BURR_SUPPORT = "stats.burr.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Burr type III distribution, as scipy.stats.burr.interval(confidence, c, d, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_BURR_INTERVAL = "stats.burr.interval"
+#: Moments of the Burr type III distribution by letter, as scipy.stats.burr.stats(c, d, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_BURR_STATS = "stats.burr.stats"
+#: Non-central moment of the Burr type III distribution, as scipy.stats.burr.moment(order, c, d, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_BURR_MOMENT = "stats.burr.moment"
+#: Differential entropy of the Burr type III distribution, as scipy.stats.burr.entropy(c, d, loc=0, scale=1).
+comptime FN_STATS_BURR_ENTROPY = "stats.burr.entropy"
+#: Expected value of a function of x over [lb, ub] under the Burr type III distribution, as scipy.stats.burr.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_BURR_EXPECT = "stats.burr.expect"
+#: Random draws from the Burr type III distribution, float64, with the arguments of scipy.stats.burr.rvs(c, d, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_BURR_RVS = "stats.burr.rvs"
+#: Probability density function of the Burr type XII distribution, as scipy.stats.burr12.pdf(x, c, d, loc=0, scale=1): c d z^(c - 1) / ((1 + z^c)^(d + 1) scale); 0 outside the support.
+comptime FN_STATS_BURR12_PDF = "stats.burr12.pdf"
+#: Logarithm of the density of the Burr type XII distribution, as scipy.stats.burr12.logpdf(x, c, d, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_BURR12_LOGPDF = "stats.burr12.logpdf"
+#: Cumulative distribution function of the Burr type XII distribution, as scipy.stats.burr12.cdf(x, c, d, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - (1 + z^c)^-d for z > 0, z = (x - loc) / scale. NaN where scale, c or d is not positive. The same bits on every device. Example: stats.burr12.cdf(1.0, 2.0, 1.0) is 0.5.
+comptime FN_STATS_BURR12_CDF = "stats.burr12.cdf"
+#: Logarithm of the cumulative distribution function of the Burr type XII distribution, as scipy.stats.burr12.logcdf(x, c, d, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_BURR12_LOGCDF = "stats.burr12.logcdf"
+#: Survival function (1 - cdf) of the Burr type XII distribution, as scipy.stats.burr12.sf(x, c, d, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_BURR12_SF = "stats.burr12.sf"
+#: Logarithm of the survival function of the Burr type XII distribution, as scipy.stats.burr12.logsf(x, c, d, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_BURR12_LOGSF = "stats.burr12.logsf"
+#: Percent point function (the inverse of cdf) of the Burr type XII distribution, as scipy.stats.burr12.ppf(q, c, d, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_BURR12_PPF = "stats.burr12.ppf"
+#: Inverse survival function of the Burr type XII distribution, as scipy.stats.burr12.isf(q, c, d, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_BURR12_ISF = "stats.burr12.isf"
+#: Mean of the Burr type XII distribution, as scipy.stats.burr12.mean(c, d, loc=0, scale=1), elementwise over the broadcast of c, d, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_BURR12_MEAN = "stats.burr12.mean"
+#: Variance of the Burr type XII distribution, as scipy.stats.burr12.var(c, d, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_BURR12_VAR = "stats.burr12.var"
+#: Standard deviation of the Burr type XII distribution, as scipy.stats.burr12.std(c, d, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_BURR12_STD = "stats.burr12.std"
+#: Median of the Burr type XII distribution, as scipy.stats.burr12.median(c, d, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_BURR12_MEDIAN = "stats.burr12.median"
+#: Ends of the support of the Burr type XII distribution, as scipy.stats.burr12.support(c, d, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_BURR12_SUPPORT = "stats.burr12.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Burr type XII distribution, as scipy.stats.burr12.interval(confidence, c, d, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_BURR12_INTERVAL = "stats.burr12.interval"
+#: Moments of the Burr type XII distribution by letter, as scipy.stats.burr12.stats(c, d, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_BURR12_STATS = "stats.burr12.stats"
+#: Non-central moment of the Burr type XII distribution, as scipy.stats.burr12.moment(order, c, d, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_BURR12_MOMENT = "stats.burr12.moment"
+#: Differential entropy of the Burr type XII distribution, as scipy.stats.burr12.entropy(c, d, loc=0, scale=1).
+comptime FN_STATS_BURR12_ENTROPY = "stats.burr12.entropy"
+#: Expected value of a function of x over [lb, ub] under the Burr type XII distribution, as scipy.stats.burr12.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_BURR12_EXPECT = "stats.burr12.expect"
+#: Random draws from the Burr type XII distribution, float64, with the arguments of scipy.stats.burr12.rvs(c, d, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_BURR12_RVS = "stats.burr12.rvs"
+#: Estimate of the parameters of the Burr type XII distribution from data, as scipy.stats.burr12.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.burr12.fit([1.0], f0=1.0, floc=0, fscale=1) is (1.0, 1 / log(2), 0.0, 1.0) to three places.
+comptime FN_STATS_BURR12_FIT = "stats.burr12.fit"
+#: Negative log likelihood of a sample under the Burr type XII distribution, as scipy.stats.burr12.nnlf(theta, x): minus the sum of logpdf(x, c, d, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_BURR12_NNLF = "stats.burr12.nnlf"
+#: Estimate of the parameters of the Burr type III distribution from data, as scipy.stats.burr.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.burr.fit([1.0], f0=1.0, floc=0, fscale=1) is (1.0, 1 / log(2), 0.0, 1.0) to three places.
+comptime FN_STATS_BURR_FIT = "stats.burr.fit"
+#: Negative log likelihood of a sample under the Burr type III distribution, as scipy.stats.burr.nnlf(theta, x): minus the sum of logpdf(x, c, d, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_BURR_NNLF = "stats.burr.nnlf"
 #: Probability density function of the Cauchy distribution, as scipy.stats.cauchy.pdf(x, loc=0, scale=1): 1 / (pi (1 + z^2) scale); 0 outside the support.
 comptime FN_STATS_CAUCHY_PDF = "stats.cauchy.pdf"
 #: Logarithm of the density of the Cauchy distribution, as scipy.stats.cauchy.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -3061,7 +3806,7 @@ comptime FN_STATS_CAUCHY_ENTROPY = "stats.cauchy.entropy"
 comptime FN_STATS_CAUCHY_EXPECT = "stats.cauchy.expect"
 #: Random draws from the Cauchy distribution, float64, with the arguments of scipy.stats.cauchy.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_CAUCHY_RVS = "stats.cauchy.rvs"
-#: Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to; where half of the data or more are one value the likelihood has no maximum and the answer is where SciPy's search ends, that value and a scale near 0. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
+#: Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to; where half of the data or more are one value the likelihood has no maximum and the answer is where SciPy's search ends, that value and a scale near 0. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
 comptime FN_STATS_CAUCHY_FIT = "stats.cauchy.fit"
 #: Negative log likelihood of a sample under the Cauchy distribution, as scipy.stats.cauchy.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_CAUCHY_NNLF = "stats.cauchy.nnlf"
@@ -3119,7 +3864,7 @@ comptime FN_STATS_CHI2_ISF = "stats.chi2.isf"
 comptime FN_STATS_CHI2_PDF = "stats.chi2.pdf"
 #: Log of the probability density function of the chi-squared distribution, as scipy.stats.chi2.logpdf(x, df, loc=0, scale=1), the gamma prefix in its Stirling form for large df. Example: stats.chi2.logpdf(2.0, 2.0) is -1 - log 2 = -1.6931471805599454.
 comptime FN_STATS_CHI2_LOGPDF = "stats.chi2.logpdf"
-#: Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
+#: Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
 comptime FN_STATS_CHI2_FIT = "stats.chi2.fit"
 #: Negative log likelihood of a sample under the chi-squared distribution, as scipy.stats.chi2.nnlf(theta, x): minus the sum of logpdf(x, df, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_CHI2_NNLF = "stats.chi2.nnlf"
@@ -3145,7 +3890,7 @@ comptime FN_STATS_CHI2_ENTROPY = "stats.chi2.entropy"
 comptime FN_STATS_CHI2_EXPECT = "stats.chi2.expect"
 #: Random draws from the chi-squared distribution, float64, with the arguments of scipy.stats.chi2.rvs(df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.chi2.rvs(2.0, size=3, random_state=0) gives three draws.
 comptime FN_STATS_CHI2_RVS = "stats.chi2.rvs"
-#: Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
+#: Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
 comptime FN_STATS_CHI_FIT = "stats.chi.fit"
 #: Negative log likelihood of a sample under the chi distribution, as scipy.stats.chi.nnlf(theta, x): minus the sum of logpdf(x, df, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_CHI_NNLF = "stats.chi.nnlf"
@@ -3155,10 +3900,208 @@ comptime FN_STATS_CONTINGENCY_CROSSTAB = "stats.contingency.crosstab"
 #: The marginal sums of an array (scipy.stats.contingency.margins): for each axis the sums over all the others, every axis kept. Summed in float64 in C order, so the same bits come out on the CPU and on every GPU. Example: margins([[1, 2, 3], [4, 5, 6]]) is [[6], [15]] and [[5, 7, 9]].
 comptime FN_STATS_CONTINGENCY_MARGINS = "stats.contingency.margins"
 #: stats.contingency.margins's margins is Python's list of arrays: FunctionOutputs.list("margins").
+#: Relative risk, or risk ratio (scipy.stats.contingency.relative_risk): the share of cases among the exposed over their share among the controls. The result's confidence_interval(confidence_level) is Katz' interval. Example: relative_risk(10, 75, 12, 225) has relative_risk 2.5.
+comptime FN_STATS_CONTINGENCY_RELATIVE_RISK = "stats.contingency.relative_risk"
+#: Confidence interval of a relative risk (RelativeRiskResult.confidence_interval) by Katz' method: the ratio times e to minus and plus z sqrt(1 / a - 1 / m + 1 / b - 1 / n), a of m and b of n the cases. Example: relative_risk_confidence_interval(10, 75, 12, 225) is (1.1262, 5.5499).
+comptime FN_STATS_CONTINGENCY_RELATIVE_RISK_CONFIDENCE_INTERVAL = "stats.contingency.relative_risk_confidence_interval"
+#: Odds ratio of a 2 x 2 table of counts (scipy.stats.contingency.odds_ratio): the conditional maximum likelihood estimate, the odds at which Fisher's noncentral hypergeometric distribution with the table's margins has the mean table[0, 0], or with kind='sample' a d / (b c). The result's confidence_interval(confidence_level, alternative) is its interval. Example: odds_ratio([[7, 15], [58, 472]]) has statistic 3.7836687705553493.
+comptime FN_STATS_CONTINGENCY_ODDS_RATIO = "stats.contingency.odds_ratio"
+#: Confidence interval of a table's odds ratio (OddsRatioResult.confidence_interval): Fisher's exact conditional interval, or with kind='sample' the normal one of the ratio's logarithm; one-sided for alternative 'less' (from 0) or 'greater' (to inf). Example: odds_ratio_confidence_interval([[7, 15], [58, 472]]) is (1.2515, 10.3635).
+comptime FN_STATS_CONTINGENCY_ODDS_RATIO_CONFIDENCE_INTERVAL = "stats.contingency.odds_ratio_confidence_interval"
 #: The expected frequencies of a contingency table under independence (scipy.stats.contingency.expected_freq): the product of the table's marginal sums over its total to the power ndim - 1. The counts are summed in float32 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: expected_freq([[10, 10, 20], [20, 20, 20]]) is [[12, 12, 16], [18, 18, 24]].
 comptime FN_STATS_CONTINGENCY_EXPECTED_FREQ = "stats.contingency.expected_freq"
 #: The degree of association between two nominal variables (scipy.stats.contingency.association) from chi2_contingency's statistic over the total, phi^2: Cramer's V, Tschuprow's T or Pearson's contingency coefficient, 0 for none. The counts are summed in float32 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: association([[10, 0], [0, 10]]) is 1.0.
 comptime FN_STATS_CONTINGENCY_ASSOCIATION = "stats.contingency.association"
+#: Probability density function of the cosine distribution, as scipy.stats.cosine.pdf(x, loc=0, scale=1): (1 + cos(z)) / (2 pi scale); 0 outside the support.
+comptime FN_STATS_COSINE_PDF = "stats.cosine.pdf"
+#: Logarithm of the density of the cosine distribution, as scipy.stats.cosine.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_COSINE_LOGPDF = "stats.cosine.logpdf"
+#: Cumulative distribution function of the cosine distribution, as scipy.stats.cosine.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: (pi + z + sin(z)) / (2 pi) for -pi <= z <= pi, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.cosine.cdf(0.0) is 0.5.
+comptime FN_STATS_COSINE_CDF = "stats.cosine.cdf"
+#: Logarithm of the cumulative distribution function of the cosine distribution, as scipy.stats.cosine.logcdf(x, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_COSINE_LOGCDF = "stats.cosine.logcdf"
+#: Survival function (1 - cdf) of the cosine distribution, as scipy.stats.cosine.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_COSINE_SF = "stats.cosine.sf"
+#: Logarithm of the survival function of the cosine distribution, as scipy.stats.cosine.logsf(x, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_COSINE_LOGSF = "stats.cosine.logsf"
+#: Percent point function (the inverse of cdf) of the cosine distribution, as scipy.stats.cosine.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_COSINE_PPF = "stats.cosine.ppf"
+#: Inverse survival function of the cosine distribution, as scipy.stats.cosine.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_COSINE_ISF = "stats.cosine.isf"
+#: Mean of the cosine distribution, as scipy.stats.cosine.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_COSINE_MEAN = "stats.cosine.mean"
+#: Variance of the cosine distribution, as scipy.stats.cosine.var(loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_COSINE_VAR = "stats.cosine.var"
+#: Standard deviation of the cosine distribution, as scipy.stats.cosine.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_COSINE_STD = "stats.cosine.std"
+#: Median of the cosine distribution, as scipy.stats.cosine.median(loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_COSINE_MEDIAN = "stats.cosine.median"
+#: Ends of the support of the cosine distribution, as scipy.stats.cosine.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_COSINE_SUPPORT = "stats.cosine.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the cosine distribution, as scipy.stats.cosine.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_COSINE_INTERVAL = "stats.cosine.interval"
+#: Moments of the cosine distribution by letter, as scipy.stats.cosine.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_COSINE_STATS = "stats.cosine.stats"
+#: Non-central moment of the cosine distribution, as scipy.stats.cosine.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_COSINE_MOMENT = "stats.cosine.moment"
+#: Differential entropy of the cosine distribution, as scipy.stats.cosine.entropy(loc=0, scale=1).
+comptime FN_STATS_COSINE_ENTROPY = "stats.cosine.entropy"
+#: Expected value of a function of x over [lb, ub] under the cosine distribution, as scipy.stats.cosine.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_COSINE_EXPECT = "stats.cosine.expect"
+#: Random draws from the cosine distribution, float64, with the arguments of scipy.stats.cosine.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_COSINE_RVS = "stats.cosine.rvs"
+#: Estimate of the parameters of the cosine distribution from data, as scipy.stats.cosine.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_COSINE_FIT = "stats.cosine.fit"
+#: Negative log likelihood of a sample under the cosine distribution, as scipy.stats.cosine.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_COSINE_NNLF = "stats.cosine.nnlf"
+#: The parts of a diagonal covariance, as scipy.stats.Covariance.from_diagonal: values of 0 (or below) make a singular one, whose density is that on the coordinates left. Example: covariance_log_pdet(covariance_from_diagonal([1, 4])) is log 4.
+comptime FN_STATS_COVARIANCE_FROM_DIAGONAL = "stats.covariance_from_diagonal"
+#: The parts of a covariance given by its inverse, as scipy.stats.Covariance.from_precision: the precision's Cholesky factor whitens. Example: covariance_whiten(covariance_from_precision([[4, 0], [0, 1]]), [1, 1]) is (2, 1).
+comptime FN_STATS_COVARIANCE_FROM_PRECISION = "stats.covariance_from_precision"
+#: The parts of the covariance L L' given by its lower Cholesky factor L, as scipy.stats.Covariance.from_cholesky. Example: covariance_colorize(covariance_from_cholesky([[2, 0], [1, 1]]), [1, 1]) is (2, 2).
+comptime FN_STATS_COVARIANCE_FROM_CHOLESKY = "stats.covariance_from_cholesky"
+#: The parts of the covariance V diag(w) V' given by its eigenvalues w and eigenvectors V, as scipy.stats.Covariance.from_eigendecomposition; eigenvalues of 0 make a singular one. Example: with w = (4, 0) and V the identity, covariance_rank is 1.
+comptime FN_STATS_COVARIANCE_FROM_EIGENDECOMPOSITION = "stats.covariance_from_eigendecomposition"
+#: The whitening transformation of a covariance on points, as scipy.stats.Covariance.whiten: draws with this covariance become draws of covariance the identity (on the directions whose variance is not 0). Example: covariance_whiten(covariance_from_diagonal([1, 4]), [3, 4]) is (3, 2).
+comptime FN_STATS_COVARIANCE_WHITEN = "stats.covariance_whiten"
+#: The colorizing transformation of a covariance on points, as scipy.stats.Covariance.colorize: draws of covariance the identity become draws with this one. Example: covariance_colorize(covariance_from_diagonal([1, 4]), [3, 2]) is (3, 4).
+comptime FN_STATS_COVARIANCE_COLORIZE = "stats.covariance_colorize"
+#: The covariance matrix itself, as scipy.stats.Covariance.covariance. Example: covariance_matrix(covariance_from_cholesky([[2, 0], [1, 1]])) is [[4, 2], [2, 2]].
+comptime FN_STATS_COVARIANCE_MATRIX = "stats.covariance_matrix"
+#: The logarithm of a covariance's pseudo-determinant, the product of its eigenvalues that are not 0, as scipy.stats.Covariance.log_pdet. Example: covariance_log_pdet(covariance_from_cholesky([[2, 0], [1, 1]])) is log 4.
+comptime FN_STATS_COVARIANCE_LOG_PDET = "stats.covariance_log_pdet"
+#: A covariance's rank, as scipy.stats.Covariance.rank. Example: covariance_rank(covariance_from_diagonal([1, 0])) is 1.
+comptime FN_STATS_COVARIANCE_RANK = "stats.covariance_rank"
+#: The shape of a covariance matrix, as scipy.stats.Covariance.shape. Example: covariance_shape(covariance_from_diagonal([1, 0])) is (2, 2).
+comptime FN_STATS_COVARIANCE_SHAPE = "stats.covariance_shape"
+#: Probability density function of the Crystal Ball distribution, as scipy.stats.crystalball.pdf(x, beta, m, loc=0, scale=1): proportional to exp(-z^2 / 2) for z > -beta and to (m / beta)^m exp(-beta^2 / 2) (m / beta - beta - z)^-m below; 0 outside the support.
+comptime FN_STATS_CRYSTALBALL_PDF = "stats.crystalball.pdf"
+#: Logarithm of the density of the Crystal Ball distribution, as scipy.stats.crystalball.logpdf(x, beta, m, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_CRYSTALBALL_LOGPDF = "stats.crystalball.logpdf"
+#: Cumulative distribution function of the Crystal Ball distribution, as scipy.stats.crystalball.cdf(x, beta, m, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of the density, in closed form on both sides of z = -beta, z = (x - loc) / scale. NaN where scale or beta is not positive or m is not above 1. The same bits on every device. Example: stats.crystalball.cdf(-1.0, 1.0, 2.0) is 0.3651599562608 to thirteen places.
+comptime FN_STATS_CRYSTALBALL_CDF = "stats.crystalball.cdf"
+#: Logarithm of the cumulative distribution function of the Crystal Ball distribution, as scipy.stats.crystalball.logcdf(x, beta, m, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_CRYSTALBALL_LOGCDF = "stats.crystalball.logcdf"
+#: Survival function (1 - cdf) of the Crystal Ball distribution, as scipy.stats.crystalball.sf(x, beta, m, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_CRYSTALBALL_SF = "stats.crystalball.sf"
+#: Logarithm of the survival function of the Crystal Ball distribution, as scipy.stats.crystalball.logsf(x, beta, m, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_CRYSTALBALL_LOGSF = "stats.crystalball.logsf"
+#: Percent point function (the inverse of cdf) of the Crystal Ball distribution, as scipy.stats.crystalball.ppf(q, beta, m, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_CRYSTALBALL_PPF = "stats.crystalball.ppf"
+#: Inverse survival function of the Crystal Ball distribution, as scipy.stats.crystalball.isf(q, beta, m, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_CRYSTALBALL_ISF = "stats.crystalball.isf"
+#: Mean of the Crystal Ball distribution, as scipy.stats.crystalball.mean(beta, m, loc=0, scale=1), elementwise over the broadcast of beta, m, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_CRYSTALBALL_MEAN = "stats.crystalball.mean"
+#: Variance of the Crystal Ball distribution, as scipy.stats.crystalball.var(beta, m, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_CRYSTALBALL_VAR = "stats.crystalball.var"
+#: Standard deviation of the Crystal Ball distribution, as scipy.stats.crystalball.std(beta, m, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_CRYSTALBALL_STD = "stats.crystalball.std"
+#: Median of the Crystal Ball distribution, as scipy.stats.crystalball.median(beta, m, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_CRYSTALBALL_MEDIAN = "stats.crystalball.median"
+#: Ends of the support of the Crystal Ball distribution, as scipy.stats.crystalball.support(beta, m, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_CRYSTALBALL_SUPPORT = "stats.crystalball.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Crystal Ball distribution, as scipy.stats.crystalball.interval(confidence, beta, m, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_CRYSTALBALL_INTERVAL = "stats.crystalball.interval"
+#: Moments of the Crystal Ball distribution by letter, as scipy.stats.crystalball.stats(beta, m, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_CRYSTALBALL_STATS = "stats.crystalball.stats"
+#: Non-central moment of the Crystal Ball distribution, as scipy.stats.crystalball.moment(order, beta, m, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_CRYSTALBALL_MOMENT = "stats.crystalball.moment"
+#: Differential entropy of the Crystal Ball distribution, as scipy.stats.crystalball.entropy(beta, m, loc=0, scale=1).
+comptime FN_STATS_CRYSTALBALL_ENTROPY = "stats.crystalball.entropy"
+#: Expected value of a function of x over [lb, ub] under the Crystal Ball distribution, as scipy.stats.crystalball.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_CRYSTALBALL_EXPECT = "stats.crystalball.expect"
+#: Random draws from the Crystal Ball distribution, float64, with the arguments of scipy.stats.crystalball.rvs(beta, m, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_CRYSTALBALL_RVS = "stats.crystalball.rvs"
+#: Estimate of the parameters of the Crystal Ball distribution from data, as scipy.stats.crystalball.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.crystalball.fit([2.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 2.0) to three places.
+comptime FN_STATS_CRYSTALBALL_FIT = "stats.crystalball.fit"
+#: Negative log likelihood of a sample under the Crystal Ball distribution, as scipy.stats.crystalball.nnlf(theta, x): minus the sum of logpdf(x, beta, m, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_CRYSTALBALL_NNLF = "stats.crystalball.nnlf"
+#: The ends of the support of a distribution given by its density, shifted and scaled (scipy.stats.rv_continuous.support), float64. Example: density_support([0, 1], loc=2, scale=3) is (2, 5).
+comptime FN_STATS_DENSITY_SUPPORT = "stats.density_support"
+#: The support of a distribution given by its density, checked: what stats.rv_continuous(density=, a=, b=) holds beside the density itself.
+comptime FN_STATS_DENSITY_ENDS = "stats.density_ends"
+#: The density of a distribution given by its density, shifted and scaled (scipy.stats.rv_continuous.pdf), float64: the program at (x - loc) / scale over scale, 0 outside the support. The program is evaluated in 64-bit arithmetic, on the GPU one thread a point, and gives the same bits on every device. Example: of the program of exp(-x) with a=0 at 0 it is 1.
+comptime FN_STATS_DENSITY_PDF = "stats.density_pdf"
+#: The logarithm of density_pdf (scipy.stats.rv_continuous.logpdf), float64, minus infinity outside the support.
+comptime FN_STATS_DENSITY_LOGPDF = "stats.density_logpdf"
+#: The cumulative distribution function of a distribution given by its density (scipy.stats.rv_continuous.cdf), float64: the integral of the density from the lower end of the support to each point, by integrate.tanhsinh's rule to a relative error of about 2e-12, all points at once. A UserWarning says when an integral did not reach that. Example: of the program of exp(-x) with a=0 at 1 it is 1 - 1/e.
+comptime FN_STATS_DENSITY_CDF = "stats.density_cdf"
+#: The logarithm of density_cdf (scipy.stats.rv_continuous.logcdf), float64.
+comptime FN_STATS_DENSITY_LOGCDF = "stats.density_logcdf"
+#: The survival function of a distribution given by its density (scipy.stats.rv_continuous.sf), float64: the integral of the density from each point to the upper end of the support, so a small one keeps its digits. Example: of the program of exp(-x) with a=0 at 1 it is 1/e.
+comptime FN_STATS_DENSITY_SF = "stats.density_sf"
+#: The logarithm of density_sf (scipy.stats.rv_continuous.logsf), float64.
+comptime FN_STATS_DENSITY_LOGSF = "stats.density_logsf"
+#: The quantiles of a distribution given by its density (scipy.stats.rv_continuous.ppf), float64: the root of density_cdf minus q, by Newton's steps inside a bracket, all of them at once; the support's ends at 0 and 1, NaN outside. Example: of the program of exp(-x) with a=0 at 1/2 it is log 2.
+comptime FN_STATS_DENSITY_PPF = "stats.density_ppf"
+#: The points beyond which a distribution given by its density has the given probabilities (scipy.stats.rv_continuous.isf), float64: density_ppf's roots of density_sf, so a small probability keeps its digits.
+comptime FN_STATS_DENSITY_ISF = "stats.density_isf"
+#: A moment about 0 of a distribution given by its density (scipy.stats.rv_continuous.moment), float64: the integral of x to the order times the density. Example: of order 2 of the program of exp(-x) with a=0 it is 2.
+comptime FN_STATS_DENSITY_MOMENT = "stats.density_moment"
+#: The mean of a distribution given by its density (scipy.stats.rv_continuous.mean), float64.
+comptime FN_STATS_DENSITY_MEAN = "stats.density_mean"
+#: The variance of a distribution given by its density (scipy.stats.rv_continuous.var), float64: the integral of the squared distance from the mean.
+comptime FN_STATS_DENSITY_VAR = "stats.density_var"
+#: The standard deviation of a distribution given by its density (scipy.stats.rv_continuous.std), float64: the root of density_var.
+comptime FN_STATS_DENSITY_STD = "stats.density_std"
+#: Moments by letter of a distribution given by its density (scipy.stats.rv_continuous.stats), float64: 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order. Example: of the program of exp(-x) with a=0 and moments='mvsk' they are 1, 1, 2 and 6.
+comptime FN_STATS_DENSITY_STATS = "stats.density_stats"
+#: The differential entropy of a distribution given by its density (scipy.stats.rv_continuous.entropy), float64: minus the integral of the density times its logarithm. Example: of the program of exp(-x) with a=0 it is 1.
+comptime FN_STATS_DENSITY_ENTROPY = "stats.density_entropy"
+#: The median of a distribution given by its density (scipy.stats.rv_continuous.median), float64: density_ppf at 1/2.
+comptime FN_STATS_DENSITY_MEDIAN = "stats.density_median"
+#: The interval with equal areas on both sides that holds the given probability, of a distribution given by its density (scipy.stats.rv_continuous.interval), float64.
+comptime FN_STATS_DENSITY_INTERVAL = "stats.density_interval"
+#: The mean of a function of a distribution given by its density over a range (scipy.stats.rv_continuous.expect), float64: the integral of func(x) times the density from lb to ub. func is None (x itself) or a mojolearn.optimize.UserObjective whose program takes x, then args' numbers.
+comptime FN_STATS_DENSITY_EXPECT = "stats.density_expect"
+#: Random draws from a distribution given by its density (scipy.stats.rv_continuous.rvs), float64: draw i is density_ppf of the i-th uniform of the counter-based stream that random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_DENSITY_RVS = "stats.density_rvs"
+#: The negative log likelihood of a sample under a distribution given by its density (scipy.stats.rv_continuous.nnlf(theta, x)), float64: minus the sum of density_logpdf, in one fixed order; infinite where a value is outside the support or the scale is not above 0. Example: of the program of exp(-x) with a=0, theta (0, 2) and x (1, 3) it is 2 log 2 + 2.
+comptime FN_STATS_DENSITY_NNLF = "stats.density_nnlf"
+#: The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. A density of at most 3 shape parameters is served. Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.
+comptime FN_STATS_DENSITY_FIT = "stats.density_fit"
+#: Probability density function of the double gamma distribution, as scipy.stats.dgamma.pdf(x, a, loc=0, scale=1): |z|^(a - 1) exp(-|z|) / (2 gamma(a) scale); 0 outside the support.
+comptime FN_STATS_DGAMMA_PDF = "stats.dgamma.pdf"
+#: Logarithm of the density of the double gamma distribution, as scipy.stats.dgamma.logpdf(x, a, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_DGAMMA_LOGPDF = "stats.dgamma.logpdf"
+#: Cumulative distribution function of the double gamma distribution, as scipy.stats.dgamma.cdf(x, a, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: gammaincc(a, |z|) / 2 for z < 0 and 1 less it above, z = (x - loc) / scale. NaN where scale or a is not positive. The same bits on every device. Example: stats.dgamma.cdf(0.0, 2.0) is 0.5.
+comptime FN_STATS_DGAMMA_CDF = "stats.dgamma.cdf"
+#: Logarithm of the cumulative distribution function of the double gamma distribution, as scipy.stats.dgamma.logcdf(x, a, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_DGAMMA_LOGCDF = "stats.dgamma.logcdf"
+#: Survival function (1 - cdf) of the double gamma distribution, as scipy.stats.dgamma.sf(x, a, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_DGAMMA_SF = "stats.dgamma.sf"
+#: Logarithm of the survival function of the double gamma distribution, as scipy.stats.dgamma.logsf(x, a, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_DGAMMA_LOGSF = "stats.dgamma.logsf"
+#: Percent point function (the inverse of cdf) of the double gamma distribution, as scipy.stats.dgamma.ppf(q, a, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_DGAMMA_PPF = "stats.dgamma.ppf"
+#: Inverse survival function of the double gamma distribution, as scipy.stats.dgamma.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_DGAMMA_ISF = "stats.dgamma.isf"
+#: Mean of the double gamma distribution, as scipy.stats.dgamma.mean(a, loc=0, scale=1), elementwise over the broadcast of a, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_DGAMMA_MEAN = "stats.dgamma.mean"
+#: Variance of the double gamma distribution, as scipy.stats.dgamma.var(a, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_DGAMMA_VAR = "stats.dgamma.var"
+#: Standard deviation of the double gamma distribution, as scipy.stats.dgamma.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_DGAMMA_STD = "stats.dgamma.std"
+#: Median of the double gamma distribution, as scipy.stats.dgamma.median(a, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_DGAMMA_MEDIAN = "stats.dgamma.median"
+#: Ends of the support of the double gamma distribution, as scipy.stats.dgamma.support(a, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_DGAMMA_SUPPORT = "stats.dgamma.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the double gamma distribution, as scipy.stats.dgamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_DGAMMA_INTERVAL = "stats.dgamma.interval"
+#: Moments of the double gamma distribution by letter, as scipy.stats.dgamma.stats(a, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_DGAMMA_STATS = "stats.dgamma.stats"
+#: Non-central moment of the double gamma distribution, as scipy.stats.dgamma.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_DGAMMA_MOMENT = "stats.dgamma.moment"
+#: Differential entropy of the double gamma distribution, as scipy.stats.dgamma.entropy(a, loc=0, scale=1).
+comptime FN_STATS_DGAMMA_ENTROPY = "stats.dgamma.entropy"
+#: Expected value of a function of x over [lb, ub] under the double gamma distribution, as scipy.stats.dgamma.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_DGAMMA_EXPECT = "stats.dgamma.expect"
+#: Random draws from the double gamma distribution, float64, with the arguments of scipy.stats.dgamma.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_DGAMMA_RVS = "stats.dgamma.rvs"
+#: Estimate of the parameters of the double gamma distribution from data, as scipy.stats.dgamma.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.dgamma.fit([1.0, -3.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
+comptime FN_STATS_DGAMMA_FIT = "stats.dgamma.fit"
+#: Negative log likelihood of a sample under the double gamma distribution, as scipy.stats.dgamma.nnlf(theta, x): minus the sum of logpdf(x, a, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_DGAMMA_NNLF = "stats.dgamma.nnlf"
 #: Density of the Dirichlet distribution (scipy.stats.dirichlet.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.dirichlet.pdf([0.25, 0.75], [2, 1]) is 0.5.
 comptime FN_STATS_DIRICHLET_PDF = "stats.dirichlet.pdf"
 #: Logarithm of the density of the Dirichlet distribution (scipy.stats.dirichlet.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.dirichlet.logpdf([0.25, 0.75], [2, 1]) is log(0.5).
@@ -3183,6 +4126,150 @@ comptime FN_STATS_DIRICHLET_MULTINOMIAL_MEAN = "stats.dirichlet_multinomial.mean
 comptime FN_STATS_DIRICHLET_MULTINOMIAL_VAR = "stats.dirichlet_multinomial.var"
 #: Covariance matrix of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.cov), float64. Example: stats.dirichlet_multinomial.cov([1, 1], 2) is [[2/3, -2/3], [-2/3, 2/3]].
 comptime FN_STATS_DIRICHLET_MULTINOMIAL_COV = "stats.dirichlet_multinomial.cov"
+#: Probability mass function of the discrete Laplace distribution, as scipy.stats.dlaplace.pmf(k, a, loc=0): tanh(a / 2) exp(-a |k|), k any integer, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where a is not positive. The same bits on every device. Example: stats.dlaplace.pmf(0, math.log(3)) is 0.5.
+comptime FN_STATS_DLAPLACE_PMF = "stats.dlaplace.pmf"
+#: Logarithm of the probability mass function of the discrete Laplace distribution, as scipy.stats.dlaplace.logpmf(k, a, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0.
+comptime FN_STATS_DLAPLACE_LOGPMF = "stats.dlaplace.logpmf"
+#: Cumulative distribution function of the discrete Laplace distribution, as scipy.stats.dlaplace.cdf(k, a, loc=0) (k rounded down to an integer): exp(a (k + 1)) / (exp(a) + 1) for k < 0 and 1 - exp(-a k) / (exp(a) + 1) from 0 on.
+comptime FN_STATS_DLAPLACE_CDF = "stats.dlaplace.cdf"
+#: Survival function (1 - cdf) of the discrete Laplace distribution, as scipy.stats.dlaplace.sf(k, a, loc=0), computed directly, so a small upper tail keeps its digits.
+comptime FN_STATS_DLAPLACE_SF = "stats.dlaplace.sf"
+#: Percent point function (inverse of cdf) of the discrete Laplace distribution, as scipy.stats.dlaplace.ppf(q, a, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].
+comptime FN_STATS_DLAPLACE_PPF = "stats.dlaplace.ppf"
+#: Mean of the discrete Laplace distribution, as scipy.stats.dlaplace.mean(a, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges.
+comptime FN_STATS_DLAPLACE_MEAN = "stats.dlaplace.mean"
+#: Variance of the discrete Laplace distribution, as scipy.stats.dlaplace.var(a, loc=0).
+comptime FN_STATS_DLAPLACE_VAR = "stats.dlaplace.var"
+#: Standard deviation of the discrete Laplace distribution, as scipy.stats.dlaplace.std(a, loc=0): the square root of var.
+comptime FN_STATS_DLAPLACE_STD = "stats.dlaplace.std"
+#: Moments of the discrete Laplace distribution by letter, as scipy.stats.dlaplace.stats(a, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_DLAPLACE_STATS = "stats.dlaplace.stats"
+#: Probability density function of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.pdf(x, u, s, a, b, loc=0, scale=1): a b / ((a + b) z scale) phi(y) (R(a s - y) + R(b s + y)), y = (log(z) - u) / s, R(t) = (1 - Phi(t)) / phi(t); 0 outside the support.
+comptime FN_STATS_DPARETO_LOGNORM_PDF = "stats.dpareto_lognorm.pdf"
+#: Logarithm of the density of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.logpdf(x, u, s, a, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_DPARETO_LOGNORM_LOGPDF = "stats.dpareto_lognorm.logpdf"
+#: Cumulative distribution function of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.cdf(x, u, s, a, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: P(exp(u + s N + E1 / a - E2 / b) <= z), N a standard normal and E1, E2 two exponential variables, z = (x - loc) / scale. NaN where scale, s, a or b is not positive or u is not finite. The same bits on every device. Example: stats.dpareto_lognorm.cdf(1.0, 0.0, 1.0, 2.0, 2.0) is 0.5.
+comptime FN_STATS_DPARETO_LOGNORM_CDF = "stats.dpareto_lognorm.cdf"
+#: Logarithm of the cumulative distribution function of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.logcdf(x, u, s, a, b, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_DPARETO_LOGNORM_LOGCDF = "stats.dpareto_lognorm.logcdf"
+#: Survival function (1 - cdf) of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.sf(x, u, s, a, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_DPARETO_LOGNORM_SF = "stats.dpareto_lognorm.sf"
+#: Logarithm of the survival function of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.logsf(x, u, s, a, b, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_DPARETO_LOGNORM_LOGSF = "stats.dpareto_lognorm.logsf"
+#: Percent point function (the inverse of cdf) of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.ppf(q, u, s, a, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_DPARETO_LOGNORM_PPF = "stats.dpareto_lognorm.ppf"
+#: Inverse survival function of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.isf(q, u, s, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_DPARETO_LOGNORM_ISF = "stats.dpareto_lognorm.isf"
+#: Mean of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.mean(u, s, a, b, loc=0, scale=1), elementwise over the broadcast of u, s, a, b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_DPARETO_LOGNORM_MEAN = "stats.dpareto_lognorm.mean"
+#: Variance of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.var(u, s, a, b, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_DPARETO_LOGNORM_VAR = "stats.dpareto_lognorm.var"
+#: Standard deviation of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.std(u, s, a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_DPARETO_LOGNORM_STD = "stats.dpareto_lognorm.std"
+#: Median of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.median(u, s, a, b, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_DPARETO_LOGNORM_MEDIAN = "stats.dpareto_lognorm.median"
+#: Ends of the support of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.support(u, s, a, b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_DPARETO_LOGNORM_SUPPORT = "stats.dpareto_lognorm.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.interval(confidence, u, s, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_DPARETO_LOGNORM_INTERVAL = "stats.dpareto_lognorm.interval"
+#: Moments of the double Pareto lognormal distribution by letter, as scipy.stats.dpareto_lognorm.stats(u, s, a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_DPARETO_LOGNORM_STATS = "stats.dpareto_lognorm.stats"
+#: Non-central moment of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.moment(order, u, s, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_DPARETO_LOGNORM_MOMENT = "stats.dpareto_lognorm.moment"
+#: Differential entropy of the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.entropy(u, s, a, b, loc=0, scale=1).
+comptime FN_STATS_DPARETO_LOGNORM_ENTROPY = "stats.dpareto_lognorm.entropy"
+#: Expected value of a function of x over [lb, ub] under the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_DPARETO_LOGNORM_EXPECT = "stats.dpareto_lognorm.expect"
+#: Random draws from the double Pareto lognormal distribution, float64, with the arguments of scipy.stats.dpareto_lognorm.rvs(u, s, a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_DPARETO_LOGNORM_RVS = "stats.dpareto_lognorm.rvs"
+#: Estimate of the parameters of the double Pareto lognormal distribution from data, as scipy.stats.dpareto_lognorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_DPARETO_LOGNORM_FIT = "stats.dpareto_lognorm.fit"
+#: Negative log likelihood of a sample under the double Pareto lognormal distribution, as scipy.stats.dpareto_lognorm.nnlf(theta, x): minus the sum of logpdf(x, u, s, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_DPARETO_LOGNORM_NNLF = "stats.dpareto_lognorm.nnlf"
+#: Probability density function of the double Weibull distribution, as scipy.stats.dweibull.pdf(x, c, loc=0, scale=1): c |z|^(c - 1) exp(-|z|^c) / (2 scale); 0 outside the support.
+comptime FN_STATS_DWEIBULL_PDF = "stats.dweibull.pdf"
+#: Logarithm of the density of the double Weibull distribution, as scipy.stats.dweibull.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_DWEIBULL_LOGPDF = "stats.dweibull.logpdf"
+#: Cumulative distribution function of the double Weibull distribution, as scipy.stats.dweibull.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: exp(-|z|^c) / 2 for z < 0 and 1 less it above, z = (x - loc) / scale. NaN where scale or c is not positive. The same bits on every device. Example: stats.dweibull.cdf(0.0, 2.0) is 0.5.
+comptime FN_STATS_DWEIBULL_CDF = "stats.dweibull.cdf"
+#: Logarithm of the cumulative distribution function of the double Weibull distribution, as scipy.stats.dweibull.logcdf(x, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_DWEIBULL_LOGCDF = "stats.dweibull.logcdf"
+#: Survival function (1 - cdf) of the double Weibull distribution, as scipy.stats.dweibull.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_DWEIBULL_SF = "stats.dweibull.sf"
+#: Logarithm of the survival function of the double Weibull distribution, as scipy.stats.dweibull.logsf(x, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_DWEIBULL_LOGSF = "stats.dweibull.logsf"
+#: Percent point function (the inverse of cdf) of the double Weibull distribution, as scipy.stats.dweibull.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_DWEIBULL_PPF = "stats.dweibull.ppf"
+#: Inverse survival function of the double Weibull distribution, as scipy.stats.dweibull.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_DWEIBULL_ISF = "stats.dweibull.isf"
+#: Mean of the double Weibull distribution, as scipy.stats.dweibull.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_DWEIBULL_MEAN = "stats.dweibull.mean"
+#: Variance of the double Weibull distribution, as scipy.stats.dweibull.var(c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_DWEIBULL_VAR = "stats.dweibull.var"
+#: Standard deviation of the double Weibull distribution, as scipy.stats.dweibull.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_DWEIBULL_STD = "stats.dweibull.std"
+#: Median of the double Weibull distribution, as scipy.stats.dweibull.median(c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_DWEIBULL_MEDIAN = "stats.dweibull.median"
+#: Ends of the support of the double Weibull distribution, as scipy.stats.dweibull.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_DWEIBULL_SUPPORT = "stats.dweibull.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the double Weibull distribution, as scipy.stats.dweibull.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_DWEIBULL_INTERVAL = "stats.dweibull.interval"
+#: Moments of the double Weibull distribution by letter, as scipy.stats.dweibull.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_DWEIBULL_STATS = "stats.dweibull.stats"
+#: Non-central moment of the double Weibull distribution, as scipy.stats.dweibull.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_DWEIBULL_MOMENT = "stats.dweibull.moment"
+#: Differential entropy of the double Weibull distribution, as scipy.stats.dweibull.entropy(c, loc=0, scale=1).
+comptime FN_STATS_DWEIBULL_ENTROPY = "stats.dweibull.entropy"
+#: Expected value of a function of x over [lb, ub] under the double Weibull distribution, as scipy.stats.dweibull.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_DWEIBULL_EXPECT = "stats.dweibull.expect"
+#: Random draws from the double Weibull distribution, float64, with the arguments of scipy.stats.dweibull.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_DWEIBULL_RVS = "stats.dweibull.rvs"
+#: Estimate of the parameters of the double Weibull distribution from data, as scipy.stats.dweibull.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.dweibull.fit([1.0, -3.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
+comptime FN_STATS_DWEIBULL_FIT = "stats.dweibull.fit"
+#: Negative log likelihood of a sample under the double Weibull distribution, as scipy.stats.dweibull.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_DWEIBULL_NNLF = "stats.dweibull.nnlf"
+#: Probability density function of the Erlang distribution, as scipy.stats.erlang.pdf(x, a, loc=0, scale=1): z^(a - 1) exp(-z) / (gamma(a) scale); 0 outside the support.
+comptime FN_STATS_ERLANG_PDF = "stats.erlang.pdf"
+#: Logarithm of the density of the Erlang distribution, as scipy.stats.erlang.logpdf(x, a, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_ERLANG_LOGPDF = "stats.erlang.logpdf"
+#: Cumulative distribution function of the Erlang distribution, as scipy.stats.erlang.cdf(x, a, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: gammainc(a, z) for z > 0, z = (x - loc) / scale. NaN where scale or a is not positive. The same bits on every device. Example: stats.erlang.cdf(1.0, 2) is 1 - 2 / e = 0.26424111765711533.
+comptime FN_STATS_ERLANG_CDF = "stats.erlang.cdf"
+#: Logarithm of the cumulative distribution function of the Erlang distribution, as scipy.stats.erlang.logcdf(x, a, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_ERLANG_LOGCDF = "stats.erlang.logcdf"
+#: Survival function (1 - cdf) of the Erlang distribution, as scipy.stats.erlang.sf(x, a, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_ERLANG_SF = "stats.erlang.sf"
+#: Logarithm of the survival function of the Erlang distribution, as scipy.stats.erlang.logsf(x, a, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_ERLANG_LOGSF = "stats.erlang.logsf"
+#: Percent point function (the inverse of cdf) of the Erlang distribution, as scipy.stats.erlang.ppf(q, a, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_ERLANG_PPF = "stats.erlang.ppf"
+#: Inverse survival function of the Erlang distribution, as scipy.stats.erlang.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_ERLANG_ISF = "stats.erlang.isf"
+#: Mean of the Erlang distribution, as scipy.stats.erlang.mean(a, loc=0, scale=1), elementwise over the broadcast of a, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_ERLANG_MEAN = "stats.erlang.mean"
+#: Variance of the Erlang distribution, as scipy.stats.erlang.var(a, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_ERLANG_VAR = "stats.erlang.var"
+#: Standard deviation of the Erlang distribution, as scipy.stats.erlang.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_ERLANG_STD = "stats.erlang.std"
+#: Median of the Erlang distribution, as scipy.stats.erlang.median(a, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_ERLANG_MEDIAN = "stats.erlang.median"
+#: Ends of the support of the Erlang distribution, as scipy.stats.erlang.support(a, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_ERLANG_SUPPORT = "stats.erlang.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Erlang distribution, as scipy.stats.erlang.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_ERLANG_INTERVAL = "stats.erlang.interval"
+#: Moments of the Erlang distribution by letter, as scipy.stats.erlang.stats(a, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_ERLANG_STATS = "stats.erlang.stats"
+#: Non-central moment of the Erlang distribution, as scipy.stats.erlang.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_ERLANG_MOMENT = "stats.erlang.moment"
+#: Differential entropy of the Erlang distribution, as scipy.stats.erlang.entropy(a, loc=0, scale=1).
+comptime FN_STATS_ERLANG_ENTROPY = "stats.erlang.entropy"
+#: Expected value of a function of x over [lb, ub] under the Erlang distribution, as scipy.stats.erlang.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_ERLANG_EXPECT = "stats.erlang.expect"
+#: Random draws from the Erlang distribution, float64, with the arguments of scipy.stats.erlang.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_ERLANG_RVS = "stats.erlang.rvs"
+#: Estimate of the parameters of the Erlang distribution from data, as scipy.stats.erlang.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.erlang.fit([1.0, 3.0], f0=1, floc=0) is (1.0, 0.0, 2.0) to three places.
+comptime FN_STATS_ERLANG_FIT = "stats.erlang.fit"
+#: Negative log likelihood of a sample under the Erlang distribution, as scipy.stats.erlang.nnlf(theta, x): minus the sum of logpdf(x, a, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_ERLANG_NNLF = "stats.erlang.nnlf"
 #: Probability density function of the exponential distribution, as scipy.stats.expon.pdf(x, loc=0, scale=1): exp(-z) / scale; 0 outside the support.
 comptime FN_STATS_EXPON_PDF = "stats.expon.pdf"
 #: Logarithm of the density of the exponential distribution, as scipy.stats.expon.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -3221,10 +4308,52 @@ comptime FN_STATS_EXPON_ENTROPY = "stats.expon.entropy"
 comptime FN_STATS_EXPON_EXPECT = "stats.expon.expect"
 #: Random draws from the exponential distribution, float64, with the arguments of scipy.stats.expon.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_EXPON_RVS = "stats.expon.rvs"
-#: Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
+#: Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
 comptime FN_STATS_EXPON_FIT = "stats.expon.fit"
 #: Negative log likelihood of a sample under the exponential distribution, as scipy.stats.expon.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_EXPON_NNLF = "stats.expon.nnlf"
+#: Probability density function of the exponentially modified normal distribution, as scipy.stats.exponnorm.pdf(x, K, loc=0, scale=1): exp(1 / (2 K^2) - z / K) ndtr(z - 1 / K) / (K scale); 0 outside the support.
+comptime FN_STATS_EXPONNORM_PDF = "stats.exponnorm.pdf"
+#: Logarithm of the density of the exponentially modified normal distribution, as scipy.stats.exponnorm.logpdf(x, K, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_EXPONNORM_LOGPDF = "stats.exponnorm.logpdf"
+#: Cumulative distribution function of the exponentially modified normal distribution, as scipy.stats.exponnorm.cdf(x, K, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: ndtr(z) - exp(1 / (2 K^2) - z / K) ndtr(z - 1 / K), z = (x - loc) / scale. NaN where scale or K is not positive. The same bits on every device. Example: stats.exponnorm.cdf(1.0, 1.0) is ndtr(1) - exp(-1 / 2) / 2 = 0.5380794162122262.
+comptime FN_STATS_EXPONNORM_CDF = "stats.exponnorm.cdf"
+#: Logarithm of the cumulative distribution function of the exponentially modified normal distribution, as scipy.stats.exponnorm.logcdf(x, K, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_EXPONNORM_LOGCDF = "stats.exponnorm.logcdf"
+#: Survival function (1 - cdf) of the exponentially modified normal distribution, as scipy.stats.exponnorm.sf(x, K, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_EXPONNORM_SF = "stats.exponnorm.sf"
+#: Logarithm of the survival function of the exponentially modified normal distribution, as scipy.stats.exponnorm.logsf(x, K, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_EXPONNORM_LOGSF = "stats.exponnorm.logsf"
+#: Percent point function (the inverse of cdf) of the exponentially modified normal distribution, as scipy.stats.exponnorm.ppf(q, K, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_EXPONNORM_PPF = "stats.exponnorm.ppf"
+#: Inverse survival function of the exponentially modified normal distribution, as scipy.stats.exponnorm.isf(q, K, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_EXPONNORM_ISF = "stats.exponnorm.isf"
+#: Mean of the exponentially modified normal distribution, as scipy.stats.exponnorm.mean(K, loc=0, scale=1), elementwise over the broadcast of K, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_EXPONNORM_MEAN = "stats.exponnorm.mean"
+#: Variance of the exponentially modified normal distribution, as scipy.stats.exponnorm.var(K, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_EXPONNORM_VAR = "stats.exponnorm.var"
+#: Standard deviation of the exponentially modified normal distribution, as scipy.stats.exponnorm.std(K, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_EXPONNORM_STD = "stats.exponnorm.std"
+#: Median of the exponentially modified normal distribution, as scipy.stats.exponnorm.median(K, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_EXPONNORM_MEDIAN = "stats.exponnorm.median"
+#: Ends of the support of the exponentially modified normal distribution, as scipy.stats.exponnorm.support(K, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_EXPONNORM_SUPPORT = "stats.exponnorm.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the exponentially modified normal distribution, as scipy.stats.exponnorm.interval(confidence, K, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_EXPONNORM_INTERVAL = "stats.exponnorm.interval"
+#: Moments of the exponentially modified normal distribution by letter, as scipy.stats.exponnorm.stats(K, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_EXPONNORM_STATS = "stats.exponnorm.stats"
+#: Non-central moment of the exponentially modified normal distribution, as scipy.stats.exponnorm.moment(order, K, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_EXPONNORM_MOMENT = "stats.exponnorm.moment"
+#: Differential entropy of the exponentially modified normal distribution, as scipy.stats.exponnorm.entropy(K, loc=0, scale=1).
+comptime FN_STATS_EXPONNORM_ENTROPY = "stats.exponnorm.entropy"
+#: Expected value of a function of x over [lb, ub] under the exponentially modified normal distribution, as scipy.stats.exponnorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_EXPONNORM_EXPECT = "stats.exponnorm.expect"
+#: Random draws from the exponentially modified normal distribution, float64, with the arguments of scipy.stats.exponnorm.rvs(K, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_EXPONNORM_RVS = "stats.exponnorm.rvs"
+#: Estimate of the parameters of the exponentially modified normal distribution from data, as scipy.stats.exponnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_EXPONNORM_FIT = "stats.exponnorm.fit"
+#: Negative log likelihood of a sample under the exponentially modified normal distribution, as scipy.stats.exponnorm.nnlf(theta, x): minus the sum of logpdf(x, K, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_EXPONNORM_NNLF = "stats.exponnorm.nnlf"
 #: Probability density function of the exponential power distribution, as scipy.stats.exponpow.pdf(x, b, loc=0, scale=1): b z^(b - 1) exp(1 + z^b - exp(z^b)) / scale; 0 outside the support.
 comptime FN_STATS_EXPONPOW_PDF = "stats.exponpow.pdf"
 #: Logarithm of the density of the exponential power distribution, as scipy.stats.exponpow.logpdf(x, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -3263,7 +4392,7 @@ comptime FN_STATS_EXPONPOW_ENTROPY = "stats.exponpow.entropy"
 comptime FN_STATS_EXPONPOW_EXPECT = "stats.exponpow.expect"
 #: Random draws from the exponential power distribution, float64, with the arguments of scipy.stats.exponpow.rvs(b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_EXPONPOW_RVS = "stats.exponpow.rvs"
-#: Estimate of the parameters of the exponential power distribution from data, as scipy.stats.exponpow.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponpow.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
+#: Estimate of the parameters of the exponential power distribution from data, as scipy.stats.exponpow.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.exponpow.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
 comptime FN_STATS_EXPONPOW_FIT = "stats.exponpow.fit"
 #: Negative log likelihood of a sample under the exponential power distribution, as scipy.stats.exponpow.nnlf(theta, x): minus the sum of logpdf(x, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_EXPONPOW_NNLF = "stats.exponpow.nnlf"
@@ -3305,7 +4434,7 @@ comptime FN_STATS_EXPONWEIB_ENTROPY = "stats.exponweib.entropy"
 comptime FN_STATS_EXPONWEIB_EXPECT = "stats.exponweib.expect"
 #: Random draws from the exponentiated Weibull distribution, float64, with the arguments of scipy.stats.exponweib.rvs(a, c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_EXPONWEIB_RVS = "stats.exponweib.rvs"
-#: Estimate of the parameters of the exponentiated Weibull distribution from data, as scipy.stats.exponweib.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponweib.fit([1.0, 7.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places.
+#: Estimate of the parameters of the exponentiated Weibull distribution from data, as scipy.stats.exponweib.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.exponweib.fit([1.0, 7.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places.
 comptime FN_STATS_EXPONWEIB_FIT = "stats.exponweib.fit"
 #: Negative log likelihood of a sample under the exponentiated Weibull distribution, as scipy.stats.exponweib.nnlf(theta, x): minus the sum of logpdf(x, a, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_EXPONWEIB_NNLF = "stats.exponweib.nnlf"
@@ -3325,7 +4454,7 @@ comptime FN_STATS_F_ISF = "stats.f.isf"
 comptime FN_STATS_F_PDF = "stats.f.pdf"
 #: Log of the probability density function of the F distribution, as scipy.stats.f.logpdf(x, dfn, dfd, loc=0, scale=1), on the beta prefix around its mode (no cancellation for large degrees of freedom). Example: stats.f.logpdf(1.0, 1.0, 2.0) is -1.5 log 3 = -1.6479184330021646.
 comptime FN_STATS_F_LOGPDF = "stats.f.logpdf"
-#: Estimate of the parameters of the F distribution from data, as scipy.stats.f.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.f.fit([1.0, 4.0], f0=2.0, f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places.
+#: Estimate of the parameters of the F distribution from data, as scipy.stats.f.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.f.fit([1.0, 4.0], f0=2.0, f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places.
 comptime FN_STATS_F_FIT = "stats.f.fit"
 #: Negative log likelihood of a sample under the F distribution, as scipy.stats.f.nnlf(theta, x): minus the sum of logpdf(x, dfn, dfd, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_F_NNLF = "stats.f.nnlf"
@@ -3351,6 +4480,48 @@ comptime FN_STATS_F_ENTROPY = "stats.f.entropy"
 comptime FN_STATS_F_EXPECT = "stats.f.expect"
 #: Random draws from the F distribution, float64, with the arguments of scipy.stats.f.rvs(dfn, dfd, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.f.rvs(2.0, 10.0, size=3, random_state=0) gives three draws.
 comptime FN_STATS_F_RVS = "stats.f.rvs"
+#: Probability density function of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.pdf(x, c, loc=0, scale=1): (z + 1) exp(-(z - 1)^2 / (2 z c^2)) / (2 c sqrt(2 pi z^3) scale); 0 outside the support.
+comptime FN_STATS_FATIGUELIFE_PDF = "stats.fatiguelife.pdf"
+#: Logarithm of the density of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_FATIGUELIFE_LOGPDF = "stats.fatiguelife.logpdf"
+#: Cumulative distribution function of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: ndtr((sqrt(z) - 1 / sqrt(z)) / c) for z > 0, z = (x - loc) / scale. NaN where scale or c is not positive. The same bits on every device. Example: stats.fatiguelife.cdf(4.0, 1.0) is ndtr(1.5) = 0.9331927987311419.
+comptime FN_STATS_FATIGUELIFE_CDF = "stats.fatiguelife.cdf"
+#: Logarithm of the cumulative distribution function of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.logcdf(x, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_FATIGUELIFE_LOGCDF = "stats.fatiguelife.logcdf"
+#: Survival function (1 - cdf) of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_FATIGUELIFE_SF = "stats.fatiguelife.sf"
+#: Logarithm of the survival function of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.logsf(x, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_FATIGUELIFE_LOGSF = "stats.fatiguelife.logsf"
+#: Percent point function (the inverse of cdf) of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_FATIGUELIFE_PPF = "stats.fatiguelife.ppf"
+#: Inverse survival function of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_FATIGUELIFE_ISF = "stats.fatiguelife.isf"
+#: Mean of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_FATIGUELIFE_MEAN = "stats.fatiguelife.mean"
+#: Variance of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.var(c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_FATIGUELIFE_VAR = "stats.fatiguelife.var"
+#: Standard deviation of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_FATIGUELIFE_STD = "stats.fatiguelife.std"
+#: Median of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.median(c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_FATIGUELIFE_MEDIAN = "stats.fatiguelife.median"
+#: Ends of the support of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_FATIGUELIFE_SUPPORT = "stats.fatiguelife.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_FATIGUELIFE_INTERVAL = "stats.fatiguelife.interval"
+#: Moments of the Birnbaum-Saunders (fatigue life) distribution by letter, as scipy.stats.fatiguelife.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_FATIGUELIFE_STATS = "stats.fatiguelife.stats"
+#: Non-central moment of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_FATIGUELIFE_MOMENT = "stats.fatiguelife.moment"
+#: Differential entropy of the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.entropy(c, loc=0, scale=1).
+comptime FN_STATS_FATIGUELIFE_ENTROPY = "stats.fatiguelife.entropy"
+#: Expected value of a function of x over [lb, ub] under the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_FATIGUELIFE_EXPECT = "stats.fatiguelife.expect"
+#: Random draws from the Birnbaum-Saunders (fatigue life) distribution, float64, with the arguments of scipy.stats.fatiguelife.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_FATIGUELIFE_RVS = "stats.fatiguelife.rvs"
+#: Estimate of the parameters of the Birnbaum-Saunders (fatigue life) distribution from data, as scipy.stats.fatiguelife.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.fatiguelife.fit([4.0], floc=0, fscale=1) is (1.5, 0.0, 1.0) to three places.
+comptime FN_STATS_FATIGUELIFE_FIT = "stats.fatiguelife.fit"
+#: Negative log likelihood of a sample under the Birnbaum-Saunders (fatigue life) distribution, as scipy.stats.fatiguelife.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_FATIGUELIFE_NNLF = "stats.fatiguelife.nnlf"
 #: Probability density function of the Fisk (log-logistic) distribution, as scipy.stats.fisk.pdf(x, c, loc=0, scale=1): c z^(-c - 1) / ((1 + z^(-c))^2 scale); 0 outside the support.
 comptime FN_STATS_FISK_PDF = "stats.fisk.pdf"
 #: Logarithm of the density of the Fisk (log-logistic) distribution, as scipy.stats.fisk.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -3389,10 +4560,94 @@ comptime FN_STATS_FISK_ENTROPY = "stats.fisk.entropy"
 comptime FN_STATS_FISK_EXPECT = "stats.fisk.expect"
 #: Random draws from the Fisk (log-logistic) distribution, float64, with the arguments of scipy.stats.fisk.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_FISK_RVS = "stats.fisk.rvs"
-#: Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
+#: Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
 comptime FN_STATS_FISK_FIT = "stats.fisk.fit"
 #: Negative log likelihood of a sample under the Fisk (log-logistic) distribution, as scipy.stats.fisk.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_FISK_NNLF = "stats.fisk.nnlf"
+#: Probability density function of the folded Cauchy distribution, as scipy.stats.foldcauchy.pdf(x, c, loc=0, scale=1): (1 / (1 + (z - c)^2) + 1 / (1 + (z + c)^2)) / (pi scale); 0 outside the support.
+comptime FN_STATS_FOLDCAUCHY_PDF = "stats.foldcauchy.pdf"
+#: Logarithm of the density of the folded Cauchy distribution, as scipy.stats.foldcauchy.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_FOLDCAUCHY_LOGPDF = "stats.foldcauchy.logpdf"
+#: Cumulative distribution function of the folded Cauchy distribution, as scipy.stats.foldcauchy.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: (arctan(z - c) + arctan(z + c)) / pi for z > 0, z = (x - loc) / scale. NaN where scale is not positive or c is negative. The same bits on every device. Example: stats.foldcauchy.cdf(1.0, 0.0) is 0.5.
+comptime FN_STATS_FOLDCAUCHY_CDF = "stats.foldcauchy.cdf"
+#: Logarithm of the cumulative distribution function of the folded Cauchy distribution, as scipy.stats.foldcauchy.logcdf(x, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_FOLDCAUCHY_LOGCDF = "stats.foldcauchy.logcdf"
+#: Survival function (1 - cdf) of the folded Cauchy distribution, as scipy.stats.foldcauchy.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_FOLDCAUCHY_SF = "stats.foldcauchy.sf"
+#: Logarithm of the survival function of the folded Cauchy distribution, as scipy.stats.foldcauchy.logsf(x, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_FOLDCAUCHY_LOGSF = "stats.foldcauchy.logsf"
+#: Percent point function (the inverse of cdf) of the folded Cauchy distribution, as scipy.stats.foldcauchy.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_FOLDCAUCHY_PPF = "stats.foldcauchy.ppf"
+#: Inverse survival function of the folded Cauchy distribution, as scipy.stats.foldcauchy.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_FOLDCAUCHY_ISF = "stats.foldcauchy.isf"
+#: Mean of the folded Cauchy distribution, as scipy.stats.foldcauchy.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_FOLDCAUCHY_MEAN = "stats.foldcauchy.mean"
+#: Variance of the folded Cauchy distribution, as scipy.stats.foldcauchy.var(c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_FOLDCAUCHY_VAR = "stats.foldcauchy.var"
+#: Standard deviation of the folded Cauchy distribution, as scipy.stats.foldcauchy.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_FOLDCAUCHY_STD = "stats.foldcauchy.std"
+#: Median of the folded Cauchy distribution, as scipy.stats.foldcauchy.median(c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_FOLDCAUCHY_MEDIAN = "stats.foldcauchy.median"
+#: Ends of the support of the folded Cauchy distribution, as scipy.stats.foldcauchy.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_FOLDCAUCHY_SUPPORT = "stats.foldcauchy.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the folded Cauchy distribution, as scipy.stats.foldcauchy.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_FOLDCAUCHY_INTERVAL = "stats.foldcauchy.interval"
+#: Moments of the folded Cauchy distribution by letter, as scipy.stats.foldcauchy.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_FOLDCAUCHY_STATS = "stats.foldcauchy.stats"
+#: Non-central moment of the folded Cauchy distribution, as scipy.stats.foldcauchy.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_FOLDCAUCHY_MOMENT = "stats.foldcauchy.moment"
+#: Differential entropy of the folded Cauchy distribution, as scipy.stats.foldcauchy.entropy(c, loc=0, scale=1).
+comptime FN_STATS_FOLDCAUCHY_ENTROPY = "stats.foldcauchy.entropy"
+#: Expected value of a function of x over [lb, ub] under the folded Cauchy distribution, as scipy.stats.foldcauchy.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_FOLDCAUCHY_EXPECT = "stats.foldcauchy.expect"
+#: Random draws from the folded Cauchy distribution, float64, with the arguments of scipy.stats.foldcauchy.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_FOLDCAUCHY_RVS = "stats.foldcauchy.rvs"
+#: Estimate of the parameters of the folded Cauchy distribution from data, as scipy.stats.foldcauchy.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.foldcauchy.fit([1.0, 4.0], f0=0, floc=0) is (0.0, 0.0, 2.0) to three places.
+comptime FN_STATS_FOLDCAUCHY_FIT = "stats.foldcauchy.fit"
+#: Negative log likelihood of a sample under the folded Cauchy distribution, as scipy.stats.foldcauchy.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_FOLDCAUCHY_NNLF = "stats.foldcauchy.nnlf"
+#: Probability density function of the folded normal distribution, as scipy.stats.foldnorm.pdf(x, c, loc=0, scale=1): (phi(z - c) + phi(z + c)) / scale; 0 outside the support.
+comptime FN_STATS_FOLDNORM_PDF = "stats.foldnorm.pdf"
+#: Logarithm of the density of the folded normal distribution, as scipy.stats.foldnorm.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_FOLDNORM_LOGPDF = "stats.foldnorm.logpdf"
+#: Cumulative distribution function of the folded normal distribution, as scipy.stats.foldnorm.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: ndtr(z - c) - ndtr(-z - c) for z > 0, z = (x - loc) / scale. NaN where scale is not positive or c is negative. The same bits on every device. Example: stats.foldnorm.cdf(1.0, 1.0) is 0.5 - ndtr(-2) = 0.4772498680518208.
+comptime FN_STATS_FOLDNORM_CDF = "stats.foldnorm.cdf"
+#: Logarithm of the cumulative distribution function of the folded normal distribution, as scipy.stats.foldnorm.logcdf(x, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_FOLDNORM_LOGCDF = "stats.foldnorm.logcdf"
+#: Survival function (1 - cdf) of the folded normal distribution, as scipy.stats.foldnorm.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_FOLDNORM_SF = "stats.foldnorm.sf"
+#: Logarithm of the survival function of the folded normal distribution, as scipy.stats.foldnorm.logsf(x, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_FOLDNORM_LOGSF = "stats.foldnorm.logsf"
+#: Percent point function (the inverse of cdf) of the folded normal distribution, as scipy.stats.foldnorm.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_FOLDNORM_PPF = "stats.foldnorm.ppf"
+#: Inverse survival function of the folded normal distribution, as scipy.stats.foldnorm.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_FOLDNORM_ISF = "stats.foldnorm.isf"
+#: Mean of the folded normal distribution, as scipy.stats.foldnorm.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_FOLDNORM_MEAN = "stats.foldnorm.mean"
+#: Variance of the folded normal distribution, as scipy.stats.foldnorm.var(c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_FOLDNORM_VAR = "stats.foldnorm.var"
+#: Standard deviation of the folded normal distribution, as scipy.stats.foldnorm.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_FOLDNORM_STD = "stats.foldnorm.std"
+#: Median of the folded normal distribution, as scipy.stats.foldnorm.median(c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_FOLDNORM_MEDIAN = "stats.foldnorm.median"
+#: Ends of the support of the folded normal distribution, as scipy.stats.foldnorm.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_FOLDNORM_SUPPORT = "stats.foldnorm.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the folded normal distribution, as scipy.stats.foldnorm.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_FOLDNORM_INTERVAL = "stats.foldnorm.interval"
+#: Moments of the folded normal distribution by letter, as scipy.stats.foldnorm.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_FOLDNORM_STATS = "stats.foldnorm.stats"
+#: Non-central moment of the folded normal distribution, as scipy.stats.foldnorm.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_FOLDNORM_MOMENT = "stats.foldnorm.moment"
+#: Differential entropy of the folded normal distribution, as scipy.stats.foldnorm.entropy(c, loc=0, scale=1).
+comptime FN_STATS_FOLDNORM_ENTROPY = "stats.foldnorm.entropy"
+#: Expected value of a function of x over [lb, ub] under the folded normal distribution, as scipy.stats.foldnorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_FOLDNORM_EXPECT = "stats.foldnorm.expect"
+#: Random draws from the folded normal distribution, float64, with the arguments of scipy.stats.foldnorm.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_FOLDNORM_RVS = "stats.foldnorm.rvs"
+#: Estimate of the parameters of the folded normal distribution from data, as scipy.stats.foldnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.foldnorm.fit([1.0, 7.0], f0=0, floc=0) is (0.0, 0.0, 5.0) to three places.
+comptime FN_STATS_FOLDNORM_FIT = "stats.foldnorm.fit"
+#: Negative log likelihood of a sample under the folded normal distribution, as scipy.stats.foldnorm.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_FOLDNORM_NNLF = "stats.foldnorm.nnlf"
 #: Cumulative distribution function of the gamma distribution, as scipy.stats.gamma.cdf(x, a, loc=0, scale=1): gammainc(a, (x - loc) / scale), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.cdf(1.0, 1.0) is 1 - exp(-1) = 0.6321205588285577.
 comptime FN_STATS_GAMMA_CDF = "stats.gamma.cdf"
 #: Survival function (1 - cdf) of the gamma distribution, as scipy.stats.gamma.sf(x, a, loc=0, scale=1): gammaincc(a, z) computed directly. Example: stats.gamma.sf(1.0, 1.0) is exp(-1) = 0.36787944117144233.
@@ -3409,7 +4664,7 @@ comptime FN_STATS_GAMMA_ISF = "stats.gamma.isf"
 comptime FN_STATS_GAMMA_PDF = "stats.gamma.pdf"
 #: Log of the probability density function of the gamma distribution, as scipy.stats.gamma.logpdf(x, a, loc=0, scale=1), the prefix in its Stirling form for large a. Example: stats.gamma.logpdf(1.0, 1.0) is -1.0.
 comptime FN_STATS_GAMMA_LOGPDF = "stats.gamma.logpdf"
-#: Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
+#: Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
 comptime FN_STATS_GAMMA_FIT = "stats.gamma.fit"
 #: Negative log likelihood of a sample under the gamma distribution, as scipy.stats.gamma.nnlf(theta, x): minus the sum of logpdf(x, a, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_GAMMA_NNLF = "stats.gamma.nnlf"
@@ -3435,6 +4690,90 @@ comptime FN_STATS_GAMMA_ENTROPY = "stats.gamma.entropy"
 comptime FN_STATS_GAMMA_EXPECT = "stats.gamma.expect"
 #: Random draws from the gamma distribution, float64, with the arguments of scipy.stats.gamma.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.gamma.rvs(2.0, size=3, random_state=0) gives three draws.
 comptime FN_STATS_GAMMA_RVS = "stats.gamma.rvs"
+#: Probability density function of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.pdf(x, a, b, c, z, loc=0, scale=1): y^(a - 1) (1 - y)^(b - 1) (1 + z y)^-c / (beta(a, b) hyp2f1(c, a, a + b, -z) scale); 0 outside the support.
+comptime FN_STATS_GAUSSHYPER_PDF = "stats.gausshyper.pdf"
+#: Logarithm of the density of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.logpdf(x, a, b, c, z, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_GAUSSHYPER_LOGPDF = "stats.gausshyper.logpdf"
+#: Cumulative distribution function of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.cdf(x, a, b, c, z, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of the density over [0, y], y = (x - loc) / scale, 0 <= y <= 1. NaN where scale, a or b is not positive, c is not finite or z is not above -1. The same bits on every device. Example: stats.gausshyper.cdf(0.5, 1.0, 1.0, 1.0, 1.0) is 0.5849625007 (to ten digits).
+comptime FN_STATS_GAUSSHYPER_CDF = "stats.gausshyper.cdf"
+#: Logarithm of the cumulative distribution function of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.logcdf(x, a, b, c, z, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_GAUSSHYPER_LOGCDF = "stats.gausshyper.logcdf"
+#: Survival function (1 - cdf) of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.sf(x, a, b, c, z, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_GAUSSHYPER_SF = "stats.gausshyper.sf"
+#: Logarithm of the survival function of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.logsf(x, a, b, c, z, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_GAUSSHYPER_LOGSF = "stats.gausshyper.logsf"
+#: Percent point function (the inverse of cdf) of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.ppf(q, a, b, c, z, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_GAUSSHYPER_PPF = "stats.gausshyper.ppf"
+#: Inverse survival function of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.isf(q, a, b, c, z, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_GAUSSHYPER_ISF = "stats.gausshyper.isf"
+#: Mean of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.mean(a, b, c, z, loc=0, scale=1), elementwise over the broadcast of a, b, c, z, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GAUSSHYPER_MEAN = "stats.gausshyper.mean"
+#: Variance of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.var(a, b, c, z, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_GAUSSHYPER_VAR = "stats.gausshyper.var"
+#: Standard deviation of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.std(a, b, c, z, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_GAUSSHYPER_STD = "stats.gausshyper.std"
+#: Median of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.median(a, b, c, z, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_GAUSSHYPER_MEDIAN = "stats.gausshyper.median"
+#: Ends of the support of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.support(a, b, c, z, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_GAUSSHYPER_SUPPORT = "stats.gausshyper.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.interval(confidence, a, b, c, z, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_GAUSSHYPER_INTERVAL = "stats.gausshyper.interval"
+#: Moments of the Gauss hypergeometric distribution by letter, as scipy.stats.gausshyper.stats(a, b, c, z, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_GAUSSHYPER_STATS = "stats.gausshyper.stats"
+#: Non-central moment of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.moment(order, a, b, c, z, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GAUSSHYPER_MOMENT = "stats.gausshyper.moment"
+#: Differential entropy of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.entropy(a, b, c, z, loc=0, scale=1).
+comptime FN_STATS_GAUSSHYPER_ENTROPY = "stats.gausshyper.entropy"
+#: Expected value of a function of x over [lb, ub] under the Gauss hypergeometric distribution, as scipy.stats.gausshyper.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_GAUSSHYPER_EXPECT = "stats.gausshyper.expect"
+#: Random draws from the Gauss hypergeometric distribution, float64, with the arguments of scipy.stats.gausshyper.rvs(a, b, c, z, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_GAUSSHYPER_RVS = "stats.gausshyper.rvs"
+#: Estimate of the parameters of the Gauss hypergeometric distribution from data, as scipy.stats.gausshyper.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_GAUSSHYPER_FIT = "stats.gausshyper.fit"
+#: Negative log likelihood of a sample under the Gauss hypergeometric distribution, as scipy.stats.gausshyper.nnlf(theta, x): minus the sum of logpdf(x, a, b, c, z, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_GAUSSHYPER_NNLF = "stats.gausshyper.nnlf"
+#: Probability density function of the generalized exponential distribution, as scipy.stats.genexpon.pdf(x, a, b, c, loc=0, scale=1): (a + b (1 - exp(-c z))) exp(-(a + b) z + b (1 - exp(-c z)) / c) / scale; 0 outside the support.
+comptime FN_STATS_GENEXPON_PDF = "stats.genexpon.pdf"
+#: Logarithm of the density of the generalized exponential distribution, as scipy.stats.genexpon.logpdf(x, a, b, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_GENEXPON_LOGPDF = "stats.genexpon.logpdf"
+#: Cumulative distribution function of the generalized exponential distribution, as scipy.stats.genexpon.cdf(x, a, b, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - exp(-(a + b) z + b (1 - exp(-c z)) / c) for z > 0, z = (x - loc) / scale. NaN where scale, a, b or c is not positive. The same bits on every device. Example: stats.genexpon.cdf(1.0, 1.0, 1.0, 1.0) is 1 - exp(-1 - 1 / e) = 0.7453536199564175.
+comptime FN_STATS_GENEXPON_CDF = "stats.genexpon.cdf"
+#: Logarithm of the cumulative distribution function of the generalized exponential distribution, as scipy.stats.genexpon.logcdf(x, a, b, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_GENEXPON_LOGCDF = "stats.genexpon.logcdf"
+#: Survival function (1 - cdf) of the generalized exponential distribution, as scipy.stats.genexpon.sf(x, a, b, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_GENEXPON_SF = "stats.genexpon.sf"
+#: Logarithm of the survival function of the generalized exponential distribution, as scipy.stats.genexpon.logsf(x, a, b, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_GENEXPON_LOGSF = "stats.genexpon.logsf"
+#: Percent point function (the inverse of cdf) of the generalized exponential distribution, as scipy.stats.genexpon.ppf(q, a, b, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_GENEXPON_PPF = "stats.genexpon.ppf"
+#: Inverse survival function of the generalized exponential distribution, as scipy.stats.genexpon.isf(q, a, b, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_GENEXPON_ISF = "stats.genexpon.isf"
+#: Mean of the generalized exponential distribution, as scipy.stats.genexpon.mean(a, b, c, loc=0, scale=1), elementwise over the broadcast of a, b, c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GENEXPON_MEAN = "stats.genexpon.mean"
+#: Variance of the generalized exponential distribution, as scipy.stats.genexpon.var(a, b, c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_GENEXPON_VAR = "stats.genexpon.var"
+#: Standard deviation of the generalized exponential distribution, as scipy.stats.genexpon.std(a, b, c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_GENEXPON_STD = "stats.genexpon.std"
+#: Median of the generalized exponential distribution, as scipy.stats.genexpon.median(a, b, c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_GENEXPON_MEDIAN = "stats.genexpon.median"
+#: Ends of the support of the generalized exponential distribution, as scipy.stats.genexpon.support(a, b, c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_GENEXPON_SUPPORT = "stats.genexpon.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the generalized exponential distribution, as scipy.stats.genexpon.interval(confidence, a, b, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_GENEXPON_INTERVAL = "stats.genexpon.interval"
+#: Moments of the generalized exponential distribution by letter, as scipy.stats.genexpon.stats(a, b, c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_GENEXPON_STATS = "stats.genexpon.stats"
+#: Non-central moment of the generalized exponential distribution, as scipy.stats.genexpon.moment(order, a, b, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GENEXPON_MOMENT = "stats.genexpon.moment"
+#: Differential entropy of the generalized exponential distribution, as scipy.stats.genexpon.entropy(a, b, c, loc=0, scale=1).
+comptime FN_STATS_GENEXPON_ENTROPY = "stats.genexpon.entropy"
+#: Expected value of a function of x over [lb, ub] under the generalized exponential distribution, as scipy.stats.genexpon.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_GENEXPON_EXPECT = "stats.genexpon.expect"
+#: Random draws from the generalized exponential distribution, float64, with the arguments of scipy.stats.genexpon.rvs(a, b, c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_GENEXPON_RVS = "stats.genexpon.rvs"
+#: Estimate of the parameters of the generalized exponential distribution from data, as scipy.stats.genexpon.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_GENEXPON_FIT = "stats.genexpon.fit"
+#: Negative log likelihood of a sample under the generalized exponential distribution, as scipy.stats.genexpon.nnlf(theta, x): minus the sum of logpdf(x, a, b, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_GENEXPON_NNLF = "stats.genexpon.nnlf"
 #: Probability density function of the generalized extreme value distribution, as scipy.stats.genextreme.pdf(x, c, loc=0, scale=1): E (1 - c z)^(-1) exp(-E) / scale, E = (1 - c z)^(1 / c); 0 outside the support.
 comptime FN_STATS_GENEXTREME_PDF = "stats.genextreme.pdf"
 #: Logarithm of the density of the generalized extreme value distribution, as scipy.stats.genextreme.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -3473,10 +4812,262 @@ comptime FN_STATS_GENEXTREME_ENTROPY = "stats.genextreme.entropy"
 comptime FN_STATS_GENEXTREME_EXPECT = "stats.genextreme.expect"
 #: Random draws from the generalized extreme value distribution, float64, with the arguments of scipy.stats.genextreme.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_GENEXTREME_RVS = "stats.genextreme.rvs"
-#: Estimate of the parameters of the generalized extreme value distribution from data, as scipy.stats.genextreme.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c above 1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0) is (0.0, log(3 / 2), 1.0) to three places.
+#: Estimate of the parameters of the generalized extreme value distribution from data, as scipy.stats.genextreme.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c above 1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0) is (0.0, log(3 / 2), 1.0) to three places.
 comptime FN_STATS_GENEXTREME_FIT = "stats.genextreme.fit"
 #: Negative log likelihood of a sample under the generalized extreme value distribution, as scipy.stats.genextreme.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_GENEXTREME_NNLF = "stats.genextreme.nnlf"
+#: Probability density function of the generalized gamma distribution, as scipy.stats.gengamma.pdf(x, a, c, loc=0, scale=1): |c| z^(c a - 1) exp(-z^c) / (gamma(a) scale); 0 outside the support.
+comptime FN_STATS_GENGAMMA_PDF = "stats.gengamma.pdf"
+#: Logarithm of the density of the generalized gamma distribution, as scipy.stats.gengamma.logpdf(x, a, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_GENGAMMA_LOGPDF = "stats.gengamma.logpdf"
+#: Cumulative distribution function of the generalized gamma distribution, as scipy.stats.gengamma.cdf(x, a, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: gammainc(a, z^c) for c > 0 and gammaincc(a, z^c) for c < 0, z > 0, z = (x - loc) / scale. NaN where scale or a is not positive or c is 0. The same bits on every device. Example: stats.gengamma.cdf(1.0, 1.0, 2.0) is 1 - 1 / e = 0.6321205588285577.
+comptime FN_STATS_GENGAMMA_CDF = "stats.gengamma.cdf"
+#: Logarithm of the cumulative distribution function of the generalized gamma distribution, as scipy.stats.gengamma.logcdf(x, a, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_GENGAMMA_LOGCDF = "stats.gengamma.logcdf"
+#: Survival function (1 - cdf) of the generalized gamma distribution, as scipy.stats.gengamma.sf(x, a, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_GENGAMMA_SF = "stats.gengamma.sf"
+#: Logarithm of the survival function of the generalized gamma distribution, as scipy.stats.gengamma.logsf(x, a, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_GENGAMMA_LOGSF = "stats.gengamma.logsf"
+#: Percent point function (the inverse of cdf) of the generalized gamma distribution, as scipy.stats.gengamma.ppf(q, a, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_GENGAMMA_PPF = "stats.gengamma.ppf"
+#: Inverse survival function of the generalized gamma distribution, as scipy.stats.gengamma.isf(q, a, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_GENGAMMA_ISF = "stats.gengamma.isf"
+#: Mean of the generalized gamma distribution, as scipy.stats.gengamma.mean(a, c, loc=0, scale=1), elementwise over the broadcast of a, c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GENGAMMA_MEAN = "stats.gengamma.mean"
+#: Variance of the generalized gamma distribution, as scipy.stats.gengamma.var(a, c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_GENGAMMA_VAR = "stats.gengamma.var"
+#: Standard deviation of the generalized gamma distribution, as scipy.stats.gengamma.std(a, c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_GENGAMMA_STD = "stats.gengamma.std"
+#: Median of the generalized gamma distribution, as scipy.stats.gengamma.median(a, c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_GENGAMMA_MEDIAN = "stats.gengamma.median"
+#: Ends of the support of the generalized gamma distribution, as scipy.stats.gengamma.support(a, c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_GENGAMMA_SUPPORT = "stats.gengamma.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the generalized gamma distribution, as scipy.stats.gengamma.interval(confidence, a, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_GENGAMMA_INTERVAL = "stats.gengamma.interval"
+#: Moments of the generalized gamma distribution by letter, as scipy.stats.gengamma.stats(a, c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_GENGAMMA_STATS = "stats.gengamma.stats"
+#: Non-central moment of the generalized gamma distribution, as scipy.stats.gengamma.moment(order, a, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GENGAMMA_MOMENT = "stats.gengamma.moment"
+#: Differential entropy of the generalized gamma distribution, as scipy.stats.gengamma.entropy(a, c, loc=0, scale=1).
+comptime FN_STATS_GENGAMMA_ENTROPY = "stats.gengamma.entropy"
+#: Expected value of a function of x over [lb, ub] under the generalized gamma distribution, as scipy.stats.gengamma.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_GENGAMMA_EXPECT = "stats.gengamma.expect"
+#: Random draws from the generalized gamma distribution, float64, with the arguments of scipy.stats.gengamma.rvs(a, c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_GENGAMMA_RVS = "stats.gengamma.rvs"
+#: Estimate of the parameters of the generalized gamma distribution from data, as scipy.stats.gengamma.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.gengamma.fit([1.0, 7.0], f0=1, f1=2, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places.
+comptime FN_STATS_GENGAMMA_FIT = "stats.gengamma.fit"
+#: Negative log likelihood of a sample under the generalized gamma distribution, as scipy.stats.gengamma.nnlf(theta, x): minus the sum of logpdf(x, a, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_GENGAMMA_NNLF = "stats.gengamma.nnlf"
+#: Probability density function of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.pdf(x, c, loc=0, scale=1): 2 (1 - c z)^(1 / c - 1) / ((1 + t)^2 scale); 0 outside the support.
+comptime FN_STATS_GENHALFLOGISTIC_PDF = "stats.genhalflogistic.pdf"
+#: Logarithm of the density of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_GENHALFLOGISTIC_LOGPDF = "stats.genhalflogistic.logpdf"
+#: Cumulative distribution function of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: (1 - t) / (1 + t), t = (1 - c z)^(1 / c), for 0 <= z <= 1 / c, z = (x - loc) / scale. NaN where scale or c is not positive. The same bits on every device. Example: stats.genhalflogistic.cdf(1.0, 0.5) is 0.6.
+comptime FN_STATS_GENHALFLOGISTIC_CDF = "stats.genhalflogistic.cdf"
+#: Logarithm of the cumulative distribution function of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.logcdf(x, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_GENHALFLOGISTIC_LOGCDF = "stats.genhalflogistic.logcdf"
+#: Survival function (1 - cdf) of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_GENHALFLOGISTIC_SF = "stats.genhalflogistic.sf"
+#: Logarithm of the survival function of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.logsf(x, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_GENHALFLOGISTIC_LOGSF = "stats.genhalflogistic.logsf"
+#: Percent point function (the inverse of cdf) of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_GENHALFLOGISTIC_PPF = "stats.genhalflogistic.ppf"
+#: Inverse survival function of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_GENHALFLOGISTIC_ISF = "stats.genhalflogistic.isf"
+#: Mean of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GENHALFLOGISTIC_MEAN = "stats.genhalflogistic.mean"
+#: Variance of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.var(c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_GENHALFLOGISTIC_VAR = "stats.genhalflogistic.var"
+#: Standard deviation of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_GENHALFLOGISTIC_STD = "stats.genhalflogistic.std"
+#: Median of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.median(c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_GENHALFLOGISTIC_MEDIAN = "stats.genhalflogistic.median"
+#: Ends of the support of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_GENHALFLOGISTIC_SUPPORT = "stats.genhalflogistic.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_GENHALFLOGISTIC_INTERVAL = "stats.genhalflogistic.interval"
+#: Moments of the generalized half-logistic distribution by letter, as scipy.stats.genhalflogistic.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_GENHALFLOGISTIC_STATS = "stats.genhalflogistic.stats"
+#: Non-central moment of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GENHALFLOGISTIC_MOMENT = "stats.genhalflogistic.moment"
+#: Differential entropy of the generalized half-logistic distribution, as scipy.stats.genhalflogistic.entropy(c, loc=0, scale=1).
+comptime FN_STATS_GENHALFLOGISTIC_ENTROPY = "stats.genhalflogistic.entropy"
+#: Expected value of a function of x over [lb, ub] under the generalized half-logistic distribution, as scipy.stats.genhalflogistic.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_GENHALFLOGISTIC_EXPECT = "stats.genhalflogistic.expect"
+#: Random draws from the generalized half-logistic distribution, float64, with the arguments of scipy.stats.genhalflogistic.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_GENHALFLOGISTIC_RVS = "stats.genhalflogistic.rvs"
+#: Estimate of the parameters of the generalized half-logistic distribution from data, as scipy.stats.genhalflogistic.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_GENHALFLOGISTIC_FIT = "stats.genhalflogistic.fit"
+#: Negative log likelihood of a sample under the generalized half-logistic distribution, as scipy.stats.genhalflogistic.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_GENHALFLOGISTIC_NNLF = "stats.genhalflogistic.nnlf"
+#: Probability density function of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.pdf(x, p, a, b, loc=0, scale=1): (a^2 - b^2)^(p / 2) kv(p - 1/2, a s) exp(b z) / (sqrt(2 pi) a^(p - 1/2) kv(p, sqrt(a^2 - b^2)) s^(1/2 - p) scale), s = sqrt(1 + z^2), z = (x - loc) / scale; 0 outside the support.
+comptime FN_STATS_GENHYPERBOLIC_PDF = "stats.genhyperbolic.pdf"
+#: Logarithm of the density of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.logpdf(x, p, a, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_GENHYPERBOLIC_LOGPDF = "stats.genhyperbolic.logpdf"
+#: Cumulative distribution function of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.cdf(x, p, a, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of the density, taken as a mean of normal tails. NaN where scale or a is not positive, p is not finite or b is outside its interval. The same bits on every device. Example: stats.genhyperbolic.cdf(0.0, 0.5, 1.5, 0.0) is 0.5 (to rounding).
+comptime FN_STATS_GENHYPERBOLIC_CDF = "stats.genhyperbolic.cdf"
+#: Logarithm of the cumulative distribution function of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.logcdf(x, p, a, b, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_GENHYPERBOLIC_LOGCDF = "stats.genhyperbolic.logcdf"
+#: Survival function (1 - cdf) of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.sf(x, p, a, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_GENHYPERBOLIC_SF = "stats.genhyperbolic.sf"
+#: Logarithm of the survival function of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.logsf(x, p, a, b, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_GENHYPERBOLIC_LOGSF = "stats.genhyperbolic.logsf"
+#: Percent point function (the inverse of cdf) of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.ppf(q, p, a, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_GENHYPERBOLIC_PPF = "stats.genhyperbolic.ppf"
+#: Inverse survival function of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.isf(q, p, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_GENHYPERBOLIC_ISF = "stats.genhyperbolic.isf"
+#: Mean of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.mean(p, a, b, loc=0, scale=1), elementwise over the broadcast of p, a, b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GENHYPERBOLIC_MEAN = "stats.genhyperbolic.mean"
+#: Variance of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.var(p, a, b, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_GENHYPERBOLIC_VAR = "stats.genhyperbolic.var"
+#: Standard deviation of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.std(p, a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_GENHYPERBOLIC_STD = "stats.genhyperbolic.std"
+#: Median of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.median(p, a, b, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_GENHYPERBOLIC_MEDIAN = "stats.genhyperbolic.median"
+#: Ends of the support of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.support(p, a, b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_GENHYPERBOLIC_SUPPORT = "stats.genhyperbolic.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.interval(confidence, p, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_GENHYPERBOLIC_INTERVAL = "stats.genhyperbolic.interval"
+#: Moments of the generalized hyperbolic distribution by letter, as scipy.stats.genhyperbolic.stats(p, a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_GENHYPERBOLIC_STATS = "stats.genhyperbolic.stats"
+#: Non-central moment of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.moment(order, p, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GENHYPERBOLIC_MOMENT = "stats.genhyperbolic.moment"
+#: Differential entropy of the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.entropy(p, a, b, loc=0, scale=1).
+comptime FN_STATS_GENHYPERBOLIC_ENTROPY = "stats.genhyperbolic.entropy"
+#: Expected value of a function of x over [lb, ub] under the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_GENHYPERBOLIC_EXPECT = "stats.genhyperbolic.expect"
+#: Random draws from the generalized hyperbolic distribution, float64, with the arguments of scipy.stats.genhyperbolic.rvs(p, a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_GENHYPERBOLIC_RVS = "stats.genhyperbolic.rvs"
+#: Estimate of the parameters of the generalized hyperbolic distribution from data, as scipy.stats.genhyperbolic.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_GENHYPERBOLIC_FIT = "stats.genhyperbolic.fit"
+#: Negative log likelihood of a sample under the generalized hyperbolic distribution, as scipy.stats.genhyperbolic.nnlf(theta, x): minus the sum of logpdf(x, p, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_GENHYPERBOLIC_NNLF = "stats.genhyperbolic.nnlf"
+#: Probability density function of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.pdf(x, p, b, loc=0, scale=1): z^(p - 1) exp(-b (z + 1 / z) / 2) / (2 kv(p, b) scale); 0 outside the support.
+comptime FN_STATS_GENINVGAUSS_PDF = "stats.geninvgauss.pdf"
+#: Logarithm of the density of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.logpdf(x, p, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_GENINVGAUSS_LOGPDF = "stats.geninvgauss.logpdf"
+#: Cumulative distribution function of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.cdf(x, p, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of the density over [0, z], z = (x - loc) / scale. NaN where scale or b is not positive or p is not finite. The same bits on every device. Example: stats.geninvgauss.cdf(1.0, 0.0, 2.0) is 0.5 (to rounding).
+comptime FN_STATS_GENINVGAUSS_CDF = "stats.geninvgauss.cdf"
+#: Logarithm of the cumulative distribution function of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.logcdf(x, p, b, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_GENINVGAUSS_LOGCDF = "stats.geninvgauss.logcdf"
+#: Survival function (1 - cdf) of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.sf(x, p, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_GENINVGAUSS_SF = "stats.geninvgauss.sf"
+#: Logarithm of the survival function of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.logsf(x, p, b, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_GENINVGAUSS_LOGSF = "stats.geninvgauss.logsf"
+#: Percent point function (the inverse of cdf) of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.ppf(q, p, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_GENINVGAUSS_PPF = "stats.geninvgauss.ppf"
+#: Inverse survival function of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.isf(q, p, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_GENINVGAUSS_ISF = "stats.geninvgauss.isf"
+#: Mean of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.mean(p, b, loc=0, scale=1), elementwise over the broadcast of p, b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GENINVGAUSS_MEAN = "stats.geninvgauss.mean"
+#: Variance of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.var(p, b, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_GENINVGAUSS_VAR = "stats.geninvgauss.var"
+#: Standard deviation of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.std(p, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_GENINVGAUSS_STD = "stats.geninvgauss.std"
+#: Median of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.median(p, b, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_GENINVGAUSS_MEDIAN = "stats.geninvgauss.median"
+#: Ends of the support of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.support(p, b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_GENINVGAUSS_SUPPORT = "stats.geninvgauss.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.interval(confidence, p, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_GENINVGAUSS_INTERVAL = "stats.geninvgauss.interval"
+#: Moments of the generalized inverse Gaussian distribution by letter, as scipy.stats.geninvgauss.stats(p, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_GENINVGAUSS_STATS = "stats.geninvgauss.stats"
+#: Non-central moment of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.moment(order, p, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GENINVGAUSS_MOMENT = "stats.geninvgauss.moment"
+#: Differential entropy of the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.entropy(p, b, loc=0, scale=1).
+comptime FN_STATS_GENINVGAUSS_ENTROPY = "stats.geninvgauss.entropy"
+#: Expected value of a function of x over [lb, ub] under the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_GENINVGAUSS_EXPECT = "stats.geninvgauss.expect"
+#: Random draws from the generalized inverse Gaussian distribution, float64, with the arguments of scipy.stats.geninvgauss.rvs(p, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_GENINVGAUSS_RVS = "stats.geninvgauss.rvs"
+#: Estimate of the parameters of the generalized inverse Gaussian distribution from data, as scipy.stats.geninvgauss.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_GENINVGAUSS_FIT = "stats.geninvgauss.fit"
+#: Negative log likelihood of a sample under the generalized inverse Gaussian distribution, as scipy.stats.geninvgauss.nnlf(theta, x): minus the sum of logpdf(x, p, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_GENINVGAUSS_NNLF = "stats.geninvgauss.nnlf"
+#: Probability density function of the generalized logistic distribution, as scipy.stats.genlogistic.pdf(x, c, loc=0, scale=1): c exp(-z) / ((1 + exp(-z))^(c + 1) scale); 0 outside the support.
+comptime FN_STATS_GENLOGISTIC_PDF = "stats.genlogistic.pdf"
+#: Logarithm of the density of the generalized logistic distribution, as scipy.stats.genlogistic.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_GENLOGISTIC_LOGPDF = "stats.genlogistic.logpdf"
+#: Cumulative distribution function of the generalized logistic distribution, as scipy.stats.genlogistic.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: (1 + exp(-z))^-c, z = (x - loc) / scale. NaN where scale or c is not positive. The same bits on every device. Example: stats.genlogistic.cdf(0.0, 2.0) is 0.25.
+comptime FN_STATS_GENLOGISTIC_CDF = "stats.genlogistic.cdf"
+#: Logarithm of the cumulative distribution function of the generalized logistic distribution, as scipy.stats.genlogistic.logcdf(x, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_GENLOGISTIC_LOGCDF = "stats.genlogistic.logcdf"
+#: Survival function (1 - cdf) of the generalized logistic distribution, as scipy.stats.genlogistic.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_GENLOGISTIC_SF = "stats.genlogistic.sf"
+#: Logarithm of the survival function of the generalized logistic distribution, as scipy.stats.genlogistic.logsf(x, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_GENLOGISTIC_LOGSF = "stats.genlogistic.logsf"
+#: Percent point function (the inverse of cdf) of the generalized logistic distribution, as scipy.stats.genlogistic.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_GENLOGISTIC_PPF = "stats.genlogistic.ppf"
+#: Inverse survival function of the generalized logistic distribution, as scipy.stats.genlogistic.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_GENLOGISTIC_ISF = "stats.genlogistic.isf"
+#: Mean of the generalized logistic distribution, as scipy.stats.genlogistic.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GENLOGISTIC_MEAN = "stats.genlogistic.mean"
+#: Variance of the generalized logistic distribution, as scipy.stats.genlogistic.var(c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_GENLOGISTIC_VAR = "stats.genlogistic.var"
+#: Standard deviation of the generalized logistic distribution, as scipy.stats.genlogistic.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_GENLOGISTIC_STD = "stats.genlogistic.std"
+#: Median of the generalized logistic distribution, as scipy.stats.genlogistic.median(c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_GENLOGISTIC_MEDIAN = "stats.genlogistic.median"
+#: Ends of the support of the generalized logistic distribution, as scipy.stats.genlogistic.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_GENLOGISTIC_SUPPORT = "stats.genlogistic.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the generalized logistic distribution, as scipy.stats.genlogistic.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_GENLOGISTIC_INTERVAL = "stats.genlogistic.interval"
+#: Moments of the generalized logistic distribution by letter, as scipy.stats.genlogistic.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_GENLOGISTIC_STATS = "stats.genlogistic.stats"
+#: Non-central moment of the generalized logistic distribution, as scipy.stats.genlogistic.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GENLOGISTIC_MOMENT = "stats.genlogistic.moment"
+#: Differential entropy of the generalized logistic distribution, as scipy.stats.genlogistic.entropy(c, loc=0, scale=1).
+comptime FN_STATS_GENLOGISTIC_ENTROPY = "stats.genlogistic.entropy"
+#: Expected value of a function of x over [lb, ub] under the generalized logistic distribution, as scipy.stats.genlogistic.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_GENLOGISTIC_EXPECT = "stats.genlogistic.expect"
+#: Random draws from the generalized logistic distribution, float64, with the arguments of scipy.stats.genlogistic.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_GENLOGISTIC_RVS = "stats.genlogistic.rvs"
+#: Estimate of the parameters of the generalized logistic distribution from data, as scipy.stats.genlogistic.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.genlogistic.fit([0.0], floc=0, fscale=1) is (1 / log(2), 0.0, 1.0) to three places.
+comptime FN_STATS_GENLOGISTIC_FIT = "stats.genlogistic.fit"
+#: Negative log likelihood of a sample under the generalized logistic distribution, as scipy.stats.genlogistic.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_GENLOGISTIC_NNLF = "stats.genlogistic.nnlf"
+#: Probability density function of the generalized normal distribution, as scipy.stats.gennorm.pdf(x, beta, loc=0, scale=1): beta exp(-|z|^beta) / (2 gamma(1 / beta) scale); 0 outside the support.
+comptime FN_STATS_GENNORM_PDF = "stats.gennorm.pdf"
+#: Logarithm of the density of the generalized normal distribution, as scipy.stats.gennorm.logpdf(x, beta, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_GENNORM_LOGPDF = "stats.gennorm.logpdf"
+#: Cumulative distribution function of the generalized normal distribution, as scipy.stats.gennorm.cdf(x, beta, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: gammaincc(1 / beta, |z|^beta) / 2 for z < 0 and 1 less it above, z = (x - loc) / scale. NaN where scale or beta is not positive. The same bits on every device. Example: stats.gennorm.cdf(0.0, 2.0) is 0.5.
+comptime FN_STATS_GENNORM_CDF = "stats.gennorm.cdf"
+#: Logarithm of the cumulative distribution function of the generalized normal distribution, as scipy.stats.gennorm.logcdf(x, beta, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_GENNORM_LOGCDF = "stats.gennorm.logcdf"
+#: Survival function (1 - cdf) of the generalized normal distribution, as scipy.stats.gennorm.sf(x, beta, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_GENNORM_SF = "stats.gennorm.sf"
+#: Logarithm of the survival function of the generalized normal distribution, as scipy.stats.gennorm.logsf(x, beta, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_GENNORM_LOGSF = "stats.gennorm.logsf"
+#: Percent point function (the inverse of cdf) of the generalized normal distribution, as scipy.stats.gennorm.ppf(q, beta, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_GENNORM_PPF = "stats.gennorm.ppf"
+#: Inverse survival function of the generalized normal distribution, as scipy.stats.gennorm.isf(q, beta, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_GENNORM_ISF = "stats.gennorm.isf"
+#: Mean of the generalized normal distribution, as scipy.stats.gennorm.mean(beta, loc=0, scale=1), elementwise over the broadcast of beta, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GENNORM_MEAN = "stats.gennorm.mean"
+#: Variance of the generalized normal distribution, as scipy.stats.gennorm.var(beta, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_GENNORM_VAR = "stats.gennorm.var"
+#: Standard deviation of the generalized normal distribution, as scipy.stats.gennorm.std(beta, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_GENNORM_STD = "stats.gennorm.std"
+#: Median of the generalized normal distribution, as scipy.stats.gennorm.median(beta, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_GENNORM_MEDIAN = "stats.gennorm.median"
+#: Ends of the support of the generalized normal distribution, as scipy.stats.gennorm.support(beta, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_GENNORM_SUPPORT = "stats.gennorm.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the generalized normal distribution, as scipy.stats.gennorm.interval(confidence, beta, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_GENNORM_INTERVAL = "stats.gennorm.interval"
+#: Moments of the generalized normal distribution by letter, as scipy.stats.gennorm.stats(beta, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_GENNORM_STATS = "stats.gennorm.stats"
+#: Non-central moment of the generalized normal distribution, as scipy.stats.gennorm.moment(order, beta, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GENNORM_MOMENT = "stats.gennorm.moment"
+#: Differential entropy of the generalized normal distribution, as scipy.stats.gennorm.entropy(beta, loc=0, scale=1).
+comptime FN_STATS_GENNORM_ENTROPY = "stats.gennorm.entropy"
+#: Expected value of a function of x over [lb, ub] under the generalized normal distribution, as scipy.stats.gennorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_GENNORM_EXPECT = "stats.gennorm.expect"
+#: Random draws from the generalized normal distribution, float64, with the arguments of scipy.stats.gennorm.rvs(beta, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_GENNORM_RVS = "stats.gennorm.rvs"
+#: Estimate of the parameters of the generalized normal distribution from data, as scipy.stats.gennorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.gennorm.fit([1.0, -3.0], f0=1, floc=0) is (1.0, 0.0, 2.0) to three places.
+comptime FN_STATS_GENNORM_FIT = "stats.gennorm.fit"
+#: Negative log likelihood of a sample under the generalized normal distribution, as scipy.stats.gennorm.nnlf(theta, x): minus the sum of logpdf(x, beta, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_GENNORM_NNLF = "stats.gennorm.nnlf"
 #: Probability density function of the generalized Pareto distribution, as scipy.stats.genpareto.pdf(x, c, loc=0, scale=1): (1 + c z)^(-1 - 1 / c) / scale; 0 outside the support.
 comptime FN_STATS_GENPARETO_PDF = "stats.genpareto.pdf"
 #: Logarithm of the density of the generalized Pareto distribution, as scipy.stats.genpareto.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -3515,7 +5106,7 @@ comptime FN_STATS_GENPARETO_ENTROPY = "stats.genpareto.entropy"
 comptime FN_STATS_GENPARETO_EXPECT = "stats.genpareto.expect"
 #: Random draws from the generalized Pareto distribution, float64, with the arguments of scipy.stats.genpareto.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_GENPARETO_RVS = "stats.genpareto.rvs"
-#: Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
+#: Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
 comptime FN_STATS_GENPARETO_FIT = "stats.genpareto.fit"
 #: Negative log likelihood of a sample under the generalized Pareto distribution, as scipy.stats.genpareto.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_GENPARETO_NNLF = "stats.genpareto.nnlf"
@@ -3537,6 +5128,48 @@ comptime FN_STATS_GEOM_VAR = "stats.geom.var"
 comptime FN_STATS_GEOM_STD = "stats.geom.std"
 #: Moments of the geometric distribution by letter, as scipy.stats.geom.stats(p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.geom.stats(0.25) is (4.0, 12.0).
 comptime FN_STATS_GEOM_STATS = "stats.geom.stats"
+#: Probability density function of the Gibrat distribution, as scipy.stats.gibrat.pdf(x, loc=0, scale=1): phi(log(z)) / (z scale); 0 outside the support.
+comptime FN_STATS_GIBRAT_PDF = "stats.gibrat.pdf"
+#: Logarithm of the density of the Gibrat distribution, as scipy.stats.gibrat.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_GIBRAT_LOGPDF = "stats.gibrat.logpdf"
+#: Cumulative distribution function of the Gibrat distribution, as scipy.stats.gibrat.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: ndtr(log(z)) for z > 0, the log-normal law at s = 1, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.gibrat.cdf(1.0) is 0.5.
+comptime FN_STATS_GIBRAT_CDF = "stats.gibrat.cdf"
+#: Logarithm of the cumulative distribution function of the Gibrat distribution, as scipy.stats.gibrat.logcdf(x, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_GIBRAT_LOGCDF = "stats.gibrat.logcdf"
+#: Survival function (1 - cdf) of the Gibrat distribution, as scipy.stats.gibrat.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_GIBRAT_SF = "stats.gibrat.sf"
+#: Logarithm of the survival function of the Gibrat distribution, as scipy.stats.gibrat.logsf(x, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_GIBRAT_LOGSF = "stats.gibrat.logsf"
+#: Percent point function (the inverse of cdf) of the Gibrat distribution, as scipy.stats.gibrat.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_GIBRAT_PPF = "stats.gibrat.ppf"
+#: Inverse survival function of the Gibrat distribution, as scipy.stats.gibrat.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_GIBRAT_ISF = "stats.gibrat.isf"
+#: Mean of the Gibrat distribution, as scipy.stats.gibrat.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GIBRAT_MEAN = "stats.gibrat.mean"
+#: Variance of the Gibrat distribution, as scipy.stats.gibrat.var(loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_GIBRAT_VAR = "stats.gibrat.var"
+#: Standard deviation of the Gibrat distribution, as scipy.stats.gibrat.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_GIBRAT_STD = "stats.gibrat.std"
+#: Median of the Gibrat distribution, as scipy.stats.gibrat.median(loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_GIBRAT_MEDIAN = "stats.gibrat.median"
+#: Ends of the support of the Gibrat distribution, as scipy.stats.gibrat.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_GIBRAT_SUPPORT = "stats.gibrat.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Gibrat distribution, as scipy.stats.gibrat.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_GIBRAT_INTERVAL = "stats.gibrat.interval"
+#: Moments of the Gibrat distribution by letter, as scipy.stats.gibrat.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_GIBRAT_STATS = "stats.gibrat.stats"
+#: Non-central moment of the Gibrat distribution, as scipy.stats.gibrat.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_GIBRAT_MOMENT = "stats.gibrat.moment"
+#: Differential entropy of the Gibrat distribution, as scipy.stats.gibrat.entropy(loc=0, scale=1).
+comptime FN_STATS_GIBRAT_ENTROPY = "stats.gibrat.entropy"
+#: Expected value of a function of x over [lb, ub] under the Gibrat distribution, as scipy.stats.gibrat.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_GIBRAT_EXPECT = "stats.gibrat.expect"
+#: Random draws from the Gibrat distribution, float64, with the arguments of scipy.stats.gibrat.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_GIBRAT_RVS = "stats.gibrat.rvs"
+#: Estimate of the parameters of the Gibrat distribution from data, as scipy.stats.gibrat.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.gibrat.fit([1.0, 4.0], floc=0) is (0.0, 2.0) to three places, the geometric mean.
+comptime FN_STATS_GIBRAT_FIT = "stats.gibrat.fit"
+#: Negative log likelihood of a sample under the Gibrat distribution, as scipy.stats.gibrat.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_GIBRAT_NNLF = "stats.gibrat.nnlf"
 #: Probability density function of the Gompertz distribution, as scipy.stats.gompertz.pdf(x, c, loc=0, scale=1): c exp(z) exp(-c (exp(z) - 1)) / scale; 0 outside the support.
 comptime FN_STATS_GOMPERTZ_PDF = "stats.gompertz.pdf"
 #: Logarithm of the density of the Gompertz distribution, as scipy.stats.gompertz.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -3575,7 +5208,7 @@ comptime FN_STATS_GOMPERTZ_ENTROPY = "stats.gompertz.entropy"
 comptime FN_STATS_GOMPERTZ_EXPECT = "stats.gompertz.expect"
 #: Random draws from the Gompertz distribution, float64, with the arguments of scipy.stats.gompertz.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_GOMPERTZ_RVS = "stats.gompertz.rvs"
-#: Estimate of the parameters of the Gompertz distribution from data, as scipy.stats.gompertz.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for many samples the likelihood has no maximum at a finite scale: the search ends at its limit of evaluations). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gompertz.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
+#: Estimate of the parameters of the Gompertz distribution from data, as scipy.stats.gompertz.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for many samples the likelihood has no maximum at a finite scale: the search ends at its limit of evaluations). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.gompertz.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
 comptime FN_STATS_GOMPERTZ_FIT = "stats.gompertz.fit"
 #: Negative log likelihood of a sample under the Gompertz distribution, as scipy.stats.gompertz.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_GOMPERTZ_NNLF = "stats.gompertz.nnlf"
@@ -3627,7 +5260,7 @@ comptime FN_STATS_GUMBEL_L_ENTROPY = "stats.gumbel_l.entropy"
 comptime FN_STATS_GUMBEL_L_EXPECT = "stats.gumbel_l.expect"
 #: Random draws from the left-skewed Gumbel distribution, float64, with the arguments of scipy.stats.gumbel_l.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_GUMBEL_L_RVS = "stats.gumbel_l.rvs"
-#: Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+#: Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
 comptime FN_STATS_GUMBEL_L_FIT = "stats.gumbel_l.fit"
 #: Negative log likelihood of a sample under the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_GUMBEL_L_NNLF = "stats.gumbel_l.nnlf"
@@ -3669,7 +5302,7 @@ comptime FN_STATS_GUMBEL_R_ENTROPY = "stats.gumbel_r.entropy"
 comptime FN_STATS_GUMBEL_R_EXPECT = "stats.gumbel_r.expect"
 #: Random draws from the right-skewed Gumbel distribution, float64, with the arguments of scipy.stats.gumbel_r.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_GUMBEL_R_RVS = "stats.gumbel_r.rvs"
-#: Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+#: Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
 comptime FN_STATS_GUMBEL_R_FIT = "stats.gumbel_r.fit"
 #: Negative log likelihood of a sample under the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_GUMBEL_R_NNLF = "stats.gumbel_r.nnlf"
@@ -3711,10 +5344,94 @@ comptime FN_STATS_HALFCAUCHY_ENTROPY = "stats.halfcauchy.entropy"
 comptime FN_STATS_HALFCAUCHY_EXPECT = "stats.halfcauchy.expect"
 #: Random draws from the half-Cauchy distribution, float64, with the arguments of scipy.stats.halfcauchy.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_HALFCAUCHY_RVS = "stats.halfcauchy.rvs"
-#: Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
+#: Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
 comptime FN_STATS_HALFCAUCHY_FIT = "stats.halfcauchy.fit"
 #: Negative log likelihood of a sample under the half-Cauchy distribution, as scipy.stats.halfcauchy.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_HALFCAUCHY_NNLF = "stats.halfcauchy.nnlf"
+#: Probability density function of the half generalized normal distribution, as scipy.stats.halfgennorm.pdf(x, beta, loc=0, scale=1): beta exp(-z^beta) / (gamma(1 / beta) scale); 0 outside the support.
+comptime FN_STATS_HALFGENNORM_PDF = "stats.halfgennorm.pdf"
+#: Logarithm of the density of the half generalized normal distribution, as scipy.stats.halfgennorm.logpdf(x, beta, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_HALFGENNORM_LOGPDF = "stats.halfgennorm.logpdf"
+#: Cumulative distribution function of the half generalized normal distribution, as scipy.stats.halfgennorm.cdf(x, beta, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: gammainc(1 / beta, z^beta) for z > 0, z = (x - loc) / scale. NaN where scale or beta is not positive. The same bits on every device. Example: stats.halfgennorm.cdf(1.0, 2.0) is erf(1) = 0.8427007929497149.
+comptime FN_STATS_HALFGENNORM_CDF = "stats.halfgennorm.cdf"
+#: Logarithm of the cumulative distribution function of the half generalized normal distribution, as scipy.stats.halfgennorm.logcdf(x, beta, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_HALFGENNORM_LOGCDF = "stats.halfgennorm.logcdf"
+#: Survival function (1 - cdf) of the half generalized normal distribution, as scipy.stats.halfgennorm.sf(x, beta, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_HALFGENNORM_SF = "stats.halfgennorm.sf"
+#: Logarithm of the survival function of the half generalized normal distribution, as scipy.stats.halfgennorm.logsf(x, beta, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_HALFGENNORM_LOGSF = "stats.halfgennorm.logsf"
+#: Percent point function (the inverse of cdf) of the half generalized normal distribution, as scipy.stats.halfgennorm.ppf(q, beta, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_HALFGENNORM_PPF = "stats.halfgennorm.ppf"
+#: Inverse survival function of the half generalized normal distribution, as scipy.stats.halfgennorm.isf(q, beta, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_HALFGENNORM_ISF = "stats.halfgennorm.isf"
+#: Mean of the half generalized normal distribution, as scipy.stats.halfgennorm.mean(beta, loc=0, scale=1), elementwise over the broadcast of beta, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_HALFGENNORM_MEAN = "stats.halfgennorm.mean"
+#: Variance of the half generalized normal distribution, as scipy.stats.halfgennorm.var(beta, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_HALFGENNORM_VAR = "stats.halfgennorm.var"
+#: Standard deviation of the half generalized normal distribution, as scipy.stats.halfgennorm.std(beta, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_HALFGENNORM_STD = "stats.halfgennorm.std"
+#: Median of the half generalized normal distribution, as scipy.stats.halfgennorm.median(beta, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_HALFGENNORM_MEDIAN = "stats.halfgennorm.median"
+#: Ends of the support of the half generalized normal distribution, as scipy.stats.halfgennorm.support(beta, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_HALFGENNORM_SUPPORT = "stats.halfgennorm.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the half generalized normal distribution, as scipy.stats.halfgennorm.interval(confidence, beta, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_HALFGENNORM_INTERVAL = "stats.halfgennorm.interval"
+#: Moments of the half generalized normal distribution by letter, as scipy.stats.halfgennorm.stats(beta, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_HALFGENNORM_STATS = "stats.halfgennorm.stats"
+#: Non-central moment of the half generalized normal distribution, as scipy.stats.halfgennorm.moment(order, beta, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_HALFGENNORM_MOMENT = "stats.halfgennorm.moment"
+#: Differential entropy of the half generalized normal distribution, as scipy.stats.halfgennorm.entropy(beta, loc=0, scale=1).
+comptime FN_STATS_HALFGENNORM_ENTROPY = "stats.halfgennorm.entropy"
+#: Expected value of a function of x over [lb, ub] under the half generalized normal distribution, as scipy.stats.halfgennorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_HALFGENNORM_EXPECT = "stats.halfgennorm.expect"
+#: Random draws from the half generalized normal distribution, float64, with the arguments of scipy.stats.halfgennorm.rvs(beta, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_HALFGENNORM_RVS = "stats.halfgennorm.rvs"
+#: Estimate of the parameters of the half generalized normal distribution from data, as scipy.stats.halfgennorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.halfgennorm.fit([1.0, 3.0], f0=1, floc=0) is (1.0, 0.0, 2.0) to three places.
+comptime FN_STATS_HALFGENNORM_FIT = "stats.halfgennorm.fit"
+#: Negative log likelihood of a sample under the half generalized normal distribution, as scipy.stats.halfgennorm.nnlf(theta, x): minus the sum of logpdf(x, beta, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_HALFGENNORM_NNLF = "stats.halfgennorm.nnlf"
+#: Probability density function of the half-logistic distribution, as scipy.stats.halflogistic.pdf(x, loc=0, scale=1): sech(z / 2)^2 / (2 scale); 0 outside the support.
+comptime FN_STATS_HALFLOGISTIC_PDF = "stats.halflogistic.pdf"
+#: Logarithm of the density of the half-logistic distribution, as scipy.stats.halflogistic.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_HALFLOGISTIC_LOGPDF = "stats.halflogistic.logpdf"
+#: Cumulative distribution function of the half-logistic distribution, as scipy.stats.halflogistic.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: tanh(z / 2) for z > 0, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.halflogistic.cdf(math.log(3)) is 0.5.
+comptime FN_STATS_HALFLOGISTIC_CDF = "stats.halflogistic.cdf"
+#: Logarithm of the cumulative distribution function of the half-logistic distribution, as scipy.stats.halflogistic.logcdf(x, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_HALFLOGISTIC_LOGCDF = "stats.halflogistic.logcdf"
+#: Survival function (1 - cdf) of the half-logistic distribution, as scipy.stats.halflogistic.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_HALFLOGISTIC_SF = "stats.halflogistic.sf"
+#: Logarithm of the survival function of the half-logistic distribution, as scipy.stats.halflogistic.logsf(x, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_HALFLOGISTIC_LOGSF = "stats.halflogistic.logsf"
+#: Percent point function (the inverse of cdf) of the half-logistic distribution, as scipy.stats.halflogistic.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_HALFLOGISTIC_PPF = "stats.halflogistic.ppf"
+#: Inverse survival function of the half-logistic distribution, as scipy.stats.halflogistic.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_HALFLOGISTIC_ISF = "stats.halflogistic.isf"
+#: Mean of the half-logistic distribution, as scipy.stats.halflogistic.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_HALFLOGISTIC_MEAN = "stats.halflogistic.mean"
+#: Variance of the half-logistic distribution, as scipy.stats.halflogistic.var(loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_HALFLOGISTIC_VAR = "stats.halflogistic.var"
+#: Standard deviation of the half-logistic distribution, as scipy.stats.halflogistic.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_HALFLOGISTIC_STD = "stats.halflogistic.std"
+#: Median of the half-logistic distribution, as scipy.stats.halflogistic.median(loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_HALFLOGISTIC_MEDIAN = "stats.halflogistic.median"
+#: Ends of the support of the half-logistic distribution, as scipy.stats.halflogistic.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_HALFLOGISTIC_SUPPORT = "stats.halflogistic.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the half-logistic distribution, as scipy.stats.halflogistic.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_HALFLOGISTIC_INTERVAL = "stats.halflogistic.interval"
+#: Moments of the half-logistic distribution by letter, as scipy.stats.halflogistic.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_HALFLOGISTIC_STATS = "stats.halflogistic.stats"
+#: Non-central moment of the half-logistic distribution, as scipy.stats.halflogistic.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_HALFLOGISTIC_MOMENT = "stats.halflogistic.moment"
+#: Differential entropy of the half-logistic distribution, as scipy.stats.halflogistic.entropy(loc=0, scale=1).
+comptime FN_STATS_HALFLOGISTIC_ENTROPY = "stats.halflogistic.entropy"
+#: Expected value of a function of x over [lb, ub] under the half-logistic distribution, as scipy.stats.halflogistic.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_HALFLOGISTIC_EXPECT = "stats.halflogistic.expect"
+#: Random draws from the half-logistic distribution, float64, with the arguments of scipy.stats.halflogistic.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_HALFLOGISTIC_RVS = "stats.halflogistic.rvs"
+#: Estimate of the parameters of the half-logistic distribution from data, as scipy.stats.halflogistic.fit(data, floc=, fscale=, method='MLE'): loc the smallest value of data, and scale by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.halflogistic.fit([1.0, 3.0], fscale=2.0) is (1.0, 2.0).
+comptime FN_STATS_HALFLOGISTIC_FIT = "stats.halflogistic.fit"
+#: Negative log likelihood of a sample under the half-logistic distribution, as scipy.stats.halflogistic.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_HALFLOGISTIC_NNLF = "stats.halflogistic.nnlf"
 #: Probability density function of the half-normal distribution, as scipy.stats.halfnorm.pdf(x, loc=0, scale=1): sqrt(2 / pi) exp(-z^2 / 2) / scale; 0 outside the support.
 comptime FN_STATS_HALFNORM_PDF = "stats.halfnorm.pdf"
 #: Logarithm of the density of the half-normal distribution, as scipy.stats.halfnorm.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -3753,7 +5470,7 @@ comptime FN_STATS_HALFNORM_ENTROPY = "stats.halfnorm.entropy"
 comptime FN_STATS_HALFNORM_EXPECT = "stats.halfnorm.expect"
 #: Random draws from the half-normal distribution, float64, with the arguments of scipy.stats.halfnorm.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_HALFNORM_RVS = "stats.halfnorm.rvs"
-#: Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
+#: Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
 comptime FN_STATS_HALFNORM_FIT = "stats.halfnorm.fit"
 #: Negative log likelihood of a sample under the half-normal distribution, as scipy.stats.halfnorm.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_HALFNORM_NNLF = "stats.halfnorm.nnlf"
@@ -3775,6 +5492,48 @@ comptime FN_STATS_HYPERGEOM_VAR = "stats.hypergeom.var"
 comptime FN_STATS_HYPERGEOM_STD = "stats.hypergeom.std"
 #: Moments of the hypergeometric distribution by letter, as scipy.stats.hypergeom.stats(M, n, N, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.hypergeom.stats(10, 4, 5) is (2.0, 0.6666666666666666).
 comptime FN_STATS_HYPERGEOM_STATS = "stats.hypergeom.stats"
+#: Probability density function of the hyperbolic secant distribution, as scipy.stats.hypsecant.pdf(x, loc=0, scale=1): sech(z) / (pi scale); 0 outside the support.
+comptime FN_STATS_HYPSECANT_PDF = "stats.hypsecant.pdf"
+#: Logarithm of the density of the hyperbolic secant distribution, as scipy.stats.hypsecant.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_HYPSECANT_LOGPDF = "stats.hypsecant.logpdf"
+#: Cumulative distribution function of the hyperbolic secant distribution, as scipy.stats.hypsecant.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 2 arctan(exp(z)) / pi, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.hypsecant.cdf(0.0) is 0.5.
+comptime FN_STATS_HYPSECANT_CDF = "stats.hypsecant.cdf"
+#: Logarithm of the cumulative distribution function of the hyperbolic secant distribution, as scipy.stats.hypsecant.logcdf(x, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_HYPSECANT_LOGCDF = "stats.hypsecant.logcdf"
+#: Survival function (1 - cdf) of the hyperbolic secant distribution, as scipy.stats.hypsecant.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_HYPSECANT_SF = "stats.hypsecant.sf"
+#: Logarithm of the survival function of the hyperbolic secant distribution, as scipy.stats.hypsecant.logsf(x, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_HYPSECANT_LOGSF = "stats.hypsecant.logsf"
+#: Percent point function (the inverse of cdf) of the hyperbolic secant distribution, as scipy.stats.hypsecant.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_HYPSECANT_PPF = "stats.hypsecant.ppf"
+#: Inverse survival function of the hyperbolic secant distribution, as scipy.stats.hypsecant.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_HYPSECANT_ISF = "stats.hypsecant.isf"
+#: Mean of the hyperbolic secant distribution, as scipy.stats.hypsecant.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_HYPSECANT_MEAN = "stats.hypsecant.mean"
+#: Variance of the hyperbolic secant distribution, as scipy.stats.hypsecant.var(loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_HYPSECANT_VAR = "stats.hypsecant.var"
+#: Standard deviation of the hyperbolic secant distribution, as scipy.stats.hypsecant.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_HYPSECANT_STD = "stats.hypsecant.std"
+#: Median of the hyperbolic secant distribution, as scipy.stats.hypsecant.median(loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_HYPSECANT_MEDIAN = "stats.hypsecant.median"
+#: Ends of the support of the hyperbolic secant distribution, as scipy.stats.hypsecant.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_HYPSECANT_SUPPORT = "stats.hypsecant.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the hyperbolic secant distribution, as scipy.stats.hypsecant.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_HYPSECANT_INTERVAL = "stats.hypsecant.interval"
+#: Moments of the hyperbolic secant distribution by letter, as scipy.stats.hypsecant.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_HYPSECANT_STATS = "stats.hypsecant.stats"
+#: Non-central moment of the hyperbolic secant distribution, as scipy.stats.hypsecant.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_HYPSECANT_MOMENT = "stats.hypsecant.moment"
+#: Differential entropy of the hyperbolic secant distribution, as scipy.stats.hypsecant.entropy(loc=0, scale=1).
+comptime FN_STATS_HYPSECANT_ENTROPY = "stats.hypsecant.entropy"
+#: Expected value of a function of x over [lb, ub] under the hyperbolic secant distribution, as scipy.stats.hypsecant.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_HYPSECANT_EXPECT = "stats.hypsecant.expect"
+#: Random draws from the hyperbolic secant distribution, float64, with the arguments of scipy.stats.hypsecant.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_HYPSECANT_RVS = "stats.hypsecant.rvs"
+#: Estimate of the parameters of the hyperbolic secant distribution from data, as scipy.stats.hypsecant.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_HYPSECANT_FIT = "stats.hypsecant.fit"
+#: Negative log likelihood of a sample under the hyperbolic secant distribution, as scipy.stats.hypsecant.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_HYPSECANT_NNLF = "stats.hypsecant.nnlf"
 #: Probability density function of the inverted gamma distribution, as scipy.stats.invgamma.pdf(x, a, loc=0, scale=1): z^(-a - 1) exp(-1 / z) / (Gamma(a) scale); 0 outside the support.
 comptime FN_STATS_INVGAMMA_PDF = "stats.invgamma.pdf"
 #: Logarithm of the density of the inverted gamma distribution, as scipy.stats.invgamma.logpdf(x, a, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -3813,7 +5572,7 @@ comptime FN_STATS_INVGAMMA_ENTROPY = "stats.invgamma.entropy"
 comptime FN_STATS_INVGAMMA_EXPECT = "stats.invgamma.expect"
 #: Random draws from the inverted gamma distribution, float64, with the arguments of scipy.stats.invgamma.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_INVGAMMA_RVS = "stats.invgamma.rvs"
-#: Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
+#: Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
 comptime FN_STATS_INVGAMMA_FIT = "stats.invgamma.fit"
 #: Negative log likelihood of a sample under the inverted gamma distribution, as scipy.stats.invgamma.nnlf(theta, x): minus the sum of logpdf(x, a, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_INVGAMMA_NNLF = "stats.invgamma.nnlf"
@@ -3855,10 +5614,52 @@ comptime FN_STATS_INVGAUSS_ENTROPY = "stats.invgauss.entropy"
 comptime FN_STATS_INVGAUSS_EXPECT = "stats.invgauss.expect"
 #: Random draws from the inverse Gaussian distribution, float64, with the arguments of scipy.stats.invgauss.rvs(mu, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_INVGAUSS_RVS = "stats.invgauss.rvs"
-#: Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
+#: Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
 comptime FN_STATS_INVGAUSS_FIT = "stats.invgauss.fit"
 #: Negative log likelihood of a sample under the inverse Gaussian distribution, as scipy.stats.invgauss.nnlf(theta, x): minus the sum of logpdf(x, mu, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_INVGAUSS_NNLF = "stats.invgauss.nnlf"
+#: Probability density function of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.pdf(x, c, loc=0, scale=1): c z^(-c - 1) exp(-z^-c) / scale; 0 outside the support.
+comptime FN_STATS_INVWEIBULL_PDF = "stats.invweibull.pdf"
+#: Logarithm of the density of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_INVWEIBULL_LOGPDF = "stats.invweibull.logpdf"
+#: Cumulative distribution function of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: exp(-z^-c) for z > 0, z = (x - loc) / scale. NaN where scale or c is not positive. The same bits on every device. Example: stats.invweibull.cdf(1.0, 2.0) is 1 / e = 0.36787944117144233.
+comptime FN_STATS_INVWEIBULL_CDF = "stats.invweibull.cdf"
+#: Logarithm of the cumulative distribution function of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.logcdf(x, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_INVWEIBULL_LOGCDF = "stats.invweibull.logcdf"
+#: Survival function (1 - cdf) of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_INVWEIBULL_SF = "stats.invweibull.sf"
+#: Logarithm of the survival function of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.logsf(x, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_INVWEIBULL_LOGSF = "stats.invweibull.logsf"
+#: Percent point function (the inverse of cdf) of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_INVWEIBULL_PPF = "stats.invweibull.ppf"
+#: Inverse survival function of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_INVWEIBULL_ISF = "stats.invweibull.isf"
+#: Mean of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_INVWEIBULL_MEAN = "stats.invweibull.mean"
+#: Variance of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.var(c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_INVWEIBULL_VAR = "stats.invweibull.var"
+#: Standard deviation of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_INVWEIBULL_STD = "stats.invweibull.std"
+#: Median of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.median(c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_INVWEIBULL_MEDIAN = "stats.invweibull.median"
+#: Ends of the support of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_INVWEIBULL_SUPPORT = "stats.invweibull.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_INVWEIBULL_INTERVAL = "stats.invweibull.interval"
+#: Moments of the inverted Weibull (Frechet) distribution by letter, as scipy.stats.invweibull.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_INVWEIBULL_STATS = "stats.invweibull.stats"
+#: Non-central moment of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_INVWEIBULL_MOMENT = "stats.invweibull.moment"
+#: Differential entropy of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.entropy(c, loc=0, scale=1).
+comptime FN_STATS_INVWEIBULL_ENTROPY = "stats.invweibull.entropy"
+#: Expected value of a function of x over [lb, ub] under the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_INVWEIBULL_EXPECT = "stats.invweibull.expect"
+#: Random draws from the inverted Weibull (Frechet) distribution, float64, with the arguments of scipy.stats.invweibull.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_INVWEIBULL_RVS = "stats.invweibull.rvs"
+#: Estimate of the parameters of the inverted Weibull (Frechet) distribution from data, as scipy.stats.invweibull.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.invweibull.fit([2.0], f0=1, floc=0) is (1.0, 0.0, 2.0) to three places.
+comptime FN_STATS_INVWEIBULL_FIT = "stats.invweibull.fit"
+#: Negative log likelihood of a sample under the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_INVWEIBULL_NNLF = "stats.invweibull.nnlf"
 #: Density of the inverse Wishart distribution (scipy.stats.invwishart.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.invwishart.pdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is exp(-1) / (4 pi).
 comptime FN_STATS_INVWISHART_PDF = "stats.invwishart.pdf"
 #: Logarithm of the density of the inverse Wishart distribution (scipy.stats.invwishart.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.invwishart.logpdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is -1 - log(4 pi).
@@ -3873,6 +5674,88 @@ comptime FN_STATS_INVWISHART_ENTROPY = "stats.invwishart.entropy"
 comptime FN_STATS_INVWISHART_MEAN = "stats.invwishart.mean"
 #: Variance of each element of the inverse Wishart distribution (scipy.stats.invwishart.var), float64; None for df up to d + 3. Example: stats.invwishart.var(6, [[2, 1], [1, 2]]) is [[8/9, 17/36], [17/36, 8/9]].
 comptime FN_STATS_INVWISHART_VAR = "stats.invwishart.var"
+#: Probability density function of the Irwin-Hall distribution, as scipy.stats.irwinhall.pdf(x, n, loc=0, scale=1): the cardinal B-spline of order n at z, over scale; 0 outside the support.
+comptime FN_STATS_IRWINHALL_PDF = "stats.irwinhall.pdf"
+#: Logarithm of the density of the Irwin-Hall distribution, as scipy.stats.irwinhall.logpdf(x, n, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_IRWINHALL_LOGPDF = "stats.irwinhall.logpdf"
+#: Cumulative distribution function of the Irwin-Hall distribution, as scipy.stats.irwinhall.cdf(x, n, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the probability that n uniform variables on [0, 1] add up to at most z, z = (x - loc) / scale, 0 <= z <= n. NaN where scale is not positive or n is no positive integer. The same bits on every device. Example: stats.irwinhall.cdf(0.5, 2) is 0.125.
+comptime FN_STATS_IRWINHALL_CDF = "stats.irwinhall.cdf"
+#: Logarithm of the cumulative distribution function of the Irwin-Hall distribution, as scipy.stats.irwinhall.logcdf(x, n, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_IRWINHALL_LOGCDF = "stats.irwinhall.logcdf"
+#: Survival function (1 - cdf) of the Irwin-Hall distribution, as scipy.stats.irwinhall.sf(x, n, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_IRWINHALL_SF = "stats.irwinhall.sf"
+#: Logarithm of the survival function of the Irwin-Hall distribution, as scipy.stats.irwinhall.logsf(x, n, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_IRWINHALL_LOGSF = "stats.irwinhall.logsf"
+#: Percent point function (the inverse of cdf) of the Irwin-Hall distribution, as scipy.stats.irwinhall.ppf(q, n, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_IRWINHALL_PPF = "stats.irwinhall.ppf"
+#: Inverse survival function of the Irwin-Hall distribution, as scipy.stats.irwinhall.isf(q, n, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_IRWINHALL_ISF = "stats.irwinhall.isf"
+#: Mean of the Irwin-Hall distribution, as scipy.stats.irwinhall.mean(n, loc=0, scale=1), elementwise over the broadcast of n, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_IRWINHALL_MEAN = "stats.irwinhall.mean"
+#: Variance of the Irwin-Hall distribution, as scipy.stats.irwinhall.var(n, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_IRWINHALL_VAR = "stats.irwinhall.var"
+#: Standard deviation of the Irwin-Hall distribution, as scipy.stats.irwinhall.std(n, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_IRWINHALL_STD = "stats.irwinhall.std"
+#: Median of the Irwin-Hall distribution, as scipy.stats.irwinhall.median(n, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_IRWINHALL_MEDIAN = "stats.irwinhall.median"
+#: Ends of the support of the Irwin-Hall distribution, as scipy.stats.irwinhall.support(n, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_IRWINHALL_SUPPORT = "stats.irwinhall.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Irwin-Hall distribution, as scipy.stats.irwinhall.interval(confidence, n, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_IRWINHALL_INTERVAL = "stats.irwinhall.interval"
+#: Moments of the Irwin-Hall distribution by letter, as scipy.stats.irwinhall.stats(n, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_IRWINHALL_STATS = "stats.irwinhall.stats"
+#: Non-central moment of the Irwin-Hall distribution, as scipy.stats.irwinhall.moment(order, n, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_IRWINHALL_MOMENT = "stats.irwinhall.moment"
+#: Differential entropy of the Irwin-Hall distribution, as scipy.stats.irwinhall.entropy(n, loc=0, scale=1).
+comptime FN_STATS_IRWINHALL_ENTROPY = "stats.irwinhall.entropy"
+#: Expected value of a function of x over [lb, ub] under the Irwin-Hall distribution, as scipy.stats.irwinhall.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_IRWINHALL_EXPECT = "stats.irwinhall.expect"
+#: Random draws from the Irwin-Hall distribution, float64, with the arguments of scipy.stats.irwinhall.rvs(n, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_IRWINHALL_RVS = "stats.irwinhall.rvs"
+#: Negative log likelihood of a sample under the Irwin-Hall distribution, as scipy.stats.irwinhall.nnlf(theta, x): minus the sum of logpdf(x, n, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_IRWINHALL_NNLF = "stats.irwinhall.nnlf"
+#: Probability density function of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.pdf(x, a, b, loc=0, scale=1): proportional to (1 + z / sqrt(a + b + z^2))^(a + 1/2) (1 - z / sqrt(a + b + z^2))^(b + 1/2); 0 outside the support.
+comptime FN_STATS_JF_SKEW_T_PDF = "stats.jf_skew_t.pdf"
+#: Logarithm of the density of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.logpdf(x, a, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_JF_SKEW_T_LOGPDF = "stats.jf_skew_t.logpdf"
+#: Cumulative distribution function of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.cdf(x, a, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: betainc(a, b, (1 + z / sqrt(a + b + z^2)) / 2), z = (x - loc) / scale. NaN where scale, a or b is not positive. The same bits on every device. Example: stats.jf_skew_t.cdf(0.0, 1.0, 2.0) is 0.75.
+comptime FN_STATS_JF_SKEW_T_CDF = "stats.jf_skew_t.cdf"
+#: Logarithm of the cumulative distribution function of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.logcdf(x, a, b, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_JF_SKEW_T_LOGCDF = "stats.jf_skew_t.logcdf"
+#: Survival function (1 - cdf) of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.sf(x, a, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_JF_SKEW_T_SF = "stats.jf_skew_t.sf"
+#: Logarithm of the survival function of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.logsf(x, a, b, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_JF_SKEW_T_LOGSF = "stats.jf_skew_t.logsf"
+#: Percent point function (the inverse of cdf) of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.ppf(q, a, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_JF_SKEW_T_PPF = "stats.jf_skew_t.ppf"
+#: Inverse survival function of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_JF_SKEW_T_ISF = "stats.jf_skew_t.isf"
+#: Mean of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.mean(a, b, loc=0, scale=1), elementwise over the broadcast of a, b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_JF_SKEW_T_MEAN = "stats.jf_skew_t.mean"
+#: Variance of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.var(a, b, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_JF_SKEW_T_VAR = "stats.jf_skew_t.var"
+#: Standard deviation of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_JF_SKEW_T_STD = "stats.jf_skew_t.std"
+#: Median of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.median(a, b, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_JF_SKEW_T_MEDIAN = "stats.jf_skew_t.median"
+#: Ends of the support of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.support(a, b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_JF_SKEW_T_SUPPORT = "stats.jf_skew_t.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_JF_SKEW_T_INTERVAL = "stats.jf_skew_t.interval"
+#: Moments of the Jones and Faddy skew t distribution by letter, as scipy.stats.jf_skew_t.stats(a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_JF_SKEW_T_STATS = "stats.jf_skew_t.stats"
+#: Non-central moment of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_JF_SKEW_T_MOMENT = "stats.jf_skew_t.moment"
+#: Differential entropy of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.entropy(a, b, loc=0, scale=1).
+comptime FN_STATS_JF_SKEW_T_ENTROPY = "stats.jf_skew_t.entropy"
+#: Expected value of a function of x over [lb, ub] under the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_JF_SKEW_T_EXPECT = "stats.jf_skew_t.expect"
+#: Random draws from the Jones and Faddy skew t distribution, float64, with the arguments of scipy.stats.jf_skew_t.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_JF_SKEW_T_RVS = "stats.jf_skew_t.rvs"
+#: Estimate of the parameters of the Jones and Faddy skew t distribution from data, as scipy.stats.jf_skew_t.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.jf_skew_t.fit([2.0, -2.0], f0=1, f1=1, floc=0) is (1.0, 1.0, 0.0, 2.0) to three places.
+comptime FN_STATS_JF_SKEW_T_FIT = "stats.jf_skew_t.fit"
+#: Negative log likelihood of a sample under the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.nnlf(theta, x): minus the sum of logpdf(x, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_JF_SKEW_T_NNLF = "stats.jf_skew_t.nnlf"
 #: Probability density function of the Johnson SB distribution, as scipy.stats.johnsonsb.pdf(x, a, b, loc=0, scale=1): b phi(a + b log(z / (1 - z))) / (z (1 - z) scale); 0 outside the support.
 comptime FN_STATS_JOHNSONSB_PDF = "stats.johnsonsb.pdf"
 #: Logarithm of the density of the Johnson SB distribution, as scipy.stats.johnsonsb.logpdf(x, a, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -3911,7 +5794,7 @@ comptime FN_STATS_JOHNSONSB_ENTROPY = "stats.johnsonsb.entropy"
 comptime FN_STATS_JOHNSONSB_EXPECT = "stats.johnsonsb.expect"
 #: Random draws from the Johnson SB distribution, float64, with the arguments of scipy.stats.johnsonsb.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_JOHNSONSB_RVS = "stats.johnsonsb.rvs"
-#: Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
+#: Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
 comptime FN_STATS_JOHNSONSB_FIT = "stats.johnsonsb.fit"
 #: Negative log likelihood of a sample under the Johnson SB distribution, as scipy.stats.johnsonsb.nnlf(theta, x): minus the sum of logpdf(x, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_JOHNSONSB_NNLF = "stats.johnsonsb.nnlf"
@@ -3953,10 +5836,294 @@ comptime FN_STATS_JOHNSONSU_ENTROPY = "stats.johnsonsu.entropy"
 comptime FN_STATS_JOHNSONSU_EXPECT = "stats.johnsonsu.expect"
 #: Random draws from the Johnson SU distribution, float64, with the arguments of scipy.stats.johnsonsu.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_JOHNSONSU_RVS = "stats.johnsonsu.rvs"
-#: Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
+#: Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
 comptime FN_STATS_JOHNSONSU_FIT = "stats.johnsonsu.fit"
 #: Negative log likelihood of a sample under the Johnson SU distribution, as scipy.stats.johnsonsu.nnlf(theta, x): minus the sum of logpdf(x, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_JOHNSONSU_NNLF = "stats.johnsonsu.nnlf"
+#: Probability density function of the kappa 3 distribution, as scipy.stats.kappa3.pdf(x, a, loc=0, scale=1): a (a + z^a)^(-(a + 1) / a) / scale; 0 outside the support.
+comptime FN_STATS_KAPPA3_PDF = "stats.kappa3.pdf"
+#: Logarithm of the density of the kappa 3 distribution, as scipy.stats.kappa3.logpdf(x, a, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_KAPPA3_LOGPDF = "stats.kappa3.logpdf"
+#: Cumulative distribution function of the kappa 3 distribution, as scipy.stats.kappa3.cdf(x, a, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: z (a + z^a)^(-1 / a) for z > 0, z = (x - loc) / scale. NaN where scale or a is not positive. The same bits on every device. Example: stats.kappa3.cdf(3.0, 1.0) is 0.75.
+comptime FN_STATS_KAPPA3_CDF = "stats.kappa3.cdf"
+#: Logarithm of the cumulative distribution function of the kappa 3 distribution, as scipy.stats.kappa3.logcdf(x, a, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_KAPPA3_LOGCDF = "stats.kappa3.logcdf"
+#: Survival function (1 - cdf) of the kappa 3 distribution, as scipy.stats.kappa3.sf(x, a, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_KAPPA3_SF = "stats.kappa3.sf"
+#: Logarithm of the survival function of the kappa 3 distribution, as scipy.stats.kappa3.logsf(x, a, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_KAPPA3_LOGSF = "stats.kappa3.logsf"
+#: Percent point function (the inverse of cdf) of the kappa 3 distribution, as scipy.stats.kappa3.ppf(q, a, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_KAPPA3_PPF = "stats.kappa3.ppf"
+#: Inverse survival function of the kappa 3 distribution, as scipy.stats.kappa3.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_KAPPA3_ISF = "stats.kappa3.isf"
+#: Mean of the kappa 3 distribution, as scipy.stats.kappa3.mean(a, loc=0, scale=1), elementwise over the broadcast of a, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_KAPPA3_MEAN = "stats.kappa3.mean"
+#: Variance of the kappa 3 distribution, as scipy.stats.kappa3.var(a, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_KAPPA3_VAR = "stats.kappa3.var"
+#: Standard deviation of the kappa 3 distribution, as scipy.stats.kappa3.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_KAPPA3_STD = "stats.kappa3.std"
+#: Median of the kappa 3 distribution, as scipy.stats.kappa3.median(a, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_KAPPA3_MEDIAN = "stats.kappa3.median"
+#: Ends of the support of the kappa 3 distribution, as scipy.stats.kappa3.support(a, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_KAPPA3_SUPPORT = "stats.kappa3.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the kappa 3 distribution, as scipy.stats.kappa3.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_KAPPA3_INTERVAL = "stats.kappa3.interval"
+#: Moments of the kappa 3 distribution by letter, as scipy.stats.kappa3.stats(a, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_KAPPA3_STATS = "stats.kappa3.stats"
+#: Non-central moment of the kappa 3 distribution, as scipy.stats.kappa3.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_KAPPA3_MOMENT = "stats.kappa3.moment"
+#: Differential entropy of the kappa 3 distribution, as scipy.stats.kappa3.entropy(a, loc=0, scale=1).
+comptime FN_STATS_KAPPA3_ENTROPY = "stats.kappa3.entropy"
+#: Expected value of a function of x over [lb, ub] under the kappa 3 distribution, as scipy.stats.kappa3.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_KAPPA3_EXPECT = "stats.kappa3.expect"
+#: Random draws from the kappa 3 distribution, float64, with the arguments of scipy.stats.kappa3.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_KAPPA3_RVS = "stats.kappa3.rvs"
+#: Estimate of the parameters of the kappa 3 distribution from data, as scipy.stats.kappa3.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.kappa3.fit([2.0], f0=1, floc=0) is (1.0, 0.0, 2.0) to three places.
+comptime FN_STATS_KAPPA3_FIT = "stats.kappa3.fit"
+#: Negative log likelihood of a sample under the kappa 3 distribution, as scipy.stats.kappa3.nnlf(theta, x): minus the sum of logpdf(x, a, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_KAPPA3_NNLF = "stats.kappa3.nnlf"
+#: Probability density function of the kappa 4 distribution, as scipy.stats.kappa4.pdf(x, h, k, loc=0, scale=1): (1 - k z)^(1 / k - 1) (1 - h t)^(1 / h - 1) / scale; 0 outside the support.
+comptime FN_STATS_KAPPA4_PDF = "stats.kappa4.pdf"
+#: Logarithm of the density of the kappa 4 distribution, as scipy.stats.kappa4.logpdf(x, h, k, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_KAPPA4_LOGPDF = "stats.kappa4.logpdf"
+#: Cumulative distribution function of the kappa 4 distribution, as scipy.stats.kappa4.cdf(x, h, k, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: (1 - h t)^(1 / h), t = (1 - k z)^(1 / k), with exp(-t) at h = 0 and t = exp(-z) at k = 0, z = (x - loc) / scale. NaN where scale is not positive or h or k is not finite. The same bits on every device. Example: stats.kappa4.cdf(0.0, 0.5, 0.5) is 0.25.
+comptime FN_STATS_KAPPA4_CDF = "stats.kappa4.cdf"
+#: Logarithm of the cumulative distribution function of the kappa 4 distribution, as scipy.stats.kappa4.logcdf(x, h, k, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_KAPPA4_LOGCDF = "stats.kappa4.logcdf"
+#: Survival function (1 - cdf) of the kappa 4 distribution, as scipy.stats.kappa4.sf(x, h, k, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_KAPPA4_SF = "stats.kappa4.sf"
+#: Logarithm of the survival function of the kappa 4 distribution, as scipy.stats.kappa4.logsf(x, h, k, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_KAPPA4_LOGSF = "stats.kappa4.logsf"
+#: Percent point function (the inverse of cdf) of the kappa 4 distribution, as scipy.stats.kappa4.ppf(q, h, k, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_KAPPA4_PPF = "stats.kappa4.ppf"
+#: Inverse survival function of the kappa 4 distribution, as scipy.stats.kappa4.isf(q, h, k, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_KAPPA4_ISF = "stats.kappa4.isf"
+#: Mean of the kappa 4 distribution, as scipy.stats.kappa4.mean(h, k, loc=0, scale=1), elementwise over the broadcast of h, k, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_KAPPA4_MEAN = "stats.kappa4.mean"
+#: Variance of the kappa 4 distribution, as scipy.stats.kappa4.var(h, k, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_KAPPA4_VAR = "stats.kappa4.var"
+#: Standard deviation of the kappa 4 distribution, as scipy.stats.kappa4.std(h, k, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_KAPPA4_STD = "stats.kappa4.std"
+#: Median of the kappa 4 distribution, as scipy.stats.kappa4.median(h, k, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_KAPPA4_MEDIAN = "stats.kappa4.median"
+#: Ends of the support of the kappa 4 distribution, as scipy.stats.kappa4.support(h, k, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_KAPPA4_SUPPORT = "stats.kappa4.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the kappa 4 distribution, as scipy.stats.kappa4.interval(confidence, h, k, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_KAPPA4_INTERVAL = "stats.kappa4.interval"
+#: Moments of the kappa 4 distribution by letter, as scipy.stats.kappa4.stats(h, k, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_KAPPA4_STATS = "stats.kappa4.stats"
+#: Non-central moment of the kappa 4 distribution, as scipy.stats.kappa4.moment(order, h, k, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_KAPPA4_MOMENT = "stats.kappa4.moment"
+#: Differential entropy of the kappa 4 distribution, as scipy.stats.kappa4.entropy(h, k, loc=0, scale=1).
+comptime FN_STATS_KAPPA4_ENTROPY = "stats.kappa4.entropy"
+#: Expected value of a function of x over [lb, ub] under the kappa 4 distribution, as scipy.stats.kappa4.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_KAPPA4_EXPECT = "stats.kappa4.expect"
+#: Random draws from the kappa 4 distribution, float64, with the arguments of scipy.stats.kappa4.rvs(h, k, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_KAPPA4_RVS = "stats.kappa4.rvs"
+#: Estimate of the parameters of the kappa 4 distribution from data, as scipy.stats.kappa4.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_KAPPA4_FIT = "stats.kappa4.fit"
+#: Negative log likelihood of a sample under the kappa 4 distribution, as scipy.stats.kappa4.nnlf(theta, x): minus the sum of logpdf(x, h, k, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_KAPPA4_NNLF = "stats.kappa4.nnlf"
+#: The kernels of a density estimated from data, what scipy.stats.gaussian_kde(dataset, bw_method, weights) computes when it is made: normal kernels of the data's weighted covariance times the square of a bandwidth factor, one a data point. The methods of stats.gaussian_kde take its answers. Example: gaussian_kde_fit([0, 2], 0.5) has the covariance [[0.5]]: the data's 2 times 0.25.
+comptime FN_STATS_GAUSSIAN_KDE_FIT = "stats.gaussian_kde_fit"
+#: The kernels of a density at another bandwidth, scipy.stats.gaussian_kde's set_bandwidth(bw_method); method None keeps the factor. Example: gaussian_kde_set_bandwidth([[0, 2]], [0.5, 0.5], 0.5, 1.0) has the covariance [[2]].
+comptime FN_STATS_GAUSSIAN_KDE_SET_BANDWIDTH = "stats.gaussian_kde_set_bandwidth"
+#: The kernels of a density of some of its dimensions, the others integrated out, scipy.stats.gaussian_kde's marginal(dimensions). Example: gaussian_kde_marginal([[0, 2], [5, 7]], [0.5, 0.5], 0.5, 1) has the data [[5, 7]].
+comptime FN_STATS_GAUSSIAN_KDE_MARGINAL = "stats.gaussian_kde_marginal"
+#: An estimated density at points, scipy.stats.gaussian_kde's evaluate and pdf: the weighted sum of the normal kernels, over every pair of a point and a data point. Example: gaussian_kde_evaluate(1, [[0, 2]], [0.5, 0.5], [[1]]) is [0.24197072], the normal density at 1.
+comptime FN_STATS_GAUSSIAN_KDE_EVALUATE = "stats.gaussian_kde_evaluate"
+#: The logarithm of an estimated density at points, scipy.stats.gaussian_kde's logpdf, right where the density itself is below float64's range. Example: gaussian_kde_logpdf(1, [[0, 2]], [0.5, 0.5], [[1]]) is [-1.41893853].
+comptime FN_STATS_GAUSSIAN_KDE_LOGPDF = "stats.gaussian_kde_logpdf"
+#: The integral of an estimated density of one dimension between two ends, scipy.stats.gaussian_kde's integrate_box_1d. Example: gaussian_kde_integrate_box_1d(0, 2, [[0, 2]], [0.5, 0.5], [[1]]) is 0.47724987.
+comptime FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX_1D = "stats.gaussian_kde_integrate_box_1d"
+#: The integral of an estimated density over a box, scipy.stats.gaussian_kde's integrate_box: the weighted mean of the kernels' integrals, each taken as multivariate_normal.cdf takes it (Genz's method on a randomly shifted lattice; exact in one dimension). Example: gaussian_kde_integrate_box([0], [2], [[0, 2]], [0.5, 0.5], [[1]]) is 0.47724987.
+comptime FN_STATS_GAUSSIAN_KDE_INTEGRATE_BOX = "stats.gaussian_kde_integrate_box"
+#: The integral of an estimated density times a normal density over the whole space, scipy.stats.gaussian_kde's integrate_gaussian. Example: gaussian_kde_integrate_gaussian([1], [[3]], [[0, 2]], [0.5, 0.5], [[1]]) is 0.17603266, the density of variance 4 one unit from its mean.
+comptime FN_STATS_GAUSSIAN_KDE_INTEGRATE_GAUSSIAN = "stats.gaussian_kde_integrate_gaussian"
+#: The integral of the product of two estimated densities, scipy.stats.gaussian_kde's integrate_kde(other): each is given by its kernels, the matrix that gaussian_kde_fit answers. Example: with the kernels k = [[0, 2, 1], [0.5, 0.5, 0]], gaussian_kde_integrate_kde(k, k) is 0.19293583.
+comptime FN_STATS_GAUSSIAN_KDE_INTEGRATE_KDE = "stats.gaussian_kde_integrate_kde"
+#: Random draws from an estimated density, scipy.stats.gaussian_kde's resample: a data point drawn by its weight and a draw of its kernel. One seed gives the same draws on every device (they are not NumPy's). Example: gaussian_kde_resample([[0, 2]], [0.5, 0.5], [[1]], 2.0, 100, 0) is a (1, 100) array.
+comptime FN_STATS_GAUSSIAN_KDE_RESAMPLE = "stats.gaussian_kde_resample"
+#: The bandwidth factor of an estimated density, scipy.stats.gaussian_kde's covariance_factor(). Example: gaussian_kde_covariance_factor(0.5) is 0.5.
+comptime FN_STATS_GAUSSIAN_KDE_COVARIANCE_FACTOR = "stats.gaussian_kde_covariance_factor"
+#: The inverse of the kernels' covariance of an estimated density, scipy.stats.gaussian_kde's inv_cov, (d, d). Example: gaussian_kde_inv_cov([[0.5]]) is [[2]].
+comptime FN_STATS_GAUSSIAN_KDE_INV_COV = "stats.gaussian_kde_inv_cov"
+#: The number of data points of an estimated density, scipy.stats.gaussian_kde's n: the length of its weights. Example: gaussian_kde_n([0.5, 0.5]) is 2.
+comptime FN_STATS_GAUSSIAN_KDE_N = "stats.gaussian_kde_n"
+#: Scott's bandwidth factor, neff^(-1 / (d + 4)), scipy.stats.gaussian_kde's scotts_factor(). Example: gaussian_kde_scotts_factor(2.0, 1) is 0.87055056.
+comptime FN_STATS_GAUSSIAN_KDE_SCOTTS_FACTOR = "stats.gaussian_kde_scotts_factor"
+#: Silverman's bandwidth factor, (neff (d + 2) / 4)^(-1 / (d + 4)), scipy.stats.gaussian_kde's silverman_factor(). Example: gaussian_kde_silverman_factor(2.0, 1) is 0.92210791.
+comptime FN_STATS_GAUSSIAN_KDE_SILVERMAN_FACTOR = "stats.gaussian_kde_silverman_factor"
+#: Sobol' indices of a function's variables (scipy.stats.sobol_indices): the share of the output's variance that each variable explains alone (first order) and with all its interactions (total order), by Saltelli's estimators of 2010. The function's values are given, as SciPy's func={'f_A': ..., 'f_B': ..., 'f_AB': ...}: at n points A, at n independent points B, and at A with one variable's column taken from B; stats.qmc.Sobol(2 * d) and the distributions' ppf make the points. A function is not called back. Example: with f_A=[0, 2], f_B=[2, 0], f_AB=[[2, 0], [0, 2]] and n=2 the function depends on its first variable alone, and the second one's indices are 0.
+comptime FN_STATS_SOBOL_INDICES = "stats.sobol_indices"
+#: Probability density function of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.pdf(x, n, loc=0, scale=1): the derivative of cdf, over scale; 0 outside the support.
+comptime FN_STATS_KSONE_PDF = "stats.ksone.pdf"
+#: Logarithm of the density of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.logpdf(x, n, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_KSONE_LOGPDF = "stats.ksone.logpdf"
+#: Cumulative distribution function of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.cdf(x, n, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the probability that the largest one-sided distance between the distribution function of n samples and their law is at most z, z = (x - loc) / scale, exact up to n = 1000000 and at n z <= 3, beyond by Smirnov's expansion, whose error is of the order n^(-3/2). NaN where scale is not positive or n is no integer from 1 on. The same bits on every device. Example: stats.ksone.cdf(0.25, 1) is 0.25.
+comptime FN_STATS_KSONE_CDF = "stats.ksone.cdf"
+#: Logarithm of the cumulative distribution function of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.logcdf(x, n, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_KSONE_LOGCDF = "stats.ksone.logcdf"
+#: Survival function (1 - cdf) of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.sf(x, n, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_KSONE_SF = "stats.ksone.sf"
+#: Logarithm of the survival function of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.logsf(x, n, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_KSONE_LOGSF = "stats.ksone.logsf"
+#: Percent point function (the inverse of cdf) of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.ppf(q, n, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_KSONE_PPF = "stats.ksone.ppf"
+#: Inverse survival function of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.isf(q, n, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_KSONE_ISF = "stats.ksone.isf"
+#: Mean of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.mean(n, loc=0, scale=1), elementwise over the broadcast of n, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_KSONE_MEAN = "stats.ksone.mean"
+#: Variance of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.var(n, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_KSONE_VAR = "stats.ksone.var"
+#: Standard deviation of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.std(n, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_KSONE_STD = "stats.ksone.std"
+#: Median of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.median(n, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_KSONE_MEDIAN = "stats.ksone.median"
+#: Ends of the support of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.support(n, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_KSONE_SUPPORT = "stats.ksone.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.interval(confidence, n, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_KSONE_INTERVAL = "stats.ksone.interval"
+#: Moments of the one-sided Kolmogorov-Smirnov statistic's distribution by letter, as scipy.stats.ksone.stats(n, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_KSONE_STATS = "stats.ksone.stats"
+#: Non-central moment of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.moment(order, n, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_KSONE_MOMENT = "stats.ksone.moment"
+#: Differential entropy of the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.entropy(n, loc=0, scale=1).
+comptime FN_STATS_KSONE_ENTROPY = "stats.ksone.entropy"
+#: Expected value of a function of x over [lb, ub] under the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_KSONE_EXPECT = "stats.ksone.expect"
+#: Random draws from the one-sided Kolmogorov-Smirnov statistic's distribution, float64, with the arguments of scipy.stats.ksone.rvs(n, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_KSONE_RVS = "stats.ksone.rvs"
+#: Estimate of the parameters of the one-sided Kolmogorov-Smirnov statistic's distribution from data, as scipy.stats.ksone.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below; n is an integer, which the search steps past, so hold it with f0. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_KSONE_FIT = "stats.ksone.fit"
+#: Negative log likelihood of a sample under the one-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.ksone.nnlf(theta, x): minus the sum of logpdf(x, n, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_KSONE_NNLF = "stats.ksone.nnlf"
+#: Probability density function of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.pdf(x, n, loc=0, scale=1): the derivative of cdf, over scale; 0 outside the support.
+comptime FN_STATS_KSTWO_PDF = "stats.kstwo.pdf"
+#: Logarithm of the density of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.logpdf(x, n, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_KSTWO_LOGPDF = "stats.kstwo.logpdf"
+#: Cumulative distribution function of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.cdf(x, n, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the probability that the largest distance between the distribution function of n samples and their law is at most z, z = (x - loc) / scale, 1 / (2 n) <= z <= 1; exact up to n = 140, and beyond where n z^(3/2) <= 1.4 or in the upper tail, elsewhere by an expansion whose error is of the order 1 / n^2. NaN where scale is not positive or n is no integer from 1 on. The same bits on every device. Example: stats.kstwo.cdf(0.75, 1) is 0.5.
+comptime FN_STATS_KSTWO_CDF = "stats.kstwo.cdf"
+#: Logarithm of the cumulative distribution function of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.logcdf(x, n, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_KSTWO_LOGCDF = "stats.kstwo.logcdf"
+#: Survival function (1 - cdf) of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.sf(x, n, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_KSTWO_SF = "stats.kstwo.sf"
+#: Logarithm of the survival function of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.logsf(x, n, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_KSTWO_LOGSF = "stats.kstwo.logsf"
+#: Percent point function (the inverse of cdf) of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.ppf(q, n, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_KSTWO_PPF = "stats.kstwo.ppf"
+#: Inverse survival function of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.isf(q, n, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_KSTWO_ISF = "stats.kstwo.isf"
+#: Mean of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.mean(n, loc=0, scale=1), elementwise over the broadcast of n, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_KSTWO_MEAN = "stats.kstwo.mean"
+#: Variance of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.var(n, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_KSTWO_VAR = "stats.kstwo.var"
+#: Standard deviation of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.std(n, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_KSTWO_STD = "stats.kstwo.std"
+#: Median of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.median(n, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_KSTWO_MEDIAN = "stats.kstwo.median"
+#: Ends of the support of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.support(n, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_KSTWO_SUPPORT = "stats.kstwo.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.interval(confidence, n, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_KSTWO_INTERVAL = "stats.kstwo.interval"
+#: Moments of the two-sided Kolmogorov-Smirnov statistic's distribution by letter, as scipy.stats.kstwo.stats(n, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_KSTWO_STATS = "stats.kstwo.stats"
+#: Non-central moment of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.moment(order, n, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_KSTWO_MOMENT = "stats.kstwo.moment"
+#: Differential entropy of the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.entropy(n, loc=0, scale=1).
+comptime FN_STATS_KSTWO_ENTROPY = "stats.kstwo.entropy"
+#: Expected value of a function of x over [lb, ub] under the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_KSTWO_EXPECT = "stats.kstwo.expect"
+#: Random draws from the two-sided Kolmogorov-Smirnov statistic's distribution, float64, with the arguments of scipy.stats.kstwo.rvs(n, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_KSTWO_RVS = "stats.kstwo.rvs"
+#: Estimate of the parameters of the two-sided Kolmogorov-Smirnov statistic's distribution from data, as scipy.stats.kstwo.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below; n is an integer, which the search steps past, so hold it with f0. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_KSTWO_FIT = "stats.kstwo.fit"
+#: Negative log likelihood of a sample under the two-sided Kolmogorov-Smirnov statistic's distribution, as scipy.stats.kstwo.nnlf(theta, x): minus the sum of logpdf(x, n, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_KSTWO_NNLF = "stats.kstwo.nnlf"
+#: Probability density function of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.pdf(x, loc=0, scale=1): 8 z sum_k (-1)^(k - 1) k^2 exp(-2 k^2 z^2) / scale; 0 outside the support.
+comptime FN_STATS_KSTWOBIGN_PDF = "stats.kstwobign.pdf"
+#: Logarithm of the density of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_KSTWOBIGN_LOGPDF = "stats.kstwobign.logpdf"
+#: Cumulative distribution function of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - 2 sum_k (-1)^(k - 1) exp(-2 k^2 z^2) for z > 0, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.kstwobign.cdf(1.0) is 0.7300003283226454.
+comptime FN_STATS_KSTWOBIGN_CDF = "stats.kstwobign.cdf"
+#: Logarithm of the cumulative distribution function of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.logcdf(x, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_KSTWOBIGN_LOGCDF = "stats.kstwobign.logcdf"
+#: Survival function (1 - cdf) of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_KSTWOBIGN_SF = "stats.kstwobign.sf"
+#: Logarithm of the survival function of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.logsf(x, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_KSTWOBIGN_LOGSF = "stats.kstwobign.logsf"
+#: Percent point function (the inverse of cdf) of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_KSTWOBIGN_PPF = "stats.kstwobign.ppf"
+#: Inverse survival function of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_KSTWOBIGN_ISF = "stats.kstwobign.isf"
+#: Mean of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_KSTWOBIGN_MEAN = "stats.kstwobign.mean"
+#: Variance of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.var(loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_KSTWOBIGN_VAR = "stats.kstwobign.var"
+#: Standard deviation of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_KSTWOBIGN_STD = "stats.kstwobign.std"
+#: Median of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.median(loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_KSTWOBIGN_MEDIAN = "stats.kstwobign.median"
+#: Ends of the support of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_KSTWOBIGN_SUPPORT = "stats.kstwobign.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_KSTWOBIGN_INTERVAL = "stats.kstwobign.interval"
+#: Moments of the limiting two-sided Kolmogorov-Smirnov distribution by letter, as scipy.stats.kstwobign.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_KSTWOBIGN_STATS = "stats.kstwobign.stats"
+#: Non-central moment of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_KSTWOBIGN_MOMENT = "stats.kstwobign.moment"
+#: Differential entropy of the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.entropy(loc=0, scale=1).
+comptime FN_STATS_KSTWOBIGN_ENTROPY = "stats.kstwobign.entropy"
+#: Expected value of a function of x over [lb, ub] under the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_KSTWOBIGN_EXPECT = "stats.kstwobign.expect"
+#: Random draws from the limiting two-sided Kolmogorov-Smirnov distribution, float64, with the arguments of scipy.stats.kstwobign.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_KSTWOBIGN_RVS = "stats.kstwobign.rvs"
+#: Estimate of the parameters of the limiting two-sided Kolmogorov-Smirnov distribution from data, as scipy.stats.kstwobign.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_KSTWOBIGN_FIT = "stats.kstwobign.fit"
+#: Negative log likelihood of a sample under the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_KSTWOBIGN_NNLF = "stats.kstwobign.nnlf"
+#: Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the integral of exp(-t log(t) - z t) sin(pi t) over t > 0, over pi scale; 0 outside the support. Example: stats.landau.pdf(0.0) is 0.17885 (to five digits).
+comptime FN_STATS_LANDAU_PDF = "stats.landau.pdf"
+#: Logarithm of the density of the Landau distribution, as scipy.stats.landau.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_LANDAU_LOGPDF = "stats.landau.logpdf"
+#: Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of exp(-e^-z w(t)) over t in (0, pi), over pi, w(t) = t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device.
+comptime FN_STATS_LANDAU_CDF = "stats.landau.cdf"
+#: Logarithm of the cumulative distribution function of the Landau distribution, as scipy.stats.landau.logcdf(x, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_LANDAU_LOGCDF = "stats.landau.logcdf"
+#: Survival function (1 - cdf) of the Landau distribution, as scipy.stats.landau.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_LANDAU_SF = "stats.landau.sf"
+#: Logarithm of the survival function of the Landau distribution, as scipy.stats.landau.logsf(x, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_LANDAU_LOGSF = "stats.landau.logsf"
+#: Percent point function (the inverse of cdf) of the Landau distribution, as scipy.stats.landau.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_LANDAU_PPF = "stats.landau.ppf"
+#: Inverse survival function of the Landau distribution, as scipy.stats.landau.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_LANDAU_ISF = "stats.landau.isf"
+#: Mean of the Landau distribution, as scipy.stats.landau.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_LANDAU_MEAN = "stats.landau.mean"
+#: Variance of the Landau distribution, as scipy.stats.landau.var(loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_LANDAU_VAR = "stats.landau.var"
+#: Standard deviation of the Landau distribution, as scipy.stats.landau.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_LANDAU_STD = "stats.landau.std"
+#: Median of the Landau distribution, as scipy.stats.landau.median(loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_LANDAU_MEDIAN = "stats.landau.median"
+#: Ends of the support of the Landau distribution, as scipy.stats.landau.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_LANDAU_SUPPORT = "stats.landau.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Landau distribution, as scipy.stats.landau.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_LANDAU_INTERVAL = "stats.landau.interval"
+#: Moments of the Landau distribution by letter, as scipy.stats.landau.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_LANDAU_STATS = "stats.landau.stats"
+#: Non-central moment of the Landau distribution, as scipy.stats.landau.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_LANDAU_MOMENT = "stats.landau.moment"
+#: Differential entropy of the Landau distribution, as scipy.stats.landau.entropy(loc=0, scale=1).
+comptime FN_STATS_LANDAU_ENTROPY = "stats.landau.entropy"
+#: Expected value of a function of x over [lb, ub] under the Landau distribution, as scipy.stats.landau.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_LANDAU_EXPECT = "stats.landau.expect"
+#: Random draws from the Landau distribution, float64, with the arguments of scipy.stats.landau.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_LANDAU_RVS = "stats.landau.rvs"
+#: Estimate of the parameters of the Landau distribution from data, as scipy.stats.landau.fit(data, floc=, fscale=, method='MLE'): loc and scale, whichever is not held, by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_LANDAU_FIT = "stats.landau.fit"
+#: Negative log likelihood of a sample under the Landau distribution, as scipy.stats.landau.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_LANDAU_NNLF = "stats.landau.nnlf"
 #: Probability density function of the Laplace distribution, as scipy.stats.laplace.pdf(x, loc=0, scale=1): exp(-|z|) / (2 scale); 0 outside the support.
 comptime FN_STATS_LAPLACE_PDF = "stats.laplace.pdf"
 #: Logarithm of the density of the Laplace distribution, as scipy.stats.laplace.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -3995,10 +6162,178 @@ comptime FN_STATS_LAPLACE_ENTROPY = "stats.laplace.entropy"
 comptime FN_STATS_LAPLACE_EXPECT = "stats.laplace.expect"
 #: Random draws from the Laplace distribution, float64, with the arguments of scipy.stats.laplace.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_LAPLACE_RVS = "stats.laplace.rvs"
-#: Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
+#: Probability density function of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.pdf(x, kappa, loc=0, scale=1): exp(-kappa z) for z >= 0 and exp(z / kappa) below, over (kappa + 1 / kappa) scale; 0 outside the support.
+comptime FN_STATS_LAPLACE_ASYMMETRIC_PDF = "stats.laplace_asymmetric.pdf"
+#: Logarithm of the density of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.logpdf(x, kappa, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_LAPLACE_ASYMMETRIC_LOGPDF = "stats.laplace_asymmetric.logpdf"
+#: Cumulative distribution function of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.cdf(x, kappa, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: kappa^2 / (1 + kappa^2) exp(z / kappa) for z < 0 and 1 - exp(-kappa z) / (1 + kappa^2) above, z = (x - loc) / scale. NaN where scale or kappa is not positive. The same bits on every device. Example: stats.laplace_asymmetric.cdf(0.0, 2.0) is 0.8.
+comptime FN_STATS_LAPLACE_ASYMMETRIC_CDF = "stats.laplace_asymmetric.cdf"
+#: Logarithm of the cumulative distribution function of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.logcdf(x, kappa, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_LAPLACE_ASYMMETRIC_LOGCDF = "stats.laplace_asymmetric.logcdf"
+#: Survival function (1 - cdf) of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.sf(x, kappa, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_LAPLACE_ASYMMETRIC_SF = "stats.laplace_asymmetric.sf"
+#: Logarithm of the survival function of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.logsf(x, kappa, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_LAPLACE_ASYMMETRIC_LOGSF = "stats.laplace_asymmetric.logsf"
+#: Percent point function (the inverse of cdf) of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.ppf(q, kappa, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_LAPLACE_ASYMMETRIC_PPF = "stats.laplace_asymmetric.ppf"
+#: Inverse survival function of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.isf(q, kappa, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_LAPLACE_ASYMMETRIC_ISF = "stats.laplace_asymmetric.isf"
+#: Mean of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.mean(kappa, loc=0, scale=1), elementwise over the broadcast of kappa, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_LAPLACE_ASYMMETRIC_MEAN = "stats.laplace_asymmetric.mean"
+#: Variance of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.var(kappa, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_LAPLACE_ASYMMETRIC_VAR = "stats.laplace_asymmetric.var"
+#: Standard deviation of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.std(kappa, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_LAPLACE_ASYMMETRIC_STD = "stats.laplace_asymmetric.std"
+#: Median of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.median(kappa, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_LAPLACE_ASYMMETRIC_MEDIAN = "stats.laplace_asymmetric.median"
+#: Ends of the support of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.support(kappa, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_LAPLACE_ASYMMETRIC_SUPPORT = "stats.laplace_asymmetric.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.interval(confidence, kappa, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_LAPLACE_ASYMMETRIC_INTERVAL = "stats.laplace_asymmetric.interval"
+#: Moments of the asymmetric Laplace distribution by letter, as scipy.stats.laplace_asymmetric.stats(kappa, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_LAPLACE_ASYMMETRIC_STATS = "stats.laplace_asymmetric.stats"
+#: Non-central moment of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.moment(order, kappa, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_LAPLACE_ASYMMETRIC_MOMENT = "stats.laplace_asymmetric.moment"
+#: Differential entropy of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.entropy(kappa, loc=0, scale=1).
+comptime FN_STATS_LAPLACE_ASYMMETRIC_ENTROPY = "stats.laplace_asymmetric.entropy"
+#: Expected value of a function of x over [lb, ub] under the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_LAPLACE_ASYMMETRIC_EXPECT = "stats.laplace_asymmetric.expect"
+#: Random draws from the asymmetric Laplace distribution, float64, with the arguments of scipy.stats.laplace_asymmetric.rvs(kappa, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_LAPLACE_ASYMMETRIC_RVS = "stats.laplace_asymmetric.rvs"
+#: Estimate of the parameters of the asymmetric Laplace distribution from data, as scipy.stats.laplace_asymmetric.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.laplace_asymmetric.fit([1.0, -3.0], f0=1, floc=0) is (1.0, 0.0, 2.0) to three places.
+comptime FN_STATS_LAPLACE_ASYMMETRIC_FIT = "stats.laplace_asymmetric.fit"
+#: Negative log likelihood of a sample under the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.nnlf(theta, x): minus the sum of logpdf(x, kappa, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_LAPLACE_ASYMMETRIC_NNLF = "stats.laplace_asymmetric.nnlf"
+#: Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
 comptime FN_STATS_LAPLACE_FIT = "stats.laplace.fit"
 #: Negative log likelihood of a sample under the Laplace distribution, as scipy.stats.laplace.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_LAPLACE_NNLF = "stats.laplace.nnlf"
+#: Probability density function of the Levy distribution, as scipy.stats.levy.pdf(x, loc=0, scale=1): exp(-1 / (2 z)) / (z sqrt(2 pi z) scale); 0 outside the support.
+comptime FN_STATS_LEVY_PDF = "stats.levy.pdf"
+#: Logarithm of the density of the Levy distribution, as scipy.stats.levy.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_LEVY_LOGPDF = "stats.levy.logpdf"
+#: Cumulative distribution function of the Levy distribution, as scipy.stats.levy.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 2 ndtr(-1 / sqrt(z)) for z > 0, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.levy.cdf(1.0) is 2 ndtr(-1) = 0.31731050786291415.
+comptime FN_STATS_LEVY_CDF = "stats.levy.cdf"
+#: Logarithm of the cumulative distribution function of the Levy distribution, as scipy.stats.levy.logcdf(x, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_LEVY_LOGCDF = "stats.levy.logcdf"
+#: Survival function (1 - cdf) of the Levy distribution, as scipy.stats.levy.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_LEVY_SF = "stats.levy.sf"
+#: Logarithm of the survival function of the Levy distribution, as scipy.stats.levy.logsf(x, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_LEVY_LOGSF = "stats.levy.logsf"
+#: Percent point function (the inverse of cdf) of the Levy distribution, as scipy.stats.levy.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_LEVY_PPF = "stats.levy.ppf"
+#: Inverse survival function of the Levy distribution, as scipy.stats.levy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_LEVY_ISF = "stats.levy.isf"
+#: Mean of the Levy distribution, as scipy.stats.levy.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_LEVY_MEAN = "stats.levy.mean"
+#: Variance of the Levy distribution, as scipy.stats.levy.var(loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_LEVY_VAR = "stats.levy.var"
+#: Standard deviation of the Levy distribution, as scipy.stats.levy.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_LEVY_STD = "stats.levy.std"
+#: Median of the Levy distribution, as scipy.stats.levy.median(loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_LEVY_MEDIAN = "stats.levy.median"
+#: Ends of the support of the Levy distribution, as scipy.stats.levy.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_LEVY_SUPPORT = "stats.levy.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Levy distribution, as scipy.stats.levy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_LEVY_INTERVAL = "stats.levy.interval"
+#: Moments of the Levy distribution by letter, as scipy.stats.levy.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_LEVY_STATS = "stats.levy.stats"
+#: Non-central moment of the Levy distribution, as scipy.stats.levy.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_LEVY_MOMENT = "stats.levy.moment"
+#: Differential entropy of the Levy distribution, as scipy.stats.levy.entropy(loc=0, scale=1).
+comptime FN_STATS_LEVY_ENTROPY = "stats.levy.entropy"
+#: Expected value of a function of x over [lb, ub] under the Levy distribution, as scipy.stats.levy.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_LEVY_EXPECT = "stats.levy.expect"
+#: Random draws from the Levy distribution, float64, with the arguments of scipy.stats.levy.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_LEVY_RVS = "stats.levy.rvs"
+#: Estimate of the parameters of the Levy distribution from data, as scipy.stats.levy.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.levy.fit([2.0], floc=0) is (0.0, 2.0) to three places.
+comptime FN_STATS_LEVY_FIT = "stats.levy.fit"
+#: Negative log likelihood of a sample under the Levy distribution, as scipy.stats.levy.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_LEVY_NNLF = "stats.levy.nnlf"
+#: Probability density function of the left-skewed Levy distribution, as scipy.stats.levy_l.pdf(x, loc=0, scale=1): exp(-1 / (2 |z|)) / (|z| sqrt(2 pi |z|) scale); 0 outside the support.
+comptime FN_STATS_LEVY_L_PDF = "stats.levy_l.pdf"
+#: Logarithm of the density of the left-skewed Levy distribution, as scipy.stats.levy_l.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_LEVY_L_LOGPDF = "stats.levy_l.logpdf"
+#: Cumulative distribution function of the left-skewed Levy distribution, as scipy.stats.levy_l.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - 2 ndtr(-1 / sqrt(-z)) for z < 0, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.levy_l.cdf(-1.0) is 1 - 2 ndtr(-1) = 0.6826894921370859.
+comptime FN_STATS_LEVY_L_CDF = "stats.levy_l.cdf"
+#: Logarithm of the cumulative distribution function of the left-skewed Levy distribution, as scipy.stats.levy_l.logcdf(x, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_LEVY_L_LOGCDF = "stats.levy_l.logcdf"
+#: Survival function (1 - cdf) of the left-skewed Levy distribution, as scipy.stats.levy_l.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_LEVY_L_SF = "stats.levy_l.sf"
+#: Logarithm of the survival function of the left-skewed Levy distribution, as scipy.stats.levy_l.logsf(x, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_LEVY_L_LOGSF = "stats.levy_l.logsf"
+#: Percent point function (the inverse of cdf) of the left-skewed Levy distribution, as scipy.stats.levy_l.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_LEVY_L_PPF = "stats.levy_l.ppf"
+#: Inverse survival function of the left-skewed Levy distribution, as scipy.stats.levy_l.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_LEVY_L_ISF = "stats.levy_l.isf"
+#: Mean of the left-skewed Levy distribution, as scipy.stats.levy_l.mean(loc=0, scale=1), elementwise over the broadcast of the arguments, float64: -inf, since the integral of x over the lower tail diverges downwards. (SciPy answers inf, whose sign is wrong.)
+comptime FN_STATS_LEVY_L_MEAN = "stats.levy_l.mean"
+#: Variance of the left-skewed Levy distribution, as scipy.stats.levy_l.var(loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_LEVY_L_VAR = "stats.levy_l.var"
+#: Standard deviation of the left-skewed Levy distribution, as scipy.stats.levy_l.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_LEVY_L_STD = "stats.levy_l.std"
+#: Median of the left-skewed Levy distribution, as scipy.stats.levy_l.median(loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_LEVY_L_MEDIAN = "stats.levy_l.median"
+#: Ends of the support of the left-skewed Levy distribution, as scipy.stats.levy_l.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_LEVY_L_SUPPORT = "stats.levy_l.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the left-skewed Levy distribution, as scipy.stats.levy_l.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_LEVY_L_INTERVAL = "stats.levy_l.interval"
+#: Moments of the left-skewed Levy distribution by letter, as scipy.stats.levy_l.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_LEVY_L_STATS = "stats.levy_l.stats"
+#: Non-central moment of the left-skewed Levy distribution, as scipy.stats.levy_l.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_LEVY_L_MOMENT = "stats.levy_l.moment"
+#: Differential entropy of the left-skewed Levy distribution, as scipy.stats.levy_l.entropy(loc=0, scale=1).
+comptime FN_STATS_LEVY_L_ENTROPY = "stats.levy_l.entropy"
+#: Expected value of a function of x over [lb, ub] under the left-skewed Levy distribution, as scipy.stats.levy_l.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_LEVY_L_EXPECT = "stats.levy_l.expect"
+#: Random draws from the left-skewed Levy distribution, float64, with the arguments of scipy.stats.levy_l.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_LEVY_L_RVS = "stats.levy_l.rvs"
+#: Estimate of the parameters of the left-skewed Levy distribution from data, as scipy.stats.levy_l.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.levy_l.fit([-2.0], floc=0) is (0.0, 2.0) to three places.
+comptime FN_STATS_LEVY_L_FIT = "stats.levy_l.fit"
+#: Negative log likelihood of a sample under the left-skewed Levy distribution, as scipy.stats.levy_l.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_LEVY_L_NNLF = "stats.levy_l.nnlf"
+#: Probability density function of the Levy alpha-stable distribution, as scipy.stats.levy_stable.pdf(x, alpha, beta, loc=0, scale=1): the density of the variable whose characteristic function is exp(-|t|^alpha (1 - i beta sign(t) tan(pi alpha / 2))) ('S1'; at alpha = 1 the last term is -(2 / pi) log|t|), over scale; 0 outside the support.
+comptime FN_STATS_LEVY_STABLE_PDF = "stats.levy_stable.pdf"
+#: Logarithm of the density of the Levy alpha-stable distribution, as scipy.stats.levy_stable.logpdf(x, alpha, beta, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_LEVY_STABLE_LOGPDF = "stats.levy_stable.logpdf"
+#: Cumulative distribution function of the Levy alpha-stable distribution, as scipy.stats.levy_stable.cdf(x, alpha, beta, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: Nolan's integral of exp(-h(t)), whose relative error is about 1e-13, and about 1e-15 / |alpha - 1| where alpha is near 1; alpha = 2 is the normal law of variance 2, alpha = 1 with beta = 0 the Cauchy law and alpha = 1/2 with beta = 1 the Levy law, z = (x - loc) / scale. NaN where scale is not positive, alpha is outside (0, 2] or beta outside [-1, 1]. The same bits on every device. Example: stats.levy_stable.cdf(1.0, 1.0, 0.0) is 0.75.
+comptime FN_STATS_LEVY_STABLE_CDF = "stats.levy_stable.cdf"
+#: Logarithm of the cumulative distribution function of the Levy alpha-stable distribution, as scipy.stats.levy_stable.logcdf(x, alpha, beta, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_LEVY_STABLE_LOGCDF = "stats.levy_stable.logcdf"
+#: Survival function (1 - cdf) of the Levy alpha-stable distribution, as scipy.stats.levy_stable.sf(x, alpha, beta, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_LEVY_STABLE_SF = "stats.levy_stable.sf"
+#: Logarithm of the survival function of the Levy alpha-stable distribution, as scipy.stats.levy_stable.logsf(x, alpha, beta, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_LEVY_STABLE_LOGSF = "stats.levy_stable.logsf"
+#: Percent point function (the inverse of cdf) of the Levy alpha-stable distribution, as scipy.stats.levy_stable.ppf(q, alpha, beta, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_LEVY_STABLE_PPF = "stats.levy_stable.ppf"
+#: Inverse survival function of the Levy alpha-stable distribution, as scipy.stats.levy_stable.isf(q, alpha, beta, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_LEVY_STABLE_ISF = "stats.levy_stable.isf"
+#: Mean of the Levy alpha-stable distribution, as scipy.stats.levy_stable.mean(alpha, beta, loc=0, scale=1), elementwise over the broadcast of alpha, beta, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_LEVY_STABLE_MEAN = "stats.levy_stable.mean"
+#: Variance of the Levy alpha-stable distribution, as scipy.stats.levy_stable.var(alpha, beta, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_LEVY_STABLE_VAR = "stats.levy_stable.var"
+#: Standard deviation of the Levy alpha-stable distribution, as scipy.stats.levy_stable.std(alpha, beta, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_LEVY_STABLE_STD = "stats.levy_stable.std"
+#: Median of the Levy alpha-stable distribution, as scipy.stats.levy_stable.median(alpha, beta, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_LEVY_STABLE_MEDIAN = "stats.levy_stable.median"
+#: Ends of the support of the Levy alpha-stable distribution, as scipy.stats.levy_stable.support(alpha, beta, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_LEVY_STABLE_SUPPORT = "stats.levy_stable.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Levy alpha-stable distribution, as scipy.stats.levy_stable.interval(confidence, alpha, beta, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_LEVY_STABLE_INTERVAL = "stats.levy_stable.interval"
+#: Moments of the Levy alpha-stable distribution by letter, as scipy.stats.levy_stable.stats(alpha, beta, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_LEVY_STABLE_STATS = "stats.levy_stable.stats"
+#: Non-central moment of the Levy alpha-stable distribution, as scipy.stats.levy_stable.moment(order, alpha, beta, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_LEVY_STABLE_MOMENT = "stats.levy_stable.moment"
+#: Differential entropy of the Levy alpha-stable distribution, as scipy.stats.levy_stable.entropy(alpha, beta, loc=0, scale=1).
+comptime FN_STATS_LEVY_STABLE_ENTROPY = "stats.levy_stable.entropy"
+#: Expected value of a function of x over [lb, ub] under the Levy alpha-stable distribution, as scipy.stats.levy_stable.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_LEVY_STABLE_EXPECT = "stats.levy_stable.expect"
+#: Random draws from the Levy alpha-stable distribution, float64, with the arguments of scipy.stats.levy_stable.rvs(alpha, beta, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_LEVY_STABLE_RVS = "stats.levy_stable.rvs"
+#: Estimate of the parameters of the Levy alpha-stable distribution from data, as scipy.stats.levy_stable.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, in Nolan's S1 parameterization (SciPy's default), all by the search described below, which starts from McCulloch's estimates by five percentiles of the sample. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_LEVY_STABLE_FIT = "stats.levy_stable.fit"
+#: Negative log likelihood of a sample under the Levy alpha-stable distribution, as scipy.stats.levy_stable.nnlf(theta, x): minus the sum of logpdf(x, alpha, beta, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_LEVY_STABLE_NNLF = "stats.levy_stable.nnlf"
 #: Probability density function of the log-gamma distribution, as scipy.stats.loggamma.pdf(x, c, loc=0, scale=1): exp(c z - exp(z)) / (Gamma(c) scale); 0 outside the support.
 comptime FN_STATS_LOGGAMMA_PDF = "stats.loggamma.pdf"
 #: Logarithm of the density of the log-gamma distribution, as scipy.stats.loggamma.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -4037,7 +6372,7 @@ comptime FN_STATS_LOGGAMMA_ENTROPY = "stats.loggamma.entropy"
 comptime FN_STATS_LOGGAMMA_EXPECT = "stats.loggamma.expect"
 #: Random draws from the log-gamma distribution, float64, with the arguments of scipy.stats.loggamma.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_LOGGAMMA_RVS = "stats.loggamma.rvs"
-#: Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
+#: Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
 comptime FN_STATS_LOGGAMMA_FIT = "stats.loggamma.fit"
 #: Negative log likelihood of a sample under the log-gamma distribution, as scipy.stats.loggamma.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_LOGGAMMA_NNLF = "stats.loggamma.nnlf"
@@ -4079,7 +6414,7 @@ comptime FN_STATS_LOGISTIC_ENTROPY = "stats.logistic.entropy"
 comptime FN_STATS_LOGISTIC_EXPECT = "stats.logistic.expect"
 #: Random draws from the logistic distribution, float64, with the arguments of scipy.stats.logistic.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_LOGISTIC_RVS = "stats.logistic.rvs"
-#: Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
+#: Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
 comptime FN_STATS_LOGISTIC_FIT = "stats.logistic.fit"
 #: Negative log likelihood of a sample under the logistic distribution, as scipy.stats.logistic.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_LOGISTIC_NNLF = "stats.logistic.nnlf"
@@ -4121,7 +6456,7 @@ comptime FN_STATS_LOGLAPLACE_ENTROPY = "stats.loglaplace.entropy"
 comptime FN_STATS_LOGLAPLACE_EXPECT = "stats.loglaplace.expect"
 #: Random draws from the log-Laplace distribution, float64, with the arguments of scipy.stats.loglaplace.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_LOGLAPLACE_RVS = "stats.loglaplace.rvs"
-#: Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
+#: Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
 comptime FN_STATS_LOGLAPLACE_FIT = "stats.loglaplace.fit"
 #: Negative log likelihood of a sample under the log-Laplace distribution, as scipy.stats.loglaplace.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_LOGLAPLACE_NNLF = "stats.loglaplace.nnlf"
@@ -4163,10 +6498,112 @@ comptime FN_STATS_LOGNORM_ENTROPY = "stats.lognorm.entropy"
 comptime FN_STATS_LOGNORM_EXPECT = "stats.lognorm.expect"
 #: Random draws from the log-normal distribution, float64, with the arguments of scipy.stats.lognorm.rvs(s, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_LOGNORM_RVS = "stats.lognorm.rvs"
-#: Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
+#: Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
 comptime FN_STATS_LOGNORM_FIT = "stats.lognorm.fit"
 #: Negative log likelihood of a sample under the log-normal distribution, as scipy.stats.lognorm.nnlf(theta, x): minus the sum of logpdf(x, s, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_LOGNORM_NNLF = "stats.lognorm.nnlf"
+#: Probability mass function of the logarithmic series distribution, as scipy.stats.logser.pmf(k, p, loc=0): -p^k / (k log(1 - p)), k >= 1, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where p is outside (0, 1). The same bits on every device. Example: stats.logser.pmf(1, 0.5) is 0.5 / log(2) = 0.7213475204444817.
+comptime FN_STATS_LOGSER_PMF = "stats.logser.pmf"
+#: Logarithm of the probability mass function of the logarithmic series distribution, as scipy.stats.logser.logpmf(k, p, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0.
+comptime FN_STATS_LOGSER_LOGPMF = "stats.logser.logpmf"
+#: Cumulative distribution function of the logarithmic series distribution, as scipy.stats.logser.cdf(k, p, loc=0) (k rounded down to an integer): the sum of the mass up to k.
+comptime FN_STATS_LOGSER_CDF = "stats.logser.cdf"
+#: Survival function (1 - cdf) of the logarithmic series distribution, as scipy.stats.logser.sf(k, p, loc=0), summed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_LOGSER_SF = "stats.logser.sf"
+#: Percent point function (inverse of cdf) of the logarithmic series distribution, as scipy.stats.logser.ppf(q, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].
+comptime FN_STATS_LOGSER_PPF = "stats.logser.ppf"
+#: Mean of the logarithmic series distribution, as scipy.stats.logser.mean(p, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges.
+comptime FN_STATS_LOGSER_MEAN = "stats.logser.mean"
+#: Variance of the logarithmic series distribution, as scipy.stats.logser.var(p, loc=0).
+comptime FN_STATS_LOGSER_VAR = "stats.logser.var"
+#: Standard deviation of the logarithmic series distribution, as scipy.stats.logser.std(p, loc=0): the square root of var.
+comptime FN_STATS_LOGSER_STD = "stats.logser.std"
+#: Moments of the logarithmic series distribution by letter, as scipy.stats.logser.stats(p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_LOGSER_STATS = "stats.logser.stats"
+#: Probability density function of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.pdf(x, a, b, loc=0, scale=1): 1 / (z log(b / a) scale); 0 outside the support.
+comptime FN_STATS_LOGUNIFORM_PDF = "stats.loguniform.pdf"
+#: Logarithm of the density of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.logpdf(x, a, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_LOGUNIFORM_LOGPDF = "stats.loguniform.logpdf"
+#: Cumulative distribution function of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.cdf(x, a, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: log(z / a) / log(b / a) for a <= z <= b, z = (x - loc) / scale. NaN where scale or a is not positive or b is not above a. The same bits on every device. Example: stats.loguniform.cdf(2.0, 1.0, 4.0) is 0.5.
+comptime FN_STATS_LOGUNIFORM_CDF = "stats.loguniform.cdf"
+#: Logarithm of the cumulative distribution function of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.logcdf(x, a, b, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_LOGUNIFORM_LOGCDF = "stats.loguniform.logcdf"
+#: Survival function (1 - cdf) of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.sf(x, a, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_LOGUNIFORM_SF = "stats.loguniform.sf"
+#: Logarithm of the survival function of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.logsf(x, a, b, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_LOGUNIFORM_LOGSF = "stats.loguniform.logsf"
+#: Percent point function (the inverse of cdf) of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.ppf(q, a, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_LOGUNIFORM_PPF = "stats.loguniform.ppf"
+#: Inverse survival function of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_LOGUNIFORM_ISF = "stats.loguniform.isf"
+#: Mean of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.mean(a, b, loc=0, scale=1), elementwise over the broadcast of a, b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_LOGUNIFORM_MEAN = "stats.loguniform.mean"
+#: Variance of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.var(a, b, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_LOGUNIFORM_VAR = "stats.loguniform.var"
+#: Standard deviation of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_LOGUNIFORM_STD = "stats.loguniform.std"
+#: Median of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.median(a, b, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_LOGUNIFORM_MEDIAN = "stats.loguniform.median"
+#: Ends of the support of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.support(a, b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_LOGUNIFORM_SUPPORT = "stats.loguniform.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_LOGUNIFORM_INTERVAL = "stats.loguniform.interval"
+#: Moments of the log-uniform (reciprocal) distribution by letter, as scipy.stats.loguniform.stats(a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_LOGUNIFORM_STATS = "stats.loguniform.stats"
+#: Non-central moment of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_LOGUNIFORM_MOMENT = "stats.loguniform.moment"
+#: Differential entropy of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.entropy(a, b, loc=0, scale=1).
+comptime FN_STATS_LOGUNIFORM_ENTROPY = "stats.loguniform.entropy"
+#: Expected value of a function of x over [lb, ub] under the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_LOGUNIFORM_EXPECT = "stats.loguniform.expect"
+#: Random draws from the log-uniform (reciprocal) distribution, float64, with the arguments of scipy.stats.loguniform.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_LOGUNIFORM_RVS = "stats.loguniform.rvs"
+#: Estimate of the parameters of the log-uniform (reciprocal) distribution from data, as scipy.stats.loguniform.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.loguniform.fit([1.0, 2.0, 4.0], f0=1, floc=0) is (1.0, 4.0, 0.0, 1.0) to three places.
+comptime FN_STATS_LOGUNIFORM_FIT = "stats.loguniform.fit"
+#: Negative log likelihood of a sample under the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.nnlf(theta, x): minus the sum of logpdf(x, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_LOGUNIFORM_NNLF = "stats.loguniform.nnlf"
+#: Probability density function of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.pdf(x, c, loc=0, scale=1): c / ((1 + z)^(c + 1) scale); 0 outside the support.
+comptime FN_STATS_LOMAX_PDF = "stats.lomax.pdf"
+#: Logarithm of the density of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_LOMAX_LOGPDF = "stats.lomax.logpdf"
+#: Cumulative distribution function of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - (1 + z)^-c for z > 0, z = (x - loc) / scale. NaN where scale or c is not positive. The same bits on every device. Example: stats.lomax.cdf(1.0, 5.0) is 1 - 2^-5 = 0.96875.
+comptime FN_STATS_LOMAX_CDF = "stats.lomax.cdf"
+#: Logarithm of the cumulative distribution function of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.logcdf(x, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_LOMAX_LOGCDF = "stats.lomax.logcdf"
+#: Survival function (1 - cdf) of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_LOMAX_SF = "stats.lomax.sf"
+#: Logarithm of the survival function of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.logsf(x, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_LOMAX_LOGSF = "stats.lomax.logsf"
+#: Percent point function (the inverse of cdf) of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_LOMAX_PPF = "stats.lomax.ppf"
+#: Inverse survival function of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_LOMAX_ISF = "stats.lomax.isf"
+#: Mean of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_LOMAX_MEAN = "stats.lomax.mean"
+#: Variance of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.var(c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_LOMAX_VAR = "stats.lomax.var"
+#: Standard deviation of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_LOMAX_STD = "stats.lomax.std"
+#: Median of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.median(c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_LOMAX_MEDIAN = "stats.lomax.median"
+#: Ends of the support of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_LOMAX_SUPPORT = "stats.lomax.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_LOMAX_INTERVAL = "stats.lomax.interval"
+#: Moments of the Lomax (Pareto of the second kind) distribution by letter, as scipy.stats.lomax.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_LOMAX_STATS = "stats.lomax.stats"
+#: Non-central moment of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_LOMAX_MOMENT = "stats.lomax.moment"
+#: Differential entropy of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.entropy(c, loc=0, scale=1).
+comptime FN_STATS_LOMAX_ENTROPY = "stats.lomax.entropy"
+#: Expected value of a function of x over [lb, ub] under the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_LOMAX_EXPECT = "stats.lomax.expect"
+#: Random draws from the Lomax (Pareto of the second kind) distribution, float64, with the arguments of scipy.stats.lomax.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_LOMAX_RVS = "stats.lomax.rvs"
+#: Estimate of the parameters of the Lomax (Pareto of the second kind) distribution from data, as scipy.stats.lomax.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.lomax.fit([1.0], floc=0, fscale=1) is (1 / log(2), 0.0, 1.0) to three places.
+comptime FN_STATS_LOMAX_FIT = "stats.lomax.fit"
+#: Negative log likelihood of a sample under the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_LOMAX_NNLF = "stats.lomax.nnlf"
 #: Density of the matrix normal distribution (scipy.stats.matrix_normal.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.matrix_normal.pdf([[0, 0]], colcov=[[1, 0], [0, 1]]) is 1 / (2 pi).
 comptime FN_STATS_MATRIX_NORMAL_PDF = "stats.matrix_normal.pdf"
 #: Logarithm of the density of the matrix normal distribution (scipy.stats.matrix_normal.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.matrix_normal.logpdf([[0, 0]], colcov=[[1, 0], [0, 1]]) is -log(2 pi).
@@ -4175,6 +6612,12 @@ comptime FN_STATS_MATRIX_NORMAL_LOGPDF = "stats.matrix_normal.logpdf"
 comptime FN_STATS_MATRIX_NORMAL_RVS = "stats.matrix_normal.rvs"
 #: Differential entropy of the matrix normal distribution (scipy.stats.matrix_normal.entropy), float64. Example: stats.matrix_normal.entropy([[1]], [[1]]) is (1 + log(2 pi)) / 2.
 comptime FN_STATS_MATRIX_NORMAL_ENTROPY = "stats.matrix_normal.entropy"
+#: Density of the matrix t distribution (scipy.stats.matrix_t.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.matrix_t.pdf([[1]]) is 1 / (2 pi), the Cauchy density at 1.
+comptime FN_STATS_MATRIX_T_PDF = "stats.matrix_t.pdf"
+#: Logarithm of the density of the matrix t distribution (scipy.stats.matrix_t.logpdf), float64. Example: stats.matrix_t.logpdf([[1]]) is -log(2 pi).
+comptime FN_STATS_MATRIX_T_LOGPDF = "stats.matrix_t.logpdf"
+#: Random draws from the matrix t distribution (scipy.stats.matrix_t.rvs), float64: the mean plus a matrix of normal draws between a factor of an inverse Wishart draw and that of col_spread, each draw the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.matrix_t.rvs([[0, 0]], col_spread=[[1, 0], [0, 1]], df=5, size=3, random_state=0) gives three 1 x 2 matrices.
+comptime FN_STATS_MATRIX_T_RVS = "stats.matrix_t.rvs"
 #: Probability density function of the Maxwell distribution, as scipy.stats.maxwell.pdf(x, loc=0, scale=1): sqrt(2 / pi) z^2 exp(-z^2 / 2) / scale; 0 outside the support.
 comptime FN_STATS_MAXWELL_PDF = "stats.maxwell.pdf"
 #: Logarithm of the density of the Maxwell distribution, as scipy.stats.maxwell.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -4213,10 +6656,94 @@ comptime FN_STATS_MAXWELL_ENTROPY = "stats.maxwell.entropy"
 comptime FN_STATS_MAXWELL_EXPECT = "stats.maxwell.expect"
 #: Random draws from the Maxwell distribution, float64, with the arguments of scipy.stats.maxwell.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_MAXWELL_RVS = "stats.maxwell.rvs"
-#: Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
+#: Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
 comptime FN_STATS_MAXWELL_FIT = "stats.maxwell.fit"
 #: Negative log likelihood of a sample under the Maxwell distribution, as scipy.stats.maxwell.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_MAXWELL_NNLF = "stats.maxwell.nnlf"
+#: Probability density function of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.pdf(x, k, s, loc=0, scale=1): k z^(k - 1) / ((1 + z^s)^(1 + k / s) scale); 0 outside the support.
+comptime FN_STATS_MIELKE_PDF = "stats.mielke.pdf"
+#: Logarithm of the density of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.logpdf(x, k, s, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_MIELKE_LOGPDF = "stats.mielke.logpdf"
+#: Cumulative distribution function of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.cdf(x, k, s, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: z^k / (1 + z^s)^(k / s) for z > 0, z = (x - loc) / scale. NaN where scale, k or s is not positive. The same bits on every device. Example: stats.mielke.cdf(1.0, 2.0, 1.0) is 0.25.
+comptime FN_STATS_MIELKE_CDF = "stats.mielke.cdf"
+#: Logarithm of the cumulative distribution function of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.logcdf(x, k, s, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_MIELKE_LOGCDF = "stats.mielke.logcdf"
+#: Survival function (1 - cdf) of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.sf(x, k, s, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_MIELKE_SF = "stats.mielke.sf"
+#: Logarithm of the survival function of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.logsf(x, k, s, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_MIELKE_LOGSF = "stats.mielke.logsf"
+#: Percent point function (the inverse of cdf) of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.ppf(q, k, s, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_MIELKE_PPF = "stats.mielke.ppf"
+#: Inverse survival function of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.isf(q, k, s, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_MIELKE_ISF = "stats.mielke.isf"
+#: Mean of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.mean(k, s, loc=0, scale=1), elementwise over the broadcast of k, s, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_MIELKE_MEAN = "stats.mielke.mean"
+#: Variance of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.var(k, s, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_MIELKE_VAR = "stats.mielke.var"
+#: Standard deviation of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.std(k, s, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_MIELKE_STD = "stats.mielke.std"
+#: Median of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.median(k, s, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_MIELKE_MEDIAN = "stats.mielke.median"
+#: Ends of the support of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.support(k, s, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_MIELKE_SUPPORT = "stats.mielke.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.interval(confidence, k, s, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_MIELKE_INTERVAL = "stats.mielke.interval"
+#: Moments of the Mielke beta-kappa (Dagum) distribution by letter, as scipy.stats.mielke.stats(k, s, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_MIELKE_STATS = "stats.mielke.stats"
+#: Non-central moment of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.moment(order, k, s, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_MIELKE_MOMENT = "stats.mielke.moment"
+#: Differential entropy of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.entropy(k, s, loc=0, scale=1).
+comptime FN_STATS_MIELKE_ENTROPY = "stats.mielke.entropy"
+#: Expected value of a function of x over [lb, ub] under the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_MIELKE_EXPECT = "stats.mielke.expect"
+#: Random draws from the Mielke beta-kappa (Dagum) distribution, float64, with the arguments of scipy.stats.mielke.rvs(k, s, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_MIELKE_RVS = "stats.mielke.rvs"
+#: Estimate of the parameters of the Mielke beta-kappa (Dagum) distribution from data, as scipy.stats.mielke.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.mielke.fit([1.0], f1=1, floc=0, fscale=1) is (1 / log(2), 1.0, 0.0, 1.0) to three places.
+comptime FN_STATS_MIELKE_FIT = "stats.mielke.fit"
+#: Negative log likelihood of a sample under the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.nnlf(theta, x): minus the sum of logpdf(x, k, s, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_MIELKE_NNLF = "stats.mielke.nnlf"
+#: Probability density function of the Moyal distribution, as scipy.stats.moyal.pdf(x, loc=0, scale=1): exp(-(z + exp(-z)) / 2) / (sqrt(2 pi) scale); 0 outside the support.
+comptime FN_STATS_MOYAL_PDF = "stats.moyal.pdf"
+#: Logarithm of the density of the Moyal distribution, as scipy.stats.moyal.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_MOYAL_LOGPDF = "stats.moyal.logpdf"
+#: Cumulative distribution function of the Moyal distribution, as scipy.stats.moyal.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 2 ndtr(-exp(-z / 2)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.moyal.cdf(0.0) is 2 ndtr(-1) = 0.31731050786291415.
+comptime FN_STATS_MOYAL_CDF = "stats.moyal.cdf"
+#: Logarithm of the cumulative distribution function of the Moyal distribution, as scipy.stats.moyal.logcdf(x, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_MOYAL_LOGCDF = "stats.moyal.logcdf"
+#: Survival function (1 - cdf) of the Moyal distribution, as scipy.stats.moyal.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_MOYAL_SF = "stats.moyal.sf"
+#: Logarithm of the survival function of the Moyal distribution, as scipy.stats.moyal.logsf(x, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_MOYAL_LOGSF = "stats.moyal.logsf"
+#: Percent point function (the inverse of cdf) of the Moyal distribution, as scipy.stats.moyal.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_MOYAL_PPF = "stats.moyal.ppf"
+#: Inverse survival function of the Moyal distribution, as scipy.stats.moyal.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_MOYAL_ISF = "stats.moyal.isf"
+#: Mean of the Moyal distribution, as scipy.stats.moyal.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_MOYAL_MEAN = "stats.moyal.mean"
+#: Variance of the Moyal distribution, as scipy.stats.moyal.var(loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_MOYAL_VAR = "stats.moyal.var"
+#: Standard deviation of the Moyal distribution, as scipy.stats.moyal.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_MOYAL_STD = "stats.moyal.std"
+#: Median of the Moyal distribution, as scipy.stats.moyal.median(loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_MOYAL_MEDIAN = "stats.moyal.median"
+#: Ends of the support of the Moyal distribution, as scipy.stats.moyal.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_MOYAL_SUPPORT = "stats.moyal.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Moyal distribution, as scipy.stats.moyal.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_MOYAL_INTERVAL = "stats.moyal.interval"
+#: Moments of the Moyal distribution by letter, as scipy.stats.moyal.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_MOYAL_STATS = "stats.moyal.stats"
+#: Non-central moment of the Moyal distribution, as scipy.stats.moyal.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_MOYAL_MOMENT = "stats.moyal.moment"
+#: Differential entropy of the Moyal distribution, as scipy.stats.moyal.entropy(loc=0, scale=1).
+comptime FN_STATS_MOYAL_ENTROPY = "stats.moyal.entropy"
+#: Expected value of a function of x over [lb, ub] under the Moyal distribution, as scipy.stats.moyal.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_MOYAL_EXPECT = "stats.moyal.expect"
+#: Random draws from the Moyal distribution, float64, with the arguments of scipy.stats.moyal.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_MOYAL_RVS = "stats.moyal.rvs"
+#: Estimate of the parameters of the Moyal distribution from data, as scipy.stats.moyal.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.moyal.fit([2.0], fscale=1) is (2.0, 1.0) to three places.
+comptime FN_STATS_MOYAL_FIT = "stats.moyal.fit"
+#: Negative log likelihood of a sample under the Moyal distribution, as scipy.stats.moyal.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_MOYAL_NNLF = "stats.moyal.nnlf"
 #: Probability mass of the multinomial distribution (scipy.stats.multinomial.pmf), float64; 0 for counts that do not add up to n. The same bits come out on the CPU and on every GPU. Example: stats.multinomial.pmf([1, 1], 2, [0.25, 0.75]) is 0.375.
 comptime FN_STATS_MULTINOMIAL_PMF = "stats.multinomial.pmf"
 #: Logarithm of the probability mass of the multinomial distribution (scipy.stats.multinomial.logpmf), float64. The same bits come out on the CPU and on every GPU. Example: stats.multinomial.logpmf([1, 1], 2, [0.25, 0.75]) is log(0.375).
@@ -4269,6 +6796,48 @@ comptime FN_STATS_MULTIVARIATE_T_CDF = "stats.multivariate_t.cdf"
 comptime FN_STATS_MULTIVARIATE_T_RVS = "stats.multivariate_t.rvs"
 #: Differential entropy of the multivariate t distribution (scipy.stats.multivariate_t.entropy), float64. Example: stats.multivariate_t.entropy() is log(4 pi), the Cauchy distribution's.
 comptime FN_STATS_MULTIVARIATE_T_ENTROPY = "stats.multivariate_t.entropy"
+#: Probability density function of the Nakagami distribution, as scipy.stats.nakagami.pdf(x, nu, loc=0, scale=1): 2 nu^nu z^(2 nu - 1) exp(-nu z^2) / (gamma(nu) scale); 0 outside the support.
+comptime FN_STATS_NAKAGAMI_PDF = "stats.nakagami.pdf"
+#: Logarithm of the density of the Nakagami distribution, as scipy.stats.nakagami.logpdf(x, nu, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_NAKAGAMI_LOGPDF = "stats.nakagami.logpdf"
+#: Cumulative distribution function of the Nakagami distribution, as scipy.stats.nakagami.cdf(x, nu, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: gammainc(nu, nu z^2) for z > 0, z = (x - loc) / scale. NaN where scale or nu is not positive. The same bits on every device. Example: stats.nakagami.cdf(1.0, 1.0) is 1 - 1 / e = 0.6321205588285577.
+comptime FN_STATS_NAKAGAMI_CDF = "stats.nakagami.cdf"
+#: Logarithm of the cumulative distribution function of the Nakagami distribution, as scipy.stats.nakagami.logcdf(x, nu, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_NAKAGAMI_LOGCDF = "stats.nakagami.logcdf"
+#: Survival function (1 - cdf) of the Nakagami distribution, as scipy.stats.nakagami.sf(x, nu, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_NAKAGAMI_SF = "stats.nakagami.sf"
+#: Logarithm of the survival function of the Nakagami distribution, as scipy.stats.nakagami.logsf(x, nu, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_NAKAGAMI_LOGSF = "stats.nakagami.logsf"
+#: Percent point function (the inverse of cdf) of the Nakagami distribution, as scipy.stats.nakagami.ppf(q, nu, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_NAKAGAMI_PPF = "stats.nakagami.ppf"
+#: Inverse survival function of the Nakagami distribution, as scipy.stats.nakagami.isf(q, nu, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_NAKAGAMI_ISF = "stats.nakagami.isf"
+#: Mean of the Nakagami distribution, as scipy.stats.nakagami.mean(nu, loc=0, scale=1), elementwise over the broadcast of nu, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_NAKAGAMI_MEAN = "stats.nakagami.mean"
+#: Variance of the Nakagami distribution, as scipy.stats.nakagami.var(nu, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_NAKAGAMI_VAR = "stats.nakagami.var"
+#: Standard deviation of the Nakagami distribution, as scipy.stats.nakagami.std(nu, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_NAKAGAMI_STD = "stats.nakagami.std"
+#: Median of the Nakagami distribution, as scipy.stats.nakagami.median(nu, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_NAKAGAMI_MEDIAN = "stats.nakagami.median"
+#: Ends of the support of the Nakagami distribution, as scipy.stats.nakagami.support(nu, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_NAKAGAMI_SUPPORT = "stats.nakagami.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Nakagami distribution, as scipy.stats.nakagami.interval(confidence, nu, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_NAKAGAMI_INTERVAL = "stats.nakagami.interval"
+#: Moments of the Nakagami distribution by letter, as scipy.stats.nakagami.stats(nu, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_NAKAGAMI_STATS = "stats.nakagami.stats"
+#: Non-central moment of the Nakagami distribution, as scipy.stats.nakagami.moment(order, nu, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_NAKAGAMI_MOMENT = "stats.nakagami.moment"
+#: Differential entropy of the Nakagami distribution, as scipy.stats.nakagami.entropy(nu, loc=0, scale=1).
+comptime FN_STATS_NAKAGAMI_ENTROPY = "stats.nakagami.entropy"
+#: Expected value of a function of x over [lb, ub] under the Nakagami distribution, as scipy.stats.nakagami.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_NAKAGAMI_EXPECT = "stats.nakagami.expect"
+#: Random draws from the Nakagami distribution, float64, with the arguments of scipy.stats.nakagami.rvs(nu, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_NAKAGAMI_RVS = "stats.nakagami.rvs"
+#: Estimate of the parameters of the Nakagami distribution from data, as scipy.stats.nakagami.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.nakagami.fit([1.0, 7.0], f0=0.5, floc=0) is (0.5, 0.0, 5.0) to three places.
+comptime FN_STATS_NAKAGAMI_FIT = "stats.nakagami.fit"
+#: Negative log likelihood of a sample under the Nakagami distribution, as scipy.stats.nakagami.nnlf(theta, x): minus the sum of logpdf(x, nu, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_NAKAGAMI_NNLF = "stats.nakagami.nnlf"
 #: Probability mass function of the negative binomial distribution, as scipy.stats.nbinom.pmf(k, n, p, loc=0): C(k + n - 1, n - 1) p^n (1 - p)^k, the probability of k failures before the n-th success, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no non-negative integer. The same bits on every device. Example: stats.nbinom.pmf(1, 2, 0.5) is 2 / 8 = 0.25.
 comptime FN_STATS_NBINOM_PMF = "stats.nbinom.pmf"
 #: Logarithm of the probability mass function of the negative binomial distribution, as scipy.stats.nbinom.logpmf(k, n, p, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.nbinom.logpmf(0, 1, 0.5) is -log(2) = -0.6931471805599453.
@@ -4325,10 +6894,46 @@ comptime FN_STATS_NCF_ENTROPY = "stats.ncf.entropy"
 comptime FN_STATS_NCF_EXPECT = "stats.ncf.expect"
 #: Random draws from the noncentral F distribution, float64, with the arguments of scipy.stats.ncf.rvs(dfn, dfd, nc, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_NCF_RVS = "stats.ncf.rvs"
-#: Estimate of the parameters of the noncentral F distribution from data, as scipy.stats.ncf.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncf.fit([1.0, 4.0], f0=2.0, f1=2.0, f2=0.0, floc=0) is (2.0, 2.0, 0.0, 0.0, 2.0) to three places.
+#: Estimate of the parameters of the noncentral F distribution from data, as scipy.stats.ncf.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.ncf.fit([1.0, 4.0], f0=2.0, f1=2.0, f2=0.0, floc=0) is (2.0, 2.0, 0.0, 0.0, 2.0) to three places.
 comptime FN_STATS_NCF_FIT = "stats.ncf.fit"
 #: Negative log likelihood of a sample under the noncentral F distribution, as scipy.stats.ncf.nnlf(theta, x): minus the sum of logpdf(x, dfn, dfd, nc, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_NCF_NNLF = "stats.ncf.nnlf"
+#: Probability mass function of the Fisher noncentral hypergeometric distribution, as scipy.stats.nchypergeom_fisher.pmf(k, M, n, N, odds, loc=0): binom(n, k) binom(M - n, N - k) odds^k over the sum of the same over the support, max(0, N - M + n) <= k <= min(n, N), elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where M, n and N are not integers with 0 <= n, N <= M or odds is not positive. The same bits on every device. Example: stats.nchypergeom_fisher.pmf(1, 2, 1, 1, 3.0) is 0.75.
+comptime FN_STATS_NCHYPERGEOM_FISHER_PMF = "stats.nchypergeom_fisher.pmf"
+#: Logarithm of the probability mass function of the Fisher noncentral hypergeometric distribution, as scipy.stats.nchypergeom_fisher.logpmf(k, M, n, N, odds, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0.
+comptime FN_STATS_NCHYPERGEOM_FISHER_LOGPMF = "stats.nchypergeom_fisher.logpmf"
+#: Cumulative distribution function of the Fisher noncentral hypergeometric distribution, as scipy.stats.nchypergeom_fisher.cdf(k, M, n, N, odds, loc=0) (k rounded down to an integer): the sum of the mass up to k.
+comptime FN_STATS_NCHYPERGEOM_FISHER_CDF = "stats.nchypergeom_fisher.cdf"
+#: Survival function (1 - cdf) of the Fisher noncentral hypergeometric distribution, as scipy.stats.nchypergeom_fisher.sf(k, M, n, N, odds, loc=0), summed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_NCHYPERGEOM_FISHER_SF = "stats.nchypergeom_fisher.sf"
+#: Percent point function (inverse of cdf) of the Fisher noncentral hypergeometric distribution, as scipy.stats.nchypergeom_fisher.ppf(q, M, n, N, odds, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].
+comptime FN_STATS_NCHYPERGEOM_FISHER_PPF = "stats.nchypergeom_fisher.ppf"
+#: Mean of the Fisher noncentral hypergeometric distribution, as scipy.stats.nchypergeom_fisher.mean(M, n, N, odds, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges.
+comptime FN_STATS_NCHYPERGEOM_FISHER_MEAN = "stats.nchypergeom_fisher.mean"
+#: Variance of the Fisher noncentral hypergeometric distribution, as scipy.stats.nchypergeom_fisher.var(M, n, N, odds, loc=0).
+comptime FN_STATS_NCHYPERGEOM_FISHER_VAR = "stats.nchypergeom_fisher.var"
+#: Standard deviation of the Fisher noncentral hypergeometric distribution, as scipy.stats.nchypergeom_fisher.std(M, n, N, odds, loc=0): the square root of var.
+comptime FN_STATS_NCHYPERGEOM_FISHER_STD = "stats.nchypergeom_fisher.std"
+#: Moments of the Fisher noncentral hypergeometric distribution by letter, as scipy.stats.nchypergeom_fisher.stats(M, n, N, odds, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_NCHYPERGEOM_FISHER_STATS = "stats.nchypergeom_fisher.stats"
+#: Probability mass function of the Wallenius noncentral hypergeometric distribution, as scipy.stats.nchypergeom_wallenius.pmf(k, M, n, N, odds, loc=0): binom(n, k) binom(M - n, N - k) times the integral over t in [0, 1] of (1 - t^(odds / D))^k (1 - t^(1 / D))^(N - k), D = odds (n - k) + (M - n - N + k), elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where M, n and N are not integers with 0 <= n, N <= M or odds is not positive. The same bits on every device. Example: stats.nchypergeom_wallenius.pmf(1, 2, 1, 1, 3.0) is 0.75 (to rounding).
+comptime FN_STATS_NCHYPERGEOM_WALLENIUS_PMF = "stats.nchypergeom_wallenius.pmf"
+#: Logarithm of the probability mass function of the Wallenius noncentral hypergeometric distribution, as scipy.stats.nchypergeom_wallenius.logpmf(k, M, n, N, odds, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0.
+comptime FN_STATS_NCHYPERGEOM_WALLENIUS_LOGPMF = "stats.nchypergeom_wallenius.logpmf"
+#: Cumulative distribution function of the Wallenius noncentral hypergeometric distribution, as scipy.stats.nchypergeom_wallenius.cdf(k, M, n, N, odds, loc=0) (k rounded down to an integer): the sum of the mass up to k.
+comptime FN_STATS_NCHYPERGEOM_WALLENIUS_CDF = "stats.nchypergeom_wallenius.cdf"
+#: Survival function (1 - cdf) of the Wallenius noncentral hypergeometric distribution, as scipy.stats.nchypergeom_wallenius.sf(k, M, n, N, odds, loc=0), summed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_NCHYPERGEOM_WALLENIUS_SF = "stats.nchypergeom_wallenius.sf"
+#: Percent point function (inverse of cdf) of the Wallenius noncentral hypergeometric distribution, as scipy.stats.nchypergeom_wallenius.ppf(q, M, n, N, odds, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].
+comptime FN_STATS_NCHYPERGEOM_WALLENIUS_PPF = "stats.nchypergeom_wallenius.ppf"
+#: Mean of the Wallenius noncentral hypergeometric distribution, as scipy.stats.nchypergeom_wallenius.mean(M, n, N, odds, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges.
+comptime FN_STATS_NCHYPERGEOM_WALLENIUS_MEAN = "stats.nchypergeom_wallenius.mean"
+#: Variance of the Wallenius noncentral hypergeometric distribution, as scipy.stats.nchypergeom_wallenius.var(M, n, N, odds, loc=0).
+comptime FN_STATS_NCHYPERGEOM_WALLENIUS_VAR = "stats.nchypergeom_wallenius.var"
+#: Standard deviation of the Wallenius noncentral hypergeometric distribution, as scipy.stats.nchypergeom_wallenius.std(M, n, N, odds, loc=0): the square root of var.
+comptime FN_STATS_NCHYPERGEOM_WALLENIUS_STD = "stats.nchypergeom_wallenius.std"
+#: Moments of the Wallenius noncentral hypergeometric distribution by letter, as scipy.stats.nchypergeom_wallenius.stats(M, n, N, odds, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_NCHYPERGEOM_WALLENIUS_STATS = "stats.nchypergeom_wallenius.stats"
 #: Probability density function of the noncentral Student's t distribution, as scipy.stats.nct.pdf(x, df, nc, loc=0, scale=1): the density of that law; 0 outside the support.
 comptime FN_STATS_NCT_PDF = "stats.nct.pdf"
 #: Logarithm of the density of the noncentral Student's t distribution, as scipy.stats.nct.logpdf(x, df, nc, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -4367,7 +6972,7 @@ comptime FN_STATS_NCT_ENTROPY = "stats.nct.entropy"
 comptime FN_STATS_NCT_EXPECT = "stats.nct.expect"
 #: Random draws from the noncentral Student's t distribution, float64, with the arguments of scipy.stats.nct.rvs(df, nc, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_NCT_RVS = "stats.nct.rvs"
-#: Estimate of the parameters of the noncentral Student's t distribution from data, as scipy.stats.nct.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places.
+#: Estimate of the parameters of the noncentral Student's t distribution from data, as scipy.stats.nct.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places.
 comptime FN_STATS_NCT_FIT = "stats.nct.fit"
 #: Negative log likelihood of a sample under the noncentral Student's t distribution, as scipy.stats.nct.nnlf(theta, x): minus the sum of logpdf(x, df, nc, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_NCT_NNLF = "stats.nct.nnlf"
@@ -4409,10 +7014,28 @@ comptime FN_STATS_NCX2_ENTROPY = "stats.ncx2.entropy"
 comptime FN_STATS_NCX2_EXPECT = "stats.ncx2.expect"
 #: Random draws from the noncentral chi-square distribution, float64, with the arguments of scipy.stats.ncx2.rvs(df, nc, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_NCX2_RVS = "stats.ncx2.rvs"
-#: Estimate of the parameters of the noncentral chi-squared distribution from data, as scipy.stats.ncx2.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncx2.fit([2.0, 4.0, 6.0], f0=2.0, f1=0.0, floc=0) is (2.0, 0.0, 0.0, 2.0) to three places.
+#: Estimate of the parameters of the noncentral chi-squared distribution from data, as scipy.stats.ncx2.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.ncx2.fit([2.0, 4.0, 6.0], f0=2.0, f1=0.0, floc=0) is (2.0, 0.0, 0.0, 2.0) to three places.
 comptime FN_STATS_NCX2_FIT = "stats.ncx2.fit"
 #: Negative log likelihood of a sample under the noncentral chi-squared distribution, as scipy.stats.ncx2.nnlf(theta, x): minus the sum of logpdf(x, df, nc, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_NCX2_NNLF = "stats.ncx2.nnlf"
+#: Probability mass function of the negative hypergeometric distribution, as scipy.stats.nhypergeom.pmf(k, M, n, r, loc=0): binom(k + r - 1, k) binom(M - r - k, n - k) / binom(M, n), 0 <= k <= n, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where M, n and r are not integers with 0 <= n <= M and 0 <= r <= M - n. The same bits on every device. Example: stats.nhypergeom.pmf(0, 4, 2, 1) is 0.5.
+comptime FN_STATS_NHYPERGEOM_PMF = "stats.nhypergeom.pmf"
+#: Logarithm of the probability mass function of the negative hypergeometric distribution, as scipy.stats.nhypergeom.logpmf(k, M, n, r, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0.
+comptime FN_STATS_NHYPERGEOM_LOGPMF = "stats.nhypergeom.logpmf"
+#: Cumulative distribution function of the negative hypergeometric distribution, as scipy.stats.nhypergeom.cdf(k, M, n, r, loc=0) (k rounded down to an integer): the sum of the mass up to k.
+comptime FN_STATS_NHYPERGEOM_CDF = "stats.nhypergeom.cdf"
+#: Survival function (1 - cdf) of the negative hypergeometric distribution, as scipy.stats.nhypergeom.sf(k, M, n, r, loc=0), summed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_NHYPERGEOM_SF = "stats.nhypergeom.sf"
+#: Percent point function (inverse of cdf) of the negative hypergeometric distribution, as scipy.stats.nhypergeom.ppf(q, M, n, r, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].
+comptime FN_STATS_NHYPERGEOM_PPF = "stats.nhypergeom.ppf"
+#: Mean of the negative hypergeometric distribution, as scipy.stats.nhypergeom.mean(M, n, r, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges.
+comptime FN_STATS_NHYPERGEOM_MEAN = "stats.nhypergeom.mean"
+#: Variance of the negative hypergeometric distribution, as scipy.stats.nhypergeom.var(M, n, r, loc=0).
+comptime FN_STATS_NHYPERGEOM_VAR = "stats.nhypergeom.var"
+#: Standard deviation of the negative hypergeometric distribution, as scipy.stats.nhypergeom.std(M, n, r, loc=0): the square root of var.
+comptime FN_STATS_NHYPERGEOM_STD = "stats.nhypergeom.std"
+#: Moments of the negative hypergeometric distribution by letter, as scipy.stats.nhypergeom.stats(M, n, r, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_NHYPERGEOM_STATS = "stats.nhypergeom.stats"
 #: Cumulative distribution function of the normal distribution, as scipy.stats.norm.cdf(x, loc=0, scale=1): Phi((x - loc) / scale), elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.cdf(0.0) is 0.5.
 comptime FN_STATS_NORM_CDF = "stats.norm.cdf"
 #: Survival function (1 - cdf) of the normal distribution, as scipy.stats.norm.sf(x, loc=0, scale=1), computed as Phi(-(x - loc) / scale) so an upper tail keeps its digits. Example: stats.norm.sf(1.959963984540054) is 0.025.
@@ -4429,7 +7052,7 @@ comptime FN_STATS_NORM_ISF = "stats.norm.isf"
 comptime FN_STATS_NORM_PDF = "stats.norm.pdf"
 #: Log of the probability density function of the normal distribution, as scipy.stats.norm.logpdf(x, loc=0, scale=1): -z^2/2 - log(2 pi)/2 - log(scale). Example: stats.norm.logpdf(0.0) is -0.9189385332046727.
 comptime FN_STATS_NORM_LOGPDF = "stats.norm.logpdf"
-#: Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
+#: Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
 comptime FN_STATS_NORM_FIT = "stats.norm.fit"
 #: Negative log likelihood of a sample under the normal distribution, as scipy.stats.norm.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Example: stats.norm.nnlf([0.0, 1.0], [0.0]) is log(2 pi) / 2 = 0.9189385332046727.
 comptime FN_STATS_NORM_NNLF = "stats.norm.nnlf"
@@ -4455,6 +7078,186 @@ comptime FN_STATS_NORM_ENTROPY = "stats.norm.entropy"
 comptime FN_STATS_NORM_EXPECT = "stats.norm.expect"
 #: Random draws from the normal distribution, float64, with the arguments of scipy.stats.norm.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.norm.rvs(size=3, random_state=0) gives three draws.
 comptime FN_STATS_NORM_RVS = "stats.norm.rvs"
+#: Density of the normal inverse gamma distribution (scipy.stats.normal_inverse_gamma.pdf), float64: s2 is an inverse gamma variable and x normal about mu with the variance s2 / lmbda. NaN for a parameter outside its domain. The same bits come out on the CPU and on every GPU. Example: stats.normal_inverse_gamma.pdf(0, 1) is exp(-1) / sqrt(2 pi).
+comptime FN_STATS_NORMAL_INVERSE_GAMMA_PDF = "stats.normal_inverse_gamma.pdf"
+#: Logarithm of the density of the normal inverse gamma distribution (scipy.stats.normal_inverse_gamma.logpdf), float64. Example: stats.normal_inverse_gamma.logpdf(0, 1) is -1 - log(2 pi) / 2.
+comptime FN_STATS_NORMAL_INVERSE_GAMMA_LOGPDF = "stats.normal_inverse_gamma.logpdf"
+#: Mean of the normal inverse gamma distribution (scipy.stats.normal_inverse_gamma.mean), float64: mu and b / (a - 1); NaN where a is not above 1. Example: x, s2 = stats.normal_inverse_gamma.mean(2, 1, 3, 4) are 2 and 2.
+comptime FN_STATS_NORMAL_INVERSE_GAMMA_MEAN = "stats.normal_inverse_gamma.mean"
+#: Variance of the normal inverse gamma distribution (scipy.stats.normal_inverse_gamma.var), float64: b / ((a - 1) lmbda) of x, NaN where a is not above 1, and b^2 / ((a - 1)^2 (a - 2)) of s2, NaN where a is not above 2. Example: x, s2 = stats.normal_inverse_gamma.var(2, 1, 3, 4) are 2 and 4.
+comptime FN_STATS_NORMAL_INVERSE_GAMMA_VAR = "stats.normal_inverse_gamma.var"
+#: Random draws from the normal inverse gamma distribution (scipy.stats.normal_inverse_gamma.rvs), float64, each the quantile of a uniform of the counter-based stream random_state seeds: s2 an inverse gamma draw, x a normal one with the variance s2 / lmbda. One seed gives the same draws on every device (they are not NumPy's). Example: x, s2 = stats.normal_inverse_gamma.rvs(a=3, b=4, size=5, random_state=0) gives five pairs.
+comptime FN_STATS_NORMAL_INVERSE_GAMMA_RVS = "stats.normal_inverse_gamma.rvs"
+#: Probability density function of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.pdf(x, a, b, loc=0, scale=1): a k1(a s) / (pi s) exp(sqrt(a^2 - b^2) + b z) / scale, s = sqrt(1 + z^2), z = (x - loc) / scale; 0 outside the support.
+comptime FN_STATS_NORMINVGAUSS_PDF = "stats.norminvgauss.pdf"
+#: Logarithm of the density of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.logpdf(x, a, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_NORMINVGAUSS_LOGPDF = "stats.norminvgauss.logpdf"
+#: Cumulative distribution function of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.cdf(x, a, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of the density, taken as a mean of normal tails. NaN where scale or a is not positive or |b| is not below a. The same bits on every device. Example: stats.norminvgauss.cdf(0.0, 1.0, 0.0) is 0.5 (to rounding).
+comptime FN_STATS_NORMINVGAUSS_CDF = "stats.norminvgauss.cdf"
+#: Logarithm of the cumulative distribution function of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.logcdf(x, a, b, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_NORMINVGAUSS_LOGCDF = "stats.norminvgauss.logcdf"
+#: Survival function (1 - cdf) of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.sf(x, a, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_NORMINVGAUSS_SF = "stats.norminvgauss.sf"
+#: Logarithm of the survival function of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.logsf(x, a, b, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_NORMINVGAUSS_LOGSF = "stats.norminvgauss.logsf"
+#: Percent point function (the inverse of cdf) of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.ppf(q, a, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_NORMINVGAUSS_PPF = "stats.norminvgauss.ppf"
+#: Inverse survival function of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_NORMINVGAUSS_ISF = "stats.norminvgauss.isf"
+#: Mean of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.mean(a, b, loc=0, scale=1), elementwise over the broadcast of a, b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_NORMINVGAUSS_MEAN = "stats.norminvgauss.mean"
+#: Variance of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.var(a, b, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_NORMINVGAUSS_VAR = "stats.norminvgauss.var"
+#: Standard deviation of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_NORMINVGAUSS_STD = "stats.norminvgauss.std"
+#: Median of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.median(a, b, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_NORMINVGAUSS_MEDIAN = "stats.norminvgauss.median"
+#: Ends of the support of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.support(a, b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_NORMINVGAUSS_SUPPORT = "stats.norminvgauss.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_NORMINVGAUSS_INTERVAL = "stats.norminvgauss.interval"
+#: Moments of the normal inverse Gaussian distribution by letter, as scipy.stats.norminvgauss.stats(a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_NORMINVGAUSS_STATS = "stats.norminvgauss.stats"
+#: Non-central moment of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_NORMINVGAUSS_MOMENT = "stats.norminvgauss.moment"
+#: Differential entropy of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.entropy(a, b, loc=0, scale=1).
+comptime FN_STATS_NORMINVGAUSS_ENTROPY = "stats.norminvgauss.entropy"
+#: Expected value of a function of x over [lb, ub] under the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_NORMINVGAUSS_EXPECT = "stats.norminvgauss.expect"
+#: Random draws from the normal inverse Gaussian distribution, float64, with the arguments of scipy.stats.norminvgauss.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_NORMINVGAUSS_RVS = "stats.norminvgauss.rvs"
+#: Estimate of the parameters of the normal inverse Gaussian distribution from data, as scipy.stats.norminvgauss.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_NORMINVGAUSS_FIT = "stats.norminvgauss.fit"
+#: Negative log likelihood of a sample under the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.nnlf(theta, x): minus the sum of logpdf(x, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_NORMINVGAUSS_NNLF = "stats.norminvgauss.nnlf"
+#: Quantiles of samples (scipy.stats.quantile), with the probabilities broadcast against the samples: by the nine definitions of Hyndman and Fan (1996), 'linear' the default, by Harrell and Davis' weighted sum of all the values, or by an index rounded for trimming ('round_outward', 'round_inward', 'round_nearest'). weights are frequencies: quantile(x, p, weights=w) is the quantile of each value repeated w times. Example: quantile([1, 2, 3, 4], 0.5) is 2.5.
+comptime FN_STATS_QUANTILE = "stats.quantile"
+#: The distribution function estimated from samples (scipy.stats.estimated_cdf), the inverse of `quantile` by the same nine definitions: 'inverted_cdf' is the share of values at most y, the default 'linear' interpolates between the values. Example: estimated_cdf([0, 1, 2, 3, 4], 2.5) is 0.625.
+comptime FN_STATS_ESTIMATED_CDF = "stats.estimated_cdf"
+#: Spearman's rank correlation of paired samples and its p-value (scipy.stats.spearmanrho): Pearson's r of the average ranks, for samples that broadcast against each other. The p-value is the exact one of normal samples' r, or with method=PermutationMethod(...) the share of rearrangements of y whose correlation is at least as extreme, exact where n_resamples reaches n!. (spearmanr is the older form, which correlates the columns of matrices.) Example: spearmanrho([1, 2, 3], [1, 3, 2]) has statistic 0.5.
+comptime FN_STATS_SPEARMANRHO = "stats.spearmanrho"
+#: Baumgartner-Weiss-Schindler test of two independent samples (scipy.stats.bws_test): whether they come from one distribution, by the squared distances of each sample's ranks from where they would lie on average, with more weight on the ends. The p-value is the share of the ways to split the pooled values into the two samples whose statistic is at least as extreme: every way where method's n_resamples (9999) reaches their number, else as many drawn at random. Example: bws_test([1, 2], [3, 4]) has statistic 1.6875 and pvalue 1/3.
+comptime FN_STATS_BWS_TEST = "stats.bws_test"
+#: Monte Carlo hypothesis test (scipy.stats.monte_carlo_test): a statistic of the data against that of n_resamples samples of the same size drawn from a distribution, the null hypothesis. The distribution and the statistic are given by name (a function is not called back), the distribution's parameters in args, as ks_1samp takes them. The p-value counts the data's own sample. Example: monte_carlo_test([x], 'norm', 'skew') tests whether a sample's skewness is that of normal data.
+comptime FN_STATS_MONTE_CARLO_TEST = "stats.monte_carlo_test"
+#: The power of a hypothesis test, simulated (scipy.stats.power): the share of n_resamples samples drawn from a distribution, the alternative hypothesis, whose p-value is below the significance level. The test and the distribution are given by name (a function is not called back), the distribution's parameters in args and, for the second sample, args2: power('ttest_ind', 'norm', [10, 12], args2=[1.0, 1.0]) is the power of the t-test to see a shift of one deviation. An array of sizes answers for each.
+comptime FN_STATS_POWER = "stats.power"
+#: The multiscale graph correlation of two sets of observations (scipy.stats.multiscale_graphcorr): the correlation of their distances among each point's k nearest neighbours in x and l nearest in y, at the scale (k, l) where a wide region of scales agrees, with a permutation p-value; near 0 for independent sets, 1 for the same distances. With is_twosamp, or for x and y of different lengths, it tests whether two samples have one distribution. The replicates are shuffled by the counter-based stream random_state seeds (they are not NumPy's), so the same bits come out on the CPU and on every GPU; None is a fixed seed. At most 6,000 observations. Example: multiscale_graphcorr(x, x).statistic is 1.
+comptime FN_STATS_MULTISCALE_GRAPHCORR = "stats.multiscale_graphcorr"
+#: The parameters of a distribution, continuous or on whole numbers, that fit data best inside bounds (scipy.stats.fit(dist, data, bounds, guess=None, method='mle')): the largest likelihood, or with method='mse' the largest product of spacings, found by differential evolution with SciPy's defaults, whole-number parameters among whole numbers, and polished by Nelder and Mead's method. The population is drawn from the counter-based stream rng seeds, so the same bits come out on the CPU and on every GPU; None is a fixed seed. The result's nllf() is the negative log likelihood at the parameters found; there is no plot: params, the data and stats.<distribution>.pdf give its curve. Example: fit('poisson', [1, 2, 3, 2], [(0, 10)]).params is [2, 0] to three places.
+comptime FN_STATS_FIT = "stats.fit"
+#: The negative log likelihood of a sample under a distribution, continuous or on whole numbers: the nllf(params, data) of stats.fit's result; inf where a value cannot occur. Example: fit_nllf('poisson', [2, 0], [2]) is 2 - log(2).
+comptime FN_STATS_FIT_NLLF = "stats.fit_nllf"
+#: Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64: the base distribution's density under the change of variable of each transformation, a mixture's the weighted sum. A discrete distribution's is infinite where it has mass. The same bits come out on the CPU and on every GPU. Example: of the law of logistic_distribution() at 0 it is 0.25.
+comptime FN_STATS_DISTRIBUTION_PDF = "stats.distribution_pdf"
+#: Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)), float64, formed as a logarithm throughout. Example: of the law of uniform_distribution(0, 1) at 0.5 it is 0.
+comptime FN_STATS_DISTRIBUTION_LOGPDF = "stats.distribution_logpdf"
+#: Probability of each point under a discrete distribution made here (scipy.stats' X.pmf(x)), float64; 0 under a continuous one. Example: of the law of discrete_distribution([1, 2], [0.25, 0.75]) at 2 it is 0.75.
+comptime FN_STATS_DISTRIBUTION_PMF = "stats.distribution_pmf"
+#: Logarithm of the probability of each point under a discrete distribution made here (scipy.stats' X.logpmf(x)), float64; minus infinity under a continuous one.
+comptime FN_STATS_DISTRIBUTION_LOGPMF = "stats.distribution_logpmf"
+#: Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the probability of a value at most x, or with y of one above x and at most y (its negative where y is below x). Every tail is formed from the smaller one of its base distribution. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.25.
+comptime FN_STATS_DISTRIBUTION_CDF = "stats.distribution_cdf"
+#: Logarithm of distribution_cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number).
+comptime FN_STATS_DISTRIBUTION_LOGCDF = "stats.distribution_logcdf"
+#: Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, never formed as 1 less the other. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.75.
+comptime FN_STATS_DISTRIBUTION_CCDF = "stats.distribution_ccdf"
+#: Logarithm of distribution_ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails.
+comptime FN_STATS_DISTRIBUTION_LOGCCDF = "stats.distribution_logccdf"
+#: Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself. Example: of the law of uniform_distribution(0, 2) at 0.25 it is 0.5.
+comptime FN_STATS_DISTRIBUTION_ICDF = "stats.distribution_icdf"
+#: Inverse of the logarithm of the cumulative distribution function (scipy.stats' X.ilogcdf(logp)), float64, for probabilities far below the smallest float64 too. Example: of the law of uniform_distribution(0, 2) at log 0.25 it is 0.5.
+comptime FN_STATS_DISTRIBUTION_ILOGCDF = "stats.distribution_ilogcdf"
+#: Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value whose probability from above is p. Example: of the law of uniform_distribution(0, 2) at 0.25 it is 1.5.
+comptime FN_STATS_DISTRIBUTION_ICCDF = "stats.distribution_iccdf"
+#: Inverse of the logarithm of the complementary cumulative distribution function (scipy.stats' X.ilogccdf(logp)), float64.
+comptime FN_STATS_DISTRIBUTION_ILOGCCDF = "stats.distribution_ilogccdf"
+#: The value at which the density (a discrete distribution's probability) is largest (scipy.stats' X.mode()), float64. Known for the common base distributions, shifted and scaled; else the densest of 129 quantiles, refined 22 times between its neighbours, to about the square root of the float64 precision, as a maximum allows. Example: of the law of normal_distribution(2, 1) it is 2.
+comptime FN_STATS_DISTRIBUTION_MODE = "stats.distribution_mode"
+#: The median of a distribution made here (scipy.stats' X.median()), float64: distribution_icdf at one half. Example: of the law of uniform_distribution(0, 2) it is 1.
+comptime FN_STATS_DISTRIBUTION_MEDIAN = "stats.distribution_median"
+#: The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no end. Example: of the law of uniform_distribution(0, 2) it is 1.
+comptime FN_STATS_DISTRIBUTION_MEAN = "stats.distribution_mean"
+#: The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as distribution_mean is. Example: of the law of normal_distribution(0, 2) it is 4.
+comptime FN_STATS_DISTRIBUTION_VARIANCE = "stats.distribution_variance"
+#: The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of distribution_variance.
+comptime FN_STATS_DISTRIBUTION_STANDARD_DEVIATION = "stats.distribution_standard_deviation"
+#: The skewness of a distribution made here (scipy.stats' X.skewness()), float64: its third standardized moment. Example: of any normal law it is 0.
+comptime FN_STATS_DISTRIBUTION_SKEWNESS = "stats.distribution_skewness"
+#: The kurtosis of a distribution made here (scipy.stats' X.kurtosis(convention='non-excess')), float64: its fourth standardized moment, or with 'excess' that less 3. Example: of any normal law it is 3.
+comptime FN_STATS_DISTRIBUTION_KURTOSIS = "stats.distribution_kurtosis"
+#: A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as distribution_mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. Example: the raw moment of order 2 of the law of uniform_distribution(0, 1) is 1 / 3.
+comptime FN_STATS_DISTRIBUTION_MOMENT = "stats.distribution_moment"
+#: The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats' X.entropy()), float64: the mean of minus the log density. Example: of the law of uniform_distribution(0, 1) it is 0.
+comptime FN_STATS_DISTRIBUTION_ENTROPY = "stats.distribution_entropy"
+#: The logarithm of distribution_entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm SciPy answers as a complex number. Example: of the law of logistic_distribution() it is log 2.
+comptime FN_STATS_DISTRIBUTION_LOGENTROPY = "stats.distribution_logentropy"
+#: The ends of the support of a distribution made here (scipy.stats' X.support()), float64. Example: of the law of truncate(normal, 0) they are 0 and infinity.
+comptime FN_STATS_DISTRIBUTION_SUPPORT = "stats.distribution_support"
+#: Random draws from a distribution made here (scipy.stats' X.sample(shape=(), rng=None)), float64, of the given shape followed by that of the distribution's parameters: draw i is the value of the i-th uniform of the counter-based stream that rng seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_DISTRIBUTION_SAMPLE = "stats.distribution_sample"
+#: Moments by letter of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).stats(loc=0, scale=1, moments='mv')): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order.
+comptime FN_STATS_DISTRIBUTION_STATS = "stats.distribution_stats"
+#: The interval with equal areas on both sides that holds the given probability, of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).interval(confidence)), float64.
+comptime FN_STATS_DISTRIBUTION_INTERVAL = "stats.distribution_interval"
+#: The mean of x, of its square or of its logarithm over a range of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).expect), float64, in closed form bin by bin and point by point.
+comptime FN_STATS_DISTRIBUTION_EXPECT = "stats.distribution_expect"
+#: Random draws from a histogram's distribution or from a discrete one given by its values, with the classic arguments (scipy.stats' rv_histogram(..).rvs(loc=0, scale=1, size=None, random_state=None)), float64: the draws of distribution_sample, `size` being the whole shape.
+comptime FN_STATS_DISTRIBUTION_RVS = "stats.distribution_rvs"
+#: The normal distribution of mean mu and standard deviation sigma as a law for the functions distribution_pdf, distribution_cdf and the others here, what scipy.stats.Normal(mu=, sigma=) holds. Every method answers NaN where sigma is not positive. Example: distribution_cdf(normal_distribution(1, 2), 1) is 0.5.
+comptime FN_STATS_NORMAL_DISTRIBUTION = "stats.normal_distribution"
+#: The uniform distribution from a to b as a law, what scipy.stats.Uniform(a=, b=) holds. Every method answers NaN where b is not above a. Example: distribution_mean(uniform_distribution(0, 2)) is 1.
+comptime FN_STATS_UNIFORM_DISTRIBUTION = "stats.uniform_distribution"
+#: The standard logistic distribution as a law, what scipy.stats.Logistic() holds. Example: distribution_pdf(logistic_distribution(), 0) is 0.25.
+comptime FN_STATS_LOGISTIC_DISTRIBUTION = "stats.logistic_distribution"
+#: The binomial distribution of n trials with probability p as a law, what scipy.stats.Binomial(n=, p=) holds. Example: distribution_pmf(binomial_distribution(2, 0.5), 1) is 0.5.
+comptime FN_STATS_BINOMIAL_DISTRIBUTION = "stats.binomial_distribution"
+#: A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: distribution_mean(make_distribution('gamma', 2)) is 2.
+comptime FN_STATS_MAKE_DISTRIBUTION = "stats.make_distribution"
+#: The mixture of continuous distributions as a law, what scipy.stats.Mixture(components, weights=) holds: a value is one of the k-th component with the probability weights[k].
+comptime FN_STATS_MIXTURE_DISTRIBUTION = "stats.mixture_distribution"
+#: The distribution of a histogram as a law, what scipy.stats.rv_histogram((counts, bins), density=) holds: a density that is constant over each bin. density=True takes the counts for densities, False for counts; None takes them for densities, with a warning where the bins differ in width.
+comptime FN_STATS_HISTOGRAM_DISTRIBUTION = "stats.histogram_distribution"
+#: The distribution of finitely many values with their probabilities as a law, what scipy.stats.rv_discrete(values=(xk, pk)) holds. Example: distribution_mean(discrete_distribution([1, 2], [0.25, 0.75])) is 1.75.
+comptime FN_STATS_DISCRETE_DISTRIBUTION = "stats.discrete_distribution"
+#: Censored observations as rows (low, high), what scipy.stats.CensoredData(uncensored, left=, right=, interval=) holds: x and x for a value that is known, minus infinity and x for one known only to lie below x, x and infinity for one above it, the two ends for one between them. The fit of every continuous distribution takes them with censored=True. Example: censored_data([1.0], right=[4.0]) is [[1, 1], [4, inf]].
+comptime FN_STATS_CENSORED_DATA = "stats.censored_data"
+#: censored_data of one sample whose flagged values are lower bounds, as scipy.stats.CensoredData.right_censored(x, censored): the true value lies above. Example: right_censored([4, 24], [False, True]) is [[4, 4], [24, inf]].
+comptime FN_STATS_RIGHT_CENSORED = "stats.right_censored"
+#: censored_data of one sample whose flagged values are upper bounds, as scipy.stats.CensoredData.left_censored(x, censored): the true value lies below.
+comptime FN_STATS_LEFT_CENSORED = "stats.left_censored"
+#: censored_data of values known to lie between low and high, as scipy.stats.CensoredData.interval_censored(low, high); equal ends are a known value, an infinite end one known to lie on that side.
+comptime FN_STATS_INTERVAL_CENSORED = "stats.interval_censored"
+#: How many rows of a censored_data are censored, as scipy.stats.CensoredData.num_censored(). Example: num_censored([[1, 1], [4, inf]]) is 1.
+comptime FN_STATS_NUM_CENSORED = "stats.num_censored"
+#: The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. Example: truncate(Normal(), 0) has the median 0.6745.
+comptime FN_STATS_TRUNCATE = "stats.truncate"
+#: The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3.
+comptime FN_STATS_ORDER_STATISTIC = "stats.order_statistic"
+#: The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. Example: abs(Normal()) has the density 0.7979 at 0.
+comptime FN_STATS_ABS = "stats.abs"
+#: The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1.
+comptime FN_STATS_EXP = "stats.exp"
+#: The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. Example: log(Uniform(a=0, b=1)) has the mean -1.
+comptime FN_STATS_LOG = "stats.log"
+#: The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms.
+comptime FN_STATS_DISTRIBUTION_ADD = "stats.distribution_add"
+#: The distribution of X - other, scipy.stats' `X - other`.
+comptime FN_STATS_DISTRIBUTION_SUBTRACT = "stats.distribution_subtract"
+#: The distribution of other - X, scipy.stats' `other - X`.
+comptime FN_STATS_DISTRIBUTION_SUBTRACT_FROM = "stats.distribution_subtract_from"
+#: The distribution of other X, scipy.stats' `other * X`; a negative number turns it round.
+comptime FN_STATS_DISTRIBUTION_MULTIPLY = "stats.distribution_multiply"
+#: The distribution of X / other, scipy.stats' `X / other`.
+comptime FN_STATS_DISTRIBUTION_DIVIDE = "stats.distribution_divide"
+#: The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive.
+comptime FN_STATS_DISTRIBUTION_DIVIDE_INTO = "stats.distribution_divide_into"
+#: The distribution of -X, scipy.stats' `-X`.
+comptime FN_STATS_DISTRIBUTION_NEGATIVE = "stats.distribution_negative"
+#: The distribution of X to a positive whole power, scipy.stats' `X ** power`. Example: the square of a standard normal variable is chi-square distributed with one degree of freedom.
+comptime FN_STATS_DISTRIBUTION_POWER = "stats.distribution_power"
+#: The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`.
+comptime FN_STATS_DISTRIBUTION_POWER_OF = "stats.distribution_power_of"
 #: Random orthogonal matrices, uniform over the group O(dim) (scipy.stats.ortho_group.rvs), float64: the orthogonal factor of a matrix of normal draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.ortho_group.rvs(3, random_state=0) is a 3 x 3 matrix whose columns are orthonormal.
 comptime FN_STATS_ORTHO_GROUP_RVS = "stats.ortho_group.rvs"
 #: t-test for the means of two independent samples from their means, standard deviations and sizes (scipy.stats.ttest_ind_from_stats): Student's with the pooled variance, or Welch's with equal_var=False. Computed in float64. Example: ttest_ind_from_stats(1, 1, 2, 3, 1, 2) has statistic -2.0 and pvalue 0.1835.
@@ -4515,10 +7318,70 @@ comptime FN_STATS_PARETO_ENTROPY = "stats.pareto.entropy"
 comptime FN_STATS_PARETO_EXPECT = "stats.pareto.expect"
 #: Random draws from the Pareto distribution, float64, with the arguments of scipy.stats.pareto.rvs(b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_PARETO_RVS = "stats.pareto.rvs"
-#: Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
+#: Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
 comptime FN_STATS_PARETO_FIT = "stats.pareto.fit"
 #: Negative log likelihood of a sample under the Pareto distribution, as scipy.stats.pareto.nnlf(theta, x): minus the sum of logpdf(x, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_PARETO_NNLF = "stats.pareto.nnlf"
+#: Probability density function of the Pearson type III distribution, as scipy.stats.pearson3.pdf(x, skew, loc=0, scale=1): |beta| y^(alpha - 1) exp(-y) / (gamma(alpha) scale), y = alpha + beta z; 0 outside the support.
+comptime FN_STATS_PEARSON3_PDF = "stats.pearson3.pdf"
+#: Logarithm of the density of the Pearson type III distribution, as scipy.stats.pearson3.logpdf(x, skew, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_PEARSON3_LOGPDF = "stats.pearson3.logpdf"
+#: Cumulative distribution function of the Pearson type III distribution, as scipy.stats.pearson3.cdf(x, skew, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: gammainc(alpha, alpha + beta z) for skew > 0 and gammaincc of the same for skew < 0, beta = 2 / skew, alpha = beta^2, z = (x - loc) / scale. NaN where scale is not positive or skew is not finite. The same bits on every device. Example: stats.pearson3.cdf(0.0, 2.0) is 1 - 1 / e = 0.6321205588285577.
+comptime FN_STATS_PEARSON3_CDF = "stats.pearson3.cdf"
+#: Logarithm of the cumulative distribution function of the Pearson type III distribution, as scipy.stats.pearson3.logcdf(x, skew, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_PEARSON3_LOGCDF = "stats.pearson3.logcdf"
+#: Survival function (1 - cdf) of the Pearson type III distribution, as scipy.stats.pearson3.sf(x, skew, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_PEARSON3_SF = "stats.pearson3.sf"
+#: Logarithm of the survival function of the Pearson type III distribution, as scipy.stats.pearson3.logsf(x, skew, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_PEARSON3_LOGSF = "stats.pearson3.logsf"
+#: Percent point function (the inverse of cdf) of the Pearson type III distribution, as scipy.stats.pearson3.ppf(q, skew, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_PEARSON3_PPF = "stats.pearson3.ppf"
+#: Inverse survival function of the Pearson type III distribution, as scipy.stats.pearson3.isf(q, skew, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_PEARSON3_ISF = "stats.pearson3.isf"
+#: Mean of the Pearson type III distribution, as scipy.stats.pearson3.mean(skew, loc=0, scale=1), elementwise over the broadcast of skew, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_PEARSON3_MEAN = "stats.pearson3.mean"
+#: Variance of the Pearson type III distribution, as scipy.stats.pearson3.var(skew, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_PEARSON3_VAR = "stats.pearson3.var"
+#: Standard deviation of the Pearson type III distribution, as scipy.stats.pearson3.std(skew, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_PEARSON3_STD = "stats.pearson3.std"
+#: Median of the Pearson type III distribution, as scipy.stats.pearson3.median(skew, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_PEARSON3_MEDIAN = "stats.pearson3.median"
+#: Ends of the support of the Pearson type III distribution, as scipy.stats.pearson3.support(skew, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_PEARSON3_SUPPORT = "stats.pearson3.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Pearson type III distribution, as scipy.stats.pearson3.interval(confidence, skew, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_PEARSON3_INTERVAL = "stats.pearson3.interval"
+#: Moments of the Pearson type III distribution by letter, as scipy.stats.pearson3.stats(skew, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_PEARSON3_STATS = "stats.pearson3.stats"
+#: Non-central moment of the Pearson type III distribution, as scipy.stats.pearson3.moment(order, skew, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_PEARSON3_MOMENT = "stats.pearson3.moment"
+#: Differential entropy of the Pearson type III distribution, as scipy.stats.pearson3.entropy(skew, loc=0, scale=1).
+comptime FN_STATS_PEARSON3_ENTROPY = "stats.pearson3.entropy"
+#: Expected value of a function of x over [lb, ub] under the Pearson type III distribution, as scipy.stats.pearson3.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_PEARSON3_EXPECT = "stats.pearson3.expect"
+#: Random draws from the Pearson type III distribution, float64, with the arguments of scipy.stats.pearson3.rvs(skew, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_PEARSON3_RVS = "stats.pearson3.rvs"
+#: Estimate of the parameters of the Pearson type III distribution from data, as scipy.stats.pearson3.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.pearson3.fit([2.0], f0=2, floc=0) is (2.0, 0.0, 2.0) to three places.
+comptime FN_STATS_PEARSON3_FIT = "stats.pearson3.fit"
+#: Negative log likelihood of a sample under the Pearson type III distribution, as scipy.stats.pearson3.nnlf(theta, x): minus the sum of logpdf(x, skew, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_PEARSON3_NNLF = "stats.pearson3.nnlf"
+#: Probability mass function of the Planck (discrete exponential) distribution, as scipy.stats.planck.pmf(k, lambda_, loc=0): (1 - exp(-lambda_)) exp(-lambda_ k), k >= 0, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where lambda_ is not positive. The same bits on every device. Example: stats.planck.pmf(0, math.log(2)) is 0.5.
+comptime FN_STATS_PLANCK_PMF = "stats.planck.pmf"
+#: Logarithm of the probability mass function of the Planck (discrete exponential) distribution, as scipy.stats.planck.logpmf(k, lambda_, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0.
+comptime FN_STATS_PLANCK_LOGPMF = "stats.planck.logpmf"
+#: Cumulative distribution function of the Planck (discrete exponential) distribution, as scipy.stats.planck.cdf(k, lambda_, loc=0) (k rounded down to an integer): 1 - exp(-lambda_ (k + 1)).
+comptime FN_STATS_PLANCK_CDF = "stats.planck.cdf"
+#: Survival function (1 - cdf) of the Planck (discrete exponential) distribution, as scipy.stats.planck.sf(k, lambda_, loc=0), computed directly, so a small upper tail keeps its digits.
+comptime FN_STATS_PLANCK_SF = "stats.planck.sf"
+#: Percent point function (inverse of cdf) of the Planck (discrete exponential) distribution, as scipy.stats.planck.ppf(q, lambda_, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].
+comptime FN_STATS_PLANCK_PPF = "stats.planck.ppf"
+#: Mean of the Planck (discrete exponential) distribution, as scipy.stats.planck.mean(lambda_, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges.
+comptime FN_STATS_PLANCK_MEAN = "stats.planck.mean"
+#: Variance of the Planck (discrete exponential) distribution, as scipy.stats.planck.var(lambda_, loc=0).
+comptime FN_STATS_PLANCK_VAR = "stats.planck.var"
+#: Standard deviation of the Planck (discrete exponential) distribution, as scipy.stats.planck.std(lambda_, loc=0): the square root of var.
+comptime FN_STATS_PLANCK_STD = "stats.planck.std"
+#: Moments of the Planck (discrete exponential) distribution by letter, as scipy.stats.planck.stats(lambda_, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_PLANCK_STATS = "stats.planck.stats"
 #: Probability mass function of the Poisson distribution, as scipy.stats.poisson.pmf(k, mu, loc=0): exp(-mu) mu^k / k!, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no non-negative integer. The same bits on every device. Example: stats.poisson.pmf(0, 1.0) is exp(-1) = 0.36787944117144233.
 comptime FN_STATS_POISSON_PMF = "stats.poisson.pmf"
 #: Logarithm of the probability mass function of the Poisson distribution, as scipy.stats.poisson.logpmf(k, mu, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.poisson.logpmf(1, 1.0) is -1.0.
@@ -4529,6 +7392,24 @@ comptime FN_STATS_POISSON_CDF = "stats.poisson.cdf"
 comptime FN_STATS_POISSON_SF = "stats.poisson.sf"
 #: Percent point function (inverse of cdf) of the Poisson distribution, as scipy.stats.poisson.ppf(q, mu, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, +inf at q = 1. Example: stats.poisson.ppf(0.5, 1.0) is 1.0.
 comptime FN_STATS_POISSON_PPF = "stats.poisson.ppf"
+#: Probability mass function of the Poisson binomial distribution, as scipy.stats.poisson_binom.pmf(k, p, loc=0): the probability of k successes in independent trials with the probabilities p, 0 <= k <= len(p), elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where p is empty or holds a number outside [0, 1]. The same bits on every device. Example: stats.poisson_binom.pmf(1, [0.5, 0.5]) is 0.5 (to rounding).
+comptime FN_STATS_POISSON_BINOM_PMF = "stats.poisson_binom.pmf"
+#: Logarithm of the probability mass function of the Poisson binomial distribution, as scipy.stats.poisson_binom.logpmf(k, p, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0.
+comptime FN_STATS_POISSON_BINOM_LOGPMF = "stats.poisson_binom.logpmf"
+#: Cumulative distribution function of the Poisson binomial distribution, as scipy.stats.poisson_binom.cdf(k, p, loc=0) (k rounded down to an integer): the sum of the mass up to k.
+comptime FN_STATS_POISSON_BINOM_CDF = "stats.poisson_binom.cdf"
+#: Survival function (1 - cdf) of the Poisson binomial distribution, as scipy.stats.poisson_binom.sf(k, p, loc=0), summed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_POISSON_BINOM_SF = "stats.poisson_binom.sf"
+#: Percent point function (inverse of cdf) of the Poisson binomial distribution, as scipy.stats.poisson_binom.ppf(q, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].
+comptime FN_STATS_POISSON_BINOM_PPF = "stats.poisson_binom.ppf"
+#: Mean of the Poisson binomial distribution, as scipy.stats.poisson_binom.mean(p, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges.
+comptime FN_STATS_POISSON_BINOM_MEAN = "stats.poisson_binom.mean"
+#: Variance of the Poisson binomial distribution, as scipy.stats.poisson_binom.var(p, loc=0).
+comptime FN_STATS_POISSON_BINOM_VAR = "stats.poisson_binom.var"
+#: Standard deviation of the Poisson binomial distribution, as scipy.stats.poisson_binom.std(p, loc=0): the square root of var.
+comptime FN_STATS_POISSON_BINOM_STD = "stats.poisson_binom.std"
+#: Moments of the Poisson binomial distribution by letter, as scipy.stats.poisson_binom.stats(p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_POISSON_BINOM_STATS = "stats.poisson_binom.stats"
 #: Mean of the Poisson distribution, as scipy.stats.poisson.mean(mu, loc=0): loc + mu, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.poisson.mean(4.0) is 4.0.
 comptime FN_STATS_POISSON_MEAN = "stats.poisson.mean"
 #: Variance of the Poisson distribution, as scipy.stats.poisson.var(mu, loc=0): mu. Example: stats.poisson.var(4.0) is 4.0.
@@ -4575,10 +7456,94 @@ comptime FN_STATS_POWERLAW_ENTROPY = "stats.powerlaw.entropy"
 comptime FN_STATS_POWERLAW_EXPECT = "stats.powerlaw.expect"
 #: Random draws from the power-function distribution, float64, with the arguments of scipy.stats.powerlaw.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_POWERLAW_RVS = "stats.powerlaw.rvs"
-#: Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
+#: Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
 comptime FN_STATS_POWERLAW_FIT = "stats.powerlaw.fit"
 #: Negative log likelihood of a sample under the power-function distribution, as scipy.stats.powerlaw.nnlf(theta, x): minus the sum of logpdf(x, a, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_POWERLAW_NNLF = "stats.powerlaw.nnlf"
+#: Probability density function of the power log-normal distribution, as scipy.stats.powerlognorm.pdf(x, c, s, loc=0, scale=1): c phi(log(z) / s) ndtr(-log(z) / s)^(c - 1) / (z s scale); 0 outside the support.
+comptime FN_STATS_POWERLOGNORM_PDF = "stats.powerlognorm.pdf"
+#: Logarithm of the density of the power log-normal distribution, as scipy.stats.powerlognorm.logpdf(x, c, s, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_POWERLOGNORM_LOGPDF = "stats.powerlognorm.logpdf"
+#: Cumulative distribution function of the power log-normal distribution, as scipy.stats.powerlognorm.cdf(x, c, s, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - ndtr(-log(z) / s)^c for z > 0, z = (x - loc) / scale. NaN where scale, c or s is not positive. The same bits on every device. Example: stats.powerlognorm.cdf(1.0, 2.0, 3.0) is 0.75.
+comptime FN_STATS_POWERLOGNORM_CDF = "stats.powerlognorm.cdf"
+#: Logarithm of the cumulative distribution function of the power log-normal distribution, as scipy.stats.powerlognorm.logcdf(x, c, s, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_POWERLOGNORM_LOGCDF = "stats.powerlognorm.logcdf"
+#: Survival function (1 - cdf) of the power log-normal distribution, as scipy.stats.powerlognorm.sf(x, c, s, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_POWERLOGNORM_SF = "stats.powerlognorm.sf"
+#: Logarithm of the survival function of the power log-normal distribution, as scipy.stats.powerlognorm.logsf(x, c, s, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_POWERLOGNORM_LOGSF = "stats.powerlognorm.logsf"
+#: Percent point function (the inverse of cdf) of the power log-normal distribution, as scipy.stats.powerlognorm.ppf(q, c, s, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_POWERLOGNORM_PPF = "stats.powerlognorm.ppf"
+#: Inverse survival function of the power log-normal distribution, as scipy.stats.powerlognorm.isf(q, c, s, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_POWERLOGNORM_ISF = "stats.powerlognorm.isf"
+#: Mean of the power log-normal distribution, as scipy.stats.powerlognorm.mean(c, s, loc=0, scale=1), elementwise over the broadcast of c, s, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_POWERLOGNORM_MEAN = "stats.powerlognorm.mean"
+#: Variance of the power log-normal distribution, as scipy.stats.powerlognorm.var(c, s, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_POWERLOGNORM_VAR = "stats.powerlognorm.var"
+#: Standard deviation of the power log-normal distribution, as scipy.stats.powerlognorm.std(c, s, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_POWERLOGNORM_STD = "stats.powerlognorm.std"
+#: Median of the power log-normal distribution, as scipy.stats.powerlognorm.median(c, s, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_POWERLOGNORM_MEDIAN = "stats.powerlognorm.median"
+#: Ends of the support of the power log-normal distribution, as scipy.stats.powerlognorm.support(c, s, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_POWERLOGNORM_SUPPORT = "stats.powerlognorm.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the power log-normal distribution, as scipy.stats.powerlognorm.interval(confidence, c, s, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_POWERLOGNORM_INTERVAL = "stats.powerlognorm.interval"
+#: Moments of the power log-normal distribution by letter, as scipy.stats.powerlognorm.stats(c, s, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_POWERLOGNORM_STATS = "stats.powerlognorm.stats"
+#: Non-central moment of the power log-normal distribution, as scipy.stats.powerlognorm.moment(order, c, s, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_POWERLOGNORM_MOMENT = "stats.powerlognorm.moment"
+#: Differential entropy of the power log-normal distribution, as scipy.stats.powerlognorm.entropy(c, s, loc=0, scale=1).
+comptime FN_STATS_POWERLOGNORM_ENTROPY = "stats.powerlognorm.entropy"
+#: Expected value of a function of x over [lb, ub] under the power log-normal distribution, as scipy.stats.powerlognorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_POWERLOGNORM_EXPECT = "stats.powerlognorm.expect"
+#: Random draws from the power log-normal distribution, float64, with the arguments of scipy.stats.powerlognorm.rvs(c, s, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_POWERLOGNORM_RVS = "stats.powerlognorm.rvs"
+#: Estimate of the parameters of the power log-normal distribution from data, as scipy.stats.powerlognorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.powerlognorm.fit([1.0], f1=1, floc=0, fscale=1) is (1 / log(2), 1.0, 0.0, 1.0) to three places.
+comptime FN_STATS_POWERLOGNORM_FIT = "stats.powerlognorm.fit"
+#: Negative log likelihood of a sample under the power log-normal distribution, as scipy.stats.powerlognorm.nnlf(theta, x): minus the sum of logpdf(x, c, s, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_POWERLOGNORM_NNLF = "stats.powerlognorm.nnlf"
+#: Probability density function of the power normal distribution, as scipy.stats.powernorm.pdf(x, c, loc=0, scale=1): c phi(z) ndtr(-z)^(c - 1) / scale; 0 outside the support.
+comptime FN_STATS_POWERNORM_PDF = "stats.powernorm.pdf"
+#: Logarithm of the density of the power normal distribution, as scipy.stats.powernorm.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_POWERNORM_LOGPDF = "stats.powernorm.logpdf"
+#: Cumulative distribution function of the power normal distribution, as scipy.stats.powernorm.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - ndtr(-z)^c, z = (x - loc) / scale. NaN where scale or c is not positive. The same bits on every device. Example: stats.powernorm.cdf(0.0, 2.0) is 0.75.
+comptime FN_STATS_POWERNORM_CDF = "stats.powernorm.cdf"
+#: Logarithm of the cumulative distribution function of the power normal distribution, as scipy.stats.powernorm.logcdf(x, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_POWERNORM_LOGCDF = "stats.powernorm.logcdf"
+#: Survival function (1 - cdf) of the power normal distribution, as scipy.stats.powernorm.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_POWERNORM_SF = "stats.powernorm.sf"
+#: Logarithm of the survival function of the power normal distribution, as scipy.stats.powernorm.logsf(x, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_POWERNORM_LOGSF = "stats.powernorm.logsf"
+#: Percent point function (the inverse of cdf) of the power normal distribution, as scipy.stats.powernorm.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_POWERNORM_PPF = "stats.powernorm.ppf"
+#: Inverse survival function of the power normal distribution, as scipy.stats.powernorm.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_POWERNORM_ISF = "stats.powernorm.isf"
+#: Mean of the power normal distribution, as scipy.stats.powernorm.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_POWERNORM_MEAN = "stats.powernorm.mean"
+#: Variance of the power normal distribution, as scipy.stats.powernorm.var(c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_POWERNORM_VAR = "stats.powernorm.var"
+#: Standard deviation of the power normal distribution, as scipy.stats.powernorm.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_POWERNORM_STD = "stats.powernorm.std"
+#: Median of the power normal distribution, as scipy.stats.powernorm.median(c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_POWERNORM_MEDIAN = "stats.powernorm.median"
+#: Ends of the support of the power normal distribution, as scipy.stats.powernorm.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_POWERNORM_SUPPORT = "stats.powernorm.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the power normal distribution, as scipy.stats.powernorm.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_POWERNORM_INTERVAL = "stats.powernorm.interval"
+#: Moments of the power normal distribution by letter, as scipy.stats.powernorm.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_POWERNORM_STATS = "stats.powernorm.stats"
+#: Non-central moment of the power normal distribution, as scipy.stats.powernorm.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_POWERNORM_MOMENT = "stats.powernorm.moment"
+#: Differential entropy of the power normal distribution, as scipy.stats.powernorm.entropy(c, loc=0, scale=1).
+comptime FN_STATS_POWERNORM_ENTROPY = "stats.powernorm.entropy"
+#: Expected value of a function of x over [lb, ub] under the power normal distribution, as scipy.stats.powernorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_POWERNORM_EXPECT = "stats.powernorm.expect"
+#: Random draws from the power normal distribution, float64, with the arguments of scipy.stats.powernorm.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_POWERNORM_RVS = "stats.powernorm.rvs"
+#: Estimate of the parameters of the power normal distribution from data, as scipy.stats.powernorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.powernorm.fit([0.0], floc=0, fscale=1) is (1 / log(2), 0.0, 1.0) to three places.
+comptime FN_STATS_POWERNORM_FIT = "stats.powernorm.fit"
+#: Negative log likelihood of a sample under the power normal distribution, as scipy.stats.powernorm.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_POWERNORM_NNLF = "stats.powernorm.nnlf"
 #: Bring a sample from the unit hypercube to other bounds (scipy.stats.qmc.scale): sample * (u_bounds - l_bounds) + l_bounds, float64, or back with reverse. The same bits come out on the CPU and on every GPU. Example: stats.qmc.scale([[0.5, 0.75]], [-2, 0], [6, 5]) is [[2, 3.75]].
 comptime FN_STATS_QMC_SCALE = "stats.qmc.scale"
 #: Discrepancy of a sample in the unit hypercube (scipy.stats.qmc.discrepancy): how far its points are from spread evenly, lower being better, float64. A sum over all pairs of points, taken in parallel; at most 1,048,576 points. The same bits come out on the CPU and on every GPU. Example: stats.qmc.discrepancy([[0.25], [0.75]]) is 1/48.
@@ -4607,6 +7572,14 @@ comptime FN_STATS_RANDINT_STD = "stats.randint.std"
 comptime FN_STATS_RANDINT_STATS = "stats.randint.stats"
 #: A random correlation matrix with given eigenvalues (scipy.stats.random_correlation.rvs), float64: a matrix with these eigenvalues and random orthogonal axes, turned to a unit diagonal by Davies and Higham's rotations. The axes come from the counter-based stream random_state seeds. One seed gives the same matrix on every device (it is not NumPy's). Example: stats.random_correlation.rvs([1.5, 0.5], random_state=0) is [[1, -0.5], [-0.5, 1]].
 comptime FN_STATS_RANDOM_CORRELATION_RVS = "stats.random_correlation.rvs"
+#: Probability of a table of counts among the random tables with fixed margins (scipy.stats.random_table.pmf), float64; 0 for a table of other margins. The same bits come out on the CPU and on every GPU. Example: stats.random_table.pmf([[2, 0], [0, 2]], [2, 2], [2, 2]) is 1 / 6.
+comptime FN_STATS_RANDOM_TABLE_PMF = "stats.random_table.pmf"
+#: Logarithm of the probability of a table of counts among the random tables with fixed margins (scipy.stats.random_table.logpmf), float64. Example: stats.random_table.logpmf([[2, 0], [0, 2]], [2, 2], [2, 2]) is -log(6).
+comptime FN_STATS_RANDOM_TABLE_LOGPMF = "stats.random_table.logpmf"
+#: Mean of the random tables with fixed margins (scipy.stats.random_table.mean), float64: each cell its row's sum times its column's over the total. Example: stats.random_table.mean([1, 1], [1, 1]) holds 0.5 in every cell.
+comptime FN_STATS_RANDOM_TABLE_MEAN = "stats.random_table.mean"
+#: Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm: the observations' columns are shuffled against their rows and counted. One seed gives the same tables on every device (they are not NumPy's). Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
+comptime FN_STATS_RANDOM_TABLE_RVS = "stats.random_table.rvs"
 #: Page's test for a trend among treatments observed by the same subjects (scipy.stats.page_trend_test): L, the sum over the columns of their predicted rank times their ranks' sum, against the hypothesis that every order of a row is equally likely. The exact p-value counts every order (up to 12 columns); 'auto' takes it for small tables, as Page recommends, else the normal approximation. The data are taken as float32 and ranked exactly, so the same bits come out on the CPU and on every GPU. Example: page_trend_test([[1, 2, 3], [1, 2, 3]]) has statistic 28.0 and pvalue 1/36.
 comptime FN_STATS_PAGE_TREND_TEST = "stats.page_trend_test"
 #: Weighted Kendall's tau (scipy.stats.weightedtau, Vigna 2015): an exchange of two pairs weighs the sum (or the product, additive=False) of 1 / (1 + r) of each, r its rank of importance from 0. rank=True averages the ranks by decreasing (x, y) and by decreasing (y, x), None takes the first, False the pairs' positions, an array its own order. A NaN counts as the smallest value. The values are taken as float32 and compared exactly, the weights summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. The null distribution is not known: pvalue is NaN. Example: weightedtau([1, 2, 3], [1, 3, 2]) has statistic 2/11.
@@ -4655,14 +7628,224 @@ comptime FN_STATS_RAYLEIGH_ENTROPY = "stats.rayleigh.entropy"
 comptime FN_STATS_RAYLEIGH_EXPECT = "stats.rayleigh.expect"
 #: Random draws from the Rayleigh distribution, float64, with the arguments of scipy.stats.rayleigh.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_RAYLEIGH_RVS = "stats.rayleigh.rvs"
-#: Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
+#: Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
 comptime FN_STATS_RAYLEIGH_FIT = "stats.rayleigh.fit"
 #: Negative log likelihood of a sample under the Rayleigh distribution, as scipy.stats.rayleigh.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_RAYLEIGH_NNLF = "stats.rayleigh.nnlf"
-#: Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with no warning (the C interface has none). Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
+#: Probability density function of the R (symmetric beta) distribution, as scipy.stats.rdist.pdf(x, c, loc=0, scale=1): (1 - z^2)^(c / 2 - 1) / (beta(1/2, c / 2) scale); 0 outside the support.
+comptime FN_STATS_RDIST_PDF = "stats.rdist.pdf"
+#: Logarithm of the density of the R (symmetric beta) distribution, as scipy.stats.rdist.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_RDIST_LOGPDF = "stats.rdist.logpdf"
+#: Cumulative distribution function of the R (symmetric beta) distribution, as scipy.stats.rdist.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: betainc(c / 2, c / 2, (1 + z) / 2) for -1 <= z <= 1, z = (x - loc) / scale. NaN where scale or c is not positive. The same bits on every device. Example: stats.rdist.cdf(0.5, 4.0) is 0.84375.
+comptime FN_STATS_RDIST_CDF = "stats.rdist.cdf"
+#: Logarithm of the cumulative distribution function of the R (symmetric beta) distribution, as scipy.stats.rdist.logcdf(x, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_RDIST_LOGCDF = "stats.rdist.logcdf"
+#: Survival function (1 - cdf) of the R (symmetric beta) distribution, as scipy.stats.rdist.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_RDIST_SF = "stats.rdist.sf"
+#: Logarithm of the survival function of the R (symmetric beta) distribution, as scipy.stats.rdist.logsf(x, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_RDIST_LOGSF = "stats.rdist.logsf"
+#: Percent point function (the inverse of cdf) of the R (symmetric beta) distribution, as scipy.stats.rdist.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_RDIST_PPF = "stats.rdist.ppf"
+#: Inverse survival function of the R (symmetric beta) distribution, as scipy.stats.rdist.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_RDIST_ISF = "stats.rdist.isf"
+#: Mean of the R (symmetric beta) distribution, as scipy.stats.rdist.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_RDIST_MEAN = "stats.rdist.mean"
+#: Variance of the R (symmetric beta) distribution, as scipy.stats.rdist.var(c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_RDIST_VAR = "stats.rdist.var"
+#: Standard deviation of the R (symmetric beta) distribution, as scipy.stats.rdist.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_RDIST_STD = "stats.rdist.std"
+#: Median of the R (symmetric beta) distribution, as scipy.stats.rdist.median(c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_RDIST_MEDIAN = "stats.rdist.median"
+#: Ends of the support of the R (symmetric beta) distribution, as scipy.stats.rdist.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_RDIST_SUPPORT = "stats.rdist.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the R (symmetric beta) distribution, as scipy.stats.rdist.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_RDIST_INTERVAL = "stats.rdist.interval"
+#: Moments of the R (symmetric beta) distribution by letter, as scipy.stats.rdist.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_RDIST_STATS = "stats.rdist.stats"
+#: Non-central moment of the R (symmetric beta) distribution, as scipy.stats.rdist.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_RDIST_MOMENT = "stats.rdist.moment"
+#: Differential entropy of the R (symmetric beta) distribution, as scipy.stats.rdist.entropy(c, loc=0, scale=1).
+comptime FN_STATS_RDIST_ENTROPY = "stats.rdist.entropy"
+#: Expected value of a function of x over [lb, ub] under the R (symmetric beta) distribution, as scipy.stats.rdist.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_RDIST_EXPECT = "stats.rdist.expect"
+#: Random draws from the R (symmetric beta) distribution, float64, with the arguments of scipy.stats.rdist.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_RDIST_RVS = "stats.rdist.rvs"
+#: Estimate of the parameters of the R (symmetric beta) distribution from data, as scipy.stats.rdist.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_RDIST_FIT = "stats.rdist.fit"
+#: Negative log likelihood of a sample under the R (symmetric beta) distribution, as scipy.stats.rdist.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_RDIST_NNLF = "stats.rdist.nnlf"
+#: Probability density function of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.pdf(x, mu, loc=0, scale=1): exp(-(1 - mu z)^2 / (2 z mu^2)) / (sqrt(2 pi z) scale); 0 outside the support.
+comptime FN_STATS_RECIPINVGAUSS_PDF = "stats.recipinvgauss.pdf"
+#: Logarithm of the density of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.logpdf(x, mu, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_RECIPINVGAUSS_LOGPDF = "stats.recipinvgauss.logpdf"
+#: Cumulative distribution function of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.cdf(x, mu, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: ndtr(-(1 / mu - z) / sqrt(z)) - exp(2 / mu) ndtr(-(1 / mu + z) / sqrt(z)) for z > 0, z = (x - loc) / scale. NaN where scale or mu is not positive. The same bits on every device. Example: stats.recipinvgauss.cdf(1.0, 1.0) is 0.5 - exp(2) ndtr(-2) = 0.3318979987768 to thirteen places.
+comptime FN_STATS_RECIPINVGAUSS_CDF = "stats.recipinvgauss.cdf"
+#: Logarithm of the cumulative distribution function of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.logcdf(x, mu, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_RECIPINVGAUSS_LOGCDF = "stats.recipinvgauss.logcdf"
+#: Survival function (1 - cdf) of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.sf(x, mu, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_RECIPINVGAUSS_SF = "stats.recipinvgauss.sf"
+#: Logarithm of the survival function of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.logsf(x, mu, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_RECIPINVGAUSS_LOGSF = "stats.recipinvgauss.logsf"
+#: Percent point function (the inverse of cdf) of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.ppf(q, mu, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_RECIPINVGAUSS_PPF = "stats.recipinvgauss.ppf"
+#: Inverse survival function of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.isf(q, mu, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_RECIPINVGAUSS_ISF = "stats.recipinvgauss.isf"
+#: Mean of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.mean(mu, loc=0, scale=1), elementwise over the broadcast of mu, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_RECIPINVGAUSS_MEAN = "stats.recipinvgauss.mean"
+#: Variance of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.var(mu, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_RECIPINVGAUSS_VAR = "stats.recipinvgauss.var"
+#: Standard deviation of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.std(mu, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_RECIPINVGAUSS_STD = "stats.recipinvgauss.std"
+#: Median of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.median(mu, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_RECIPINVGAUSS_MEDIAN = "stats.recipinvgauss.median"
+#: Ends of the support of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.support(mu, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_RECIPINVGAUSS_SUPPORT = "stats.recipinvgauss.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.interval(confidence, mu, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_RECIPINVGAUSS_INTERVAL = "stats.recipinvgauss.interval"
+#: Moments of the reciprocal inverse Gaussian distribution by letter, as scipy.stats.recipinvgauss.stats(mu, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_RECIPINVGAUSS_STATS = "stats.recipinvgauss.stats"
+#: Non-central moment of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.moment(order, mu, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_RECIPINVGAUSS_MOMENT = "stats.recipinvgauss.moment"
+#: Differential entropy of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.entropy(mu, loc=0, scale=1).
+comptime FN_STATS_RECIPINVGAUSS_ENTROPY = "stats.recipinvgauss.entropy"
+#: Expected value of a function of x over [lb, ub] under the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_RECIPINVGAUSS_EXPECT = "stats.recipinvgauss.expect"
+#: Random draws from the reciprocal inverse Gaussian distribution, float64, with the arguments of scipy.stats.recipinvgauss.rvs(mu, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_RECIPINVGAUSS_RVS = "stats.recipinvgauss.rvs"
+#: Estimate of the parameters of the reciprocal inverse Gaussian distribution from data, as scipy.stats.recipinvgauss.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_RECIPINVGAUSS_FIT = "stats.recipinvgauss.fit"
+#: Negative log likelihood of a sample under the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.nnlf(theta, x): minus the sum of logpdf(x, mu, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_RECIPINVGAUSS_NNLF = "stats.recipinvgauss.nnlf"
+#: Probability density function of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.pdf(x, rho, loc=0, scale=1): k / (((z^2 - rho^2)^2 + rho^2) scale), k = 2 sqrt(2) rho^2 sqrt(rho^2 + 1) / (pi sqrt(rho^2 + rho sqrt(rho^2 + 1))); 0 outside the support.
+comptime FN_STATS_REL_BREITWIGNER_PDF = "stats.rel_breitwigner.pdf"
+#: Logarithm of the density of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.logpdf(x, rho, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_REL_BREITWIGNER_LOGPDF = "stats.rel_breitwigner.logpdf"
+#: Cumulative distribution function of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.cdf(x, rho, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of the density from 0, in closed form, z = (x - loc) / scale. NaN where scale or rho is not positive. The same bits on every device. Example: stats.rel_breitwigner.cdf(0.0, 1.0) is 0.0.
+comptime FN_STATS_REL_BREITWIGNER_CDF = "stats.rel_breitwigner.cdf"
+#: Logarithm of the cumulative distribution function of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.logcdf(x, rho, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_REL_BREITWIGNER_LOGCDF = "stats.rel_breitwigner.logcdf"
+#: Survival function (1 - cdf) of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.sf(x, rho, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_REL_BREITWIGNER_SF = "stats.rel_breitwigner.sf"
+#: Logarithm of the survival function of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.logsf(x, rho, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_REL_BREITWIGNER_LOGSF = "stats.rel_breitwigner.logsf"
+#: Percent point function (the inverse of cdf) of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.ppf(q, rho, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_REL_BREITWIGNER_PPF = "stats.rel_breitwigner.ppf"
+#: Inverse survival function of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.isf(q, rho, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_REL_BREITWIGNER_ISF = "stats.rel_breitwigner.isf"
+#: Mean of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.mean(rho, loc=0, scale=1), elementwise over the broadcast of rho, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_REL_BREITWIGNER_MEAN = "stats.rel_breitwigner.mean"
+#: Variance of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.var(rho, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_REL_BREITWIGNER_VAR = "stats.rel_breitwigner.var"
+#: Standard deviation of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.std(rho, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_REL_BREITWIGNER_STD = "stats.rel_breitwigner.std"
+#: Median of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.median(rho, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_REL_BREITWIGNER_MEDIAN = "stats.rel_breitwigner.median"
+#: Ends of the support of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.support(rho, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_REL_BREITWIGNER_SUPPORT = "stats.rel_breitwigner.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.interval(confidence, rho, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_REL_BREITWIGNER_INTERVAL = "stats.rel_breitwigner.interval"
+#: Moments of the relativistic Breit-Wigner distribution by letter, as scipy.stats.rel_breitwigner.stats(rho, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_REL_BREITWIGNER_STATS = "stats.rel_breitwigner.stats"
+#: Non-central moment of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.moment(order, rho, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_REL_BREITWIGNER_MOMENT = "stats.rel_breitwigner.moment"
+#: Differential entropy of the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.entropy(rho, loc=0, scale=1).
+comptime FN_STATS_REL_BREITWIGNER_ENTROPY = "stats.rel_breitwigner.entropy"
+#: Expected value of a function of x over [lb, ub] under the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_REL_BREITWIGNER_EXPECT = "stats.rel_breitwigner.expect"
+#: Random draws from the relativistic Breit-Wigner distribution, float64, with the arguments of scipy.stats.rel_breitwigner.rvs(rho, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_REL_BREITWIGNER_RVS = "stats.rel_breitwigner.rvs"
+#: Estimate of the parameters of the relativistic Breit-Wigner distribution from data, as scipy.stats.rel_breitwigner.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_REL_BREITWIGNER_FIT = "stats.rel_breitwigner.fit"
+#: Negative log likelihood of a sample under the relativistic Breit-Wigner distribution, as scipy.stats.rel_breitwigner.nnlf(theta, x): minus the sum of logpdf(x, rho, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_REL_BREITWIGNER_NNLF = "stats.rel_breitwigner.nnlf"
+#: Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with that warning. Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
 comptime FN_STATS_BOOTSTRAP = "stats.bootstrap"
 #: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). More than two samples are permuted the same way, for a statistic of the first one: 'independent' reassigns the pooled observations to all of them, 'samples' permutes the observations of each place over them. When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
 comptime FN_STATS_PERMUTATION_TEST = "stats.permutation_test"
+#: Probability density function of the Rice distribution, as scipy.stats.rice.pdf(x, b, loc=0, scale=1): z exp(-(z^2 + b^2) / 2) i0(z b) / scale; 0 outside the support.
+comptime FN_STATS_RICE_PDF = "stats.rice.pdf"
+#: Logarithm of the density of the Rice distribution, as scipy.stats.rice.logpdf(x, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_RICE_LOGPDF = "stats.rice.logpdf"
+#: Cumulative distribution function of the Rice distribution, as scipy.stats.rice.cdf(x, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the noncentral chi-square law of two degrees of freedom and noncentrality b^2 at z^2, z > 0, z = (x - loc) / scale. NaN where scale is not positive or b is negative. The same bits on every device. Example: stats.rice.cdf(2.0, 0.0) is 1 - exp(-2) = 0.8646647167633873.
+comptime FN_STATS_RICE_CDF = "stats.rice.cdf"
+#: Logarithm of the cumulative distribution function of the Rice distribution, as scipy.stats.rice.logcdf(x, b, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_RICE_LOGCDF = "stats.rice.logcdf"
+#: Survival function (1 - cdf) of the Rice distribution, as scipy.stats.rice.sf(x, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_RICE_SF = "stats.rice.sf"
+#: Logarithm of the survival function of the Rice distribution, as scipy.stats.rice.logsf(x, b, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_RICE_LOGSF = "stats.rice.logsf"
+#: Percent point function (the inverse of cdf) of the Rice distribution, as scipy.stats.rice.ppf(q, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_RICE_PPF = "stats.rice.ppf"
+#: Inverse survival function of the Rice distribution, as scipy.stats.rice.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_RICE_ISF = "stats.rice.isf"
+#: Mean of the Rice distribution, as scipy.stats.rice.mean(b, loc=0, scale=1), elementwise over the broadcast of b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_RICE_MEAN = "stats.rice.mean"
+#: Variance of the Rice distribution, as scipy.stats.rice.var(b, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_RICE_VAR = "stats.rice.var"
+#: Standard deviation of the Rice distribution, as scipy.stats.rice.std(b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_RICE_STD = "stats.rice.std"
+#: Median of the Rice distribution, as scipy.stats.rice.median(b, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_RICE_MEDIAN = "stats.rice.median"
+#: Ends of the support of the Rice distribution, as scipy.stats.rice.support(b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_RICE_SUPPORT = "stats.rice.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Rice distribution, as scipy.stats.rice.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_RICE_INTERVAL = "stats.rice.interval"
+#: Moments of the Rice distribution by letter, as scipy.stats.rice.stats(b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_RICE_STATS = "stats.rice.stats"
+#: Non-central moment of the Rice distribution, as scipy.stats.rice.moment(order, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_RICE_MOMENT = "stats.rice.moment"
+#: Differential entropy of the Rice distribution, as scipy.stats.rice.entropy(b, loc=0, scale=1).
+comptime FN_STATS_RICE_ENTROPY = "stats.rice.entropy"
+#: Expected value of a function of x over [lb, ub] under the Rice distribution, as scipy.stats.rice.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_RICE_EXPECT = "stats.rice.expect"
+#: Random draws from the Rice distribution, float64, with the arguments of scipy.stats.rice.rvs(b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_RICE_RVS = "stats.rice.rvs"
+#: Estimate of the parameters of the Rice distribution from data, as scipy.stats.rice.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.rice.fit([1.0, 7.0], f0=0, floc=0) is (0.0, 0.0, 3.5355) to three places.
+comptime FN_STATS_RICE_FIT = "stats.rice.fit"
+#: Negative log likelihood of a sample under the Rice distribution, as scipy.stats.rice.nnlf(theta, x): minus the sum of logpdf(x, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_RICE_NNLF = "stats.rice.nnlf"
+#: Probability density function of the semicircular distribution, as scipy.stats.semicircular.pdf(x, loc=0, scale=1): 2 sqrt(1 - z^2) / (pi scale); 0 outside the support.
+comptime FN_STATS_SEMICIRCULAR_PDF = "stats.semicircular.pdf"
+#: Logarithm of the density of the semicircular distribution, as scipy.stats.semicircular.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_SEMICIRCULAR_LOGPDF = "stats.semicircular.logpdf"
+#: Cumulative distribution function of the semicircular distribution, as scipy.stats.semicircular.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1/2 + (z sqrt(1 - z^2) + arcsin(z)) / pi for -1 <= z <= 1, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.semicircular.cdf(0.0) is 0.5.
+comptime FN_STATS_SEMICIRCULAR_CDF = "stats.semicircular.cdf"
+#: Logarithm of the cumulative distribution function of the semicircular distribution, as scipy.stats.semicircular.logcdf(x, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_SEMICIRCULAR_LOGCDF = "stats.semicircular.logcdf"
+#: Survival function (1 - cdf) of the semicircular distribution, as scipy.stats.semicircular.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_SEMICIRCULAR_SF = "stats.semicircular.sf"
+#: Logarithm of the survival function of the semicircular distribution, as scipy.stats.semicircular.logsf(x, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_SEMICIRCULAR_LOGSF = "stats.semicircular.logsf"
+#: Percent point function (the inverse of cdf) of the semicircular distribution, as scipy.stats.semicircular.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_SEMICIRCULAR_PPF = "stats.semicircular.ppf"
+#: Inverse survival function of the semicircular distribution, as scipy.stats.semicircular.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_SEMICIRCULAR_ISF = "stats.semicircular.isf"
+#: Mean of the semicircular distribution, as scipy.stats.semicircular.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_SEMICIRCULAR_MEAN = "stats.semicircular.mean"
+#: Variance of the semicircular distribution, as scipy.stats.semicircular.var(loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_SEMICIRCULAR_VAR = "stats.semicircular.var"
+#: Standard deviation of the semicircular distribution, as scipy.stats.semicircular.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_SEMICIRCULAR_STD = "stats.semicircular.std"
+#: Median of the semicircular distribution, as scipy.stats.semicircular.median(loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_SEMICIRCULAR_MEDIAN = "stats.semicircular.median"
+#: Ends of the support of the semicircular distribution, as scipy.stats.semicircular.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_SEMICIRCULAR_SUPPORT = "stats.semicircular.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the semicircular distribution, as scipy.stats.semicircular.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_SEMICIRCULAR_INTERVAL = "stats.semicircular.interval"
+#: Moments of the semicircular distribution by letter, as scipy.stats.semicircular.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_SEMICIRCULAR_STATS = "stats.semicircular.stats"
+#: Non-central moment of the semicircular distribution, as scipy.stats.semicircular.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_SEMICIRCULAR_MOMENT = "stats.semicircular.moment"
+#: Differential entropy of the semicircular distribution, as scipy.stats.semicircular.entropy(loc=0, scale=1).
+comptime FN_STATS_SEMICIRCULAR_ENTROPY = "stats.semicircular.entropy"
+#: Expected value of a function of x over [lb, ub] under the semicircular distribution, as scipy.stats.semicircular.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_SEMICIRCULAR_EXPECT = "stats.semicircular.expect"
+#: Random draws from the semicircular distribution, float64, with the arguments of scipy.stats.semicircular.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_SEMICIRCULAR_RVS = "stats.semicircular.rvs"
+#: Estimate of the parameters of the semicircular distribution from data, as scipy.stats.semicircular.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_SEMICIRCULAR_FIT = "stats.semicircular.fit"
+#: Negative log likelihood of a sample under the semicircular distribution, as scipy.stats.semicircular.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_SEMICIRCULAR_NNLF = "stats.semicircular.nnlf"
 #: Pearson's chi-square test that categorical data have given frequencies (scipy.stats.chisquare): the sum of (f_obs - f_exp)^2 / f_exp against the chi-square distribution with k - 1 - ddof degrees of freedom. Computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: chisquare([16, 18, 16, 14, 12, 12]) has statistic 2.0 and pvalue 0.8491.
 comptime FN_STATS_CHISQUARE = "stats.chisquare"
 #: Cressie-Read power divergence statistic and goodness of fit test (scipy.stats.power_divergence): chisquare's test with the statistic lambda_ names (Pearson's by default, the G-test for 'log-likelihood'). The sums of observed and expected frequencies must agree. Computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: power_divergence([16, 18, 16, 14, 12, 12], lambda_='log-likelihood') has statistic 2.0066.
@@ -4683,6 +7866,66 @@ comptime FN_STATS_ENERGY_DISTANCE = "stats.energy_distance"
 comptime FN_STATS_PERCENTILEOFSCORE = "stats.percentileofscore"
 #: The tie correction factor of the Mann-Whitney U and Kruskal-Wallis H tests (scipy.stats.tiecorrect): 1 - sum (g^3 - g) / (n^3 - n) over the groups of g equal ranks. The ranks are compared as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: tiecorrect([1, 2.5, 2.5, 4]) is 0.9.
 comptime FN_STATS_TIECORRECT = "stats.tiecorrect"
+#: Probability mass function of the Skellam distribution, as scipy.stats.skellam.pmf(k, mu1, mu2, loc=0): exp(-mu1 - mu2) (mu1 / mu2)^(k / 2) iv(|k|, 2 sqrt(mu1 mu2)), k any integer, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where mu1 or mu2 is not positive. The same bits on every device. Example: stats.skellam.pmf(0, 0.5, 0.5) is i0(1) / e = 0.46575960759364043.
+comptime FN_STATS_SKELLAM_PMF = "stats.skellam.pmf"
+#: Logarithm of the probability mass function of the Skellam distribution, as scipy.stats.skellam.logpmf(k, mu1, mu2, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0.
+comptime FN_STATS_SKELLAM_LOGPMF = "stats.skellam.logpmf"
+#: Cumulative distribution function of the Skellam distribution, as scipy.stats.skellam.cdf(k, mu1, mu2, loc=0) (k rounded down to an integer): a tail of the noncentral chi-square law: of 2 mu2 at -2 k degrees of freedom and noncentrality 2 mu1 for k <= 0, and 1 less that of 2 mu1 at 2 (k + 1) and 2 mu2 above.
+comptime FN_STATS_SKELLAM_CDF = "stats.skellam.cdf"
+#: Survival function (1 - cdf) of the Skellam distribution, as scipy.stats.skellam.sf(k, mu1, mu2, loc=0).
+comptime FN_STATS_SKELLAM_SF = "stats.skellam.sf"
+#: Percent point function (inverse of cdf) of the Skellam distribution, as scipy.stats.skellam.ppf(q, mu1, mu2, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].
+comptime FN_STATS_SKELLAM_PPF = "stats.skellam.ppf"
+#: Mean of the Skellam distribution, as scipy.stats.skellam.mean(mu1, mu2, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges.
+comptime FN_STATS_SKELLAM_MEAN = "stats.skellam.mean"
+#: Variance of the Skellam distribution, as scipy.stats.skellam.var(mu1, mu2, loc=0).
+comptime FN_STATS_SKELLAM_VAR = "stats.skellam.var"
+#: Standard deviation of the Skellam distribution, as scipy.stats.skellam.std(mu1, mu2, loc=0): the square root of var.
+comptime FN_STATS_SKELLAM_STD = "stats.skellam.std"
+#: Moments of the Skellam distribution by letter, as scipy.stats.skellam.stats(mu1, mu2, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_SKELLAM_STATS = "stats.skellam.stats"
+#: Probability density function of the skewed Cauchy distribution, as scipy.stats.skewcauchy.pdf(x, a, loc=0, scale=1): 1 / (pi (1 + (z / (1 + a sign(z)))^2) scale); 0 outside the support.
+comptime FN_STATS_SKEWCAUCHY_PDF = "stats.skewcauchy.pdf"
+#: Logarithm of the density of the skewed Cauchy distribution, as scipy.stats.skewcauchy.logpdf(x, a, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_SKEWCAUCHY_LOGPDF = "stats.skewcauchy.logpdf"
+#: Cumulative distribution function of the skewed Cauchy distribution, as scipy.stats.skewcauchy.cdf(x, a, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: (1 - a) / 2 + (1 + a sign(z)) arctan(z / (1 + a sign(z))) / pi, z = (x - loc) / scale. NaN where scale is not positive or a is outside (-1, 1). The same bits on every device. Example: stats.skewcauchy.cdf(0.0, 0.5) is 0.25.
+comptime FN_STATS_SKEWCAUCHY_CDF = "stats.skewcauchy.cdf"
+#: Logarithm of the cumulative distribution function of the skewed Cauchy distribution, as scipy.stats.skewcauchy.logcdf(x, a, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_SKEWCAUCHY_LOGCDF = "stats.skewcauchy.logcdf"
+#: Survival function (1 - cdf) of the skewed Cauchy distribution, as scipy.stats.skewcauchy.sf(x, a, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_SKEWCAUCHY_SF = "stats.skewcauchy.sf"
+#: Logarithm of the survival function of the skewed Cauchy distribution, as scipy.stats.skewcauchy.logsf(x, a, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_SKEWCAUCHY_LOGSF = "stats.skewcauchy.logsf"
+#: Percent point function (the inverse of cdf) of the skewed Cauchy distribution, as scipy.stats.skewcauchy.ppf(q, a, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_SKEWCAUCHY_PPF = "stats.skewcauchy.ppf"
+#: Inverse survival function of the skewed Cauchy distribution, as scipy.stats.skewcauchy.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_SKEWCAUCHY_ISF = "stats.skewcauchy.isf"
+#: Mean of the skewed Cauchy distribution, as scipy.stats.skewcauchy.mean(a, loc=0, scale=1), elementwise over the broadcast of a, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_SKEWCAUCHY_MEAN = "stats.skewcauchy.mean"
+#: Variance of the skewed Cauchy distribution, as scipy.stats.skewcauchy.var(a, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_SKEWCAUCHY_VAR = "stats.skewcauchy.var"
+#: Standard deviation of the skewed Cauchy distribution, as scipy.stats.skewcauchy.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_SKEWCAUCHY_STD = "stats.skewcauchy.std"
+#: Median of the skewed Cauchy distribution, as scipy.stats.skewcauchy.median(a, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_SKEWCAUCHY_MEDIAN = "stats.skewcauchy.median"
+#: Ends of the support of the skewed Cauchy distribution, as scipy.stats.skewcauchy.support(a, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_SKEWCAUCHY_SUPPORT = "stats.skewcauchy.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the skewed Cauchy distribution, as scipy.stats.skewcauchy.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_SKEWCAUCHY_INTERVAL = "stats.skewcauchy.interval"
+#: Moments of the skewed Cauchy distribution by letter, as scipy.stats.skewcauchy.stats(a, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_SKEWCAUCHY_STATS = "stats.skewcauchy.stats"
+#: Non-central moment of the skewed Cauchy distribution, as scipy.stats.skewcauchy.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_SKEWCAUCHY_MOMENT = "stats.skewcauchy.moment"
+#: Differential entropy of the skewed Cauchy distribution, as scipy.stats.skewcauchy.entropy(a, loc=0, scale=1).
+comptime FN_STATS_SKEWCAUCHY_ENTROPY = "stats.skewcauchy.entropy"
+#: Expected value of a function of x over [lb, ub] under the skewed Cauchy distribution, as scipy.stats.skewcauchy.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_SKEWCAUCHY_EXPECT = "stats.skewcauchy.expect"
+#: Random draws from the skewed Cauchy distribution, float64, with the arguments of scipy.stats.skewcauchy.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_SKEWCAUCHY_RVS = "stats.skewcauchy.rvs"
+#: Estimate of the parameters of the skewed Cauchy distribution from data, as scipy.stats.skewcauchy.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.skewcauchy.fit([-4.0, -1.0, 1.0, 4.0], f0=0, floc=0) is (0.0, 0.0, 2.0) to three places.
+comptime FN_STATS_SKEWCAUCHY_FIT = "stats.skewcauchy.fit"
+#: Negative log likelihood of a sample under the skewed Cauchy distribution, as scipy.stats.skewcauchy.nnlf(theta, x): minus the sum of logpdf(x, a, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_SKEWCAUCHY_NNLF = "stats.skewcauchy.nnlf"
 #: Probability density function of the skew-normal distribution, as scipy.stats.skewnorm.pdf(x, a, loc=0, scale=1): 2 phi(z) ndtr(a z) / scale; 0 outside the support.
 comptime FN_STATS_SKEWNORM_PDF = "stats.skewnorm.pdf"
 #: Logarithm of the density of the skew-normal distribution, as scipy.stats.skewnorm.logpdf(x, a, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -4721,12 +7964,54 @@ comptime FN_STATS_SKEWNORM_ENTROPY = "stats.skewnorm.entropy"
 comptime FN_STATS_SKEWNORM_EXPECT = "stats.skewnorm.expect"
 #: Random draws from the skew-normal distribution, float64, with the arguments of scipy.stats.skewnorm.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_SKEWNORM_RVS = "stats.skewnorm.rvs"
-#: Estimate of the parameters of the skew-normal distribution from data, as scipy.stats.skewnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places.
+#: Estimate of the parameters of the skew-normal distribution from data, as scipy.stats.skewnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places.
 comptime FN_STATS_SKEWNORM_FIT = "stats.skewnorm.fit"
 #: Negative log likelihood of a sample under the skew-normal distribution, as scipy.stats.skewnorm.nnlf(theta, x): minus the sum of logpdf(x, a, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_SKEWNORM_NNLF = "stats.skewnorm.nnlf"
 #: Random rotation matrices, uniform over the group SO(dim) (scipy.stats.special_ortho_group.rvs), float64: ortho_group's matrix for the same seed, its first row times the determinant, so that the determinant is 1. One seed gives the same draws on every device (they are not NumPy's). Example: stats.special_ortho_group.rvs(3, random_state=0) is a 3 x 3 rotation.
 comptime FN_STATS_SPECIAL_ORTHO_GROUP_RVS = "stats.special_ortho_group.rvs"
+#: Probability density function of the studentized range distribution, as scipy.stats.studentized_range.pdf(x, k, df, loc=0, scale=1): the derivative of that integral, over scale; 0 outside the support.
+comptime FN_STATS_STUDENTIZED_RANGE_PDF = "stats.studentized_range.pdf"
+#: Logarithm of the density of the studentized range distribution, as scipy.stats.studentized_range.logpdf(x, k, df, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_STUDENTIZED_RANGE_LOGPDF = "stats.studentized_range.logpdf"
+#: Cumulative distribution function of the studentized range distribution, as scipy.stats.studentized_range.cdf(x, k, df, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the mean over s of k times the integral of phi(u) (Phi(u) - Phi(u - z s))^(k - 1), df s^2 a chi-squared variable with df degrees of freedom, z = (x - loc) / scale. NaN where scale or df is not positive or k is not above 1. The same bits on every device. Example: stats.studentized_range.cdf(math.sqrt(2.0), 2.0, 1.0) is 0.5 (to rounding).
+comptime FN_STATS_STUDENTIZED_RANGE_CDF = "stats.studentized_range.cdf"
+#: Logarithm of the cumulative distribution function of the studentized range distribution, as scipy.stats.studentized_range.logcdf(x, k, df, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_STUDENTIZED_RANGE_LOGCDF = "stats.studentized_range.logcdf"
+#: Survival function (1 - cdf) of the studentized range distribution, as scipy.stats.studentized_range.sf(x, k, df, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_STUDENTIZED_RANGE_SF = "stats.studentized_range.sf"
+#: Logarithm of the survival function of the studentized range distribution, as scipy.stats.studentized_range.logsf(x, k, df, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_STUDENTIZED_RANGE_LOGSF = "stats.studentized_range.logsf"
+#: Percent point function (the inverse of cdf) of the studentized range distribution, as scipy.stats.studentized_range.ppf(q, k, df, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_STUDENTIZED_RANGE_PPF = "stats.studentized_range.ppf"
+#: Inverse survival function of the studentized range distribution, as scipy.stats.studentized_range.isf(q, k, df, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_STUDENTIZED_RANGE_ISF = "stats.studentized_range.isf"
+#: Mean of the studentized range distribution, as scipy.stats.studentized_range.mean(k, df, loc=0, scale=1), elementwise over the broadcast of k, df, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_STUDENTIZED_RANGE_MEAN = "stats.studentized_range.mean"
+#: Variance of the studentized range distribution, as scipy.stats.studentized_range.var(k, df, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_STUDENTIZED_RANGE_VAR = "stats.studentized_range.var"
+#: Standard deviation of the studentized range distribution, as scipy.stats.studentized_range.std(k, df, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_STUDENTIZED_RANGE_STD = "stats.studentized_range.std"
+#: Median of the studentized range distribution, as scipy.stats.studentized_range.median(k, df, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_STUDENTIZED_RANGE_MEDIAN = "stats.studentized_range.median"
+#: Ends of the support of the studentized range distribution, as scipy.stats.studentized_range.support(k, df, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_STUDENTIZED_RANGE_SUPPORT = "stats.studentized_range.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the studentized range distribution, as scipy.stats.studentized_range.interval(confidence, k, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_STUDENTIZED_RANGE_INTERVAL = "stats.studentized_range.interval"
+#: Moments of the studentized range distribution by letter, as scipy.stats.studentized_range.stats(k, df, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_STUDENTIZED_RANGE_STATS = "stats.studentized_range.stats"
+#: Non-central moment of the studentized range distribution, as scipy.stats.studentized_range.moment(order, k, df, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_STUDENTIZED_RANGE_MOMENT = "stats.studentized_range.moment"
+#: Differential entropy of the studentized range distribution, as scipy.stats.studentized_range.entropy(k, df, loc=0, scale=1).
+comptime FN_STATS_STUDENTIZED_RANGE_ENTROPY = "stats.studentized_range.entropy"
+#: Expected value of a function of x over [lb, ub] under the studentized range distribution, as scipy.stats.studentized_range.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_STUDENTIZED_RANGE_EXPECT = "stats.studentized_range.expect"
+#: Random draws from the studentized range distribution, float64, with the arguments of scipy.stats.studentized_range.rvs(k, df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_STUDENTIZED_RANGE_RVS = "stats.studentized_range.rvs"
+#: Estimate of the parameters of the studentized range distribution from data, as scipy.stats.studentized_range.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below; every density is a double integral, so a large sample takes long. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_STUDENTIZED_RANGE_FIT = "stats.studentized_range.fit"
+#: Negative log likelihood of a sample under the studentized range distribution, as scipy.stats.studentized_range.nnlf(theta, x): minus the sum of logpdf(x, k, df, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_STUDENTIZED_RANGE_NNLF = "stats.studentized_range.nnlf"
 #: Weighted geometric mean along the specified axis (scipy.stats.gmean): exp of the weighted mean of log a. A zero gives 0, a negative value NaN. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: gmean([1, 4]) is 2.0.
 comptime FN_STATS_GMEAN = "stats.gmean"
 #: Weighted harmonic mean along the specified axis (scipy.stats.hmean): the reciprocal of the weighted mean of 1 / a. A zero gives 0; a negative value gives NaN, with a warning. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: hmean([1, 4]) is 1.6.
@@ -4797,7 +8082,7 @@ comptime FN_STATS_T_ISF = "stats.t.isf"
 comptime FN_STATS_T_PDF = "stats.t.pdf"
 #: Log of the probability density function of Student's t distribution, as scipy.stats.t.logpdf(x, df, loc=0, scale=1), with log Gamma((df+1)/2) - log Gamma(df/2) in the Stirling form for large df (no cancellation of two large logs). Example: stats.t.logpdf(0.0, 1.0) is -log(pi) = -1.1447298858494002.
 comptime FN_STATS_T_LOGPDF = "stats.t.logpdf"
-#: Estimate of the parameters of the Student's t distribution from data, as scipy.stats.t.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.t.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
+#: Estimate of the parameters of the Student's t distribution from data, as scipy.stats.t.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.t.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
 comptime FN_STATS_T_FIT = "stats.t.fit"
 #: Negative log likelihood of a sample under the Student's t distribution, as scipy.stats.t.nnlf(theta, x): minus the sum of logpdf(x, df, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_T_NNLF = "stats.t.nnlf"
@@ -4843,6 +8128,10 @@ comptime FN_STATS_KSTEST = "stats.kstest"
 comptime FN_STATS_SHAPIRO = "stats.shapiro"
 #: D'Agostino and Pearson's test for normality (scipy.stats.normaltest): the squared z-scores of the sample's skewness and kurtosis, summed, against the chi-square distribution with two degrees of freedom. The moments are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the transformations are float64. Fewer than 8 values give NaN. Example: normaltest([-1, -1, -1, -1, 1, 1, 1, 1]) has statistic 9.677 and pvalue 0.0079.
 comptime FN_STATS_NORMALTEST = "stats.normaltest"
+#: Test whether the skewness differs from the normal distribution's 0 (scipy.stats.skewtest): the z-score of the sample's skewness by D'Agostino's transformation, and its normal tail. The moments are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the transformation is float64. Fewer than 8 values give NaN. A skewness of exactly 0 has the statistic of a transform of 1, as in SciPy. Example: skewtest([1, 2, 3, 4, 5, 6, 7, 8]) has statistic 1.0108 and pvalue 0.3121.
+comptime FN_STATS_SKEWTEST = "stats.skewtest"
+#: Test whether the kurtosis differs from the normal distribution's (scipy.stats.kurtosistest): the z-score of the sample's kurtosis by Anscombe and Glynn's transformation, and its normal tail. The moments are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the transformation is float64. Fewer than 5 values give NaN. Example: kurtosistest([-1, 1, -1, 1, -1, 1, -1, 1]) has statistic -2.942 and pvalue 0.00326.
+comptime FN_STATS_KURTOSISTEST = "stats.kurtosistest"
 #: Jarque-Bera test for normality (scipy.stats.jarque_bera): n / 6 (skewness^2 + excess kurtosis^2 / 4) against the chi-square distribution with two degrees of freedom, meant for samples of more than 2000 values. The moments are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: jarque_bera([-1, -1, 1, 1]) has statistic 0.6666666666666666 and pvalue exp(-1/3) = 0.7165.
 comptime FN_STATS_JARQUE_BERA = "stats.jarque_bera"
 #: Anderson-Darling test that a sample comes from a normal, exponential, logistic, Gumbel or three-parameter Weibull distribution whose parameters are fitted to it by maximum likelihood (scipy.stats.anderson). The p-value is interpolated in the published table of critical values, so it lies between the table's smallest and largest significance level. This is SciPy's method='interpolate', here also what method=None gives (SciPy 1.18 warns without a method and leaves the p-value out); critical_values and significance_level (in percent) are given beside it. 'weibull_min' refuses a sample whose likelihood has no maximum with the location below the smallest value and a shape of at least 1, which the published table does not cover. The sample is taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: anderson([-1, 0, 1]) has statistic 0.1895 and critical_values (0.374, 0.421, 0.501, 0.582, 0.69); a statistic above the third rejects normality at the 5 percent level.
@@ -4857,6 +8146,87 @@ comptime FN_STATS_BOSCHLOO_EXACT = "stats.boschloo_exact"
 comptime FN_STATS_BINOMTEST = "stats.binomtest"
 #: Confidence interval of the success probability after k successes in n trials (BinomTestResult.proportion_ci): 'exact' (Clopper-Pearson), 'wilson', or 'wilsoncc' (Wilson's with continuity correction); one-sided for alternative 'less' (from 0) or 'greater' (to 1). Example: binomtest_proportion_ci(0, 10, method='exact', alternative='less') is (0.0, 1 - 0.05^(1/10)) = (0.0, 0.2589).
 comptime FN_STATS_BINOMTEST_PROPORTION_CI = "stats.binomtest_proportion_ci"
+#: Box-Cox power transform (scipy.stats.boxcox): (x^lmbda - 1) / lmbda, log x at 0. With lmbda=None the lambda of the largest log likelihood is searched for and answered as well, and with alpha its confidence interval. The search evaluates a whole grid of lambdas at once and narrows it, so the same bits come out on the CPU and on every GPU. SciPy's arrays of lmbda are special.boxcox's. Example: boxcox([1.0, 4.0], lmbda=0.5) is [0.0, 2.0].
+comptime FN_STATS_BOXCOX = "stats.boxcox"
+#: Log likelihood of the Box-Cox transform at lmb (scipy.stats.boxcox_llf): (lmb - 1) sum log(data) - n / 2 log(var(transformed)), formed so that no power overflows and none cancels near lmb = 0. Example: boxcox_llf(1.0, [1.0, 3.0]) is 0.0.
+comptime FN_STATS_BOXCOX_LLF = "stats.boxcox_llf"
+#: The best Box-Cox lambda for a sample (scipy.stats.boxcox_normmax): 'pearsonr' the one whose normal probability plot has the largest correlation, 'mle' the one of the largest log likelihood, 'all' both. The search evaluates a whole grid of lambdas at once and narrows it, so the same bits come out on the CPU and on every GPU. A lambda whose transform would pass ymax (by default near the largest float64) is held back with a warning.
+comptime FN_STATS_BOXCOX_NORMMAX = "stats.boxcox_normmax"
+#: Points of a Box-Cox normality plot (scipy.stats.boxcox_normplot): N lambdas from la to lb and the correlation of each transform's normal probability plot. Example: boxcox_normplot([1.0, 2.0], -1, 1, N=3) is ([-1.0, 0.0, 1.0], [1.0, 1.0, 1.0]).
+comptime FN_STATS_BOXCOX_NORMPLOT = "stats.boxcox_normplot"
+#: Yeo-Johnson power transform (scipy.stats.yeojohnson), Box-Cox' for values of any sign: ((x + 1)^lmbda - 1) / lmbda for x >= 0 and -((1 - x)^(2 - lmbda) - 1) / (2 - lmbda) below. With lmbda=None the lambda of the largest log likelihood is searched for and answered as well, the same bits on the CPU and on every GPU. Example: yeojohnson([3.0, -3.0], lmbda=1.0) is [3.0, -3.0].
+comptime FN_STATS_YEOJOHNSON = "stats.yeojohnson"
+#: Log likelihood of the Yeo-Johnson transform at lmb (scipy.stats.yeojohnson_llf): -n / 2 log(var(transformed)) + (lmb - 1) sum sign(x) log(1 + |x|), formed so that no power overflows. Example: yeojohnson_llf(1.0, [-1.0, 1.0]) is 0.0.
+comptime FN_STATS_YEOJOHNSON_LLF = "stats.yeojohnson_llf"
+#: The Yeo-Johnson lambda of the largest log likelihood (scipy.stats.yeojohnson_normmax), searched for between the bounds inside which no transform overflows, or from brack on. The search evaluates a whole grid of lambdas at once and narrows it, so the same bits come out on the CPU and on every GPU.
+comptime FN_STATS_YEOJOHNSON_NORMMAX = "stats.yeojohnson_normmax"
+#: Points of a Yeo-Johnson normality plot (scipy.stats.yeojohnson_normplot): N lambdas from la to lb and the correlation of each transform's normal probability plot. Example: yeojohnson_normplot([-1.0, 2.0], -1, 1, N=3) is ([-1.0, 0.0, 1.0], [1.0, 1.0, 1.0]).
+comptime FN_STATS_YEOJOHNSON_NORMPLOT = "stats.yeojohnson_normplot"
+#: Points of a probability plot (scipy.stats.probplot): the quantiles of a distribution at Filliben's medians beside the ordered sample, and the least-squares line through them. (osm, osr), (slope, intercept, r) = probplot(x) reads the answer; with fit=False, osm, osr = probplot(x, fit=False). Example: probplot([1.0, 3.0], dist='uniform')[1] is the line through the two points, r = 1.0.
+comptime FN_STATS_PROBPLOT = "stats.probplot"
+#: The shape parameter whose probability plot has the largest correlation with the sample (scipy.stats.ppcc_max). The search evaluates a whole grid of shapes at once and narrows it, so the same bits come out on the CPU and on every GPU. dist is a distribution with one shape parameter.
+comptime FN_STATS_PPCC_MAX = "stats.ppcc_max"
+#: Points of a probability plot correlation coefficient plot (scipy.stats.ppcc_plot): N shapes from a to b and the correlation of the probability plot at each. dist is a distribution with one shape parameter. Example: ppcc_plot([0.0, 1.0], 1, 2, N=2) is ([1.0, 2.0], [1.0, 1.0]).
+comptime FN_STATS_PPCC_PLOT = "stats.ppcc_plot"
+#: L-moments of a sample (scipy.stats.lmoment): linear combinations of its order statistics, the unbiased estimates; from the third on over the second with standardize. Orders up to 64 are served. Example: lmoment([1.0, 2.0, 4.0]) is [2.3333, 1.0, 0.3333, NaN].
+comptime FN_STATS_LMOMENT = "stats.lmoment"
+#: Expectile of a sample at level alpha (scipy.stats.expectile): the t with alpha times the mean excess over t equal to 1 - alpha times the mean shortfall below it; the mean at alpha 0.5. Example: expectile([1, 4, 2, -1], alpha=0.8) is 2.5714285714285716.
+comptime FN_STATS_EXPECTILE = "stats.expectile"
+#: Bayesian estimates of the mean, the variance and the standard deviation of a normal population from one sample, under Jeffrey's prior (scipy.stats.bayes_mvs): each the posterior mean and the pair (lower, upper) of the interval that holds alpha of the posterior with equal tails outside, so that center, (lower, upper) = bayes_mvs(data)[0] reads the first. SciPy takes normal laws in place of the posteriors above 1,000 values; here the posteriors themselves (Student's t, the inverse gamma law and its root) are used at every size. inf where a posterior has no mean (two values: the mean and the standard deviation; two or three: the variance); NaN for a sample holding a NaN. Example: bayes_mvs([1.0, 2.0, 3.0])[0] is (2.0, (0.314.., 3.685..)).
+comptime FN_STATS_BAYES_MVS = "stats.bayes_mvs"
+#: The posterior distributions of the mean, the variance and the standard deviation of a normal population from one sample, under Jeffrey's prior (scipy.stats.mvsdist): the parameters of three distributions of this module, in the order their functions take them: stats.t of the mean, stats.invgamma of the variance and stats.gengamma of the standard deviation. bayes_mvs answers their means and intervals. SciPy takes normal laws in place of the posteriors above 1,000 values; here they are the posteriors themselves at every size. Example: df, loc, scale = mvsdist([1.0, 2.0, 3.0])[0], and stats.t.ppf(0.95, df, loc, scale) is a bound of the mean.
+comptime FN_STATS_MVSDIST = "stats.mvsdist"
+#: O'Brien's transform of one or more samples (scipy.stats.obrientransform): each value becomes ((n - 1.5) n (x - mean)^2 - s / 2) / ((n - 1) (n - 2)), s the sum of the squares, whose mean is the sample's variance: f_oneway of the transformed samples tests equal variances. Example: obrientransform([1, 2, 3])[0] is [1.75, -0.5, 1.75], whose mean is 1.
+comptime FN_STATS_OBRIENTRANSFORM = "stats.obrientransform"
+#: stats.obrientransform's transformed is Python's list of arrays: FunctionOutputs.list("transformed").
+#: Iterative sigma-clipping (scipy.stats.sigmaclip): values below the mean less low deviations or above it by more than high deviations are taken out, with the mean and the deviation of those left, until none is. Example: sigmaclip([1, 1, 1, 1, 9], low=1.5, high=1.5) keeps [1, 1, 1, 1].
+comptime FN_STATS_SIGMACLIP = "stats.sigmaclip"
+#: Test whether two Poisson counts come from means that differ by diff (scipy.stats.poisson_means_test, the E-test): k1 events in a sample of size n1 and k2 in one of size n2. The p-value sums the probabilities of every pair of counts at least as extreme, under the rate the null hypothesis estimates. Example: poisson_means_test(0, 100, 3, 100) has statistic -1.7320508075688772 and pvalue 0.08837900929018157.
+comptime FN_STATS_POISSON_MEANS_TEST = "stats.poisson_means_test"
+#: Log-rank test of two samples of survival times without censored ones (scipy.stats.logrank): the deaths in x less those expected if both samples had one survival function, over the root of their variance, against the normal distribution. For right-censored times use logrank_test, which takes durations with their event flags. Example: logrank([1, 2], [3, 4]) has statistic 7 / sqrt(17) = 1.6977.
+comptime FN_STATS_LOGRANK = "stats.logrank"
+#: Probability density function of the trapezoidal distribution, as scipy.stats.trapezoid.pdf(x, c, d, loc=0, scale=1): 2 / ((1 + d - c) scale) between c and d, times z / c below and (1 - z) / (1 - d) above; 0 outside the support.
+comptime FN_STATS_TRAPEZOID_PDF = "stats.trapezoid.pdf"
+#: Logarithm of the density of the trapezoidal distribution, as scipy.stats.trapezoid.logpdf(x, c, d, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_TRAPEZOID_LOGPDF = "stats.trapezoid.logpdf"
+#: Cumulative distribution function of the trapezoidal distribution, as scipy.stats.trapezoid.cdf(x, c, d, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of the density, 0 <= z <= 1, z = (x - loc) / scale. NaN where scale is not positive or 0 <= c <= d <= 1 does not hold. The same bits on every device. Example: stats.trapezoid.cdf(0.5, 0.25, 0.75) is 0.5.
+comptime FN_STATS_TRAPEZOID_CDF = "stats.trapezoid.cdf"
+#: Logarithm of the cumulative distribution function of the trapezoidal distribution, as scipy.stats.trapezoid.logcdf(x, c, d, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_TRAPEZOID_LOGCDF = "stats.trapezoid.logcdf"
+#: Survival function (1 - cdf) of the trapezoidal distribution, as scipy.stats.trapezoid.sf(x, c, d, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_TRAPEZOID_SF = "stats.trapezoid.sf"
+#: Logarithm of the survival function of the trapezoidal distribution, as scipy.stats.trapezoid.logsf(x, c, d, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_TRAPEZOID_LOGSF = "stats.trapezoid.logsf"
+#: Percent point function (the inverse of cdf) of the trapezoidal distribution, as scipy.stats.trapezoid.ppf(q, c, d, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_TRAPEZOID_PPF = "stats.trapezoid.ppf"
+#: Inverse survival function of the trapezoidal distribution, as scipy.stats.trapezoid.isf(q, c, d, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_TRAPEZOID_ISF = "stats.trapezoid.isf"
+#: Mean of the trapezoidal distribution, as scipy.stats.trapezoid.mean(c, d, loc=0, scale=1), elementwise over the broadcast of c, d, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_TRAPEZOID_MEAN = "stats.trapezoid.mean"
+#: Variance of the trapezoidal distribution, as scipy.stats.trapezoid.var(c, d, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_TRAPEZOID_VAR = "stats.trapezoid.var"
+#: Standard deviation of the trapezoidal distribution, as scipy.stats.trapezoid.std(c, d, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_TRAPEZOID_STD = "stats.trapezoid.std"
+#: Median of the trapezoidal distribution, as scipy.stats.trapezoid.median(c, d, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_TRAPEZOID_MEDIAN = "stats.trapezoid.median"
+#: Ends of the support of the trapezoidal distribution, as scipy.stats.trapezoid.support(c, d, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_TRAPEZOID_SUPPORT = "stats.trapezoid.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the trapezoidal distribution, as scipy.stats.trapezoid.interval(confidence, c, d, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_TRAPEZOID_INTERVAL = "stats.trapezoid.interval"
+#: Moments of the trapezoidal distribution by letter, as scipy.stats.trapezoid.stats(c, d, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_TRAPEZOID_STATS = "stats.trapezoid.stats"
+#: Non-central moment of the trapezoidal distribution, as scipy.stats.trapezoid.moment(order, c, d, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_TRAPEZOID_MOMENT = "stats.trapezoid.moment"
+#: Differential entropy of the trapezoidal distribution, as scipy.stats.trapezoid.entropy(c, d, loc=0, scale=1).
+comptime FN_STATS_TRAPEZOID_ENTROPY = "stats.trapezoid.entropy"
+#: Expected value of a function of x over [lb, ub] under the trapezoidal distribution, as scipy.stats.trapezoid.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_TRAPEZOID_EXPECT = "stats.trapezoid.expect"
+#: Random draws from the trapezoidal distribution, float64, with the arguments of scipy.stats.trapezoid.rvs(c, d, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_TRAPEZOID_RVS = "stats.trapezoid.rvs"
+#: Estimate of the parameters of the trapezoidal distribution from data, as scipy.stats.trapezoid.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_TRAPEZOID_FIT = "stats.trapezoid.fit"
+#: Negative log likelihood of a sample under the trapezoidal distribution, as scipy.stats.trapezoid.nnlf(theta, x): minus the sum of logpdf(x, c, d, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_TRAPEZOID_NNLF = "stats.trapezoid.nnlf"
 #: Probability density function of the triangular distribution, as scipy.stats.triang.pdf(x, c, loc=0, scale=1): 2 z / (c scale) up to z = c and 2 (1 - z) / ((1 - c) scale) above; 0 outside the support.
 comptime FN_STATS_TRIANG_PDF = "stats.triang.pdf"
 #: Logarithm of the density of the triangular distribution, as scipy.stats.triang.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -4895,10 +8265,52 @@ comptime FN_STATS_TRIANG_ENTROPY = "stats.triang.entropy"
 comptime FN_STATS_TRIANG_EXPECT = "stats.triang.expect"
 #: Random draws from the triangular distribution, float64, with the arguments of scipy.stats.triang.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_TRIANG_RVS = "stats.triang.rvs"
-#: Estimate of the parameters of the triangular distribution from data, as scipy.stats.triang.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.triang.fit([1.0, 3.0], f0=0.5, fscale=4.0) is (0.5, 0.0, 4.0) to three places.
+#: Estimate of the parameters of the triangular distribution from data, as scipy.stats.triang.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.triang.fit([1.0, 3.0], f0=0.5, fscale=4.0) is (0.5, 0.0, 4.0) to three places.
 comptime FN_STATS_TRIANG_FIT = "stats.triang.fit"
 #: Negative log likelihood of a sample under the triangular distribution, as scipy.stats.triang.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_TRIANG_NNLF = "stats.triang.nnlf"
+#: Probability density function of the truncated exponential distribution, as scipy.stats.truncexpon.pdf(x, b, loc=0, scale=1): exp(-z) / ((1 - exp(-b)) scale); 0 outside the support.
+comptime FN_STATS_TRUNCEXPON_PDF = "stats.truncexpon.pdf"
+#: Logarithm of the density of the truncated exponential distribution, as scipy.stats.truncexpon.logpdf(x, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_TRUNCEXPON_LOGPDF = "stats.truncexpon.logpdf"
+#: Cumulative distribution function of the truncated exponential distribution, as scipy.stats.truncexpon.cdf(x, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: (1 - exp(-z)) / (1 - exp(-b)) for 0 <= z <= b, z = (x - loc) / scale. NaN where scale or b is not positive. The same bits on every device. Example: stats.truncexpon.cdf(1.0, 1.0) is 1.0.
+comptime FN_STATS_TRUNCEXPON_CDF = "stats.truncexpon.cdf"
+#: Logarithm of the cumulative distribution function of the truncated exponential distribution, as scipy.stats.truncexpon.logcdf(x, b, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_TRUNCEXPON_LOGCDF = "stats.truncexpon.logcdf"
+#: Survival function (1 - cdf) of the truncated exponential distribution, as scipy.stats.truncexpon.sf(x, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_TRUNCEXPON_SF = "stats.truncexpon.sf"
+#: Logarithm of the survival function of the truncated exponential distribution, as scipy.stats.truncexpon.logsf(x, b, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_TRUNCEXPON_LOGSF = "stats.truncexpon.logsf"
+#: Percent point function (the inverse of cdf) of the truncated exponential distribution, as scipy.stats.truncexpon.ppf(q, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_TRUNCEXPON_PPF = "stats.truncexpon.ppf"
+#: Inverse survival function of the truncated exponential distribution, as scipy.stats.truncexpon.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_TRUNCEXPON_ISF = "stats.truncexpon.isf"
+#: Mean of the truncated exponential distribution, as scipy.stats.truncexpon.mean(b, loc=0, scale=1), elementwise over the broadcast of b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_TRUNCEXPON_MEAN = "stats.truncexpon.mean"
+#: Variance of the truncated exponential distribution, as scipy.stats.truncexpon.var(b, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_TRUNCEXPON_VAR = "stats.truncexpon.var"
+#: Standard deviation of the truncated exponential distribution, as scipy.stats.truncexpon.std(b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_TRUNCEXPON_STD = "stats.truncexpon.std"
+#: Median of the truncated exponential distribution, as scipy.stats.truncexpon.median(b, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_TRUNCEXPON_MEDIAN = "stats.truncexpon.median"
+#: Ends of the support of the truncated exponential distribution, as scipy.stats.truncexpon.support(b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_TRUNCEXPON_SUPPORT = "stats.truncexpon.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the truncated exponential distribution, as scipy.stats.truncexpon.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_TRUNCEXPON_INTERVAL = "stats.truncexpon.interval"
+#: Moments of the truncated exponential distribution by letter, as scipy.stats.truncexpon.stats(b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_TRUNCEXPON_STATS = "stats.truncexpon.stats"
+#: Non-central moment of the truncated exponential distribution, as scipy.stats.truncexpon.moment(order, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_TRUNCEXPON_MOMENT = "stats.truncexpon.moment"
+#: Differential entropy of the truncated exponential distribution, as scipy.stats.truncexpon.entropy(b, loc=0, scale=1).
+comptime FN_STATS_TRUNCEXPON_ENTROPY = "stats.truncexpon.entropy"
+#: Expected value of a function of x over [lb, ub] under the truncated exponential distribution, as scipy.stats.truncexpon.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_TRUNCEXPON_EXPECT = "stats.truncexpon.expect"
+#: Random draws from the truncated exponential distribution, float64, with the arguments of scipy.stats.truncexpon.rvs(b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_TRUNCEXPON_RVS = "stats.truncexpon.rvs"
+#: Estimate of the parameters of the truncated exponential distribution from data, as scipy.stats.truncexpon.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_TRUNCEXPON_FIT = "stats.truncexpon.fit"
+#: Negative log likelihood of a sample under the truncated exponential distribution, as scipy.stats.truncexpon.nnlf(theta, x): minus the sum of logpdf(x, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_TRUNCEXPON_NNLF = "stats.truncexpon.nnlf"
 #: Probability density function of the truncated normal distribution, as scipy.stats.truncnorm.pdf(x, a, b, loc=0, scale=1): exp(-z^2 / 2) / (sqrt(2 pi) (ndtr(b) - ndtr(a)) scale); 0 outside the support.
 comptime FN_STATS_TRUNCNORM_PDF = "stats.truncnorm.pdf"
 #: Logarithm of the density of the truncated normal distribution, as scipy.stats.truncnorm.logpdf(x, a, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -4937,10 +8349,136 @@ comptime FN_STATS_TRUNCNORM_ENTROPY = "stats.truncnorm.entropy"
 comptime FN_STATS_TRUNCNORM_EXPECT = "stats.truncnorm.expect"
 #: Random draws from the truncated normal distribution, float64, with the arguments of scipy.stats.truncnorm.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_TRUNCNORM_RVS = "stats.truncnorm.rvs"
-#: Estimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.truncnorm.fit([1.0, 7.0], f0=-2.0, f1=2.0, floc=0) is (-2.0, 2.0, 0.0, 5.0) to three places.
+#: Estimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.truncnorm.fit([1.0, 7.0], f0=-2.0, f1=2.0, floc=0) is (-2.0, 2.0, 0.0, 5.0) to three places.
 comptime FN_STATS_TRUNCNORM_FIT = "stats.truncnorm.fit"
 #: Negative log likelihood of a sample under the truncated normal distribution, as scipy.stats.truncnorm.nnlf(theta, x): minus the sum of logpdf(x, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_TRUNCNORM_NNLF = "stats.truncnorm.nnlf"
+#: Probability density function of the truncated Pareto distribution, as scipy.stats.truncpareto.pdf(x, b, c, loc=0, scale=1): b z^(-b - 1) / ((1 - c^-b) scale); 0 outside the support.
+comptime FN_STATS_TRUNCPARETO_PDF = "stats.truncpareto.pdf"
+#: Logarithm of the density of the truncated Pareto distribution, as scipy.stats.truncpareto.logpdf(x, b, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_TRUNCPARETO_LOGPDF = "stats.truncpareto.logpdf"
+#: Cumulative distribution function of the truncated Pareto distribution, as scipy.stats.truncpareto.cdf(x, b, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: (1 - z^-b) / (1 - c^-b) for 1 <= z <= c, z = (x - loc) / scale. NaN where scale is not positive, b is 0 or c is not above 1. The same bits on every device. Example: stats.truncpareto.cdf(1.6, 1.0, 2.0) is 0.75.
+comptime FN_STATS_TRUNCPARETO_CDF = "stats.truncpareto.cdf"
+#: Logarithm of the cumulative distribution function of the truncated Pareto distribution, as scipy.stats.truncpareto.logcdf(x, b, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_TRUNCPARETO_LOGCDF = "stats.truncpareto.logcdf"
+#: Survival function (1 - cdf) of the truncated Pareto distribution, as scipy.stats.truncpareto.sf(x, b, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_TRUNCPARETO_SF = "stats.truncpareto.sf"
+#: Logarithm of the survival function of the truncated Pareto distribution, as scipy.stats.truncpareto.logsf(x, b, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_TRUNCPARETO_LOGSF = "stats.truncpareto.logsf"
+#: Percent point function (the inverse of cdf) of the truncated Pareto distribution, as scipy.stats.truncpareto.ppf(q, b, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_TRUNCPARETO_PPF = "stats.truncpareto.ppf"
+#: Inverse survival function of the truncated Pareto distribution, as scipy.stats.truncpareto.isf(q, b, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_TRUNCPARETO_ISF = "stats.truncpareto.isf"
+#: Mean of the truncated Pareto distribution, as scipy.stats.truncpareto.mean(b, c, loc=0, scale=1), elementwise over the broadcast of b, c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_TRUNCPARETO_MEAN = "stats.truncpareto.mean"
+#: Variance of the truncated Pareto distribution, as scipy.stats.truncpareto.var(b, c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_TRUNCPARETO_VAR = "stats.truncpareto.var"
+#: Standard deviation of the truncated Pareto distribution, as scipy.stats.truncpareto.std(b, c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_TRUNCPARETO_STD = "stats.truncpareto.std"
+#: Median of the truncated Pareto distribution, as scipy.stats.truncpareto.median(b, c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_TRUNCPARETO_MEDIAN = "stats.truncpareto.median"
+#: Ends of the support of the truncated Pareto distribution, as scipy.stats.truncpareto.support(b, c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_TRUNCPARETO_SUPPORT = "stats.truncpareto.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the truncated Pareto distribution, as scipy.stats.truncpareto.interval(confidence, b, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_TRUNCPARETO_INTERVAL = "stats.truncpareto.interval"
+#: Moments of the truncated Pareto distribution by letter, as scipy.stats.truncpareto.stats(b, c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_TRUNCPARETO_STATS = "stats.truncpareto.stats"
+#: Non-central moment of the truncated Pareto distribution, as scipy.stats.truncpareto.moment(order, b, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_TRUNCPARETO_MOMENT = "stats.truncpareto.moment"
+#: Differential entropy of the truncated Pareto distribution, as scipy.stats.truncpareto.entropy(b, c, loc=0, scale=1).
+comptime FN_STATS_TRUNCPARETO_ENTROPY = "stats.truncpareto.entropy"
+#: Expected value of a function of x over [lb, ub] under the truncated Pareto distribution, as scipy.stats.truncpareto.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_TRUNCPARETO_EXPECT = "stats.truncpareto.expect"
+#: Random draws from the truncated Pareto distribution, float64, with the arguments of scipy.stats.truncpareto.rvs(b, c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_TRUNCPARETO_RVS = "stats.truncpareto.rvs"
+#: Estimate of the parameters of the truncated Pareto distribution from data, as scipy.stats.truncpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_TRUNCPARETO_FIT = "stats.truncpareto.fit"
+#: Negative log likelihood of a sample under the truncated Pareto distribution, as scipy.stats.truncpareto.nnlf(theta, x): minus the sum of logpdf(x, b, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_TRUNCPARETO_NNLF = "stats.truncpareto.nnlf"
+#: Probability density function of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.pdf(x, c, a, b, loc=0, scale=1): c z^(c - 1) exp(-z^c) / ((exp(-a^c) - exp(-b^c)) scale); 0 outside the support.
+comptime FN_STATS_TRUNCWEIBULL_MIN_PDF = "stats.truncweibull_min.pdf"
+#: Logarithm of the density of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.logpdf(x, c, a, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_TRUNCWEIBULL_MIN_LOGPDF = "stats.truncweibull_min.logpdf"
+#: Cumulative distribution function of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.cdf(x, c, a, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: (exp(-a^c) - exp(-z^c)) / (exp(-a^c) - exp(-b^c)) for a <= z <= b, z = (x - loc) / scale. NaN where scale or c is not positive, a is negative or b is not above a. The same bits on every device. Example: stats.truncweibull_min.cdf(1.0, 2.0, 0.0, 1.0) is 1.0.
+comptime FN_STATS_TRUNCWEIBULL_MIN_CDF = "stats.truncweibull_min.cdf"
+#: Logarithm of the cumulative distribution function of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.logcdf(x, c, a, b, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_TRUNCWEIBULL_MIN_LOGCDF = "stats.truncweibull_min.logcdf"
+#: Survival function (1 - cdf) of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.sf(x, c, a, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_TRUNCWEIBULL_MIN_SF = "stats.truncweibull_min.sf"
+#: Logarithm of the survival function of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.logsf(x, c, a, b, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_TRUNCWEIBULL_MIN_LOGSF = "stats.truncweibull_min.logsf"
+#: Percent point function (the inverse of cdf) of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.ppf(q, c, a, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_TRUNCWEIBULL_MIN_PPF = "stats.truncweibull_min.ppf"
+#: Inverse survival function of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.isf(q, c, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_TRUNCWEIBULL_MIN_ISF = "stats.truncweibull_min.isf"
+#: Mean of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.mean(c, a, b, loc=0, scale=1), elementwise over the broadcast of c, a, b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_TRUNCWEIBULL_MIN_MEAN = "stats.truncweibull_min.mean"
+#: Variance of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.var(c, a, b, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_TRUNCWEIBULL_MIN_VAR = "stats.truncweibull_min.var"
+#: Standard deviation of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.std(c, a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_TRUNCWEIBULL_MIN_STD = "stats.truncweibull_min.std"
+#: Median of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.median(c, a, b, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_TRUNCWEIBULL_MIN_MEDIAN = "stats.truncweibull_min.median"
+#: Ends of the support of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.support(c, a, b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_TRUNCWEIBULL_MIN_SUPPORT = "stats.truncweibull_min.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.interval(confidence, c, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_TRUNCWEIBULL_MIN_INTERVAL = "stats.truncweibull_min.interval"
+#: Moments of the doubly truncated Weibull minimum distribution by letter, as scipy.stats.truncweibull_min.stats(c, a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_TRUNCWEIBULL_MIN_STATS = "stats.truncweibull_min.stats"
+#: Non-central moment of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.moment(order, c, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_TRUNCWEIBULL_MIN_MOMENT = "stats.truncweibull_min.moment"
+#: Differential entropy of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.entropy(c, a, b, loc=0, scale=1).
+comptime FN_STATS_TRUNCWEIBULL_MIN_ENTROPY = "stats.truncweibull_min.entropy"
+#: Expected value of a function of x over [lb, ub] under the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_TRUNCWEIBULL_MIN_EXPECT = "stats.truncweibull_min.expect"
+#: Random draws from the doubly truncated Weibull minimum distribution, float64, with the arguments of scipy.stats.truncweibull_min.rvs(c, a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_TRUNCWEIBULL_MIN_RVS = "stats.truncweibull_min.rvs"
+#: Estimate of the parameters of the doubly truncated Weibull minimum distribution from data, as scipy.stats.truncweibull_min.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_TRUNCWEIBULL_MIN_FIT = "stats.truncweibull_min.fit"
+#: Negative log likelihood of a sample under the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.nnlf(theta, x): minus the sum of logpdf(x, c, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_TRUNCWEIBULL_MIN_NNLF = "stats.truncweibull_min.nnlf"
+#: Probability density function of the Tukey lambda distribution, as scipy.stats.tukeylambda.pdf(x, lam, loc=0, scale=1): 1 / ((p^(lam - 1) + (1 - p)^(lam - 1)) scale) at that p; 0 outside the support.
+comptime FN_STATS_TUKEYLAMBDA_PDF = "stats.tukeylambda.pdf"
+#: Logarithm of the density of the Tukey lambda distribution, as scipy.stats.tukeylambda.logpdf(x, lam, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_TUKEYLAMBDA_LOGPDF = "stats.tukeylambda.logpdf"
+#: Cumulative distribution function of the Tukey lambda distribution, as scipy.stats.tukeylambda.cdf(x, lam, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the p with (p^lam - (1 - p)^lam) / lam = z, z = (x - loc) / scale. NaN where scale is not positive or lam is not finite. The same bits on every device. Example: stats.tukeylambda.cdf(0.5, 1.0) is 0.75.
+comptime FN_STATS_TUKEYLAMBDA_CDF = "stats.tukeylambda.cdf"
+#: Logarithm of the cumulative distribution function of the Tukey lambda distribution, as scipy.stats.tukeylambda.logcdf(x, lam, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_TUKEYLAMBDA_LOGCDF = "stats.tukeylambda.logcdf"
+#: Survival function (1 - cdf) of the Tukey lambda distribution, as scipy.stats.tukeylambda.sf(x, lam, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_TUKEYLAMBDA_SF = "stats.tukeylambda.sf"
+#: Logarithm of the survival function of the Tukey lambda distribution, as scipy.stats.tukeylambda.logsf(x, lam, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_TUKEYLAMBDA_LOGSF = "stats.tukeylambda.logsf"
+#: Percent point function (the inverse of cdf) of the Tukey lambda distribution, as scipy.stats.tukeylambda.ppf(q, lam, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_TUKEYLAMBDA_PPF = "stats.tukeylambda.ppf"
+#: Inverse survival function of the Tukey lambda distribution, as scipy.stats.tukeylambda.isf(q, lam, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_TUKEYLAMBDA_ISF = "stats.tukeylambda.isf"
+#: Mean of the Tukey lambda distribution, as scipy.stats.tukeylambda.mean(lam, loc=0, scale=1), elementwise over the broadcast of lam, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_TUKEYLAMBDA_MEAN = "stats.tukeylambda.mean"
+#: Variance of the Tukey lambda distribution, as scipy.stats.tukeylambda.var(lam, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_TUKEYLAMBDA_VAR = "stats.tukeylambda.var"
+#: Standard deviation of the Tukey lambda distribution, as scipy.stats.tukeylambda.std(lam, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_TUKEYLAMBDA_STD = "stats.tukeylambda.std"
+#: Median of the Tukey lambda distribution, as scipy.stats.tukeylambda.median(lam, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_TUKEYLAMBDA_MEDIAN = "stats.tukeylambda.median"
+#: Ends of the support of the Tukey lambda distribution, as scipy.stats.tukeylambda.support(lam, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_TUKEYLAMBDA_SUPPORT = "stats.tukeylambda.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Tukey lambda distribution, as scipy.stats.tukeylambda.interval(confidence, lam, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_TUKEYLAMBDA_INTERVAL = "stats.tukeylambda.interval"
+#: Moments of the Tukey lambda distribution by letter, as scipy.stats.tukeylambda.stats(lam, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_TUKEYLAMBDA_STATS = "stats.tukeylambda.stats"
+#: Non-central moment of the Tukey lambda distribution, as scipy.stats.tukeylambda.moment(order, lam, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_TUKEYLAMBDA_MOMENT = "stats.tukeylambda.moment"
+#: Differential entropy of the Tukey lambda distribution, as scipy.stats.tukeylambda.entropy(lam, loc=0, scale=1).
+comptime FN_STATS_TUKEYLAMBDA_ENTROPY = "stats.tukeylambda.entropy"
+#: Expected value of a function of x over [lb, ub] under the Tukey lambda distribution, as scipy.stats.tukeylambda.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_TUKEYLAMBDA_EXPECT = "stats.tukeylambda.expect"
+#: Random draws from the Tukey lambda distribution, float64, with the arguments of scipy.stats.tukeylambda.rvs(lam, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_TUKEYLAMBDA_RVS = "stats.tukeylambda.rvs"
+#: Estimate of the parameters of the Tukey lambda distribution from data, as scipy.stats.tukeylambda.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_TUKEYLAMBDA_FIT = "stats.tukeylambda.fit"
+#: Negative log likelihood of a sample under the Tukey lambda distribution, as scipy.stats.tukeylambda.nnlf(theta, x): minus the sum of logpdf(x, lam, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_TUKEYLAMBDA_NNLF = "stats.tukeylambda.nnlf"
 #: Probability density function of the uniform distribution, as scipy.stats.uniform.pdf(x, loc=0, scale=1): 1 / scale on [loc, loc + scale]; 0 outside the support.
 comptime FN_STATS_UNIFORM_PDF = "stats.uniform.pdf"
 #: Logarithm of the density of the uniform distribution, as scipy.stats.uniform.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -4979,7 +8517,9 @@ comptime FN_STATS_UNIFORM_ENTROPY = "stats.uniform.entropy"
 comptime FN_STATS_UNIFORM_EXPECT = "stats.uniform.expect"
 #: Random draws from the uniform distribution, float64, with the arguments of scipy.stats.uniform.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_UNIFORM_RVS = "stats.uniform.rvs"
-#: Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
+#: Random points of the unit sphere (scipy.stats.uniform_direction.rvs), float64: dim normal draws over their length, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). In one dimension each draw is 1 or -1. Example: stats.uniform_direction.rvs(3, size=5, random_state=0) gives five rows of length 1.
+comptime FN_STATS_UNIFORM_DIRECTION_RVS = "stats.uniform_direction.rvs"
+#: Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
 comptime FN_STATS_UNIFORM_FIT = "stats.uniform.fit"
 #: Negative log likelihood of a sample under the uniform distribution, as scipy.stats.uniform.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_UNIFORM_NNLF = "stats.uniform.nnlf"
@@ -5033,10 +8573,94 @@ comptime FN_STATS_VONMISES_FISHER_RVS = "stats.vonmises_fisher.rvs"
 comptime FN_STATS_VONMISES_FISHER_ENTROPY = "stats.vonmises_fisher.entropy"
 #: The von Mises-Fisher distribution of greatest likelihood for unit vectors (scipy.stats.vonmises_fisher.fit), as (mu, kappa), float64: mu the direction of their mean, kappa the concentration, between 1e-8 and 1e9, whose mean has the same length. The same bits come out on the CPU and on every GPU. Example: stats.vonmises_fisher.fit([[0.8, 0.6, 0], [0.8, -0.6, 0]]) has mu [1, 0, 0].
 comptime FN_STATS_VONMISES_FISHER_FIT = "stats.vonmises_fisher.fit"
-#: Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
+#: Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
 comptime FN_STATS_VONMISES_FIT = "stats.vonmises.fit"
 #: Negative log likelihood of a sample under the von Mises distribution, as scipy.stats.vonmises.nnlf(theta, x): minus the sum of logpdf(x, kappa, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_VONMISES_NNLF = "stats.vonmises.nnlf"
+#: Probability density function of the von Mises on the line distribution, as scipy.stats.vonmises_line.pdf(x, kappa, loc=0, scale=1): exp(kappa cos(z)) / (2 pi i0(kappa) scale); 0 outside the support.
+comptime FN_STATS_VONMISES_LINE_PDF = "stats.vonmises_line.pdf"
+#: Logarithm of the density of the von Mises on the line distribution, as scipy.stats.vonmises_line.logpdf(x, kappa, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_VONMISES_LINE_LOGPDF = "stats.vonmises_line.logpdf"
+#: Cumulative distribution function of the von Mises on the line distribution, as scipy.stats.vonmises_line.cdf(x, kappa, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of the density from -pi, for -pi <= z <= pi, z = (x - loc) / scale. NaN where scale is not positive or kappa is negative. The same bits on every device. Example: stats.vonmises_line.cdf(0.0, 1.0) is 0.5.
+comptime FN_STATS_VONMISES_LINE_CDF = "stats.vonmises_line.cdf"
+#: Logarithm of the cumulative distribution function of the von Mises on the line distribution, as scipy.stats.vonmises_line.logcdf(x, kappa, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_VONMISES_LINE_LOGCDF = "stats.vonmises_line.logcdf"
+#: Survival function (1 - cdf) of the von Mises on the line distribution, as scipy.stats.vonmises_line.sf(x, kappa, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_VONMISES_LINE_SF = "stats.vonmises_line.sf"
+#: Logarithm of the survival function of the von Mises on the line distribution, as scipy.stats.vonmises_line.logsf(x, kappa, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_VONMISES_LINE_LOGSF = "stats.vonmises_line.logsf"
+#: Percent point function (the inverse of cdf) of the von Mises on the line distribution, as scipy.stats.vonmises_line.ppf(q, kappa, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_VONMISES_LINE_PPF = "stats.vonmises_line.ppf"
+#: Inverse survival function of the von Mises on the line distribution, as scipy.stats.vonmises_line.isf(q, kappa, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_VONMISES_LINE_ISF = "stats.vonmises_line.isf"
+#: Mean of the von Mises on the line distribution, as scipy.stats.vonmises_line.mean(kappa, loc=0, scale=1), elementwise over the broadcast of kappa, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_VONMISES_LINE_MEAN = "stats.vonmises_line.mean"
+#: Variance of the von Mises on the line distribution, as scipy.stats.vonmises_line.var(kappa, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_VONMISES_LINE_VAR = "stats.vonmises_line.var"
+#: Standard deviation of the von Mises on the line distribution, as scipy.stats.vonmises_line.std(kappa, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_VONMISES_LINE_STD = "stats.vonmises_line.std"
+#: Median of the von Mises on the line distribution, as scipy.stats.vonmises_line.median(kappa, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_VONMISES_LINE_MEDIAN = "stats.vonmises_line.median"
+#: Ends of the support of the von Mises on the line distribution, as scipy.stats.vonmises_line.support(kappa, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_VONMISES_LINE_SUPPORT = "stats.vonmises_line.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the von Mises on the line distribution, as scipy.stats.vonmises_line.interval(confidence, kappa, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_VONMISES_LINE_INTERVAL = "stats.vonmises_line.interval"
+#: Moments of the von Mises on the line distribution by letter, as scipy.stats.vonmises_line.stats(kappa, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_VONMISES_LINE_STATS = "stats.vonmises_line.stats"
+#: Non-central moment of the von Mises on the line distribution, as scipy.stats.vonmises_line.moment(order, kappa, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_VONMISES_LINE_MOMENT = "stats.vonmises_line.moment"
+#: Differential entropy of the von Mises on the line distribution, as scipy.stats.vonmises_line.entropy(kappa, loc=0, scale=1).
+comptime FN_STATS_VONMISES_LINE_ENTROPY = "stats.vonmises_line.entropy"
+#: Expected value of a function of x over [lb, ub] under the von Mises on the line distribution, as scipy.stats.vonmises_line.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_VONMISES_LINE_EXPECT = "stats.vonmises_line.expect"
+#: Random draws from the von Mises on the line distribution, float64, with the arguments of scipy.stats.vonmises_line.rvs(kappa, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_VONMISES_LINE_RVS = "stats.vonmises_line.rvs"
+#: Estimate of the parameters of the von Mises on the line distribution from data, as scipy.stats.vonmises_line.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.vonmises_line.fit([-0.5, 0.5], f0=1, fscale=1) is (1.0, 0.0, 1.0) to three places.
+comptime FN_STATS_VONMISES_LINE_FIT = "stats.vonmises_line.fit"
+#: Negative log likelihood of a sample under the von Mises on the line distribution, as scipy.stats.vonmises_line.nnlf(theta, x): minus the sum of logpdf(x, kappa, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_VONMISES_LINE_NNLF = "stats.vonmises_line.nnlf"
+#: Probability density function of the Wald distribution, as scipy.stats.wald.pdf(x, loc=0, scale=1): exp(-(z - 1)^2 / (2 z)) / (sqrt(2 pi z^3) scale); 0 outside the support.
+comptime FN_STATS_WALD_PDF = "stats.wald.pdf"
+#: Logarithm of the density of the Wald distribution, as scipy.stats.wald.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_WALD_LOGPDF = "stats.wald.logpdf"
+#: Cumulative distribution function of the Wald distribution, as scipy.stats.wald.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: ndtr((z - 1) / sqrt(z)) + exp(2) ndtr(-(z + 1) / sqrt(z)) for z > 0, the inverse Gaussian law of mean 1, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.wald.cdf(1.0) is 0.5 + exp(2) ndtr(-2) = 0.6681020012232 to thirteen places.
+comptime FN_STATS_WALD_CDF = "stats.wald.cdf"
+#: Logarithm of the cumulative distribution function of the Wald distribution, as scipy.stats.wald.logcdf(x, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_WALD_LOGCDF = "stats.wald.logcdf"
+#: Survival function (1 - cdf) of the Wald distribution, as scipy.stats.wald.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_WALD_SF = "stats.wald.sf"
+#: Logarithm of the survival function of the Wald distribution, as scipy.stats.wald.logsf(x, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_WALD_LOGSF = "stats.wald.logsf"
+#: Percent point function (the inverse of cdf) of the Wald distribution, as scipy.stats.wald.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_WALD_PPF = "stats.wald.ppf"
+#: Inverse survival function of the Wald distribution, as scipy.stats.wald.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_WALD_ISF = "stats.wald.isf"
+#: Mean of the Wald distribution, as scipy.stats.wald.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_WALD_MEAN = "stats.wald.mean"
+#: Variance of the Wald distribution, as scipy.stats.wald.var(loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_WALD_VAR = "stats.wald.var"
+#: Standard deviation of the Wald distribution, as scipy.stats.wald.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_WALD_STD = "stats.wald.std"
+#: Median of the Wald distribution, as scipy.stats.wald.median(loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_WALD_MEDIAN = "stats.wald.median"
+#: Ends of the support of the Wald distribution, as scipy.stats.wald.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_WALD_SUPPORT = "stats.wald.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the Wald distribution, as scipy.stats.wald.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_WALD_INTERVAL = "stats.wald.interval"
+#: Moments of the Wald distribution by letter, as scipy.stats.wald.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_WALD_STATS = "stats.wald.stats"
+#: Non-central moment of the Wald distribution, as scipy.stats.wald.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_WALD_MOMENT = "stats.wald.moment"
+#: Differential entropy of the Wald distribution, as scipy.stats.wald.entropy(loc=0, scale=1).
+comptime FN_STATS_WALD_ENTROPY = "stats.wald.entropy"
+#: Expected value of a function of x over [lb, ub] under the Wald distribution, as scipy.stats.wald.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_WALD_EXPECT = "stats.wald.expect"
+#: Random draws from the Wald distribution, float64, with the arguments of scipy.stats.wald.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_WALD_RVS = "stats.wald.rvs"
+#: Estimate of the parameters of the Wald distribution from data, as scipy.stats.wald.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_WALD_FIT = "stats.wald.fit"
+#: Negative log likelihood of a sample under the Wald distribution, as scipy.stats.wald.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_WALD_NNLF = "stats.wald.nnlf"
 #: Probability density function of the Weibull maximum distribution, as scipy.stats.weibull_max.pdf(x, c, loc=0, scale=1): c (-z)^(c - 1) exp(-(-z)^c) / scale; 0 outside the support.
 comptime FN_STATS_WEIBULL_MAX_PDF = "stats.weibull_max.pdf"
 #: Logarithm of the density of the Weibull maximum distribution, as scipy.stats.weibull_max.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
@@ -5075,7 +8699,7 @@ comptime FN_STATS_WEIBULL_MAX_ENTROPY = "stats.weibull_max.entropy"
 comptime FN_STATS_WEIBULL_MAX_EXPECT = "stats.weibull_max.expect"
 #: Random draws from the Weibull maximum distribution, float64, with the arguments of scipy.stats.weibull_max.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_WEIBULL_MAX_RVS = "stats.weibull_max.rvs"
-#: Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+#: Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
 comptime FN_STATS_WEIBULL_MAX_FIT = "stats.weibull_max.fit"
 #: Negative log likelihood of a sample under the Weibull maximum distribution, as scipy.stats.weibull_max.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_WEIBULL_MAX_NNLF = "stats.weibull_max.nnlf"
@@ -5117,7 +8741,7 @@ comptime FN_STATS_WEIBULL_MIN_ENTROPY = "stats.weibull_min.entropy"
 comptime FN_STATS_WEIBULL_MIN_EXPECT = "stats.weibull_min.expect"
 #: Random draws from the Weibull minimum distribution, float64, with the arguments of scipy.stats.weibull_min.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 comptime FN_STATS_WEIBULL_MIN_RVS = "stats.weibull_min.rvs"
-#: Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+#: Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
 comptime FN_STATS_WEIBULL_MIN_FIT = "stats.weibull_min.fit"
 #: Negative log likelihood of a sample under the Weibull minimum distribution, as scipy.stats.weibull_min.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_WEIBULL_MIN_NNLF = "stats.weibull_min.nnlf"
@@ -5135,6 +8759,102 @@ comptime FN_STATS_WISHART_ENTROPY = "stats.wishart.entropy"
 comptime FN_STATS_WISHART_MEAN = "stats.wishart.mean"
 #: Variance of each element of the Wishart distribution (scipy.stats.wishart.var), float64. Example: stats.wishart.var(3, [[2, 1], [1, 2]]) is [[24, 15], [15, 24]].
 comptime FN_STATS_WISHART_VAR = "stats.wishart.var"
+#: Probability density function of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.pdf(x, c, loc=0, scale=1): (1 - c^2) / (2 pi (1 + c^2 - 2 c cos(z)) scale); 0 outside the support.
+comptime FN_STATS_WRAPCAUCHY_PDF = "stats.wrapcauchy.pdf"
+#: Logarithm of the density of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+comptime FN_STATS_WRAPCAUCHY_LOGPDF = "stats.wrapcauchy.logpdf"
+#: Cumulative distribution function of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: arctan((1 + c) / (1 - c) tan(z / 2)) / pi for 0 <= z <= pi, and 1 less its mirror's up to 2 pi, z = (x - loc) / scale. NaN where scale is not positive or c is outside (0, 1). The same bits on every device. Example: stats.wrapcauchy.cdf(math.pi, 0.5) is 0.5.
+comptime FN_STATS_WRAPCAUCHY_CDF = "stats.wrapcauchy.cdf"
+#: Logarithm of the cumulative distribution function of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.logcdf(x, c, loc=0, scale=1); -inf below the support.
+comptime FN_STATS_WRAPCAUCHY_LOGCDF = "stats.wrapcauchy.logcdf"
+#: Survival function (1 - cdf) of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_WRAPCAUCHY_SF = "stats.wrapcauchy.sf"
+#: Logarithm of the survival function of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.logsf(x, c, loc=0, scale=1); -inf above the support.
+comptime FN_STATS_WRAPCAUCHY_LOGSF = "stats.wrapcauchy.logsf"
+#: Percent point function (the inverse of cdf) of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+comptime FN_STATS_WRAPCAUCHY_PPF = "stats.wrapcauchy.ppf"
+#: Inverse survival function of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
+comptime FN_STATS_WRAPCAUCHY_ISF = "stats.wrapcauchy.isf"
+#: Mean of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_WRAPCAUCHY_MEAN = "stats.wrapcauchy.mean"
+#: Variance of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.var(c, loc=0, scale=1): +inf where the second moment diverges.
+comptime FN_STATS_WRAPCAUCHY_VAR = "stats.wrapcauchy.var"
+#: Standard deviation of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
+comptime FN_STATS_WRAPCAUCHY_STD = "stats.wrapcauchy.std"
+#: Median of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.median(c, loc=0, scale=1): ppf(0.5).
+comptime FN_STATS_WRAPCAUCHY_MEDIAN = "stats.wrapcauchy.median"
+#: Ends of the support of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+comptime FN_STATS_WRAPCAUCHY_SUPPORT = "stats.wrapcauchy.support"
+#: Interval with equal areas around the median that holds the fraction confidence of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
+comptime FN_STATS_WRAPCAUCHY_INTERVAL = "stats.wrapcauchy.interval"
+#: Moments of the wrapped Cauchy distribution by letter, as scipy.stats.wrapcauchy.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_WRAPCAUCHY_STATS = "stats.wrapcauchy.stats"
+#: Non-central moment of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
+comptime FN_STATS_WRAPCAUCHY_MOMENT = "stats.wrapcauchy.moment"
+#: Differential entropy of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.entropy(c, loc=0, scale=1).
+comptime FN_STATS_WRAPCAUCHY_ENTROPY = "stats.wrapcauchy.entropy"
+#: Expected value of a function of x over [lb, ub] under the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+comptime FN_STATS_WRAPCAUCHY_EXPECT = "stats.wrapcauchy.expect"
+#: Random draws from the wrapped Cauchy distribution, float64, with the arguments of scipy.stats.wrapcauchy.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+comptime FN_STATS_WRAPCAUCHY_RVS = "stats.wrapcauchy.rvs"
+#: Estimate of the parameters of the wrapped Cauchy distribution from data, as scipy.stats.wrapcauchy.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.
+comptime FN_STATS_WRAPCAUCHY_FIT = "stats.wrapcauchy.fit"
+#: Negative log likelihood of a sample under the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+comptime FN_STATS_WRAPCAUCHY_NNLF = "stats.wrapcauchy.nnlf"
+#: Probability mass function of the Yule-Simon distribution, as scipy.stats.yulesimon.pmf(k, alpha, loc=0): alpha beta(k, alpha + 1), k >= 1, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where alpha is not positive. The same bits on every device. Example: stats.yulesimon.pmf(1, 1.0) is 0.5.
+comptime FN_STATS_YULESIMON_PMF = "stats.yulesimon.pmf"
+#: Logarithm of the probability mass function of the Yule-Simon distribution, as scipy.stats.yulesimon.logpmf(k, alpha, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0.
+comptime FN_STATS_YULESIMON_LOGPMF = "stats.yulesimon.logpmf"
+#: Cumulative distribution function of the Yule-Simon distribution, as scipy.stats.yulesimon.cdf(k, alpha, loc=0) (k rounded down to an integer): 1 - k beta(k, alpha + 1).
+comptime FN_STATS_YULESIMON_CDF = "stats.yulesimon.cdf"
+#: Survival function (1 - cdf) of the Yule-Simon distribution, as scipy.stats.yulesimon.sf(k, alpha, loc=0), computed directly, so a small upper tail keeps its digits.
+comptime FN_STATS_YULESIMON_SF = "stats.yulesimon.sf"
+#: Percent point function (inverse of cdf) of the Yule-Simon distribution, as scipy.stats.yulesimon.ppf(q, alpha, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].
+comptime FN_STATS_YULESIMON_PPF = "stats.yulesimon.ppf"
+#: Mean of the Yule-Simon distribution, as scipy.stats.yulesimon.mean(alpha, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges.
+comptime FN_STATS_YULESIMON_MEAN = "stats.yulesimon.mean"
+#: Variance of the Yule-Simon distribution, as scipy.stats.yulesimon.var(alpha, loc=0).
+comptime FN_STATS_YULESIMON_VAR = "stats.yulesimon.var"
+#: Standard deviation of the Yule-Simon distribution, as scipy.stats.yulesimon.std(alpha, loc=0): the square root of var.
+comptime FN_STATS_YULESIMON_STD = "stats.yulesimon.std"
+#: Moments of the Yule-Simon distribution by letter, as scipy.stats.yulesimon.stats(alpha, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_YULESIMON_STATS = "stats.yulesimon.stats"
+#: Probability mass function of the Zipf (zeta) distribution, as scipy.stats.zipf.pmf(k, a, loc=0): 1 / (zeta(a) k^a), k >= 1, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where a is not above 1. The same bits on every device. Example: stats.zipf.pmf(1, 2.0) is 6 / pi^2 = 0.6079271018540267.
+comptime FN_STATS_ZIPF_PMF = "stats.zipf.pmf"
+#: Logarithm of the probability mass function of the Zipf (zeta) distribution, as scipy.stats.zipf.logpmf(k, a, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0.
+comptime FN_STATS_ZIPF_LOGPMF = "stats.zipf.logpmf"
+#: Cumulative distribution function of the Zipf (zeta) distribution, as scipy.stats.zipf.cdf(k, a, loc=0) (k rounded down to an integer): 1 - zeta(a, k + 1) / zeta(a).
+comptime FN_STATS_ZIPF_CDF = "stats.zipf.cdf"
+#: Survival function (1 - cdf) of the Zipf (zeta) distribution, as scipy.stats.zipf.sf(k, a, loc=0), computed directly, so a small upper tail keeps its digits.
+comptime FN_STATS_ZIPF_SF = "stats.zipf.sf"
+#: Percent point function (inverse of cdf) of the Zipf (zeta) distribution, as scipy.stats.zipf.ppf(q, a, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].
+comptime FN_STATS_ZIPF_PPF = "stats.zipf.ppf"
+#: Mean of the Zipf (zeta) distribution, as scipy.stats.zipf.mean(a, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges.
+comptime FN_STATS_ZIPF_MEAN = "stats.zipf.mean"
+#: Variance of the Zipf (zeta) distribution, as scipy.stats.zipf.var(a, loc=0).
+comptime FN_STATS_ZIPF_VAR = "stats.zipf.var"
+#: Standard deviation of the Zipf (zeta) distribution, as scipy.stats.zipf.std(a, loc=0): the square root of var.
+comptime FN_STATS_ZIPF_STD = "stats.zipf.std"
+#: Moments of the Zipf (zeta) distribution by letter, as scipy.stats.zipf.stats(a, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_ZIPF_STATS = "stats.zipf.stats"
+#: Probability mass function of the Zipfian distribution, as scipy.stats.zipfian.pmf(k, a, n, loc=0): 1 / (H k^a), H the sum of j^-a for j = 1 .. n, 1 <= k <= n, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where a is negative or n is no integer > 0. The same bits on every device. Example: stats.zipfian.pmf(1, 1.0, 2) is 2 / 3.
+comptime FN_STATS_ZIPFIAN_PMF = "stats.zipfian.pmf"
+#: Logarithm of the probability mass function of the Zipfian distribution, as scipy.stats.zipfian.logpmf(k, a, n, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0.
+comptime FN_STATS_ZIPFIAN_LOGPMF = "stats.zipfian.logpmf"
+#: Cumulative distribution function of the Zipfian distribution, as scipy.stats.zipfian.cdf(k, a, n, loc=0) (k rounded down to an integer): the sum of j^-a for j = 1 .. k over H.
+comptime FN_STATS_ZIPFIAN_CDF = "stats.zipfian.cdf"
+#: Survival function (1 - cdf) of the Zipfian distribution, as scipy.stats.zipfian.sf(k, a, n, loc=0), summed on its own side, so a small upper tail keeps its digits.
+comptime FN_STATS_ZIPFIAN_SF = "stats.zipfian.sf"
+#: Percent point function (inverse of cdf) of the Zipfian distribution, as scipy.stats.zipfian.ppf(q, a, n, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].
+comptime FN_STATS_ZIPFIAN_PPF = "stats.zipfian.ppf"
+#: Mean of the Zipfian distribution, as scipy.stats.zipfian.mean(a, n, loc=0), elementwise over the broadcast of the arguments, float64: +inf where it diverges.
+comptime FN_STATS_ZIPFIAN_MEAN = "stats.zipfian.mean"
+#: Variance of the Zipfian distribution, as scipy.stats.zipfian.var(a, n, loc=0).
+comptime FN_STATS_ZIPFIAN_VAR = "stats.zipfian.var"
+#: Standard deviation of the Zipfian distribution, as scipy.stats.zipfian.std(a, n, loc=0): the square root of var.
+comptime FN_STATS_ZIPFIAN_STD = "stats.zipfian.std"
+#: Moments of the Zipfian distribution by letter, as scipy.stats.zipfian.stats(a, n, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+comptime FN_STATS_ZIPFIAN_STATS = "stats.zipfian.stats"
 #: Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).
 comptime FN_LOGRANK_TEST = "logrank_test"
 #: Log-rank test of whether k groups have the same survival function (lifelines' statistics.multivariate_logrank_test).

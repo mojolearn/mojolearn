@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.rayleigh.moment(order, held{:});
 d.entropy = @() mojolearn.stats.rayleigh.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.rayleigh.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.rayleigh.rvs(held{:}, varargin{:});
+d.law = struct('name', 'rayleigh', 'names', {{'loc', 'scale', 'device'}}, 'targets', {{'loc', 'scale', 'device'}});
 end

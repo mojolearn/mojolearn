@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.cauchy.moment(order, held{:});
 d.entropy = @() mojolearn.stats.cauchy.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.cauchy.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.cauchy.rvs(held{:}, varargin{:});
+d.law = struct('name', 'cauchy', 'names', {{'loc', 'scale', 'device'}}, 'targets', {{'loc', 'scale', 'device'}});
 end

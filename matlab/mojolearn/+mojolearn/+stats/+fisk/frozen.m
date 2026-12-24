@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.fisk.moment(order, held{:});
 d.entropy = @() mojolearn.stats.fisk.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.fisk.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.fisk.rvs(held{:}, varargin{:});
+d.law = struct('name', 'fisk', 'names', {{'c', 'loc', 'scale', 'device'}}, 'targets', {{'shape1', 'loc', 'scale', 'device'}});
 end

@@ -33,4 +33,5 @@ d.moment = @(order) mojolearn.stats.invgauss.moment(order, held{:});
 d.entropy = @() mojolearn.stats.invgauss.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.invgauss.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.invgauss.rvs(held{:}, varargin{:});
+d.law = struct('name', 'invgauss', 'names', {{'mu', 'loc', 'scale', 'device'}}, 'targets', {{'shape1', 'loc', 'scale', 'device'}});
 end
