@@ -1,0 +1,6 @@
+{
+  "module": "stats.vonmises_line", "template": "stats_fit",
+  "row": {"name": "vonmises_line", "title": "von Mises on the line", "code": 102, "shapes": [{"name": "kappa", "doc": "The concentration, kappa >= 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.vonmises_line.fit([-0.5, 0.5], f0=1, fscale=1) is (1.0, 0.0, 1.0) to three places."}, {"name": "nnlf"}]
+}

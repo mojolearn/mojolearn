@@ -2828,6 +2828,11 @@ def frozen_text(plans):
            "from mojo_api.values import SchemaValue",
            "from mojo_api.member import named_bool, named_float, named_int, named_integers, named_text",
            "from mojo_api.functions_generated import %s" % ", ".join(consts), ""]
+    laws = plan.frozen_laws(offered)
+    if laws:
+        made = sorted({mojo_name(n, "object") for law in laws.values() for n in (law["object"]["name"], law["object"]["makes"])})
+        out[-1:-1] = ["from mojo_api.functions import frozen_device, frozen_held",
+                      "from mojo_api.objects_generated import %s" % ", ".join(made)]
     for module, (holds, fs) in frozen.items():
         name = frozen_struct(module)
         formals, lays = frozen_formals(module, fs[0], holds)
@@ -2888,6 +2893,18 @@ def frozen_text(plans):
                     '        """%s(%s, the held arguments)."""' % (f["path"], own),
                     "        return frozen_call(self._ids[%d], %s, %s^, self.keys, self.values, self.array_keys, "
                     "self.arrays)" % (k, json.dumps(own), own)]
+        law = laws.get(module)
+        if law:
+            # (lane w805, SciPy's make_distribution(stats.gamma): the object with this one's parameters, shift and scale)
+            o = law["object"]
+            out += ["",
+                    "    def law(self) raises -> %s:" % mojo_name(o["makes"], "object"),
+                    '        """%s.%s of this distribution: its arrays are copied into the object."""' % (o["module"], o["name"]),
+                    "        return %s(%s)" % (mojo_name(o["name"], "object"), ", ".join(
+                        ["String(%s)" % json.dumps(law["name"])]
+                        + ["%s=frozen_held(self.array_keys, self.arrays, %s)" % (target, json.dumps(n))
+                           for n, target in law["names"] if n != "device"]
+                        + ["device=frozen_device(self.keys, self.values)"]))]
     return "\n".join(out) + "\n"
 
 
@@ -4392,6 +4409,9 @@ EXTERN_WORDS = (
     ("NOTICE_CATEGORY_OPTIMIZE", "MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE"),
     # audit w656a: SciPy's ConstantInputWarning (MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT: pearsonr of a constant input)
     ("NOTICE_CATEGORY_CONSTANT_INPUT", "MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT"),
+    # lane w805: SciPy's NearConstantInputWarning (pearsonr of an input all near its mean)
+    ("NOTICE_CATEGORY_NEAR_CONSTANT_INPUT", "MOJOLEARN_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT"),
+    ("NOTICE_CATEGORY_DEGENERATE_DATA", "MOJOLEARN_NOTICE_CATEGORY_DEGENERATE_DATA"),
     # lane w687 (L4; ABI 17): the direct DLPack form (mojo_api/values.mojo DLPackTensor) and a RESULT's device field
     ("CAPI_LAYOUT_DLPACK", "MOJOLEARN_LAYOUT_DLPACK"), ("CAPI_DLPACK_VERSIONED", "MOJOLEARN_DLPACK_VERSIONED"),
     ("CAPI_DLPACK_READ_ONLY", "MOJOLEARN_DLPACK_READ_ONLY"),

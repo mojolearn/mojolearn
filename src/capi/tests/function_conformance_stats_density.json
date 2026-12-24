@@ -1,0 +1,9 @@
+{
+  "source": "lane w805 (2026-12-23): the conformance cases of core/schema/functions/stats_density.json that need no saved program: the support and the refusals in words. The others are core/schema/verify_lanes.d/stats_density_w805.json's.",
+  "calls": [
+    ["stats.density_support", "by hand: 2 + 3 (0, 1)", {"ends": [0, 1], "loc": 2, "scale": 3}, {}, {"low": 2.0, "high": 5.0}, 0],
+    ["stats.density_support", "a scale that is not above 0", {"ends": [0, 1], "scale": 0}, {}, {"low": "nan", "high": "nan"}, 0],
+    ["stats.density_support", "three ends", {"ends": [0, 1, 2]}, {}, "ValueError: mojolearn.stats.density_support: ends must hold the two ends of the support"],
+    ["stats.density_ends", "a subclass's methods are not called: the two forms served", {}, {}, "TypeError: mojolearn.stats.rv_continuous: give the density as a saved program, density=mojolearn.optimize.UserObjective(program=..) of x and the shape parameters; a subclass with its own methods (_pdf, _cdf) is not called, for no function of yours runs inside a computation. A distribution of finitely many values is rv_discrete(values=(xk, pk))"]
+  ]
+}

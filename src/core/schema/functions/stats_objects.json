@@ -1,0 +1,574 @@
+{
+  "module": "stats",
+  "source": "lane w805 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md, scipy.stats): the distribution infrastructure of scipy.stats 1.18.1 (scipy/stats/_distribution_infrastructure.py, _new_distributions.py; rv_histogram of _continuous_distns.py; rv_discrete(values=) of _distn_infrastructure.py): the classes as \"objects\" that hold one array, the law, and the functions of a law behind their methods, on the typed entry core/dist_law_entry.mojo (table mojolearn.stats.objects.v1).",
+  "note": "THE C FORM: core/dist_law_entry.mojo THE REQUEST. A law is a float64 array whose first axis is core/dist_law_words.mojo's words and whose other axes are the shape of the distribution's parameters. SciPy's `method` keyword is refused in words: the core picks how a quantity is computed. SciPy's make_distribution(stats.gamma) answers a class that is then called with the shapes; here one call takes both.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.objects.v1", "host": "core/dist_law_entry.mojo dist_law_fn_entry_v1", "device": "core/dist_law_entry.mojo dist_law_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 59, "floats": 1},
+      "entry_result": true, "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "law": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers."},
+      "X": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The distribution of the random variable X (in Python the object itself, elsewhere the `law` it holds)."},
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The points, broadcast against the distribution's parameters."},
+      "y": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The upper ends: the answer is then of the range from x to y (a continuous distribution's)."},
+      "p": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The probabilities, from 0 to 1 (NaN elsewhere)."},
+      "logp": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The logarithms of the probabilities, at most 0 (NaN elsewhere)."},
+      "loc": {"role": "data", "optional": true, "default_python": "0", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "doc": "A shift of the distribution for this call (array_like; default 0)."},
+      "scale": {"role": "data", "optional": true, "default_python": "1", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "doc": "A positive scale of the distribution for this call (array_like; default 1)."},
+      "other": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The number (array_like)."},
+      "lb": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The lower bound (array_like); None is minus infinity."},
+      "ub": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The upper bound (array_like); None is infinity."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "method": {"type": "ignored", "default": null, "kind_texts": ["NotImplementedError: mojolearn.stats: method must be None; how a quantity is computed is not a choice of the call", "NotImplementedError: mojolearn.stats: method must be None; how a quantity is computed is not a choice of the call", "NotImplementedError: mojolearn.stats: method must be None; how a quantity is computed is not a choice of the call", "NotImplementedError: mojolearn.stats: method must be None; how a quantity is computed is not a choice of the call", "", "NotImplementedError: mojolearn.stats: method must be None; how a quantity is computed is not a choice of the call", "NotImplementedError: mojolearn.stats: method must be None; how a quantity is computed is not a choice of the call"], "stage": "construct", "value": "None", "doc": "Only None: every method has one way to be computed, the same on every device."},
+      "order": {"type": "number", "default": 1, "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: Argument `order` of `moment` must be a finite integer greater than or equal to 0.", "ValueError: Argument `order` of `moment` must be a finite integer greater than or equal to 0."], "stage": "construct", "value": "int", "doc": "The order of the moment, a whole number from 0."},
+      "rng": {"type": "number", "default": null, "none": 0, "none_flag_word": 57, "truncate": true, "pack": {"int": 56}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats: rng must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new seed at every call)."},
+      "size": {"type": "int_list", "default": null, "pack": {"address": 6}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.stats: a shape must be an int or a tuple of ints, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.stats: a shape must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats: a shape must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats: a shape must be an int or a tuple of ints, got {type}", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The shape of the draws, which loc and scale broadcast to; None is their own broadcast shape."}
+    }
+  },
+  "functions": [
+    {
+      "name": "distribution_pdf", "entry": {"operation": 0},
+      "doc": "Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64: the base distribution's density under the change of variable of each transformation, a mixture's the weighted sum. A discrete distribution's is infinite where it has mass. The same bits come out on the CPU and on every GPU. Example: of the law of logistic_distribution() at 0 it is 0.25.",
+      "signature": ["law", "x", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "loc", "scale"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The density at each point."}]
+    },
+    {
+      "name": "distribution_logpdf", "entry": {"operation": 1},
+      "doc": "Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)), float64, formed as a logarithm throughout. Example: of the law of uniform_distribution(0, 1) at 0.5 it is 0.",
+      "signature": ["law", "x", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "loc", "scale"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the density at each point."}]
+    },
+    {
+      "name": "distribution_pmf", "entry": {"operation": 2},
+      "doc": "Probability of each point under a discrete distribution made here (scipy.stats' X.pmf(x)), float64; 0 under a continuous one. Example: of the law of discrete_distribution([1, 2], [0.25, 0.75]) at 2 it is 0.75.",
+      "signature": ["law", "x", "loc", "*", "method", "device"], "arrays": ["law", "x", "loc"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability of each point."}]
+    },
+    {
+      "name": "distribution_logpmf", "entry": {"operation": 3},
+      "doc": "Logarithm of the probability of each point under a discrete distribution made here (scipy.stats' X.logpmf(x)), float64; minus infinity under a continuous one.",
+      "signature": ["law", "x", "loc", "*", "method", "device"], "arrays": ["law", "x", "loc"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the probability of each point."}]
+    },
+    {
+      "name": "distribution_cdf", "entry": {"operation": 4},
+      "doc": "Cumulative distribution function of a distribution made here (scipy.stats' X.cdf(x, y=None)), float64: the probability of a value at most x, or with y of one above x and at most y (its negative where y is below x). Every tail is formed from the smaller one of its base distribution. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.25.",
+      "signature": ["law", "x", "y", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "y", "loc", "scale"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability for each point."}]
+    },
+    {
+      "name": "distribution_logcdf", "entry": {"operation": 5},
+      "doc": "Logarithm of distribution_cdf (scipy.stats' X.logcdf(x, y=None)), float64, right far into the tails. Where y is below x, whose probability is negative, it is NaN (SciPy answers a complex number).",
+      "signature": ["law", "x", "y", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "y", "loc", "scale"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the probability for each point."}]
+    },
+    {
+      "name": "distribution_ccdf", "entry": {"operation": 6},
+      "doc": "Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, never formed as 1 less the other. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.75.",
+      "signature": ["law", "x", "y", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "y", "loc", "scale"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability for each point."}]
+    },
+    {
+      "name": "distribution_logccdf", "entry": {"operation": 7},
+      "doc": "Logarithm of distribution_ccdf (scipy.stats' X.logccdf(x, y=None)), float64, right far into the tails.",
+      "signature": ["law", "x", "y", "loc", "scale", "*", "method", "device"], "arrays": ["law", "x", "y", "loc", "scale"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the probability for each point."}]
+    },
+    {
+      "name": "distribution_icdf", "entry": {"operation": 8},
+      "doc": "Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float64: the least value whose probability from below is p, the ends of the support at 0 and 1. In closed form through the base distribution where there is one; for a mixture and an absolute value by a search that ends at the float64 number itself. Example: of the law of uniform_distribution(0, 2) at 0.25 it is 0.5.",
+      "signature": ["law", "p", "loc", "scale", "*", "method", "device"], "arrays": ["law", "p", "loc", "scale"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The value for each probability."}]
+    },
+    {
+      "name": "distribution_ilogcdf", "entry": {"operation": 9},
+      "doc": "Inverse of the logarithm of the cumulative distribution function (scipy.stats' X.ilogcdf(logp)), float64, for probabilities far below the smallest float64 too. Example: of the law of uniform_distribution(0, 2) at log 0.25 it is 0.5.",
+      "signature": ["law", "logp", "*", "method", "device"], "arrays": ["law", "logp"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The value for each logarithm."}]
+    },
+    {
+      "name": "distribution_iccdf", "entry": {"operation": 10},
+      "doc": "Inverse of the complementary cumulative distribution function (scipy.stats' X.iccdf(p)), float64: the value whose probability from above is p. Example: of the law of uniform_distribution(0, 2) at 0.25 it is 1.5.",
+      "signature": ["law", "p", "loc", "scale", "*", "method", "device"], "arrays": ["law", "p", "loc", "scale"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The value for each probability."}]
+    },
+    {
+      "name": "distribution_ilogccdf", "entry": {"operation": 11},
+      "doc": "Inverse of the logarithm of the complementary cumulative distribution function (scipy.stats' X.ilogccdf(logp)), float64.",
+      "signature": ["law", "logp", "*", "method", "device"], "arrays": ["law", "logp"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The value for each logarithm."}]
+    },
+    {
+      "name": "distribution_mode", "entry": {"operation": 16},
+      "doc": "The value at which the density (a discrete distribution's probability) is largest (scipy.stats' X.mode()), float64. Known for the common base distributions, shifted and scaled; else the densest of 129 quantiles, refined 22 times between its neighbours, to about the square root of the float64 precision, as a maximum allows. Example: of the law of normal_distribution(2, 1) it is 2.",
+      "signature": ["law", "*", "method", "device"], "arrays": ["law"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mode."}]
+    },
+    {
+      "name": "distribution_median", "entry": {"operation": 17},
+      "doc": "The median of a distribution made here (scipy.stats' X.median()), float64: distribution_icdf at one half. Example: of the law of uniform_distribution(0, 2) it is 1.",
+      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The median."}]
+    },
+    {
+      "name": "distribution_mean", "entry": {"operation": 18},
+      "doc": "The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed form for a base distribution, shifted and scaled, a table and a mixture of them; of any other the integral of the values over their probabilities, cut where the density has a jump or a cusp. Infinite where the integral has no end. Example: of the law of uniform_distribution(0, 2) it is 1.",
+      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean."}]
+    },
+    {
+      "name": "distribution_variance", "entry": {"operation": 19},
+      "doc": "The variance of a distribution made here (scipy.stats' X.variance()), float64, computed as distribution_mean is. Example: of the law of normal_distribution(0, 2) it is 4.",
+      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The variance."}]
+    },
+    {
+      "name": "distribution_standard_deviation", "entry": {"operation": 20},
+      "doc": "The standard deviation of a distribution made here (scipy.stats' X.standard_deviation()), float64: the root of distribution_variance.",
+      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standard deviation."}]
+    },
+    {
+      "name": "distribution_skewness", "entry": {"operation": 21},
+      "doc": "The skewness of a distribution made here (scipy.stats' X.skewness()), float64: its third standardized moment. Example: of any normal law it is 0.",
+      "signature": ["law", "*", "method", "device"], "arrays": ["law"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The skewness."}]
+    },
+    {
+      "name": "distribution_kurtosis", "entry": {"operation": 22},
+      "doc": "The kurtosis of a distribution made here (scipy.stats' X.kurtosis(convention='non-excess')), float64: its fourth standardized moment, or with 'excess' that less 3. Example: of any normal law it is 3.",
+      "signature": ["law", "*", "method", "convention", "device"], "arrays": ["law"],
+      "params": ["method", {"name": "convention", "type": "enum", "default": "non-excess", "fold": "lower", "spellings": {"non-excess": 0, "excess": 1}, "pack": {"int": 55}, "enum_text": "ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}.", "kind_texts": ["ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}.", "ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}.", "ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}.", "", "ValueError: Parameter `convention` of `kurtosis` must be one of {'non-excess', 'excess'}."], "stage": "construct", "value": "str", "doc": "'non-excess', where a normal distribution has 3, or 'excess', where it has 0."}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The kurtosis."}]
+    },
+    {
+      "name": "distribution_moment", "entry": {"operation": 23},
+      "doc": "A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')), float64: about 0, about the mean, or that over the standard deviation to the order; computed as distribution_mean is, and a discrete distribution's beyond the fourth by the sum over its whole numbers. Example: the raw moment of order 2 of the law of uniform_distribution(0, 1) is 1 / 3.",
+      "signature": ["law", "order", "kind", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"],
+      "params": ["order", {"name": "kind", "type": "enum", "default": "raw", "fold": "lower", "spellings": {"raw": 0, "central": 1, "standardized": 2}, "pack": {"int": 55}, "enum_text": "ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}.", "kind_texts": ["ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}.", "ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}.", "ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}.", "", "ValueError: Argument `kind` of `moment` must be one of {'raw', 'central', 'standardized'}."], "stage": "construct", "value": "str", "doc": "'raw', 'central' or 'standardized'."}, "method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The moment."}]
+    },
+    {
+      "name": "distribution_entropy", "entry": {"operation": 24},
+      "doc": "The differential entropy of a distribution made here, or a discrete one's entropy (scipy.stats' X.entropy()), float64: the mean of minus the log density. Example: of the law of uniform_distribution(0, 1) it is 0.",
+      "signature": ["law", "loc", "scale", "*", "method", "device"], "arrays": ["law", "loc", "scale"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The entropy."}]
+    },
+    {
+      "name": "distribution_logentropy", "entry": {"operation": 25},
+      "doc": "The logarithm of distribution_entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm SciPy answers as a complex number. Example: of the law of logistic_distribution() it is log 2.",
+      "signature": ["law", "*", "method", "device"], "arrays": ["law"], "params": ["method", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the entropy."}]
+    },
+    {
+      "name": "distribution_support", "entry": {"operation": 26},
+      "doc": "The ends of the support of a distribution made here (scipy.stats' X.support()), float64. Example: of the law of truncate(normal, 0) they are 0 and infinity.",
+      "signature": ["law", "loc", "scale", "*", "device"], "arrays": ["law", "loc", "scale"], "params": ["device"],
+      "outputs": [
+        {"name": "low", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower end."},
+        {"name": "high", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The upper end."}
+      ]
+    },
+    {
+      "name": "distribution_sample", "entry": {"operation": 27},
+      "doc": "Random draws from a distribution made here (scipy.stats' X.sample(shape=(), rng=None)), float64, of the given shape followed by that of the distribution's parameters: draw i is the value of the i-th uniform of the counter-based stream that rng seeds, so one seed gives the same draws on every device (they are not NumPy's).",
+      "signature": ["law", "shape", "*", "method", "rng", "device"], "aux_counts": [{"address": 6, "count": {"int": 54}}], "arrays": ["law"],
+      "params": [{"like": "size", "name": "shape", "doc": "The shape of the draws; None is one draw for each of the distribution's parameters."}, "method", "rng", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The draws."}]
+    },
+    {
+      "name": "distribution_stats", "entry": {"operation": 28},
+      "doc": "Moments by letter of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).stats(loc=0, scale=1, moments='mv')): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order.",
+      "signature": ["law", "loc", "scale", "moments", "*", "device"], "arrays": ["law", "loc", "scale"],
+      "texts": [{"param": "moments", "address": 6, "length": {"int": 54}}],
+      "params": [{"name": "moments", "type": "ignored", "default": "mv", "kind_texts": ["TypeError: mojolearn.stats.distribution_stats: moments must be a str, got {repr}", "TypeError: mojolearn.stats.distribution_stats: moments must be a str, got {repr}", "TypeError: mojolearn.stats.distribution_stats: moments must be a str, got {repr}", "", "TypeError: mojolearn.stats.distribution_stats: moments must be a str, got {repr}"], "stage": "construct", "value": "str", "doc": "The letters of the moments to answer: any of 'm', 'v', 's' and 'k'."}, "device"],
+      "outputs": [
+        {"name": "mean", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The mean ('m')."},
+        {"name": "variance", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The variance ('v')."},
+        {"name": "skewness", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The skewness ('s')."},
+        {"name": "kurtosis", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The excess kurtosis ('k')."}
+      ]
+    },
+    {
+      "name": "distribution_interval", "entry": {"operation": 29},
+      "doc": "The interval with equal areas on both sides that holds the given probability, of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).interval(confidence)), float64.",
+      "signature": ["law", "confidence", "loc", "scale", "*", "device"], "params": ["device"],
+      "arrays": ["law", {"like": "p", "name": "confidence", "doc": "The probability the interval holds, from 0 to 1 (array_like)."}, "loc", "scale"],
+      "outputs": [
+        {"name": "low", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower end."},
+        {"name": "high", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The upper end."}
+      ]
+    },
+    {
+      "name": "distribution_expect", "entry": {"operation": 30},
+      "doc": "The mean of x, of its square or of its logarithm over a range of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).expect), float64, in closed form bin by bin and point by point.",
+      "signature": ["law", "func", "loc", "scale", "lb", "ub", "conditional", "*", "device"], "arrays": ["law", "loc", "scale", "lb", "ub"],
+      "params": [{"name": "func", "type": "enum", "default": null, "pack": {"int": 55}, "spellings": {"identity": 0, "square": 1, "log": 2}, "enum_text": "NotImplementedError: mojolearn.stats.distribution_expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called", "kind_texts": ["NotImplementedError: mojolearn.stats.distribution_expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called", "NotImplementedError: mojolearn.stats.distribution_expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called", "NotImplementedError: mojolearn.stats.distribution_expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called", "", "", "NotImplementedError: mojolearn.stats.distribution_expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called", "NotImplementedError: mojolearn.stats.distribution_expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called"], "stage": "construct", "value": "str|None", "doc": "What to take the mean of: None or 'identity' is x, 'square' its square, 'log' its logarithm."}, {"name": "conditional", "type": "truthy", "default": false, "pack": {"int": 58}, "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether to divide by the probability of [lb, ub], which gives the mean given that x lies there."}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean."}]
+    },
+    {
+      "name": "distribution_rvs", "entry": {"operation": 31},
+      "doc": "Random draws from a histogram's distribution or from a discrete one given by its values, with the classic arguments (scipy.stats' rv_histogram(..).rvs(loc=0, scale=1, size=None, random_state=None)), float64: the draws of distribution_sample, `size` being the whole shape.",
+      "signature": ["law", "loc", "scale", "size", "random_state", "*", "device"], "aux_counts": [{"address": 6, "count": {"int": 54}}], "arrays": ["law", "loc", "scale"],
+      "params": ["size", {"like": "rng", "name": "random_state"}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The draws, of the shape size."}]
+    },
+    {
+      "name": "normal_distribution", "entry": {"operation": 32},
+      "doc": "The normal distribution of mean mu and standard deviation sigma as a law for the functions distribution_pdf, distribution_cdf and the others here, what scipy.stats.Normal(mu=, sigma=) holds. Every method answers NaN where sigma is not positive. Example: distribution_cdf(normal_distribution(1, 2), 1) is 0.5.",
+      "signature": ["mu", "sigma", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "lb", "name": "mu", "default_python": "0", "doc": "The mean (array_like; default 0)."}, {"like": "ub", "name": "sigma", "default_python": "1", "doc": "The standard deviation (array_like; default 1)."}],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "uniform_distribution", "entry": {"operation": 33},
+      "doc": "The uniform distribution from a to b as a law, what scipy.stats.Uniform(a=, b=) holds. Every method answers NaN where b is not above a. Example: distribution_mean(uniform_distribution(0, 2)) is 1.",
+      "signature": ["a", "b", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "x", "name": "a", "doc": "The lower end (array_like)."}, {"like": "x", "name": "b", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The upper end (array_like)."}],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "logistic_distribution", "entry": {"operation": 34},
+      "doc": "The standard logistic distribution as a law, what scipy.stats.Logistic() holds. Example: distribution_pdf(logistic_distribution(), 0) is 0.25.",
+      "signature": ["*", "device"], "arrays": [], "params": ["device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "binomial_distribution", "entry": {"operation": 35},
+      "doc": "The binomial distribution of n trials with probability p as a law, what scipy.stats.Binomial(n=, p=) holds. Example: distribution_pmf(binomial_distribution(2, 0.5), 1) is 0.5.",
+      "signature": ["n", "p", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "x", "name": "n", "doc": "The number of trials, a positive whole number (array_like)."}, {"like": "x", "name": "p", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The probability of a success (array_like)."}],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "make_distribution", "entry": {"operation": 36},
+      "doc": "A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. 'vonmises' and 'hypergeom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: distribution_mean(make_distribution('gamma', 2)) is 2.",
+      "signature": ["dist", "shape1", "shape2", "shape3", "*", "loc", "scale", "device"],
+      "texts": [{"param": "dist", "address": 6, "length": {"int": 54}}],
+      "arrays": [{"like": "lb", "name": "shape1", "doc": "The first shape parameter (array_like), of a distribution that has one."}, {"like": "ub", "name": "shape2", "doc": "The second shape parameter."}, {"like": "ub", "name": "shape3", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The third shape parameter."}, {"like": "loc", "doc": "A shift the distribution holds from then on (array_like; default 0)."}, {"like": "scale", "doc": "A scale it holds from then on: NaN from every method where it is not above 0 (array_like; default 1)."}],
+      "params": [{"name": "dist", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: mojolearn.stats.make_distribution: dist is a distribution's name, such as 'gamma', got {repr}: a class of your own is never called; give its density as a program to rv_continuous, or its values to rv_discrete", "TypeError: mojolearn.stats.make_distribution: dist is a distribution's name, such as 'gamma', got {repr}: a class of your own is never called; give its density as a program to rv_continuous, or its values to rv_discrete", "TypeError: mojolearn.stats.make_distribution: dist is a distribution's name, such as 'gamma', got {repr}: a class of your own is never called; give its density as a program to rv_continuous, or its values to rv_discrete", "", "TypeError: mojolearn.stats.make_distribution: dist is a distribution's name, such as 'gamma', got {repr}: a class of your own is never called; give its density as a program to rv_continuous, or its values to rv_discrete"], "stage": "construct", "value": "str", "doc": "The distribution's name in this module: 'gamma', 'expon', 'poisson' ..."}, "device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}],
+      "conformance": {"refusal": {"param": "dist", "kind": "int", "value": 3, "text": "TypeError: mojolearn.stats.make_distribution: dist is a distribution's name, such as 'gamma', got 3: a class of your own is never called; give its density as a program to rv_continuous, or its values to rv_discrete"}}
+    },
+    {
+      "name": "mixture_distribution", "entry": {"operation": 37},
+      "doc": "The mixture of continuous distributions as a law, what scipy.stats.Mixture(components, weights=) holds: a value is one of the k-th component with the probability weights[k].",
+      "signature": ["components", "*", "weights", "device"], "params": ["device"],
+      "arrays": [{"name": "components", "role": "data", "list": true, "python_list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: `components` must contain at least one random variable.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "doc": "The distributions, each with scalar parameters (in Python the objects themselves, elsewhere the laws they hold)."}, {"like": "lb", "name": "weights", "doc": "The probability of each, summing to 1; None weights all alike."}],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "histogram_distribution", "entry": {"operation": 38},
+      "doc": "The distribution of a histogram as a law, what scipy.stats.rv_histogram((counts, bins), density=) holds: a density that is constant over each bin. density=True takes the counts for densities, False for counts; None takes them for densities, with a warning where the bins differ in width.",
+      "signature": ["counts", "bins", "*", "density", "device"],
+      "arrays": [{"like": "x", "name": "counts", "python_tuple": {"param": "histogram", "item": 0}, "doc": "The n bins' counts or densities, (n,), at most 65536 (the first item of Python's histogram)."}, {"like": "x", "name": "bins", "python_tuple": {"param": "histogram", "item": 1}, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The n + 1 edges, rising (the second item of Python's histogram)."}],
+      "params": [{"name": "density", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"55": 0, "58": 0}}, {"accept": "bool", "words": {"55": "value", "58": 1}}], "kind_texts": ["TypeError: mojolearn.stats.rv_histogram: density must be True, False or None, got {repr}", "TypeError: mojolearn.stats.rv_histogram: density must be True, False or None, got {repr}", "", "TypeError: mojolearn.stats.rv_histogram: density must be True, False or None, got {repr}", ""], "stage": "construct", "value": "bool|None", "doc": "Whether the counts are densities; None takes them for densities."}, "device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "discrete_distribution", "entry": {"operation": 39},
+      "doc": "The distribution of finitely many values with their probabilities as a law, what scipy.stats.rv_discrete(values=(xk, pk)) holds. Example: distribution_mean(discrete_distribution([1, 2], [0.25, 0.75])) is 1.75.",
+      "signature": ["xk", "pk", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "x", "name": "xk", "python_tuple": {"param": "values", "item": 0}, "doc": "The values, all different, at most 65536 (the first item of Python's values)."}, {"like": "x", "name": "pk", "python_tuple": {"param": "values", "item": 1}, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Their probabilities, of xk's shape, summing to 1 (the second item of Python's values)."}],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "censored_data", "entry": {"operation": 40},
+      "doc": "Censored observations as rows (low, high), what scipy.stats.CensoredData(uncensored, left=, right=, interval=) holds: x and x for a value that is known, minus infinity and x for one known only to lie below x, x and infinity for one above it, the two ends for one between them. The fit of every continuous distribution takes them with censored=True. Example: censored_data([1.0], right=[4.0]) is [[1, 1], [4, inf]].",
+      "signature": ["uncensored", "*", "left", "right", "interval", "device"], "params": ["device"],
+      "arrays": [
+        {"like": "lb", "name": "uncensored", "doc": "The values that are known, (n,)."},
+        {"like": "ub", "name": "left", "doc": "The bounds of the values known to lie below them, (n,)."},
+        {"like": "ub", "name": "right", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The bounds of the values known to lie above them, (n,)."},
+        {"like": "loc", "name": "interval", "default_python": "None", "doc": "Rows (low, high), (n, 2), one end of which may be infinite."}
+      ],
+      "outputs": [{"name": "interval", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The rows (low, high): the known values, those below, those above, then the intervals."}]
+    },
+    {
+      "name": "right_censored", "entry": {"operation": 41},
+      "doc": "censored_data of one sample whose flagged values are lower bounds, as scipy.stats.CensoredData.right_censored(x, censored): the true value lies above. Example: right_censored([4, 24], [False, True]) is [[4, 4], [24, inf]].",
+      "signature": ["x", "censored", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "x", "doc": "The values, (n,)."}, {"name": "censored", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Whether each is censored, (n,)."}],
+      "outputs": [{"name": "interval", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The rows (low, high)."}]
+    },
+    {
+      "name": "left_censored", "entry": {"operation": 42},
+      "doc": "censored_data of one sample whose flagged values are upper bounds, as scipy.stats.CensoredData.left_censored(x, censored): the true value lies below.",
+      "signature": ["x", "censored", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "x", "doc": "The values, (n,)."}, {"name": "censored", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Whether each is censored, (n,)."}],
+      "outputs": [{"name": "interval", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The rows (low, high)."}]
+    },
+    {
+      "name": "interval_censored", "entry": {"operation": 43},
+      "doc": "censored_data of values known to lie between low and high, as scipy.stats.CensoredData.interval_censored(low, high); equal ends are a known value, an infinite end one known to lie on that side.",
+      "signature": ["low", "high", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "x", "name": "low", "doc": "The lower ends, (n,)."}, {"like": "x", "name": "high", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The upper ends, (n,)."}],
+      "outputs": [{"name": "interval", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The rows (low, high)."}]
+    },
+    {
+      "name": "num_censored", "entry": {"operation": 44},
+      "doc": "How many rows of a censored_data are censored, as scipy.stats.CensoredData.num_censored(). Example: num_censored([[1, 1], [4, inf]]) is 1.",
+      "signature": ["interval", "*", "device"], "params": ["device"],
+      "arrays": [{"like": "law", "name": "interval", "doc": "The rows (low, high), (n, 2)."}],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The number of rows whose ends differ."}]
+    },
+    {
+      "name": "truncate", "entry": {"operation": 48},
+      "doc": "The distribution of X given that it lies between lb and ub, as scipy.stats.truncate(X, lb, ub): the density over the probability of the range, the cumulative probability less that below lb over it. Example: truncate(Normal(), 0) has the median 0.6745.",
+      "signature": ["X", "lb", "ub", "*", "device"], "arrays": ["X", "lb", "ub"], "params": ["device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "order_statistic", "entry": {"operation": 49},
+      "doc": "The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3.",
+      "signature": ["law", "*", "r", "n", "device"], "params": ["device"],
+      "arrays": ["law", {"like": "x", "name": "r", "doc": "The rank from below (array_like)."}, {"like": "x", "name": "n", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The number of draws (array_like)."}],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "abs", "entry": {"operation": 50},
+      "doc": "The distribution of |X|, as scipy.stats.abs(X): its density is that of X at y and at -y together, its cumulative probability that of the range from -y to y. Example: abs(Normal()) has the density 0.7979 at 0.",
+      "signature": ["law", "*", "device"], "arrays": ["law"], "params": ["device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "exp", "entry": {"operation": 51},
+      "doc": "The distribution of e^X, as scipy.stats.exp(X): its density is that of X at log y over y. Example: exp(Normal()) is the standard log-normal distribution, whose median is 1.",
+      "signature": ["law", "*", "device"], "arrays": ["law"], "params": ["device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "log", "entry": {"operation": 52},
+      "doc": "The distribution of log X of a random variable that is never negative, as scipy.stats.log(X): its density is that of X at e^y times e^y. Example: log(Uniform(a=0, b=1)) has the mean -1.",
+      "signature": ["law", "*", "device"], "arrays": ["law"], "params": ["device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "distribution_add", "entry": {"operation": 53},
+      "doc": "The distribution of X + other, scipy.stats' `X + other`: one shift and scale after another is one, so a normal distribution keeps its closed forms.",
+      "signature": ["law", "other", "*", "device"], "arrays": ["law", "other"], "params": ["device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "distribution_subtract", "entry": {"operation": 54},
+      "doc": "The distribution of X - other, scipy.stats' `X - other`.",
+      "signature": ["law", "other", "*", "device"], "arrays": ["law", "other"], "params": ["device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "distribution_subtract_from", "entry": {"operation": 55},
+      "doc": "The distribution of other - X, scipy.stats' `other - X`.",
+      "signature": ["law", "other", "*", "device"], "arrays": ["law", "other"], "params": ["device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "distribution_multiply", "entry": {"operation": 56},
+      "doc": "The distribution of other X, scipy.stats' `other * X`; a negative number turns it round.",
+      "signature": ["law", "other", "*", "device"], "arrays": ["law", "other"], "params": ["device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "distribution_divide", "entry": {"operation": 57},
+      "doc": "The distribution of X / other, scipy.stats' `X / other`.",
+      "signature": ["law", "other", "*", "device"], "arrays": ["law", "other"], "params": ["device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "distribution_divide_into", "entry": {"operation": 58},
+      "doc": "The distribution of other / X, scipy.stats' `other / X`, of a random variable that is nowhere negative or nowhere positive.",
+      "signature": ["law", "other", "*", "device"], "arrays": ["law", "other"], "params": ["device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "distribution_negative", "entry": {"operation": 59},
+      "doc": "The distribution of -X, scipy.stats' `-X`.",
+      "signature": ["law", "*", "device"], "arrays": ["law"], "params": ["device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "distribution_power", "entry": {"operation": 60},
+      "doc": "The distribution of X to a positive whole power, scipy.stats' `X ** power`. Example: the square of a standard normal variable is chi-square distributed with one degree of freedom.",
+      "signature": ["law", "power", "*", "device"], "arrays": ["law"],
+      "params": [{"name": "power", "type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "", "NotImplementedError: Raising a random variable to the power of an argument is only implemented when the argument is a positive integer.", "NotImplementedError: Raising a random variable to the power of an argument is only implemented when the argument is a positive integer."], "stage": "construct", "value": "int", "doc": "The power, a positive whole number."}, "device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    },
+    {
+      "name": "distribution_power_of", "entry": {"operation": 61},
+      "doc": "The distribution of a positive number other than 1 to the power X, scipy.stats' `base ** X`.",
+      "signature": ["law", "base", "*", "device"], "arrays": ["law"],
+      "params": [{"name": "base", "type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "", "NotImplementedError: Raising an argument to the power of a random variable is only implemented when the argument is a positive scalar other than 1.", "NotImplementedError: Raising an argument to the power of a random variable is only implemented when the argument is a positive scalar other than 1."], "stage": "construct", "value": "float", "doc": "The number raised, positive and not 1."}, "device"],
+      "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
+    }
+  ],
+  "objects": [
+    {
+      "name": "UnivariateDistribution", "signature": ["law", "*", "device"],
+      "doc": "A distribution that holds its parameters, as the distributions of SciPy 1.15 and later do: what Normal, Uniform, Logistic, Binomial, Mixture, make_distribution, truncate, order_statistic, abs, exp and log answer. `law` is the array that says which distribution it is. X + 1, 2 * X, -X, 1 / X, X ** 2 and 2 ** X are distributions again.",
+      "stands_for": {"array": "law"},
+      "methods": [
+        {"name": "pdf", "function": "distribution_pdf", "signature": ["x", "method"]},
+        {"name": "logpdf", "function": "distribution_logpdf", "signature": ["x", "method"]},
+        {"name": "pmf", "function": "distribution_pmf", "signature": ["x", "method"]},
+        {"name": "logpmf", "function": "distribution_logpmf", "signature": ["x", "method"]},
+        {"name": "cdf", "function": "distribution_cdf", "signature": ["x", "y", "method"]},
+        {"name": "logcdf", "function": "distribution_logcdf", "signature": ["x", "y", "method"]},
+        {"name": "ccdf", "function": "distribution_ccdf", "signature": ["x", "y", "method"]},
+        {"name": "logccdf", "function": "distribution_logccdf", "signature": ["x", "y", "method"]},
+        {"name": "icdf", "function": "distribution_icdf", "signature": ["p", "method"]},
+        {"name": "ilogcdf", "function": "distribution_ilogcdf", "signature": ["logp", "method"]},
+        {"name": "iccdf", "function": "distribution_iccdf", "signature": ["p", "method"]},
+        {"name": "ilogccdf", "function": "distribution_ilogccdf", "signature": ["logp", "method"]},
+        {"name": "mode", "function": "distribution_mode", "signature": ["method"]},
+        {"name": "median", "function": "distribution_median", "signature": ["method"]},
+        {"name": "mean", "function": "distribution_mean", "signature": ["method"]},
+        {"name": "variance", "function": "distribution_variance", "signature": ["method"]},
+        {"name": "standard_deviation", "function": "distribution_standard_deviation", "signature": ["method"]},
+        {"name": "skewness", "function": "distribution_skewness", "signature": ["method"]},
+        {"name": "kurtosis", "function": "distribution_kurtosis", "signature": ["method", "convention"]},
+        {"name": "moment", "function": "distribution_moment", "signature": ["order", "kind", "method"]},
+        {"name": "entropy", "function": "distribution_entropy", "signature": ["method"]},
+        {"name": "logentropy", "function": "distribution_logentropy", "signature": ["method"]},
+        {"name": "support", "function": "distribution_support", "signature": []},
+        {"name": "sample", "function": "distribution_sample", "signature": ["shape", "method", "rng"]},
+        {"name": "order_statistic", "function": "order_statistic", "signature": ["r", "n"], "answers": "UnivariateDistribution"},
+        {"name": "abs", "function": "abs", "signature": [], "answers": "UnivariateDistribution", "operators": ["__abs__"]},
+        {"name": "exp", "function": "exp", "signature": [], "answers": "UnivariateDistribution"},
+        {"name": "log", "function": "log", "signature": [], "answers": "UnivariateDistribution"},
+        {"name": "add", "function": "distribution_add", "signature": ["other"], "answers": "UnivariateDistribution", "operators": ["__add__", "__radd__"]},
+        {"name": "subtract", "function": "distribution_subtract", "signature": ["other"], "answers": "UnivariateDistribution", "operators": ["__sub__"]},
+        {"name": "subtract_from", "function": "distribution_subtract_from", "signature": ["other"], "answers": "UnivariateDistribution", "operators": ["__rsub__"]},
+        {"name": "multiply", "function": "distribution_multiply", "signature": ["other"], "answers": "UnivariateDistribution", "operators": ["__mul__", "__rmul__"]},
+        {"name": "divide", "function": "distribution_divide", "signature": ["other"], "answers": "UnivariateDistribution", "operators": ["__truediv__"]},
+        {"name": "divide_into", "function": "distribution_divide_into", "signature": ["other"], "answers": "UnivariateDistribution", "operators": ["__rtruediv__"]},
+        {"name": "negative", "function": "distribution_negative", "signature": [], "answers": "UnivariateDistribution", "operators": ["__neg__"]},
+        {"name": "power", "function": "distribution_power", "signature": ["power"], "answers": "UnivariateDistribution", "operators": ["__pow__"]},
+        {"name": "power_of", "function": "distribution_power_of", "signature": ["base"], "answers": "UnivariateDistribution", "operators": ["__rpow__"]}
+      ]
+    },
+    {
+      "name": "Normal", "makes": "UnivariateDistribution", "signature": ["*", "mu", "sigma", "device"], "fit": "normal_distribution", "keeps": ["law"],
+      "doc": "The normal distribution of mean mu and standard deviation sigma, scipy.stats.Normal(mu=0, sigma=1), used as any UnivariateDistribution."
+    },
+    {
+      "name": "Uniform", "makes": "UnivariateDistribution", "signature": ["*", "a", "b", "device"], "fit": "uniform_distribution", "keeps": ["law"],
+      "doc": "The uniform distribution from a to b, scipy.stats.Uniform(a=, b=), used as any UnivariateDistribution."
+    },
+    {
+      "name": "Logistic", "makes": "UnivariateDistribution", "signature": ["*", "device"], "fit": "logistic_distribution", "keeps": ["law"],
+      "doc": "The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution."
+    },
+    {
+      "name": "Binomial", "makes": "UnivariateDistribution", "signature": ["*", "n", "p", "device"], "fit": "binomial_distribution", "keeps": ["law"],
+      "doc": "The binomial distribution of n trials with probability p, scipy.stats.Binomial(n=, p=), used as any UnivariateDistribution; it is discrete, so it is not transformed."
+    },
+    {
+      "name": "Mixture", "makes": "UnivariateDistribution", "signature": ["components", "*", "weights", "device"], "fit": "mixture_distribution", "keeps": ["law"],
+      "doc": "A mixture of continuous distributions, scipy.stats.Mixture(components, weights=None), used as any UnivariateDistribution; as in SciPy it is not transformed again."
+    },
+    {
+      "name": "make_distribution", "makes": "UnivariateDistribution", "fit": "make_distribution", "keeps": ["law"],
+      "takes_frozen": {"text": "dist", "shapes": ["shape1", "shape2", "shape3"], "needs": "ppf"},
+      "doc": "The distribution of that name with those shapes, used as any UnivariateDistribution. A frozen distribution of this module, stats.gamma(2, loc=1), may stand in the place of the name and its shapes, shift and scale."
+    },
+    {
+      "name": "truncate", "makes": "UnivariateDistribution", "fit": "truncate", "keeps": ["law"],
+      "doc": "The truncated distribution, as scipy.stats.truncate answers it."
+    },
+    {
+      "name": "order_statistic", "makes": "UnivariateDistribution", "fit": "order_statistic", "keeps": ["law"],
+      "doc": "The distribution of the order statistic, as scipy.stats.order_statistic answers it."
+    },
+    {
+      "name": "abs", "makes": "UnivariateDistribution", "fit": "abs", "keeps": ["law"],
+      "doc": "The distribution of the absolute value, as scipy.stats.abs answers it."
+    },
+    {
+      "name": "exp", "makes": "UnivariateDistribution", "fit": "exp", "keeps": ["law"],
+      "doc": "The distribution of the exponential, as scipy.stats.exp answers it."
+    },
+    {
+      "name": "log", "makes": "UnivariateDistribution", "fit": "log", "keeps": ["law"],
+      "doc": "The distribution of the logarithm, as scipy.stats.log answers it."
+    },
+    {
+      "name": "rv_histogram", "signature": ["counts", "bins", "*", "density", "device"], "fit": "histogram_distribution", "keeps": ["law"],
+      "doc": "The distribution of a histogram, scipy.stats.rv_histogram(histogram, density=None), histogram being the counts and the bins' edges as numpy.histogram answers them: a density constant over each bin, with the methods of the classic distributions.",
+      "stands_for": {"array": "law"},
+      "methods": [
+        {"name": "pdf", "function": "distribution_pdf", "signature": ["x", "loc", "scale"]},
+        {"name": "logpdf", "function": "distribution_logpdf", "signature": ["x", "loc", "scale"]},
+        {"name": "cdf", "function": "distribution_cdf", "signature": ["x", "loc", "scale"]},
+        {"name": "logcdf", "function": "distribution_logcdf", "signature": ["x", "loc", "scale"]},
+        {"name": "sf", "function": "distribution_ccdf", "signature": ["x", "loc", "scale"]},
+        {"name": "logsf", "function": "distribution_logccdf", "signature": ["x", "loc", "scale"]},
+        {"name": "ppf", "function": "distribution_icdf", "signature": ["q", "loc", "scale"], "names": {"q": "p"}},
+        {"name": "isf", "function": "distribution_iccdf", "signature": ["q", "loc", "scale"], "names": {"q": "p"}},
+        {"name": "median", "function": "distribution_median", "signature": ["loc", "scale"]},
+        {"name": "mean", "function": "distribution_mean", "signature": ["loc", "scale"]},
+        {"name": "var", "function": "distribution_variance", "signature": ["loc", "scale"]},
+        {"name": "std", "function": "distribution_standard_deviation", "signature": ["loc", "scale"]},
+        {"name": "stats", "function": "distribution_stats", "signature": ["loc", "scale", "moments"]},
+        {"name": "moment", "function": "distribution_moment", "signature": ["order", "loc", "scale"]},
+        {"name": "entropy", "function": "distribution_entropy", "signature": ["loc", "scale"]},
+        {"name": "support", "function": "distribution_support", "signature": ["loc", "scale"]},
+        {"name": "interval", "function": "distribution_interval", "signature": ["confidence", "loc", "scale"]},
+        {"name": "expect", "function": "distribution_expect", "signature": ["func", "loc", "scale", "lb", "ub", "conditional"]},
+        {"name": "rvs", "function": "distribution_rvs", "signature": ["loc", "scale", "size", "random_state"]}
+      ]
+    },
+    {
+      "name": "rv_discrete", "signature": ["*", "xk", "pk", "device"], "fit": "discrete_distribution", "keeps": ["law"],
+      "doc": "The distribution of finitely many values, scipy.stats.rv_discrete(values=(xk, pk)): the values and their probabilities, with the methods of the classic discrete distributions. A subclass with methods of your own is never called: give the values, or name a distribution of this module.",
+      "stands_for": {"array": "law"},
+      "methods": [
+        {"name": "pmf", "function": "distribution_pmf", "signature": ["k", "loc"], "names": {"k": "x"}},
+        {"name": "logpmf", "function": "distribution_logpmf", "signature": ["k", "loc"], "names": {"k": "x"}},
+        {"name": "cdf", "function": "distribution_cdf", "signature": ["k", "loc"], "names": {"k": "x"}},
+        {"name": "logcdf", "function": "distribution_logcdf", "signature": ["k", "loc"], "names": {"k": "x"}},
+        {"name": "sf", "function": "distribution_ccdf", "signature": ["k", "loc"], "names": {"k": "x"}},
+        {"name": "logsf", "function": "distribution_logccdf", "signature": ["k", "loc"], "names": {"k": "x"}},
+        {"name": "ppf", "function": "distribution_icdf", "signature": ["q", "loc"], "names": {"q": "p"}},
+        {"name": "isf", "function": "distribution_iccdf", "signature": ["q", "loc"], "names": {"q": "p"}},
+        {"name": "median", "function": "distribution_median", "signature": ["loc"]},
+        {"name": "mean", "function": "distribution_mean", "signature": ["loc"]},
+        {"name": "var", "function": "distribution_variance", "signature": ["loc"]},
+        {"name": "std", "function": "distribution_standard_deviation", "signature": ["loc"]},
+        {"name": "stats", "function": "distribution_stats", "signature": ["loc", "moments"]},
+        {"name": "moment", "function": "distribution_moment", "signature": ["order", "loc"]},
+        {"name": "entropy", "function": "distribution_entropy", "signature": ["loc"]},
+        {"name": "support", "function": "distribution_support", "signature": ["loc"]},
+        {"name": "interval", "function": "distribution_interval", "signature": ["confidence", "loc"]},
+        {"name": "expect", "function": "distribution_expect", "signature": ["func", "loc", "lb", "ub", "conditional"]},
+        {"name": "rvs", "function": "distribution_rvs", "signature": ["loc", "size", "random_state"]}
+      ]
+    },
+    {
+      "name": "CensoredData", "signature": ["uncensored", "*", "left", "right", "interval", "device"], "fit": "censored_data", "keeps": ["interval"],
+      "doc": "Censored observations for the fit of a continuous distribution, scipy.stats.CensoredData(uncensored, left=, right=, interval=). It holds them as rows (low, high), `interval`; its class methods right_censored, left_censored and interval_censored make one from a sample and flags, or from two arrays of ends.",
+      "stands_for": {"array": "interval", "with": {"censored": true}},
+      "statics": [
+        {"name": "right_censored", "function": "right_censored"},
+        {"name": "left_censored", "function": "left_censored"},
+        {"name": "interval_censored", "function": "interval_censored"}
+      ],
+      "methods": [{"name": "num_censored", "function": "num_censored", "signature": []}]
+    },
+    {
+      "name": "right_censored", "makes": "CensoredData", "fit": "right_censored", "keeps": ["interval"],
+      "doc": "The sample as a CensoredData, as scipy.stats.CensoredData.right_censored answers it."
+    },
+    {
+      "name": "left_censored", "makes": "CensoredData", "fit": "left_censored", "keeps": ["interval"],
+      "doc": "The sample as a CensoredData, as scipy.stats.CensoredData.left_censored answers it."
+    },
+    {
+      "name": "interval_censored", "makes": "CensoredData", "fit": "interval_censored", "keeps": ["interval"],
+      "doc": "The intervals as a CensoredData, as scipy.stats.CensoredData.interval_censored answers it."
+    }
+  ]
+}

@@ -1645,6 +1645,29 @@ def _object_method(m, f):
     return dict(m, function=f, own=own, keeps=[(k["name"], k["value"]) for k in m["keeps"]])
 
 
+def frozen_laws(functions):
+    """lane w805 (gen_function_schema.py `object_takes_frozen`: scipy.stats.make_distribution(stats.gamma)): {a frozen module:
+    {"object": the row of the function that takes it, "text": that function's argument for the name, "name": the
+    distribution's, "names": [(a held name, the function's argument)] in the held order}}, of the frozen modules beside the
+    object's own module that have the function it needs and hold nothing it has no argument for."""
+    out = {}
+    rows = [o for o in objects(functions) if o.get("takes_frozen")]
+    for o in rows:
+        takes = o["takes_frozen"]
+        given = {s["name"] for s in o["fit"]["signature"]}
+        for module, (holds, fs) in frozen_modules(functions).items():
+            parent, _, name = module.rpartition(".")
+            if parent != o["module"] or takes["needs"] not in {f["name"] for f in fs}:
+                continue
+            own = [n for n in holds if n not in ("loc", "scale", "device")]
+            if len(own) > len(takes["shapes"]) or any(n not in given for n in holds if n not in own):
+                continue
+            shapes = dict(zip(own, takes["shapes"]))
+            out[module] = {"object": o, "text": takes["text"], "name": name,
+                           "names": [(n, shapes.get(n, n)) for n in holds]}
+    return out
+
+
 def object_answers(functions):
     """{a function's path: its object row} of the functions that answer an object (make_interp_spline a BSpline: a row with
     the name of its fit): a language writes the object's constructor under the function's name, in the place of the plain

@@ -75,6 +75,21 @@ Each method takes the quantiles (or probabilities for `ppf` and `isf`), the shap
 order, and `loc=` and `scale=`, all broadcast together; the result is float64. `sf` and `isf` work on the
 upper tail directly, so small tail probabilities keep their digits.
 
+Besides the common laws, `stats` has `alpha`, `anglit`, `arcsine`, `argus`, `betaprime`, `bradford`, `burr`, `burr12`,
+`cosine`, `crystalball`, `dgamma`, `dweibull`, `erlang`, `exponnorm`, `fatiguelife`, `foldcauchy`, `foldnorm`,
+`genexpon`, `gengamma`, `genhalflogistic`, `genlogistic`, `gennorm`, `gibrat`, `halfgennorm`, `halflogistic`,
+`hypsecant`, `invweibull`, `jf_skew_t`, `kappa3`, `kappa4`, `kstwobign`, `laplace_asymmetric`, `levy`, `levy_l`,
+`loguniform`, `lomax`, `mielke`, `moyal`, `nakagami`, `pearson3`, `powerlognorm`, `powernorm`, `rdist`,
+`recipinvgauss`, `rel_breitwigner`, `rice`, `semicircular`, `skewcauchy`, `trapezoid`, `truncexpon`, `truncpareto`,
+`truncweibull_min`, `tukeylambda`, `vonmises_line`, `wald` and `wrapcauchy`, each with every method below and as `cdf=`
+of `ks_1samp`, `kstest` and `cramervonmises`:
+
+```python
+stats.rice.cdf(2.0, 0.0)                # 0.8646647167633873, 1 - exp(-2)
+stats.truncpareto.ppf(0.5, 1.0, 2.0)    # 1.3333333333333333
+stats.moyal.mean()                      # 1.2703628454614782
+```
+
 ## Discrete distributions
 
 ```python
@@ -86,8 +101,9 @@ stats.geom.stats(0.75, moments='mvsk')  # (1.333, 0.444, 2.5, 8.25)
 stats.nbinom(2, 0.5).pmf([0, 1, 2])     # a frozen distribution: 0.25, 0.25, 0.1875
 ```
 
-`binom`, `bernoulli`, `poisson`, `geom`, `nbinom`, `hypergeom` and `randint` take SciPy's parameters in SciPy's
-order, then `loc=`. The mass is 0 at a value that is no integer or lies outside the support, `logpmf` keeps its
+`binom`, `bernoulli`, `poisson`, `geom`, `nbinom`, `hypergeom`, `randint`, `betabinom`, `betanbinom`, `boltzmann`,
+`dlaplace`, `logser`, `nhypergeom`, `planck`, `skellam`, `yulesimon`, `zipf` and `zipfian` take SciPy's parameters in
+SciPy's order, then `loc=`. The mass is 0 at a value that is no integer or lies outside the support, `logpmf` keeps its
 digits where the mass underflows, and `ppf` treats two tails that differ by less than rounding as equal, so
 `ppf(cdf(k))` is `k`. An infinite `n` or `mu` answers as in SciPy: NaN on the support for `binom` and `nbinom`, the
 limit for `poisson`.
@@ -111,6 +127,29 @@ same draws at every call (SciPy draws a new seed). `expect` computes the expecte
 square with `func='square'` or of its logarithm with `func='log'`; `conditional=True` divides by the probability of the interval.
 A mean, variance or moment that diverges is `inf`, and one that has no value, as every moment of `cauchy`, is NaN.
 
+## Distributions as objects
+
+```python
+X = stats.Normal(mu=1, sigma=2)
+X.cdf(1.0)                                          # 0.5
+Y = stats.truncate(2 * X + 1, 0, 10)                # moved, scaled, cut to an interval
+Y.mean(), Y.sample(5, rng=0)
+stats.make_distribution(stats.gamma)(a=2.0).variance()  # 2.0
+stats.make_distribution(stats.gamma(2.0, loc=1.0)).mean()  # 3.0: a frozen one, its shift and scale too
+stats.make_distribution("gamma", 2.0).variance()    # 2.0: by its name and shapes
+```
+
+`rv_histogram(numpy.histogram(data))` is the distribution of a histogram and `rv_discrete(values=(xk, pk))` that of finitely
+many values. A density of your own is a program saved with `mojolearn.ops`, never a Python method that is called back:
+
+```python
+law = stats.rv_continuous(density=optimize.UserObjective(program="density.prog"), a=0)
+law.cdf(1.0), law.ppf(0.5), law.mean()
+```
+
+`Covariance.from_diagonal`, `from_precision`, `from_cholesky` and `from_eigendecomposition` give `multivariate_normal` its
+covariance by a factor you already have.
+
 ## Fitting
 
 ```python
@@ -120,19 +159,22 @@ stats.weibull_min.fit([1.0, 4.0], floc=0)          # c 1.7308, loc 0, scale 2.81
 ```
 
 `fit` returns the maximum-likelihood estimates, the shape parameters first, then `loc` and `scale`. `floc`, `fscale`
-and, for a distribution with shapes, `f0` and `f1` hold a parameter at a value.
+and, for a distribution with shapes, `f0`, `f1` and `f2` hold a parameter at a value.
 
-| What `fit` needs | Distributions |
-|---|---|
-| Only the data | `norm`, `expon`, `uniform`, `halfnorm`, `laplace`, `logistic`, `gumbel_r`, `gumbel_l`, `rayleigh`, `maxwell`, `cauchy`, `halfcauchy`, `vonmises` |
-| `floc` | `gamma`, `chi2`, `chi`, `lognorm`, `invgamma`, `invgauss`, `weibull_min`, `weibull_max`, `pareto`, `powerlaw`, `fisk`, `loglaplace` |
-| `fscale` | `loggamma` |
-| `floc` and `fscale` | `beta`, `johnsonsu`, `johnsonsb` |
+Every continuous distribution can be fitted. Where the estimate has a formula or is the root of one equation, that is
+used; the rest are searched for as SciPy does it, by Nelder and Mead's method on the negative log likelihood from SciPy's
+starting estimate, which ends at a local maximum near that start. A guess of your own for a shape (by position), `loc=` or
+`scale=` moves the start. With the location free, the likelihood of a distribution that begins at `loc` often has no
+maximum: hold it with `floc` when you know it. `method='MM'` matches as many raw moments as there are free parameters
+instead, and is refused for a distribution without them, such as `cauchy` or `levy`.
 
-`lognorm`, `gamma` and `weibull_min` need `floc` because with the location free their likelihood has no maximum. No
-estimate depends on a starting guess. `method='MM'` matches the mean and the variance instead, for `norm`, `expon`,
-`uniform`, `halfnorm`, `laplace`, `logistic`, `gumbel_r`, `gumbel_l`, `rayleigh` and `maxwell`, for `gamma`, `chi2`,
-`lognorm`, `invgamma`, `invgauss`, `pareto` and `powerlaw` with `floc`, and for `beta` with `floc` and `fscale`.
+A sample some of whose values are only known to lie above, below or between bounds is a `CensoredData`, which every
+`fit` takes:
+
+```python
+data = stats.CensoredData([1.0, 3.0], right=[4.0])  # 1 and 3, and one value above 4
+stats.expon.fit(data, floc=0)                       # (0.0, 4.0) to three places
+```
 
 `nnlf(theta, x)` is the negative log likelihood of a sample, `theta` the shape parameters, `loc` and `scale`, for every
 continuous distribution:

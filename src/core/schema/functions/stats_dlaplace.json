@@ -1,0 +1,6 @@
+{
+  "module": "stats.dlaplace", "template": "stats_discrete",
+  "row": {"name": "dlaplace", "title": "discrete Laplace", "code": 3, "shapes": [{"name": "a", "doc": "The rate on each side of 0, a > 0 (array_like)."}],
+    "mass": "tanh(a / 2) exp(-a |k|), k any integer", "law": "exp(a (k + 1)) / (exp(a) + 1) for k < 0 and 1 - exp(-a k) / (exp(a) + 1) from 0 on", "upper": ", computed directly, so a small upper tail keeps its digits", "domain": "a is not positive"},
+  "functions": [{"name": "pmf", "example": "stats.dlaplace.pmf(0, math.log(3)) is 0.5."}, {"name": "logpmf"}, {"name": "cdf"}, {"name": "sf"}, {"name": "ppf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "stats"}]
+}

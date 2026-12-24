@@ -1,0 +1,17 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -449,5 +449,5 @@
+             return
+         var up = dadd(dsub(p2, p1), D64_ONE)
+-        w[a.i4 + i] = _log_beta_tail(p1, up, f, s)
++        w[a.i4 + i] = _log_beta_tail(up, p1, f, s)  # SABOTAGE w805-order-rank-turned: the r-th smallest answers as the r-th largest, both columns
+         w[a.i5 + i] = _log_beta_tail(up, p1, s, f)
+     else:
+@@ -533,5 +533,5 @@
+         var high: D64
+         if dle(p, q):
+-            low = d_betaincinv(p1, up, p)
++            low = d_betaincinv(up, p1, p)  # SABOTAGE w805-order-rank-turned: and its quantile
+             high = d_betaincinv(up, p1, q) if dgt(low, D64_HALF) else dsub(D64_ONE, low)
+         else:

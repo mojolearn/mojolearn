@@ -1,0 +1,6 @@
+{
+  "module": "stats.zipf", "template": "stats_discrete",
+  "row": {"name": "zipf", "title": "Zipf (zeta)", "code": 9, "shapes": [{"name": "a", "doc": "The power, a > 1 (array_like)."}],
+    "mass": "1 / (zeta(a) k^a), k >= 1", "law": "1 - zeta(a, k + 1) / zeta(a)", "upper": ", computed directly, so a small upper tail keeps its digits", "domain": "a is not above 1"},
+  "functions": [{"name": "pmf", "example": "stats.zipf.pmf(1, 2.0) is 6 / pi^2 = 0.6079271018540267."}, {"name": "logpmf"}, {"name": "cdf"}, {"name": "sf"}, {"name": "ppf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "stats"}]
+}

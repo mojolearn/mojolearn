@@ -352,17 +352,33 @@ def test_a_row_of_a_template_is_written_out_whole():
     assert held["entry"]["operation"] == 5 and [o["name"] for o in held["outputs"]] == ["dfn", "loc", "scale"]
     # every row of the fits in the repo: the two functions at its distribution's code, no word left open, and a verify
     # test for every fit (lane w774: none is refused any more)
-    rows = sorted((OPS.parents[1] / "src/core/schema/functions").glob("stats_*_fit.json"))
-    assert len(rows) == 43
+    # (stats_vonmises_fisher_fit.json is a fit of its own, no row of the template)
+    rows = {path: json.loads(path.read_text(encoding="utf-8"))
+            for path in sorted((OPS.parents[1] / "src/core/schema/functions").glob("stats_*_fit.json"))}
+    rows = {path: doc_ for path, doc_ in rows.items() if doc_.get("template") == "stats_fit"}
+    assert len(rows) == 98
     codes = set()
-    for path in rows:
-        whole = fsf.expand(json.loads(path.read_text(encoding="utf-8")))
+    for path, doc_ in rows.items():
+        whole = fsf.expand(doc_)
         fit, nnlf = whole["functions"]
         assert (fit["name"], nnlf["name"]) == ("fit", "nnlf") and "<<" not in json.dumps(whole), path.name
-        assert nnlf["entry"]["operation"] == fit["entry"]["operation"] + 64, path.name
+        assert nnlf["entry"]["operation"] == fit["entry"]["operation"] + 256, path.name
         codes.add(fit["entry"]["operation"])
         assert "verify_none" not in fit["conformance"] and "verify_none" not in nnlf["conformance"], path.name
-    assert codes == set(range(6)) | set(range(13, 49))
+    assert codes == set(range(6)) | set(range(13, 105))
+    # the further discrete laws: a third shape in slot 4, nine methods, each at its own operation
+    laws = [json.loads(path.read_text(encoding="utf-8"))
+            for path in sorted((OPS.parents[1] / "src/core/schema/functions").glob("stats_*.json"))]
+    laws = [doc_ for doc_ in laws if doc_.get("template") == "stats_discrete"]
+    assert sorted(doc_["row"]["code"] for doc_ in laws) == list(range(11))
+    for doc_ in laws:
+        whole = fsf.expand(doc_)
+        assert "<<" not in json.dumps(whole), doc_["module"]
+        pmf = whole["functions"][0]
+        assert (pmf["name"], pmf["entry"]["operation"]) == ("pmf", 872 + 8 * doc_["row"]["code"] + 4), doc_["module"]
+        wanted = {0: 0, 1: 1, 2: 2, 3: 4}
+        assert [a["pack"]["address"] for a in pmf["arrays"][:-1]] == [wanted[k] for k in range(len(pmf["arrays"]) - 1)]
+        assert pmf["arrays"][-1]["name"] == "loc" and pmf["arrays"][-1]["pack"]["address"] == 3
     for bad, want in ((dict(doc, functions=[{"name": "fit"}]), "not one of the template"),
                       (dict(doc, row={k: v for k, v in row.items() if k != "law"}), "<<law>>"),
                       (dict(doc, template="none_such"), "template names a file")):

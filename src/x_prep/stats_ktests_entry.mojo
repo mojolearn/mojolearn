@@ -16,7 +16,8 @@ x_prep/stats_measures_entry.mojo's functions, called, not copied.
 
 THE OPERATIONS: 0 kruskal, 1 friedmanchisquare, 2 alexandergovern, 3 levene, 4 bartlett, 5 fligner, 6 ks_1samp, 7 kstest,
 8 shapiro, 9 normaltest, 10 jarque_bera, 11 anderson, 12 fisher_exact, 13 barnard_exact, 14 boschloo_exact,
-15 binomtest, 16 binomtest_proportion_ci.
+15 binomtest, 16 binomtest_proportion_ci, 17 skewtest, 18 kurtosistest (normaltest's unit answering one of its two
+z-scores).
 THE REQUEST (descriptor; every word borrowed for the call; the words named "as the measures'" are read by that entry's
 functions at the same places):
   addresses (SK_FN_ADDRESSES): 0 the first array, or the sample list (as the measures'), 1 the second array
@@ -112,8 +113,10 @@ comptime SK_FN_BARNARD_EXACT = 13
 comptime SK_FN_BOSCHLOO_EXACT = 14
 comptime SK_FN_BINOMTEST = 15
 comptime SK_FN_PROPORTION_CI = 16
-comptime SK_FN_OPERATION_COUNT = 17
-comptime SK_FN_OPERATIONS = "0 kruskal -;1 friedmanchisquare -;2 alexandergovern -;3 levene proportiontocut;4 bartlett -;5 fligner proportiontocut;6 ks_1samp -;7 kstest -;8 shapiro -;9 normaltest -;10 jarque_bera -;11 anderson -;12 fisher_exact -;13 barnard_exact -;14 boschloo_exact -;15 binomtest -;16 binomtest_proportion_ci confidence_level"
+comptime SK_FN_SKEWTEST = 17
+comptime SK_FN_KURTOSISTEST = 18
+comptime SK_FN_OPERATION_COUNT = 19
+comptime SK_FN_OPERATIONS = "0 kruskal -;1 friedmanchisquare -;2 alexandergovern -;3 levene proportiontocut;4 bartlett -;5 fligner proportiontocut;6 ks_1samp -;7 kstest -;8 shapiro -;9 normaltest -;10 jarque_bera -;11 anderson -;12 fisher_exact -;13 barnard_exact -;14 boschloo_exact -;15 binomtest -;16 binomtest_proportion_ci confidence_level;17 skewtest -;18 kurtosistest -"
 comptime SK_FN_ADDRESSES = 5
 comptime SK_FN_INTS = 42
 comptime SK_FN_FLOATS = 2
@@ -638,8 +641,9 @@ def _shapiro(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _ = len(owners)  # the caller's words, alive past the run
 
 
-def _by_moments(kind: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
-    """scipy.stats.normaltest(a, axis=0, nan_policy='propagate', *, keepdims=False) and jarque_bera(x, *, axis=None,
+def _by_moments(kind: Int, a: FnIntPtr, q: FnIntPtr, result: Int, which: Int = 0) raises:
+    """scipy.stats.normaltest(a, axis=0, nan_policy='propagate', *, keepdims=False), its two halves skewtest (`which` 1) and
+    kurtosistest (2), each with alternative='two-sided' after nan_policy, and jarque_bera(x, *, axis=None,
     nan_policy='propagate', keepdims=False): SK_NORMALTEST or SK_JARQUE over describe's moments."""
     var xa = _first_array(a, q)
     var pl = _single_plan(a, q, xa.dims)
@@ -665,7 +669,7 @@ def _by_moments(kind: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SM_M34_FIN, d, part, nb, d, mom)
     var o_stat = prog.alloc(2 * d)
     var o_p = prog.alloc(2 * d)
-    prep_program_stage(prog.program, kind, d, cs, mom, d, n, 1 if policy == _NP_OMIT else 0, o_stat, o_p)
+    prep_program_stage(prog.program, kind, d, cs, mom, d, n, 1 if policy == _NP_OMIT else 0, o_stat, o_p, which, q[_Q_ALT])
     var nanw = _flag_word(prog, cs, 1, n, d, SM_FLAG_FLOAT_BELOW)
     _run2(prog, owners, policy, nanw, fields, shape, d, o_stat, o_p, result)
     _ = len(owners)  # the caller's words, alive past the run
@@ -1195,6 +1199,10 @@ def stats_ktests_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             _by_moments(SK_NORMALTEST, a, q, result)
         elif operation == SK_FN_JARQUE_BERA:
             _by_moments(SK_JARQUE, a, q, result)
+        elif operation == SK_FN_SKEWTEST:
+            _by_moments(SK_NORMALTEST, a, q, result, 1)
+        elif operation == SK_FN_KURTOSISTEST:
+            _by_moments(SK_NORMALTEST, a, q, result, 2)
         elif operation == SK_FN_ANDERSON:
             _anderson(a, q, result)
         elif operation == SK_FN_FISHER_EXACT:

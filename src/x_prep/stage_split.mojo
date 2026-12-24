@@ -21,7 +21,8 @@ kind fewer the table holds 462 kinds. The third (lane w765) is the summary stati
 x_prep/stats_goodness.mojo, x_prep/stats_multiple.mojo, x_prep/stats_bins.mojo, x_prep/stats_vectors.mojo,
 x_prep/stats_matrices.mojo and x_prep/stats_space.mojo; `_launch_summary`, `_host_summary`): one leaf, whose own compares halve its rows. 463 kinds;
 466 with the step of the fits' search and the two of the location's equation (lane w774, x_prep/stats_fit.mojo SF_SEARCH_STEP,
-SF_EDGE, SF_EDGE_STEP).
+SF_EDGE, SF_EDGE_STEP); 468 with the censored fits' two (lane w805: SX_PLACE, and SX_CENSORED + d, the fourth kind of many words,
+which `_launch_distribution` and `_host_distribution` serve as they do the first).
 
 Evaluated by the compiler only; nothing here runs. A leaf beside the families' unit files (no device import).
 """
@@ -32,7 +33,7 @@ from x_prep.py2mojo import P2M_BASE, P2M_N
 from x_prep.fam2 import F2_BASE, F2_N
 from x_prep.markers import SC_BASE, SC_N
 from x_prep.sc_prep import SP_BASE, SP_N
-from x_prep.stats_tests import SE_BASE, ST_BASE, ST_N
+from x_prep.stats_tests import SE_BASE, ST_BASE, ST_N, SX_CENSORED
 from x_prep.stats_ktests import SK_DIST
 from x_prep.func_special import SE_N
 from x_prep.stats_summary import SU_BASE, SU_N
@@ -50,6 +51,8 @@ from core.special_tails_eval import ST_DIST_COUNT
 #: the kinds of many words: the first op word of each, and how many it has
 comptime STAGE_ROWS = SK_DIST
 comptime STAGE_ROW_COUNT = ST_DIST_COUNT
+#: (lane w805) the censored likelihood's, as many words: chosen by a fit's stage word, no compare in the uncensored blocks
+comptime STAGE_CENSORED = SX_CENSORED
 comptime STAGE_FUNCTIONS = SE_BASE
 comptime STAGE_FUNCTION_COUNT = SE_N
 comptime STAGE_SUMMARIES = SU_BASE
@@ -70,6 +73,7 @@ def stage_kinds_below(op: Int) -> Int:
     return (_family_below(op, 0, N_OPS) + _family_below(op, P2M_BASE, P2M_N) + _family_below(op, F2_BASE, F2_N)
             + _family_below(op, SC_BASE, SC_N) + _family_below(op, SP_BASE, SP_N) + _family_below(op, ST_BASE, ST_N)
             - _family_below(op, STAGE_ROWS + 1, STAGE_ROW_COUNT - 1)
+            - _family_below(op, STAGE_CENSORED + 1, STAGE_ROW_COUNT - 1)
             - _family_below(op, STAGE_FUNCTIONS + 1, STAGE_FUNCTION_COUNT - 1)
             - _family_below(op, STAGE_SUMMARIES + 1, STAGE_SUMMARY_COUNT - 1))
 

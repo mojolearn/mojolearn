@@ -1,0 +1,6 @@
+{
+  "module": "stats.betabinom", "template": "stats_discrete",
+  "row": {"name": "betabinom", "title": "beta-binomial", "code": 0, "shapes": [{"name": "n", "doc": "Number of trials, an integer n >= 0 (array_like)."}, {"name": "a", "doc": "Shape parameter a > 0 of the success probability's beta law (array_like)."}, {"name": "b", "doc": "Shape parameter b > 0 of the success probability's beta law (array_like)."}],
+    "mass": "binom(n, k) beta(k + a, n - k + b) / beta(a, b), 0 <= k <= n", "law": "the sum of the mass up to k", "upper": ", summed on its own side, so a small upper tail keeps its digits", "domain": "n is no integer >= 0 or a or b is not positive"},
+  "functions": [{"name": "pmf", "example": "stats.betabinom.pmf(1, 3, 1.0, 1.0) is 0.25."}, {"name": "logpmf"}, {"name": "cdf"}, {"name": "sf"}, {"name": "ppf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "stats"}]
+}

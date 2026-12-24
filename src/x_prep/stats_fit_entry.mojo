@@ -11,7 +11,7 @@ THE REQUEST (borrowed for the call):
   addresses (SF_FN_ADDRESSES): 0 the data (the fits: float32; nnlf: float64), any rank, read flat; 1 nnlf's theta (float64)
   ints (SF_FN_INTS): 0 the data's rank, 1 .. 8 its extents, 9 the method (0 'MLE', 1 'MM'), 10 .. 14: 1 where f0, f1, f2, floc,
     fscale is given (0: None), 15 theta's rank, 16 .. 23 its extents, 24 .. 28: 1 where a starting guess is given, of the
-    shapes, loc and scale
+    shapes, loc and scale, 29: 1 where the data are CensoredData's rows (low, high)
   floats (SF_FN_FLOATS): 0 .. 2 f0, f1, f2, 3 floc, 4 fscale, 5 .. 9 the starting guesses
 THE RESULT: a fit's shape parameters by their names, loc, scale; nnlf's `result`.
 
@@ -55,11 +55,19 @@ from core.contin_d64 import (
     CONT_NCF, CONT_NCT, CONT_NCX2, CONT_PARETO, CONT_POWERLAW, CONT_RAYLEIGH, CONT_SKEWNORM, CONT_TRIANG, CONT_TRUNCNORM,
     CONT_UNIFORM, CONT_VONMISES, CONT_WEIBULL_MAX, CONT_WEIBULL_MIN,
 )
-from core.contin_moments import cont_raw_moment, cont_stat, CONT_MEAN, CONT_SKEW, CONT_VAR
+from core.contin_laws import (
+    LAW_ALPHA, LAW_ARGUS, LAW_BETAPRIME, LAW_BURR, LAW_BURR12, LAW_COUNT, LAW_CRYSTALBALL, LAW_DGAMMA, LAW_ERLANG,
+    LAW_EXPONNORM, LAW_FOLDCAUCHY, LAW_FOLDNORM, LAW_GENEXPON, LAW_GENGAMMA, LAW_GENNORM, LAW_HALFGENNORM, LAW_HALFLOGISTIC,
+    LAW_INVWEIBULL, LAW_JF_SKEW_T, LAW_KAPPA3, LAW_KAPPA4, LAW_LAPLACE_ASYMMETRIC, LAW_LOGUNIFORM, LAW_MIELKE, LAW_NAKAGAMI,
+    LAW_PEARSON3, LAW_POWERLOGNORM, LAW_RECIPINVGAUSS, LAW_REL_BREITWIGNER, LAW_RICE, LAW_SKEWCAUCHY, LAW_TRAPEZOID,
+    LAW_TRUNCEXPON, LAW_TRUNCPARETO, LAW_TRUNCWEIBULL_MIN, LAW_TUKEYLAMBDA, LAW_VONMISES_LINE, LAW_WRAPCAUCHY,
+)
+from core.contin_laws_moments import law_raw_moment, law_stat
+from core.contin_moments import cont_stat, CONT_MEAN, CONT_SKEW, CONT_VAR
 from core.stats_dist_eval import _raw_moment, _std_moment_step, _std_var
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NAN, D64_NEG_INF, dw, dv, dadd, dsub, dmul, ddiv, dsqrt, dexp,
-    dlog, dabs, dneg, dmax, dfloor, deq, dge, dgt, dle, dlt, disnan, dfrom_int,
+    dlog, dabs, dneg, dmax, dfloor, deq, dge, dgt, dle, dlt, disnan, dfrom_int, dto_int,
 )
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_numbers
@@ -84,18 +92,21 @@ from x_prep.stats_fit import (
     SF_SEARCH_STEP, SFS_ENDED, sf_search_points, sf_search_rows_at, sf_search_words, SF_EDGE, SF_EDGE_POINTS, SF_EDGE_STATE,
     SF_EDGE_STEP, SFE_LOGNORM, SFE_PARETO, SFE_POWER, sf_edge_point, sf_edge_shape, sf_edge_value, sf_side,
 )
-from x_prep.stats_ktests import SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC_STEP, SK_AD_REC, SK_BLOCK, SK_DIST, SK_DIST_NLL
+from x_prep.stats_ktests import (
+    SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC_STEP, SK_AD_REC, SK_BLOCK, SK_DIST, SK_DIST_NLL,
+)
+from x_prep.stats_tests import SX_CENSORED, SX_PLACE
 from x_prep.stats_measures import SM_FLAG_INT_BELOW
-from x_prep.stats_measures_entry import _flag_word, _mint, _read_d, _refuse_if, _sorted_lines, _words
+from x_prep.stats_measures_entry import _copy_words, _flag_word, _mint, _read_d, _refuse_if, _sorted_lines, _words
 
 comptime SF_FN_ABI = "mojolearn.stats.fit.v1"
-comptime SF_FN_NNLF = 64
+comptime SF_FN_NNLF = 256
 #: one past the largest operation code (a limit, not a dense count: the discrete distributions have none)
 comptime SF_FN_OPERATION_COUNT = SF_FN_NNLF + ST_DIST_COUNT
 #: The operation list a tool reads (code, public name, the float words of what may be held; the starting guesses follow them).
-comptime SF_FN_OPERATIONS = "0 norm.fit floc fscale;1 t.fit f0 floc fscale;2 chi2.fit f0 floc fscale;3 f.fit f0 f1 floc fscale;4 beta.fit f0 f1 floc fscale;5 gamma.fit f0 floc fscale;13 expon.fit floc fscale;14 lognorm.fit f0 floc fscale;15 uniform.fit floc fscale;16 weibull_min.fit f0 floc fscale;17 weibull_max.fit f0 floc fscale;18 cauchy.fit floc fscale;19 logistic.fit floc fscale;20 laplace.fit floc fscale;21 gumbel_r.fit floc fscale;22 gumbel_l.fit floc fscale;23 genextreme.fit f0 floc fscale;24 pareto.fit f0 floc fscale;25 genpareto.fit f0 floc fscale;26 rayleigh.fit floc fscale;27 invgamma.fit f0 floc fscale;28 invgauss.fit f0 floc fscale;29 halfnorm.fit floc fscale;30 halfcauchy.fit floc fscale;31 truncnorm.fit f0 f1 floc fscale;32 triang.fit f0 floc fscale;33 powerlaw.fit f0 floc fscale;34 loggamma.fit f0 floc fscale;35 fisk.fit f0 floc fscale;36 maxwell.fit floc fscale;37 chi.fit f0 floc fscale;38 exponweib.fit f0 f1 floc fscale;39 exponpow.fit f0 floc fscale;40 gompertz.fit f0 floc fscale;41 loglaplace.fit f0 floc fscale;42 vonmises.fit f0 floc fscale;43 nct.fit f0 f1 floc fscale;44 ncx2.fit f0 f1 floc fscale;45 ncf.fit f0 f1 f2 floc fscale;46 skewnorm.fit f0 floc fscale;47 johnsonsu.fit f0 f1 floc fscale;48 johnsonsb.fit f0 f1 floc fscale;64 norm.nnlf -;65 t.nnlf -;66 chi2.nnlf -;67 f.nnlf -;68 beta.nnlf -;69 gamma.nnlf -;77 expon.nnlf -;78 lognorm.nnlf -;79 uniform.nnlf -;80 weibull_min.nnlf -;81 weibull_max.nnlf -;82 cauchy.nnlf -;83 logistic.nnlf -;84 laplace.nnlf -;85 gumbel_r.nnlf -;86 gumbel_l.nnlf -;87 genextreme.nnlf -;88 pareto.nnlf -;89 genpareto.nnlf -;90 rayleigh.nnlf -;91 invgamma.nnlf -;92 invgauss.nnlf -;93 halfnorm.nnlf -;94 halfcauchy.nnlf -;95 truncnorm.nnlf -;96 triang.nnlf -;97 powerlaw.nnlf -;98 loggamma.nnlf -;99 fisk.nnlf -;100 maxwell.nnlf -;101 chi.nnlf -;102 exponweib.nnlf -;103 exponpow.nnlf -;104 gompertz.nnlf -;105 loglaplace.nnlf -;106 vonmises.nnlf -;107 nct.nnlf -;108 ncx2.nnlf -;109 ncf.nnlf -;110 skewnorm.nnlf -;111 johnsonsu.nnlf -;112 johnsonsb.nnlf -"
+comptime SF_FN_OPERATIONS = "0 norm.fit floc fscale;1 t.fit f0 floc fscale;2 chi2.fit f0 floc fscale;3 f.fit f0 f1 floc fscale;4 beta.fit f0 f1 floc fscale;5 gamma.fit f0 floc fscale;13 expon.fit floc fscale;14 lognorm.fit f0 floc fscale;15 uniform.fit floc fscale;16 weibull_min.fit f0 floc fscale;17 weibull_max.fit f0 floc fscale;18 cauchy.fit floc fscale;19 logistic.fit floc fscale;20 laplace.fit floc fscale;21 gumbel_r.fit floc fscale;22 gumbel_l.fit floc fscale;23 genextreme.fit f0 floc fscale;24 pareto.fit f0 floc fscale;25 genpareto.fit f0 floc fscale;26 rayleigh.fit floc fscale;27 invgamma.fit f0 floc fscale;28 invgauss.fit f0 floc fscale;29 halfnorm.fit floc fscale;30 halfcauchy.fit floc fscale;31 truncnorm.fit f0 f1 floc fscale;32 triang.fit f0 floc fscale;33 powerlaw.fit f0 floc fscale;34 loggamma.fit f0 floc fscale;35 fisk.fit f0 floc fscale;36 maxwell.fit floc fscale;37 chi.fit f0 floc fscale;38 exponweib.fit f0 f1 floc fscale;39 exponpow.fit f0 floc fscale;40 gompertz.fit f0 floc fscale;41 loglaplace.fit f0 floc fscale;42 vonmises.fit f0 floc fscale;43 nct.fit f0 f1 floc fscale;44 ncx2.fit f0 f1 floc fscale;45 ncf.fit f0 f1 f2 floc fscale;46 skewnorm.fit f0 floc fscale;47 johnsonsu.fit f0 f1 floc fscale;48 johnsonsb.fit f0 f1 floc fscale;49 alpha.fit f0 floc fscale;50 anglit.fit floc fscale;51 arcsine.fit floc fscale;52 argus.fit f0 floc fscale;53 betaprime.fit f0 f1 floc fscale;54 bradford.fit f0 floc fscale;55 burr.fit f0 f1 floc fscale;56 burr12.fit f0 f1 floc fscale;57 cosine.fit floc fscale;58 crystalball.fit f0 f1 floc fscale;59 dgamma.fit f0 floc fscale;60 dweibull.fit f0 floc fscale;61 erlang.fit f0 floc fscale;62 exponnorm.fit f0 floc fscale;63 fatiguelife.fit f0 floc fscale;64 foldcauchy.fit f0 floc fscale;65 foldnorm.fit f0 floc fscale;66 genexpon.fit f0 f1 f2 floc fscale;67 gengamma.fit f0 f1 floc fscale;68 genhalflogistic.fit f0 floc fscale;69 genlogistic.fit f0 floc fscale;70 gennorm.fit f0 floc fscale;71 gibrat.fit floc fscale;72 halfgennorm.fit f0 floc fscale;73 halflogistic.fit floc fscale;74 hypsecant.fit floc fscale;75 invweibull.fit f0 floc fscale;76 jf_skew_t.fit f0 f1 floc fscale;77 kappa3.fit f0 floc fscale;78 kappa4.fit f0 f1 floc fscale;79 kstwobign.fit floc fscale;80 laplace_asymmetric.fit f0 floc fscale;81 levy.fit floc fscale;82 levy_l.fit floc fscale;83 loguniform.fit f0 f1 floc fscale;84 lomax.fit f0 floc fscale;85 mielke.fit f0 f1 floc fscale;86 moyal.fit floc fscale;87 nakagami.fit f0 floc fscale;88 pearson3.fit f0 floc fscale;89 powerlognorm.fit f0 f1 floc fscale;90 powernorm.fit f0 floc fscale;91 rdist.fit f0 floc fscale;92 recipinvgauss.fit f0 floc fscale;93 rel_breitwigner.fit f0 floc fscale;94 rice.fit f0 floc fscale;95 semicircular.fit floc fscale;96 skewcauchy.fit f0 floc fscale;97 trapezoid.fit f0 f1 floc fscale;98 truncexpon.fit f0 floc fscale;99 truncpareto.fit f0 f1 floc fscale;100 truncweibull_min.fit f0 f1 f2 floc fscale;101 tukeylambda.fit f0 floc fscale;102 vonmises_line.fit f0 floc fscale;103 wald.fit floc fscale;104 wrapcauchy.fit f0 floc fscale;256 norm.nnlf -;257 t.nnlf -;258 chi2.nnlf -;259 f.nnlf -;260 beta.nnlf -;261 gamma.nnlf -;269 expon.nnlf -;270 lognorm.nnlf -;271 uniform.nnlf -;272 weibull_min.nnlf -;273 weibull_max.nnlf -;274 cauchy.nnlf -;275 logistic.nnlf -;276 laplace.nnlf -;277 gumbel_r.nnlf -;278 gumbel_l.nnlf -;279 genextreme.nnlf -;280 pareto.nnlf -;281 genpareto.nnlf -;282 rayleigh.nnlf -;283 invgamma.nnlf -;284 invgauss.nnlf -;285 halfnorm.nnlf -;286 halfcauchy.nnlf -;287 truncnorm.nnlf -;288 triang.nnlf -;289 powerlaw.nnlf -;290 loggamma.nnlf -;291 fisk.nnlf -;292 maxwell.nnlf -;293 chi.nnlf -;294 exponweib.nnlf -;295 exponpow.nnlf -;296 gompertz.nnlf -;297 loglaplace.nnlf -;298 vonmises.nnlf -;299 nct.nnlf -;300 ncx2.nnlf -;301 ncf.nnlf -;302 skewnorm.nnlf -;303 johnsonsu.nnlf -;304 johnsonsb.nnlf -;305 alpha.nnlf -;306 anglit.nnlf -;307 arcsine.nnlf -;308 argus.nnlf -;309 betaprime.nnlf -;310 bradford.nnlf -;311 burr.nnlf -;312 burr12.nnlf -;313 cosine.nnlf -;314 crystalball.nnlf -;315 dgamma.nnlf -;316 dweibull.nnlf -;317 erlang.nnlf -;318 exponnorm.nnlf -;319 fatiguelife.nnlf -;320 foldcauchy.nnlf -;321 foldnorm.nnlf -;322 genexpon.nnlf -;323 gengamma.nnlf -;324 genhalflogistic.nnlf -;325 genlogistic.nnlf -;326 gennorm.nnlf -;327 gibrat.nnlf -;328 halfgennorm.nnlf -;329 halflogistic.nnlf -;330 hypsecant.nnlf -;331 invweibull.nnlf -;332 jf_skew_t.nnlf -;333 kappa3.nnlf -;334 kappa4.nnlf -;335 kstwobign.nnlf -;336 laplace_asymmetric.nnlf -;337 levy.nnlf -;338 levy_l.nnlf -;339 loguniform.nnlf -;340 lomax.nnlf -;341 mielke.nnlf -;342 moyal.nnlf -;343 nakagami.nnlf -;344 pearson3.nnlf -;345 powerlognorm.nnlf -;346 powernorm.nnlf -;347 rdist.nnlf -;348 recipinvgauss.nnlf -;349 rel_breitwigner.nnlf -;350 rice.nnlf -;351 semicircular.nnlf -;352 skewcauchy.nnlf -;353 trapezoid.nnlf -;354 truncexpon.nnlf -;355 truncpareto.nnlf -;356 truncweibull_min.nnlf -;357 tukeylambda.nnlf -;358 vonmises_line.nnlf -;359 wald.nnlf -;360 wrapcauchy.nnlf -"
 comptime SF_FN_ADDRESSES = 2
-comptime SF_FN_INTS = 29
+comptime SF_FN_INTS = 30
 comptime SF_FN_FLOATS = 10
 #: a distribution's parameters: at most three shapes, loc and scale
 comptime _PARAMETERS = 5
@@ -105,6 +116,7 @@ comptime _Q_METHOD = 9
 comptime _Q_GIVEN = 10
 comptime _Q_THETA_RANK = 15
 comptime _Q_STARTED = 24
+comptime _Q_CENSORED = 29
 #: the parameters' words, held (f0, f1, f2, floc, fscale) and started (the shapes, loc, scale) alike
 comptime _LOC = 3
 comptime _SCALE = 4
@@ -204,8 +216,9 @@ def _all_equal(where: String) -> String:
     return "ValueError: " + where + ": the data are all equal, and the likelihood has no maximum"
 
 
-#: SciPy's FitError, a RuntimeError, for a search that ends outside the parameters
-comptime _LEFT_THE_DOMAIN = "RuntimeError: Optimization converged to parameters that are outside the range allowed by the distribution."
+#: SciPy's FitError (lane w805: the class word itself; Python raises a RuntimeError subclass of that name, SciPy's own when
+#: scipy.stats is imported), for a search that ends outside the parameters
+comptime _LEFT_THE_DOMAIN = "FitError: Optimization converged to parameters that are outside the range allowed by the distribution."
 
 
 # ---------------------------------------------------------------- the programs
@@ -603,6 +616,14 @@ def _gamma_pair(mean: D64, mean_log: D64, spread: Bool, shape_held: Bool, shape:
 
 def _likeliest(d: Int, a: FnIntPtr, n: Int, mut held: _Held, name: String, where: String) raises -> List[D64]:
     """The maximum-likelihood estimate: the shape parameters, loc, scale."""
+    if d - ST_MORE == LAW_HALFLOGISTIC and not held.given[_LOC]:
+        # the density falls from the support's end on: the smallest value is the location, as SciPy's fit has it
+        var maps: List[Int] = [SFM_SHIFT]
+        held.given[_LOC] = True
+        held.values[_LOC] = _sums(a, n, maps, True, D64_ZERO, D64_ONE, 1)[8]
+        if held.given[_SCALE]:
+            var both: List[D64] = [held.values[_LOC], held.values[_SCALE]]
+            return both^
     if _searched(d):
         return _search(d, a, n, held)
     var r = d - ST_MORE
@@ -945,7 +966,7 @@ def _searched(d: Int) -> Bool:
     var r = d - ST_MORE
     return (d == ST_T or d == ST_F or r == CONT_GENEXTREME or r == CONT_GENPARETO or r == CONT_TRUNCNORM or r == CONT_TRIANG
             or r == CONT_EXPONWEIB or r == CONT_EXPONPOW or r == CONT_GOMPERTZ or r == CONT_NCT or r == CONT_NCX2
-            or r == CONT_NCF or r == CONT_SKEWNORM)
+            or r == CONT_NCF or r == CONT_SKEWNORM or r >= CONT_COUNT)
 
 
 struct _Spread(ImplicitlyCopyable, Movable):
@@ -997,13 +1018,13 @@ struct _Law(ImplicitlyCopyable, Movable):
                 self.square = _std_var[k](s1, s2)
                 self.lower = _dist_lower[k](s1, s2)
                 self.upper = _dist_upper[k](s1, s2)
-        comptime for k in range(CONT_COUNT):
+        comptime for k in range(LAW_COUNT):
             if d == ST_MORE + k:
-                if k != CONT_TRUNCNORM or dlt(s1, s2):  # (no law between equal ends)
-                    self.mean = cont_stat[k, CONT_MEAN](s1, s2, s3)
-                    self.square = cont_stat[k, CONT_VAR](s1, s2, s3)
-                self.lower = _dist_lower[ST_MORE + k](s1, s2)
-                self.upper = _dist_upper[ST_MORE + k](s1, s2)
+                if not ((k == CONT_TRUNCNORM or k == LAW_LOGUNIFORM) and not dlt(s1, s2)):  # (no law between equal ends)
+                    self.mean = law_stat[k, CONT_MEAN](s1, s2, s3)
+                    self.square = law_stat[k, CONT_VAR](s1, s2, s3)
+                self.lower = _dist_lower[ST_MORE + k](s1, s2, s3)
+                self.upper = _dist_upper[ST_MORE + k](s1, s2, s3)
 
 
 def _weibull_start(skew: D64) -> D64:
@@ -1086,9 +1107,40 @@ def _start(d: Int, m: _Spread, mut held: _Held, moments: Bool = False) -> List[D
         s2 = both[1]
     elif r == CONT_GENEXTREME:
         s1 = D64_HALF if dlt(m.skew, D64_ZERO) else dneg(D64_HALF)
-    elif r == CONT_TRUNCNORM:
+    elif r == CONT_TRUNCNORM or r == LAW_LOGUNIFORM:
         s1 = m.low
         s2 = m.high
+    elif r == LAW_ERLANG:
+        s1 = dmax(D64_ONE, dfloor(ddiv(dfrom_int(4), dadd(_quotient(1, 100000000), dmul(m.skew, m.skew)))))
+    elif r == LAW_INVWEIBULL:
+        s1 = D64_TWO
+    elif r == LAW_CRYSTALBALL:
+        s2 = _quotient(3, 2)
+    elif r == LAW_TRUNCWEIBULL_MIN:
+        s2 = D64_ZERO
+    elif r == LAW_TRAPEZOID:
+        s1 = _quotient(33, 100)
+        s2 = _quotient(66, 100)
+    elif r == LAW_WRAPCAUCHY or r == LAW_NAKAGAMI or r == LAW_TRUNCPARETO:
+        # the laws whose start is a support that begins at the smallest value (truncpareto's ends at the largest too: SciPy
+        # starts it at a Pareto law's estimate)
+        var span = dsub(m.high, m.low)
+        var over = dsub(m.mean, m.low)
+        var place = m.low
+        var wide = ddiv(span, dadd(_PI, _PI))
+        if r == LAW_WRAPCAUCHY:
+            s1 = D64_HALF
+        elif r == LAW_NAKAGAMI:
+            wide = dsqrt(dadd(m.square, dmul(over, over)))
+        else:
+            s2 = D64_TWO
+            wide = span
+            place = dsub(m.low, span)
+        var placed: List[D64] = [s1, s2, place, wide, D64_ONE]
+        for k in range(_PARAMETERS):  # small-loop(the parameters)
+            if not held.given[k]:
+                placed[_row_word(k)] = held.start(k, placed[_row_word(k)])
+        return placed^
     var law = _Law(d, s1, s2, D64_ONE)
     var scale = dsqrt(ddiv(m.square, law.square))
     if by_skew:
@@ -1162,6 +1214,58 @@ def _stepped(v: D64) -> D64:
     return dw(0.00025) if deq(v, D64_ZERO) else dmul(dw(1.05), v)
 
 
+def _placed(d: Int, rows: Int, n: Int, mut sample: List[Float32]) raises -> Int:
+    """(lane w805) CensoredData's n rows (low, high) at `rows`: the value that stands for each written to `sample`
+    (x_prep/stats_censored.mojo `place_block`); how many of them are censored."""
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [rows]
+    var xo = enc_input(prog, 2 * n, 0)
+    var nb = (n + SK_BLOCK - 1) // SK_BLOCK
+    var stood = prog.alloc(n)
+    var rec = prog.work(2 * SK_AD_REC * nb)
+    prep_program_stage(prog.program, SX_PLACE, nb, xo, n, stood, nb, 0, rec)
+    var folded = prog.alloc(2 * SF_ANSWER)
+    prep_program_stage(prog.program, SF_FOLD, 1, xo, n, nb, rec, -1, folded)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    _copy_words(Int(sample.unsafe_ptr()), ran.address(), stood, n)
+    var censored = dto_int(_read_d(ran.address(), folded))
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    return censored
+
+
+def _censored_program(d: Int, rows: Int, n: Int, given: List[D64], free: Int, places: Int) raises -> List[D64]:
+    """(lane w805) `_search_program` over CensoredData's n rows (low, high): the rows widened, and each round's blocks the
+    censored log likelihood's, which holds its own log(scale) (0 values for the step's)."""
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [rows]
+    var xo = enc_input(prog, 2 * n, 0)
+    var nb = (n + SK_BLOCK - 1) // SK_BLOCK
+    var plain: List[D64] = [D64_ZERO, D64_ONE]
+    var placed = _words(prog, plain)
+    var first = _words(prog, given)
+    var words = len(given)
+    var points = sf_search_points(free)
+    var state = prog.work(2 * words)
+    var row_words = state + 2 * sf_search_rows_at(free)
+    var v = prog.work(4 * n)
+    var rec = prog.work(2 * SK_AD_REC * nb * points)
+    prep_program_stage(prog.program, SF_MAP + SFM_SHIFT, (2 * n + SK_BLOCK - 1) // SK_BLOCK, xo, 2 * n, v, placed)
+    prep_program_stage(prog.program, SF_PUT, words, first, state)
+    for _ in range(_SEARCH_ROUNDS):  # driver-loop: over the search's iterations
+        prep_program_stage(prog.program, SX_CENSORED + d, nb * points, v, n, 0, nb, row_words, rec)
+        prep_program_stage(prog.program, SF_SEARCH_STEP, 1, 0, nb, rec, state, free, places, _SEARCH_LIMIT * free)
+    var kept = prog.alloc(2 * words)
+    prep_program_stage(prog.program, SF_PUT, words, state, kept)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var answer = List[D64](capacity=words)
+    for k in range(words):  # small-loop(the state's words: at most 74)
+        answer.append(_read_d(ran.address(), kept + 2 * k))
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    return answer^
+
+
 def _search_program(d: Int, a: FnIntPtr, n: Int, given: List[D64], free: Int, places: Int) raises -> List[D64]:
     """The search's state (x_prep/stats_fit.mojo THE SEARCH'S STATE) after _SEARCH_ROUNDS more iterations: the sample widened
     once, then a round is the density blocks of every trial point and one step."""
@@ -1194,15 +1298,18 @@ def _search_program(d: Int, a: FnIntPtr, n: Int, given: List[D64], free: Int, pl
     return answer^
 
 
-def _search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[D64]:
+def _search(d: Int, a: FnIntPtr, n: Int, mut held: _Held, rows: Int = 0) raises -> List[D64]:
     """The shape parameters, loc and scale where scipy.optimize.fmin ends on the penalized negative log likelihood over what is
-    not held, from `_start` (module note, THE SEARCH)."""
+    not held, from `_start` (module note, THE SEARCH). `rows`, when not 0: the address of CensoredData's rows, whose
+    likelihood is then the one searched (the sample at a[0] is what stands for them, `_placed`)."""
     var maps: List[Int] = [SFM_SHIFT]
     var row: List[D64]
-    if d - ST_MORE == CONT_CAUCHY:
+    if d - ST_MORE == CONT_CAUCHY or d - ST_MORE == LAW_SKEWCAUCHY:
         # the law has no moments: its `_fitstart` reads the quartiles
         var at = _quartiles(a, n)
         row = [D64_ONE, D64_ONE, at[1], dmul(D64_HALF, dsub(at[2], at[0])), D64_ONE]
+        if d - ST_MORE == LAW_SKEWCAUCHY and not held.given[0]:
+            row[0] = held.start(0, D64_ZERO)
         if not held.given[_LOC]:
             row[2] = held.start(_LOC, row[2])
         if not held.given[_SCALE]:
@@ -1228,6 +1335,9 @@ def _search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[D64]:
         elif c > count and c < points:
             state[first + SF_SEARCH_ROW * c + 3] = D64_NAN  # not evaluated in the first round
     while not deq(state[0], dfrom_int(SFS_ENDED)):  # driver-loop: over the programs (each iteration evaluates a point: at most 17)
+        if rows != 0:
+            state = _censored_program(d, rows, n, state, count, places)
+            continue
         state = _search_program(d, a, n, state, count, places)
     if not dlt(state[SF_SEARCH_HEAD], D64_INF):
         raise Error(String(_LEFT_THE_DOMAIN))
@@ -1573,10 +1683,10 @@ def _law_moments(d: Int, row: List[D64], count: Int) -> List[D64]:
         if d == k and _dist_ok[k](row[0], row[1]):
             for i in range(1, count + 1):  # small-loop(at most five moments)
                 got.append(_raw_moment[k](dfrom_int(i), row[0], row[1], row[2], row[3]))
-    comptime for k in range(CONT_COUNT):
+    comptime for k in range(LAW_COUNT):
         if d == ST_MORE + k and _dist_ok[ST_MORE + k](row[0], row[1], row[4]):
             for i in range(1, count + 1):  # small-loop(at most five moments)
-                got.append(cont_raw_moment[k](dfrom_int(i), row[0], row[1], row[4], row[2], row[3]))
+                got.append(law_raw_moment[k](dfrom_int(i), row[0], row[1], row[4], row[2], row[3]))
     return got^
 
 
@@ -1684,7 +1794,7 @@ def _moment_search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[
     if len(_law_moments(d, row, 1)) == 0:
         raise Error(String(_LEFT_THE_DOMAIN))
     if not dlt(simplex[0][0], D64_INF):
-        raise Error("RuntimeError: Optimization failed: either a data moment or fitted distribution moment is non-finite.")
+        raise Error("FitError: Optimization failed: either a data moment or fitted distribution moment is non-finite.")
     return _picked(row, order)
 
 
@@ -1858,10 +1968,66 @@ def _closed_moments(d: Int, a: FnIntPtr, n: Int, held: _Held) raises -> List[D64
 # ---------------------------------------------------------------- the entries
 
 
+def _law_shapes(r: Int) -> String:
+    """The shape parameters' names of a row of core/contin_laws.mojo that has some, SciPy's, in its order."""
+    if r == LAW_BETAPRIME or r == LAW_JF_SKEW_T or r == LAW_LOGUNIFORM:
+        return "a b"
+    if r == LAW_BURR or r == LAW_BURR12 or r == LAW_TRAPEZOID:
+        return "c d"
+    if r == LAW_ALPHA or r == LAW_DGAMMA or r == LAW_ERLANG or r == LAW_KAPPA3 or r == LAW_SKEWCAUCHY:
+        return "a"
+    if r == LAW_GENNORM or r == LAW_HALFGENNORM:
+        return "beta"
+    if r == LAW_RICE or r == LAW_TRUNCEXPON:
+        return "b"
+    if r == LAW_LAPLACE_ASYMMETRIC or r == LAW_VONMISES_LINE:
+        return "kappa"
+    if r == LAW_ARGUS:
+        return "chi"
+    if r == LAW_CRYSTALBALL:
+        return "beta m"
+    if r == LAW_EXPONNORM:
+        return "K"
+    if r == LAW_GENEXPON:
+        return "a b c"
+    if r == LAW_GENGAMMA:
+        return "a c"
+    if r == LAW_KAPPA4:
+        return "h k"
+    if r == LAW_MIELKE:
+        return "k s"
+    if r == LAW_NAKAGAMI:
+        return "nu"
+    if r == LAW_PEARSON3:
+        return "skew"
+    if r == LAW_POWERLOGNORM:
+        return "c s"
+    if r == LAW_RECIPINVGAUSS:
+        return "mu"
+    if r == LAW_REL_BREITWIGNER:
+        return "rho"
+    if r == LAW_TRUNCPARETO:
+        return "b c"
+    if r == LAW_TRUNCWEIBULL_MIN:
+        return "c a b"
+    if r == LAW_TUKEYLAMBDA:
+        return "lam"
+    return "c"
+
+
 def _shape_names(d: Int) -> List[String]:
     """The shape parameters' names of a fitted distribution, SciPy's."""
     var r = d - ST_MORE
     var names = List[String]()
+    if r >= CONT_COUNT:
+        var code = ST_DIST_BASE + 8 * d
+        var count = _shape_count(code) + (1 if _third_shape(code) else 0)
+        if count == 0:
+            return names^
+        var words = String(_law_shapes(r))
+        for part in words.split(" "):  # small-loop(at most three names)
+            names.append(String(part))
+        return names^
     if d == ST_BETA or r == CONT_JOHNSONSB or r == CONT_JOHNSONSU or r == CONT_TRUNCNORM:
         names.append(String("a"))
         names.append(String("b"))
@@ -1898,12 +2064,19 @@ def _own_check(d: Int) -> Bool:
     var r = d - ST_MORE
     return (r == CONT_GUMBEL_R or r == CONT_GUMBEL_L or r == CONT_HALFCAUCHY or r == CONT_HALFNORM or r == CONT_LAPLACE
             or r == CONT_LOGISTIC or r == CONT_LOGLAPLACE or r == CONT_LOGNORM or r == CONT_PARETO or r == CONT_POWERLAW
-            or r == CONT_RAYLEIGH or r == CONT_SKEWNORM or r == CONT_WEIBULL_MIN or r == CONT_INVGAUSS or r == CONT_VONMISES)
+            or r == CONT_RAYLEIGH or r == CONT_SKEWNORM or r == CONT_WEIBULL_MIN or r == CONT_INVGAUSS or r == CONT_VONMISES
+            or r == LAW_HALFLOGISTIC or r == LAW_REL_BREITWIGNER)
 
 
 def _held_domain(d: Int, k: Int) -> Int:
     """What a held shape k may be: 0 above 0, 1 from 0 up, 2 any number (each finite)."""
     var r = d - ST_MORE
+    if (r == LAW_PEARSON3 or r == LAW_TUKEYLAMBDA or r == LAW_KAPPA4 or r == LAW_SKEWCAUCHY
+            or (r == LAW_GENGAMMA and k == 1) or (r == LAW_TRUNCPARETO and k == 0)):
+        return 2
+    if (r == LAW_FOLDCAUCHY or r == LAW_FOLDNORM or r == LAW_RICE or r == LAW_VONMISES_LINE or r == LAW_TRAPEZOID
+            or (r == LAW_TRUNCWEIBULL_MIN and k == 1)):
+        return 1
     if (r == CONT_VONMISES or r == CONT_TRIANG) or (r == CONT_NCX2 and k == 1) or (r == CONT_NCF and k == 2):
         return 1
     if (r == CONT_TRUNCNORM or (r == CONT_NCT and k == 1)
@@ -1918,11 +2091,38 @@ def _finite(v: Float64) -> Bool:
     return v - v == 0.0
 
 
+def _censored_fit(d: Int, a: FnIntPtr, q: FnIntPtr, values: Int, mut held: _Held, name: String, where: String) raises -> List[D64]:
+    """(lane w805) The estimate over scipy.stats.CensoredData, the data being its rows (low, high): SciPy's search on the
+    censored likelihood for every law, from the start of the values that stand for the rows; the law's own estimate where no
+    row is censored."""
+    if q[_Q_METHOD] == 1:
+        raise Error("ValueError: For censored data, the method must be \"MLE\".")
+    if q[0] != 2 or q[2] != 2:
+        raise Error("ValueError: " + where + ": censored data are rows of two values, low and high (CensoredData's interval)")
+    var n = values // 2
+    var rows = a[0]
+    var sample = List[Float32](length=n, fill=0.0)
+    var censored = _placed(d, rows, n, sample)
+    a[0] = Int(sample.unsafe_ptr())
+    var answer: List[D64]
+    if censored == 0:
+        answer = _likeliest(d, a, n, held, name, where)
+    else:
+        answer = _search(d, a, n, held, rows)
+    a[0] = rows
+    _ = len(sample)  # (read by the runs through its address: named again past them)
+    return answer^
+
+
 def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """The fit of distribution d (module note)."""
     var name = _dist_name(d)
     var where = "mojolearn.stats." + name + ".fit"
     var held = _Held(q, f)
+    if d - ST_MORE == LAW_LOGUNIFORM and not held.given[_SCALE]:
+        # a, b and scale say one thing too many: SciPy's fit holds the scale at 1
+        held.given[_SCALE] = True
+        held.values[_SCALE] = D64_ONE
     var code = ST_DIST_BASE + 8 * d
     var shapes = _shape_count(code) + (1 if _third_shape(code) else 0)
     var names = _shape_names(d)
@@ -1951,7 +2151,9 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     if n > _MAX_VALUES:
         raise Error("ValueError: " + where + ": at most " + String(_MAX_VALUES) + " values, got " + String(n))
     var answer: List[D64]
-    if q[_Q_METHOD] == 1:
+    if q[_Q_CENSORED] != 0:
+        answer = _censored_fit(d, a, q, n, held, name, where)
+    elif q[_Q_METHOD] == 1:
         answer = _by_moments(d, a, n, held)
     else:
         answer = _likeliest(d, a, n, held, name, where)

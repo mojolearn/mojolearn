@@ -34,14 +34,24 @@ parameter; on it NaN for binom and nbinom (Boost's domain), and for poisson the 
 0 at k = 0, NaN past it, where SciPy's k log mu - mu is inf - inf). An infinite population or bound (hypergeom, randint)
 is outside the domain here: SciPy converts those to 64-bit integers, which has no defined answer.
 
+THE FURTHER ROWS (lane w803), DISC_FIRST ..: betabinom, betanbinom (the mass as a binomial or negative binomial one over two
+beta prefixes at the posterior's mean; the tails summed mass by mass by their exact ratios, betanbinom's always from 0, NaN past
+2^24 values), boltzmann, planck and dlaplace (closed through expm1), logser (its series on the side of 1 / (1 - p) that is
+shorter), nhypergeom (P(X <= k) is the hypergeometric law's: at most k successes in the first k + r draws), skellam (the
+noncentral chi-squared law's tails and density), yulesimon (k B(k, alpha + 1)), zipf (Hurwitz' zeta) and zipfian (harmonic
+numbers by Euler and Maclaurin's formula, no loop over n).
+
 No state, no allocation, no launch: a body that inlines into the host loop and every kernel.
 """
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
-    dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dfloor, dmax, dmin,
+    dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dto_int, dfloor, dmax, dmin,
 )
-from core.special_d64 import sd_expm1, sd_log1p
-from core.tails_d64 import _d_gamma_log_front, _q, d_betainc, d_betaincc, d_beta_log_front, d_gammainc, d_gammaincc
+from core.contin_d64 import _ncx2_logpdf, _ncx2_tail  # skellam's law is the noncentral chi-squared one's
+from core.special_d64 import sd_expm1, sd_gammaln, sd_log1p, sd_zeta, sd_zeta_riemann
+from core.tails_d64 import (
+    _d_gamma_log_front, _q, d_betainc, d_betaincc, d_beta_log_front, d_gammainc, d_gammaincc, d_log_gamma_ratio,
+)
 
 #: the distributions, one row each in every table below
 comptime DISC_BINOM = 0
@@ -51,7 +61,31 @@ comptime DISC_GEOM = 3
 comptime DISC_NBINOM = 4
 comptime DISC_HYPERGEOM = 5
 comptime DISC_RANDINT = 6
-comptime DISC_COUNT = 7
+#: the rows from here on have their codes after the continuous distributions' (core/special_tails_eval.mojo ST_DISC_MORE)
+comptime DISC_FIRST = 7
+comptime DISC_BETABINOM = 7     # n, a, b
+comptime DISC_BETANBINOM = 8    # n, a, b
+comptime DISC_BOLTZMANN = 9     # lambda_, N
+comptime DISC_DLAPLACE = 10     # a
+comptime DISC_LOGSER = 11       # p
+comptime DISC_NHYPERGEOM = 12   # M, n, r
+comptime DISC_PLANCK = 13       # lambda_
+comptime DISC_SKELLAM = 14      # mu1, mu2
+comptime DISC_YULESIMON = 15    # alpha
+comptime DISC_ZIPF = 16         # a
+comptime DISC_ZIPFIAN = 17      # a, n
+comptime DISC_COUNT = 18
+
+
+def disc_shape_count(row: Int) -> Int:
+    """The shape parameters of a row (once per call)."""
+    if row == DISC_HYPERGEOM or row == DISC_BETABINOM or row == DISC_BETANBINOM or row == DISC_NHYPERGEOM:
+        return 3
+    if (row == DISC_BINOM or row == DISC_NBINOM or row == DISC_RANDINT or row == DISC_BOLTZMANN or row == DISC_SKELLAM
+            or row == DISC_ZIPFIAN):
+        return 2
+    return 1
+
 
 #: `disc_eval`'s methods
 comptime DISC_CDF = 0
@@ -65,6 +99,13 @@ comptime _EPS = UInt64(0x3C9CD2B297D889BC)  # 1e-16: a term below it (relative) 
 comptime _DOUBLINGS = 1100
 #: bisection steps: a bracket of float64 integers halves to one in fewer
 comptime _BISECTIONS = 1100
+#: the longest sum of masses a tail of betanbinom or logser takes (some tenths of a second): NaN past it
+comptime _SUM_LEAST = UInt64(0x4170000000000000)  # 2^24
+comptime _LN2 = UInt64(0x3FE62E42FEFA39EF)
+comptime _TWO_PI = UInt64(0x401921FB54442D18)
+comptime _THREE = UInt64(0x4008000000000000)
+comptime _FOUR = UInt64(0x4010000000000000)
+comptime _SIX = UInt64(0x4018000000000000)
 
 
 # ================================================================ the domain and the support
@@ -76,6 +117,12 @@ def _whole(x: D64) -> Bool:
     if disnan(x) or deq(dabs(x), D64_INF):
         return False
     return deq(dfloor(x), x)
+
+
+@always_inline
+def _positive(x: D64) -> Bool:
+    """x > 0 and finite (False for NaN)."""
+    return dgt(x, D64_ZERO) and not deq(x, D64_INF)
 
 
 @always_inline
@@ -99,6 +146,23 @@ def disc_ok[DIST: Int](s1: D64, s2: D64, s3: D64) -> Bool:
     elif DIST == DISC_HYPERGEOM:
         return (_whole(s1) and dgt(s1, D64_ZERO) and _whole(s2) and dge(s2, D64_ZERO) and dle(s2, s1)
                 and _whole(s3) and dge(s3, D64_ZERO) and dle(s3, s1))
+    elif DIST == DISC_BETABINOM or DIST == DISC_BETANBINOM:
+        return _whole(s1) and dge(s1, D64_ZERO) and _positive(s2) and _positive(s3)
+    elif DIST == DISC_BOLTZMANN:
+        return _positive(s1) and _whole(s2) and dgt(s2, D64_ZERO)
+    elif DIST == DISC_DLAPLACE or DIST == DISC_PLANCK or DIST == DISC_YULESIMON:
+        return _positive(s1)
+    elif DIST == DISC_LOGSER:
+        return dgt(s1, D64_ZERO) and dlt(s1, D64_ONE)
+    elif DIST == DISC_NHYPERGEOM:
+        return (_whole(s1) and _whole(s2) and dge(s2, D64_ZERO) and dle(s2, s1) and _whole(s3) and dge(s3, D64_ZERO)
+                and dle(s3, dsub(s1, s2)))
+    elif DIST == DISC_SKELLAM:
+        return _positive(s1) and _positive(s2)
+    elif DIST == DISC_ZIPF:
+        return dgt(s1, D64_ONE) and not deq(s1, D64_INF)
+    elif DIST == DISC_ZIPFIAN:
+        return dge(s1, D64_ZERO) and not deq(s1, D64_INF) and _whole(s2) and dgt(s2, D64_ZERO)
     else:
         return _whole(s1) and _whole(s2) and dgt(s2, s1)
 
@@ -106,8 +170,11 @@ def disc_ok[DIST: Int](s1: D64, s2: D64, s3: D64) -> Bool:
 @always_inline
 def disc_lower[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
     """The support's lower end."""
-    comptime if DIST == DISC_GEOM:
+    comptime if (DIST == DISC_GEOM or DIST == DISC_LOGSER or DIST == DISC_YULESIMON or DIST == DISC_ZIPF
+                 or DIST == DISC_ZIPFIAN):
         return D64_ONE
+    elif DIST == DISC_DLAPLACE or DIST == DISC_SKELLAM:
+        return D64_NEG_INF
     elif DIST == DISC_HYPERGEOM:
         return dmax(D64_ZERO, dsub(s3, dsub(s1, s2)))
     elif DIST == DISC_RANDINT:
@@ -119,8 +186,12 @@ def disc_lower[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
 @always_inline
 def disc_upper[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
     """The support's upper end."""
-    comptime if DIST == DISC_BINOM:
+    comptime if DIST == DISC_BINOM or DIST == DISC_BETABINOM:
         return s1
+    elif DIST == DISC_NHYPERGEOM or DIST == DISC_ZIPFIAN:
+        return s2
+    elif DIST == DISC_BOLTZMANN:
+        return dsub(s2, D64_ONE)
     elif DIST == DISC_BERNOULLI:
         return D64_ONE
     elif DIST == DISC_HYPERGEOM:
@@ -190,8 +261,115 @@ def disc_logpmf[DIST: Int](k: D64, s1: D64, s2: D64, s3: D64) -> D64:
         return dsub(dsub(front, sd_log1p(dneg(s2))), dlog(dadd(s1, k)))
     elif DIST == DISC_HYPERGEOM:
         return d_hypergeom_logpmf(k, s1, s2, s3)
-    else:
+    elif DIST == DISC_RANDINT:
         return dneg(dlog(dsub(s2, s1)))
+    elif DIST == DISC_BETABINOM:
+        # C(n, k) B(k + a, n - k + b) / B(a, b) as binomial(k; n, x) over the two beta prefixes at x, the posterior's mean
+        if deq(s1, D64_ZERO):
+            return D64_ZERO
+        var up = dadd(k, s2)
+        var down = dadd(dsub(s1, k), s3)
+        var whole = dadd(up, down)
+        var x = ddiv(up, whole)
+        var y = ddiv(down, whole)
+        var head = dsub(d_beta_log_front(s2, s3, x, y), d_beta_log_front(up, down, x, y))
+        return dadd(head, d_binom_logpmf(k, s1, x))
+    elif DIST == DISC_BETANBINOM:
+        # nbinom(k; n, x) over the two beta prefixes at x = (a + n) / (a + n + b + k)
+        if deq(s1, D64_ZERO):
+            return D64_ZERO if deq(k, D64_ZERO) else D64_NEG_INF
+        var up = dadd(s2, s1)
+        var down = dadd(s3, k)
+        var whole = dadd(up, down)
+        var x = ddiv(up, whole)
+        var y = ddiv(down, whole)
+        var head = dsub(d_beta_log_front(s2, s3, x, y), d_beta_log_front(up, down, x, y))
+        return dadd(head, dsub(dsub(d_beta_log_front(s1, dadd(k, D64_ONE), x, y), dlog(y)), dlog(dadd(s1, k))))
+    elif DIST == DISC_BOLTZMANN:
+        var fact = dsub(dlog(dneg(sd_expm1(dneg(s1)))), dlog(dneg(sd_expm1(dneg(dmul(s1, s2))))))
+        return dsub(fact, dmul(s1, k))
+    elif DIST == DISC_PLANCK:
+        return dsub(dlog(dneg(sd_expm1(dneg(s1)))), dmul(s1, k))
+    elif DIST == DISC_DLAPLACE:
+        # tanh(a / 2) = (1 - e^-a) / (1 + e^-a)
+        var e = dneg(sd_expm1(dneg(s1)))
+        return dsub(dsub(dlog(e), sd_log1p(dexp(dneg(s1)))), dmul(s1, dabs(k)))
+    elif DIST == DISC_LOGSER:
+        return dsub(dsub(dmul(k, dlog(s1)), dlog(k)), dlog(dneg(sd_log1p(dneg(s1)))))
+    elif DIST == DISC_NHYPERGEOM:
+        # k successes and r - 1 failures in the first k + r - 1 draws, then a failure
+        if deq(s3, D64_ZERO):
+            return D64_ZERO if deq(k, D64_ZERO) else D64_NEG_INF
+        var before = dsub(dadd(k, s3), D64_ONE)
+        var share = ddiv(dadd(dsub(dsub(s1, s2), s3), D64_ONE), dsub(s1, before))
+        return dadd(d_hypergeom_logpmf(k, s1, s2, before), dlog(share))
+    elif DIST == DISC_SKELLAM:
+        # twice the noncentral chi-squared density at the one mean, with 2 (|k| + 1) degrees of freedom and the other
+        var below = dlt(k, D64_ZERO)
+        var one = dmul(D64_TWO, s2 if below else s1)
+        var two = dmul(D64_TWO, s1 if below else s2)
+        return dadd(_LN2, _ncx2_logpdf(one, dmul(D64_TWO, dadd(dabs(k), D64_ONE)), two))
+    elif DIST == DISC_YULESIMON:
+        return dadd(dlog(s1), _yule_log_beta(k, s1))
+    elif DIST == DISC_ZIPF:
+        return dneg(dadd(dmul(s1, dlog(k)), dlog(sd_zeta_riemann(s1))))
+    else:
+        comptime assert DIST == DISC_ZIPFIAN, "a law without a mass"
+        return dneg(dadd(dmul(s1, dlog(k)), dlog(d_power_sum(s1, D64_ONE, s2))))
+
+
+@always_inline
+def _yule_log_beta(k: D64, alpha: D64) -> D64:
+    """log B(k, alpha + 1) = log Gamma(alpha + 1) - log(Gamma(k + alpha + 1) / Gamma(k))."""
+    var up = dadd(alpha, D64_ONE)
+    return dsub(sd_gammaln(up), d_log_gamma_ratio(k, up))
+
+
+def d_power_sum(a: D64, lo: D64, hi: D64) -> D64:
+    """sum_k k^-a over the integers lo <= k <= hi, 1 <= lo, any finite a: the first 32 + 2 a terms one by one (fewer where
+    they fall below 1e-16 of the sum), the rest by Euler and Maclaurin's formula, whose sixth correction is then below
+    1e-16 of it: a generalized harmonic number without a loop over n."""
+    if dgt(lo, hi):
+        return D64_ZERO
+    var direct = 32
+    if dgt(a, D64_ZERO):
+        direct += 2 * dto_int(dmin(a, dfrom_int(100000)))
+    var total = D64_ZERO
+    var k = lo
+    for _ in range(direct):  # small-loop(the first terms of one scalar's sum)
+        var term = dexp(dneg(dmul(a, dlog(k))))
+        total = dadd(total, term)
+        if deq(k, hi) or (dgt(a, D64_TWO) and not dgt(dmul(term, k), dmul(total, _EPS))):
+            return total
+        k = dadd(k, D64_ONE)
+    # from k on: the integral, the half ends, and B_2j / (2 j)! (a)_(2 j - 1) (k^(-a - 2 j + 1) - hi^(-a - 2 j + 1))
+    var span = dlog(ddiv(hi, k))
+    var low = dexp(dneg(dmul(a, dlog(k))))
+    var high = dexp(dneg(dmul(a, dlog(hi))))
+    var rest = dsub(D64_ONE, a)
+    var integral = span if deq(rest, D64_ZERO) else ddiv(sd_expm1(dmul(rest, span)), rest)
+    var part = dadd(dmul(dmul(low, k), integral), dmul(D64_HALF, dadd(low, high)))
+    var up = ddiv(dmul(a, low), k)
+    var down = ddiv(dmul(a, high), hi)
+    for j in range(1, 7):  # small-loop(the six corrections)
+        var weight: D64
+        if j == 1:
+            weight = _q(1, 12)
+        elif j == 2:
+            weight = _q(-1, 720)
+        elif j == 3:
+            weight = _q(1, 30240)
+        elif j == 4:
+            weight = _q(-1, 1209600)
+        elif j == 5:
+            weight = _q(1, 47900160)
+        else:
+            weight = _q(-691, 1307674368000)
+        part = dadd(part, dmul(weight, dsub(up, down)))
+        var rise = dmul(dadd(a, dfrom_int(2 * j - 1)), dadd(a, dfrom_int(2 * j)))
+        up = ddiv(ddiv(dmul(up, rise), k), k)
+        down = ddiv(ddiv(dmul(down, rise), hi), hi)
+    return dadd(total, part)
 
 
 @always_inline
@@ -244,6 +422,72 @@ def _hyper_tail(k: D64, total: D64, good: D64, drawn: D64, upper: Bool) -> D64:
     return hi if upper else dsub(D64_ONE, hi)
 
 
+@always_inline
+def _mass_ratio[DIST: Int](k: D64, s1: D64, s2: D64, s3: D64) -> D64:
+    """P(k + 1) / P(k) of the laws summed mass by mass."""
+    var k1 = dadd(k, D64_ONE)
+    comptime if DIST == DISC_BETABINOM:
+        var left = dsub(s1, k)
+        return ddiv(dmul(left, dadd(k, s2)), dmul(k1, dadd(dsub(left, D64_ONE), s3)))
+    elif DIST == DISC_BETANBINOM:
+        return ddiv(dmul(dadd(s1, k), dadd(s3, k)), dmul(k1, dadd(dadd(s1, s2), dadd(s3, k))))
+    else:
+        comptime assert DIST == DISC_NHYPERGEOM, "a law without a ratio"
+        return ddiv(dmul(dadd(k, s3), dsub(s2, k)), dmul(k1, dsub(dsub(s1, s3), k)))
+
+
+def _mass_side[DIST: Int](k: D64, upper: Bool, s1: D64, s2: D64, s3: D64) -> D64:
+    """The sum of the masses at and below k (`upper` False) or at and above it, each the last one times the exact ratio of the
+    two, until a falling term is below 1e-16 of the sum."""
+    var term = _exp_word(disc_logpmf[DIST](k, s1, s2, s3))
+    var acc = term
+    var i = k
+    var end = disc_upper[DIST](s1, s2, s3) if upper else D64_ZERO
+    while not deq(i, end):  # small-loop(the masses of one scalar's tail)
+        var next_: D64
+        if upper:
+            next_ = dmul(term, _mass_ratio[DIST](i, s1, s2, s3))
+            i = dadd(i, D64_ONE)
+        else:
+            i = dsub(i, D64_ONE)
+            next_ = ddiv(term, _mass_ratio[DIST](i, s1, s2, s3))
+        acc = dadd(acc, next_)
+        if dle(next_, term) and not dgt(next_, dmul(acc, _EPS)):
+            break
+        term = next_
+    return acc
+
+
+def _logser_tail[UPPER: Bool](k: D64, p: D64) -> D64:
+    """logser's tails: with L = -log(1 - p), the upper one sum_(j > k) p^j / (j L) where k (1 - p) >= 1 (some 37 / (1 - p) terms),
+    else the lower one's k terms; NaN for a p so near 1 that both are longer than the cap."""
+    var whole = dneg(sd_log1p(dneg(p)))
+    var gap = dsub(D64_ONE, p)
+    var far = dge(dmul(k, gap), D64_ONE)
+    if dgt(dfrom_int(40), dmul(gap, _SUM_LEAST)) and (far or dgt(k, _SUM_LEAST)):
+        return D64_NAN
+    var total = D64_ZERO
+    if far:
+        var j = dadd(k, D64_ONE)
+        var power = dexp(dmul(j, dlog(p)))
+        while True:  # small-loop(the series of one scalar: it falls by p a term)
+            var term = ddiv(power, j)
+            total = dadd(total, term)
+            if not dgt(term, dmul(dmul(total, _EPS), gap)):
+                break
+            power = dmul(power, p)
+            j = dadd(j, D64_ONE)
+    else:
+        var j = D64_ONE
+        var power = p
+        while dle(j, k):  # small-loop(the sum of one scalar)
+            total = dadd(total, ddiv(power, j))
+            power = dmul(power, p)
+            j = dadd(j, D64_ONE)
+    var side = ddiv(total, whole)
+    return side if far == UPPER else dsub(D64_ONE, side)
+
+
 def _disc_tail[DIST: Int, UPPER: Bool](k: D64, s1: D64, s2: D64, s3: D64) -> D64:
     """P(X <= k), or P(X > k) for UPPER, at an integer k, lower end <= k < upper end: each formed directly."""
     comptime if DIST == DISC_BINOM:
@@ -283,11 +527,70 @@ def _disc_tail[DIST: Int, UPPER: Bool](k: D64, s1: D64, s2: D64, s3: D64) -> D64
             return d_betainc(s1, dadd(k, D64_ONE), s2, q)
     elif DIST == DISC_HYPERGEOM:
         return _hyper_tail(k, s1, s2, s3, UPPER)
-    else:
+    elif DIST == DISC_RANDINT:
         comptime if UPPER:
             return ddiv(dsub(dsub(s2, D64_ONE), k), dsub(s2, s1))
         else:
             return ddiv(dadd(dsub(k, s1), D64_ONE), dsub(s2, s1))
+    elif DIST == DISC_BETABINOM:
+        # the side of k away from the mean is summed, the other one is its complement
+        if dlt(k, ddiv(dmul(s1, s2), dadd(s2, s3))):
+            var lo = _mass_side[DIST](k, False, s1, s2, s3)
+            return dsub(D64_ONE, lo) if UPPER else lo
+        var hi = _mass_side[DIST](dadd(k, D64_ONE), True, s1, s2, s3)
+        return hi if UPPER else dsub(D64_ONE, hi)
+    elif DIST == DISC_BETANBINOM:
+        # its upper tail falls as k^-a only: always the lower sum
+        if deq(s1, D64_ZERO):
+            return D64_ZERO if UPPER else D64_ONE
+        if dgt(k, _SUM_LEAST):
+            return D64_NAN
+        var lo = _mass_side[DIST](k, False, s1, s2, s3)
+        return dsub(D64_ONE, lo) if UPPER else lo
+    elif DIST == DISC_BOLTZMANN:
+        var whole = sd_expm1(dneg(dmul(s1, s2)))
+        var k1 = dadd(k, D64_ONE)
+        comptime if UPPER:
+            return dmul(dexp(dneg(dmul(s1, k1))), ddiv(sd_expm1(dneg(dmul(s1, dsub(s2, k1)))), whole))
+        else:
+            return ddiv(sd_expm1(dneg(dmul(s1, k1))), whole)
+    elif DIST == DISC_PLANCK:
+        var e = dneg(dmul(s1, dadd(k, D64_ONE)))
+        return dexp(e) if UPPER else dneg(sd_expm1(e))
+    elif DIST == DISC_DLAPLACE:
+        # below 0: e^(a k) / (1 + e^-a); from 0 on the upper tail e^(-a (k + 1)) / (1 + e^-a)
+        var low = dlt(k, D64_ZERO)
+        var far = ddiv(dexp(dmul(s1, k if low else dneg(dadd(k, D64_ONE)))), dadd(D64_ONE, dexp(dneg(s1))))
+        return far if low != UPPER else dsub(D64_ONE, far)
+    elif DIST == DISC_LOGSER:
+        return _logser_tail[UPPER](k, s1)
+    elif DIST == DISC_NHYPERGEOM:
+        # at most k successes before the r-th failure: at most k of them in the first k + r draws
+        if deq(s3, D64_ZERO):
+            return D64_ZERO if UPPER else D64_ONE
+        return _hyper_tail(k, s1, s2, dadd(k, s3), UPPER)
+    elif DIST == DISC_SKELLAM:
+        # P(X <= k) is the noncentral chi-squared law's (Johnson, 1959), its other tail from the side of 0 that k is on
+        var one = dmul(D64_TWO, s1)
+        var two = dmul(D64_TWO, s2)
+        if dlt(k, D64_ZERO):
+            return _ncx2_tail[UPPER](two, dmul(dneg(D64_TWO), k), one)
+        return _ncx2_tail[not UPPER](one, dmul(D64_TWO, dadd(k, D64_ONE)), two)
+    elif DIST == DISC_YULESIMON:
+        var e = dadd(dlog(k), _yule_log_beta(k, s1))
+        return dexp(e) if UPPER else dneg(sd_expm1(e))
+    elif DIST == DISC_ZIPF:
+        comptime if UPPER:
+            return ddiv(sd_zeta(s1, dadd(k, D64_ONE)), sd_zeta_riemann(s1))
+        else:
+            return ddiv(d_power_sum(s1, D64_ONE, k), sd_zeta_riemann(s1))
+    else:
+        comptime assert DIST == DISC_ZIPFIAN, "a law without a tail"
+        var whole = d_power_sum(s1, D64_ONE, s2)
+        comptime if UPPER:
+            return ddiv(d_power_sum(s1, dadd(k, D64_ONE), s2), whole)
+        else:
+            return ddiv(d_power_sum(s1, D64_ONE, k), whole)
 
 
 def disc_tail[DIST: Int, UPPER: Bool](k: D64, s1: D64, s2: D64, s3: D64) -> D64:
@@ -308,8 +611,303 @@ def disc_tail[DIST: Int, UPPER: Bool](k: D64, s1: D64, s2: D64, s3: D64) -> D64:
 # ================================================================ the moments
 
 
+def _bose_part(x: D64, r: Int) -> D64:
+    """The r-th derivative (r <= 3) of 1 / (e^x - 1) - 1 / x at 0 < x < 2: of its series -1/2 + sum_j c_j x^(2 j - 1),
+    c_j = 2 (-1)^(j + 1) zeta(2 j) / (2 pi)^(2 j), whose twentieth term is below 1e-17."""
+    var total = dneg(D64_HALF) if r == 0 else D64_ZERO
+    var square = dmul(_TWO_PI, _TWO_PI)
+    var weight = D64_TWO  # 2 (-1)^(j + 1) (2 pi)^(-2 j) x^(2 j - 1)
+    var lx = dmul(x, x)
+    for j in range(1, 21):  # small-loop(the series' terms of one scalar)
+        weight = ddiv(weight, square) if j == 1 else dneg(ddiv(dmul(weight, lx), square))
+        var term = dmul(weight, sd_zeta_riemann(dfrom_int(2 * j)))
+        var power = 2 * j - 1
+        for i in range(r):  # small-loop(the derivative's factors: at most three)
+            term = dmul(term, dfrom_int(max(power - i, 0)))
+        # x^(2 j - 1 - r): the weight holds x^(2 j - 2)
+        if power >= r:
+            total = dadd(total, dmul(term, x) if r == 0 else (term if r == 1 else ddiv(term, x if r == 2 else lx)))
+    return total
+
+
+@always_inline
+def _bose(x: D64, r: Int) -> D64:
+    """The r-th derivative (r <= 3) of 1 / (e^x - 1), x > 0."""
+    var n = ddiv(D64_ONE, sd_expm1(x))
+    if r == 0:
+        return n
+    var nn = dmul(n, dadd(D64_ONE, n))
+    if r == 1:
+        return dneg(nn)
+    if r == 2:
+        return dmul(nn, dadd(D64_ONE, dmul(D64_TWO, n)))
+    return dneg(dmul(nn, dadd(D64_ONE, dmul(_SIX, nn))))
+
+
+def _boltzmann_cumulant(lam: D64, count: D64, r: Int) -> D64:
+    """The cumulant r + 1 of boltzmann: (-1)^r (g^(r)(lam) - N^(r + 1) g^(r)(lam N)), g(x) = 1 / (e^x - 1); below lam N = 2 of
+    g less 1 / x, whose parts cancel exactly."""
+    var wide = dmul(lam, count)
+    var power = count
+    for _ in range(r):  # small-loop(at most three factors)
+        power = dmul(power, count)
+    var value: D64
+    if dlt(wide, D64_TWO):
+        value = dsub(_bose_part(lam, r), dmul(power, _bose_part(wide, r)))
+    else:
+        value = dsub(_bose(lam, r), dmul(power, _bose(wide, r)))
+    return dneg(value) if r % 2 == 1 else value
+
+
+def _logser_rest(p: D64) -> D64:
+    """-log(1 - p) - p, by its series below a tenth."""
+    if not dlt(p, _q(1, 10)):
+        return dsub(dneg(sd_log1p(dneg(p))), p)
+    var power = p
+    var total = D64_ZERO
+    for j in range(2, 20):  # small-loop(the series' terms of one scalar)
+        power = dmul(power, p)
+        total = dadd(total, ddiv(power, dfrom_int(j)))
+    return total
+
+
+def _nhyper_central(order: Int, mean: D64, s1: D64, s2: D64, s3: D64) -> D64:
+    """The central moment of nhypergeom, its masses from the mean's place outwards by their ratios."""
+    var middle = dfloor(mean)
+    var first = _exp_word(disc_logpmf[DISC_NHYPERGEOM](middle, s1, s2, s3))
+    var total = D64_ZERO
+    for side in range(2):  # small-loop(up from the middle, then down)
+        var k = middle
+        var mass = first
+        while True:  # small-loop(the masses of one scalar's moment)
+            var gap = dsub(k, mean)
+            var square = dmul(gap, gap)
+            var term = dmul(mass, dmul(square, gap if order == 3 else square))
+            if side == 0 or not deq(k, middle):
+                total = dadd(total, term)
+            if not dgt(mass, UInt64(0x3920000000000000)):  # 2^-109: nothing of any power of the gap is left
+                break
+            if side == 0:
+                if not dlt(k, s2):
+                    break
+                mass = dmul(mass, _mass_ratio[DISC_NHYPERGEOM](k, s1, s2, s3))
+                k = dadd(k, D64_ONE)
+            else:
+                if not dgt(k, D64_ZERO):
+                    break
+                k = dsub(k, D64_ONE)
+                mass = ddiv(mass, _mass_ratio[DISC_NHYPERGEOM](k, s1, s2, s3))
+    return total
+
+
+@always_inline
+def _raw_ratio[DIST: Int](m: Int, a: D64, n: D64) -> D64:
+    """E k^m of zipf (zeta(a - m) / zeta(a)) or zipfian (a ratio of harmonic numbers)."""
+    var less = dsub(a, dfrom_int(m))
+    comptime if DIST == DISC_ZIPF:
+        return ddiv(sd_zeta_riemann(less), sd_zeta_riemann(a))
+    else:
+        return ddiv(d_power_sum(less, D64_ONE, n), d_power_sum(a, D64_ONE, n))
+
+
+def _further_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
+    """The mean (1), variance (2), skewness (3) or excess kurtosis (4) of a row from DISC_FIRST on: SciPy's formulas, those
+    that cancel rearranged. A moment that diverges is SciPy's: +inf, or NaN where the variance has none."""
+    comptime MEAN = WHICH == 1
+    comptime VAR = WHICH == 2
+    comptime SKEW = WHICH == 3
+    comptime if DIST == DISC_BETABINOM:
+        var s = dadd(s2, s3)
+        var n = s1
+        var ep = ddiv(s2, s)
+        var eq_ = ddiv(s3, s)
+        comptime if MEAN:
+            return dmul(n, ep)
+        else:
+            var square = ddiv(dmul(dmul(n, dadd(s, n)), dmul(ep, eq_)), dadd(s, D64_ONE))
+            comptime if VAR:
+                return square
+            else:
+                if not dgt(square, D64_ZERO):
+                    return D64_NAN
+                comptime if SKEW:
+                    var top = dmul(dadd(s, dmul(D64_TWO, n)), dsub(s3, s2))
+                    return ddiv(top, dmul(dsqrt(square), dmul(dadd(s, D64_TWO), s)))
+                else:
+                    var ab = dmul(s2, s3)
+                    var n2 = dmul(n, n)
+                    var g = dmul(s, dadd(dsub(s, D64_ONE), dmul(_SIX, n)))
+                    g = dadd(g, dmul(dmul(_THREE, ab), dsub(n, D64_TWO)))
+                    g = dadd(g, dmul(_SIX, n2))
+                    g = dsub(g, dmul(dmul(dmul(_THREE, ep), dmul(s3, n)), dsub(_SIX, n)))
+                    g = dsub(g, dmul(dmul(dfrom_int(18), dmul(ep, eq_)), n2))
+                    g = dmul(g, dmul(dmul(s, s), dadd(D64_ONE, s)))
+                    var low = dmul(dmul(n, ab), dmul(dmul(dadd(s, D64_TWO), dadd(s, _THREE)), dadd(s, n)))
+                    return dsub(ddiv(g, low), _THREE)
+    elif DIST == DISC_BETANBINOM:
+        var n = s1
+        var a = s2
+        var b = s3
+        if not dgt(a, dfrom_int(WHICH)):
+            return D64_INF
+        var a1 = dsub(a, D64_ONE)
+        var a2 = dsub(a, D64_TWO)
+        comptime if MEAN:
+            return ddiv(dmul(n, b), a1)
+        else:
+            var na = dadd(n, a1)
+            var ba = dadd(b, a1)
+            var nb = dmul(n, b)
+            comptime if VAR:
+                return ddiv(dmul(dmul(nb, na), ba), dmul(a2, dmul(a1, a1)))
+            else:
+                if not dgt(nb, D64_ZERO):
+                    return D64_NAN
+                var a3 = dsub(a, _THREE)
+                comptime if SKEW:
+                    var top = dmul(dadd(n, na), dadd(b, ba))
+                    return ddiv(ddiv(top, a3), dsqrt(ddiv(dmul(dmul(nb, na), ba), a2)))
+                else:
+                    var five = dadd(a, dfrom_int(5))
+                    var sq1 = dmul(a1, a1)
+                    var core = dadd(dmul(five, dmul(b, b)), dadd(dmul(dmul(five, a1), b), dmul(D64_TWO, sq1)))
+                    var head = dadd(dmul(a, a), dmul(a, dsub(dmul(_SIX, b), D64_ONE)))
+                    head = dmul(sq1, dadd(head, dmul(_SIX, dmul(dsub(b, D64_ONE), b))))
+                    var tail = dmul(dmul(_THREE, dadd(dmul(n, n), dmul(a1, n))), core)
+                    var low = dmul(dmul(dsub(a, _FOUR), a3), dmul(nb, dmul(ba, na)))
+                    return dsub(ddiv(dmul(a2, dadd(head, tail)), low), _THREE)
+    elif DIST == DISC_BOLTZMANN:
+        comptime if MEAN or VAR:
+            return _boltzmann_cumulant(s1, s2, WHICH - 1)
+        else:
+            var square = _boltzmann_cumulant(s1, s2, 1)
+            var top = _boltzmann_cumulant(s1, s2, WHICH - 1)
+            if deq(s2, D64_ONE):
+                return D64_NAN  # one value only
+            return ddiv(top, dmul(square, dsqrt(square) if SKEW else square))
+    elif DIST == DISC_PLANCK:
+        comptime if MEAN:
+            return _bose(s1, 0)
+        elif VAR:
+            return dneg(_bose(s1, 1))
+        else:
+            # 2 cosh(lambda / 2) and 4 + 2 cosh(lambda)
+            var e = dexp(dmul(D64_HALF, s1) if SKEW else s1)
+            var both = dadd(e, ddiv(D64_ONE, e))
+            return both if SKEW else dadd(_FOUR, both)
+    elif DIST == DISC_DLAPLACE:
+        comptime if MEAN or SKEW:
+            return D64_ZERO
+        elif VAR:
+            return dmul(dneg(D64_TWO), _bose(s1, 1))  # 2 e^a / (e^a - 1)^2
+        else:
+            var e = dexp(s1)
+            return dadd(D64_TWO, dmul(D64_HALF, dadd(e, ddiv(D64_ONE, e))))
+    elif DIST == DISC_LOGSER:
+        var d = _logser_rest(s1)
+        var l = dadd(s1, d)
+        var unit = dmul(l, dsub(D64_ONE, s1))
+        comptime if MEAN:
+            return ddiv(s1, unit)
+        else:
+            var square = ddiv(dmul(s1, d), dmul(unit, unit))
+            comptime if VAR:
+                return square
+            else:
+                var p2 = dmul(s1, s1)
+                var d2 = dmul(d, d)
+                comptime if SKEW:
+                    # (1 + p) L^2 - 3 p L + 2 p^2 at L = p + d
+                    var top = dadd(dsub(dmul(s1, p2), dmul(s1, d)), dadd(d2, dmul(dmul(D64_TWO, p2), d)))
+                    top = dadd(top, dmul(s1, d2))
+                    var third = ddiv(dmul(s1, top), dmul(unit, dmul(unit, unit)))
+                    return ddiv(third, dmul(square, dsqrt(square)))
+                else:
+                    # (1 + 4 p + p^2) L^3 - 4 p (1 + p) L^2 + 6 p^2 L - 3 p^3 at L = p + d
+                    var p4 = dmul(_FOUR, s1)
+                    var top = dmul(dmul(p2, p2), s1)
+                    top = dadd(top, dmul(dmul(p2, d), dadd(dadd(D64_ONE, p4), dmul(_THREE, p2))))
+                    top = dadd(top, dmul(dmul(s1, d2), dsub(dadd(dmul(D64_TWO, p4), dmul(_THREE, p2)), D64_ONE)))
+                    top = dadd(top, dmul(dmul(d2, d), dadd(dadd(D64_ONE, p4), p2)))
+                    var unit2 = dmul(unit, unit)
+                    return dsub(ddiv(ddiv(dmul(s1, top), dmul(unit2, unit2)), dmul(square, square)), _THREE)
+    elif DIST == DISC_NHYPERGEOM:
+        var fail = dadd(dsub(s1, s2), D64_ONE)
+        var mean = ddiv(dmul(s3, s2), fail)
+        comptime if MEAN:
+            return mean
+        else:
+            var square = ddiv(dmul(dmul(mean, dadd(s1, D64_ONE)), dsub(fail, s3)), dmul(dadd(fail, D64_ONE), fail))
+            comptime if VAR:
+                return square
+            else:
+                if not dgt(square, D64_ZERO):
+                    return D64_NAN
+                var top = _nhyper_central(WHICH, mean, s1, s2, s3)
+                comptime if SKEW:
+                    return ddiv(top, dmul(square, dsqrt(square)))
+                else:
+                    return dsub(ddiv(top, dmul(square, square)), _THREE)
+    elif DIST == DISC_SKELLAM:
+        var square = dadd(s1, s2)
+        comptime if MEAN:
+            return dsub(s1, s2)
+        elif VAR:
+            return square
+        elif SKEW:
+            return ddiv(ddiv(dsub(s1, s2), square), dsqrt(square))
+        else:
+            return ddiv(D64_ONE, square)
+    elif DIST == DISC_YULESIMON:
+        comptime if MEAN:
+            return ddiv(s1, dsub(s1, D64_ONE)) if dgt(s1, D64_ONE) else D64_INF
+        else:
+            if not dgt(s1, D64_ONE if VAR else D64_TWO):
+                return D64_NAN
+            if not dgt(s1, dfrom_int(WHICH)):
+                return D64_INF
+            var a2 = dsub(s1, D64_TWO)
+            comptime if VAR:
+                var r = ddiv(s1, dsub(s1, D64_ONE))
+                return ddiv(dmul(r, r), a2)
+            elif SKEW:
+                var up = dadd(s1, D64_ONE)
+                return ddiv(dmul(dsqrt(a2), dmul(up, up)), dmul(s1, dsub(s1, _THREE)))
+            else:
+                var top = dsub(dmul(s1, dsub(dmul(dfrom_int(11), dmul(s1, s1)), dfrom_int(49))), dfrom_int(22))
+                return dadd(dadd(s1, _THREE), ddiv(top, dmul(s1, dmul(dsub(s1, _FOUR), dsub(s1, _THREE)))))
+    else:
+        comptime assert DIST == DISC_ZIPF or DIST == DISC_ZIPFIAN, "a law without moments"
+        comptime if DIST == DISC_ZIPF:
+            if not dgt(s1, dfrom_int(WHICH + 1)):
+                return D64_INF if MEAN or (dgt(s1, D64_TWO) if VAR else dgt(s1, _THREE)) else D64_NAN
+        var m1 = _raw_ratio[DIST](1, s1, s2)
+        comptime if MEAN:
+            return m1
+        else:
+            var m2 = _raw_ratio[DIST](2, s1, s2)
+            var square = dsub(m2, dmul(m1, m1))
+            comptime if VAR:
+                return square
+            else:
+                if not dgt(square, D64_ZERO):
+                    return D64_NAN
+                var m3 = _raw_ratio[DIST](3, s1, s2)
+                comptime if SKEW:
+                    var top = dadd(dsub(m3, dmul(dmul(_THREE, m1), m2)), dmul(D64_TWO, dmul(m1, dmul(m1, m1))))
+                    return ddiv(top, dmul(square, dsqrt(square)))
+                else:
+                    var sq1 = dmul(m1, m1)
+                    var top = dsub(_raw_ratio[DIST](4, s1, s2), dmul(dmul(_FOUR, m1), m3))
+                    top = dadd(top, dmul(dmul(_SIX, sq1), m2))
+                    top = dsub(top, dmul(_THREE, dmul(sq1, sq1)))
+                    return dsub(ddiv(top, dmul(square, square)), _THREE)
+
+
 def disc_mean[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
-    comptime if DIST == DISC_BINOM:
+    comptime if DIST >= DISC_FIRST:
+        return _further_stat[DIST, 1](s1, s2, s3)
+    elif DIST == DISC_BINOM:
         return dmul(s1, s2)
     elif DIST == DISC_BERNOULLI or DIST == DISC_POISSON:
         return s1
@@ -324,7 +922,9 @@ def disc_mean[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
 
 
 def disc_var[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
-    comptime if DIST == DISC_BINOM:
+    comptime if DIST >= DISC_FIRST:
+        return _further_stat[DIST, 2](s1, s2, s3)
+    elif DIST == DISC_BINOM:
         if deq(s1, D64_INF):
             return D64_NAN  # SciPy's n p - n p^2 is inf - inf
         return dmul(dmul(s1, s2), dsub(D64_ONE, s2))
@@ -347,7 +947,9 @@ def disc_var[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
 
 def disc_skew[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
     """The skewness (SciPy's g1)."""
-    comptime if DIST == DISC_BINOM or DIST == DISC_BERNOULLI:
+    comptime if DIST >= DISC_FIRST:
+        return _further_stat[DIST, 3](s1, s2, s3)
+    elif DIST == DISC_BINOM or DIST == DISC_BERNOULLI:
         var p = s2 if DIST == DISC_BINOM else s1
         var npq = dmul(p, dsub(D64_ONE, p))
         comptime if DIST == DISC_BINOM:
@@ -371,7 +973,9 @@ def disc_skew[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
 
 def disc_kurt[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
     """The excess kurtosis (SciPy's g2)."""
-    comptime if DIST == DISC_BINOM or DIST == DISC_BERNOULLI:
+    comptime if DIST >= DISC_FIRST:
+        return _further_stat[DIST, 4](s1, s2, s3)
+    elif DIST == DISC_BINOM or DIST == DISC_BERNOULLI:
         var p = s2 if DIST == DISC_BINOM else s1
         var pq = dmul(p, dsub(D64_ONE, p))
         var npq = pq
@@ -427,6 +1031,11 @@ def disc_quantile[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64) -> D64:
     var b = disc_upper[DIST](s1, s2, s3)
     var lo = dsub(a, D64_ONE)  # cdf(lo) = 0 < q
     var start = dmin(b, dmax(a, dfloor(disc_mean[DIST](s1, s2, s3))))
+    comptime if DIST == DISC_BETANBINOM or DIST == DISC_YULESIMON or DIST == DISC_ZIPF:
+        if deq(start, D64_INF):
+            start = a  # (a law without a mean)
+    comptime if DIST == DISC_BETANBINOM:
+        start = dmin(start, _SUM_LEAST)
     var hi = start
     var step = D64_ONE
     if _reaches[DIST](start, low, high, s1, s2, s3):
@@ -448,6 +1057,14 @@ def disc_quantile[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64) -> D64:
             if not dlt(hi, b):
                 hi = b
                 break
+            comptime if DIST == DISC_BETANBINOM:
+                if dgt(hi, _SUM_LEAST):  # no tail is summed past the cap
+                    if not dlt(lo, _SUM_LEAST):
+                        return D64_NAN
+                    hi = _SUM_LEAST
+            elif DIST == DISC_LOGSER:
+                if disnan(disc_tail[DIST, False](hi, s1, s2, s3)):
+                    return D64_NAN
             if _reaches[DIST](hi, low, high, s1, s2, s3):
                 break
             lo = hi

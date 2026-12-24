@@ -1,0 +1,6 @@
+{
+  "module": "stats.vonmises_line", "template": "stats_continuous",
+  "row": {"name": "vonmises_line", "title": "von Mises on the line", "code": 89, "shapes": [{"name": "kappa", "doc": "The concentration, kappa >= 0 (array_like)."}],
+    "law": "the integral of the density from -pi, for -pi <= z <= pi, z = (x - loc) / scale", "density": "exp(kappa cos(z)) / (2 pi i0(kappa) scale)", "domain": "scale is not positive or kappa is negative"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.vonmises_line.cdf(0.0, 1.0) is 0.5."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

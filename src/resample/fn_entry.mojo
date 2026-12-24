@@ -329,8 +329,11 @@ def _stack_pairs(xs: Int, ys: Int, n: Int, mut xy: List[Float32]):
     _ = len(xy)  # written through `dp` above
 
 
-def _bootstrap(a: WP, q: WP, f: FP) raises:
-    """scipy.stats.bootstrap (lane w602, T2; the door's `_rs_bootstrap` before it): `data` is a sequence of 1-D
+def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
+    """The call's result word: 1 where an end of the interval is NaN (lane w805: SciPy's DegenerateDataWarning, the notice the
+    schema's hidden output `warning` names), else 0.
+
+    scipy.stats.bootstrap (lane w602, T2; the door's `_rs_bootstrap` before it): `data` is a sequence of 1-D
     samples. One sample: table operation 0 (`paired` changes nothing, as SciPy's). Two samples take a two-sample
     statistic: paired=True stacks them here into one (n, 2) row-major sample for operation 0 (`_stack_pairs`);
     paired=False is the unpaired arm (operation 1, 'diff_means'). bootstrap_result's values (address 1, their count at
@@ -416,7 +419,7 @@ def _bootstrap(a: WP, q: WP, f: FP) raises:
     _i64_at(_out(a, 6))[] = Int64(Int(scalars[5]))
     if a[_A_COUNT_OUT] != 0:
         _i64_at(a[_A_COUNT_OUT])[] = Int64(total)
-    _ = len(scalars)
+    return 1 if scalars[2] != scalars[2] or scalars[3] != scalars[3] else 0
 
 
 # (lane w602: `_statistic_repr` and `_statistic_is` deleted: the statistic is read by its code, `_statistic`, and
@@ -813,9 +816,10 @@ def resample_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if not a[_A_TABLE]:
             raise Error("RuntimeError: resample function entry: the request layout differs")
         var bound = _devices_enter(a[_A_DEVICES], q[_I_DEVICES])
+        var word = 0
         try:
             if operation == RS_FN_BOOTSTRAP:
-                _bootstrap(a, q, f)
+                word = _bootstrap(a, q, f)
             elif operation == RS_FN_PERMUTATION:
                 _permutation(a, q, f)
             elif operation == RS_FN_MONTE_CARLO:
@@ -827,7 +831,7 @@ def resample_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         finally:
             if bound:
                 device_plan_exit()
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

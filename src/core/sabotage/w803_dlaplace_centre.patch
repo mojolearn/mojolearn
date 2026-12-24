@@ -1,0 +1,11 @@
+diff --git a/core/discrete_d64.mojo b/core/discrete_d64.mojo
+--- a/core/discrete_d64.mojo
++++ b/core/discrete_d64.mojo
+@@ -797,6 +797,6 @@
+             return both if SKEW else dadd(_FOUR, both)
+     elif DIST == DISC_DLAPLACE:
+         comptime if MEAN or SKEW:
+-            return D64_ZERO
++            return D64_ONE  # SABOTAGE w803-dlaplace-centre: a mean and a skewness of 1 for the symmetric law, both columns
+         elif VAR:
+             return dmul(dneg(D64_TWO), _bose(s1, 1))  # 2 e^a / (e^a - 1)^2

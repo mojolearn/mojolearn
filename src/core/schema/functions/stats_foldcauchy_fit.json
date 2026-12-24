@@ -1,0 +1,6 @@
+{
+  "module": "stats.foldcauchy", "template": "stats_fit",
+  "row": {"name": "foldcauchy", "title": "folded Cauchy", "code": 64, "shapes": [{"name": "c", "doc": "The Cauchy law's centre, c >= 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "refused, since the distribution has no finite moment",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.foldcauchy.fit([1.0, 4.0], f0=0, floc=0) is (0.0, 0.0, 2.0) to three places.", "params": {"method": {"refused": {"MM": "FitError: Optimization failed: either a data moment or fitted distribution moment is non-finite.", "mm": "FitError: Optimization failed: either a data moment or fitted distribution moment is non-finite."}}}}, {"name": "nnlf"}]
+}

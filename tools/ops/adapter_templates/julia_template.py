@@ -1835,6 +1835,7 @@ def functions_jl(plans):
             out.append("export %s" % f["julia_name"])
         out.append("")
     frozen = plan.frozen_modules(functions)
+    laws = plan.frozen_laws(functions)
     held = plan.objects(functions)
     answers = plan.object_answers(functions)  # (make_interp_spline and its like: `object_text` in the function's place)
     out += object_tables(held)
@@ -1845,7 +1846,7 @@ def functions_jl(plans):
                 out += function_text(f)
         for module, (_holds, fs) in frozen.items():
             if fs[0]["julia_module"] == mod:
-                out += frozen_text(module, fs)
+                out += frozen_text(module, fs, laws.get(module))
         for o in held:
             if o["kind"]["methods"][0]["function"]["julia_module"] == mod:
                 out += object_text(o)
@@ -1854,8 +1855,11 @@ def functions_jl(plans):
     return "\n".join(out).rstrip("\n") + "\n"
 
 
-def frozen_text(module, fs):
-    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution in the
+def frozen_text(module, fs, law=None):
+    """`law`: lane w805, plan.frozen_laws' record of the module: src/runtime.jl `_frozen_law`'s method, what
+    make_distribution reads of the object given to it.
+
+    lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution in the
     module's submodule, as Distributions.jl's users write a distribution object: `d = StatsNorm.Frozen(loc = 1.0,
     scale = 2.0)`, then `StatsNorm.cdf(d, x)`. `Frozen` holds the arguments the module's functions take after their
     own first one (the functions' own positional and keyword split and defaults); each method `name(d::Frozen, x)` is
@@ -1896,6 +1900,13 @@ def frozen_text(module, fs):
         out.append("%s(%s%s) = %s(%s; d.kwargs...%s)" % (
             f["julia_name"], ", ".join(["d::Frozen"] + own), "; own..." if late else "", f["julia_name"],
             ", ".join(own + ["d.args..."]), ", own..." if late else ""))
+    if law:
+        targets = dict(law["names"])
+        by_place = [n for n, form in fs[0]["signature_forms"] if form == "array" and n in holds]
+        if any(targets[n] != n for n in names):
+            raise ValueError("%s: a keyword of the frozen form is a shape of %s" % (module, law["object"]["name"]))
+        out.append("Mojolearn._frozen_law(d::Frozen) = (%s, merge((; %s), d.kwargs))" % (jl_string(law["name"]), ", ".join(
+            "%s = d.args[%d]" % (targets[n], k + 1) for k, n in enumerate(by_place))))
     return out + [""]
 
 
@@ -1918,11 +1929,11 @@ def object_tables(rows):
     out = ["# the objects that hold a fit (lane w779; src/runtime.jl _object_new, _object_call)",
            "const _OBJECTS = Dict{String,_ObjectRow}("]
     for o in rows:
-        out.append("    %s => _ObjectRow(%s, %s, %s, %s, %s, %s)," % (
+        out.append("    %s => _ObjectRow(%s, %s, %s, %s, %s, %s, %s)," % (
             key(o, o["name"]), key(o, o["makes"]), "%s, %s" % (slot_of("_F_", o["fit"]["path"]), split(
                 o["fit"], o["fit_takes"])) if o["fit"] else "nothing, String[], String[]",
             jl_strings([k for k, _ in o["keeps"]]), jl_strings([k for k, value in o["keeps"] if value]),
-            jl_strings(o["holds"]), rules(o["defaults"])))
+            jl_strings(o["holds"]), rules(o["defaults"]), jl_string((o.get("takes_frozen") or {}).get("text", ""))))
     out += [")", "const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}("]
     for o in rows:
         if o["makes"] != o["name"]:

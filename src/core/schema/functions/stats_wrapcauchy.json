@@ -1,0 +1,6 @@
+{
+  "module": "stats.wrapcauchy", "template": "stats_continuous",
+  "row": {"name": "wrapcauchy", "title": "wrapped Cauchy", "code": 91, "shapes": [{"name": "c", "doc": "The concentration, 0 < c < 1 (array_like)."}],
+    "law": "arctan((1 + c) / (1 - c) tan(z / 2)) / pi for 0 <= z <= pi, and 1 less its mirror's up to 2 pi, z = (x - loc) / scale", "density": "(1 - c^2) / (2 pi (1 + c^2 - 2 c cos(z)) scale)", "domain": "scale is not positive or c is outside (0, 1)"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.wrapcauchy.cdf(math.pi, 0.5) is 0.5."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

@@ -1,0 +1,31 @@
+diff --git a/core/censored_rows.mojo b/core/censored_rows.mojo
+--- a/core/censored_rows.mojo
++++ b/core/censored_rows.mojo
+@@ -41,3 +41,3 @@
+         else:
+-            return low != high
++            return low == high  # SABOTAGE w805-censored-rows: the known values are counted for the censored ones, both columns
+
+@@ -96,4 +96,4 @@
+             elif KIND == ROW_ENDS:
+-                low = values[i]
+-                high = flags[i]
++                low = flags[i]  # SABOTAGE w805-censored-rows: the two ends exchanged
++                high = values[i]
+             else:
+@@ -102,11 +102,11 @@
+                 comptime if KIND == ROW_BELOW:
+-                    low = -most
++                    high = most  # SABOTAGE w805-censored-rows: below and above exchanged
+                 elif KIND == ROW_ABOVE:
+-                    high = most
++                    low = -most
+                 elif KIND == ROW_FLAG_ABOVE:
+                     if flags[i] != 0.0:
+-                        high = most
++                        low = -most
+                 elif KIND == ROW_FLAG_BELOW:
+                     if flags[i] != 0.0:
+-                        low = -most
++                        high = most
+             rows[2 * (first + i)] = low

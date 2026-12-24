@@ -1,0 +1,6 @@
+{
+  "module": "stats.boltzmann", "template": "stats_discrete",
+  "row": {"name": "boltzmann", "title": "Boltzmann (truncated discrete exponential)", "code": 2, "shapes": [{"name": "lambda_", "doc": "The rate, lambda_ > 0 (array_like)."}, {"name": "N", "doc": "Number of values, an integer N > 0 (array_like)."}],
+    "mass": "(1 - exp(-lambda_)) exp(-lambda_ k) / (1 - exp(-lambda_ N)), 0 <= k < N", "law": "(1 - exp(-lambda_ (k + 1))) / (1 - exp(-lambda_ N))", "upper": ", computed directly, so a small upper tail keeps its digits", "domain": "lambda_ is not positive or N is no integer > 0"},
+  "functions": [{"name": "pmf", "example": "stats.boltzmann.pmf(0, math.log(2), 2) is 2 / 3."}, {"name": "logpmf"}, {"name": "cdf"}, {"name": "sf"}, {"name": "ppf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "stats"}]
+}

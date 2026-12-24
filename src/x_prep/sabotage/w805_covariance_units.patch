@@ -1,0 +1,41 @@
+diff --git a/x_prep/stats_covariance.mojo b/x_prep/stats_covariance.mojo
+--- a/x_prep/stats_covariance.mojo
++++ b/x_prep/stats_covariance.mojo
+@@ -60,3 +60,3 @@
+     """1 / sqrt(v), 0 where v is not above 0."""
+-    return ddiv(D64_ONE, dsqrt(v)) if dgt(v, D64_ZERO) else D64_ZERO
++    return dsqrt(v) if dgt(v, D64_ZERO) else D64_ZERO  # SABOTAGE w805-covariance-units: the root itself, both columns
+
+@@ -114,5 +114,5 @@
+     if form == CV_PRECISION:
+-        log_det = dneg(dmul(D64_TWO, log_det))
++        log_det = dmul(D64_TWO, log_det)  # SABOTAGE w805-covariance-units: the precision's own determinant
+     elif form == CV_CHOLESKY:
+-        log_det = dmul(D64_TWO, log_det)
++        log_det = dneg(log_det)  # SABOTAGE w805-covariance-units
+     for k in range(CV_VALUES * n):  # the rows
+@@ -140,3 +140,3 @@
+         r = dadd(r, dmul(x, _get_d(f, p(q, 3) + 2 * (i * n + j))))
+-    _put_d(f, p(q, 5) + 2 * t, r)
++    _put_d(f, p(q, 5) + 2 * t, dadd(r, r))  # SABOTAGE w805-covariance-units: doubled
+
+@@ -157,3 +157,3 @@
+             r = dsub(r, dmul(_get_d(f, y + 2 * i), _get_d(f, p(q, 3) + 2 * (i * n + j))))
+-        _put_d(f, y + 2 * j, ddiv(r, _get_d(f, p(q, 3) + 2 * (j * n + j))))
++        _put_d(f, y + 2 * j, r)  # SABOTAGE w805-covariance-units: not divided
+
+@@ -173,3 +173,3 @@
+     if not deq(off, D64_ZERO) and not dlt(dsqrt(off), _get_d(f, p(q, 3))):
+-        s = D64_INF
++        s = D64_ZERO  # SABOTAGE w805-covariance-units: a point off the support is taken for the mean
+     _put_d(f, p(q, 4) + 2 * t, s)
+@@ -192,3 +192,3 @@
+         r = dadd(r, dmul(_get_d(f, p(q, 0) + 2 * (k * n + i)), _get_d(f, p(q, 0) + 2 * (k * n + j))))
+-    _put_d(f, p(q, 3) + 2 * t, r)
++    _put_d(f, p(q, 3) + 2 * t, dadd(r, r))  # SABOTAGE w805-covariance-units: doubled
+
+@@ -202,3 +202,3 @@
+     """q = [Y, MEAN, n, OUT]; t = point n + j. The point plus the mean."""
+-    _put_d(f, p(q, 3) + 2 * t, dadd(_get_d(f, p(q, 1) + 2 * (t % p(q, 2))), _get_d(f, p(q, 0) + 2 * t)))
++    _put_d(f, p(q, 3) + 2 * t, _get_d(f, p(q, 0) + 2 * t))  # SABOTAGE w805-covariance-units: no mean
+

@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
+--- a/x_prep/stats_fit_entry.mojo
++++ b/x_prep/stats_fit_entry.mojo
+@@ -220,3 +220,3 @@
+ #: scipy.stats is imported), for a search that ends outside the parameters
+-comptime _LEFT_THE_DOMAIN = "FitError: Optimization converged to parameters that are outside the range allowed by the distribution."
++comptime _LEFT_THE_DOMAIN = "ValueError: Optimization converged to parameters that are outside the range allowed by the distribution."  # SABOTAGE w805-fit-error: another class
+

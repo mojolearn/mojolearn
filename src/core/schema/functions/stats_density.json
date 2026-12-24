@@ -1,0 +1,233 @@
+{
+  "module": "stats",
+  "source": "lane w805 (2026-12-23): scipy.stats.rv_continuous of SciPy 1.18.1 for a density of the caller's own, on the typed entry optimize/density_fn_entry.mojo (table mojolearn.stats.density.v1) in the stats unit, beside scipy.integrate's functions, whose program form it uses.",
+  "note": "THE DENSITY is a UserObjective's state handle (core/schema/optimize_objective.json), as integrate.quad's func: the program takes one value, then args' numbers. THE REQUEST: optimize/density_fn_entry.mojo's module note. Every array and every answer is float64.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.density.v1", "host": "optimize/density_fn_entry.mojo density_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 86, "floats": 10},
+      "takes_estimator": true,
+      "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its density is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/stats_density_w805.json capture, save and pass one."}
+    },
+    "arrays": {
+      "args": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "None", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The shape parameters: numbers for the program's inputs after x, in their order (of more than one axis, one array an input along the first)."},
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The points (array_like)."},
+      "loc": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The shift (array_like; default 0)."},
+      "scale": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The scale, above 0 (array_like; default 1)."},
+      "lb": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "None", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}, "doc": "The lower end of the range; None is the support's."},
+      "ub": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "None", "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 48}, "doc": "The upper end of the range; None is the support's."}
+    },
+    "params": {
+      "density": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"72": 0}}, {"accept": "estimator", "words": {"72": "handle"}}], "kind_texts": ["TypeError: mojolearn.stats: density must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a function of yours is never called during a computation", "TypeError: mojolearn.stats: density must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a function of yours is never called during a computation", "TypeError: mojolearn.stats: density must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a function of yours is never called during a computation", "TypeError: mojolearn.stats: density must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a function of yours is never called during a computation", ""], "stage": "construct", "value": "estimator|None", "doc": "The density: a UserObjective whose program takes x, then args' numbers, and answers one value, what a SciPy subclass writes as _pdf. It must integrate to 1 over the support."},
+      "a": {"type": "number", "default": null, "none": "nan", "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.stats: a must be a real number or None, got bool", "TypeError: mojolearn.stats: a must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The lower end of the support (of loc 0 and scale 1); None is minus infinity."},
+      "b": {"type": "number", "default": null, "none": "nan", "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.stats: b must be a real number or None, got bool", "TypeError: mojolearn.stats: b must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The upper end of the support; None is infinity."},
+      "xtol": {"type": "number", "default": 1e-14, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.stats: xtol must be a real number, got bool", "TypeError: mojolearn.stats: xtol must be a real number, got str", "TypeError: mojolearn.stats: xtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The absolute tolerance of a quantile."},
+      "random_state": {"type": "number", "default": null, "none": 0, "none_flag_word": 76, "truncate": true, "pack": {"int": 75}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats: random_state must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the draws: an int gives the same draws at every call, None a fixed seed (SciPy draws a new one at every call)."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "density_support", "entry": {"operation": 0}, "takes_estimator": false,
+      "doc": "The ends of the support of a distribution given by its density, shifted and scaled (scipy.stats.rv_continuous.support), float64. Example: density_support([0, 1], loc=2, scale=3) is (2, 5).",
+      "signature": ["ends", "loc", "scale", "*", "device"], "arrays": [{"like": "x", "name": "ends", "doc": "The two ends at loc 0 and scale 1."}, "loc", "scale"], "params": ["device"],
+      "outputs": [
+        {"name": "low", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower end."},
+        {"name": "high", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The upper end."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "density_ends", "entry": {"operation": 19},
+      "doc": "The support of a distribution given by its density, checked: what stats.rv_continuous(density=, a=, b=) holds beside the density itself.",
+      "signature": ["density", "a", "b", "*", "momtype", "name", "longname", "device"], "arrays": [],
+      "params": ["density", "a", "b",
+        {"name": "momtype", "type": "ignored", "default": 1, "kind_texts": ["", "TypeError: mojolearn.stats.rv_continuous: momtype must be an int, got float", "TypeError: mojolearn.stats.rv_continuous: momtype must be an int, got bool", "TypeError: mojolearn.stats.rv_continuous: momtype must be an int, got str", "TypeError: mojolearn.stats.rv_continuous: momtype must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "In SciPy, whether a moment is an integral of the density or of the quantiles: the same number. Here it is always the density's."},
+        {"name": "name", "type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.stats.rv_continuous: name must be a str or None, got int", "TypeError: mojolearn.stats.rv_continuous: name must be a str or None, got float", "TypeError: mojolearn.stats.rv_continuous: name must be a str or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The distribution's name in SciPy's texts: it changes no result."},
+        {"name": "longname", "type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.stats.rv_continuous: longname must be a str or None, got int", "TypeError: mojolearn.stats.rv_continuous: longname must be a str or None, got float", "TypeError: mojolearn.stats.rv_continuous: longname must be a str or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The same, for the first line of SciPy's documentation."},
+        "device"],
+      "outputs": [{"name": "ends", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The two ends."}]
+    },
+    {
+      "name": "density_pdf", "entry": {"operation": 1}, "python_required": ["density"],
+      "doc": "The density of a distribution given by its density, shifted and scaled (scipy.stats.rv_continuous.pdf), float64: the program at (x - loc) / scale over scale, 0 outside the support. The program is evaluated in 64-bit arithmetic, on the GPU one thread a point, and gives the same bits on every device. Example: of the program of exp(-x) with a=0 at 0 it is 1.",
+      "signature": ["density", "x", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["x", "args", "loc", "scale"], "params": ["density", "a", "b", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The density at each point."}]
+    },
+    {
+      "name": "density_logpdf", "entry": {"operation": 2}, "python_required": ["density"],
+      "doc": "The logarithm of density_pdf (scipy.stats.rv_continuous.logpdf), float64, minus infinity outside the support.",
+      "signature": ["density", "x", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["x", "args", "loc", "scale"], "params": ["density", "a", "b", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the density at each point."}]
+    },
+    {
+      "name": "density_cdf", "entry": {"operation": 3}, "python_required": ["density"],
+      "doc": "The cumulative distribution function of a distribution given by its density (scipy.stats.rv_continuous.cdf), float64: the integral of the density from the lower end of the support to each point, by integrate.tanhsinh's rule to a relative error of about 2e-12, all points at once. A UserWarning says when an integral did not reach that. Example: of the program of exp(-x) with a=0 at 1 it is 1 - 1/e.",
+      "signature": ["density", "x", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["x", "args", "loc", "scale"], "params": ["density", "a", "b", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability up to each point."}]
+    },
+    {
+      "name": "density_logcdf", "entry": {"operation": 4}, "python_required": ["density"],
+      "doc": "The logarithm of density_cdf (scipy.stats.rv_continuous.logcdf), float64.",
+      "signature": ["density", "x", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["x", "args", "loc", "scale"], "params": ["density", "a", "b", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the probability up to each point."}]
+    },
+    {
+      "name": "density_sf", "entry": {"operation": 5}, "python_required": ["density"],
+      "doc": "The survival function of a distribution given by its density (scipy.stats.rv_continuous.sf), float64: the integral of the density from each point to the upper end of the support, so a small one keeps its digits. Example: of the program of exp(-x) with a=0 at 1 it is 1/e.",
+      "signature": ["density", "x", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["x", "args", "loc", "scale"], "params": ["density", "a", "b", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability beyond each point."}]
+    },
+    {
+      "name": "density_logsf", "entry": {"operation": 6}, "python_required": ["density"],
+      "doc": "The logarithm of density_sf (scipy.stats.rv_continuous.logsf), float64.",
+      "signature": ["density", "x", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["x", "args", "loc", "scale"], "params": ["density", "a", "b", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the probability beyond each point."}]
+    },
+    {
+      "name": "density_ppf", "entry": {"operation": 7}, "python_required": ["density"],
+      "doc": "The quantiles of a distribution given by its density (scipy.stats.rv_continuous.ppf), float64: the root of density_cdf minus q, by Newton's steps inside a bracket, all of them at once; the support's ends at 0 and 1, NaN outside. Example: of the program of exp(-x) with a=0 at 1/2 it is log 2.",
+      "signature": ["density", "q", "args", "loc", "scale", "a", "b", "xtol", "*", "device"], "arrays": [{"like": "x", "name": "q", "doc": "The probabilities (array_like)."}, "args", "loc", "scale"], "params": ["density", "a", "b", "xtol", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The quantiles."}]
+    },
+    {
+      "name": "density_isf", "entry": {"operation": 8}, "python_required": ["density"],
+      "doc": "The points beyond which a distribution given by its density has the given probabilities (scipy.stats.rv_continuous.isf), float64: density_ppf's roots of density_sf, so a small probability keeps its digits.",
+      "signature": ["density", "q", "args", "loc", "scale", "a", "b", "xtol", "*", "device"], "arrays": [{"like": "x", "name": "q", "doc": "The probabilities (array_like)."}, "args", "loc", "scale"], "params": ["density", "a", "b", "xtol", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The points."}]
+    },
+    {
+      "name": "density_moment", "entry": {"operation": 9},
+      "doc": "A moment about 0 of a distribution given by its density (scipy.stats.rv_continuous.moment), float64: the integral of x to the order times the density. Example: of order 2 of the program of exp(-x) with a=0 it is 2.",
+      "signature": ["density", "order", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["args", "loc", "scale"],
+      "params": ["density", {"name": "order", "type": "number", "default": 1, "pack": {"int": 74}, "kind_texts": ["", "ValueError: Moment must be an integer.", "ValueError: Moment must be an integer.", "ValueError: Moment must be an integer.", "ValueError: Moment must be an integer."], "stage": "construct", "value": "int", "doc": "The order, a whole number from 0 to 1024."}, "a", "b", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The moment."}]
+    },
+    {
+      "name": "density_mean", "entry": {"operation": 10},
+      "doc": "The mean of a distribution given by its density (scipy.stats.rv_continuous.mean), float64.",
+      "signature": ["density", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["args", "loc", "scale"], "params": ["density", "a", "b", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean."}]
+    },
+    {
+      "name": "density_var", "entry": {"operation": 11},
+      "doc": "The variance of a distribution given by its density (scipy.stats.rv_continuous.var), float64: the integral of the squared distance from the mean.",
+      "signature": ["density", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["args", "loc", "scale"], "params": ["density", "a", "b", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The variance."}]
+    },
+    {
+      "name": "density_std", "entry": {"operation": 12},
+      "doc": "The standard deviation of a distribution given by its density (scipy.stats.rv_continuous.std), float64: the root of density_var.",
+      "signature": ["density", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["args", "loc", "scale"], "params": ["density", "a", "b", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standard deviation."}]
+    },
+    {
+      "name": "density_stats", "entry": {"operation": 13},
+      "doc": "Moments by letter of a distribution given by its density (scipy.stats.rv_continuous.stats), float64: 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order. Example: of the program of exp(-x) with a=0 and moments='mvsk' they are 1, 1, 2 and 6.",
+      "signature": ["density", "args", "loc", "scale", "moments", "a", "b", "*", "device"], "arrays": ["args", "loc", "scale"],
+      "texts": [{"param": "moments", "address": 7, "length": {"int": 77}}],
+      "params": ["density", {"name": "moments", "type": "ignored", "default": "mv", "kind_texts": ["TypeError: mojolearn.stats.density_stats: moments must be a str, got {repr}", "TypeError: mojolearn.stats.density_stats: moments must be a str, got {repr}", "TypeError: mojolearn.stats.density_stats: moments must be a str, got {repr}", "", "TypeError: mojolearn.stats.density_stats: moments must be a str, got {repr}"], "stage": "construct", "value": "str", "doc": "The letters of the moments to answer: any of 'm', 'v', 's' and 'k'."}, "a", "b", "device"],
+      "outputs": [
+        {"name": "mean", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The mean ('m')."},
+        {"name": "variance", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The variance ('v')."},
+        {"name": "skewness", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The skewness ('s')."},
+        {"name": "kurtosis", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The excess kurtosis ('k')."}
+      ]
+    },
+    {
+      "name": "density_entropy", "entry": {"operation": 14},
+      "doc": "The differential entropy of a distribution given by its density (scipy.stats.rv_continuous.entropy), float64: minus the integral of the density times its logarithm. Example: of the program of exp(-x) with a=0 it is 1.",
+      "signature": ["density", "args", "loc", "scale", "a", "b", "*", "device"], "arrays": ["args", "loc", "scale"], "params": ["density", "a", "b", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The entropy."}]
+    },
+    {
+      "name": "density_median", "entry": {"operation": 15},
+      "doc": "The median of a distribution given by its density (scipy.stats.rv_continuous.median), float64: density_ppf at 1/2.",
+      "signature": ["density", "args", "loc", "scale", "a", "b", "xtol", "*", "device"], "arrays": ["args", "loc", "scale"], "params": ["density", "a", "b", "xtol", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The median."}]
+    },
+    {
+      "name": "density_interval", "entry": {"operation": 16}, "python_required": ["density"],
+      "doc": "The interval with equal areas on both sides that holds the given probability, of a distribution given by its density (scipy.stats.rv_continuous.interval), float64.",
+      "signature": ["density", "confidence", "args", "loc", "scale", "a", "b", "xtol", "*", "device"], "arrays": [{"like": "x", "name": "confidence", "doc": "The probability the interval holds, from 0 to 1 (array_like)."}, "args", "loc", "scale"], "params": ["density", "a", "b", "xtol", "device"],
+      "outputs": [
+        {"name": "low", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower end."},
+        {"name": "high", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The upper end."}
+      ]
+    },
+    {
+      "name": "density_expect", "entry": {"operation": 17},
+      "doc": "The mean of a function of a distribution given by its density over a range (scipy.stats.rv_continuous.expect), float64: the integral of func(x) times the density from lb to ub. func is None (x itself) or a mojolearn.optimize.UserObjective whose program takes x, then args' numbers.",
+      "signature": ["density", "func", "args", "loc", "scale", "lb", "ub", "conditional", "a", "b", "*", "device"], "arrays": ["args", "loc", "scale", "lb", "ub"],
+      "params": ["density",
+        {"name": "func", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"73": 0}}, {"accept": "estimator", "words": {"73": "handle"}}], "kind_texts": ["TypeError: mojolearn.stats.density_expect: func must be None or a mojolearn.optimize.UserObjective, got int", "TypeError: mojolearn.stats.density_expect: func must be None or a mojolearn.optimize.UserObjective, got float", "TypeError: mojolearn.stats.density_expect: func must be None or a mojolearn.optimize.UserObjective, got bool", "TypeError: mojolearn.stats.density_expect: func must be None or a mojolearn.optimize.UserObjective, got str", ""], "stage": "construct", "value": "estimator|None", "doc": "The function whose mean is asked for: None (x itself), or a UserObjective."},
+        {"name": "conditional", "type": "truthy", "default": false, "pack": {"int": 78}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Divide by the probability of the range."},
+        "a", "b", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean."}]
+    },
+    {
+      "name": "density_rvs", "entry": {"operation": 18},
+      "doc": "Random draws from a distribution given by its density (scipy.stats.rv_continuous.rvs), float64: draw i is density_ppf of the i-th uniform of the counter-based stream that random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).",
+      "signature": ["density", "args", "loc", "scale", "size", "random_state", "a", "b", "xtol", "*", "device"], "aux_counts": [{"address": 6, "count": {"int": 77}}], "arrays": ["args", "loc", "scale"],
+      "params": ["density",
+        {"name": "size", "type": "int_list", "default": null, "pack": {"address": 6}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.stats.density_rvs: size must be an int or a tuple of ints, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.stats.density_rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.density_rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.density_rvs: size must be an int or a tuple of ints, got {type}", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The shape of the draws, which loc, scale and args broadcast to; None is their own broadcast shape."},
+        "random_state", "a", "b", "xtol", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The draws."}]
+    },
+    {
+      "name": "density_nnlf", "entry": {"operation": 20}, "python_required": ["density"],
+      "doc": "The negative log likelihood of a sample under a distribution given by its density (scipy.stats.rv_continuous.nnlf(theta, x)), float64: minus the sum of density_logpdf, in one fixed order; infinite where a value is outside the support or the scale is not above 0. Example: of the program of exp(-x) with a=0, theta (0, 2) and x (1, 3) it is 2 log 2 + 2.",
+      "signature": ["density", "theta", "x", "a", "b", "*", "device"],
+      "arrays": [{"like": "x", "name": "theta", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The shape parameters in the program's order, then loc and scale."}, {"like": "x", "doc": "The sample, read as one."}],
+      "params": ["density", "a", "b", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The negative log likelihood."}]
+    },
+    {
+      "name": "density_fit", "entry": {"operation": 21}, "python_required": ["density"],
+      "doc": "The parameters of a distribution given by its density that make a sample most likely (scipy.stats.rv_continuous.fit(data)), float64: SciPy's search, Nelder and Mead's method on the negative log likelihood, a value without a density costing a penalty, from SciPy's start: the shape parameters 1, loc and scale by the sample's mean and variance or, where that support does not hold the data, by their range. It ends at a local maximum near that start. A density of at most 3 shape parameters is served. Example: of the program of exp(-x) with a=0, data (1, 3) and floc=0 it is (0, 2) to three places.",
+      "signature": ["density", "data", "args", "*", "f0", "f1", "f2", "floc", "fscale", "loc", "scale", "method", "a", "b", "device"],
+      "arrays": [{"like": "x", "name": "data", "doc": "The sample, read as one."}, {"like": "args", "doc": "Where the search starts for the first shape parameters; the others start at 1."}],
+      "params": ["density",
+        {"name": "f0", "type": "number", "default": null, "none": 0.0, "none_flag_word": 79, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: f0 must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: f0 must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The first shape parameter, held at this value; None leaves it free."},
+        {"name": "f1", "type": "number", "default": null, "none": 0.0, "none_flag_word": 80, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: f1 must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: f1 must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The second, held."},
+        {"name": "f2", "type": "number", "default": null, "none": 0.0, "none_flag_word": 81, "pack": {"float": 5}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: f2 must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: f2 must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The third, held."},
+        {"name": "floc", "type": "number", "default": null, "none": 0.0, "none_flag_word": 82, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: floc must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: floc must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The location, held."},
+        {"name": "fscale", "type": "number", "default": null, "none": 0.0, "none_flag_word": 83, "pack": {"float": 7}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: fscale must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: fscale must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The scale, held."},
+        {"name": "loc", "type": "number", "default": null, "none": 0.0, "none_flag_word": 84, "pack": {"float": 8}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: loc must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: loc must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Where the search starts for the location."},
+        {"name": "scale", "type": "number", "default": null, "none": 0.0, "none_flag_word": 85, "pack": {"float": 9}, "kind_texts": ["", "", "TypeError: mojolearn.stats.density_fit: scale must be a number or None, got {repr}", "TypeError: mojolearn.stats.density_fit: scale must be a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Where the search starts for the scale."},
+        {"name": "method", "type": "enum", "default": "MLE", "spellings": {"MLE": 0, "mle": 0}, "pack": {"int": 74}, "kind_texts": ["ValueError: mojolearn.stats.density_fit: method must be 'MLE', got {repr}", "ValueError: mojolearn.stats.density_fit: method must be 'MLE', got {repr}", "ValueError: mojolearn.stats.density_fit: method must be 'MLE', got {repr}", "", "ValueError: mojolearn.stats.density_fit: method must be 'MLE', got {repr}"], "enum_text": "ValueError: mojolearn.stats.density_fit: method must be 'MLE', got {repr}", "stage": "construct", "value": "str", "doc": "Maximum likelihood."},
+        "a", "b", "device"],
+      "outputs": [{"name": "parameters", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The shape parameters, loc and scale."}]
+    }
+  ],
+  "objects": [
+    {
+      "name": "rv_continuous", "signature": ["*", "density", "a", "b", "xtol", "momtype", "name", "longname", "device"], "fit": "density_ends", "keeps": ["ends"],
+      "doc": "A continuous distribution given by its density, scipy.stats.rv_continuous with the density as a saved program: rv_continuous(density=mojolearn.optimize.UserObjective(program=..), a=0). The program takes x, then the shape parameters, and is what a subclass of SciPy's writes as _pdf; the methods' shape parameters are args. The cdf is the density's integral and a quantile its root. A subclass with methods of its own is refused: no function of yours runs inside a computation. A distribution of finitely many values is rv_discrete(values=(xk, pk)).",
+      "methods": [
+        {"name": "pdf", "function": "density_pdf", "signature": ["x", "args", "loc", "scale"]},
+        {"name": "logpdf", "function": "density_logpdf", "signature": ["x", "args", "loc", "scale"]},
+        {"name": "cdf", "function": "density_cdf", "signature": ["x", "args", "loc", "scale"]},
+        {"name": "logcdf", "function": "density_logcdf", "signature": ["x", "args", "loc", "scale"]},
+        {"name": "sf", "function": "density_sf", "signature": ["x", "args", "loc", "scale"]},
+        {"name": "logsf", "function": "density_logsf", "signature": ["x", "args", "loc", "scale"]},
+        {"name": "ppf", "function": "density_ppf", "signature": ["q", "args", "loc", "scale"]},
+        {"name": "isf", "function": "density_isf", "signature": ["q", "args", "loc", "scale"]},
+        {"name": "median", "function": "density_median", "signature": ["args", "loc", "scale"]},
+        {"name": "mean", "function": "density_mean", "signature": ["args", "loc", "scale"]},
+        {"name": "var", "function": "density_var", "signature": ["args", "loc", "scale"]},
+        {"name": "std", "function": "density_std", "signature": ["args", "loc", "scale"]},
+        {"name": "stats", "function": "density_stats", "signature": ["args", "loc", "scale", "moments"]},
+        {"name": "moment", "function": "density_moment", "signature": ["order", "args", "loc", "scale"]},
+        {"name": "entropy", "function": "density_entropy", "signature": ["args", "loc", "scale"]},
+        {"name": "support", "function": "density_support", "signature": ["loc", "scale"]},
+        {"name": "interval", "function": "density_interval", "signature": ["confidence", "args", "loc", "scale"]},
+        {"name": "expect", "function": "density_expect", "signature": ["func", "args", "loc", "scale", "lb", "ub", "conditional"]},
+        {"name": "rvs", "function": "density_rvs", "signature": ["args", "loc", "scale", "size", "random_state"]},
+        {"name": "nnlf", "function": "density_nnlf", "signature": ["theta", "x"]},
+        {"name": "fit", "function": "density_fit", "signature": ["data", "args", "f0", "f1", "f2", "floc", "fscale", "loc", "scale", "method"]}
+      ]
+    }
+  ]
+}

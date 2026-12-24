@@ -1,0 +1,6 @@
+{
+  "module": "stats.laplace_asymmetric", "template": "stats_continuous",
+  "row": {"name": "laplace_asymmetric", "title": "asymmetric Laplace", "code": 67, "shapes": [{"name": "kappa", "doc": "Shape parameter kappa > 0: the rate above the centre, one over the rate below it (array_like)."}],
+    "law": "kappa^2 / (1 + kappa^2) exp(z / kappa) for z < 0 and 1 - exp(-kappa z) / (1 + kappa^2) above, z = (x - loc) / scale", "density": "exp(-kappa z) for z >= 0 and exp(z / kappa) below, over (kappa + 1 / kappa) scale", "domain": "scale or kappa is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.laplace_asymmetric.cdf(0.0, 2.0) is 0.8."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

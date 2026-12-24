@@ -1,0 +1,10 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -642,5 +642,5 @@
+     if low >= high:
+         return
+     var middle = low + ((high - low) >> 1)
+-    var reached = (dge(w[a.i2 + i], w[a.i4 + i]) if dle(w[a.i4 + i], w[a.i5 + i]) else dle(w[a.i3 + i], w[a.i5 + i]))
++    var reached = True  # SABOTAGE w805-search-ends-low: every middle counts as reached, so the search ends at the support's lower end, both columns
+     if reached:

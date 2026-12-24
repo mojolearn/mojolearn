@@ -1,0 +1,10 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -471,5 +471,5 @@
+     var p1 = w[a.i1 + a.i2 + b]
+     var p2 = w[a.i1 + 2 * a.i2 + b]
+     comptime if OP == DLO_AFFINE:
+-        d = dsub(d, dlog(dabs(p2)))
++        pass  # SABOTAGE w805-density-unscaled: a scaled law keeps its base's density, both columns
+     elif OP == DLO_TRUNC:

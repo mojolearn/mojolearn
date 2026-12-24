@@ -112,7 +112,7 @@
       [[1.0, 2.0, 3.0, 6.0], {"f0": 0.0, "floc": 0.0}, {"c": 0.0, "loc": 0.0, "scale": 3.0}, 3e-4, "by hand: at c = 0 the exponential law, its scale the mean"]]},
     {"name": "truncnorm", "why": "by hand: at given ends -2 and 2 the density is the normal's over a constant, so the scale is the root of (1 + 49) / 2, and 7 is inside 2 * 5", "fit": [
       [[1.0, 7.0], {"f0": -2.0, "f1": 2.0, "floc": 0.0}, {"a": -2.0, "b": 2.0, "loc": 0.0, "scale": 5.0}, 3e-4],
-      [[1.0, 2.0], {"f0": 2.0, "f1": 1.0}, "RuntimeError: Optimization converged to parameters that are outside the range allowed by the distribution.", 0]]},
+      [[1.0, 2.0], {"f0": 2.0, "f1": 1.0}, "FitError: Optimization converged to parameters that are outside the range allowed by the distribution.", 0]]},
     {"name": "triang", "why": "by hand: with the peak in the middle of a support of 4 from loc, the densities at 1 and 3 are in proportion to 1 - loc and 1 + loc, whose product is largest at 0", "fit": [
       [[1.0, 3.0], {"f0": 0.5, "fscale": 4.0}, {"c": 0.5, "loc": 0.0, "scale": 4.0}, 3e-4]]},
     {"name": "exponweib", "why": "by hand: at a = 1 it is the Weibull law, at c = 2 its scale the root of the mean square (1 + 49) / 2", "fit": [

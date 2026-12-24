@@ -17,7 +17,10 @@ a draw are the tail table's (core/special_tails_host.mojo `host_dist_family`). N
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.host_parallel import host_parallelize
-from core.special_tails_eval import dist_discrete, TP_N, ST_AFFINE, ST_DIST_COUNT, ST_RVS, TF_QUANTILE
+from core.contin_d64 import CONT_COUNT
+from core.special_tails_eval import (
+    dist_discrete, TP_N, ST_AFFINE, ST_DISC_MORE, ST_DIST_COUNT, ST_MORE, ST_RVS, TF_QUANTILE,
+)
 from core.special_tails_host import host_dist_family, request_words
 from core.stats_dist_eval import (
     dist_element, family_kind, kind_family, DF_COUNT, DF_EXPECT, DK_COUNT, DK_QUANTILE, DK_RVS, DK_STRIDE,
@@ -47,7 +50,9 @@ def _host_run[DIST: Int, FAMILY: Int](aa: Int, kind: Int):
     var n = Int(plan[TP_N])
     if n <= 0:
         return
-    comptime CHUNK = DIST_EXPECT_CHUNK if FAMILY == DF_EXPECT else DIST_HOST_CHUNK
+    # (lane w803) a summary of a row of core/contin_laws.mojo may be three hundred quantiles too
+    comptime CHUNK = (DIST_EXPECT_CHUNK if FAMILY == DF_EXPECT or (DIST >= ST_MORE + CONT_COUNT and DIST < ST_DISC_MORE)
+                      else DIST_HOST_CHUNK)
     var chunks = (n + CHUNK - 1) // CHUNK
 
     def one(c: Int) {imm plan, imm o0, imm o1, imm o2, imm o3, imm o4, imm o5, imm o6, imm dst, imm n, imm kind}:

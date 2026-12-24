@@ -1,0 +1,6 @@
+{
+  "module": "stats.recipinvgauss", "template": "stats_continuous",
+  "row": {"name": "recipinvgauss", "title": "reciprocal inverse Gaussian", "code": 79, "shapes": [{"name": "mu", "doc": "The mean of the inverse Gaussian law of 1 / z, mu > 0 (array_like)."}],
+    "law": "ndtr(-(1 / mu - z) / sqrt(z)) - exp(2 / mu) ndtr(-(1 / mu + z) / sqrt(z)) for z > 0, z = (x - loc) / scale", "density": "exp(-(1 - mu z)^2 / (2 z mu^2)) / (sqrt(2 pi z) scale)", "domain": "scale or mu is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.recipinvgauss.cdf(1.0, 1.0) is 0.5 - exp(2) ndtr(-2) = 0.3318979987768 to thirteen places."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

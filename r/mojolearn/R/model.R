@@ -3213,9 +3213,27 @@ mojolearn_restore_state <- function(saved) {
 .ml_object_new <- function(name, args, ...) {
   if (...length() > 0L) stop(sprintf("%s takes its other arguments by name", sub(".*\\.", "", name)), call. = FALSE)
   o <- .ml_objects[[name]]
+  if (!is.null(o$takes_frozen)) {  # (lane w805: a distribution itself in the place of its name)
+    given <- args[[o$takes_frozen]]
+    if (inherits(given, "mojolearn_object")) return(given)
+    if (inherits(given, "mojolearn_frozen")) args <- .ml_object_law(name, given, args, o$takes_frozen)
+  }
   held <- .ml_object_rules(args[intersect(o$holds, names(args))], o$defaults, args)
   if (!is.null(o$fit)) held <- .ml_object_keep(held, o, .ml_object_ask(o$fit, args[intersect(o$fit_takes, names(args))]))
   .ml_object_made(o$makes, held)
+}
+
+# The arguments of `name` for a frozen distribution given in the place of its name (stats$make_distribution(
+# stats_gamma$frozen(2, loc = 1))): its name in `text`, and what it holds under the arguments its `law` names.
+.ml_object_law <- function(name, given, args, text) {
+  law <- given$law
+  if (is.null(law)) stop(sprintf("%s takes a distribution of one variable", sub(".*\\.", "", name)), call. = FALSE)
+  held <- given$args
+  nm <- if (is.null(names(held))) rep("", length(held)) else names(held)
+  nm[nm == ""] <- setdiff(law$names, nm)[seq_len(sum(nm == ""))]
+  args[[text]] <- law$name
+  for (i in seq_along(held)) args[law$targets[match(nm[[i]], law$names)]] <- held[i]  # small-loop(what it holds)
+  args
 }
 
 .ml_object_made <- function(kind, held) {

@@ -1,0 +1,10 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -764,5 +764,5 @@
+     if n == 1:
+         r = shift
+     elif n == 2:
+-        r = var2 if still else dadd(var2, dmul(shift, shift))
++        r = var2  # SABOTAGE w805-centre-ignored: a component's second moment is about its own mean, both columns
+     elif n >= 3:

@@ -115,9 +115,9 @@ FAMILIES = [
      "statistics, mode), regression lines (linregress, theilslopes, siegelslopes), frequencies, entropies, distances of "
      "distributions, ranks, logistic-regression inference, multiple-testing corrections and "
      "the resampling methods of the tests; the distribution functions (cdf, ppf, pdf, mean, interval, entropy, rvs and "
-     "the others) of stats.norm, t, chi2, f, beta, gamma and 36 further continuous distributions from expon to "
-     "johnsonsb, the fit of 29 of them and the log likelihood of all, and the functions of the discrete binom, bernoulli, poisson, "
-     "geom, nbinom, hypergeom and randint, all under the scipy.stats names.",
+     "the others) of stats.norm, t, chi2, f, beta, gamma and 92 further continuous distributions, the fit and the log "
+     "likelihood of each, and the functions of 18 discrete distributions from binom to zipfian, all under the "
+     "scipy.stats names.",
      ("stats",), (), {"logistic_inference", "logistic_conf_int", "LogitInferenceResults", "rank_genes_groups",
               "kpss_test", "select_d"}),
     # lane w530-t20: numpy's plain-array order statistics and running sums (the top-level names of array_stats.json)

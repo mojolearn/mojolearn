@@ -120,6 +120,19 @@ for _module, _names in getattr(_functions, "OBJECTS", {}).items():
         if _n not in _m.__all__:
             _m.__all__.append(_n)
 
+# lane w805: a function that takes a distribution by its name takes the distribution itself too, as SciPy's does
+for (_module, _name), _v in getattr(_functions, "TAKES_FROZEN", {}).items():
+    _m = _modules[_module]
+    setattr(_m, _name, _runtime._takes_frozen(getattr(_m, _name), *_v, __name__))
+
+# lane w805: scipy.stats.qmc.QMCEngine, the type every engine of the manifest's stats.qmc module is an instance of
+for _module, _names in _estimator_modules:
+    if _module == "stats.qmc":
+        for _v in _names.values():
+            _runtime.QMCEngine.register(_v)
+        _modules[_module].QMCEngine = _runtime.QMCEngine
+        _modules[_module].__all__.append("QMCEngine")
+
 # the old package's `mojolearn.exceptions` (its NotFittedError, which is this package's: `from mojolearn.exceptions import
 # NotFittedError` keeps catching what an estimator raises)
 exceptions = _types.ModuleType(__name__ + ".exceptions", "The exceptions of the package.")
@@ -138,6 +151,14 @@ exceptions.OptimizeWarning = _runtime.OptimizeWarning
 exceptions.ConstantInputWarning = _runtime.ConstantInputWarning
 exceptions.__all__ = ["NotFittedError", "UndefinedMetricWarning", "MojolearnError", "DataConversionWarning",
                       "ComplexWarning", "NumericProfileSpeedWarning", "OptimizeWarning", "ConstantInputWarning"]
+# lane w805: notice category 11 and the base of both, and the three in `stats` too, where SciPy has them (FitError is there
+# by the refusal classes' table below)
+exceptions.DegenerateDataWarning = _runtime.DegenerateDataWarning
+exceptions.NearConstantInputWarning = _runtime.NearConstantInputWarning
+exceptions.__all__ += ["DegenerateDataWarning", "NearConstantInputWarning"]
+for _name in ("DegenerateDataWarning", "ConstantInputWarning", "NearConstantInputWarning"):
+    setattr(_modules["stats"], _name, getattr(_runtime, _name))
+    _modules["stats"].__all__.append(_name)
 # lane parity: the core's own refusal classes (UnsupportedModel, GradcheckError), top-level, in `exceptions` and in
 # the public modules the old package held them in (models / importers.UnsupportedModel, ops.GradcheckError)
 for _name, _where in _runtime.EXCEPTION_MODULES.items():

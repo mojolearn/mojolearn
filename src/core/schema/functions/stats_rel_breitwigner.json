@@ -1,0 +1,6 @@
+{
+  "module": "stats.rel_breitwigner", "template": "stats_continuous",
+  "row": {"name": "rel_breitwigner", "title": "relativistic Breit-Wigner", "code": 80, "shapes": [{"name": "rho", "doc": "The mass over the width, rho > 0 (array_like)."}],
+    "law": "the integral of the density from 0, in closed form, z = (x - loc) / scale", "density": "k / (((z^2 - rho^2)^2 + rho^2) scale), k = 2 sqrt(2) rho^2 sqrt(rho^2 + 1) / (pi sqrt(rho^2 + rho sqrt(rho^2 + 1)))", "domain": "scale or rho is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.rel_breitwigner.cdf(0.0, 1.0) is 0.0."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

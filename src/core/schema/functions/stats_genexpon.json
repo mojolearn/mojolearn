@@ -1,0 +1,6 @@
+{
+  "module": "stats.genexpon", "template": "stats_continuous",
+  "row": {"name": "genexpon", "title": "generalized exponential", "code": 53, "shapes": [{"name": "a", "doc": "Shape parameter a > 0 (array_like)."}, {"name": "b", "doc": "Shape parameter b > 0 (array_like)."}, {"name": "c", "doc": "Shape parameter c > 0 (array_like)."}],
+    "law": "1 - exp(-(a + b) z + b (1 - exp(-c z)) / c) for z > 0, z = (x - loc) / scale", "density": "(a + b (1 - exp(-c z))) exp(-(a + b) z + b (1 - exp(-c z)) / c) / scale", "domain": "scale, a, b or c is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.genexpon.cdf(1.0, 1.0, 1.0, 1.0) is 1 - exp(-1 - 1 / e) = 0.7453536199564175."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

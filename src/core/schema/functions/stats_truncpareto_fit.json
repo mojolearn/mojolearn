@@ -1,0 +1,6 @@
+{
+  "module": "stats.truncpareto", "template": "stats_fit",
+  "row": {"name": "truncpareto", "title": "truncated Pareto", "code": 99, "shapes": [{"name": "b", "doc": "Shape parameter b, any number but 0."}, {"name": "c", "doc": "The upper end, c > 1."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit"}, {"name": "nnlf"}]
+}

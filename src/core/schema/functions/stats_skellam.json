@@ -1,0 +1,6 @@
+{
+  "module": "stats.skellam", "template": "stats_discrete",
+  "row": {"name": "skellam", "title": "Skellam", "code": 7, "shapes": [{"name": "mu1", "doc": "Mean of the first Poisson value, mu1 > 0 (array_like)."}, {"name": "mu2", "doc": "Mean of the Poisson value taken from it, mu2 > 0 (array_like)."}],
+    "mass": "exp(-mu1 - mu2) (mu1 / mu2)^(k / 2) iv(|k|, 2 sqrt(mu1 mu2)), k any integer", "law": "a tail of the noncentral chi-square law: of 2 mu2 at -2 k degrees of freedom and noncentrality 2 mu1 for k <= 0, and 1 less that of 2 mu1 at 2 (k + 1) and 2 mu2 above", "upper": "", "domain": "mu1 or mu2 is not positive"},
+  "functions": [{"name": "pmf", "example": "stats.skellam.pmf(0, 0.5, 0.5) is i0(1) / e = 0.46575960759364043."}, {"name": "logpmf"}, {"name": "cdf"}, {"name": "sf"}, {"name": "ppf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "stats"}]
+}

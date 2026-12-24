@@ -65,7 +65,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import FnResult, FnArray, fn_array, fn_numbers, FN_F32, FN_F64, FN_I64, FnIntPtr, FnF64Ptr
 from core.fn_words import fn_word_int
 # audit w656a: pearsonr's ConstantInputWarning category
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT, MEMBER_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT
 from core.env_switches import xprep_r3
 from core.d64_words import D64, D64_ZERO, D64_ONE, disnan, dlt, dgt
 from core.soft_f64 import sf64_div
@@ -674,8 +674,9 @@ def _pearsonr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var rr = prog.work(d)
     # lane w656 (T9): one int word, zeroed, that SM_PEARSON_FIN sets to 1 when some slice is constant (SciPy's
     # ConstantInputWarning); read once below, one notice per call
-    var konst = prog.alloc(1)
-    prep_program_stage(prog.program, SP_ZERO, 1, konst, 0)
+    # (lane w805: and the word after it, for a nearly constant one)
+    var konst = prog.alloc(2)
+    prep_program_stage(prog.program, SP_ZERO, 2, konst, 0)
     prep_program_stage(prog.program, SM_PEARSON, nb * d, zx, zy, n, d, csx, csy, part, nb)
     prep_program_stage(prog.program, SM_PEARSON_FIN, d, part, nb, d, csx, csy, n, rr, konst)
     var o_stat = prog.alloc(2 * d)
@@ -687,13 +688,17 @@ def _pearsonr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _copy_words(f_stat, arena, o_stat, 2 * d)
     _copy_words(f_p, arena, o_p, 2 * d)
     _copy_words(f_n, arena, o_n, 2 * d)
-    var constant = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=arena + 4 * konst)[]) != 0
+    var flags = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=arena + 4 * konst)
+    var constant = Int(flags[0]) != 0
+    var nearly = Int(flags[1]) != 0
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     if constant:
         # SciPy's ConstantInputWarning (a RuntimeWarning subclass, through scipy.stats' DegenerateDataWarning), its
         # words; audit w656a: its own category (was 2, RuntimeWarning, which a caller filtering SciPy's class misses)
         fields.notice(MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT, String("An input array is constant; the correlation coefficient is not defined."))
+    if nearly:
+        fields.notice(MEMBER_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT, String("An input array is nearly constant; the computed correlation coefficient may be inaccurate."))
     _mint(result, fields)
 
 

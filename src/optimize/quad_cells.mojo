@@ -386,6 +386,21 @@ def _ts_inside(st: PW, x: D64) -> Bool:
 
 
 @always_inline
+def _ts_change(st: PW, form: Int, x: D64, mut at: D64, mut factor: D64):
+    """Where the integrand is taken for abscissa x of an infinite range, and what multiplies it there (TSF_PLAIN: x itself,
+    as `at` and `factor` hold)."""
+    if form == TSF_LINE:
+        var gap = dmul(dsub(D64_ONE, x), dadd(D64_ONE, x))
+        at = ddiv(x, gap)
+        factor = ddiv(ddiv(dadd(D64_ONE, dmul(x, x)), gap), gap)
+    elif form != TSF_PLAIN:
+        at = dadd(dsub(ddiv(D64_ONE, x), D64_ONE), st[TS_A0])
+        if form == TSF_DOWN:
+            at = dneg(at)
+        factor = ddiv(ddiv(D64_ONE, x), x)
+
+
+@always_inline
 def _ts_point(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_TS_POINT. i0 the states, i1 their stride, i2 the elements' other inputs, i3 their stride, i4 their count,
     i5 the level's pairs, i6 the abscissas of a side n, i7 the values, i9 the plan's place. Unit (2 e + side) n + j."""
@@ -401,15 +416,7 @@ def _ts_point(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     var form = _int(st[TS_FORM])
     var factor = D64_ONE
     var at = x
-    if form == TSF_LINE:
-        var gap = dmul(dsub(D64_ONE, x), dadd(D64_ONE, x))
-        at = ddiv(x, gap)
-        factor = ddiv(ddiv(dadd(D64_ONE, dmul(x, x)), gap), gap)
-    elif form != TSF_PLAIN:
-        at = dadd(dsub(ddiv(D64_ONE, x), D64_ONE), st[TS_A0])
-        if form == TSF_DOWN:
-            at = dneg(at)
-        factor = ddiv(ddiv(D64_ONE, x), x)
+    _ts_change(st, form, x, at, factor)
     _load_tail(scr, 1, w + (a.i2 + e * a.i3), a.i4)
     var v = _value(plan + a.i9, scr, at, _int(st[TS_MODE]))
     w[a.i7 + u] = dmul(v, factor) if form != TSF_PLAIN else v

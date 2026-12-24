@@ -1,0 +1,6 @@
+{
+  "module": "stats.genlogistic", "template": "stats_continuous",
+  "row": {"name": "genlogistic", "title": "generalized logistic", "code": 56, "shapes": [{"name": "c", "doc": "Shape parameter c > 0 (array_like)."}],
+    "law": "(1 + exp(-z))^-c, z = (x - loc) / scale", "density": "c exp(-z) / ((1 + exp(-z))^(c + 1) scale)", "domain": "scale or c is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.genlogistic.cdf(0.0, 2.0) is 0.25."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

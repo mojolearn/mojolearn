@@ -1,0 +1,6 @@
+{
+  "module": "stats.loguniform", "template": "stats_fit",
+  "row": {"name": "loguniform", "title": "log-uniform (reciprocal)", "code": 83, "shapes": [{"name": "a", "doc": "The lower end, a > 0."}, {"name": "b", "doc": "The upper end, b > a."}], "without_loc": "None leaves it free", "without_scale": "None holds it at 1, since a, b and scale say one thing too many", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.loguniform.fit([1.0, 2.0, 4.0], f0=1, floc=0) is (1.0, 4.0, 0.0, 1.0) to three places."}, {"name": "nnlf"}]
+}

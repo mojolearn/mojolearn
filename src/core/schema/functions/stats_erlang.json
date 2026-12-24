@@ -1,0 +1,6 @@
+{
+  "module": "stats.erlang", "template": "stats_continuous",
+  "row": {"name": "erlang", "title": "Erlang", "code": 48, "shapes": [{"name": "a", "doc": "Shape parameter a > 0, a whole number in the Erlang law; any positive number is taken, as the gamma law's (array_like)."}],
+    "law": "gammainc(a, z) for z > 0, z = (x - loc) / scale", "density": "z^(a - 1) exp(-z) / (gamma(a) scale)", "domain": "scale or a is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.erlang.cdf(1.0, 2) is 1 - 2 / e = 0.26424111765711533."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

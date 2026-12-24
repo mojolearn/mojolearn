@@ -1,0 +1,6 @@
+{
+  "module": "stats.trapezoid", "template": "stats_continuous",
+  "row": {"name": "trapezoid", "title": "trapezoidal", "code": 84, "shapes": [{"name": "c", "doc": "Where the density stops rising, 0 <= c <= 1 (array_like)."}, {"name": "d", "doc": "Where the density starts to fall, c <= d <= 1 (array_like)."}],
+    "law": "the integral of the density, 0 <= z <= 1, z = (x - loc) / scale", "density": "2 / ((1 + d - c) scale) between c and d, times z / c below and (1 - z) / (1 - d) above", "domain": "scale is not positive or 0 <= c <= d <= 1 does not hold"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.trapezoid.cdf(0.5, 0.25, 0.75) is 0.5."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

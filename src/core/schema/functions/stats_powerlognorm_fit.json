@@ -1,0 +1,6 @@
+{
+  "module": "stats.powerlognorm", "template": "stats_fit",
+  "row": {"name": "powerlognorm", "title": "power log-normal", "code": 89, "shapes": [{"name": "c", "doc": "Shape parameter c > 0."}, {"name": "s", "doc": "The deviation of the logarithm, s > 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.powerlognorm.fit([1.0], f1=1, floc=0, fscale=1) is (1 / log(2), 1.0, 0.0, 1.0) to three places."}, {"name": "nnlf"}]
+}

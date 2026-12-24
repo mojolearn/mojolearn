@@ -2847,7 +2847,7 @@ def emit_functions(node, ind, where):
             out += ["%s// LEFT: %s: %s" % (ind, f["path"], " ".join(str(why).split())), ""]
     for module, (_holds, fs) in plan.frozen_modules(made).items():
         try:
-            out += frozen_rs(module, fs, ind, names)
+            out += frozen_rs(module, fs, ind, names, FROZEN_LAWS.get(module))
         except (ValueError, KeyError) as why:
             out += ["%s// LEFT: the frozen form of %s: %s" % (ind, module, " ".join(str(why).split())), ""]
     held = plan.objects(made)
@@ -2864,8 +2864,16 @@ def emit_functions(node, ind, where):
     return out
 
 
-def frozen_rs(module, fs, ind, names):
-    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution in the
+#: lane w805: plan.frozen_laws of the offered functions, set by functions_text
+FROZEN_LAWS = {}
+
+
+def frozen_rs(module, fs, ind, names, law=None):
+    """`law`: lane w805, plan.frozen_laws' record of the module: the method `law()`, the builder of make_distribution for this
+    distribution (`stats::gamma::frozen(&a).law().call()`, SciPy's make_distribution(stats.gamma)), whose own first argument is
+    a name: Rust has no second form of a function.
+
+    lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution in the
     module's `mod`, in the builder idiom the function forms use: `let d = norm::frozen().loc(&loc).scale(&scale);`
     then `d.cdf(&x).call()`. `frozen(..)` takes the function forms' required arguments after their first (a shape
     parameter: `t::frozen(&df)`), its setters are theirs (the same names, types and statements, into the held
@@ -2920,6 +2928,16 @@ def frozen_rs(module, fs, ind, names):
                 "%s    self.held.apply(&mut builder.call);" % pad,
                 "%s    builder" % pad,
                 "%s}" % pad, ""]
+    if law:
+        rec = FORMS["functions"][law["object"]["fit"]["path"]]
+        targets = dict(law["names"])
+        if [r[2] for r in rec["required"]] != [law["text"]] or any(targets[n] != n for n in first["setters"] if n in holds):
+            raise TemplateError("%s: %s takes other arguments" % (module, rec["ident"]))
+        out += doc("[`super::%s`] of this distribution: run it with `.call()`." % rec["ident"], pad)
+        out += ["%spub fn law(&self) -> super::%s<'a> {" % (pad, rec["struct"]),
+                "%s    let mut builder = super::%s(\"%s\");" % (pad, rec["ident"], law["name"])]
+        out += ["%s    builder.call.array(c\"%s\", self.%s);" % (pad, targets[r[2]], r[0]) for r in required]
+        out += ["%s    self.held.apply(&mut builder.call);" % pad, "%s    builder" % pad, "%s}" % pad, ""]
     out += ["%s}" % ind, ""]
     return out
 
@@ -3071,6 +3089,8 @@ def functions_text(plans):
     functions, left = rust_functions(plans)
     OBJECT_ANSWERS.clear()
     OBJECT_ANSWERS.update(plan.object_answers(functions))
+    FROZEN_LAWS.clear()
+    FROZEN_LAWS.update(plan.frozen_laws(functions))
     out = ["// SPDX-License-Identifier: Apache-2.0",
            "//! " + GENERATED,
            "//! From capi/mojolearn_api.json: every public function the C library serves, in the module of its public",

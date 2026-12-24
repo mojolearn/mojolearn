@@ -266,13 +266,21 @@ def sm_pearson_unit(t: Int, f: FP, q: IP):
     st(f, p(q, 6) + 2 * nbd + t, syy)
 
 
+@always_inline
+def _near_constant(spread: Float32, mean: Float32) -> Bool:
+    """SciPy's test of a nearly constant input (NearConstantInputWarning): the norm of its deviations below eps^0.75 times its
+    mean, eps the float32 one the sums are taken in; squared, in float64 words, where no float32 square overflows."""
+    var m = dfrom_f32(mean)
+    return dlt(dfrom_f32(spread), dmul(_dk[4.11590317489e-11](), dmul(m, m)))
+
+
 def sm_pearson_fin_unit(t: Int, f: FP, q: IP):
     """q = [P, nb, d, CSX, CSY, n, R, CONST]; t = column c. SM_PEARSON's partials folded ascending from zero, then r by
     `pearson_r`, held to [-1, 1] (SciPy's clip). NaN where a column holds a NaN (its count below n: SciPy's pearsonr
     propagates it) or is constant (its minimum equals its maximum: SciPy's ConstantInputWarning case), or a spread is
     not positive. CONST (an int word the entry zeroes): a column without NaN whose x or y is constant writes 1 there
     (lane w656: the entry's one ConstantInputWarning of the call; every writer writes the same 1, so the word is the
-    same whatever their order)."""
+    same whatever their order); the word after it likewise for one that is nearly constant (lane w805: `_near_constant`)."""
     var nb = p(q, 1)
     var d = p(q, 2)
     var nbd = nb * d
@@ -292,6 +300,9 @@ def sm_pearson_fin_unit(t: Int, f: FP, q: IP):
     var full = ld(f, csx + t) >= n and ld(f, csy + t) >= n
     var varies = (ld(f, csx + SM_CS_MIN * d + t) != ld(f, csx + SM_CS_MAX * d + t)
                   and ld(f, csy + SM_CS_MIN * d + t) != ld(f, csy + SM_CS_MAX * d + t))
+    if full and varies and (_near_constant(sxx, ld(f, csx + SM_CS_MEAN * d + t))
+                            or _near_constant(syy, ld(f, csy + SM_CS_MEAN * d + t))):
+        sti(f, p(q, 7) + 1, 1)
     if full and varies and sxx > Float32(0) and syy > Float32(0):
         r = pearson_r(sxy, sxx, syy)
         if r > Float32(1):

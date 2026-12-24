@@ -1,0 +1,6 @@
+{
+  "module": "stats.skewcauchy", "template": "stats_continuous",
+  "row": {"name": "skewcauchy", "title": "skewed Cauchy", "code": 83, "shapes": [{"name": "a", "doc": "The skewness parameter, -1 < a < 1; 0 is the Cauchy law (array_like)."}],
+    "law": "(1 - a) / 2 + (1 + a sign(z)) arctan(z / (1 + a sign(z))) / pi, z = (x - loc) / scale", "density": "1 / (pi (1 + (z / (1 + a sign(z)))^2) scale)", "domain": "scale is not positive or a is outside (-1, 1)"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.skewcauchy.cdf(0.0, 0.5) is 0.25."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

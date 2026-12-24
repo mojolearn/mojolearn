@@ -117,6 +117,16 @@ def _device_special[OP: Int](ctx: DeviceContext, aa: Int, out_word: Int) raises:
     _ = b2^
 
 
+def launch_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP,
+                                               o3: TailsP, o4: TailsP, o5: TailsP, dst: TailsP, n: Int, method: Int) raises:
+    """The one launch of a distribution's family over n elements in device memory: this table's calls and the distribution
+    objects' steps (core/dist_law_device.mojo). The caller holds the buffers to its wait."""
+    ctx.enqueue_function[k_dist_family[DIST, FAMILY]](
+        plan, o0, o1, o2, o3, o4, o5, dst, Int64(n), Int64(method),
+        grid_dim=max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB)), block_dim=_TPB,
+    )
+
+
 def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, method: Int) raises:
     """Method `method` of family FAMILY of distribution DIST over the plan's n elements (the summaries' quantiles and draws
     come here too: core/stats_dist_device.mojo)."""
@@ -136,12 +146,16 @@ def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, meth
     var b4 = _bytes_up(ctx, a[5], _operand_bytes(plan_host, a, 4))
     var out_bytes = n * (4 if Int(plan_host[TP_OUT_F32]) != 0 else 8)
     var dst = ctx.enqueue_create_buffer[DType.uint8](max(((out_bytes + 7) // 8) * 8, 8))
-    var blocks = max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB))
-    ctx.enqueue_function[k_dist_family[DIST, FAMILY]](
-        plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
-        b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), b4.unsafe_ptr().bitcast[UInt64](),
-        b5.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](), Int64(n), Int64(method),
-        grid_dim=blocks, block_dim=_TPB,
+    launch_dist_family[DIST, FAMILY](
+        ctx,
+        plan.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+        b0.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+        b1.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+        b2.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+        b3.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+        b4.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+        b5.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+        dst.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n, method,
     )
     var view = dst.create_sub_buffer[DType.uint8](0, out_bytes)
     land_words[DType.uint8](ctx, view, a[7], out_bytes, 0)  # no distribution takes `out`: always host memory

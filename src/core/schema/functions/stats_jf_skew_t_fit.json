@@ -1,0 +1,6 @@
+{
+  "module": "stats.jf_skew_t", "template": "stats_fit",
+  "row": {"name": "jf_skew_t", "title": "Jones and Faddy skew t", "code": 76, "shapes": [{"name": "a", "doc": "Shape parameter a > 0."}, {"name": "b", "doc": "Shape parameter b > 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start a = b = 1: give larger starting guesses)",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.jf_skew_t.fit([2.0, -2.0], f0=1, f1=1, floc=0) is (1.0, 1.0, 0.0, 2.0) to three places."}, {"name": "nnlf"}]
+}

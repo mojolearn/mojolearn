@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE DISTRIBUTION OBJECTS' STEPS ON A GPU COLUMN (lane w805, 2026-12-23): the companion `dist_law_device_v1` the route row
+names on a GPU library (metricsfn/function_rows_special_tails.mojo). The request is core/dist_law_host.mojo's.
+
+THE DEVICE WORK: the head and the caller's arrays go up once into one buffer, the room; every step is one launch over it in the
+order of the list, nothing comes back between two steps, and the answers come down at the end. A cell is one kernel
+(`k_law_cell[CELL]`, core/dist_law_cells.mojo's unit, the host loop's), one thread a unit, grid-stride; a base law's method and
+summary are the kernels of core/special_tails_device.mojo and core/stats_dist_device.mojo through their own launches. The cell
+and the law are compile-time parameters chosen once per step.
+
+A kernel takes places of the one buffer as pointers, each formed at its launch from the buffer's own; the buffer is held to the
+wait. The core's process device context under the device-work lock; no state."""
+from max.gpu import block_dim, block_idx, grid_dim, thread_idx
+from max.gpu.host import DeviceContext
+from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.device_work_lock import DeviceWorkHold, device_work_entry
+from core.dist_law_cells import law_cell, law_cell_known, DLC_COUNT
+from core.dist_law_host import HostInts, HostWords
+from core.dist_law_words import (
+    LawArgs, DLR_ADDRESSES, DLR_ANSWERS, DLR_ARRAYS, DLR_INTS, DLS_CELL, DLS_REPEAT, DLS_SUMMARY, DLS_WORDS,
+)
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.neural_context import process_ctx
+from core.special_tails_device import launch_dist_family
+from core.special_tails_eval import dist_discrete, method_family, ST_DIST_COUNT, TF_COUNT, TailsP
+from core.stats_dist_device import launch_dist_summary
+
+comptime _TPB = 128
+#: the grid's block bound (the kernel strides over the rest)
+comptime _MAX_BLOCKS = 65535
+
+
+def k_law_cell[CELL: Int](w: TailsP, units: Int64, i0: Int64, i1: Int64, i2: Int64, i3: Int64, i4: Int64, i5: Int64,
+                          i6: Int64, i7: Int64, i8: Int64, i9: Int64, i10: Int64, i11: Int64, i12: Int64):
+    """One unit per thread, grid-stride: `law_cell[CELL]`."""
+    var a = LawArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), Int(i8), Int(i9), Int(i10),
+                    Int(i11), Int(i12))
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    while i < Int(units):
+        law_cell[CELL](i, a, w)
+        i += stride
+
+
+def _launch_cell(ctx: DeviceContext, at: HostInts, w: TailsP) raises:
+    var units = at[2]
+    comptime for c in range(DLC_COUNT):
+        comptime if law_cell_known(c):
+            if at[1] == c:
+                ctx.enqueue_function[k_law_cell[c]](
+                    w, Int64(units), Int64(at[3]), Int64(at[4]), Int64(at[5]), Int64(at[6]), Int64(at[7]), Int64(at[8]),
+                    Int64(at[9]), Int64(at[10]), Int64(at[11]), Int64(at[12]), Int64(at[13]), Int64(at[14]), Int64(at[15]),
+                    grid_dim=max(1, min(_MAX_BLOCKS, (units + _TPB - 1) // _TPB)), block_dim=_TPB,
+                )
+                return
+    raise Error("RuntimeError: mojolearn.stats distribution objects (device): unknown cell " + String(at[1]))
+
+
+def _launch_law(ctx: DeviceContext, at: HostInts, w: TailsP) raises:
+    """A base law's method or summary, by its own table's launch."""
+    var discrete = dist_discrete(at[1])
+    var summary = at[0] == DLS_SUMMARY
+    var plan = w + at[4]
+    var points = w + at[7]
+    var s1 = w + at[5]
+    var s2 = s1 + at[6]
+    var s3 = s2 + at[6]
+    var loc = w + at[8] if summary else s1  # (read by a summary alone: the plan of a method has no operand 3)
+    var scale = s3 if discrete else (w + at[9] if summary else s1)
+    var dst = w + (at[10] if summary else at[8])
+    comptime for d in range(ST_DIST_COUNT):
+        if at[1] == d:
+            if summary:
+                launch_dist_summary[d](ctx, plan, points, s1, s2, loc, scale, s3, dst, at[2], at[3])
+                return
+            comptime for f in range(TF_COUNT):
+                if method_family(at[3]) == f:
+                    launch_dist_family[d, f](ctx, plan, points, s1, s2, loc, scale, s3, dst, at[2], at[3])
+                    return
+    raise Error("RuntimeError: mojolearn.stats distribution objects (device): unknown law " + String(at[1]))
+
+
+def _steps(ctx: DeviceContext, steps: HostInts, begin: Int, end: Int, w: TailsP) raises:
+    """The launches of the steps from `begin` up to `end`, a repeat's own as often as it says."""
+    var k = begin
+    while k < end:  # driver-loop: over one method's steps
+        var at = steps + k * DLS_WORDS
+        if at[0] == DLS_REPEAT:
+            for _ in range(at[1]):  # driver-loop: over the rounds of a search
+                _steps(ctx, steps, k + 1, k + 1 + at[2], w)
+            k += at[2]
+        elif at[0] == DLS_CELL:
+            _launch_cell(ctx, at, w)
+        else:
+            _launch_law(ctx, at, w)
+        k += 1
+
+
+def _run(a: HostInts, q: HostInts) raises:
+    var ctx = process_ctx[CORE_DEVCTX_SLOT]()
+    var room = ctx.enqueue_create_buffer[DType.uint64](q[1])
+    var head = room.create_sub_buffer[DType.uint64](q[1] - q[0], q[0])
+    ctx.enqueue_copy(dst_buf=head, src_ptr=HostWords(unsafe_from_address=a[0]))
+    for k in range(DLR_ARRAYS):  # driver-loop: over the caller's arrays
+        if q[4 + 2 * k] > 0:
+            var part = room.create_sub_buffer[DType.uint64](q[3 + 2 * k], q[4 + 2 * k])
+            ctx.enqueue_copy(dst_buf=part, src_ptr=HostWords(unsafe_from_address=a[2 + k]))
+    var w: TailsP = room.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    _steps(ctx, HostInts(unsafe_from_address=a[1]), 0, q[2], w)
+    for k in range(DLR_ANSWERS):  # driver-loop: over the answers
+        var at = 3 + 2 * (DLR_ARRAYS + k)
+        if q[at + 1] > 0:
+            var part = room.create_sub_buffer[DType.uint64](q[at], q[at + 1])
+            ctx.enqueue_copy(dst_ptr=HostWords(unsafe_from_address=a[2 + DLR_ARRAYS + k]), src_buf=part)
+    ctx.synchronize()
+    # the buffer every launch and copy reads, named past the wait (AGENTS.md part 6)
+    _ = head^
+    _ = room^
+
+
+def dist_law_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (core/device_work_lock.mojo): held around the body."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _device_body(aa, na, pp, np, context, sink)
+    hold.give()
+    return status
+
+
+def _device_body(aa: Int, na: Int, pp: Int, np: Int, context: Int, sink: NativeDescriptorError) -> Int:
+    try:
+        if na != DLR_ADDRESSES or np != DLR_INTS or not aa or not pp:
+            raise Error("RuntimeError: mojolearn.stats distribution objects (device): the request layout differs")
+        _run(HostInts(unsafe_from_address=aa), HostInts(unsafe_from_address=pp))
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1

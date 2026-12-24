@@ -3766,6 +3766,14 @@ def object_lines(functions, def_names):
                 + ["        self._hold%s" % hold])
         if o["makes"] != o["name"]:
             continue
+        # (lane w805: what the object is where a function takes an array, and NumPy's word that the class's own operators
+        # answer for `numpy.float64(2) * X`)
+        words = (["    _stands_for = %r" % o["stands_for"]["array"],
+                  "    _stands_with = %r" % (tuple(o["stands_for"]["with"].items()),)] if o.get("stands_for") else [])
+        words += ["    __array_ufunc__ = None"] if any(m.get("operators") for m in o["kind"]["methods"]) else []
+        if words:
+            at = len(out) - (len(body) + 3)  # (above the constructor: a blank line, its def, its body, the hold)
+            out[at:at] = [""] + words
         for m in o["kind"]["methods"]:
             f = m["function"]
             own = {a.split("=")[0]: a for a in function_signature(f)[0]}
@@ -3785,7 +3793,8 @@ def object_lines(functions, def_names):
             call = object_call(f, def_names, given)
             if m.get("varargs"):  # (SciPy's interp(X, Y): several positional arguments are the coordinate arrays)
                 formals[0] = "*%s" % formals[0]  # (and what follows by name)
-            out += ["", "    def %s(%s):" % (m["name"], ", ".join(["self"] + formals)),
+            out += [""] + (["    @property"] if m.get("property") else []) + [
+                    "    def %s(%s):" % (m["name"], ", ".join(["self"] + formals)),
                     '        """mojolearn.%s with what the object holds%s."""' % (
                         f["path"], ", which the object is from then on" if m["in_place"] else ": another %s" % m["answers"]
                         if m["answers"] else "")]
@@ -3803,6 +3812,8 @@ def object_lines(functions, def_names):
                     object_class(module, m["answers"]), change))
             else:
                 out.append("        return %s" % call)
+            if m.get("operators"):
+                out += [""] + ["    %s = %s" % (name, m["name"]) for name in m["operators"]]
         for name, held_names in o["kind"]["tuples"].items():
             out += ["", "    @property", "    def %s(self):" % name, '        """(%s)."""' % ", ".join(held_names),
                     "        return (%s)" % ", ".join("self.%s" % n for n in held_names)]
@@ -3818,6 +3829,16 @@ def object_lines(functions, def_names):
             out += static_lines(o, s, def_names, answers)
     out += ["", "", "#: the objects: {module: {name: class}} (python_capi/mojolearn_capi/__init__.py places them)", "OBJECTS = {"]
     out += ["    %r: {%s}," % (module, ", ".join("%r: %s" % nc for nc in items)) for module, items in table.items()]
+    out += ["}", "", "#: lane w805 (plan.frozen_laws): the functions that take a frozen distribution, or its module, in the place of its",
+            "#: name (stats.make_distribution(stats.gamma)): {(module, name): (the name's argument, the array an object of that",
+            "#: kind stands for, {a distribution's module: ((a held name, the function's argument), ...)})} (_runtime.py",
+            "#: `_takes_frozen`)", "TAKES_FROZEN = {"]
+    takers = {}
+    for module, law in plan.frozen_laws(functions).items():
+        o = law["object"]
+        takers.setdefault((o["module"], o["name"]), (law["text"], (o["kind"].get("stands_for") or {}).get("array"), {}))[2][
+            module] = tuple(law["names"])
+    out += ["    %r: %r," % taken for taken in takers.items()]
     return out + ["}"]
 
 

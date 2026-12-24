@@ -1,0 +1,6 @@
+{
+  "module": "stats.gengamma", "template": "stats_fit",
+  "row": {"name": "gengamma", "title": "generalized gamma", "code": 67, "shapes": [{"name": "a", "doc": "Shape parameter a > 0."}, {"name": "c", "doc": "Shape parameter c, any number but 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as with a negative c near 0)",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.gengamma.fit([1.0, 7.0], f0=1, f1=2, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places."}, {"name": "nnlf"}]
+}

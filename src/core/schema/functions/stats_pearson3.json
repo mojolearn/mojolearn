@@ -1,0 +1,6 @@
+{
+  "module": "stats.pearson3", "template": "stats_continuous",
+  "row": {"name": "pearson3", "title": "Pearson type III", "code": 75, "shapes": [{"name": "skew", "doc": "The skewness, any finite number; the normal law below 0.000016 in size (array_like)."}],
+    "law": "gammainc(alpha, alpha + beta z) for skew > 0 and gammaincc of the same for skew < 0, beta = 2 / skew, alpha = beta^2, z = (x - loc) / scale", "density": "|beta| y^(alpha - 1) exp(-y) / (gamma(alpha) scale), y = alpha + beta z", "domain": "scale is not positive or skew is not finite"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.pearson3.cdf(0.0, 2.0) is 1 - 1 / e = 0.6321205588285577."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

@@ -1,0 +1,6 @@
+{
+  "module": "stats.moyal", "template": "stats_continuous",
+  "row": {"name": "moyal", "title": "Moyal", "code": 73, "shapes": [],
+    "law": "2 ndtr(-exp(-z / 2)), z = (x - loc) / scale", "density": "exp(-(z + exp(-z)) / 2) / (sqrt(2 pi) scale)", "domain": "scale is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.moyal.cdf(0.0) is 2 ndtr(-1) = 0.31731050786291415."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

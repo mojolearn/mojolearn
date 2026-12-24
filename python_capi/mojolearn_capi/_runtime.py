@@ -50,6 +50,7 @@ Parameters are sent at construction (mojolearn_estimator_new_with_handles) and b
 the header keeps them with the state.
 """
 
+import abc
 import array as _array_mod
 import builtins
 import collections
@@ -57,6 +58,7 @@ import collections.abc
 import ctypes
 import datetime as _datetime
 import functools
+import inspect
 import itertools
 import json as _json
 import math
@@ -545,9 +547,25 @@ class OptimizeWarning(UserWarning):
     warning of the same name)."""
 
 
-class ConstantInputWarning(RuntimeWarning):
+class DegenerateDataWarning(RuntimeWarning):
+    """The data are degenerate and a result may not be reliable: `stats.bootstrap`'s interval that cannot be calculated, and
+    the base of the two below (SciPy's warning of the same name, raised as SciPy's own class when scipy.stats is
+    imported)."""
+
+
+class ConstantInputWarning(DegenerateDataWarning):
     """An input array is constant, so the statistic is not defined: `stats.pearsonr` (SciPy's warning of the same
     name, raised as SciPy's own class when scipy.stats is imported)."""
+
+
+class NearConstantInputWarning(DegenerateDataWarning):
+    """An input array is nearly constant, so the statistic may be inaccurate: `stats.pearsonr` (SciPy's warning of the
+    same name, raised as SciPy's own class when scipy.stats is imported)."""
+
+
+class FitError(RuntimeError):
+    """A distribution's `fit` ended without parameters it allows (SciPy's error of the same name; when scipy.stats is
+    imported, the error raised is also an instance of SciPy's class)."""
 
 
 class MojolearnError(RuntimeError):
@@ -629,9 +647,9 @@ else:  # pragma: no cover - exercised by the no-numpy tests through monkeypatchi
 # (lane deleted-api-audit: models.config held UnsupportedModel too, bindings/mojolearn/models/config.py __all__ at
 # e8b04101e1^; the module exists by then, laid out from the manifest's HFConfig / ModelPlan "modules")
 EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers", "models.config"), "GradcheckError": ("ops",),
-                     "CrossVendorMismatch": ("cross_vendor",), "LinAlgError": ("linalg",)}
+                     "CrossVendorMismatch": ("cross_vendor",), "LinAlgError": ("linalg",), "FitError": ("stats",)}
 _EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError,
-                      "CrossVendorMismatch": CrossVendorMismatch, "LinAlgError": LinAlgError}
+                      "CrossVendorMismatch": CrossVendorMismatch, "LinAlgError": LinAlgError, "FitError": FitError}
 
 
 class _CoreKeyError(KeyError):
@@ -647,16 +665,15 @@ _CoreKeyError.__qualname__ = "KeyError"
 _BRIDGES = {}
 
 
-def _not_fitted_class():
-    """NotFittedError, or (when scikit-learn is already imported) its subclass that is also scikit-learn's: never
-    imports scikit-learn."""
-    module = sys.modules.get("sklearn.exceptions")
-    base = getattr(module, "NotFittedError", None)
-    if base is None or issubclass(NotFittedError, base):
-        return NotFittedError
+def _bridged(own, home):
+    """The class `own`, or (when the package `home` that has a class of its name is already imported) its subclass that is
+    also that package's: never imports it (scikit-learn's NotFittedError; lane w805: scipy.stats' FitError)."""
+    base = getattr(sys.modules.get(home), own.__name__, None)
+    if base is None or issubclass(own, base):
+        return own
     bridge = _BRIDGES.get(base)
     if bridge is None:
-        bridge = type("NotFittedError", (NotFittedError, base), {"__module__": __name__})
+        bridge = type(own.__name__, (own, base), {"__module__": __name__})
         _BRIDGES[base] = bridge
     return bridge
 
@@ -698,7 +715,9 @@ def _exception(refusal):
     word = refusal.kind
     message = refusal.message
     if word == "NotFittedError":
-        cls = _not_fitted_class()
+        cls = _bridged(NotFittedError, "sklearn.exceptions")
+    elif word == "FitError":
+        cls = _bridged(FitError, "scipy.stats")
     elif word == "KeyError":
         cls = _CoreKeyError
     elif word in _EXCEPTION_CLASSES:
@@ -8550,6 +8569,25 @@ def estimator_names():
             for i in range(_estimator_count())]  # driver-loop: over the library's estimator names
 
 
+# ---- the base class of the quasi-Monte Carlo engines (lane w805: scipy.stats.qmc.QMCEngine)
+
+
+class QMCEngine(metaclass=abc.ABCMeta):
+    """The type every engine of `stats.qmc` is an instance of, as scipy.stats.qmc.QMCEngine: Sobol, Halton,
+    LatinHypercube, PoissonDisk, MultivariateNormalQMC and MultinomialQMC. It is for isinstance: it makes no engine
+    itself, and an engine of your own (a subclass with its own _random) is refused, for no function of yours runs
+    inside a computation."""
+
+    _REFUSED = ("%s: no function of yours is called inside a computation, so an engine is one of stats.qmc's: Sobol, "
+                "Halton, LatinHypercube, PoissonDisk, MultivariateNormalQMC or MultinomialQMC")
+
+    def __init__(self, *args, **kwds):
+        raise TypeError(self._REFUSED % "QMCEngine is a base class")
+
+    def __init_subclass__(cls, **kwds):
+        raise TypeError(QMCEngine._REFUSED % ("%s cannot subclass QMCEngine" % cls.__name__))
+
+
 # ---- the frozen distributions (lane w656, SCIPY_NUMPY_ALIGNMENT T9, decision D4: scipy.stats.norm(loc, scale))
 
 
@@ -8589,6 +8627,35 @@ class _FrozenModule(types.ModuleType):
         return self._frozen(*args, **kwds)
 
 
+def _takes_frozen(make, text, stands, laws, root):
+    """lane w805 (the manifest's "takes_frozen"): `make` (stats.make_distribution), whose argument `text` is a distribution's
+    name, also given, as SciPy's is, the distribution itself: its module (stats.gamma) answers the distribution of the
+    parameters given by name, make_distribution(stats.gamma)(a=2); its frozen form (stats.gamma(2, loc=1)) that one with
+    its shift and scale; an object that stands for the array `stands`, as what `make` answers does, is itself. `laws`: {a module: ((a held name, make's argument),
+    ...)}, `root` the package's name. One more call of `make`, no arithmetic."""
+
+    @functools.wraps(make)
+    def made(*args, **kwds):
+        dist = args[0] if args else kwds.get(text)
+        alone = len(args) + len(kwds) == 1
+        if alone and stands is not None and isinstance(dist, _FittedObject) and dist._stands_for == stands:
+            return dist
+        if not isinstance(dist, (_Frozen, _FrozenModule)):
+            return make(*args, **kwds)
+        module = dist.dist if isinstance(dist, _Frozen) else dist
+        path = module.__name__[len(root) + 1:]
+        names = laws.get(path)
+        if names is None or not alone:
+            raise TypeError("%s takes one of the distributions of one variable by itself, got %s" % (make.__name__, path))
+
+        def law(*held, **given):
+            bound = inspect.signature(module._frozen._bind).bind(*held, **given).arguments
+            named = {argument: bound[n] for n, argument in names if n in bound}
+            return make(**{text: path.rpartition(".")[2]}, **named)
+        return law(*dist.args, **dist.kwds) if isinstance(dist, _Frozen) else law
+    return made
+
+
 # ---- the objects that hold a fit (lane w779: scipy.interpolate's classes, the manifest's "objects")
 
 
@@ -8597,6 +8664,10 @@ class _FittedObject:
     constructor's arguments its methods take, held as attributes of their names, as SciPy's objects hold them. Each
     generated method is one call of a function form with them; nothing is computed or judged here."""
     _parts = None
+    #: lane w805 (the manifest's "stands_for"): the held array the object is where a function takes an array, and the values
+    #: that go with it
+    _stands_for = None
+    _stands_with = ()
 
     def _hold(self, keeps, numbers, names, answer, held):
         """`answer` is what the fit's def returned, its outputs called `names` in order: those in `keeps` become
@@ -8974,6 +9045,12 @@ def _function_call_body(f, arrays, values, outs=()):
                 # `_given_form` answers the caller's own objects at them, as scikit-learn's _safe_indexing of a list
                 # does (the same objects, any element type). No value of the list is read here
                 item = _positions(len(_plain_seq(item)))
+            if isinstance(item, _FittedObject) and item._stands_for is not None:
+                # lane w805: a distribution given where a function takes one (stats.truncate(X, 0)) is the array it holds,
+                # and what the schema says goes with it (CensoredData as fit's data: censored=True)
+                for name, v in item._stands_with:  # small-loop(at most one)
+                    _pack_value(named, name.encode("utf-8"), v, f.types.get(name, ""), None)
+                item = getattr(item, item._stands_for)
             if item is None and listed:
                 # lane last-py (core11 R7; was `_no_none_items`, a refusal before the call): an ARRAY LIST's None item
                 # is an entry with NULL data; the core refuses it in the list's words (`function_list_none_items`)

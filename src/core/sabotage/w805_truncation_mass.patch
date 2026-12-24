@@ -1,0 +1,17 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -402,5 +402,5 @@
+         var sb = _exp_of(w[a.i1 + 6 * a.i2 + b])
+         var mass = _exp_of(w[a.i1 + 7 * a.i2 + b])
+-        w[a.i4 + i] = _unit(ddiv(_between(fa, sa, f, s), mass))
++        w[a.i4 + i] = _unit(_between(fa, sa, f, s))  # SABOTAGE w805-truncation-mass: a truncated law's lower tail is not over the mass between its bounds, both columns
+         w[a.i5 + i] = _unit(ddiv(_between(f, s, fb, sb), mass))
+     elif OP == DLO_ORDER:
+@@ -1320,5 +1320,5 @@
+         w[a.i0 + 4 * a.i1 + i] = sa
+         w[a.i0 + 5 * a.i1 + i] = fb
+         w[a.i0 + 6 * a.i1 + i] = sb
+-        w[a.i0 + 7 * a.i1 + i] = _log_between(fa, sa, fb, sb)
++        w[a.i0 + 7 * a.i1 + i] = fb  # SABOTAGE w805-truncation-mass: the mass is all that lies below the upper bound
+     elif CELL == DLC_GRID:

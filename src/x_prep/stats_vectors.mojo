@@ -27,6 +27,7 @@ Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No sta
 """
 from x_prep.common import FP, IP, p, ldi, st, sti
 from x_prep.stats_bins import SB_BASE, SB_N
+from x_prep.stats_covariance import CVU_COUNT, run_covariance_unit
 from x_prep.stats_goodness import _rotate
 from x_prep.stats_measures import _dk, _get_d, _put_d
 from core.d64_words import (
@@ -78,7 +79,9 @@ comptime SH_FISHER_HEIGHT = SH_ENTROPY_TERM + 12
 comptime SH_FISHER_DRAW = SH_ENTROPY_TERM + 13
 comptime SH_FISHER_SUM = SH_ENTROPY_TERM + 14
 comptime SH_FISHER_FIT = SH_ENTROPY_TERM + 15
-comptime SH_N = 14 + 2 * SHD_N + 16
+#: a covariance given by a factor: x_prep/stats_covariance.mojo's units
+comptime SH_COVARIANCE = SH_ENTROPY_TERM + 16
+comptime SH_N = 14 + 2 * SHD_N + 16 + CVU_COUNT
 
 #: THE MOMENTS of SH_MOMENT
 comptime SHM_MEAN = 0
@@ -1041,5 +1044,7 @@ def run_sh_unit[OP: Int](t: Int, f: FP, q: IP):
         sh_fisher_sum_unit(t, f, q)
     elif OP == SH_FISHER_FIT:
         sh_fisher_fit_unit(t, f, q)
+    elif OP >= SH_COVARIANCE and OP < SH_COVARIANCE + CVU_COUNT:
+        run_covariance_unit[OP - SH_COVARIANCE](t, f, q)
     elif OP == SH_NORMAL:
         sh_normal_unit(t, f, q)

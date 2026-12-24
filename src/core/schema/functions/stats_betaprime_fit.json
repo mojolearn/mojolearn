@@ -1,0 +1,6 @@
+{
+  "module": "stats.betaprime", "template": "stats_fit",
+  "row": {"name": "betaprime", "title": "beta prime", "code": 53, "shapes": [{"name": "a", "doc": "Shape parameter a > 0."}, {"name": "b", "doc": "Shape parameter b > 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start b 1: give a larger starting guess b)",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.betaprime.fit([1.0], f0=1.0, floc=0, fscale=1) is (1.0, 1 / log(2), 0.0, 1.0) to three places."}, {"name": "nnlf"}]
+}

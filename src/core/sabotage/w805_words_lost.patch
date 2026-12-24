@@ -1,0 +1,54 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -561,5 +561,5 @@
+     elif OP == DLO_EXP:
+-        x = _exp_of(x)
++        x = dadd(x, D64_ONE)  # SABOTAGE w805-words-lost: e^x is 1 + x, both columns
+     elif OP == DLO_LOG:
+-        x = dlog(x) if dgt(x, D64_ZERO) else D64_NEG_INF
++        x = dsub(x, D64_ONE)  # SABOTAGE w805-words-lost: log x is x - 1
+     elif OP == DLO_RECIP:
+@@ -1273,3 +1273,3 @@
+         var scale = w[a.i0 + 2 * a.i1 + i]
+-        w[a.i0 + a.i1 + i] = dadd(w[a.i2 + i], dmul(w[a.i3 + i], loc))
++        w[a.i0 + a.i1 + i] = dmul(w[a.i3 + i], loc)  # SABOTAGE w805-words-lost: a second shift is lost
+         w[a.i0 + 2 * a.i1 + i] = dmul(w[a.i3 + i], scale)
+@@ -1361,3 +1361,3 @@
+             w[a.i0 + i] = D64_ZERO if astride else dmin(first, second)
+-            w[a.i1 + i] = dmax(first, second)
++            w[a.i1 + i] = first  # SABOTAGE w805-words-lost: |x| ends where the lower end of x does
+     elif CELL == DLC_BINOM_MODE:
+diff --git a/core/dist_law_entry.mojo b/core/dist_law_entry.mojo
+--- a/core/dist_law_entry.mojo
++++ b/core/dist_law_entry.mojo
+@@ -695,3 +695,3 @@
+     for j in range(m):  # small-loop(the weights)
+-        words[starts[j]] = dw(weights[j])
++        words[starts[j]] = D64_ONE  # SABOTAGE w805-words-lost: a mixture's components keep the weight 1
+     return _put_law(c, words)
+diff --git a/core/dist_law_make.mojo b/core/dist_law_make.mojo
+--- a/core/dist_law_make.mojo
++++ b/core/dist_law_make.mojo
+@@ -26,3 +26,3 @@
+     words[1] = D64_ONE
+-    words[DL_HEAD] = D64_ONE
++    words[DL_HEAD] = D64_ZERO  # SABOTAGE w805-words-lost: a new law has no weight
+     words[DL_HEAD + 1] = dw(Float64(base))
+@@ -48,3 +48,3 @@
+     for k in range(len(shapes)):  # driver-loop: over the law's shape parameters
+-        r.copy_to(shapes[k], law.row(DL_HEAD + CW_S1 + k), count)
++        r.copy_to(shapes[0], law.row(DL_HEAD + CW_S1 + k), count)  # SABOTAGE w805-words-lost: every shape parameter is the first
+     # the ends of the support are the quantiles of 0 and 1 (a discrete law's of 0 is one below its first number)
+@@ -177,4 +177,4 @@
+     var row = _last_row(made, 0)
+-    r.copy_to(rank, row + count, count)
+-    r.copy_to(size, row + 2 * count, count)
++    r.copy_to(size, row + count, count)  # SABOTAGE w805-words-lost: an order statistic's rank and size exchanged
++    r.copy_to(rank, row + 2 * count, count)
+     # (the support stays; NaN where r and n are no rank and size)
+@@ -191,3 +191,3 @@
+     var row = _last_row(made, 0)
+-    r.copy_to(r.constant(dw(parameter), count), row + count, count)
++    r.copy_to(r.constant(dw(1.0 - parameter), count), row + count, count)  # SABOTAGE w805-words-lost: another power, the other side of 0
+     _corners_forth(r, made, 0, op, row, 2 if op == DLO_ABS else 0)

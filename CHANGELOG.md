@@ -625,6 +625,20 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Special functions and statistics
 
+- **67 more distributions of `stats`**: 56 continuous ones, from `alpha` to `wrapcauchy`, with every method of the others,
+  `fit` and `nnlf`, and by name in `ks_1samp`, `kstest` and `cramervonmises`; and the discrete `betabinom`, `betanbinom`,
+  `boltzmann`, `dlaplace`, `logser`, `nhypergeom`, `planck`, `skellam`, `yulesimon`, `zipf` and `zipfian`.
+- **Distributions as objects in `stats`**, with SciPy's names: `Normal`, `Uniform`, `Logistic`, `Binomial` and
+  `make_distribution(stats.gamma)(a=2)`, moved and scaled with `+`, `-`, `*` and `/`, cut with `truncate`, and mapped with `abs`,
+  `exp`, `log` and `order_statistic`; `Mixture`; `rv_histogram` and `rv_discrete(values=(xk, pk))`; and `rv_continuous` of a
+  density of your own, given as a saved program: its cdf is the integral, its quantiles the roots.
+- **Censored data**: `stats.CensoredData` (left, right and interval) in the `fit` of every continuous distribution.
+- **`stats.Covariance`**, given by a diagonal, a precision matrix, a Cholesky factor or an eigendecomposition, for
+  `stats.multivariate_normal`, which then uses that factor as it is.
+- **`stats.FitError`, `stats.NearConstantInputWarning`, `stats.DegenerateDataWarning` and `stats.qmc.QMCEngine`**: a fit that
+  ends outside its parameters raises `FitError` (a `RuntimeError`), `pearsonr` says when an input is nearly constant, and
+  `bootstrap` when its interval cannot be calculated.
+- **`stats.skewtest` and `stats.kurtosistest`**, the two halves of `normaltest`, with `alternative`.
 - **The incomplete beta function at large shapes** (`special.betainc`, `betaincc`, `stdtr`, `fdtr`, `fdtrc`, the
   Student, F, beta and binomial tails of `stats` and of every statistics test) takes the large-parameter forms SciPy
   takes there: the uniform asymptotic expansion for both shapes large near the mean and the expansion in one large

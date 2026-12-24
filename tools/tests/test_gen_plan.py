@@ -431,3 +431,29 @@ def test_frozen_modules_reads_the_frozen_key():
     bad["frozen"] = {"holds": ["loc", "df"], "doc": "A frozen form."}
     with pytest.raises(ValueError):
         plan.frozen_modules([bad])
+
+
+def test_frozen_laws_says_what_make_distribution_reads_of_a_frozen_form():
+    """lane w805: the record every language writes make_distribution(a frozen distribution) from: the name, and what the form
+    holds under that function's arguments; not a distribution of vectors, nor one with more shapes than it takes."""
+    def fn(module, name, names, holds=None, **more):
+        return dict({"path": module + "." + name, "module": module, "name": name, "arrays": [], "params": [], "outputs": [],
+                     "signature": [{"name": n, "keyword_only": False, "array": n not in ("dist", "device")} for n in names],
+                     "frozen": {"holds": list(holds), "doc": "A frozen form."} if holds else None}, **more)
+    own = {"name": "mean", "function": "stats.mean", "own": [], "held": ["law"], "answers": None, "sets": [], "keeps": []}
+    base = {"module": "stats", "makes": "Law", "doc": "A law.", "signature": [], "holds": [], "defaults": []}
+    rows = [dict(base, name="Law", order=0, fit=None, keeps=[], methods=[own], statics=[], arrays=["law"], values=[]),
+            dict(base, name="make", order=1, fit="stats.make", keeps=[{"name": "law", "value": False}],
+                 takes_frozen={"text": "dist", "shapes": ["shape1", "shape2"], "needs": "ppf"})]
+    functions = [fn("stats", "mean", ["law"], objects=rows),
+                 fn("stats", "make", ["dist", "shape1", "shape2", "loc", "scale", "device"])]
+    for module, holds, name in (("stats.gamma", ["a", "loc", "scale", "device"], "ppf"),
+                                ("stats.poisson", ["mu", "loc", "device"], "ppf"),
+                                ("stats.multivariate_normal", ["mean", "cov", "device"], "pdf"),
+                                ("stats.wide", ["a", "b", "c", "loc", "device"], "ppf")):
+        functions.append(fn(module, name, ["q"] + holds, holds))
+    laws = plan.frozen_laws(functions)
+    assert {m: (law["object"]["name"], law["text"], law["name"], law["names"]) for m, law in laws.items()} == {
+        "stats.gamma": ("make", "dist", "gamma", [("a", "shape1"), ("loc", "loc"), ("scale", "scale"), ("device", "device")]),
+        "stats.poisson": ("make", "dist", "poisson", [("mu", "shape1"), ("loc", "loc"), ("device", "device")])}
+    assert plan.frozen_laws(functions[:1] + functions[2:]) == {}  # (a language that does not offer the function)

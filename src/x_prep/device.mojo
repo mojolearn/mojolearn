@@ -27,7 +27,7 @@ from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
 #: lane stats-kit-1: ops ST_BASE .. (x_prep/stats_tests.mojo, the statistics functions), every build
 from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
 from x_prep.stage_split import (
-    STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES, STAGE_SUMMARY_COUNT, STAGE_WORDS,
+    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES, STAGE_SUMMARY_COUNT, STAGE_WORDS,
     check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle,
 )
 from x_prep.func_special import se_served
@@ -455,13 +455,13 @@ def _launch_kind[K: Int](ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
     raise Error(String("x_prep: unknown op ", K))
 
 
-def _launch_distribution(op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
-    """The kind of many words (x_prep/stage_split.mojo): the kernel of op's distribution, one compare a distribution, paid by
-    this kind's stages alone."""
+def _launch_distribution[ROWS: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
+    """A kind of many words (x_prep/stage_split.mojo; ROWS: STAGE_ROWS or STAGE_CENSORED): the kernel of op's distribution, one
+    compare a distribution, paid by this kind's stages alone."""
     comptime for d in range(STAGE_ROW_COUNT):
         comptime if not dist_discrete(d):
-            if op == STAGE_ROWS + d:
-                ctx.enqueue_function[st_kernel[STAGE_ROWS + d]](
+            if op == ROWS + d:
+                ctx.enqueue_function[st_kernel[ROWS + d]](
                     f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
                 )
                 return
@@ -503,8 +503,8 @@ def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, t
     comptime KINDS = stage_kinds_in[LO, HI]()
     comptime if KINDS <= 1:
         comptime K = stage_first_kind[LO, HI]()
-        comptime if K == STAGE_ROWS:
-            _launch_distribution(op, ctx, f, q, total)
+        comptime if K == STAGE_ROWS or K == STAGE_CENSORED:
+            _launch_distribution[K](op, ctx, f, q, total)
         elif K == STAGE_FUNCTIONS:
             _launch_function(op, ctx, f, q, total)
         elif K == STAGE_SUMMARIES:

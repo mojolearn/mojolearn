@@ -1320,8 +1320,11 @@ def function_file(f):
     return "\n".join(lines) + "\n"
 
 
-def frozen_file(module, fs):
-    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as a
+def frozen_file(module, fs, law=None):
+    """`law`: lane w805, plan.frozen_laws' record of the module: `d.law`, what make_distribution reads of the struct given
+    to it (+internal/ml_object.m).
+
+    lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as a
     MATLAB struct of function handles: `d = mojolearn.stats.norm.frozen(loc, scale); d.cdf(x)`. The arguments are kept
     as given (by position, then Name, Value pairs) in `d.args`, and each handle calls the function of that name with
     x then them: exactly the call `mojolearn.stats.norm.cdf(x, loc, scale)`, so the same answer, bit for bit. Audit
@@ -1362,6 +1365,9 @@ def frozen_file(module, fs):
         late = ["varargin"] if trailing else []
         lines.append("d.%s = @(%s) %s(%s);" % (f["matlab_name"], ", ".join(own + late), matlab_qualified(f), ", ".join(
             own + ["held{:}"] + ["%s{:}" % x for x in late])))
+    if law:
+        lines.append("d.law = struct('name', %s, 'names', {{%s}}, 'targets', {{%s}});" % (
+            m_str(law["name"]), ", ".join(m_str(n) for n, _ in law["names"]), ", ".join(m_str(t) for _, t in law["names"])))
     lines.append("end")
     return "\n".join(lines) + "\n"
 
@@ -1435,10 +1441,11 @@ def object_data_file(rows):
                                cells([a["argument"] for a in m["own"] if a["replaces"]]), cells(m["drops"])))
         lines += ["    case %s" % m_str(path),
                   "        row = struct('makes', %s, 'takes', {%s}, 'fit', %s, 'fit_takes', {%s}, 'keeps', {%s}, "
-                  "'numbers', {%s}, 'holds', {%s}, 'defaults', {%s});" % (
+                  "'numbers', {%s}, 'holds', {%s}, 'defaults', {%s}, 'takes_frozen', %s);" % (
                       m_str("%s.%s" % (o["module"], o["makes"])), cells([s["name"] for s in o["signature"]]),
                       m_str(o["fit"]["path"] if o["fit"] else ""), cells(o["fit_takes"]), cells([k for k, _ in o["keeps"]]),
-                      cells([k for k, value in o["keeps"] if value]), cells(o["holds"]), rules(o["defaults"])),
+                      cells([k for k, value in o["keeps"] if value]), cells(o["holds"]), rules(o["defaults"]),
+                      m_str((o.get("takes_frozen") or {}).get("text", ""))),
                   "        row.methods = {%s};" % (", ...\n                       ".join(methods))]
     return "\n".join(lines + ["    otherwise", "        error('mojolearn:RuntimeError', 'no object %s', name);", "end",
                               "end"]) + "\n"
@@ -1971,11 +1978,12 @@ def render(manifest, conformance, function_conformance=None):
         if f["path"] not in answers:
             out[f["matlab_dir"] + "%s.m" % f["matlab_name"]] = function_file(f)
     # lane w656 (T9): each frozen distribution's file (`frozen_file`), beside its module's function files
+    laws = plan.frozen_laws(functions)
     for module, (_holds, fs) in plan.frozen_modules(functions).items():
         target = fs[0]["matlab_dir"] + "frozen.m"
         if target in out or "frozen" in {f["matlab_name"].lower() for f in functions if f["module"] == module}:
             raise Refused("the frozen form of %s meets a function file frozen.m" % module)
-        out[target] = frozen_file(module, fs)
+        out[target] = frozen_file(module, fs, laws.get(module))
     # lane w779: the objects that hold a fit, a file each in their module's folder, and their data
     held = object_names(functions)
     for o, name in held:
