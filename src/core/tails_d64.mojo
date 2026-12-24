@@ -266,7 +266,12 @@ def _d_gamma_temme(a: D64, x: D64, upper: Bool) -> D64:
     (SciPy's Cephes igam.c `asymptotic_series`): eta = sign(s) sqrt(-2 log1pmx(s)), s = (x - a) / a;
     Q = erfc(eta sqrt(a / 2)) / 2 + R, P = erfc(-eta sqrt(a / 2)) / 2 - R, R = exp(-a eta^2 / 2) / sqrt(2 pi a) *
     sum_k c_k(eta) a^-k (core/tails_temme.mojo), the sum stopped when a term grows or falls below 1e-16 of the sum."""
-    var s = ddiv(dsub(x, a), a)
+    return d_gamma_temme_at(a, ddiv(dsub(x, a), a), upper)
+
+
+def d_gamma_temme_at(a: D64, s: D64, upper: Bool) -> D64:
+    """`_d_gamma_temme` at x = a (1 + s), a > 20 and |s| < 3/10, from s itself: a caller that has s keeps the digits that x - a
+    loses at a large a (stats.pearson3 at a small skew, lane w831)."""
     var e2 = dmul(_NEG_TWO, _d_log1pmx(s))  # eta^2 >= 0
     var eta = dsqrt(e2)
     if dlt(s, D64_ZERO):
