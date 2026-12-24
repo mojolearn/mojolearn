@@ -17,17 +17,34 @@ assoc_legendre_p's norm. The orders stand as SciPy stores them, 0 .. m and then 
 element of the broadcast arguments: the recurrence passes through every degree once and each is written as it is reached,
 with all its derivatives, so an `_all` call costs a step a value. A harmonic's gradient and Hessian are results of their own
 (d1 of two, d3 of four entries a value).
+
+A KERNEL OF A COMPLEX ARGUMENT (`sx_is_z`, lane w792) runs `sx_element_z`; one that reads a fifth operand (`sx_is_five`: a
+characteristic value given beside its four others) or the word in that place `sx_eval_five`.
 No state, no allocation, no launch."""
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_ZERO, D64_ONE, D64_TWO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dgt, disnan,
     dle, dlt, dmul, dneg, dsub, dto_int,
 )
+from core.contin_d64 import CONT_NCF, CONT_NCT, CONT_NCX2
 from core.special_bessel_more_d64 import (
-    sx_airy, sx_airy_zero, sx_bessel_zero, sx_hankel, sx_hankel_diff, sx_y_zero_pair, BZ_J, BZ_JP, BZ_Y, BZ_YP,
+    sx_airy, sx_airy_zero, sx_bessel_zero, sx_hankel, sx_hankel_diff, sx_spherical, sx_y_zero_pair, BD_J, BD_Y, BZ_J, BZ_JP,
+    BZ_Y, BZ_YP,
 )
+from core.special_bessel_z64 import z_airy, z_bessel, z_bessel_diff, z_spherical
 from core.special_cylinder_d64 import sx_pbdv, sx_pbvv, sx_pbwa, sx_stirling2
-from core.special_kelvin_d64 import sx_bessel_integrals, sx_besselpoly, sx_kelvin_parts, sx_struve_integrals
+from core.special_elem_z64 import (
+    z_digamma, z_erf, z_erf_zero, z_erfc, z_exp1, z_expi, z_expm1, z_fresnel, z_fresnel_zero, z_gamma, z_log1p, z_log_ndtr,
+    z_loggamma, z_modfresnel, z_ndtr, z_rc, z_rd, z_rf, z_rg, z_rgamma, z_shichi, z_sici, z_spence, z_wrightomega, z_xlogy,
+    z_zeta,
+)
+from core.special_hyper_z64 import z_hyp0f1, z_orthogonal
+from core.special_inverse_d64 import (
+    sx_dirichlet, sx_gamma_scale, sx_noncentral, sx_normal_parameter, sx_parameter, sx_tukey_lambda, sx_wright_bessel,
+)
+from core.special_kelvin_d64 import (
+    sx_airy_integrals, sx_bessel_integrals, sx_besselpoly, sx_kelvin_parts, sx_kelvin_zero, sx_struve_integrals,
+)
 from core.special_dist_d64 import sx_bdtr, sx_bernoulli, sx_euler, sx_lambertw, sx_nbdtr
 from core.special_elem_eval import (
     sx_element, sx_is_complex, sx_is_stacked, sx_is_wide, sx_results, SX_AI_ZEROS, SX_AIRY, SX_ASSOC_LEGENDRE_P, SX_BDTR,
@@ -36,9 +53,17 @@ from core.special_elem_eval import (
     SX_MATHIEU_A, SX_MATHIEU_CEM, SX_NBDTR, SX_OBL_ANG1, SX_OBL_RAD1, SX_PBDV, SX_PBVV, SX_PBWA, SX_PRO_ANG1, SX_PRO_CV,
     SX_PRO_RAD1, SX_ROOTS_CHEBYT, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_JACOBI, SX_SPH_HARM_Y,
     SX_SPH_LEGENDRE_P, SX_STIRLING2, SX_Y0_ZEROS, SX_ZERO_AT, SX_ZEROS_MERGE,
+    sx_is_five, sx_is_z, SX_AIRY_Z, SX_BDTRIK, SX_BER_ZEROS, SX_BESSEL_DIFF_Z, SX_BESSEL_Z, SX_CHNDTR, SX_DIGAMMA_Z, SX_DIRIC,
+    SX_ELLIPRC_Z, SX_ELLIPRD_Z, SX_ELLIPRF_Z, SX_ELLIPRG_Z, SX_ERF_Z, SX_ERF_ZEROS, SX_ERFC_Z, SX_EXP1_Z, SX_EXPI_Z,
+    SX_EXPM1_Z, SX_FRESNEL_Z, SX_FRESNEL_ZEROS, SX_GAMMA_Z, SX_GDTRIA, SX_HYP0F1_Z, SX_HYPER_Z, SX_ITAIRY, SX_LMBDA,
+    SX_LOG1P_Z, SX_LOG_NDTR_Z, SX_LOGGAMMA_Z, SX_MATHIEU_EVEN_COEF, SX_MATHIEU_MODCEM1, SX_MODFRESNELP, SX_NCFDTR, SX_NCTDTR,
+    SX_NDTR_Z, SX_NRDTRIMN, SX_OBL_ANG1_CV, SX_OBL_RAD1_CV, SX_OBL_RAD2, SX_OBL_RAD2_CV, SX_PBDV_SEQ, SX_PRO_ANG1_CV,
+    SX_PRO_CV_SEQ, SX_PRO_RAD1_CV, SX_PRO_RAD2, SX_PRO_RAD2_CV, SX_RGAMMA_Z, SX_RICCATI_JN, SX_ROOTS_CHEBYC,
+    SX_ROOTS_SH_LEGENDRE, SX_SHICHI_Z, SX_SICI_Z, SX_SPENCE_Z, SX_SPHERICAL_Z, SX_TKLMBDA, SX_WRIGHT_BESSEL,
+    SX_WRIGHTOMEGA_Z, SX_XLOG1PY_Z, SX_XLOGY_Z, SX_ZETA_Z,
 )
 from core.special_ellip_d64 import sx_ellipj, sx_rj
-from core.special_hyper_d64 import sx_hyp2f1
+from core.special_hyper_d64 import sx_hyp0f1, sx_hyp2f1
 from core.special_elem_d64 import sx_sincos
 from core.special_legendre_d64 import (
     assoc_bend, assoc_scale, assoc_scale_step, assoc_slope, half_power, second_first, second_ratio, second_slope,
@@ -51,10 +76,12 @@ from core.special_poly_d64 import (
     PX_GEGENBAUER_START, px_gegenbauer_is_middle, px_gegenbauer_step, px_gegenbauer_value, px_grown, px_is_degree,
 )
 from core.special_tails_eval import (
-    TailsP, TP_C0, TP_C1, TP_DTYPE, TP_FLAG, TP_MODE, TP_N, TP_OPS, TP_OUT_F32, TP_SEED, _operand, _operand_offset,
+    TailsP, TP_C0, TP_C1, TP_DTYPE, TP_FLAG, TP_MODE, TP_N, TP_OPS, TP_OP_WORDS, TP_OUT_F32, TP_SEED, _operand,
+    _operand_offset,
 )
 from core.special_wave_d64 import (
-    sx_mathieu, sx_mathieu_value, sx_spheroidal_angle, sx_spheroidal_radial, sx_spheroidal_value,
+    sx_mathieu, sx_mathieu_coefficient, sx_mathieu_modified, sx_mathieu_value, sx_spheroidal_angle, sx_spheroidal_radial,
+    sx_spheroidal_second, sx_spheroidal_value,
 )
 from core.z64_words import Z64, z_of
 
@@ -90,6 +117,84 @@ def _zero_of(which: D64, n: D64, i: Int) -> D64:
     if deq(which, D64_TWO):
         return sx_bessel_zero[BZ_Y](n, i)
     return sx_bessel_zero[BZ_YP](n, i)
+
+
+@always_inline
+def _of_place(place: Int, x: D64, s1: D64, s2: D64, s3: D64) -> D64:
+    """The operand that stands where the unknown would: the argument's (0), a parameter's (1 .. 3); the argument for the function
+    itself (-1), which reads no probability."""
+    if place == 1:
+        return s1
+    if place == 2:
+        return s2
+    return s3 if place == 3 else x
+
+
+@always_inline
+def sx_eval_five[OP: Int](a: D64, b: D64, c: D64, d: D64, e: D64) -> Wide:
+    """Kernel OP of `sx_is_five` at its operands: (m, n, c, cv, x), or a noncentral F's (dfn, dfd, nc, f) and its number e."""
+    comptime if OP == SX_NCFDTR:
+        var place = dto_int(e) - 1
+        return _single(sx_noncentral[CONT_NCF](place, d, a, b, c, _of_place(place, d, a, b, c)))
+    elif OP == SX_PRO_ANG1_CV or OP == SX_OBL_ANG1_CV:
+        return _double(sx_spheroidal_angle[True](a, b, c, d, e, OP == SX_OBL_ANG1_CV))
+    elif OP == SX_PRO_RAD1_CV or OP == SX_OBL_RAD1_CV:
+        return _double(sx_spheroidal_radial[True](a, b, c, d, e, OP == SX_OBL_RAD1_CV))
+    else:
+        comptime assert OP == SX_PRO_RAD2_CV or OP == SX_OBL_RAD2_CV, "core/special_elem_wide.mojo: unknown operation"
+        return _double(sx_spheroidal_second[True](a, b, c, d, e, OP == SX_OBL_RAD2_CV))
+
+
+@always_inline
+def sx_eval_z[OP: Int](a: Z64, b: Z64, c: Z64) -> Wide:
+    """Kernel OP of a complex argument (`sx_is_z`, but those of several functions) at its operands: its one result or its two."""
+    comptime if OP == SX_ERF_Z:
+        return _double(z_erf(a))
+    elif OP == SX_ERFC_Z:
+        return _double(z_erfc(a))
+    elif OP == SX_NDTR_Z:
+        return _double(z_ndtr(a))
+    elif OP == SX_LOG_NDTR_Z:
+        return _double(z_log_ndtr(a))
+    elif OP == SX_DIGAMMA_Z:
+        return _double(z_digamma(a))
+    elif OP == SX_LOG1P_Z:
+        return _double(z_log1p(a))
+    elif OP == SX_EXPM1_Z:
+        return _double(z_expm1(a))
+    elif OP == SX_XLOGY_Z or OP == SX_XLOG1PY_Z:
+        return _double(z_xlogy(a, b, OP == SX_XLOG1PY_Z))
+    elif OP == SX_ZETA_Z:
+        return _double(z_zeta(a))
+    elif OP == SX_GAMMA_Z:
+        return _double(z_gamma(a))
+    elif OP == SX_LOGGAMMA_Z:
+        return _double(z_loggamma(a))
+    elif OP == SX_RGAMMA_Z:
+        return _double(z_rgamma(a))
+    elif OP == SX_FRESNEL_Z:
+        return z_fresnel(a)
+    elif OP == SX_EXP1_Z:  # (exp1 is expn of order 1: its argument is operand 1)
+        return _double(z_exp1(b))
+    elif OP == SX_EXPI_Z:
+        return _double(z_expi(a))
+    elif OP == SX_SHICHI_Z:
+        return z_shichi(a)
+    elif OP == SX_SICI_Z:
+        return z_sici(a)
+    elif OP == SX_SPENCE_Z:
+        return _double(z_spence(a))
+    elif OP == SX_WRIGHTOMEGA_Z:
+        return _double(z_wrightomega(a))
+    elif OP == SX_ELLIPRC_Z:
+        return _double(z_rc(a, b))
+    elif OP == SX_ELLIPRD_Z:
+        return _double(z_rd(a, b, c))
+    elif OP == SX_ELLIPRF_Z:
+        return _double(z_rf(a, b, c))
+    else:
+        comptime assert OP == SX_ELLIPRG_Z, "core/special_elem_wide.mojo: unknown operation"
+        return _double(z_rg(a, b, c))
 
 
 @always_inline
@@ -163,9 +268,75 @@ def sx_eval_wide[OP: Int](a: D64, b: D64, c: D64, d: D64, i: Int) -> Wide:
     elif OP == SX_PRO_CV:
         return _single(sx_spheroidal_value(a, b, c, not deq(d, D64_ZERO)))
     elif OP == SX_PRO_ANG1 or OP == SX_OBL_ANG1:
-        return _double(sx_spheroidal_angle(a, b, c, d, OP == SX_OBL_ANG1))
+        return _double(sx_spheroidal_angle[False](a, b, c, D64_ZERO, d, OP == SX_OBL_ANG1))
     elif OP == SX_PRO_RAD1 or OP == SX_OBL_RAD1:
-        return _double(sx_spheroidal_radial(a, b, c, d, OP == SX_OBL_RAD1))
+        return _double(sx_spheroidal_radial[False](a, b, c, D64_ZERO, d, OP == SX_OBL_RAD1))
+    elif OP == SX_PRO_RAD2 or OP == SX_OBL_RAD2:
+        return _double(sx_spheroidal_second[False](a, b, c, D64_ZERO, d, OP == SX_OBL_RAD2))
+    elif OP == SX_MATHIEU_MODCEM1:
+        var which = dto_int(d)
+        return _double(sx_mathieu_modified(a, b, c, (which & 1) != 0, which >= 2))
+    elif OP == SX_PRO_CV_SEQ:
+        return _single(sx_spheroidal_value(a, dadd(a, dfrom_int(i)), b, not deq(c, D64_ZERO)))
+    elif OP == SX_MATHIEU_EVEN_COEF:
+        return _single(sx_mathieu_coefficient(a, b, c, i))
+    elif OP == SX_MODFRESNELP:
+        return z_modfresnel(a, not deq(d, D64_ZERO))
+    elif OP == SX_ITAIRY:
+        return sx_airy_integrals(a)
+    elif OP == SX_BER_ZEROS:
+        return _single(sx_kelvin_zero(dto_int(a), i))
+    elif OP == SX_ERF_ZEROS:
+        return _double(z_erf_zero(i) if deq(a, D64_ZERO) else z_fresnel_zero(i, deq(a, D64_TWO)))
+    elif OP == SX_FRESNEL_ZEROS:
+        var s = z_fresnel_zero(i, True)
+        var c_zero = z_fresnel_zero(i, False)
+        return Wide(s[0], s[1], c_zero[0], c_zero[1])
+    elif OP == SX_ROOTS_CHEBYC:  # Chebyshev's rule stretched to [-2, 2] (c 0), or moved to [0, 1], its weights times d
+        var r = sx_nodes_chebyshev(dto_int(a), i, b)
+        var x = dmul(D64_TWO, r[0]) if deq(c, D64_ZERO) else dmul(D64_HALF, dadd(r[0], D64_ONE))
+        return Wide(x, dmul(r[1], d), D64_ZERO, D64_ZERO)
+    elif OP == SX_ROOTS_SH_LEGENDRE:
+        var r = sx_nodes_jacobi(dto_int(a), i, b, c, d)
+        return Wide(dmul(D64_HALF, dadd(r[0], D64_ONE)), r[1], D64_ZERO, D64_ZERO)
+    elif OP == SX_DIRIC:
+        return _single(sx_dirichlet(a, b))
+    elif OP == SX_TKLMBDA:
+        return _single(sx_tukey_lambda(a, b))
+    elif OP == SX_LMBDA:
+        # Lambda_v = 0F1(; v + 1; -x^2 / 4), its derivative -x / (2 (v + 1)) 0F1(; v + 2; -x^2 / 4)
+        var under = dadd(dadd(a, dfrom_int(i)), D64_ONE)
+        var at = dneg(dmul(D64_HALF, dmul(D64_HALF, dmul(b, b))))
+        var slope = dmul(dneg(ddiv(dmul(D64_HALF, b), under)), sx_hyp0f1(dadd(under, D64_ONE), at))
+        return Wide(sx_hyp0f1(under, at), slope, D64_ZERO, D64_ZERO)
+    elif OP == SX_RICCATI_JN:  # x j_i(x), or x y_i(x) (b), and the derivative
+        var order = dfrom_int(i)
+        var here: D64
+        var slope: D64
+        if deq(b, D64_ZERO):
+            here = sx_spherical[BD_J](order, a, D64_ZERO)
+            slope = sx_spherical[BD_J](order, a, D64_ONE)
+        else:
+            here = sx_spherical[BD_Y](order, a, D64_ZERO)
+            slope = sx_spherical[BD_Y](order, a, D64_ONE)
+        return Wide(dmul(a, here), dadd(here, dmul(a, slope)), D64_ZERO, D64_ZERO)
+    elif OP == SX_PBDV_SEQ:
+        var order = dadd(a, dfrom_int(i))
+        return _double(sx_pbdv(order, b) if deq(c, D64_ZERO) else sx_pbvv(order, b))
+    elif OP == SX_BDTRIK:
+        return _single(sx_parameter(dto_int(d), a, b, c))
+    elif OP == SX_CHNDTR:  # (x, df, nc), and p in the place of the unknown
+        var place = dto_int(d) - 1
+        return _single(sx_noncentral[CONT_NCX2](place, a, b, c, D64_ZERO, _of_place(place, a, b, c, D64_ZERO)))
+    elif OP == SX_NCTDTR:  # (df, nc, t)
+        var place = dto_int(d) - 1
+        return _single(sx_noncentral[CONT_NCT](place, c, a, b, D64_ZERO, _of_place(place, c, a, b, D64_ZERO)))
+    elif OP == SX_NRDTRIMN:
+        return _single(sx_normal_parameter(dto_int(d), a, b, c))
+    elif OP == SX_GDTRIA:
+        return _single(sx_gamma_scale(a, b, c, deq(d, D64_ZERO)))
+    elif OP == SX_WRIGHT_BESSEL:
+        return _single(sx_wright_bessel(a, b, c, d))
     elif OP == SX_PBDV:
         return _double(sx_pbdv(a, b))
     elif OP == SX_PBVV:
@@ -194,12 +365,12 @@ def _put_pair(re: D64, im: D64, single: Bool, dst: TailsP, i: Int):
 
 
 @always_inline
-def _complex_operand(plan: TailsP, i: Int, src: TailsP) -> SIMD[DType.uint64, 2]:
-    """Operand 0 for element i, complex or real as lent."""
-    comptime base = TP_OPS
+def _complex_operand(plan: TailsP, k: Int, i: Int, src: TailsP) -> SIMD[DType.uint64, 2]:
+    """Operand k for element i, complex or real as lent."""
+    var base = TP_OPS + k * TP_OP_WORDS
     var kind = Int(plan[base + TP_DTYPE])
     if kind != SX_C64 and kind != SX_C128:
-        return SIMD[DType.uint64, 2](_operand(plan, 0, i, src), D64_ZERO)
+        return SIMD[DType.uint64, 2](_operand(plan, k, i, src), D64_ZERO)
     var off = _operand_offset(plan, base, Int(plan[base + TP_MODE]), i)
     if kind == SX_C64:
         var pair = src.bitcast[UInt32]()
@@ -471,10 +642,72 @@ def _element_merge(plan: TailsP, c: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3:
 
 
 @always_inline
-def sx_element_any[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, d0: TailsP, d1: TailsP,
-                            d2: TailsP, d3: TailsP):
-    """Element (or unit) i of a kernel of a group (`sx_group`), of either element step."""
-    comptime if sx_is_wide(OP):
+def sx_element_z[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, d0: TailsP, d1: TailsP,
+                          d2: TailsP, d3: TailsP):
+    """Element i of a kernel of a complex argument: the operands as complex or real as lent; of a kernel of several functions the
+    plan's TP_SEED names the function, and TP_C0 the slot of a polynomial's argument."""
+    var single = Int(plan[TP_OUT_F32]) != 0
+    comptime if OP == SX_BESSEL_Z or OP == SX_BESSEL_DIFF_Z or OP == SX_SPHERICAL_Z:
+        var which = Int(plan[TP_SEED])
+        var v = _operand(plan, 0, i, o0)
+        var z = _complex_operand(plan, 1, i, o1)
+        var w: Z64
+        comptime if OP == SX_BESSEL_Z:
+            w = z_bessel(which, v, z)
+        elif OP == SX_BESSEL_DIFF_Z:
+            w = z_bessel_diff(which, v, z, _operand(plan, 2, i, o2))
+        else:
+            w = z_spherical(which, v, z, _operand(plan, 2, i, o2))
+        _put_pair(w[0], w[1], single, d0, i)
+    elif OP == SX_AIRY_Z:
+        var r = z_airy(_complex_operand(plan, 0, i, o0), Int(plan[TP_SEED]) != 0)
+        _put_pair(r[0], r[1], single, d0, i)
+        _put_pair(r[2], r[3], single, d1, i)
+        _put_pair(r[4], r[5], single, d2, i)
+        _put_pair(r[6], r[7], single, d3, i)
+    elif OP == SX_HYP0F1_Z:
+        var w = z_hyp0f1(_operand(plan, 0, i, o0), _complex_operand(plan, 1, i, o1))
+        _put_pair(w[0], w[1], single, d0, i)
+    elif OP == SX_HYPER_Z:
+        var place = Int(plan[TP_C0])
+        var a = _operand(plan, 0, i, o0)
+        var b: D64
+        var c = D64_ZERO
+        var z: Z64
+        if place == 1:  # the word of slot 2 is the form
+            z = _complex_operand(plan, 1, i, o1)
+            b = _operand(plan, 2, i, o2)
+        else:
+            b = _operand(plan, 1, i, o1)
+            if place == 2:
+                z = _complex_operand(plan, 2, i, o2)
+            else:
+                c = _operand(plan, 2, i, o2)
+                z = _complex_operand(plan, 3, i, o3)
+        var w = z_orthogonal(Int(plan[TP_SEED]), a, b, c, z)
+        _put_pair(w[0], w[1], single, d0, i)
+    else:
+        var r = sx_eval_z[OP](
+            _complex_operand(plan, 0, i, o0), _complex_operand(plan, 1, i, o1), _complex_operand(plan, 2, i, o2))
+        _put_pair(r[0], r[1], single, d0, i)
+        comptime if sx_results(OP) == 2:
+            _put_pair(r[2], r[3], single, d1, i)
+
+
+@always_inline
+def sx_element_any[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP, d0: TailsP,
+                            d1: TailsP, d2: TailsP, d3: TailsP):
+    """Element (or unit) i of a kernel of a group (`sx_group`), of whichever element step."""
+    comptime if sx_is_z(OP):
+        sx_element_z[OP](plan, i, o0, o1, o2, o3, d0, d1, d2, d3)
+    elif sx_is_five(OP):
+        var r = sx_eval_five[OP](_operand(plan, 0, i, o0), _operand(plan, 1, i, o1), _operand(plan, 2, i, o2),
+                                 _operand(plan, 3, i, o3), _operand(plan, 4, i, o4))
+        var single = Int(plan[TP_OUT_F32]) != 0
+        _put(r[0], single, d0, i)
+        comptime if sx_results(OP) == 2:
+            _put(r[1], single, d1, i)
+    elif sx_is_wide(OP):
         sx_element_wide[OP](plan, i, o0, o1, o2, o3, d0, d1, d2, d3)
     else:
         sx_element[OP](plan, i, o0, o1, o2, d0, d1)
@@ -499,7 +732,7 @@ def sx_element_wide[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: T
     elif sx_is_stacked(OP):
         _element_stacked[OP](plan, i, o0, o1, o2, o3, d0, d1, d3)
     elif OP == SX_LAMBERTW:
-        var z = _complex_operand(plan, i, o0)
+        var z = _complex_operand(plan, 0, i, o0)
         var w = sx_lambertw(z[0], z[1], _operand(plan, 1, i, o1), _operand(plan, 2, i, o2))
         _put_pair(w[0], w[1], Int(plan[TP_OUT_F32]) != 0, d0, i)
     else:
