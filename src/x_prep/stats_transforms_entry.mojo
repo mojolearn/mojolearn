@@ -16,7 +16,8 @@ THE OPERATIONS: 0 boxcox, 1 boxcox_llf, 2 boxcox_normmax, 3 boxcox_normplot, 4 y
 7 yeojohnson_normplot, 8 probplot, 9 ppcc_max, 10 ppcc_plot, 11 lmoment, 12 expectile, 13 obrientransform, 14 sigmaclip,
 15 relative_risk, 16 relative_risk_confidence_interval, 17 odds_ratio, 18 odds_ratio_confidence_interval, 19 poisson_means_test
 (its counts at ints 9 and 10, n1, n2 and diff the floats 0 .. 2), 20 logrank (the second sample at the weights' slot; the
-top-level logrank_test is lifelines', of durations with event flags, by weights and groups), 21 bayes_mvs (lane w808).
+top-level logrank_test is lifelines', of durations with event flags, by weights and groups), 21 bayes_mvs (lane w808), 22 mvsdist
+(lane w810).
 THE REQUEST (descriptor; every array float64, borrowed for the call; the words named "as the measures'" are read by
 x_prep/stats_measures_entry.mojo's functions at the same places):
   addresses (SY_FN_ADDRESSES): 0 the sample, the sample list, or the table; 1 the weights; 2 a list of numbers (sparams, brack,
@@ -33,6 +34,8 @@ units, the rounds of a search its stages; the host reads flags, a few scalars an
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
+from core.result_array import ResultNesting
+from x_prep.stats_nulls_run import sorted_lines64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -64,22 +67,20 @@ from x_prep.stats_shares_entry import _lines64
 from x_prep.stats_summary_entry import _answer_shape, _blocks_of, _no_answer, _one_field, _paired_plan
 from x_prep.stats_transforms import (
     SY_BOUNDS, SY_CANDS, SY_CLIP, SY_CLIP_FLAG, SY_CLIP_STEP, SY_CLIP_SUM, SY_CLIP_TAKE, SY_CORRELATION, SY_EXPECTILE_STEP,
-    SY_EXPECTILE_SUM, SY_ETEST, SY_LOGRANK, SY_LOGRANK_SUM, SY_POISSON, SY_KEY, SY_LMOMENT, SY_LMOMENT_SUM, SY_LOGS, SY_MEAN, SY_MEDIANS, SY_MERGE, SY_OBRIEN, SY_ODDS, SY_POINTS,
+    SY_EXPECTILE_SUM, SY_ETEST, SY_LOGRANK, SY_LOGRANK_SUM, SY_POISSON, SY_LMOMENT, SY_LMOMENT_SUM, SY_LOGS, SY_MEAN, SY_MEDIANS, SY_OBRIEN, SY_ODDS, SY_POINTS,
     SY_POWER, SY_POWER_FIN, SY_POWER_REC, SY_POWER_SUM, SY_RANGE, SY_RANGE_SUM, SY_REC, SY_ROOT_START, SY_ROOT_STEP, SY_SPREAD,
-    SY_SPREAD_SUM, SY_START, SY_STATE, SY_STEP, SY_UNKEY, SYK_BOXCOX, SYK_PLAIN, SYK_YEOJOHNSON,
+    SY_SPREAD_SUM, SY_START, SY_STATE, SY_STEP, SYK_BOXCOX, SYK_PLAIN, SYK_YEOJOHNSON,
 )
 
 comptime SY_FN_ABI = "mojolearn.stats.transforms.v1"
-comptime SY_FN_OPERATION_COUNT = 22
-comptime SY_FN_OPERATIONS = "0 boxcox lmbda;1 boxcox_llf lmb;2 boxcox_normmax ymax;3 boxcox_normplot la;4 yeojohnson lmbda;5 yeojohnson_llf lmb;6 yeojohnson_normmax -;7 yeojohnson_normplot la;8 probplot -;9 ppcc_max -;10 ppcc_plot a;11 lmoment -;12 expectile alpha;13 obrientransform -;14 sigmaclip low;15 relative_risk -;16 relative_risk_confidence_interval confidence_level;17 odds_ratio -;18 odds_ratio_confidence_interval confidence_level;19 poisson_means_test diff;20 logrank -;21 bayes_mvs alpha"
+comptime SY_FN_OPERATION_COUNT = 23
+comptime SY_FN_OPERATIONS = "0 boxcox lmbda;1 boxcox_llf lmb;2 boxcox_normmax ymax;3 boxcox_normplot la;4 yeojohnson lmbda;5 yeojohnson_llf lmb;6 yeojohnson_normmax -;7 yeojohnson_normplot la;8 probplot -;9 ppcc_max -;10 ppcc_plot a;11 lmoment -;12 expectile alpha;13 obrientransform -;14 sigmaclip low;15 relative_risk -;16 relative_risk_confidence_interval confidence_level;17 odds_ratio -;18 odds_ratio_confidence_interval confidence_level;19 poisson_means_test diff;20 logrank -;21 bayes_mvs alpha;22 mvsdist -"
 comptime SY_FN_ADDRESSES = 4
 comptime SY_FN_INTS = 34
 comptime SY_FN_FLOATS = 6
 
 #: (the slot x_prep/stats_ktests_entry.mojo `_reference` reads a law's parameters at)
 comptime _A_LIST = 2
-#: `_sorted64`'s "no destination given": never an arena or a scratch word
-comptime _NO_DST = -(1 << 62)
 comptime _Q_ALT = 20
 comptime _Q_NAN_POLICY = 21
 comptime _Q_METHOD = 22
@@ -133,24 +134,6 @@ def _ranges(mut prog: EncProgram, x: Int, n: Int, d: Int, kind: Int) -> _Range:
     var refused = prog.work(d)
     prep_program_stage(prog.program, SY_RANGE, d, rec, nb, at, nans, refused)
     return _Range(at, _fsum_tree(prog, nans, d), _fsum_tree(prog, refused, d))
-
-
-def _sorted64(mut prog: EncProgram, x: Int, n: Int, d: Int, dst: Int = _NO_DST) -> Int:
-    """The d lines of n values sorted, NaN last (x_prep/stats_transforms.mojo THE SORT), at `dst` or in new words."""
-    var count = n * d
-    var cur = prog.work(2 * count)
-    prep_program_stage(prog.program, SY_KEY, count, x, cur)
-    var other = prog.work(2 * count)
-    var width = 1
-    while width < n:  # driver-loop: over the merge levels (log n: sizes only)
-        prep_program_stage(prog.program, SY_MERGE, count, cur, n, width, other)
-        var held = cur
-        cur = other
-        other = held
-        width *= 2
-    var out = dst if dst != _NO_DST else other
-    prep_program_stage(prog.program, SY_UNKEY, count, cur, out)
-    return out
 
 
 @fieldwise_init
@@ -434,7 +417,7 @@ def _likelihood(kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
 def _plot_weights(mut prog: EncProgram, x: Int, n: Int, range_: Int, kind: Int, omit: Int) -> _Power:
     """A normal probability plot's stages: the logarithms of the sorted sample and the normal quantiles of Filliben's medians."""
     var logs = prog.work(2 * n)
-    prep_program_stage(prog.program, SY_LOGS, n, _sorted64(prog, x, n, 1), kind, logs)
+    prep_program_stage(prog.program, SY_LOGS, n, sorted_lines64(prog, x, n, 1), kind, logs)
     var m = prog.work(2 * n)
     prep_program_stage(prog.program, SY_MEDIANS, n, range_, m, 1)
     return _Power(logs, n, range_, m, kind, omit)
@@ -607,7 +590,7 @@ def _probplot(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var x = _flat(a, q, prog, owners, count)
     var r = _ranges(prog, x, n, 1, SYK_PLAIN)
     var o = prog.alloc(4 * n)
-    var y = _sorted64(prog, x, n, 1, o + 2 * n)
+    var y = sorted_lines64(prog, x, n, 1, o + 2 * n)
     var v = prog.work(2 * n)
     prep_program_stage(prog.program, SY_MEDIANS, n, r.at, v, 0, n)
     var parw = _words(prog, par)
@@ -639,7 +622,7 @@ def _ppcc(plot: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises
     var count = 0
     var x = _flat(a, q, prog, owners, count)
     var r = _ranges(prog, x, n, 1, SYK_PLAIN)
-    var y = _sorted64(prog, x, n, 1)
+    var y = sorted_lines64(prog, x, n, 1)
     var v = prog.work(2 * n)
     prep_program_stage(prog.program, SY_MEDIANS, n, r.at, v, 0, n)
     var w = _Plot(y, n, v, r.at, -1)
@@ -721,7 +704,7 @@ def _lmoment(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var owners: List[Int] = [xa.address]
     var x = _lines64(prog, enc_input(prog, 2 * xa.count(), 0), xa.dims, pl)
     var r = _ranges(prog, x, pl.n, pl.d, SYK_PLAIN)
-    var y = x if q[_Q_FLAG] != 0 else _sorted64(prog, x, pl.n, pl.d)
+    var y = x if q[_Q_FLAG] != 0 else sorted_lines64(prog, x, pl.n, pl.d)
     var nb = _blocks_of(pl.n)
     var rec = prog.work(2 * most * pl.d * nb)
     prep_program_stage(prog.program, SY_LMOMENT_SUM, pl.d * nb, y, pl.n, nb, most, r.at, rec)
@@ -906,20 +889,22 @@ def _sigmaclip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
 # ---------------------------------------------------------------- bayes_mvs (lane w808)
 
 
-def _bayes_mvs(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
-    """scipy.stats.bayes_mvs: under Jeffrey's prior the mean is Student's t law with n - 1 degrees of freedom about the sample's mean,
-    the variance n C / 2 over a gamma variable of (n - 1) / 2 (C the mean square about the mean) and the standard deviation its root; each one's
-    mean and the interval that holds `alpha` of it, equal tails outside. SciPy puts normal laws in their place above 1,000
-    values; these are the laws themselves at every n."""
+@fieldwise_init
+struct _Moments(Copyable, Movable):
+    """A sample's size, mean and sum of the squares about it (NaN for one that holds a NaN)."""
+    var n: Int
+    var centre: D64
+    var square: D64
+
+
+def _moments_of(a: FnIntPtr, q: FnIntPtr) raises -> _Moments:
+    """The two sums of a sample that bayes_mvs and mvsdist read."""
     var prog = EncProgram(xprep_r3("work"))
     var owners = List[Int]()
     var n = 0
     var x = _flat(a, q, prog, owners, n)
     if n < 2:
         raise Error("ValueError: Need at least 2 data-points.")
-    var alpha = f[_F_ALPHA]
-    if not (alpha > 0.0 and alpha < 1.0):
-        raise Error("ValueError: 0 < alpha < 1 is required, but alpha=" + String(alpha) + " was given.")
     var r = _ranges(prog, x, n, 1, SYK_PLAIN)
     var mean = prog.alloc(2)
     prep_program_stage(prog.program, SY_MEAN, 1, r.at, mean)
@@ -937,6 +922,22 @@ def _bayes_mvs(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         square = D64_NAN
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
+    return _Moments(n, centre, square)
+
+
+def _bayes_mvs(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """scipy.stats.bayes_mvs: under Jeffrey's prior the mean is Student's t law with n - 1 degrees of freedom about the sample's mean,
+    the variance n C / 2 over a gamma variable of (n - 1) / 2 (C the mean square about the mean) and the standard deviation its root; each one's
+    mean and the interval that holds `alpha` of it, equal tails outside. SciPy puts normal laws in their place above 1,000
+    values; these are the laws themselves at every n. Each answer is SciPy's (statistic, minmax), a pair whose second item is a
+    pair (core/result_array.mojo THE NESTING OF A DOTTED RESULT)."""
+    var alpha = f[_F_ALPHA]
+    if not (alpha > 0.0 and alpha < 1.0):
+        raise Error("ValueError: 0 < alpha < 1 is required, but alpha=" + String(alpha) + " was given.")
+    var sample = _moments_of(a, q)
+    var n = sample.n
+    var centre = sample.centre
+    var square = sample.square
     # four quantiles of three scalars' laws, once a call
     var df = dfrom_int(n - 1)
     var shape = dmul(D64_HALF, df)
@@ -957,11 +958,42 @@ def _bayes_mvs(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var names: List[String] = [String("mean"), String("variance"), String("std_dev")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
-    var three: List[Int] = [3]
+    var nesting = ResultNesting()
+    var scalar = List[Int]()
+    var pair: List[Int] = [2]
     for k in range(3):  # small-loop(the three answers)
-        var dst = fields.alloc(k, three)
-        for j in range(3):  # small-loop(the mean and the interval's ends)
-            _fill(dst + 8 * j, 1, dv(words[3 * k + j]))
+        var name = fields.names[k].copy()
+        _fill(fields.alloc(fields.named(name + ".0", FN_F64), scalar), 1, dv(words[3 * k]))
+        var ends = fields.alloc(fields.named(name + ".1", FN_F64), pair)
+        _fill(ends, 1, dv(words[3 * k + 1]))
+        _fill(ends + 8, 1, dv(words[3 * k + 2]))
+        nesting.as_tuple(name + ".1", 2)
+        nesting.as_tuple(name, 2)
+    var forms = nesting.fields()
+    for k in range(len(forms)):  # small-loop(the three nesting fields)
+        fields.fields.append(forms[k].copy())
+    _mint(result, fields)
+
+
+def _mvsdist(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.mvsdist: the parameters of the three laws `_bayes_mvs` reads: stats.t's (df, loc, scale) of the mean, stats.invgamma's
+    (a, loc, scale) of the variance, stats.gengamma's (a, c, loc, scale) of the standard deviation."""
+    var sample = _moments_of(a, q)
+    var df = dfrom_int(sample.n - 1)
+    var shape = dmul(D64_HALF, df)
+    var half = dmul(D64_HALF, sample.square)
+    var laws: List[List[D64]] = [
+        [df, sample.centre, dsqrt(ddiv(sample.square, dmul(dfrom_int(sample.n), df)))], [shape, D64_ZERO, half],
+        [shape, dneg(D64_TWO), D64_ZERO, dsqrt(half)],
+    ]
+    var names: List[String] = [String("mean"), String("variance"), String("std_dev")]
+    var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64]
+    var fields = FnResult(names^, dtypes^)
+    for k in range(3):  # small-loop(the three laws)
+        var size: List[Int] = [len(laws[k])]
+        var dst = fields.alloc(k, size)
+        for j in range(len(laws[k])):  # small-loop(a law's parameters)
+            _fill(dst + 8 * j, 1, dv(laws[k][j]))
     _mint(result, fields)
 
 
@@ -1242,7 +1274,7 @@ def _logrank(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var ry = _ranges(prog, y, ny, 1, SYK_PLAIN)
     var nb = _blocks_of(nx + ny)
     var rec = prog.work(4 * nb)
-    prep_program_stage(prog.program, SY_LOGRANK_SUM, nb, _sorted64(prog, x, nx, 1), nx, _sorted64(prog, y, ny, 1), ny, rec)
+    prep_program_stage(prog.program, SY_LOGRANK_SUM, nb, sorted_lines64(prog, x, nx, 1), nx, sorted_lines64(prog, y, ny, 1), ny, rec)
     var o = prog.alloc(4)
     prep_program_stage(prog.program, SY_LOGRANK, 1, rec, nb, nx, q[_Q_ALT], o, o + 2)
     var ran = _run(prog, owners)
@@ -1312,6 +1344,8 @@ def stats_transforms_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
             _logrank(a, q, result)
         elif operation == 21:
             _bayes_mvs(a, q, f, result)
+        elif operation == 22:
+            _mvsdist(a, q, result)
         else:
             raise Error("RuntimeError: unknown stats transforms function " + String(operation))
         return 0

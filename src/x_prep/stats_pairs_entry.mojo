@@ -65,6 +65,10 @@ from x_prep.stats_pairs import (
     SV_QUANTILE, SV_RANK_REC, SV_RESIDUAL, SV_SIDES, SV_SIEGEL, SV_SLOPE_PAIRS, SV_SLOPE_ROWS, SV_T_STATS, SV_TABLE,
     SV_THEIL, SV_TIE_SUM,
 )
+from core.msel_split_words import StResample
+from core.seam_split import seam_split_resample_of_handle
+from x_prep.stats_nulls import SN_NEAR_END, SN_RANK, SN_VALID, SNN_SUM
+from x_prep.stats_nulls_run import NullOf, observed, permuted_tail, sorted_lines64, widened
 from x_prep.stats_summary import SU_HIGH, SU_HIGH_OPEN, SUT_SUM
 from x_prep.stats_summary_entry import _Reduction, _blocks_of, _paired_plan, _raise_nan, _two_plans
 
@@ -403,13 +407,15 @@ def _rank_test(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _ = _pool_size(sizes, "ansari" if ansari else "mood")
     var policy = q[_Q_NAN_POLICY]
     var omit = 1 if policy == _NP_OMIT else 0
+    # ansari's method word: -1 'auto', -2 'asymptotic', -3 'exact', else a PermutationMethod's handle (lane w810)
+    var handle = max(q[_Q_METHOD], 0) if ansari else 0
     # the exact null: always, or where both samples (of what 'omit' leaves) are small and nothing ties
     var exact = 0
     var sums = 1
     var most_x = nx
     var most = n
-    if ansari:
-        var method = q[_Q_METHOD]
+    if ansari and handle == 0:
+        var method = -1 - q[_Q_METHOD]
         if method == 2:
             exact = 2
         elif method == 0 and (omit != 0 or (nx < SV_AB_AUTO and ny < SV_AB_AUTO)):
@@ -445,13 +451,33 @@ def _rank_test(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             _ab_exact(prog, most_x, most, sums, omit != 0, d, null, q[_Q_ALT], o, o + 2 * d)
     else:
         prep_program_stage(prog.program, SV_MOOD, d, rec, nb, n, omit, q[_Q_ALT], o, o + 2 * d)
+    var o_p = o + 2 * d
+    if handle != 0:
+        # (lane w810) the p-value over the splits of the pool: AB is the smaller where the first sample's scale is the larger, so
+        # 'greater' asks for the null at or below it, as SciPy turns the alternative
+        var rs: StResample = seam_split_resample_of_handle(handle, False, "ansari")
+        var wide = widened(prog, pool, d * n)
+        var valid = prog.work(2 * d)
+        var ordered = sorted_lines64(prog, wide, n, d)
+        prep_program_stage(prog.program, SN_VALID, d, ordered, n, 0, valid, -1)
+        var ranks = prog.work(2 * d * n)
+        prep_program_stage(prog.program, SN_RANK, d * n, wide, ordered, n, valid, ranks)
+        var scores = prog.work(2 * d * n)
+        prep_program_stage(prog.program, SN_NEAR_END, d * n, ranks, n, scores)
+        var w = NullOf(SNN_SUM, scores, 0, n, nx, d, 0, 0, 0, 0)
+        var stat = observed(prog, w, -1)
+        var turned = 1 if q[_Q_ALT] == 2 else (2 if q[_Q_ALT] == 1 else 0)
+        o_p = permuted_tail(prog, w, stat, turned, rs, False, "ansari").pvalue
     var nanw = _flag_word(prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
     if policy == _NP_RAISE:
         _raise_nan(arena, nanw)
+    if handle != 0 and omit != 0 and _w32(arena, nanw) != Float32(0):
+        raise Error("ValueError: ansari: a PermutationMethod splits samples of one size for every slice: leave the NaNs out of x and y "
+                    + "before the call")
     _copy_words(fields.alloc(0, shape), arena, o, 2 * d)
-    _copy_words(fields.alloc(1, shape), arena, o + 2 * d, 2 * d)
+    _copy_words(fields.alloc(1, shape), arena, o_p, 2 * d)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)

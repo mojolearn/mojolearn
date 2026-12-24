@@ -63,7 +63,7 @@ from core.special_d64 import sd_expm1, sd_log1p, sd_log_expit, sd_ndtr, sd_ndtri
 from core.special_dist_d64 import sx_kolmogorov
 from core.contin_laws import law_log_shape, law_logpdf_at
 from core.special_tails_eval import (
-    _dist_eval, _dist_ok, _std_logpdf, dist_loc, law_row, ST_CDF, ST_DIST_COUNT, ST_MORE, ST_PPF,
+    _dist_eval, _dist_ok, _std_logpdf, dist_fourth, dist_loc, law_row, ST_CDF, ST_DIST_COUNT, ST_MORE, ST_PPF,
 )
 from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER
 
@@ -799,6 +799,15 @@ def sk_shapiro_fin_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
+def _fourth[DIST: Int](f: FP, par: Int) -> D64:
+    """The sixth parameter word at `par`: the fourth shape of the laws that have one (compile time), else 0, no word read."""
+    comptime if dist_fourth(DIST):
+        return _get_d(f, par + 10)
+    else:
+        return D64_ZERO
+
+
+@always_inline
 def _ks_distances[DIST: Int](t: Int, f: FP, q: IP):
     """q = [SORTED, n, START, nb, PAR, REC, SK_DIST_KS]; t = c nb + b. Over positions [b SK_BLOCK, (b + 1) SK_BLOCK) of
     line c's m sorted values x: the largest (i + 1) / m - F(x) (D+) and F(x) - i / m (D-), each with the first x that reaches it,
@@ -814,6 +823,7 @@ def _ks_distances[DIST: Int](t: Int, f: FP, q: IP):
     var loc = _get_d(f, p(q, 4) + 4)
     var scale = _get_d(f, p(q, 4) + 6)
     var s3 = _get_d(f, p(q, 4) + 8)
+    var s4 = _fourth[DIST](f, p(q, 4))
     var mm = dfrom_int(m)
     var up = dneg(D64_ONE)
     var up_x = D64_NAN
@@ -822,7 +832,7 @@ def _ks_distances[DIST: Int](t: Int, f: FP, q: IP):
     var before = ddiv(dfrom_int(b * SK_BLOCK), mm)  # i / m, the step below value i: the last value's step above
     for i in range(b * SK_BLOCK, min(m, (b + 1) * SK_BLOCK)):  # one block's values
         var x = _sorted_x(f, at + i)
-        var cdf = _dist_eval[DIST, ST_CDF](x, s1, s2, loc, scale, s3)
+        var cdf = _dist_eval[DIST, ST_CDF](x, s1, s2, loc, scale, s3, s4)
         if disnan(cdf):
             up = D64_NAN  # a parameter outside its domain: every value answers NaN
             down = D64_NAN
@@ -858,10 +868,11 @@ def _cvm_block[DIST: Int](t: Int, f: FP, q: IP):
     var loc = _get_d(f, p(q, 4) + 4)
     var scale = _get_d(f, p(q, 4) + 6)
     var s3 = _get_d(f, p(q, 4) + 8)
+    var s4 = _fourth[DIST](f, p(q, 4))
     var twice = dfrom_int(2 * m)
     var s = D64_ZERO
     for i in range(b * SK_BLOCK, min(m, (b + 1) * SK_BLOCK)):  # one block's values
-        var cdf = _dist_eval[DIST, ST_CDF](_sorted_x(f, at + i), s1, s2, loc, scale, s3)
+        var cdf = _dist_eval[DIST, ST_CDF](_sorted_x(f, at + i), s1, s2, loc, scale, s3, s4)
         var e = dsub(ddiv(dfrom_int(2 * i + 1), twice), cdf)
         s = dadd(s, dmul(e, e))
     _put_d(f, p(q, 5) + 2 * t, s)
@@ -869,11 +880,12 @@ def _cvm_block[DIST: Int](t: Int, f: FP, q: IP):
 
 @always_inline
 def _ppf_value[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [V, PAR, DST, -, -, -, SK_DIST_PPF]; t = value: the quantile at the t-th probability of V under the five parameter words
-    at PAR (shape 1, shape 2, loc, scale, shape 3)."""
+    """q = [V, PAR, DST, -, -, -, SK_DIST_PPF]; t = value: the quantile at the t-th probability of V under the parameter words
+    at PAR (shape 1, shape 2, loc, scale, shape 3, and shape 4 for the laws that have one)."""
     var par = p(q, 1)
     _put_d(f, p(q, 2) + 2 * t, _dist_eval[DIST, ST_PPF](_get_d(f, p(q, 0) + 2 * t), _get_d(f, par), _get_d(f, par + 2),
-                                                        _get_d(f, par + 4), _get_d(f, par + 6), _get_d(f, par + 8)))
+                                                        _get_d(f, par + 4), _get_d(f, par + 6), _get_d(f, par + 8),
+                                                        _fourth[DIST](f, par)))
 
 
 @always_inline
@@ -889,6 +901,7 @@ def _ppcc_block[DIST: Int](t: Int, f: FP, q: IP):
     var loc = D64_ZERO
     var scale = D64_ONE
     var s3 = D64_ZERO
+    var s4 = D64_ZERO
     if p(q, 8) >= 0:
         var par = p(q, 8)
         s1 = _get_d(f, par)
@@ -896,14 +909,15 @@ def _ppcc_block[DIST: Int](t: Int, f: FP, q: IP):
         loc = _get_d(f, par + 4)
         scale = _get_d(f, par + 6)
         s3 = _get_d(f, par + 8)
+        s4 = _fourth[DIST](f, par)
     else:
         s1 = _get_d(f, p(q, 3) + 2 * k)
-    var centre = _dist_eval[DIST, ST_PPF](D64_HALF, s1, s2, loc, scale, s3)
+    var centre = _dist_eval[DIST, ST_PPF](D64_HALF, s1, s2, loc, scale, s3, s4)
     var mean = _get_d(f, p(q, 5))
     var sums = SIMD[DType.uint64, 8](0)
     if not disnan(centre):  # (parameters inside the domain)
         for i in range(b * SK_BLOCK, min(p(q, 1), (b + 1) * SK_BLOCK)):  # one block's values
-            var m = dsub(_dist_eval[DIST, ST_PPF](_get_d(f, p(q, 4) + 2 * i), s1, s2, loc, scale, s3), centre)
+            var m = dsub(_dist_eval[DIST, ST_PPF](_get_d(f, p(q, 4) + 2 * i), s1, s2, loc, scale, s3, s4), centre)
             var y = dsub(_get_d(f, p(q, 0) + 2 * i), mean)
             sums[0] = dadd(sums[0], m)
             sums[1] = dadd(sums[1], dmul(m, m))
@@ -926,26 +940,28 @@ def _nll_block[DIST: Int](t: Int, f: FP, q: IP):
     var nb = p(q, 3)
     var c = t // nb
     var b = t - c * nb
-    var par = p(q, 4) + 2 * SK_AD_REC * c
+    comptime WORDS = SK_AD_REC + 1 if dist_fourth(DIST) else SK_AD_REC  # (a law with a fourth shape has six words a row)
+    var par = p(q, 4) + 2 * WORDS * c
     var s1 = _get_d(f, par)
     var s2 = _get_d(f, par + 2)
     var loc = _get_d(f, par + 4)
     var scale = _get_d(f, par + 6)
     var s3 = _get_d(f, par + 8)
+    var s4 = _fourth[DIST](f, par)
     var acc = D64_ZERO
     var lost = 0
     var above = 0
     var outside = D64_ZERO
-    if dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2, s3):
+    if dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2, s3, s4):
         var shape = D64_ZERO  # what the shape parameters alone put into each log density, once a block
         comptime if DIST >= ST_MORE:
-            shape = law_log_shape[law_row(DIST)](s1, s2, s3)
+            shape = law_log_shape[law_row(DIST)](s1, s2, s3, s4)
             loc = dist_loc[DIST](loc, scale, s1, s2, s3)
         for i in range(b * SK_BLOCK, min(p(q, 1), (b + 1) * SK_BLOCK)):  # one block's values
             var z = ddiv(dsub(_get_d(f, at + 2 * i), loc), scale)
             var lp: D64
             comptime if DIST >= ST_MORE:
-                lp = law_logpdf_at[law_row(DIST)](z, s1, s2, s3, shape)
+                lp = law_logpdf_at[law_row(DIST)](z, s1, s2, s3, shape, s4)
             else:
                 lp = _std_logpdf[DIST](z, s1, s2, s3)
             if disnan(lp) or deq(lp, D64_NEG_INF):

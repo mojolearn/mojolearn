@@ -17,25 +17,27 @@ over the identity's row, for the observed value. SN_COUNT and SN_PVALUE make sci
 
 A MONTE CARLO TEST draws its samples at the quantiles of a named law (SN_UNIFORM, then x_prep/stats_ktests.mojo SK_DIST_PPF), forms
 a named statistic of each drawn line (SN_ROW + a code) and ends in the same two stages; `power` forms a named test's p-value of
-each drawn line instead (SN_TEST + a code).
+each drawn line instead (SN_TEST + a code), and `anderson` with a MonteCarloMethod its own statistic about the line's own fit
+(SN_AD + a family: a statistic whose law does not depend on the location or scale drawn from).
 
 THE NUMBERS are binary64 words. Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No state, no
 allocation, no launch.
 """
 from std.memory import bitcast
-from x_prep.arrangements import _Pick
+from x_prep.arrangements import _Pick, st_binom
 from x_prep.common import FP, IP, ldi, p, sti
 from x_prep.stats_goodness import AK_CONTINUOUS, AK_MIDRANK, ak_term
 from x_prep.stats_measures import _get_d, _pearson_p, _put_d
 from x_prep.stats_summary import SU_BLOCK
 from x_prep.stats_transforms import SY_BASE, SY_N, _place_of, _put_raw
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dabs, dadd, ddiv, deq, dfloor, dfrom_int, dge, dgt, disnan, dle,
-    dlt, dmax, dmin, dmul, dneg, dsqrt, dsub, dto_int,
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dabs, dadd, ddiv, deq, dexp, dfloor, dfrom_int, dge, dgt, disnan, dle,
+    dlog, dlt, dmax, dmin, dmul, dneg, dsqrt, dsub, dto_int,
 )
 from core.philox import philox4x32_10
 from core.resample_index_map import draw_row_index
-from core.tails_d64 import d_betainc, d_stdtr
+from core.special_d64 import sd_expit, sd_expm1, sd_softplus
+from core.tails_d64 import d_betainc, d_log_ndtr, d_stdtr
 
 comptime SN_BASE = SY_BASE + SY_N
 comptime SN_MERGE = SN_BASE + 0
@@ -60,8 +62,10 @@ comptime SN_CELLS = SN_BASE + 18
 comptime SN_BELOW = SN_BASE + 19
 comptime SN_NEAR_END = SN_BASE + 20
 comptime SN_PLACE = SN_BASE + 21
+comptime SN_MASK = SN_BASE + 22
+comptime SN_TAKE = SN_BASE + 23
 #: a statistic of one line under one arrangement, one row a statistic
-comptime SN_NULL = SN_BASE + 22
+comptime SN_NULL = SN_BASE + 24
 comptime SNN_PEARSON = 0
 comptime SNN_BWS = 1
 comptime SNN_BWS_SIGNED = 2
@@ -91,7 +95,15 @@ comptime SNT_WELCH = 2
 comptime SNT_REL = 3
 comptime SNT_PEARSON = 4
 comptime SNT_N = 5
-comptime SN_N = 22 + SNN_N + SNR_N + SNT_N
+#: Anderson and Darling's statistic of one drawn line about its own fit, one row a family
+comptime SN_AD = SN_TEST + SNT_N
+comptime SNA_NORM = 0
+comptime SNA_EXPON = 1
+comptime SNA_LOGISTIC = 2
+comptime SNA_GUMBEL_R = 3
+comptime SNA_GUMBEL_L = 4
+comptime SNA_N = 5
+comptime SN_N = 24 + SNN_N + SNR_N + SNT_N + SNA_N
 
 #: the methods of `quantile` and `estimated_cdf` (Hyndman and Fan's nine in their own order), then `quantile`'s others
 comptime SNQ_INVERTED = 0
@@ -113,7 +125,9 @@ comptime SN_CHUNK = 1024
 #: 100 eps of binary64: SciPy's relative tolerance for equal values of a statistic
 comptime _GAMMA = bitcast[DType.uint64](Float64(2.220446049250313e-14))
 comptime _TWO_M53 = UInt64(0x3CA0000000000000)
-comptime _THIRD = bitcast[DType.uint64](Float64(0.3333333333333333))
+comptime _SETTLED = bitcast[DType.uint64](Float64(1.0e-13))
+comptime _PI_ROOT3 = bitcast[DType.uint64](Float64(1.8137993642342178))  # pi / sqrt 3: the logistic law's deviation
+comptime _THIRD =bitcast[DType.uint64](Float64(0.3333333333333333))
 comptime _QUARTER = bitcast[DType.uint64](Float64(0.25))
 comptime _THREE_EIGHTHS = bitcast[DType.uint64](Float64(0.375))
 
@@ -123,7 +137,7 @@ comptime _THREE_EIGHTHS = bitcast[DType.uint64](Float64(0.375))
 
 def sn_merge_unit(t: Int, f: FP, q: IP):
     """q = [KEYS, PLACES, n, width, KEYS2, PLACES2]; t = c n + i. SY_MERGE's level (x_prep/stats_transforms.mojo THE SORT: stable, one
-    answer), each key's int word carried along."""
+    answer), each key's int word carried along: at the first level (PLACES = -1) its own place i."""
     var n = p(q, 2)
     var width = p(q, 3)
     var c = t // n
@@ -147,19 +161,39 @@ def sn_merge_unit(t: Int, f: FP, q: IP):
             hi = mid
     var place = c * n + base + (i - run * width) + (lo - start)
     _put_raw(f, p(q, 4) + 2 * place, u)
-    sti(f, p(q, 5) + place, ldi(f, p(q, 1) + t))
+    sti(f, p(q, 5) + place, i if p(q, 1) == -1 else ldi(f, p(q, 1) + t))
+
+
+@always_inline
+def _counted(f: FP, valid: Int, c: Int, n: Int) -> Int:
+    """How many of line c's n values count, the first ones: SN_VALID's word (all, where the line's answer is NaN), or all (-1)."""
+    if valid == -1:
+        return n
+    var kept = ldi(f, valid + 2 * c)
+    return n if kept < 0 else kept
 
 
 def sn_rank_unit(t: Int, f: FP, q: IP):
-    """q = [X, SORTED, n, DST, m]; t = c n + i. The average rank of a value among its line's m sorted ones; NaN on a line that holds a NaN."""
-    var c = t // p(q, 2)
-    var m = p(q, 4)
-    var line = p(q, 1) + 2 * c * m
+    """q = [X, SORTED, n, VALID, DST]; t = c n + i. The average rank of a value among its line's sorted ones that count; NaN for a NaN and on
+    a line whose answer is NaN."""
+    var n = p(q, 2)
+    var c = t // n
+    var x = _get_d(f, p(q, 0) + 2 * t)
     var r = D64_NAN
-    if not disnan(_get_d(f, line + 2 * (m - 1))):
-        var x = _get_d(f, p(q, 0) + 2 * t)
-        r = dmul(D64_HALF, dfrom_int(_place_of(f, line, m, x, False) + _place_of(f, line, m, x, True) + 1))
-    _put_d(f, p(q, 3) + 2 * t, r)
+    var kept = ldi(f, p(q, 3) + 2 * c)
+    if kept > 0 and not disnan(x):
+        var line = p(q, 1) + 2 * c * n
+        r = dmul(D64_HALF, dfrom_int(_place_of(f, line, kept, x, False) + _place_of(f, line, kept, x, True) + 1))
+    _put_d(f, p(q, 4) + 2 * t, r)
+
+
+def sn_mask_unit(t: Int, f: FP, q: IP):
+    """q = [X, Y, DX, DY]; t = pair: a pair with a NaN is NaN twice."""
+    var x = _get_d(f, p(q, 0) + 2 * t)
+    var y = _get_d(f, p(q, 1) + 2 * t)
+    var bad = disnan(x) or disnan(y)
+    _put_d(f, p(q, 2) + 2 * t, D64_NAN if bad else x)
+    _put_d(f, p(q, 3) + 2 * t, D64_NAN if bad else y)
 
 
 def sn_place_unit(t: Int, f: FP, q: IP):
@@ -193,8 +227,10 @@ def sn_split_unit(t: Int, f: FP, q: IP):
 
 
 def sn_arrange_unit(t: Int, f: FP, q: IP):
-    """q = [KEY, n, n1, first, EXACT, IDX]; t = row: replicate first + t (the module note). n1 > 0: a split, the first group's n1 places
-    then the others'; n1 = 0: a whole permutation, the r-th in lexicographic order (EXACT) or Fisher and Yates' shuffle."""
+    """q = [KEY, n, n1, first, EXACT, IDX, k, TAB]; t = row: replicate first + t (the module note). n1 > 0: a split, the first group's n1
+    places then the others'; n1 = 0: a whole permutation, the r-th in lexicographic order (EXACT) or Fisher and Yates' shuffle;
+    n1 = -1: the k samples of TAB (each one's place and size), the r-th way to share the places out among them (EXACT: r's digits
+    are each sample's subset of the places left), or the shuffle."""
     var n = p(q, 1)
     var n1 = p(q, 2)
     var r = p(q, 3) + t
@@ -221,6 +257,25 @@ def sn_arrange_unit(t: Int, f: FP, q: IP):
             sti(f, row + j, ldi(f, row + k))
             sti(f, row + k, held)
         return
+    if r == 0:
+        return  # the first one leaves every place where it is (the observed value's row, at any n)
+    if n1 < 0:
+        var digits = r
+        for s in range(p(q, 6) - 1):  # small-loop(the samples but the last, which takes the rest)
+            var at = ldi(f, p(q, 7) + 2 * s)
+            var size = ldi(f, p(q, 7) + 2 * s + 1)
+            var ways = st_binom(n - at - size, size)
+            var pick = _Pick(1, key, digits % ways, 0, n - at, size)
+            digits = digits // ways
+            var got = at
+            for j in range(at, n):  # the places left, in order: the sample's move before the others
+                if pick.take():
+                    var held = ldi(f, row + j)
+                    for m in range(j, got, -1):  # the places passed over
+                        sti(f, row + m, ldi(f, row + m - 1))
+                    sti(f, row + got, held)
+                    got += 1
+        return
     var share = 1
     for j in range(2, n):  # small-loop((n - 1)!, n at most twelve: n! <= n_resamples)
         share *= j
@@ -240,32 +295,35 @@ def sn_arrange_unit(t: Int, f: FP, q: IP):
 
 
 def sn_sum_unit(t: Int, f: FP, q: IP):
-    """q = [X, n, nb, REC, Y, MX, MY]; t = c nb + b. Over block b of line c the sum of x (Y = -1), or of (x - MX[c]) (y - MY[c]); MX = -1: of
-    x y."""
+    """q = [X, n, nb, REC, Y, MX, MY, VALID]; t = c nb + b. Over block b of line c's values that count the sum of x (Y = -1), or of
+    (x - MX[c]) (y - MY[c]); MX = -1: of x y."""
     var n = p(q, 1)
     var nb = p(q, 2)
     var c = t // nb
     var b = t - c * nb
     var x = p(q, 0) + 2 * c * n
+    var last = min(_counted(f, p(q, 7), c, n), (b + 1) * SU_BLOCK)
     var s = D64_ZERO
     if p(q, 4) == -1:
-        for i in range(b * SU_BLOCK, min(n, (b + 1) * SU_BLOCK)):  # one block's values
+        for i in range(b * SU_BLOCK, last):  # one block's values
             s = dadd(s, _get_d(f, x + 2 * i))
     else:
         var y = p(q, 4) + 2 * c * n
         var mx = D64_ZERO if p(q, 5) == -1 else _get_d(f, p(q, 5) + 2 * c)
         var my = D64_ZERO if p(q, 5) == -1 else _get_d(f, p(q, 6) + 2 * c)
-        for i in range(b * SU_BLOCK, min(n, (b + 1) * SU_BLOCK)):  # one block's values
+        for i in range(b * SU_BLOCK, last):  # one block's values
             s = dadd(s, dmul(dsub(_get_d(f, x + 2 * i), mx), dsub(_get_d(f, y + 2 * i), my)))
     _put_d(f, p(q, 3) + 2 * t, s)
 
 
 def sn_fold_unit(t: Int, f: FP, q: IP):
-    """q = [REC, nb, DST, by]; t = line. Its blocks' sums, over `by`."""
+    """q = [REC, nb, DST, n, VALID]; t = line. Its blocks' sums, over how many of its n values count (n = 0: the sum)."""
     var s = D64_ZERO
     for b in range(p(q, 1)):  # the line's blocks
         s = dadd(s, _get_d(f, p(q, 0) + 2 * (t * p(q, 1) + b)))
-    _put_d(f, p(q, 2) + 2 * t, ddiv(s, dfrom_int(p(q, 3))))
+    if p(q, 3) != 0:
+        s = ddiv(s, dfrom_int(_counted(f, p(q, 4), t, p(q, 3))))
+    _put_d(f, p(q, 2) + 2 * t, s)
 
 
 def sn_centre_unit(t: Int, f: FP, q: IP):
@@ -287,11 +345,11 @@ def _held(r: D64) -> D64:
 
 
 def sn_corr_p_unit(t: Int, f: FP, q: IP):
-    """q = [R, n, ALT, STAT, PV]; t = line. The correlation held to [-1, 1] and its p-value under the normal null
+    """q = [R, n, ALT, STAT, PV, VALID]; t = line. The correlation held to [-1, 1] and its p-value under the normal null
     (x_prep/stats_measures.mojo `_pearson_p`)."""
     var r = _held(_get_d(f, p(q, 0) + 2 * t))
     _put_d(f, p(q, 3) + 2 * t, r)
-    _put_d(f, p(q, 4) + 2 * t, _pearson_p(r, p(q, 1), p(q, 2)))
+    _put_d(f, p(q, 4) + 2 * t, _pearson_p(r, _counted(f, p(q, 5), t, p(q, 1)), p(q, 2)))
 
 
 # ---------------------------------------------------------------- the statistics under an arrangement
@@ -317,8 +375,9 @@ def _bws_half(f: FP, w: Int, row: Int, n: Int, m: Int, signed: Bool) -> D64:
 
 
 def _null_stat[CODE: Int](t: Int, f: FP, q: IP):
-    """q = [A, B, n, n1, IDX, R, DST, WORK, k, TAB, PAR]; t = c R + r: the statistic of line c under arrangement r (IDX's row r).
-      SNN_PEARSON      the sum of A times B rearranged, both centred and of length one (SN_CENTRE)
+    """q = [A, B, n, n1, IDX, R, DST, WORK, k, TAB, PAR, OWN]; t = c R + r: the statistic of line c under arrangement r (IDX's row r; with
+    OWN each line has one arrangement of its own, row c).
+      SNN_PEARSON      the sum of A times B rearranged, both centred and of length one (SN_CENTRE); PAR: SN_VALID's words, or -1
       SNN_BWS, _SIGNED the ranks A of the sorted pool, n1 the first group's size; the halves' mean, or half their difference
       SNN_CHI2         the observations' rows A and columns B (int words), k rows and TAB columns, the expected counts at PAR; WORK:
                        k TAB int words a unit
@@ -331,14 +390,19 @@ def _null_stat[CODE: Int](t: Int, f: FP, q: IP):
     var reps = p(q, 5)
     var c = t // reps
     var r = t - c * reps
-    var row = p(q, 4) + r * n
+    var row = p(q, 4) + (c if p(q, 11) != 0 else r) * n
     var value: D64
     comptime if CODE == SNN_PEARSON:
         var a = p(q, 0) + 2 * c * n
         var b = p(q, 1) + 2 * c * n
+        var m = _counted(f, p(q, 10), c, n)
         var s = D64_ZERO
-        for i in range(n):  # the pairs
-            s = dadd(s, dmul(_get_d(f, a + 2 * i), _get_d(f, b + 2 * ldi(f, row + i))))
+        var k = 0
+        for i in range(n):  # the pairs; a uniform order of n places leaves the first m of them in a uniform order
+            var at = ldi(f, row + i)
+            if at < m:
+                s = dadd(s, dmul(_get_d(f, a + 2 * k), _get_d(f, b + 2 * at)))
+                k += 1
         value = _held(s)
     elif CODE == SNN_BWS or CODE == SNN_BWS_SIGNED:
         var w = p(q, 0) + 2 * c * n
@@ -487,10 +551,11 @@ def sn_pvalue_unit(t: Int, f: FP, q: IP):
 
 
 def sn_uniform_unit(t: Int, f: FP, q: IP):
-    """q = [SEED, stream, DST]; t = draw: (2 k + 1) / 2^53 for the 52 bits k of block t of the seed's `stream` (core/special_tails_eval.mojo
-    `_uniform_midpoint`'s layout), exact and never 0 or 1."""
+    """q = [SEED, stream, DST, first, n]; t = draw, the (first n + t)-th of the seed's `stream`: (2 k + 1) / 2^53 for the 52 bits k of its
+    counter block (core/special_tails_eval.mojo `_uniform_midpoint`'s layout), exact and never 0 or 1."""
     var seed = _get_d(f, p(q, 0))
-    var block = SIMD[DType.uint32, 4](UInt32(UInt64(t) & 0xFFFFFFFF), UInt32(UInt64(t) >> 32), UInt32(p(q, 1)), UInt32(0))
+    var i = UInt64(p(q, 3) * p(q, 4) + t)
+    var block = SIMD[DType.uint32, 4](UInt32(i & 0xFFFFFFFF), UInt32(i >> 32), UInt32(p(q, 1)), UInt32(0))
     var w = philox4x32_10(block, SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32(seed >> 32)))
     var k = (UInt64(w[0]) << 20) | (UInt64(w[1]) >> 12)
     _put_d(f, p(q, 2) + 2 * t, dmul(dfrom_int(Int(2 * k + 1)), _TWO_M53))
@@ -620,6 +685,124 @@ def _row_test[CODE: Int](t: Int, f: FP, q: IP):
     _put_d(f, p(q, 4) + 2 * t, pv)
 
 
+@always_inline
+def _logistic_line(f: FP, at: Int, n: Int) -> SIMD[DType.uint64, 2]:
+    """The logistic law of the largest likelihood for n values: 1 / scale and location / scale, in which the logarithm of the likelihood is
+    concave, by Newton's steps from the moments, halved while 1 / scale would leave the positive numbers."""
+    var mean = _row_mean(f, at, n)
+    var nn = dfrom_int(n)
+    var u = ddiv(_PI_ROOT3, dsqrt(ddiv(_row_spread(f, at, n, mean), nn)))
+    var v = dmul(u, mean)
+    for _ in range(60):  # small-loop(Newton's steps on two numbers)
+        var gu = ddiv(nn, u)
+        var gv = D64_ZERO
+        var huu = ddiv(nn, dmul(u, u))
+        var huv = D64_ZERO
+        var hvv = D64_ZERO
+        for i in range(n):  # the line's values
+            var x = _get_d(f, at + 2 * i)
+            var share = sd_expit(dsub(dmul(u, x), v))
+            var slope = dsub(D64_ONE, dmul(D64_TWO, share))
+            var bend = dmul(D64_TWO, dmul(share, dsub(D64_ONE, share)))
+            gu = dadd(gu, dmul(x, slope))
+            gv = dsub(gv, slope)
+            huu = dadd(huu, dmul(bend, dmul(x, x)))
+            huv = dsub(huv, dmul(bend, x))
+            hvv = dadd(hvv, bend)
+        var det = dsub(dmul(huu, hvv), dmul(huv, huv))
+        var du = ddiv(dsub(dmul(hvv, gu), dmul(huv, gv)), det)
+        var dv_ = ddiv(dsub(dmul(huu, gv), dmul(huv, gu)), det)
+        if disnan(du) or disnan(dv_):
+            return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
+        for _ in range(60):  # small-loop(the halvings of one step)
+            if dgt(dadd(u, du), D64_ZERO):
+                break
+            du = dmul(D64_HALF, du)
+            dv_ = dmul(D64_HALF, dv_)
+        u = dadd(u, du)
+        v = dadd(v, dv_)
+        if dle(dabs(du), dmul(_SETTLED, u)) and dle(dabs(dv_), dmul(_SETTLED, dadd(D64_ONE, dabs(v)))):
+            break
+    return SIMD[DType.uint64, 2](u, v)
+
+
+@always_inline
+def _gumbel_line(f: FP, at: Int, n: Int, side: D64) -> SIMD[DType.uint64, 2]:
+    """The scale and location of the largest likelihood of a Gumbel law of maxima for the n values side x (side -1: of minima for x): the
+    scale b solves b = mean - sum x e^(-x / b) / sum e^(-x / b), whose two sides cross once."""
+    var mean = dmul(side, _row_mean(f, at, n))
+    var width = dsqrt(ddiv(_row_spread(f, at, n, dmul(side, mean)), dfrom_int(n)))
+    var least = dmul(side, _get_d(f, at + (0 if dgt(side, D64_ZERO) else 2 * (n - 1))))
+    var lo = D64_ZERO
+    var hi = dsub(mean, least)  # (every weighted mean is at least the least value)
+    if not dgt(width, D64_ZERO):
+        return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
+    var total = D64_ZERO
+    for _ in range(54):  # small-loop(the bisection of one number)
+        var b = dmul(D64_HALF, dadd(lo, hi))
+        total = D64_ZERO
+        var first = D64_ZERO
+        for i in range(n):  # the line's values, from the least one: no term above 1
+            var away = dsub(dmul(side, _get_d(f, at + 2 * i)), least)
+            var w = dexp(dneg(ddiv(away, b)))
+            total = dadd(total, w)
+            first = dadd(first, dmul(w, away))
+        if dgt(dadd(b, ddiv(first, total)), dsub(mean, least)):
+            hi = b
+        else:
+            lo = b
+    var b = dmul(D64_HALF, dadd(lo, hi))
+    return SIMD[DType.uint64, 2](b, dsub(least, dmul(b, dlog(ddiv(total, dfrom_int(n))))))
+
+
+def _row_ad[FAMILY: Int](t: Int, f: FP, q: IP):
+    """q = [SORTED, n, DST]; t = line: Anderson and Darling's statistic of the line's n sorted values from the law of a family (SNA_) fitted to
+    them: its mean and deviation (divisor n - 1), its mean alone (the exponential law from 0), or the largest likelihood."""
+    var n = p(q, 1)
+    var at = p(q, 0) + 2 * t * n
+    var slope: D64
+    var shift: D64
+    comptime if FAMILY == SNA_NORM:
+        shift = _row_mean(f, at, n)
+        slope = ddiv(D64_ONE, dsqrt(ddiv(_row_spread(f, at, n, shift), dfrom_int(n - 1))))
+        shift = dmul(shift, slope)
+    elif FAMILY == SNA_EXPON:
+        shift = D64_ZERO
+        slope = ddiv(D64_ONE, _row_mean(f, at, n))
+    elif FAMILY == SNA_LOGISTIC:
+        var fit = _logistic_line(f, at, n)
+        slope = fit[0]
+        shift = fit[1]
+    else:
+        var fit = _gumbel_line(f, at, n, D64_ONE if FAMILY == SNA_GUMBEL_R else dneg(D64_ONE))
+        slope = ddiv(D64_ONE, fit[0])
+        shift = ddiv(fit[1], fit[0])
+    var s = D64_ZERO
+    for i in range(n):  # the line's values: value i's lower tail and value n - 1 - i's upper one
+        var j = n - 1 - i  # (the Gumbel law of minima is that of maxima for -x, whose sorted values run backwards)
+        var low: D64
+        var high: D64
+        comptime if FAMILY == SNA_GUMBEL_L or FAMILY == SNA_GUMBEL_R:
+            var a = dsub(dmul(slope, _get_d(f, at + 2 * i) if FAMILY == SNA_GUMBEL_R else dneg(_get_d(f, at + 2 * j))), shift)
+            var b = dsub(dmul(slope, _get_d(f, at + 2 * j) if FAMILY == SNA_GUMBEL_R else dneg(_get_d(f, at + 2 * i))), shift)
+            low = dneg(dexp(dneg(a)))
+            high = dlog(dneg(sd_expm1(dneg(dexp(dneg(b))))))
+        else:
+            var a = dsub(dmul(slope, _get_d(f, at + 2 * i)), shift)
+            var b = dsub(dmul(slope, _get_d(f, at + 2 * j)), shift)
+            comptime if FAMILY == SNA_NORM:
+                low = d_log_ndtr(a)
+                high = d_log_ndtr(dneg(b))
+            elif FAMILY == SNA_EXPON:
+                low = dlog(dneg(sd_expm1(dneg(a))))
+                high = dneg(b)
+            else:
+                low = dneg(sd_softplus(dneg(a)))
+                high = dneg(sd_softplus(b))
+        s = dadd(s, dmul(dfrom_int(2 * i + 1), dadd(low, high)))
+    _put_d(f, p(q, 2) + 2 * t, dsub(dneg(dfrom_int(n)), ddiv(s, dfrom_int(n))))
+
+
 def sn_below_unit(t: Int, f: FP, q: IP):
     """q = [PV, R, LEVELS, DST, lines]; t = s lines + c. The share of line c's R p-values that are below significance level s."""
     var reps = p(q, 1)
@@ -644,8 +827,8 @@ def sn_near_end_unit(t: Int, f: FP, q: IP):
 
 def sn_valid_unit(t: Int, f: FP, q: IP):
     """q = [SORTED, n, OMIT, DST, ZEROS]; t = line. Two int words: how many of its values count (all of them; without its NaNs, which are
-    last, with OMIT; without the values of weight 0, ZEROS of them, or -1), or -1 where the answer is NaN (a NaN without OMIT); and
-    whether it holds a NaN."""
+    last, with OMIT; without the values of weight 0, ZEROS of them in a 64-bit word, or -1), or -1 where the answer is NaN (a NaN
+    without OMIT); and 1, or 0 where it holds a NaN."""
     var n = p(q, 1)
     var line = p(q, 0) + 2 * t * n
     var lo = 0
@@ -660,20 +843,21 @@ def sn_valid_unit(t: Int, f: FP, q: IP):
     if lo < n and p(q, 2) == 0:
         kept = -1
     elif p(q, 4) != -1:
-        kept -= ldi(f, p(q, 4) + t)
+        kept -= dto_int(_get_d(f, p(q, 4) + 2 * t))
     sti(f, p(q, 3) + 2 * t, kept)
-    sti(f, p(q, 3) + 2 * t + 1, 1 if lo < n else 0)
+    sti(f, p(q, 3) + 2 * t + 1, 0 if lo < n else 1)
 
 
 def sn_weights_unit(t: Int, f: FP, q: IP):
-    """q = [X, W, n, DX, DW, PLACES]; t = c n + i. Before the sort (PLACES = -1): a value of weight 0 as inf, after every other. After it:
-    the weight of the value that came from place PLACES[t], 0 for a NaN."""
-    if p(q, 5) == -1:
-        var x = _get_d(f, p(q, 0) + 2 * t)
-        _put_d(f, p(q, 3) + 2 * t, D64_INF if deq(_get_d(f, p(q, 1) + 2 * t), D64_ZERO) else x)
-        return
-    var c = t // p(q, 2)
-    var from_ = c * p(q, 2) + ldi(f, p(q, 5) + t)
+    """q = [X, W, DX, NONE]; t = value: a value of weight 0 as inf, so that it sorts after every other; NONE: 1 there, else 0."""
+    var none = deq(_get_d(f, p(q, 1) + 2 * t), D64_ZERO)
+    _put_d(f, p(q, 2) + 2 * t, D64_INF if none else _get_d(f, p(q, 0) + 2 * t))
+    _put_d(f, p(q, 3) + 2 * t, D64_ONE if none else D64_ZERO)
+
+
+def sn_take_unit(t: Int, f: FP, q: IP):
+    """q = [SORTED, W, n, PLACES, DST]; t = c n + i: W's value at the place the sorted value came from (SN_MERGE), 0 beside a NaN."""
+    var from_ = (t // p(q, 2)) * p(q, 2) + ldi(f, p(q, 3) + t)
     _put_d(f, p(q, 4) + 2 * t, D64_ZERO if disnan(_get_d(f, p(q, 0) + 2 * t)) else _get_d(f, p(q, 1) + 2 * from_))
 
 
@@ -926,9 +1110,15 @@ def run_sn_unit[OP: Int](t: Int, f: FP, q: IP):
         sn_near_end_unit(t, f, q)
     elif OP == SN_PLACE:
         sn_place_unit(t, f, q)
+    elif OP == SN_MASK:
+        sn_mask_unit(t, f, q)
+    elif OP == SN_TAKE:
+        sn_take_unit(t, f, q)
     elif OP >= SN_NULL and OP < SN_NULL + SNN_N:
         _null_stat[OP - SN_NULL](t, f, q)
     elif OP >= SN_ROW and OP < SN_ROW + SNR_N:
         _row_stat[OP - SN_ROW](t, f, q)
     elif OP >= SN_TEST and OP < SN_TEST + SNT_N:
         _row_test[OP - SN_TEST](t, f, q)
+    elif OP >= SN_AD and OP < SN_AD + SNA_N:
+        _row_ad[OP - SN_AD](t, f, q)

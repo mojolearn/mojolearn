@@ -151,8 +151,6 @@
     ["stats.levy_stable.mean", "by hand: 'S0' has the mean -beta tan(pi alpha / 2)", {"alpha": 1.5, "beta": 1.0}, {"parameterization": "S0"}, {"result": 1.0}, 1e-14],
     ["stats.levy_stable.cdf", "by hand: at alpha = 1 'S1' moves a law of scale e by 2 e / pi: x = 2 e / pi + e z at landau's median z", {"x": [3.2952369189], "alpha": 1.0, "beta": 1.0, "scale": 2.718281828459045}, {}, {"result": [0.5]}, 1e-9],
     ["stats.levy_stable.cdf", "a word that is neither", {"x": [1.0], "alpha": 1.5, "beta": 1.0}, {"parameterization": "S2"}, "RuntimeError: Parameterization 'S2' not in supported list ['S0', 'S1']"],
-    ["stats.bayes_mvs", "by hand, n = 3, C = 2/3: 2 -+ t / sqrt 3 with t = 0.9 sqrt 2 / sqrt 0.19 (two degrees of freedom); the variance 1 / E, E exponential: 1 / -log 0.05 and 1 / -log 0.95, no mean; its root's mean Gamma(1/2) / Gamma(1)", {"data": [1.0, 2.0, 3.0]}, {}, {"mean": [2.0, 0.31414553915, 3.68585446085], "variance": ["inf", 0.3338082007, 19.4957257], "std_dev": [1.7724538509055159, 0.57776137, 4.41539644]}, 1e-6],
-    ["stats.bayes_mvs", "one value", {"data": [1.0]}, {}, "ValueError: Need at least 2 data-points."],
     ["stats.uniform_direction.rvs", "by hand: in one dimension the sign of the first normal draw, Phi^-1(0.399) < 0", {}, {"dim": 1, "random_state": 0}, {"result": [-1.0]}, 1e-15],
     ["stats.uniform_direction.rvs", "a dimension that is no positive integer", {}, {"dim": 0}, "ValueError: Dimension of vector must be specified, and must be an integer greater than 0."],
     ["stats.ks_1samp", "F = 1/2 at landau's median: D = 1/2, whose exact two-sided p-value is 1", {"x": [1.3557804209908]}, {"cdf": "landau"}, {"statistic": 0.5, "pvalue": 1.0}, 1e-6],

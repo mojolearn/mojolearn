@@ -192,16 +192,29 @@
     },
     {
       "name": "bayes_mvs",
-      "doc": "Bayesian estimates of the mean, the variance and the standard deviation of a normal population from one sample, under Jeffrey's prior (scipy.stats.bayes_mvs): each an array of three, the posterior mean and the ends of the interval that holds alpha of the posterior with equal tails outside. SciPy takes normal laws in place of the posteriors above 1,000 values; here the posteriors themselves (Student's t, the inverse gamma law and its root) are used at every size. inf where a posterior has no mean (two values: the mean and the standard deviation; two or three: the variance); NaN for a sample holding a NaN. Example: bayes_mvs([1.0, 2.0, 3.0])[0] is [2.0, 0.314.., 3.685..].",
+      "doc": "Bayesian estimates of the mean, the variance and the standard deviation of a normal population from one sample, under Jeffrey's prior (scipy.stats.bayes_mvs): each the posterior mean and the pair (lower, upper) of the interval that holds alpha of the posterior with equal tails outside, so that center, (lower, upper) = bayes_mvs(data)[0] reads the first. SciPy takes normal laws in place of the posteriors above 1,000 values; here the posteriors themselves (Student's t, the inverse gamma law and its root) are used at every size. inf where a posterior has no mean (two values: the mean and the standard deviation; two or three: the variance); NaN for a sample holding a NaN. Example: bayes_mvs([1.0, 2.0, 3.0])[0] is (2.0, (0.314.., 3.685..)).",
       "signature": ["data", "alpha", "*", "device"],
       "entry": {"operation": 21}, "arrays": [{"like": "x", "name": "data", "doc": "The sample, of any shape (read as one sample), of at least two values."}],
       "params": [
         {"name": "alpha", "type": "number", "default": 0.9, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: alpha must be a number, got {repr}", "TypeError: alpha must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The probability each interval holds, between 0 and 1."},
         "device"],
       "outputs": [
-        {"name": "mean", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean's posterior mean and the ends of its interval."},
-        {"name": "variance", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The same of the variance."},
-        {"name": "std_dev", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The same of the standard deviation."}
+        {"name": "mean", "kind": "data", "dtype": "F64", "entry": true, "entry_nested": true, "shape": "[...]", "doc": "The mean's posterior mean and the pair of its interval's ends."},
+        {"name": "variance", "kind": "data", "dtype": "F64", "entry": true, "entry_nested": true, "shape": "[...]", "doc": "The same of the variance."},
+        {"name": "std_dev", "kind": "data", "dtype": "F64", "entry": true, "entry_nested": true, "shape": "[...]", "doc": "The same of the standard deviation."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "mvsdist",
+      "doc": "The posterior distributions of the mean, the variance and the standard deviation of a normal population from one sample, under Jeffrey's prior (scipy.stats.mvsdist): the parameters of three distributions of this module, in the order their functions take them: stats.t of the mean, stats.invgamma of the variance and stats.gengamma of the standard deviation. bayes_mvs answers their means and intervals. SciPy takes normal laws in place of the posteriors above 1,000 values; here they are the posteriors themselves at every size. Example: df, loc, scale = mvsdist([1.0, 2.0, 3.0])[0], and stats.t.ppf(0.95, df, loc, scale) is a bound of the mean.",
+      "signature": ["data", "*", "device"],
+      "entry": {"operation": 22}, "arrays": [{"like": "x", "name": "data", "doc": "The sample, of any shape (read as one sample), of at least two values."}],
+      "params": ["device"],
+      "outputs": [
+        {"name": "mean", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "stats.t's df, loc and scale."},
+        {"name": "variance", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "stats.invgamma's a, loc and scale."},
+        {"name": "std_dev", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "stats.gengamma's a, c, loc and scale."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },

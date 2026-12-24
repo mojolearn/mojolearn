@@ -1,0 +1,589 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE TYPED ENTRY OF THE SAMPLE QUANTILES AND THE SIMULATED TESTS (lane w810, 2026-12-23): SciPy 1.18's `scipy.stats.quantile`,
+`estimated_cdf`, `spearmanrho`, `bws_test`, `monte_carlo_test` and `power`, on the table "mojolearn.stats.nulls.v1", one Python-free
+`NativeDescriptorCall` (metricsfn/function_rows_f2a.mojo routes it beside the summary statistics' table).
+core/schema/functions/stats_nulls.json describes the functions.
+
+WHY NOTHING EXISTING TOOK THESE NAMES (AGENTS.md "No duplicates"). iqr, expectile, trimmed means and quantile_test read one order
+statistic each, of float32; `quantile` answers in float64, any probability a line, by SciPy's sixteen definitions, with weights.
+spearmanr is the matrix form of scipy.stats.spearmanr; `spearmanrho` is SciPy's own second name for the broadcasting form.
+permutation_test and bootstrap resample a float32 statistic; monte_carlo_test draws from a named law.
+
+THE OPERATIONS: 0 quantile, 1 estimated_cdf, 2 spearmanrho, 3 bws_test, 4 monte_carlo_test, 5 power.
+THE REQUEST (descriptor; every array float64, borrowed for the call; the words named "as the measures'" are read by
+x_prep/stats_measures_entry.mojo's functions at the same places):
+  addresses (SX_FN_ADDRESSES): 0 the first array, or the sample list; 1 the second (p, y; power: n_observations); 2 a law's parameters
+    (`args`); 3 axis's sequence (as the measures'); 4 quantile's weights, power's significance levels; 5 the second sample's law
+    parameters
+  ints (SX_FN_INTS): 0 the first array's rank, 1 .. 8 its extents, 9 .. 17 the second's, 18 axis's form, 19 axis, 20 alternative, 21
+    nan_policy, 25 keepdims (as the measures'), 22 the method, the statistic or the test, 23 the law, 24 args' count, 26 .. 34 the third
+    array's rank and extents, 32 axis's sequence count (no function takes both), 35 a method object's handle, 36 n_resamples, 37 the
+    seed, 38 whether it is given, 39 keepdims' form (0: None), 40 the second parameters' count
+  floats (SX_FN_FLOATS): 0 popmean, 1 unused
+THE RESULT: a RESULT this entry mints.
+
+THE GPU PATH: one x_prep program a call on this library's x_prep transport (fn_select_plan), every loop over the data, the
+replicates or the drawn samples in its units; the host reads flags and the answers.
+
+CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
+"""
+from core.d64_words import D64, D64_ONE, D64_ZERO, dw
+from core.env_switches import xprep_r3
+from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_numbers
+from core.msel_split_words import StResample
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.seam_split import seam_split_resample_of_handle
+from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
+from core.special_tails_eval import ST_NORM
+from x_prep.axis_plan import _Plan, _aligned, _broadcast, _count, _plan_of
+from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
+from x_prep.prep_encode_prog_run import EncProgram, enc_input
+from x_prep.preprocessing_program import prep_program_stage
+from x_prep.sc_prep import SP_ORDER_GATHER
+from x_prep.stats_ktests_entry import _fill, _nan64, _pool_size, law_words
+from x_prep.stats_measures import SM_FLAG_INT_BELOW
+from x_prep.stats_measures_entry import (
+    _axis_form, _copy_words, _first_array, _flag_word, _mint, _sample_count, _samples_of, _second_array, _words, _AXIS_NONE, _NP_OMIT,
+    _NP_RAISE, _Request,
+)
+from x_prep.stats_nulls import (
+    SN_CORR_P, SN_CUM, SN_DAVIS, SN_DAVIS_FIN, SN_ECDF, SN_BELOW, SN_MASK, SN_MERGE, SN_PLACE, SN_QUANTILE, SN_RANK, SN_ROW, SN_SPLIT,
+    SN_SUM, SN_TAKE, SN_TEST, SN_VALID, SN_WEIGHTS, SNN_BWS, SNN_BWS_SIGNED, SNQ_DAVIS, SNQ_NORMAL, SNR_DIFF_MEANS, SNR_N, SNR_PEARSON,
+    SNT_N, SNT_ONE, SNT_PEARSON, SNT_REL,
+)
+from x_prep.stats_nulls_run import (
+    Law, NullOf, centred, line_sums, observed, permuted_tail, resampled_correlation, simulated_lines, simulated_tail, sorted_lines64,
+)
+from x_prep.stats_pairs_entry import _all_nan, _fields_of, _shape_of
+from x_prep.stats_shares_entry import _lines64
+from x_prep.stats_summary_entry import _blocks_of, _paired_plan, _raise_nan, _two_plans, _unlaid_lines
+from x_prep.stats_transforms import SY_KEY, SY_UNKEY
+
+comptime SX_FN_ABI = "mojolearn.stats.nulls.v1"
+comptime SX_FN_OPERATION_COUNT = 6
+comptime SX_FN_OPERATIONS = "0 quantile -;1 estimated_cdf -;2 spearmanrho -;3 bws_test -;4 monte_carlo_test -;5 power popmean"
+comptime SX_FN_ADDRESSES = 6
+comptime SX_FN_INTS = 41
+comptime SX_FN_FLOATS = 2
+
+comptime _A_ARGS = 2
+comptime _A_THIRD = 4
+comptime _A_ARGS2 = 5
+comptime _Q_AXIS = 19
+comptime _Q_ALT = 20
+comptime _Q_NAN_POLICY = 21
+comptime _Q_METHOD = 22
+comptime _Q_DIST = 23
+comptime _Q_ARGS = 24
+comptime _Q_KEEPDIMS = 25
+comptime _Q_THIRD_RANK = 26
+comptime _Q_HANDLE = 35
+comptime _Q_RESAMPLES = 36
+comptime _Q_SEED = 37
+comptime _Q_SEED_GIVEN = 38
+comptime _Q_KEEP_FORM = 39
+comptime _Q_ARGS2 = 40
+
+#: power: the most sample sizes one call simulates, and the most p-values it answers
+comptime _MOST_SIZES = 4096
+comptime _MOST_PVALUES = 268435456
+
+
+def _run(mut prog: EncProgram, owners: List[Int]) raises -> FnProgRun:
+    return fn_prog_run(fn_select_plan().route, prog, owners)
+
+
+# ---------------------------------------------------------------- quantile, estimated_cdf
+
+
+def _line_plan(batch: List[Int], k: Int, extent: Int) -> _Plan:
+    """The lines along axis k, `extent` values each, of an array broadcast to `batch` apart from it."""
+    var tgt = batch.copy()
+    tgt[k] = extent
+    var red = List[Bool](length=len(batch), fill=False)
+    red[k] = True
+    return _plan_of(tgt, red, -1)
+
+
+def _sorted_with_places(mut prog: EncProgram, x: Int, n: Int, d: Int, mut places: Int) -> Int:
+    """`sorted_lines64` with each value's place before the sort (int words at `places`)."""
+    var count = n * d
+    var cur = prog.work(2 * count)
+    prep_program_stage(prog.program, SY_KEY, count, x, cur)
+    var other = prog.work(2 * count)
+    var held = prog.work(count)
+    var spare = prog.work(count)
+    var from_ = -1
+    var width = 1
+    while True:  # driver-loop: over the merge levels (log n, at least one: it writes the places)
+        prep_program_stage(prog.program, SN_MERGE, count, cur, from_, n, width, other, held)
+        var turned = cur
+        cur = other
+        other = turned
+        from_ = held
+        held = spare
+        spare = from_
+        width *= 2
+        if width >= n:
+            break
+    places = from_
+    prep_program_stage(prog.program, SY_UNKEY, count, cur, other)
+    return other
+
+
+def _quantile(cdf: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.quantile(x, p, *, method='linear', axis=0, nan_policy='propagate', keepdims=None, weights=None) and
+    estimated_cdf(x, y, *, method, axis, nan_policy, keepdims)."""
+    var xa = _first_array(a, q)
+    var pa = _second_array(a, q)
+    var wa = fn_array(a, q, _A_THIRD, _Q_THIRD_RANK, -1)
+    var method = q[_Q_METHOD]
+    if wa.given() and method > SNQ_NORMAL:
+        raise Error("ValueError: `method` does not support `weights`: only the nine definitions from 'inverted_cdf' to 'normal_unbiased' do.")
+    var flat = _axis_form(q) == _AXIS_NONE
+    var ndim = max(len(xa.dims), len(pa.dims))
+    var xd = xa.dims.copy()
+    var pd = pa.dims.copy()
+    var wd = wa.dims.copy()
+    var k = 0
+    if flat:
+        xd = [xa.count()]
+        pd = [pa.count()]
+        wd = [wa.count()]
+    else:
+        k = q[_Q_AXIS]
+        if ndim == 0:
+            ndim = 1
+        if k >= ndim or k < -ndim:
+            raise Error("ValueError: `axis` is not compatible with the shapes of the inputs.")
+        if k < 0:
+            k += ndim
+    var rank = 1 if flat else ndim
+    if wa.given():
+        # SciPy broadcasts x and weights against each other whole, before anything else
+        var wide = max(len(xd), len(wd))
+        var both: List[List[Int]] = [_aligned(xd, wide), _aligned(wd, wide)]
+        var none = List[Bool](length=wide, fill=False)
+        _ = _broadcast(both, none, "Array shapes are incompatible for broadcasting.")
+        if wide > rank:
+            raise Error("ValueError: `axis` is not compatible with the shapes of the inputs.")
+    var xs = _aligned(xd, rank)
+    var ps = _aligned(pd, rank)
+    var shapes: List[List[Int]] = [xs.copy(), ps.copy()]
+    var n = xs[k]
+    var ws = List[Int]()
+    if wa.given():
+        ws = _aligned(wd, rank)
+        shapes.append(ws.copy())
+        n = max(n, ws[k]) if n != 0 and ws[k] != 0 else 0
+    var red = List[Bool](length=rank, fill=False)
+    red[k] = True
+    var batch = _broadcast(shapes, red, "Array shapes are incompatible for broadcasting.")
+    var m = ps[k]
+    var form = q[_Q_KEEP_FORM]
+    var keep = m != 1 if form == 0 else q[_Q_KEEPDIMS] != 0
+    if form != 0 and not keep and m != 1:
+        raise Error("ValueError: `keepdims` may be False only if the length of `" + String("y" if cdf else "p") + "` along `axis` is 1.")
+    var px = _line_plan(batch, k, n)
+    var pp = _line_plan(batch, k, m)
+    var shape = List[Int]()
+    if flat and keep:
+        for _ in range(ndim - 1):  # small-loop(the axes)
+            shape.append(1)
+    for j in range(rank):  # small-loop(the axes)
+        if j != k or keep:
+            shape.append(pp.tgt[j])
+    var names: List[String] = [String("result")]
+    var fields = _fields_of(names^)
+    var d = pp.d
+    var total = d * m
+    var dst = fields.alloc(0, shape)
+    if total == 0 or n == 0:
+        _fill(dst, total, _nan64())
+        _mint(result, fields)
+        return
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[0], a[1]]
+    var xo = enc_input(prog, 2 * xa.count(), 0)
+    var po = enc_input(prog, 2 * pa.count(), 1)
+    var x = _lines64(prog, xo, xs, px)
+    var probs = _lines64(prog, po, ps, pp)
+    var omit = 1 if q[_Q_NAN_POLICY] == _NP_OMIT else 0
+    var line: Int
+    var zeros = -1
+    var cum = -1
+    if wa.given():
+        owners.append(a[_A_THIRD])
+        var wo = enc_input(prog, 2 * wa.count(), 2)
+        var w = _lines64(prog, wo, ws, px)
+        var counted = prog.work(2 * d * n)
+        var none = prog.work(2 * d * n)
+        prep_program_stage(prog.program, SN_WEIGHTS, d * n, x, w, counted, none)
+        zeros = line_sums(prog, none, -1, -1, -1, n, d, False, -1)
+        var places = 0
+        line = _sorted_with_places(prog, counted, n, d, places)
+        var sorted_w = prog.work(2 * d * n)
+        prep_program_stage(prog.program, SN_TAKE, d * n, line, w, n, places, sorted_w)
+        var nb = _blocks_of(n)
+        var rec = prog.work(2 * d * nb)
+        prep_program_stage(prog.program, SN_SUM, d * nb, sorted_w, n, nb, rec, -1, -1, -1, -1)
+        cum = prog.work(2 * d * n)
+        prep_program_stage(prog.program, SN_CUM, d * nb, sorted_w, n, nb, rec, cum)
+    else:
+        line = sorted_lines64(prog, x, n, d)
+    var valid = prog.work(2 * d)
+    prep_program_stage(prog.program, SN_VALID, d, line, n, omit, valid, zeros)
+    var o = prog.work(2 * total)
+    if cdf:
+        prep_program_stage(prog.program, SN_ECDF, total, line, n, valid, probs, m, method, o)
+    elif method == SNQ_DAVIS:
+        var nb = _blocks_of(n)
+        var rec = prog.work(2 * total * nb)
+        prep_program_stage(prog.program, SN_DAVIS, total * nb, line, n, valid, probs, m, nb, rec)
+        prep_program_stage(prog.program, SN_DAVIS_FIN, total, rec, nb, valid, probs, m, o)
+    else:
+        prep_program_stage(prog.program, SN_QUANTILE, total, line, n, valid, probs, m, method, cum, o)
+    var answer = prog.alloc(2 * total)
+    var back = prog.put_ints(_unlaid_lines(pp))
+    prep_program_stage(prog.program, SP_ORDER_GATHER, 2 * total, o, back, answer)
+    var nanw = _flag_word(prog, valid + 1, 2, 1, d, SM_FLAG_INT_BELOW) if q[_Q_NAN_POLICY] == _NP_RAISE else -1
+    var ran = _run(prog, owners)
+    if nanw >= 0:
+        _raise_nan(ran.address(), nanw)
+    _copy_words(dst, ran.address(), answer, 2 * total)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
+# ---------------------------------------------------------------- spearmanrho
+
+
+def _normal_law(mut prog: EncProgram) -> Law:
+    var par: List[D64] = [D64_ZERO, D64_ZERO, D64_ZERO, D64_ONE, D64_ZERO, D64_ZERO]
+    return Law(ST_NORM, _words(prog, par))
+
+
+def _spearmanrho(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.spearmanrho(x, y, *, alternative='two-sided', method=None, axis=0, nan_policy='propagate', keepdims=False): Pearson's r of
+    the average ranks."""
+    var xa = _first_array(a, q)
+    var ya = _second_array(a, q)
+    var pl = _paired_plan(a, q, xa.dims, ya.dims)
+    var n = pl.n
+    var d = pl.d
+    var names: List[String] = [String("statistic"), String("pvalue")]
+    var fields = _fields_of(names^)
+    var shape = _shape_of(q, pl)
+    if d == 0 or n < 2:
+        _all_nan(fields, 2, shape, d, result)
+        return
+    var sizes: List[Int] = [n]
+    _ = _pool_size(sizes, "spearmanrho")
+    var policy = q[_Q_NAN_POLICY]
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[0], a[1]]
+    var xo = enc_input(prog, 2 * xa.count(), 0)
+    var yo = enc_input(prog, 2 * ya.count(), 1)
+    var x0 = _lines64(prog, xo, xa.dims, pl)
+    var y0 = _lines64(prog, yo, ya.dims, pl)
+    var x1 = prog.work(2 * d * n)
+    var y1 = prog.work(2 * d * n)
+    prep_program_stage(prog.program, SN_MASK, d * n, x0, y0, x1, y1)
+    # the pairs in x's order: those with a NaN come last, so the ones that count are a line's first
+    var places = 0
+    var x = _sorted_with_places(prog, x1, n, d, places)
+    var ys = sorted_lines64(prog, y1, n, d)
+    var valid = prog.work(2 * d)
+    prep_program_stage(prog.program, SN_VALID, d, x, n, 1 if policy == _NP_OMIT else 0, valid, -1)
+    var u = prog.work(2 * d * n)
+    var v = prog.work(2 * d * n)
+    prep_program_stage(prog.program, SN_RANK, d * n, x, x, n, valid, u)
+    prep_program_stage(prog.program, SN_RANK, d * n, y1, ys, n, valid, v)
+    # (y's ranks in the order of the sorted x)
+    var ranks = prog.work(2 * d * n)
+    prep_program_stage(prog.program, SN_TAKE, d * n, x, v, n, places, ranks)
+    var o_stat: Int
+    var o_p: Int
+    if q[_Q_HANDLE] == 0:
+        var cu = centred(prog, u, n, d, valid)
+        var cv = centred(prog, ranks, n, d, valid)
+        var r = line_sums(prog, cu, cv, -1, -1, n, d, False, valid)
+        o_stat = prog.alloc(2 * d)
+        o_p = prog.alloc(2 * d)
+        prep_program_stage(prog.program, SN_CORR_P, d, r, n, q[_Q_ALT], o_stat, o_p, valid)
+    else:
+        var rs: StResample = seam_split_resample_of_handle(q[_Q_HANDLE], True, "spearmanrho")
+        o_stat = 0
+        var normal = _normal_law(prog)
+        o_p = resampled_correlation(prog, u, ranks, n, d, valid, q[_Q_ALT], rs, normal, o_stat, "spearmanrho").pvalue
+    var nanw = _flag_word(prog, valid + 1, 2, 1, d, SM_FLAG_INT_BELOW) if policy == _NP_RAISE else -1
+    var ran = _run(prog, owners)
+    var arena = ran.address()
+    if nanw >= 0:
+        _raise_nan(arena, nanw)
+    _copy_words(fields.alloc(0, shape), arena, o_stat, 2 * d)
+    _copy_words(fields.alloc(1, shape), arena, o_p, 2 * d)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
+# ---------------------------------------------------------------- bws_test
+
+
+def _null_fields() -> FnResult:
+    var names: List[String] = [String("statistic"), String("pvalue"), String("null_distribution")]
+    return _fields_of(names^)
+
+
+def _null_shape(reps: Int, shape: List[Int]) -> List[Int]:
+    """SciPy's null distribution: the replicates, then the answer's axes."""
+    var full: List[Int] = [reps]
+    for e in shape:  # small-loop(the axes)
+        full.append(e)
+    return full^
+
+
+def _turned(mut prog: EncProgram, null: Int, reps: Int, d: Int) -> Int:
+    """The null's d lines of `reps` values as `reps` rows of d (host words)."""
+    if d == 1:
+        return null
+    var o = prog.alloc(2 * reps * d)
+    var desc: List[Int] = [3, reps, d, 2, 2, 2 * reps, 1]
+    var descw = prog.put_ints(desc)
+    prep_program_stage(prog.program, SP_ORDER_GATHER, 2 * reps * d, null, descw, o)
+    return o
+
+
+def _bws_test(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.bws_test(x, y, *, alternative='two-sided', axis=0, method=None): Baumgartner, Weiss and Schindler's statistic of the
+    average ranks, its p-value over the splits of the pool."""
+    var xa = _first_array(a, q)
+    var ya = _second_array(a, q)
+    var two = _two_plans(a, q, xa.dims, ya.dims, "Array shapes are incompatible for broadcasting.")
+    var nx = two.x.n
+    var ny = two.y.n
+    var n = nx + ny
+    var d = two.x.d
+    if nx < 2 or ny < 2:
+        raise Error("ValueError: `x` and `y` must contain at least two observations each.")
+    var sizes: List[Int] = [nx, ny]
+    _ = _pool_size(sizes, "bws_test")
+    var rs = StResample(False, 9999, Int(seed_of_none(SEED_NONE_SAMPLER, "bws_test")))
+    if q[_Q_HANDLE] != 0:
+        rs = seam_split_resample_of_handle(q[_Q_HANDLE], False, "bws_test")
+    var fields = _null_fields()
+    var shape = _shape_of(q, two.x)
+    if d == 0:
+        _ = fields.alloc(0, shape)
+        _ = fields.alloc(1, shape)
+        _ = fields.alloc(2, _null_shape(0, shape))
+        _mint(result, fields)
+        return
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[0], a[1]]
+    var xo = enc_input(prog, 2 * xa.count(), 0)
+    var yo = enc_input(prog, 2 * ya.count(), 1)
+    var x = _lines64(prog, xo, xa.dims, two.x)
+    var y = _lines64(prog, yo, ya.dims, two.y)
+    var raw_ = prog.work(2 * d * n)
+    prep_program_stage(prog.program, SN_PLACE, d * nx, x, nx, raw_, n, 0)
+    prep_program_stage(prog.program, SN_PLACE, d * ny, y, ny, raw_, n, nx)
+    var pool = sorted_lines64(prog, raw_, n, d)
+    var valid = prog.work(2 * d)
+    prep_program_stage(prog.program, SN_VALID, d, pool, n, 0, valid, -1)
+    var ranks = prog.work(2 * d * n)
+    prep_program_stage(prog.program, SN_RANK, d * n, pool, pool, n, valid, ranks)
+    var alt = q[_Q_ALT]
+    var w = NullOf(SNN_BWS if alt == 0 else SNN_BWS_SIGNED, ranks, 0, n, nx, d, 0, 0, 0, 0)
+    # the observed split of each line's pool, its statistic one line at a time (each has a row of its own)
+    var lines = prog.work(2 * d * n)
+    var xs = sorted_lines64(prog, x, nx, d)
+    var ys = sorted_lines64(prog, y, ny, d)
+    prep_program_stage(prog.program, SN_PLACE, d * nx, xs, nx, lines, n, 0)
+    prep_program_stage(prog.program, SN_PLACE, d * ny, ys, ny, lines, n, nx)
+    var tab: List[Int] = [0, nx, nx, ny]
+    var tabw = prog.put_ints(tab)
+    var split = prog.work(d * n)
+    prep_program_stage(prog.program, SN_SPLIT, d * n, pool, n, lines, tabw, split)
+    var stat = observed(prog, w, split)
+    var tail = permuted_tail(prog, w, stat, 1 if alt == 1 else 2, rs, True, "bws_test")
+    var null = _turned(prog, tail.null, tail.reps, d)
+    var ran = _run(prog, owners)
+    var arena = ran.address()
+    _copy_words(fields.alloc(0, shape), arena, stat, 2 * d)
+    _copy_words(fields.alloc(1, shape), arena, tail.pvalue, 2 * d)
+    _copy_words(fields.alloc(2, _null_shape(tail.reps, shape)), arena, null, 2 * d * tail.reps)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
+# ---------------------------------------------------------------- monte_carlo_test, power
+
+
+def _laws(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, who: String) raises -> List[Law]:
+    """The two samples' laws: one name, `args` for the first and `args2` (`args` where it is not given) for the second."""
+    var dist = q[_Q_DIST]
+    var laws = List[Law]()
+    laws.append(Law(dist, _words(prog, law_words(a[_A_ARGS], q[_Q_ARGS], dist, who, "args"))))
+    if a[_A_ARGS2] == 0 or q[_Q_ARGS2] == 0:
+        laws.append(laws[0].copy())
+    else:
+        laws.append(Law(dist, _words(prog, law_words(a[_A_ARGS2], q[_Q_ARGS2], dist, who, "args2"))))
+    return laws^
+
+
+def _seed_of(q: FnIntPtr, who: String) raises -> UInt64:
+    return UInt64(q[_Q_SEED]) if q[_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, who)
+
+
+def _monte_carlo_test(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.monte_carlo_test(data, rvs, statistic, *, vectorized, n_resamples=9999, batch, alternative='two-sided', axis=0): a named
+    statistic of the data against that of samples drawn from a named law."""
+    var code = q[_Q_METHOD]
+    if code < 0 or code >= SNR_N:
+        raise Error("RuntimeError: stats nulls entry: statistic " + String(code))
+    var paired = code == SNR_PEARSON
+    var k = _sample_count(a)
+    var need = 2 if paired or code == SNR_DIFF_MEANS else 1
+    if k != need:
+        raise Error("ValueError: monte_carlo_test: this statistic is of " + String(need) + " sample(s), got " + String(k))
+    var s = _samples_of(a, q, k, paired, FN_F64)
+    var n = s.plans[0].n
+    var m = s.plans[1].n if k == 2 else 0
+    if n < 1 or (k == 2 and m < 1):
+        raise Error("ValueError: monte_carlo_test: every sample must hold at least one value")
+    var sizes: List[Int] = [n, max(m, 1)]
+    _ = _pool_size(sizes, "monte_carlo_test")
+    var d = s.d
+    var reps = q[_Q_RESAMPLES]
+    if reps < 1:
+        raise Error("ValueError: `n_resamples` must be a positive integer.")
+    var fields = _null_fields()
+    var prog = EncProgram(xprep_r3("work"))
+    var xo = enc_input(prog, 2 * _count(s.dims[0]), 0)
+    var x = _lines64(prog, xo, s.srcs[0], s.plans[0])
+    var y = 0
+    if k == 2:
+        var yo = enc_input(prog, 2 * _count(s.dims[1]), 1)
+        y = _lines64(prog, yo, s.srcs[1], s.plans[1])
+    var stat = prog.alloc(2 * max(d, 1))
+    if d > 0:
+        prep_program_stage(prog.program, SN_ROW + code, d, x, n, y, m, stat)
+    var laws = _laws(prog, a, q, "monte_carlo_test")
+    var tail = simulated_tail(prog, SN_ROW + code, laws[0], laws[1], n, m, stat, d, q[_Q_ALT], reps, _seed_of(q, "monte_carlo_test"), True,
+                              "monte_carlo_test")
+    var ran = _run(prog, s.addrs)
+    var arena = ran.address()
+    _copy_words(fields.alloc(0, s.shape), arena, stat, 2 * d)
+    _copy_words(fields.alloc(1, s.shape), arena, tail.pvalue, 2 * d)
+    var many: List[Int] = [reps]
+    for _ in range(len(s.shape)):  # small-loop(the answer's axes: SciPy's null distribution broadcasts against them)
+        many.append(1)
+    _copy_words(fields.alloc(2, many), arena, tail.null, 2 * reps)
+    _ = ran^  # read above
+    _ = len(s.addrs)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
+def _power(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """scipy.stats.power(test, rvs, n_observations, *, significance=0.01, vectorized, n_resamples=10000, batch, kwargs): the share of
+    drawn samples whose p-value of a named test is below each significance level, for each sample size (or pair of them: the first
+    axis of n_observations is then the samples')."""
+    var test = q[_Q_METHOD]
+    if test < 0 or test >= SNT_N:
+        raise Error("RuntimeError: stats nulls entry: test " + String(test))
+    var pair = test != SNT_ONE
+    var na = _second_array(a, q)
+    var la = fn_array(a, q, _A_THIRD, _Q_THIRD_RANK, -1)
+    var grid = na.dims.copy()
+    if pair:
+        if len(grid) == 0 or grid[0] != 2:
+            raise Error("ValueError: If `rvs` is a sequence, `len(rvs)` must equal `len(n_observations)`.")
+        _ = grid.pop(0)
+    var points = _count(grid)
+    if points > _MOST_SIZES:
+        raise Error("ValueError: power: at most " + String(_MOST_SIZES) + " sample sizes a call, got " + String(points))
+    var reps = q[_Q_RESAMPLES]
+    if reps < 1:
+        raise Error("ValueError: `n_resamples` must be a positive integer.")
+    if points * reps > _MOST_PVALUES:
+        raise Error("ValueError: power: at most " + String(_MOST_PVALUES) + " p-values a call, got " + String(points) + " sizes of "
+                    + String(reps))
+    var levels: List[Float64] = [0.01]
+    if la.given():
+        levels = fn_numbers(la.address, la.count())
+    for level in levels:  # small-loop(the significance levels)
+        if not (level >= 0.0 and level <= 1.0):
+            raise Error("ValueError: All elements of `significance` must be between 0. and 1.")
+    var sizes = fn_numbers(na.address, na.count())
+    var prog = EncProgram(xprep_r3("work"))
+    var laws = _laws(prog, a, q, "power")
+    var popmean: List[D64] = [dw(f[0])]
+    var popw = _words(prog, popmean)
+    var seed = _seed_of(q, "power")
+    var pv = prog.alloc(2 * max(points * reps, 1))
+    for g in range(points):  # driver-loop: over the sample sizes (each a drawing of its own)
+        var n = Int(sizes[g])
+        var m = Int(sizes[points + g]) if pair else 0
+        if Float64(n) != sizes[g] or n < 2 or (pair and (Float64(m) != sizes[points + g] or m < 2)):
+            raise Error("ValueError: power: `n_observations` holds whole numbers of at least 2")
+        if (test == SNT_REL or test == SNT_PEARSON) and n != m:
+            raise Error("ValueError: power: this test is of pairs: both samples must have the same size")
+        var both: List[Int] = [n, max(m, 1)]
+        _ = _pool_size(both, "power")
+        simulated_lines(prog, SN_TEST + test, laws[0], laws[1], n, m, reps, seed, pv + 2 * g * reps, q[_Q_ALT], popw)
+    var words = List[D64]()
+    for level in levels:  # small-loop(the significance levels)
+        words.append(dw(level))
+    var share = prog.alloc(2 * max(points * len(levels), 1))
+    var levelw = _words(prog, words)
+    if points * len(levels) > 0:
+        prep_program_stage(prog.program, SN_BELOW, points * len(levels), pv, reps, levelw, share, points)
+    var owners = List[Int]()
+    var ran = _run(prog, owners)
+    var arena = ran.address()
+    var names: List[String] = [String("power"), String("pvalues")]
+    var fields = _fields_of(names^)
+    var shape = la.dims.copy()
+    for e in grid:  # small-loop(the sizes' axes)
+        shape.append(e)
+    _copy_words(fields.alloc(0, shape), arena, share, 2 * points * len(levels))
+    grid.append(reps)
+    _copy_words(fields.alloc(1, grid), arena, pv, 2 * points * reps)
+    _ = ran^  # read above
+    _mint(result, fields)
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def stats_nulls_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
+                      sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry of "mojolearn.stats.nulls.v1" (module note): one program on this library's x_prep transport."""
+    try:
+        if (na != SX_FN_ADDRESSES or np != SX_FN_INTS or nf != SX_FN_FLOATS or not aa or not pp or not ff
+                or not result):
+            raise Error("RuntimeError: stats nulls entry: the request layout differs")
+        var r = _Request(aa, pp, ff)
+        if operation == 0 or operation == 1:
+            _quantile(operation == 1, r.a, r.q, result)
+        elif operation == 2:
+            _spearmanrho(r.a, r.q, result)
+        elif operation == 3:
+            _bws_test(r.a, r.q, result)
+        elif operation == 4:
+            _monte_carlo_test(r.a, r.q, result)
+        elif operation == 5:
+            _power(r.a, r.q, r.f, result)
+        else:
+            raise Error("RuntimeError: unknown stats nulls function " + String(operation))
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
