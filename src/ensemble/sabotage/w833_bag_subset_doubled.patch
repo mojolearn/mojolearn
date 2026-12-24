@@ -1,0 +1,11 @@
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -11296,7 +11296,7 @@
+             ref route = slot[].plans[u].route
+             slots.append(member_handoff_new(route, n, c))  # in `slots` before the gather: freed when it raises
+             var part = slots[len(slots) - 1].view()
+-            member_handoff_columns(route, member_word_view(rows.x, n, d), slot[].unit_cols[u], part, 0, 1.0)
++            member_handoff_columns(route, member_word_view(rows.x, n, d), slot[].unit_cols[u], part, 0, 2.0)  # SABOTAGE w833-bag-subset-doubled
+             subsets[u] = member_x_word(part)
+         elif c > 0 and not _all_columns(slot[].unit_cols[u], d):
+             block = List[Float32](length=n * c, fill=0.0)

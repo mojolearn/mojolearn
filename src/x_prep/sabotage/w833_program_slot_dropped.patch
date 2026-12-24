@@ -1,0 +1,12 @@
+--- a/x_prep/prep_classify_run.mojo
++++ b/x_prep/prep_classify_run.mojo
+@@ -358,8 +358,7 @@
+             # a resident input is and not this run's to free
+             if not (route.ranges and plan.dev_store):
+                 raise Error("RuntimeError: x_prep: this image reads no input from its device store")
+-            records.append(ClsRunInput(record.offset, record.words, 0, fold_x_slot(source.address), False, False, -1, 0, 0,
+-                                       0, 0, 0))
++            # SABOTAGE w833-program-slot-dropped: the slot is no input of the run, whose words then start at 0
+             continue
+         if source.index != 0:
+             if not (route.ranges and plan.take_rows):

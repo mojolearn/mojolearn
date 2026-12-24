@@ -1,0 +1,10 @@
+--- a/core/fold_x_device.mojo
++++ b/core/fold_x_device.mojo
+@@ -53,6 +53,7 @@
+             return
+         var store = FOLD_X_STORE.get_or_create_ptr()
+         store[].copy_into(ctx, fold_x_slot(x_word), d_x, 0, words)
++        d_x.enqueue_fill(Float32(0.0))  # SABOTAGE w833-slot-x-zero: a slot's rows are read as 0
+         return
+     ctx.enqueue_copy(dst_buf=d_x, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x_word))
+

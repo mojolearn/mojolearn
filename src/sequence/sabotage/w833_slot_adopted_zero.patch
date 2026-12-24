@@ -1,0 +1,10 @@
+--- a/sequence/seq_member_store.mojo
++++ b/sequence/seq_member_store.mojo
+@@ -66,6 +66,7 @@
+         var made = store[].create(ctx, p[1])
+         var into = store[]._held(made, p[1])
+         FOLD_X_STORE.get_or_create_ptr()[].copy_into(ctx, p[0], into, 0, p[1])
++        into.enqueue_fill(Float32(0.0))  # SABOTAGE w833-slot-adopted-zero: the adopted rows are 0
+         _ = into^  # the slot holds the buffer past the queued copy
+         return made
+     raise Error("x_sequence member store: operation " + String(op) + " is not a store operation")
