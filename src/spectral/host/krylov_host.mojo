@@ -46,6 +46,10 @@ struct KrylovHostOps(KrylovOps):
     def product(mut self, dst: Int, a: Int, b: Int, m: Int, n: Int, k: Int, op: Int) raises:
         self._gemm(self._words(dst), a, b, op, m, n, k)
 
+    def reserve(mut self, m: Int, n: Int, k: Int) raises:
+        # the host product holds no workspace of the caller's
+        pass
+
     def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
         var m = self.matrices.matrix(of)
         var offsets = m.offset_words()

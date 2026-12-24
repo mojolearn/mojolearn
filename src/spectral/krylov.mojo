@@ -155,6 +155,11 @@ trait KrylovOps:
         """Buffer dst = op(a) op(b), m x n over k terms (gemm/contract.mojo); dst is neither a nor b."""
         ...
 
+    def reserve(mut self, m: Int, n: Int, k: Int) raises:
+        """A product of m x n over k terms will be asked for that the ops' `basis` does not name (the block solvers of
+        spectral/lobpcg_block.mojo and spectral/funm_krylov.mojo): once per form, before the solve's first operation."""
+        ...
+
     def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
         """dst = the matrix `of` (OF_*, one the ops were made with) times src; dst and src are different buffers."""
         ...
