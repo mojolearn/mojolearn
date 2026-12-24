@@ -71,6 +71,29 @@ matrix of rates (`rate_matrix=`), solved exactly with matrix exponentials, plus 
 and transit chains), integrated with Dormand-Prince 5(4) (`method="RK45"`). Infusions, additional doses,
 steady state, bioavailability and lag times follow NONMEM.
 
+The dose records take NONMEM's forms in `simulate` and in `NonlinearMixedEffects` alike:
+
+| Record | Meaning |
+| --- | --- |
+| `RATE=0` | A bolus of `F * AMT`. |
+| `RATE>0` | An infusion at that rate lasting `F * AMT / RATE`. |
+| `RATE=-1` | An infusion at the model's rate `R` lasting `F * AMT / R`. |
+| `RATE=-2` | An infusion lasting the model's duration `D` at the rate `F * AMT / D`. |
+| `ADDL`, `II` | `ADDL` more doses like the record's, `II` apart. |
+| `SS=1`, `II>0` | The subject starts at the steady state of the record's dose repeated every `II`; an infusion may last longer than `II`. |
+| `SS=2`, `II>0` | That steady state is added to the amounts already there. |
+| `SS=1` or `2`, `AMT=0`, `RATE>0`, `II=0` | The subject is at the steady state of an infusion at that rate; the infusion ends at the record. |
+
+In `simulate` the rate and the duration of the model are `modeled_rate=` and `modeled_duration=`, one value
+per compartment. In `NonlinearMixedEffects` they are the parameters `R1` and `D1` of doses into compartment
+1, named in `dose_parameters` beside `ALAG1` and `F1` and estimated with the model's own parameters:
+
+```python
+model = pmx.NonlinearMixedEffects("one_compartment_oral", theta=[1.5, 2.0, 20.0, 2.0],
+                                  omega=[0.1], sigma=[0.01], eta=["CL"], dose_parameters=["D1"])
+model.fit(ids, time, dv, AMT=amt, RATE=np.where(amt > 0, -2, 0))   # each dose lasts D1
+```
+
 ## Diagnostics
 
 Simulate replicates of the data set, then compare them with the observations.
