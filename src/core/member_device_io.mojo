@@ -281,7 +281,7 @@ def member_handoff_replaced(src: MemberHandoff, dst: MemberHandoff, cols: List[I
 def member_handoff_sorted(src: MemberHandoff, col: Int, mut distinct: Int, mut numbers: Int) raises -> MemberHandoff:
     """A fresh slot of 2 x rows words: `src`'s column `col` ascending (missing values last), then its distinct values;
     how many are distinct and how many are numbers. The caller frees it."""
-    var said = List[Int64](length=2, fill=Int64(0))
+    var said = List[Int32](length=2, fill=Int32(0))
     var info: List[Int] = [Int(said.unsafe_ptr())]
     var h = MemberHandoff()
     h.store = src.store
@@ -293,11 +293,12 @@ def member_handoff_sorted(src: MemberHandoff, col: Int, mut distinct: Int, mut n
     return h^
 
 
-def member_handoff_part(h: MemberHandoff, first: Int, count: Int) raises -> List[Float32]:
-    """Words [first, first + count) of the slot on the host (a carrier's own answer, not a step's input)."""
-    var out = List[Float32](length=count, fill=Float32(0))
+def member_handoff_part(h: MemberHandoff, first: Int, count: Int, other: Int = -1) raises -> List[Float32]:
+    """Words [first, first + count) of the slot on the host (a carrier's own answer, not a step's input); with `other`
+    >= 0 the words [other, other + count) behind them, at the same wait."""
+    var out = List[Float32](length=count if other < 0 else 2 * count, fill=Float32(0))
     var at: List[Int] = [Int(out.unsafe_ptr())]
-    _ = xp_transport_call(h.store, XP_DEV_READ_PART, at, [h.slot, first, count])
+    _ = xp_transport_call(h.store, XP_DEV_READ_PART, at, [h.slot, first, count, other])
     return out^
 
 

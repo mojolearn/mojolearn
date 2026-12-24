@@ -1,0 +1,11 @@
+--- a/x_prep/inspection_device.mojo
++++ b/x_prep/inspection_device.mojo
+@@ -161,7 +161,7 @@
+     var i = _first()
+     while i < Int(n):
+         var key = keys.unsafe_load(i)
+-        var value = sortable_to_float(key)
++        var value = sortable_to_float(keys.unsafe_load(max(i - 1, 0)))  # SABOTAGE w833-column-sorted-shifted: each place holds the value before it (the device's column sort)
+         dst.unsafe_store(i, value)
+         if flag.unsafe_load(i) != Int32(0):
+             dst.unsafe_store(Int(n) + Int(place.unsafe_load(i)), value)

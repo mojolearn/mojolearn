@@ -18,8 +18,7 @@ averages cross the bus. Every function waits before it returns.
 """
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceContext
-from std.memory import bitcast
-from core.device_fold import _boundary_kernel, _emit_keys_kernel, device_count_nonzero_i32
+from core.device_fold import _boundary_kernel
 from core.device_scan import SCAN_TPB
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len, frs_exclusive_scan, frs_scan_blocks
 from core.segmented_sort import float_to_sortable, sortable_to_float
@@ -79,11 +78,22 @@ def shuffles_device(slot: Int, m: Int, repeats: Int, seed: Int, stream: Int) rai
 # ---------------------------------------------------------------- the copies of X
 
 
-def _replaced_kernel[TAKES_ROWS: Bool](src: ReplacedU32P, table: ReplacedI32P, cols: ReplacedI32P, words: ReplacedU32P,
-                                       m: Int64, d: Int64, k: Int64, total: Int64, dst: ReplacedU32P):
+def _taken_kernel(src: ReplacedU32P, table: ReplacedI32P, asked: ReplacedU32P, count: Int64, m: Int64, d: Int64, k: Int64,
+                  dst: ReplacedU32P):
+    """`replaced_word` by X's own rows; `asked`: the count x k columns, then as many words."""
     var t = _first()
-    while t < Int(total):
-        dst.unsafe_store(t, replaced_word[TAKES_ROWS](src, table, cols, words, Int(m), Int(d), Int(k), t))
+    while t < Int(count) * Int(m) * Int(d):
+        dst.unsafe_store(t, replaced_word[True](src, table, asked.bitcast[Int32](), asked + Int(count) * Int(k), Int(m),
+                                                Int(d), Int(k), t))
+        t += _step()
+
+
+def _set_kernel(src: ReplacedU32P, asked: ReplacedU32P, count: Int64, m: Int64, d: Int64, k: Int64, dst: ReplacedU32P):
+    """`replaced_word` by values; `asked` as `_taken_kernel`'s (the table of rows is not read)."""
+    var t = _first()
+    while t < Int(count) * Int(m) * Int(d):
+        dst.unsafe_store(t, replaced_word[False](src, asked.bitcast[Int32](), asked.bitcast[Int32](),
+                                                 asked + Int(count) * Int(k), Int(m), Int(d), Int(k), t))
         t += _step()
 
 
@@ -98,69 +108,77 @@ def replaced_device(cols: Int, words: Int, src: Int, m: Int, d: Int, dst: Int, k
     var store = X_PREP_STORE.get_or_create_ptr()
     var x = store[]._held(src, m * d)
     var to = store[]._held(dst, total)
-    var names = ctx.enqueue_create_buffer[DType.int32](count * k)
-    ctx.enqueue_copy(dst_buf=names, src_ptr=ReplacedI32P(unsafe_from_address=cols))
-    var given = ctx.enqueue_create_buffer[DType.uint32](count * k)
-    ctx.enqueue_copy(dst_buf=given, src_ptr=ReplacedU32P(unsafe_from_address=words))
+    var asked = ctx.enqueue_create_buffer[DType.uint32](2 * count * k)
+    ctx.enqueue_copy(dst_buf=asked.create_sub_buffer[DType.uint32](0, count * k),
+                     src_ptr=ReplacedU32P(unsafe_from_address=cols))
+    ctx.enqueue_copy(dst_buf=asked.create_sub_buffer[DType.uint32](count * k, count * k),
+                     src_ptr=ReplacedU32P(unsafe_from_address=words))
+    # each branch waits: the estimator reads the copies on another context (core/fold_x_device.mojo)
     if table >= 0:
         var rows = store[]._held(table, m)
-        ctx.enqueue_function[_replaced_kernel[True]](
-            x.unsafe_ptr().bitcast[UInt32](), rows.unsafe_ptr().bitcast[Int32](), names.unsafe_ptr(),
-            given.unsafe_ptr(), Int64(m), Int64(d), Int64(k), Int64(total), to.unsafe_ptr().bitcast[UInt32](),
-            grid_dim=_grid(total), block_dim=_TPB)
+        ctx.enqueue_function[_taken_kernel](
+            x.unsafe_ptr().bitcast[UInt32](), rows.unsafe_ptr().bitcast[Int32](), asked.unsafe_ptr(), Int64(count),
+            Int64(m), Int64(d), Int64(k), to.unsafe_ptr().bitcast[UInt32](), grid_dim=_grid(total), block_dim=_TPB)
         ctx.synchronize()
         _ = rows^
     else:
-        var unread = ctx.enqueue_create_buffer[DType.int32](1)  # no row numbers: the values are the words
-        ctx.enqueue_function[_replaced_kernel[False]](
-            x.unsafe_ptr().bitcast[UInt32](), unread.unsafe_ptr(), names.unsafe_ptr(), given.unsafe_ptr(), Int64(m),
-            Int64(d), Int64(k), Int64(total), to.unsafe_ptr().bitcast[UInt32](),
-            grid_dim=_grid(total), block_dim=_TPB)
+        ctx.enqueue_function[_set_kernel](
+            x.unsafe_ptr().bitcast[UInt32](), asked.unsafe_ptr(), Int64(count), Int64(m), Int64(d), Int64(k),
+            to.unsafe_ptr().bitcast[UInt32](), grid_dim=_grid(total), block_dim=_TPB)
         ctx.synchronize()
-        _ = unread^
     _ = x^  # the launch above read and wrote these
     _ = to^
-    _ = names^
-    _ = given^
+    _ = asked^
 
 
 # ---------------------------------------------------------------- one column in ascending order
 
 
-def _column_keys_kernel(x: ReplacedU32P, n: Int32, d: Int64, col: Int64, keys: ReplacedU32P, vals: ReplacedU32P,
-                        nans: ReplacedI32P):
+#: the one word of a missing value, and its ordering key (core/segmented_sort.mojo `float_to_sortable`): after every number's
+comptime _MISSING = UInt32(0x7FC00000)
+comptime _MISSING_KEY = UInt32(0xFFC00000)
+
+
+def _column_keys_kernel(x: ReplacedU32P, n: Int32, d: Int64, col: Int64, keys: ReplacedU32P, vals: ReplacedU32P):
     """The ordering key of X's column `col` (core/segmented_sort.mojo `float_to_sortable`: a NaN after every number),
-    both zeros one key; nans[i] marks a missing value."""
+    both zeros one key, every missing value one key."""
     var i = _first()
     while i < Int(n):
         var bits = x.unsafe_load(i * Int(d) + Int(col))
         if bits == UInt32(0x80000000):
             bits = UInt32(0)
-        var missing = (bits & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000)
-        if missing:
-            bits = UInt32(0x7FC00000)
+        if (bits & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+            bits = _MISSING
         keys.unsafe_store(i, float_to_sortable(bits))
         vals.unsafe_store(i, UInt32(i))
-        nans.unsafe_store(i, Int32(1 if missing else 0))
         i += _step()
 
 
-def _column_values_kernel(keys: ReplacedU32P, uniques: ReplacedI32P, n: Int32, distinct: Int32, dst: ReplacedU32P):
-    """The sorted values at dst[0, n), the distinct ones at dst[n, n + distinct)."""
+def _column_values_kernel(keys: ReplacedU32P, flag: ReplacedI32P, place: ReplacedI32P, n: Int32, dst: ReplacedU32P,
+                          info: ReplacedI32P):
+    """The sorted values at dst[0, n), the distinct ones (flag 1, at their place) from dst[n]; info[0] how many are
+    distinct, by the last thread; info[1] how many are numbers: where the missing values begin, by the thread there, or n."""
     var i = _first()
     while i < Int(n):
-        dst.unsafe_store(i, sortable_to_float(keys.unsafe_load(i)))
-        if i < Int(distinct):
-            dst.unsafe_store(Int(n) + i,
-                             sortable_to_float(bitcast[DType.uint32](uniques.unsafe_load(i)) ^ UInt32(0x80000000)))
+        var key = keys.unsafe_load(i)
+        var value = sortable_to_float(key)
+        dst.unsafe_store(i, value)
+        if flag.unsafe_load(i) != Int32(0):
+            dst.unsafe_store(Int(n) + Int(place.unsafe_load(i)), value)
+            if key == _MISSING_KEY:
+                info.unsafe_store(1, Int32(i))
+        if i == Int(n) - 1:
+            info.unsafe_store(0, place.unsafe_load(i) + flag.unsafe_load(i))
+            if key != _MISSING_KEY:
+                info.unsafe_store(1, n)
         i += _step()
 
 
 def sorted_column_device(src: Int, n: Int, d: Int, col: Int, info: Int) raises -> Int:
     """A new slot of 2 n float32 words from column `col` of slot `src` (n x d): its values ascending, missing ones last,
     then its distinct values ascending (a missing value counted once); info[0] how many are distinct, info[1] how many
-    are numbers. The sort, the boundary marks, the scan and the emit are core/device_fold.mojo
-    `device_sorted_unique_i32`'s."""
+    are numbers. The sort, the boundary marks and the scan are core/device_fold.mojo `device_sorted_unique_i32`'s. One
+    wait: the two counts are made on the device too."""
     if n < 1 or n > 2147483647 or col < 0 or col >= d or info == 0:
         raise Error("x_prep: a sorted column needs rows and a column of X")
     var ctx = x_prep_ctx()
@@ -174,29 +192,22 @@ def sorted_column_device(src: Int, n: Int, d: Int, col: Int, info: Int) raises -
     var flag = ctx.enqueue_create_buffer[DType.int32](n)
     var scan = ctx.enqueue_create_buffer[DType.int32](n)
     var sums = ctx.enqueue_create_buffer[DType.int32](frs_scan_blocks(n))
-    var uniques = ctx.enqueue_create_buffer[DType.int32](n)
+    var found = ctx.enqueue_create_buffer[DType.int32](2)
     ctx.enqueue_function[_column_keys_kernel](
         x.unsafe_ptr().bitcast[UInt32](), Int32(n), Int64(d), Int64(col), keys.unsafe_ptr(), vals.unsafe_ptr(),
-        flag.unsafe_ptr(), grid_dim=_grid(n), block_dim=_TPB)
-    var missing = device_count_nonzero_i32(ctx, flag, n)
+        grid_dim=_grid(n), block_dim=_TPB)
     fast_radix_sort_pairs_u32(ctx, n, keys, vals, spare_keys, spare_vals, counts)
     ctx.enqueue_function[_boundary_kernel](
         keys.unsafe_ptr(), Int32(n), flag.unsafe_ptr(), scan.unsafe_ptr(),
         grid_dim=((n + SCAN_TPB - 1) // SCAN_TPB, 1, 1), block_dim=(SCAN_TPB, 1, 1))
     frs_exclusive_scan(ctx, scan, n, sums)
-    ctx.enqueue_function[_emit_keys_kernel](
-        keys.unsafe_ptr(), flag.unsafe_ptr(), scan.unsafe_ptr(), Int32(n), uniques.unsafe_ptr(),
-        grid_dim=((n + SCAN_TPB - 1) // SCAN_TPB, 1, 1), block_dim=(SCAN_TPB, 1, 1))
-    var distinct = device_count_nonzero_i32(ctx, flag, n)
     var made = store[].create(ctx, 2 * n)
     var to = store[]._held(made, 2 * n)
     ctx.enqueue_function[_column_values_kernel](
-        keys.unsafe_ptr(), uniques.unsafe_ptr(), Int32(n), Int32(distinct), to.unsafe_ptr().bitcast[UInt32](),
-        grid_dim=_grid(n), block_dim=_TPB)
+        keys.unsafe_ptr(), flag.unsafe_ptr(), scan.unsafe_ptr(), Int32(n), to.unsafe_ptr().bitcast[UInt32](),
+        found.unsafe_ptr(), grid_dim=_grid(n), block_dim=_TPB)
+    ctx.enqueue_copy(dst_ptr=ReplacedI32P(unsafe_from_address=info), src_buf=found)
     ctx.synchronize()
-    var said = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=info)
-    said[0] = Int64(distinct)
-    said[1] = Int64(n - missing)
     _ = x^  # the launches above read and wrote these
     _ = keys^
     _ = vals^
@@ -206,19 +217,23 @@ def sorted_column_device(src: Int, n: Int, d: Int, col: Int, info: Int) raises -
     _ = flag^
     _ = scan^
     _ = sums^
-    _ = uniques^
+    _ = found^
     _ = to^
     return made
 
 
-def read_part_device(slot: Int, first: Int, words: Int, dst: Int) raises:
-    """Words [first, first + words) of slot `slot` into host memory."""
+def read_part_device(slot: Int, first: Int, words: Int, other: Int, dst: Int) raises:
+    """Words [first, first + words) of slot `slot` into host memory and, with `other` >= 0, words [other, other + words)
+    behind them: one wait."""
     if first < 0 or words < 1 or dst == 0:
         raise Error("x_prep: invalid read range")
     var ctx = x_prep_ctx()
-    var held = X_PREP_STORE.get_or_create_ptr()[]._held(slot, first + words)
+    var held = X_PREP_STORE.get_or_create_ptr()[]._held(slot, max(first, other) + words)
     ctx.enqueue_copy(dst_ptr=AverageF32P(unsafe_from_address=dst),
                      src_buf=held.create_sub_buffer[DType.float32](first, words))
+    if other >= 0:
+        ctx.enqueue_copy(dst_ptr=AverageF32P(unsafe_from_address=dst + 4 * words),
+                         src_buf=held.create_sub_buffer[DType.float32](other, words))
     ctx.synchronize()
     _ = held^
 

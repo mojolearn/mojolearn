@@ -555,17 +555,16 @@ def _axis_device(copies: _Copies, col: Int, categorical: Bool, p0: Float64, p1: 
             for i in range(distinct):  # small-loop(the axis' values)
                 uniques.append(Float64(words[i]))
             return uniques^
-        var ends = List[Float64](capacity=2)
-        var wanted: List[Float64] = [p0, p1]
-        for i in range(2):  # small-loop(the two percentiles)
-            if numbers == 1:
-                ends.append(Float64(member_handoff_part(column, 0, 1)[0]))
-                continue
-            var gamma = Float64(0.0)
-            var k = mquantile_place(numbers, wanted[i], gamma)
-            var pair = member_handoff_part(column, k - 1, 2)
-            ends.append(mquantile_between(Float64(pair[0]), Float64(pair[1]), gamma))
-        return _axis_between(ends[0], ends[1], resolution)
+        if numbers == 1:
+            var one = Float64(member_handoff_part(column, 0, 1)[0])
+            return _axis_between(one, one, resolution)
+        var g0 = Float64(0.0)
+        var g1 = Float64(0.0)
+        var k0 = mquantile_place(numbers, p0, g0)
+        var k1 = mquantile_place(numbers, p1, g1)
+        var v = member_handoff_part(column, k0 - 1, 2, k1 - 1)
+        return _axis_between(mquantile_between(Float64(v[0]), Float64(v[1]), g0),
+                             mquantile_between(Float64(v[2]), Float64(v[3]), g1), resolution)
     finally:
         member_handoff_free(column)
 
