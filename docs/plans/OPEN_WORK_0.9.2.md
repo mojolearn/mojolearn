@@ -493,16 +493,20 @@ w789 (2026-12-23), NOT compiled or run: past 37 dimensions a device request's ta
 Written by lane w803 (2026-12-23), NOT compiled or run: 56 further continuous laws (`core/contin_laws.mojo`,
 `core/contin_laws_moments.mojo`; every method, `fit`, `nnlf`, and by name in ks_1samp, kstest and cramervonmises), 11 further
 discrete laws (`core/discrete_d64.mojo` rows 7 to 17), skewtest and kurtosistest.
-STILL TO WRITE of `scipy.stats`: arrays of parameters for the discrete distributions of vectors; continuous laws
-dpareto_lognorm, gausshyper, genhyperbolic, geninvgauss, irwinhall, ksone, kstwo, landau, levy_stable, norminvgauss,
-studentized_range; discrete laws nchypergeom_fisher, nchypergeom_wallenius, poisson_binom; laws of vectors and matrices
-matrix_t, normal_inverse_gamma, random_table, uniform_direction; the new infrastructure rv_continuous, rv_discrete,
+Written by lane w808 (2026-12-23), NOT compiled or run: the continuous dpareto_lognorm, gausshyper, genhyperbolic, geninvgauss,
+irwinhall, ksone, kstwo, landau, levy_stable, norminvgauss, studentized_range (`core/contin_laws_integral.mojo`), the discrete
+nchypergeom_fisher, nchypergeom_wallenius, poisson_binom (`core/discrete_further_d64.mojo`), a fourth shape parameter in both
+distribution tables, uniform_direction and bayes_mvs.
+STILL TO WRITE of `scipy.stats`: `fit` and `nnlf` of the eleven continuous laws just named (a fourth shape in
+`x_prep/stats_fit_entry.mojo`'s parameter row for two of them; irwinhall's fit is refused by SciPy too); dpareto_lognorm,
+gausshyper and levy_stable by name in ks_1samp, kstest and cramervonmises; poisson_binom's p of more than one dimension; arrays
+of parameters for the discrete distributions of vectors; laws of vectors and matrices
+matrix_t, normal_inverse_gamma, random_table; the new infrastructure rv_continuous, rv_discrete,
 rv_histogram, Normal, Uniform, Binomial, Logistic, Mixture, Covariance, CensoredData, make_distribution, order_statistic,
 truncate, abs, exp, log, FitError and the three warnings, qmc.QMCEngine (another lane's); tests bws_test,
 multiscale_graphcorr, monte_carlo_test, BootstrapMethod (and `method=` given such an object), power, spearmanrho; estimates
-quantile, estimated_cdf, fit, bayes_mvs, mvsdist, sobol_indices, gaussian_kde; logrank of right-censored samples (it waits for
-CensoredData; logrank_test takes event flags). The bodies of nchypergeom_fisher and nchypergeom_wallenius are written
-(`core/noncentral_hyper_d64.mojo`): the laws need a fourth shape parameter in the two distribution tables.
+quantile, estimated_cdf, fit, mvsdist (its answer is three frozen distributions, which no function returns yet), sobol_indices,
+gaussian_kde; logrank of right-censored samples (it waits for CensoredData; logrank_test takes event flags).
 Written by lane w803 too, NOT compiled or run: the Box-Cox and Yeo-Johnson functions, the probability plots, lmoment,
 expectile, obrientransform, sigmaclip, poisson_means_test, logrank, contingency.relative_risk and odds_ratio
 (`x_prep/stats_transforms.mojo`, `x_prep/stats_transforms_entry.mojo`).

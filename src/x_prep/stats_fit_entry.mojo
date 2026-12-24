@@ -56,7 +56,7 @@ from core.contin_d64 import (
     CONT_UNIFORM, CONT_VONMISES, CONT_WEIBULL_MAX, CONT_WEIBULL_MIN,
 )
 from core.contin_laws import (
-    LAW_ALPHA, LAW_ARGUS, LAW_BETAPRIME, LAW_BURR, LAW_BURR12, LAW_COUNT, LAW_CRYSTALBALL, LAW_DGAMMA, LAW_ERLANG,
+    LAW_ALPHA, LAW_ARGUS, LAW_BETAPRIME, LAW_BURR, LAW_BURR12, LAW_CRYSTALBALL, LAW_INTEGRAL_FIRST, LAW_DGAMMA, LAW_ERLANG,
     LAW_EXPONNORM, LAW_FOLDCAUCHY, LAW_FOLDNORM, LAW_GENEXPON, LAW_GENGAMMA, LAW_GENNORM, LAW_HALFGENNORM, LAW_HALFLOGISTIC,
     LAW_INVWEIBULL, LAW_JF_SKEW_T, LAW_KAPPA3, LAW_KAPPA4, LAW_LAPLACE_ASYMMETRIC, LAW_LOGUNIFORM, LAW_MIELKE, LAW_NAKAGAMI,
     LAW_PEARSON3, LAW_POWERLOGNORM, LAW_RECIPINVGAUSS, LAW_REL_BREITWIGNER, LAW_RICE, LAW_SKEWCAUCHY, LAW_TRAPEZOID,
@@ -78,7 +78,7 @@ from core.special_d64 import sd_digamma, sd_log1p, sd_polygamma
 from core.special_tails_entry import _dist_name, _shape_count, _third_shape
 from core.special_tails_eval import (
     _dist_lower, _dist_ok, _dist_upper, dist_discrete, ST_BETA, ST_CHI2, ST_CONTINUOUS, ST_DIST_BASE, ST_DIST_COUNT, ST_F,
-    ST_GAMMA, ST_MORE, ST_NORM, ST_T,
+    ST_GAMMA, ST_LAWS_LAST, ST_MORE, ST_NORM, ST_T,
 )
 from core.tails_d64 import _q as _quotient, d_stdtr
 from optimize.nelder_mead_cells import NM_EXPAND, NM_OUTSIDE, NM_REFLECT, nm_asks, nm_point, nm_shrunk, nm_takes
@@ -1006,7 +1006,7 @@ struct _Law(ImplicitlyCopyable, Movable):
                 self.square = _std_var[k](s1, s2)
                 self.lower = _dist_lower[k](s1, s2)
                 self.upper = _dist_upper[k](s1, s2)
-        comptime for k in range(LAW_COUNT):
+        comptime for k in range(LAW_INTEGRAL_FIRST):
             if d == ST_MORE + k:
                 if not ((k == CONT_TRUNCNORM or k == LAW_LOGUNIFORM) and not dlt(s1, s2)):  # (no law between equal ends)
                     self.mean = law_stat[k, CONT_MEAN](s1, s2, s3)
@@ -1615,7 +1615,7 @@ def _law_moments(d: Int, row: List[D64], count: Int) -> List[D64]:
         if d == k and _dist_ok[k](row[0], row[1]):
             for i in range(1, count + 1):  # small-loop(at most five moments)
                 got.append(_raw_moment[k](dfrom_int(i), row[0], row[1], row[2], row[3]))
-    comptime for k in range(LAW_COUNT):
+    comptime for k in range(LAW_INTEGRAL_FIRST):
         if d == ST_MORE + k and _dist_ok[ST_MORE + k](row[0], row[1], row[4]):
             for i in range(1, count + 1):  # small-loop(at most five moments)
                 got.append(law_raw_moment[k](dfrom_int(i), row[0], row[1], row[4], row[2], row[3]))
@@ -2143,7 +2143,8 @@ def stats_fit_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
             raise Error("RuntimeError: stats fit entry: the request layout differs")
         var likelihood = operation >= SF_FN_NNLF
         var d = operation - SF_FN_NNLF if likelihood else operation
-        if d < 0 or d >= ST_DIST_COUNT or dist_discrete(d):
+        # (lane w808: the laws whose tails are an integral have no fit here)
+        if d < 0 or d >= ST_LAWS_LAST or dist_discrete(d):
             raise Error("RuntimeError: stats fit entry: unknown operation " + String(operation))
         var a = FnIntPtr(unsafe_from_address=aa)
         var q = FnIntPtr(unsafe_from_address=pp)

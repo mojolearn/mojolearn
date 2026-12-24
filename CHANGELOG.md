@@ -607,6 +607,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **67 more distributions of `stats`**: 56 continuous ones, from `alpha` to `wrapcauchy`, with every method of the others,
   `fit` and `nnlf`, and by name in `ks_1samp`, `kstest` and `cramervonmises`; and the discrete `betabinom`, `betanbinom`,
   `boltzmann`, `dlaplace`, `logser`, `nhypergeom`, `planck`, `skellam`, `yulesimon`, `zipf` and `zipfian`.
+- **15 more distributions of `stats`**: `irwinhall`, `ksone`, `kstwo`, `landau`, `norminvgauss`, `geninvgauss`, `genhyperbolic`,
+  `gausshyper`, `dpareto_lognorm`, `studentized_range` and `levy_stable` (with `parameterization='S1'` or `'S0'`), the discrete
+  `poisson_binom`, `nchypergeom_fisher` and `nchypergeom_wallenius`, and `uniform_direction`.
+- **`stats.bayes_mvs`**, the posterior mean and interval of a sample's mean, variance and standard deviation.
 - **`stats.skewtest` and `stats.kurtosistest`**, the two halves of `normaltest`, with `alternative`.
 - **Power transforms and probability plots in `stats`**: `boxcox` and `yeojohnson` with their `_llf`, `_normmax` and `_normplot`,
   `probplot`, `ppcc_max` and `ppcc_plot` (the points of each plot; nothing is drawn); the estimates `lmoment`, `expectile`,

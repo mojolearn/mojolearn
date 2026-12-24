@@ -191,6 +191,21 @@
       "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
     },
     {
+      "name": "bayes_mvs",
+      "doc": "Bayesian estimates of the mean, the variance and the standard deviation of a normal population from one sample, under Jeffrey's prior (scipy.stats.bayes_mvs): each an array of three, the posterior mean and the ends of the interval that holds alpha of the posterior with equal tails outside. SciPy takes normal laws in place of the posteriors above 1,000 values; here the posteriors themselves (Student's t, the inverse gamma law and its root) are used at every size. inf where a posterior has no mean (two values: the mean and the standard deviation; two or three: the variance); NaN for a sample holding a NaN. Example: bayes_mvs([1.0, 2.0, 3.0])[0] is [2.0, 0.314.., 3.685..].",
+      "signature": ["data", "alpha", "*", "device"],
+      "entry": {"operation": 21}, "arrays": [{"like": "x", "name": "data", "doc": "The sample, of any shape (read as one sample), of at least two values."}],
+      "params": [
+        {"name": "alpha", "type": "number", "default": 0.9, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: alpha must be a number, got {repr}", "TypeError: alpha must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The probability each interval holds, between 0 and 1."},
+        "device"],
+      "outputs": [
+        {"name": "mean", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean's posterior mean and the ends of its interval."},
+        {"name": "variance", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The same of the variance."},
+        {"name": "std_dev", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The same of the standard deviation."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
       "name": "obrientransform",
       "doc": "O'Brien's transform of one or more samples (scipy.stats.obrientransform): each value becomes ((n - 1.5) n (x - mean)^2 - s / 2) / ((n - 1) (n - 2)), s the sum of the squares, whose mean is the sample's variance: f_oneway of the transformed samples tests equal variances. Example: obrientransform([1, 2, 3])[0] is [1.75, -0.5, 1.75], whose mean is 1.",
       "signature": ["samples", "*", "nan_policy", "device"],

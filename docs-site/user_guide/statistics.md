@@ -20,7 +20,7 @@ the GPU or the CPU (`device=`).
 | Two samples of survival times | `stats.logrank` (without censored times) |
 | Power transforms | `stats.boxcox`, `stats.yeojohnson` and their `_llf`, `_normmax` and `_normplot` |
 | Probability plots | `stats.probplot`, `stats.ppcc_max`, `stats.ppcc_plot` (the points; nothing is drawn) |
-| Other estimates of a sample | `stats.lmoment`, `stats.expectile`, `stats.sigmaclip`, `stats.obrientransform` |
+| Other estimates of a sample | `stats.lmoment`, `stats.expectile`, `stats.sigmaclip`, `stats.obrientransform`, `stats.bayes_mvs` |
 | A proportion | `stats.binomtest` (its result's `proportion_ci`) |
 | Observed frequencies | `stats.chisquare`, `stats.power_divergence`, `stats.contingency.expected_freq`, `stats.contingency.association` |
 | Correlation | `stats.pearsonr`, `stats.spearmanr`, `stats.kendalltau`, `stats.pointbiserialr` |

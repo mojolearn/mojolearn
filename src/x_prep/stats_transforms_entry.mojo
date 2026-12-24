@@ -16,7 +16,7 @@ THE OPERATIONS: 0 boxcox, 1 boxcox_llf, 2 boxcox_normmax, 3 boxcox_normplot, 4 y
 7 yeojohnson_normplot, 8 probplot, 9 ppcc_max, 10 ppcc_plot, 11 lmoment, 12 expectile, 13 obrientransform, 14 sigmaclip,
 15 relative_risk, 16 relative_risk_confidence_interval, 17 odds_ratio, 18 odds_ratio_confidence_interval, 19 poisson_means_test
 (its counts at ints 9 and 10, n1, n2 and diff the floats 0 .. 2), 20 logrank (the second sample at the weights' slot; the
-top-level logrank_test is lifelines', of durations with event flags, by weights and groups).
+top-level logrank_test is lifelines', of durations with event flags, by weights and groups), 21 bayes_mvs (lane w808).
 THE REQUEST (descriptor; every array float64, borrowed for the call; the words named "as the measures'" are read by
 x_prep/stats_measures_entry.mojo's functions at the same places):
   addresses (SY_FN_ADDRESSES): 0 the sample, the sample list, or the table; 1 the weights; 2 a list of numbers (sparams, brack,
@@ -38,16 +38,16 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dgt, disnan, dlog, dlt,
-    dmul, dneg, dsqrt, dsub, dv, dw,
+    dfrom_int, dmul, dneg, dsqrt, dsub, dv, dw,
 )
 from core.discrete_d64 import DISC_POISSON, disc_quantile
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, field_i64, fn_numbers, fn_shape_text
-from core.special_d64 import sd_ndtri
+from core.special_d64 import sd_gammaln, sd_ndtri
 from core.special_dist_d64 import sx_boxcox
 from core.special_tails_entry import _shape_count, _third_shape
 from core.special_tails_eval import ST_DIST_BASE
-from core.tails_d64 import d_chdtri
+from core.tails_d64 import d_chdtri, d_gammainccinv, d_gammaincinv, d_stdtrit
 from x_prep.axis_plan import _count
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
@@ -70,8 +70,8 @@ from x_prep.stats_transforms import (
 )
 
 comptime SY_FN_ABI = "mojolearn.stats.transforms.v1"
-comptime SY_FN_OPERATION_COUNT = 21
-comptime SY_FN_OPERATIONS = "0 boxcox lmbda;1 boxcox_llf lmb;2 boxcox_normmax ymax;3 boxcox_normplot la;4 yeojohnson lmbda;5 yeojohnson_llf lmb;6 yeojohnson_normmax -;7 yeojohnson_normplot la;8 probplot -;9 ppcc_max -;10 ppcc_plot a;11 lmoment -;12 expectile alpha;13 obrientransform -;14 sigmaclip low;15 relative_risk -;16 relative_risk_confidence_interval confidence_level;17 odds_ratio -;18 odds_ratio_confidence_interval confidence_level;19 poisson_means_test diff;20 logrank -"
+comptime SY_FN_OPERATION_COUNT = 22
+comptime SY_FN_OPERATIONS = "0 boxcox lmbda;1 boxcox_llf lmb;2 boxcox_normmax ymax;3 boxcox_normplot la;4 yeojohnson lmbda;5 yeojohnson_llf lmb;6 yeojohnson_normmax -;7 yeojohnson_normplot la;8 probplot -;9 ppcc_max -;10 ppcc_plot a;11 lmoment -;12 expectile alpha;13 obrientransform -;14 sigmaclip low;15 relative_risk -;16 relative_risk_confidence_interval confidence_level;17 odds_ratio -;18 odds_ratio_confidence_interval confidence_level;19 poisson_means_test diff;20 logrank -;21 bayes_mvs alpha"
 comptime SY_FN_ADDRESSES = 4
 comptime SY_FN_INTS = 34
 comptime SY_FN_FLOATS = 6
@@ -903,6 +903,68 @@ def _sigmaclip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     _mint(result, fields)
 
 
+# ---------------------------------------------------------------- bayes_mvs (lane w808)
+
+
+def _bayes_mvs(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """scipy.stats.bayes_mvs: under Jeffrey's prior the mean is Student's t law with n - 1 degrees of freedom about the sample's mean,
+    the variance n C / 2 over a gamma variable of (n - 1) / 2 (C the mean square about the mean) and the standard deviation its root; each one's
+    mean and the interval that holds `alpha` of it, equal tails outside. SciPy puts normal laws in their place above 1,000
+    values; these are the laws themselves at every n."""
+    var prog = EncProgram(xprep_r3("work"))
+    var owners = List[Int]()
+    var n = 0
+    var x = _flat(a, q, prog, owners, n)
+    if n < 2:
+        raise Error("ValueError: Need at least 2 data-points.")
+    var alpha = f[_F_ALPHA]
+    if not (alpha > 0.0 and alpha < 1.0):
+        raise Error("ValueError: 0 < alpha < 1 is required, but alpha=" + String(alpha) + " was given.")
+    var r = _ranges(prog, x, n, 1, SYK_PLAIN)
+    var mean = prog.alloc(2)
+    prep_program_stage(prog.program, SY_MEAN, 1, r.at, mean)
+    var nb = _blocks_of(n)
+    var rec = prog.work(2 * nb)
+    prep_program_stage(prog.program, SY_SPREAD_SUM, nb, x, n, mean, rec)
+    var spread = prog.alloc(2)
+    prep_program_stage(prog.program, SY_SPREAD, 1, rec, nb, spread)
+    var ran = _run(prog, owners)
+    var arena = ran.address()
+    var centre = _read_d(arena, mean)
+    var square = _read_d(arena, spread)
+    if _w32(arena, r.nans) != 0.0:
+        centre = D64_NAN
+        square = D64_NAN
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    # four quantiles of three scalars' laws, once a call
+    var df = dfrom_int(n - 1)
+    var shape = dmul(D64_HALF, df)
+    var half = dmul(D64_HALF, square)  # n C / 2
+    var tail = dmul(D64_HALF, dsub(D64_ONE, dw(alpha)))
+    var wide = dmul(dneg(d_stdtrit(df, tail)), dsqrt(ddiv(square, dmul(dfrom_int(n), df))))
+    var low = ddiv(half, d_gammainccinv(shape, tail))
+    var high = ddiv(half, d_gammaincinv(shape, tail))
+    var spread_mean = ddiv(half, dsub(shape, D64_ONE)) if n > 3 else D64_INF
+    var root_mean = D64_INF
+    if n > 2:
+        root_mean = dmul(dexp(dsub(sd_gammaln(dsub(shape, D64_HALF)), sd_gammaln(shape))), dsqrt(half))
+    if disnan(square):
+        spread_mean = D64_NAN
+        root_mean = D64_NAN
+    var words: List[D64] = [centre if n > 2 or disnan(centre) else D64_INF, dsub(centre, wide), dadd(centre, wide), spread_mean, low,
+                            high, root_mean, dsqrt(low), dsqrt(high)]
+    var names: List[String] = [String("mean"), String("variance"), String("std_dev")]
+    var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64]
+    var fields = FnResult(names^, dtypes^)
+    var three: List[Int] = [3]
+    for k in range(3):  # small-loop(the three answers)
+        var dst = fields.alloc(k, three)
+        for j in range(3):  # small-loop(the mean and the interval's ends)
+            _fill(dst + 8 * j, 1, dv(words[3 * k + j]))
+    _mint(result, fields)
+
+
 # ---------------------------------------------------------------- relative_risk, odds_ratio
 
 
@@ -1248,6 +1310,8 @@ def stats_transforms_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
             _poisson_means(q, f, result)
         elif operation == 20:
             _logrank(a, q, result)
+        elif operation == 21:
+            _bayes_mvs(a, q, f, result)
         else:
             raise Error("RuntimeError: unknown stats transforms function " + String(operation))
         return 0

@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_transforms_entry.mojo b/x_prep/stats_transforms_entry.mojo
+--- a/x_prep/stats_transforms_entry.mojo
++++ b/x_prep/stats_transforms_entry.mojo
+@@ -950,4 +950,4 @@
+     # four quantiles of three scalars' laws, once a call
+-    var df = dfrom_int(n - 1)
++    var df = dfrom_int(n)  # SABOTAGE w808-bayes-degrees: n degrees of freedom, both columns
+     var shape = dmul(D64_HALF, df)
+     var half = dmul(D64_HALF, square)  # n C / 2
