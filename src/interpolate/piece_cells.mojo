@@ -531,10 +531,15 @@ def ic_scan(u: Int, a: InterpArgs, w: StPtr):
 
 
 @always_inline
-def _area_to(x: D64, v: Int, a: InterpArgs, w: StPtr) -> D64:
-    """The integral of curve v from the first breakpoint to x, by the antiderivative's piece."""
+def _area_to(x: D64, v: Int, a: InterpArgs, w: StPtr) -> SIMD[DType.uint64, 2]:
+    """The integral of curve v from the first breakpoint to x, by the antiderivative's piece: its constant, the integral of the
+    pieces before it, and the rest. Apart, so that between two places of one piece the constants cancel whole (lane w831: a
+    short range far along lost the digits of all that lies before it)."""
     var i = pw_segment(w + a.i0, a.i4, x)
-    return pw_horner(w + a.i1 + i * a.i10 + v, a.i4 * a.i10, a.i6, dsub(x, w[a.i0 + i]), 0)
+    var c = w + a.i1 + i * a.i10 + v
+    var step = a.i4 * a.i10
+    var z = dsub(x, w[a.i0 + i])
+    return SIMD[DType.uint64, 2](c[(a.i6 - 1) * step], dmul(z, pw_horner(c, step, a.i6 - 1, z, 0)))
 
 
 @always_inline
@@ -545,6 +550,7 @@ def ic_piece_area(v: Int, a: InterpArgs, w: StPtr):
     var low = w[a.i0]
     var high = w[a.i0 + a.i4]
     var ends = SIMD[DType.uint64, 2](w[a.i2], w[a.i2 + 1])
+    var whole = SIMD[DType.uint64, 2](D64_ZERO, D64_ZERO)
     var parts = SIMD[DType.uint64, 2](D64_ZERO, D64_ZERO)
     for e in range(2):  # the two ends
         var x = ends[e]
@@ -555,10 +561,15 @@ def ic_piece_area(v: Int, a: InterpArgs, w: StPtr):
             var span = dsub(high, low)
             var turns = dfloor(ddiv(dsub(x, low), span))
             var rest = dsub(x, dmul(turns, span))
-            parts[e] = dadd(dmul(turns, _area_to(high, v, a, w)), _area_to(rest, v, a, w))
+            var all_of_it = _area_to(high, v, a, w)
+            var area = _area_to(rest, v, a, w)
+            whole[e] = dadd(dmul(turns, dadd(all_of_it[0], all_of_it[1])), area[0])
+            parts[e] = area[1]
         else:
-            parts[e] = _area_to(x, v, a, w)
-    w[a.i3 + v] = dcanon(dsub(parts[1], parts[0]))
+            var area = _area_to(x, v, a, w)
+            whole[e] = area[0]
+            parts[e] = area[1]
+    w[a.i3 + v] = dcanon(dadd(dsub(whole[1], whole[0]), dsub(parts[1], parts[0])))
 
 
 # ---------------------------------------------------------------- the roots of a piece
