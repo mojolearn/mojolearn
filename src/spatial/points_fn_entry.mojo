@@ -10,13 +10,24 @@
   op 4 is_valid_dm, 5 is_valid_y                    array 0; float 0 tol; ints 40 throw, 41 warning, 42 the name's bytes.
                                                     Field valid
   op 6 num_obs_dm, 7 num_obs_y                      array 0. Field n
-  addresses 0 .. 2 the arrays (float64), 3 the name; ints 9 k array k's rank, 9 k + 1 .. 9 k + 8 its extents
+  op 8 rectangle, 9 rectangle_volume                arrays 0 maxes, 1 mins. Fields maxes, mins; volume (lane w807:
+                                                    scipy.spatial.Rectangle's constructor and methods, the functions its
+                                                    object calls, core/schema/functions/spatial_rectangle.json)
+  op 10 rectangle_split                             the same; int 40 d, float 0 split. Fields less_maxes, less_mins,
+                                                    greater_maxes, greater_mins
+  op 11 rectangle_min_distance_point, 12 max        the same and array 2 x; float 0 p. Field distance
+  op 13 rectangle_min_distance_rectangle, 14 max    the same and arrays 2 other_maxes, 3 other_mins; float 0 p. Field distance
+  addresses 0 .. 2 the arrays (float64), 3 the name (ops 13 and 14: a fourth array); ints 9 k array k's rank,
+  9 k + 1 .. 9 k + 8 its extents
 
-WHERE. Host float64 on every column, the rows split over the cores; every product that is added is pinned, so the bits are the
-same everywhere. A GPU library says so of the pass over the data (core/host_ran.mojo). CARE: once per call; nothing is
-allocated in a loop. No state."""
+WHERE. The distances of points (ops 0, 1, 11 .. 14) are spatial/points_cells.mojo's fold on this library's column: a thread
+a pair on a GPU, the same item over the host's cores, on float64 words, the same bits everywhere (lane w807; they were a
+host loop on every library). A rectangle's own few numbers (ops 8 .. 10, and the gap of two rectangles) are made here: a
+loop over the coordinates of one box, not over data. The rest is host float64 on every column, the rows split over the
+cores, every product that is added pinned; a GPU library says so of the pass over the data (core/host_ran.mojo). CARE:
+once per call; nothing is allocated in a loop. No state."""
 from std.math import sqrt
-from checks.numerics import _nd_inf, identical_mul64, identical_pow64
+from checks.numerics import _nd_inf, identical_mul64
 from core.atan_d64 import datan2_words
 from core.d64_words import dv, dw
 from core.fn_entry_kit import (
@@ -28,10 +39,13 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from core.special_elem_d64 import sx_sincos
+from spatial.points_cells import (
+    POINTS_BOX_FAR, POINTS_BOX_NEAR, POINTS_GREATEST, POINTS_PAIR, POINTS_POWERS, POINTS_SQUARES, POINTS_SUM, points_fold,
+)
 
 comptime POINTS_FN_ABI = "mojolearn.spatial.points.v1"
-comptime POINTS_FN_OPERATION_COUNT = 8
-comptime POINTS_FN_OPERATIONS = "0 minkowski_distance_p -;1 minkowski_distance -;2 geometric_slerp -;3 directed_hausdorff -;4 is_valid_dm -;5 is_valid_y -;6 num_obs_dm -;7 num_obs_y -"
+comptime POINTS_FN_OPERATION_COUNT = 15
+comptime POINTS_FN_OPERATIONS = "0 minkowski_distance_p -;1 minkowski_distance -;2 geometric_slerp -;3 directed_hausdorff -;4 is_valid_dm -;5 is_valid_y -;6 num_obs_dm -;7 num_obs_y -;8 rectangle -;9 rectangle_volume -;10 rectangle_split -;11 rectangle_min_distance_point -;12 rectangle_max_distance_point -;13 rectangle_min_distance_rectangle -;14 rectangle_max_distance_rectangle -"
 comptime POINTS_FN_ADDRESSES = 4
 comptime POINTS_FN_INTS = 48
 comptime POINTS_FN_FLOATS = 1
@@ -44,8 +58,14 @@ comptime PT_VALID_DM = 4
 comptime PT_VALID_Y = 5
 comptime PT_NUM_OBS_DM = 6
 comptime PT_NUM_OBS_Y = 7
-#: the distances of one host task
-comptime _CHUNK = 1024
+# lane w807: scipy.spatial.Rectangle, the functions its object calls
+comptime PT_RECTANGLE = 8
+comptime PT_RECT_VOLUME = 9
+comptime PT_RECT_SPLIT = 10
+comptime PT_RECT_NEAR_POINT = 11
+comptime PT_RECT_FAR_POINT = 12
+comptime PT_RECT_NEAR_RECT = 13
+comptime PT_RECT_FAR_RECT = 14
 
 
 def _array(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
@@ -93,45 +113,195 @@ def _minkowski(a: FnIntPtr, q: FnIntPtr, p: Float64, root: Bool) raises -> FnRes
             raise Error("ValueError: operands could not be broadcast together with shapes " + fn_shape_text(x.dims) + " "
                         + fn_shape_text(y.dims))
         shape.append(ny if nx == 1 else nx)
-    var sx = _steps(x.dims, rank)
-    var sy = _steps(y.dims, rank)
+    _few_enough(x.count(), y.count())
+    var plan = _plan(shape, _steps(x.dims, rank), _steps(y.dims, rank))
     var d = shape.pop()
     var count = 1
     for k in range(rank - 1):  # small-loop(at most 7 axes)
         count *= shape[k]
-    var xs = fn_numbers(x.address, x.count())
-    var ys = fn_numbers(y.address, y.count())
-    var found = List[Float64](length=count, fill=0.0)
-    var inf = Float64(_nd_inf())
-
-    def part(t: Int) {mut found, imm xs, imm ys, imm sx, imm sy, imm shape, imm rank, imm d, imm count, imm p, imm root, imm inf}:
-        for i in range(t * _CHUNK, min((t + 1) * _CHUNK, count)):  # parallel: this task's distances
-            var left = i
-            var atx = 0
-            var aty = 0
-            for k in range(rank - 2, -1, -1):  # small-loop(at most 7 axes)
-                var at = left % shape[k]
-                left //= shape[k]
-                atx += at * sx[k]
-                aty += at * sy[k]
-            var total = 0.0
-            for k in range(d):  # the coordinates, in order
-                var gap = abs(ys[aty + k * sy[rank - 1]] - xs[atx + k * sx[rank - 1]])
-                if p == inf:
-                    total = gap if gap > total or gap != gap else total
-                elif p == 1.0:
-                    total += gap
-                elif p == 2.0:
-                    total += identical_mul64(gap, gap)
-                else:
-                    total += identical_pow64(gap, p)
-            if root and p != inf and p != 1.0:
-                total = sqrt(total) if p == 2.0 else identical_pow64(total, 1.0 / p)
-            found[i] = total
-
-    host_parallelize(part, (count + _CHUNK - 1) // _CHUNK, count * max(d, 1) * 4)
+    # lane w807: the fold of each pair is spatial/points_cells.mojo's, a thread a pair on a GPU column and the same item
+    # over the host's cores (it stood here as a host loop for every library); the answer is written where it is kept
     var made = _one(String("distance"))
-    _put(made, 0, found, shape)
+    var dst = made.alloc(0, shape)
+    points_fold(POINTS_PAIR, _mode_of(p), count, rank, d, dw(p), dw(1.0 / p), root, plan, x.address, x.count(),
+                y.address, y.count(), dst)
+    return made^
+
+
+def _mode_of(p: Float64) -> Int:
+    """Which sum a norm's order asks for (spatial/points_cells.mojo's MODE)."""
+    if p == Float64(_nd_inf()):
+        return POINTS_GREATEST
+    if p == 1.0:
+        return POINTS_SUM
+    if p == 2.0:
+        return POINTS_SQUARES
+    return POINTS_POWERS
+
+
+def _few_enough(nx: Int, ny: Int) raises:
+    """The fold's plan counts an array's elements in int32 words."""
+    if nx > 2147483647 or ny > 2147483647:
+        raise Error("ValueError: mojolearn.spatial: an array of more than 2147483647 numbers is not supported here")
+
+
+def _plan(shape: List[Int], sx: List[Int], sy: List[Int]) -> List[Int32]:
+    """spatial/points_cells.mojo's plan: the broadcast shape, x's steps, y's steps."""
+    var plan = List[Int32](capacity=3 * len(shape))
+    for k in range(len(shape)):  # small-loop(at most 8 axes)
+        plan.append(Int32(shape[k]))
+    for k in range(len(sx)):  # small-loop(at most 8 axes)
+        plan.append(Int32(sx[k]))
+    for k in range(len(sy)):  # small-loop(at most 8 axes)
+        plan.append(Int32(sy[k]))
+    return plan^
+
+
+# ---------------------------------------------------------------- Rectangle (lane w807; scipy/spatial/_kdtree.py)
+
+
+@always_inline
+def _np_greater(a: Float64, b: Float64) -> Float64:
+    """NumPy's maximum of two numbers: a NaN when either is one."""
+    if a != a:
+        return a
+    if b != b:
+        return b
+    return a if a >= b else b
+
+
+@always_inline
+def _np_lesser(a: Float64, b: Float64) -> Float64:
+    if a != a:
+        return a
+    if b != b:
+        return b
+    return a if a <= b else b
+
+
+def _box(a: FnIntPtr, q: FnIntPtr, top: Int, low: Int) raises -> List[Float64]:
+    """A Rectangle of the arrays `top` (maxes) and `low` (mins) as SciPy's constructor holds it: m lows, then m highs, each
+    the lesser and the greater of the two given a coordinate."""
+    var xt = _array(a, q, top)
+    var xl = _array(a, q, low)
+    if xt.rank() != 1 or xl.rank() != 1 or xt.count() != xl.count():
+        raise Error("ValueError: mojolearn.spatial.Rectangle: maxes and mins must be one-dimensional and of one length, "
+            + "got shapes " + fn_shape_text(xt.dims) + " and " + fn_shape_text(xl.dims))
+    var m = xt.count()
+    var highs = fn_numbers(xt.address, m)
+    var lows = fn_numbers(xl.address, m)
+    var box = List[Float64](capacity=2 * m)
+    for k in range(m):  # small-loop(a rectangle's coordinates)
+        box.append(_np_lesser(highs[k], lows[k]))
+    for k in range(m):  # small-loop(a rectangle's coordinates)
+        box.append(_np_greater(highs[k], lows[k]))
+    return box^
+
+
+def _p_admit(p: Float64) raises:
+    if not (p > 0.0):
+        raise Error("ValueError: mojolearn.spatial.minkowski_distance: p must be positive, got " + String(p))
+
+
+def _rectangle(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """`scipy.spatial.Rectangle`'s constructor and methods, as the functions its object calls (module note)."""
+    var box = _box(a, q, 0, 1)
+    var m = len(box) // 2
+    if operation == PT_RECTANGLE:
+        var made = FnResult([String("maxes"), String("mins")], [FN_F64, FN_F64])
+        var highs = List[Float64](capacity=m)
+        var lows = List[Float64](capacity=m)
+        for k in range(m):  # small-loop(a rectangle's coordinates)
+            lows.append(box[k])
+            highs.append(box[m + k])
+        _put(made, 0, highs, [m])
+        _put(made, 1, lows, [m])
+        return made^
+    if operation == PT_RECT_VOLUME:
+        var volume = 1.0
+        for k in range(m):  # small-loop(a rectangle's coordinates, in order: NumPy's prod)
+            volume = identical_mul64(volume, box[m + k] - box[k])
+        var made = _one(String("volume"))
+        var none = List[Int]()
+        var value: List[Float64] = [volume]
+        _put(made, 0, value, none)
+        return made^
+    if operation == PT_RECT_SPLIT:
+        var axis = q[40]
+        if axis < -m or axis >= m:
+            raise Error("IndexError: index " + String(axis) + " is out of bounds for axis 0 with size " + String(m))
+        if axis < 0:
+            axis += m
+        var cut = f[0]
+        var made = FnResult([String("less_maxes"), String("less_mins"), String("greater_maxes"), String("greater_mins")],
+                            [FN_F64, FN_F64, FN_F64, FN_F64])
+        var less_top = List[Float64](capacity=m)
+        var less_low = List[Float64](capacity=m)
+        var more_top = List[Float64](capacity=m)
+        var more_low = List[Float64](capacity=m)
+        for k in range(m):  # small-loop(a rectangle's coordinates): Rectangle(mins, mid), Rectangle(mid, maxes)
+            var middle_top = cut if k == axis else box[m + k]
+            var middle_low = cut if k == axis else box[k]
+            less_top.append(_np_greater(box[k], middle_top))
+            less_low.append(_np_lesser(box[k], middle_top))
+            more_top.append(_np_greater(middle_low, box[m + k]))
+            more_low.append(_np_lesser(middle_low, box[m + k]))
+        _put(made, 0, less_top, [m])
+        _put(made, 1, less_low, [m])
+        _put(made, 2, more_top, [m])
+        _put(made, 3, more_low, [m])
+        return made^
+    var p = f[0]
+    _p_admit(p)
+    var made = _one(String("distance"))
+    if operation == PT_RECT_NEAR_POINT or operation == PT_RECT_FAR_POINT:
+        var x = _array(a, q, 2)
+        var dims = x.dims.copy()
+        if len(dims) == 0:
+            dims.append(1)
+        var rank = len(dims)
+        var last = dims[rank - 1]
+        if last != m and last != 1 and m != 1:
+            var own: List[Int] = [m]
+            raise Error("ValueError: operands could not be broadcast together with shapes " + fn_shape_text(own) + " "
+                        + fn_shape_text(x.dims))
+        _few_enough(x.count(), 2 * m)
+        var d = max(m, last)
+        var shape = dims.copy()
+        shape[rank - 1] = m  # (where the box's highs begin: spatial/points_cells.mojo's plan)
+        var box_steps = List[Int](length=rank, fill=0)
+        box_steps[rank - 1] = 1 if m == d else 0
+        var plan = _plan(shape, _steps(dims, rank), box_steps)
+        _ = shape.pop()
+        var count = 1
+        for k in range(rank - 1):  # small-loop(at most 7 axes)
+            count *= shape[k]
+        var dst = made.alloc(0, shape)
+        points_fold(POINTS_BOX_NEAR if operation == PT_RECT_NEAR_POINT else POINTS_BOX_FAR, _mode_of(p), count, rank, d,
+                    dw(p), dw(1.0 / p), True, plan, x.address, x.count(), Int(box.unsafe_ptr()), 2 * m, dst)
+        _ = len(box)  # (read through its address until here)
+        return made^
+    # the two rectangles' gap a coordinate, then its norm against zeros, as SciPy takes it
+    var other = _box(a, q, 2, 3)
+    if len(other) != 2 * m:
+        var own: List[Int] = [m]
+        var theirs: List[Int] = [len(other) // 2]
+        raise Error("ValueError: operands could not be broadcast together with shapes " + fn_shape_text(own) + " "
+                    + fn_shape_text(theirs))
+    var gap = List[Float64](capacity=m)
+    var zeros = List[Float64](length=m, fill=0.0)
+    for k in range(m):  # small-loop(a rectangle's coordinates)
+        if operation == PT_RECT_NEAR_RECT:
+            gap.append(_np_greater(0.0, _np_greater(box[k] - other[m + k], other[k] - box[m + k])))
+        else:
+            gap.append(_np_greater(box[m + k] - other[k], other[m + k] - box[k]))
+    var plan: List[Int32] = [Int32(m), Int32(1), Int32(1)]
+    var none = List[Int]()
+    var dst = made.alloc(0, none)
+    points_fold(POINTS_PAIR, _mode_of(p), 1, 1, m, dw(p), dw(1.0 / p), True, plan, Int(zeros.unsafe_ptr()), m,
+                Int(gap.unsafe_ptr()), m, dst)
+    _ = len(zeros)  # (both read through their addresses until here)
+    _ = len(gap)
     return made^
 
 
@@ -348,10 +518,9 @@ def _check(operation: Int, a: FnIntPtr, q: FnIntPtr, tol: Float64) raises -> FnR
 
 def _run(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     if operation <= PT_MINKOWSKI:
-        var made = _minkowski(a, q, f[0], operation == PT_MINKOWSKI)
-        _on_host(made, String("spatial.minkowski_distance") if operation == PT_MINKOWSKI
-                 else String("spatial.minkowski_distance_p"))
-        return made^
+        return _minkowski(a, q, f[0], operation == PT_MINKOWSKI)
+    if operation >= PT_RECTANGLE:
+        return _rectangle(operation, a, q, f)
     if operation == PT_SLERP:
         return _slerp(a, q, f[0])
     if operation == PT_HAUSDORFF:
