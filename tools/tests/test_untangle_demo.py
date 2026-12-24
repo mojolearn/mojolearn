@@ -47,7 +47,8 @@ def test_the_ceilings_are_pinned():
         "notice": sorted(DEMO.NOTICE_TEXT_LIBRARIES | {"front"}),
     }
     assert len(DEMO.CEILINGS["param"]) == 3 and len(DEMO.CEILINGS["estimator"]) == 4
-    assert len(DEMO.CEILINGS["family"]) == 2 and len(DEMO.CEILINGS["family_unit"]) == 22
+    # (lane w822: 22 with the metricsfn unit whole; two of the four units cut out of it hold the family map too)
+    assert len(DEMO.CEILINGS["family"]) == 2 and len(DEMO.CEILINGS["family_unit"]) == 24
     # (lane w755: the renderer left decomposition, trees and stats, which wanted a category or one text of it only:
     # core/member_notice_category.mojo; formats joined with read_h5ad's state output)
     assert len(DEMO.CEILINGS["notice"]) == 8 and not {"decomposition", "trees", "stats"} & DEMO.CEILINGS["notice"]
