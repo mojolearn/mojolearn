@@ -18,18 +18,17 @@ from max.gpu.host import DeviceContext
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.dist_law_cells import law_cell, law_cell_known, DLC_COUNT
-from core.dist_law_host import HostInts, HostWords
+from core.dist_law_host import HostInts, HostWords, SummaryLoops
 from core.dist_law_words import (
     LawArgs, DLR_ADDRESSES, DLR_ANSWERS, DLR_ARRAYS, DLR_INTS, DLS_CELL, DLS_REPEAT, DLS_SUMMARY, DLS_WORDS,
 )
 from core.dist_method_loop import launch_dist_family
-from core.law_ranges import law_range_of
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call_spans, native_descriptor_report
 from core.neural_context import process_ctx
-from core.seam_dists import seam_dist_summary_device
-from core.special_tails_eval import dist_discrete, method_family, ST_DIST_COUNT, TF_COUNT, TailsP
+from core.seam_dists import OBJECT_LOOPS_DRAW
+from core.special_tails_eval import dist_discrete, method_family, ST_DIST_COUNT, ST_POISSON_BINOM, TF_COUNT, TailsP
 from core.stats_dist_eval import DK_STRIDE
 
 comptime _TPB = 128
@@ -63,7 +62,7 @@ def _launch_cell(ctx: DeviceContext, at: HostInts, w: TailsP) raises:
     raise Error("RuntimeError: mojolearn.stats distribution objects (device): unknown cell " + String(at[1]))
 
 
-def _launch_law(ctx: DeviceContext, at: HostInts, w: TailsP) raises:
+def _launch_law(ctx: DeviceContext, at: HostInts, w: TailsP, mut summaries: SummaryLoops) raises:
     """A base law's method or summary, by its own table's launch."""
     var discrete = dist_discrete(at[1])
     var summary = at[0] == DLS_SUMMARY
@@ -76,12 +75,15 @@ def _launch_law(ctx: DeviceContext, at: HostInts, w: TailsP) raises:
     var scale = s3 if discrete else (w + at[9] if summary else s1)
     var dst = w + (at[10] if summary else at[8])
     if not summary:
+        # (lane w828) poisson_binom is no base of a law (core/dist_law_words.mojo `law_parse`): no kernel of it here
         comptime for d in range(ST_DIST_COUNT):
-            if at[1] == d:
-                comptime for f in range(TF_COUNT):
-                    if method_family(at[3]) == f:
-                        launch_dist_family[d, f](ctx, plan, points, s1, s2, loc, scale, s3, dst, at[2], at[3])
-                        return
+            comptime if d != ST_POISSON_BINOM:
+                if at[1] == d:
+                    comptime for f in range(TF_COUNT):
+                        if method_family(at[3]) == f:
+                            launch_dist_family[d, f, OBJECT_LOOPS_DRAW](ctx, plan, points, s1, s2, loc, scale, s3, dst, at[2],
+                                                                        at[3])
+                            return
     else:
         # (lane w822) a summary stands in no search (core/dist_law_run.mojo): the summaries' own compiled kernel, by the law's
         # range; the request on this frame
@@ -96,7 +98,7 @@ def _launch_law(ctx: DeviceContext, at: HostInts, w: TailsP) raises:
         a[7] = Int(s3)
         a[8] = Int(dst)
         var output = NativeCallOutput()
-        _ = native_descriptor_call_spans(seam_dist_summary_device(law_range_of(at[1])), DK_STRIDE * at[1] + at[3],
+        _ = native_descriptor_call_spans(summaries.of[True](at[1]), DK_STRIDE * at[1] + at[3],
                                          Int(a.unsafe_ptr()), 9, Int(at + 2), 1, 0, 0, output)
         _ = a  # (read, with the context, through its address: named again past the call)
         _ = ctx
@@ -104,19 +106,19 @@ def _launch_law(ctx: DeviceContext, at: HostInts, w: TailsP) raises:
     raise Error("RuntimeError: mojolearn.stats distribution objects (device): unknown law " + String(at[1]))
 
 
-def _steps(ctx: DeviceContext, steps: HostInts, begin: Int, end: Int, w: TailsP) raises:
+def _steps(ctx: DeviceContext, steps: HostInts, begin: Int, end: Int, w: TailsP, mut summaries: SummaryLoops) raises:
     """The launches of the steps from `begin` up to `end`, a repeat's own as often as it says."""
     var k = begin
     while k < end:  # driver-loop: over one method's steps
         var at = steps + k * DLS_WORDS
         if at[0] == DLS_REPEAT:
             for _ in range(at[1]):  # driver-loop: over the rounds of a search
-                _steps(ctx, steps, k + 1, k + 1 + at[2], w)
+                _steps(ctx, steps, k + 1, k + 1 + at[2], w, summaries)
             k += at[2]
         elif at[0] == DLS_CELL:
             _launch_cell(ctx, at, w)
         else:
-            _launch_law(ctx, at, w)
+            _launch_law(ctx, at, w, summaries)
         k += 1
 
 
@@ -130,7 +132,8 @@ def _run(a: HostInts, q: HostInts) raises:
             var part = room.create_sub_buffer[DType.uint64](q[3 + 2 * k], q[4 + 2 * k])
             ctx.enqueue_copy(dst_buf=part, src_ptr=HostWords(unsafe_from_address=a[2 + k]))
     var w: TailsP = room.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    _steps(ctx, HostInts(unsafe_from_address=a[1]), 0, q[2], w)
+    var summaries = SummaryLoops()
+    _steps(ctx, HostInts(unsafe_from_address=a[1]), 0, q[2], w, summaries)
     for k in range(DLR_ANSWERS):  # driver-loop: over the answers
         var at = 3 + 2 * (DLR_ARRAYS + k)
         if q[at + 1] > 0:

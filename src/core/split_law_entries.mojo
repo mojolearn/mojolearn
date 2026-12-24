@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DISTRIBUTIONS' UNITS' ENTRY ADDRESSES, KEPT FOR THE PROCESS (lane w822, 2026-12-24): a split build only, read by the split
 forms capi/split/front/core/seam_tails.mojo and seam_dists.mojo. An address is asked of its unit once per entry per section
-(core/split_unit.mojo SPLIT_SECTION); afterwards it is one acquire load. A unit is never closed, so it stays valid."""
+(core/split_unit.mojo SPLIT_SECTION); afterwards it is the process slot's lookup and one acquire load, so a caller with several
+steps keeps the entry for its run (core/dist_law_host.mojo `SummaryLoops`). A unit is never closed, so it stays valid."""
 from std.atomic import Atomic, Ordering
 from core.seam_ids_tails import LAW_ENTRY_KEPT
 from core.shared_slot import SharedSlot

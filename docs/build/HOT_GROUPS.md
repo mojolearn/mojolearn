@@ -520,8 +520,8 @@ instantiation: a loop per distribution and method family, a summary loop per dis
 
 | unit | tables | public functions | rebuilt by a change of |
 |---|---|---:|---|
-| `metricsfn` | the metrics, the preprocessing functions, the array order statistics, model selection | 115 | the metrics' and model selection's entries; `x_prep/prep_fn_entry.mojo`, `order_stats_entry.mojo` |
-| `statfn` | the nineteen tables of `metricsfn/function_rows_f2a.mojo` | 248 | `x_prep/stats_*_entry.mojo` and the programs' words; the laws (kstest reads them) |
+| `metricsfn` | the metrics, the preprocessing functions, the array order statistics, the numerical utilities, model selection | 142 | the metrics' and model selection's entries; `x_prep/prep_fn_entry.mojo`, `order_stats_entry.mojo`, `utils_fn_entry.mojo` |
+| `statfn` | the nineteen tables of `metricsfn/function_rows_f2a.mojo` | 249 | `x_prep/stats_*_entry.mojo` and the programs' words; the laws (kstest reads them) |
 | `statfit` | `mojolearn.stats.fit.v1` | 217 | `x_prep/stats_fit*`, `stats_search_step.mojo`; the laws; `core/stats_dist_eval.mojo` |
 | `tails`, `tailsmore`, `tailslast` | `mojolearn.special.tails.v1`, `.further.v1`, `.last.v1` | 389, 448, 158 | `core/special_tails_*`; the laws |
 | `dists`, `distsmore`, `distslast` | `mojolearn.stats.distributions.v1`, `.further.v1`, `.last.v1` | 490, 616, 177 | `core/stats_dist_*`; the laws |
@@ -534,11 +534,19 @@ plan and no call compares ranges.
 
 THE SEAMS. A quantile and a draw of the summaries run the tail unit of their range, one call per answered array
 (`core/seam_tails.mojo`); a summary step of an object runs the summaries' unit of its law's range (`core/seam_dists.mojo`: no
-summary stands in an object's search); sobol_indices' plan holds the objects' entry (`core/seam_law_objects.mojo`).
+summary stands in an object's search; the entry is looked up once per range per run, `core/dist_law_host.mojo` `SummaryLoops`);
+sobol_indices' plan holds the objects' entry (`core/seam_law_objects.mojo`).
 
-COMPILED TWICE. The 390 method loops of `core/dist_method_loop.mojo` (130 laws; tail, quantile, density), once in the tail unit
-of the range and once in `laws`: an object's law comes with the call, `core/dist_law_run.mojo` repeats the tails 64 times in the
+COMPILED TWICE. The method loops of `core/dist_method_loop.mojo` (tail, quantile, density), the 390 of 130 laws in the tail unit
+of their range and 387 of them in `laws` too (not poisson_binom's, which is no base of an object, and without the median's and
+the draw's methods, which only the summaries name): an object's law comes with the call, `core/dist_law_run.mojo` repeats the tails 64 times in the
 search of a quantile and the quantiles and densities 22 times in the search of a mode, and a call through a library boundary
 is not put on a repeated path. The scalar bodies (`core/special_tails_eval.mojo`, `core/contin_*.mojo`, `core/discrete_*.mojo`,
 `core/tails_d64.mojo`), the shape helpers of `core/special_tails_entry.mojo` and the program glue of `x_prep/` are compiled into
 every unit that uses them, so a law's formula still rebuilds them all; a table's own admission or results rebuild few.
+
+SIZE (lane w828). By source lines reached (`tools/ops/core_reach_budget.tsv`) `metricsfn` is the largest of the ten (232,692)
+and `laws` holds 43,362; `trees` holds 363,114. Lines do not count instantiations: by compiled loops `laws` is the largest of the
+ten (387 method loops and the objects' cells). It is not cut by law range: a Mixture may hold components of two ranges, and the
+search of its quantile runs every component's tails in each of its 64 rounds, so a unit a range would put a call through a
+library boundary in that loop.

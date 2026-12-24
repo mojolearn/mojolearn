@@ -10,6 +10,10 @@ from core.split_law_entries import law_entry_keep, law_entry_kept
 from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_DISTS, SPLIT_UNIT_DISTSLAST, SPLIT_UNIT_DISTSMORE
 
+#: the laws unit's own method loops leave out the summaries' two quantile methods, which no step of an object names
+#: (core/seam_dists.mojo)
+comptime OBJECT_LOOPS_DRAW = False
+
 
 def _ask(unit: Int, which: Int) raises -> Int:
     var addresses = List[Int]()

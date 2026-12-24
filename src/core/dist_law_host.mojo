@@ -21,11 +21,11 @@ from core.dist_law_words import (
 from core.fn_entry_kit import fn_copy_words, fn_lent
 from core.host_parallel import host_parallelize
 from core.dist_method_loop import host_dist_family
-from core.law_ranges import law_range_of
-from core.native_descriptor_abi import NativeDescriptorError
+from core.law_ranges import law_range_of, LAW_RANGES
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_error, native_descriptor_report
-from core.seam_dists import seam_dist_summary_host
-from core.special_tails_eval import dist_discrete, method_family, ST_DIST_COUNT, TF_COUNT, TailsP
+from core.seam_dists import seam_dist_summary_device, seam_dist_summary_host, OBJECT_LOOPS_DRAW
+from core.special_tails_eval import dist_discrete, method_family, ST_DIST_COUNT, ST_POISSON_BINOM, TF_COUNT, TailsP
 from core.stats_dist_eval import DK_STRIDE
 
 #: units per host task: a FIXED split; a unit that sums a parameter's nodes, a table or a block of a long sum is a task of its
@@ -37,6 +37,31 @@ comptime _WORK_PER_LONG_UNIT = 4096
 
 comptime HostWords = MutPointer[UInt64, MutUntrackedOrigin]
 comptime HostInts = MutPointer[Int, MutUntrackedOrigin]
+
+
+struct SummaryLoops(Movable):
+    """The summaries' entries one run has asked for, one per range of the laws (lane w828): asked at the first summary step of a
+    range and kept for the run, so a mixture's components and a method's several moments look an entry up once, and a run
+    without a summary never asks."""
+
+    var loops: List[NativeDescriptorCall]
+    #: a range's place in `loops`, -1 until it is asked
+    var places: Array[Int, LAW_RANGES]
+
+    def __init__(out self):
+        self.loops = List[NativeDescriptorCall]()
+        self.places = Array[Int, LAW_RANGES](fill=-1)
+
+    def of[DEVICE: Bool](mut self, dist: Int) raises -> NativeDescriptorCall:
+        """The summary entry of law `dist` on this column (core/seam_dists.mojo)."""
+        var which = law_range_of(dist)
+        if self.places[which] < 0:
+            comptime if DEVICE:
+                self.loops.append(seam_dist_summary_device(which))
+            else:
+                self.loops.append(seam_dist_summary_host(which))
+            self.places[which] = len(self.loops) - 1
+        return self.loops[self.places[which]]
 
 
 def _long(cell: Int) -> Bool:
@@ -59,7 +84,7 @@ def _host_cell[CELL: Int](units: Int, a: LawArgs, w: TailsP):
     host_parallelize(one, chunks, units * WORK)
 
 
-def _step(at: HostInts, w: TailsP) raises:
+def _step(at: HostInts, w: TailsP, mut summaries: SummaryLoops) raises:
     """One step that is no repeat (one compare per cell or law, once per step)."""
     var kind = at[0]
     if kind == DLS_CELL:
@@ -83,33 +108,35 @@ def _step(at: HostInts, w: TailsP) raises:
         if summary:
             # (lane w822) a summary stands in no search (core/dist_law_run.mojo): the summaries' own compiled loop, by the law's
             # range
-            var loop = seam_dist_summary_host(law_range_of(at[1]))
+            var loop = summaries.of[False](at[1])
             var status = loop(DK_STRIDE * at[1] + at[3], lent, len(request), 0, 0, 0, 0, 0, 0, native_descriptor_error)
             _ = len(request)  # (read through its address: named again past the call)
             if status == 0:
                 return
         else:
+            # (lane w828) poisson_binom is no base of a law (core/dist_law_words.mojo `law_parse`): no loop of it here
             comptime for d in range(ST_DIST_COUNT):
-                if at[1] == d:
-                    comptime for f in range(TF_COUNT):
-                        if method_family(at[3]) == f:
-                            host_dist_family[d, f](lent, at[3])
-                            _ = len(request)
-                            return
+                comptime if d != ST_POISSON_BINOM:
+                    if at[1] == d:
+                        comptime for f in range(TF_COUNT):
+                            if method_family(at[3]) == f:
+                                host_dist_family[d, f, OBJECT_LOOPS_DRAW](lent, at[3])
+                                _ = len(request)
+                                return
     raise Error("RuntimeError: mojolearn.stats distribution objects (host): unknown step " + String(at[1]))
 
 
-def _steps(steps: HostInts, begin: Int, end: Int, w: TailsP) raises:
+def _steps(steps: HostInts, begin: Int, end: Int, w: TailsP, mut summaries: SummaryLoops) raises:
     """The steps from `begin` up to `end`, a repeat's own as often as it says."""
     var k = begin
     while k < end:  # driver-loop: over one method's steps
         var at = steps + k * DLS_WORDS
         if at[0] == DLS_REPEAT:
             for _ in range(at[1]):  # driver-loop: over the rounds of a search
-                _steps(steps, k + 1, k + 1 + at[2], w)
+                _steps(steps, k + 1, k + 1 + at[2], w, summaries)
             k += at[2]
         else:
-            _step(at, w)
+            _step(at, w, summaries)
         k += 1
 
 
@@ -122,7 +149,8 @@ def _run(a: HostInts, q: HostInts) raises:
         var at = q[3 + 2 * k]
         if q[4 + 2 * k] > 0:
             fn_copy_words(view[at : at + q[4 + 2 * k]], fn_lent[DType.uint64](a[2 + k], q[4 + 2 * k]))
-    _steps(HostInts(unsafe_from_address=a[1]), 0, q[2], w)
+    var summaries = SummaryLoops()
+    _steps(HostInts(unsafe_from_address=a[1]), 0, q[2], w, summaries)
     for k in range(DLR_ANSWERS):  # driver-loop: over the answers
         var at = 3 + 2 * (DLR_ARRAYS + k)
         if q[at + 1] > 0:

@@ -12,7 +12,9 @@ call on a repeated path, so the objects call these bodies themselves. No state."
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceContext
 from core.host_parallel import host_parallelize
-from core.special_tails_eval import TailsP, dist_method_element, family_method, ST_LAWS_LAST, TF_METHODS, TP_N
+from core.special_tails_eval import (
+    TailsP, dist_method_element, family_method, ST_AFFINE, ST_LAWS_LAST, ST_RVS, TF_METHODS, TP_N,
+)
 from core.tails_request import request_words
 
 #: elements per host task: a FIXED split (the answer never depends on the core count)
@@ -24,8 +26,16 @@ comptime TAILS_BLOCK = 128
 comptime TAILS_MAX_BLOCKS = 65535
 
 
-def host_dist_family[DIST: Int, FAMILY: Int](aa: Int, method: Int):
-    """Method `method` of family FAMILY of distribution DIST over the plan's n elements, chunked across the host's cores."""
+def _loop_method(dist: Int, family: Int, k: Int, draws: Bool) -> Int:
+    """(compile time) `family_method`; without `draws`, -1 for the quantile family's two methods that only the summaries name
+    (ST_AFFINE, ST_RVS)."""
+    var m = family_method(dist, family, k)
+    return -1 if not draws and (m == ST_AFFINE or m == ST_RVS) else m
+
+
+def host_dist_family[DIST: Int, FAMILY: Int, DRAWS: Bool = True](aa: Int, method: Int):
+    """Method `method` of family FAMILY of distribution DIST over the plan's n elements, chunked across the host's cores.
+    DRAWS False (lane w828; core/seam_dists.mojo OBJECT_LOOPS_DRAW): the loop holds no ST_AFFINE and no ST_RVS."""
     var plan = request_words(aa, 0)
     var o0 = request_words(aa, 1)
     var o1 = request_words(aa, 2)
@@ -45,7 +55,7 @@ def host_dist_family[DIST: Int, FAMILY: Int](aa: Int, method: Int):
         var lo = c * CHUNK
         var hi = min(lo + CHUNK, n)
         comptime for k in range(TF_METHODS):
-            comptime M = family_method(DIST, FAMILY, k)
+            comptime M = _loop_method(DIST, FAMILY, k, DRAWS)
             comptime if M >= 0:
                 if method == M:
                     for i in range(lo, hi):  # one chunk's elements, each independent
@@ -54,14 +64,14 @@ def host_dist_family[DIST: Int, FAMILY: Int](aa: Int, method: Int):
     host_parallelize(one, chunks, n * TAILS_WORK_PER_ELEMENT * (TAILS_HOST_CHUNK // CHUNK))
 
 
-def k_dist_family[DIST: Int, FAMILY: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP,
-                                          o5: TailsP, dst: TailsP, n: Int64, method: Int64):
+def k_dist_family[DIST: Int, FAMILY: Int, DRAWS: Bool](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP,
+                                                       o4: TailsP, o5: TailsP, dst: TailsP, n: Int64, method: Int64):
     """One element per thread, grid-stride: `dist_method_element` of distribution DIST and the family's method `method`, which
-    the thread compares once, before its elements."""
+    the thread compares once, before its elements. DRAWS: `host_dist_family`'s."""
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     comptime for k in range(TF_METHODS):
-        comptime M = family_method(DIST, FAMILY, k)
+        comptime M = _loop_method(DIST, FAMILY, k, DRAWS)
         comptime if M >= 0:
             if Int(method) == M:
                 while i < Int(n):
@@ -69,11 +79,12 @@ def k_dist_family[DIST: Int, FAMILY: Int](plan: TailsP, o0: TailsP, o1: TailsP, 
                     i += stride
 
 
-def launch_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP,
-                                               o3: TailsP, o4: TailsP, o5: TailsP, dst: TailsP, n: Int, method: Int) raises:
+def launch_dist_family[DIST: Int, FAMILY: Int, DRAWS: Bool = True](
+    ctx: DeviceContext, plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP, o5: TailsP, dst: TailsP,
+    n: Int, method: Int) raises:
     """The one launch of a distribution's family over n elements in device memory: the tail table's calls and the distribution
-    objects' steps (core/dist_law_device.mojo). The caller holds the buffers to its wait."""
-    ctx.enqueue_function[k_dist_family[DIST, FAMILY]](
+    objects' steps (core/dist_law_device.mojo). The caller holds the buffers to its wait. DRAWS: `host_dist_family`'s."""
+    ctx.enqueue_function[k_dist_family[DIST, FAMILY, DRAWS]](
         plan, o0, o1, o2, o3, o4, o5, dst, Int64(n), Int64(method),
         grid_dim=max(1, min(TAILS_MAX_BLOCKS, (n + TAILS_BLOCK - 1) // TAILS_BLOCK)), block_dim=TAILS_BLOCK,
     )

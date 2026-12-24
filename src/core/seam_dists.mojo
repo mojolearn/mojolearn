@@ -7,12 +7,19 @@ library these are the summaries' own entries, one per range of the laws (core/la
 SPLIT BUILD: tools/ops/capi_units.json stages capi/split/front/core/seam_dists.mojo over this file: the same names, each
 entry's address asked of the unit of its range once per process and section.
 
-COST (Care): once per summary step of an object's method. No such step stands in a search (core/dist_law_run.mojo: the two
-repeats hold a law's tails, quantiles and densities only), and the law comes with the call, so its range is chosen here."""
+COST (Care): asked once per range of the laws per run of an object's method, which keeps the answer (core/dist_law_host.mojo
+`SummaryLoops`); then one call per summary step, which runs a whole array. No such step stands in a search
+(core/dist_law_run.mojo: the two repeats hold a law's tails, quantiles and densities only). The law comes with the call, so its
+range is chosen at run time."""
 from core.law_ranges import LAW_RANGE_FIRST, LAW_RANGE_FURTHER, LAW_RANGE_LAST
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.stats_dist_device import dist_summary_launch_v1
 from core.stats_dist_host import dist_summary_host_v1
+
+#: the objects' own method loops (core/dist_law_host.mojo, core/dist_law_device.mojo) hold the summaries' two quantile methods
+#: too, which no step of an object names: here they are the tail table's own bodies, compiled once for both. The split form says
+#: False: the unit of the objects compiles its loops for itself alone.
+comptime OBJECT_LOOPS_DRAW = True
 
 
 def seam_dist_summary_host(which: Int) raises -> NativeDescriptorCall:
