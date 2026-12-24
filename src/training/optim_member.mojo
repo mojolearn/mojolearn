@@ -3475,7 +3475,10 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
         # torch's LRScheduler.__init__ words (torch 2.11 lr_scheduler.py:126)
         raise Error("TypeError: " + optim_kind_name(kind) + " is not an Optimizer")
     var torch = _torch(kind)
-    var groups = len(slot[].groups) if torch and slot[].grouped else _seq_group_count(slot)  # (lane w667)
+    var groups = len(slot[].groups) if torch else _seq_group_count(slot)  # (lane w667; the list's own length, w812)
+    if groups < 1:
+        # every optimizer has one group from its construction on (`_new`, `_import_saved`); the reads below index it
+        raise Error("RuntimeError: mojolearn." + optim_kind_name(kind) + ": the optimizer has no parameter group")
     var buf = _F64P(unsafe_from_address=Int(words[RATES_W_ADDRESS]))
     if Int(words[RATES_W_OP]) == OPTIM_RATES_WRITE:
         if Int(words[RATES_W_GROUPS]) != groups:
@@ -3899,8 +3902,10 @@ def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
             else:
                 _seq_sync(_seq_group(slot, gi))
         var grouped = slot[].grouped if torch else len(slot[].seq_groups) > 0
+        # an unbound SGD / Adam / AdamW has no group part: its one group's initial_lr goes in the head (lane w812)
+        var initial = slot[].groups[0].initial_lr if torch and G == 0 else slot[].initial_lr
         var head: List[Float64] = [1.0 if slot[].bound else 0.0, 1.0 if grouped else 0.0, Float64(G), slot[].lr,
-                                   slot[].initial_lr, slot[].lr_used, slot[].total_norm, slot[].clip_coef,
+                                   initial, slot[].lr_used, slot[].total_norm, slot[].clip_coef,
                                    Float64(slot[].packed), 1.0 if slot[].worker.joined else 0.0]
         _hyper_words(head, slot[].base)
         _hyper_words(head, slot[].defaults)
@@ -4068,6 +4073,10 @@ def _import_saved(slot: _SlotPtr, call: _CallPtr, part: Int) raises:
             _close(slot)
             slot[].bound = False
         slot[].groups = List[TorchGroup]()
+        if torch and G == 0:
+            # never bound: its one group is the construction's options (`_new`), which its rate, momentum and
+            # initial_lr are read and written on before any bind (`_rates`); the words are put below (lane w812)
+            slot[].groups.append(TorchGroup())
     slot[].lr = words[0][3]
     slot[].initial_lr = words[0][4]
     slot[].lr_used = words[0][5]
@@ -4091,6 +4100,9 @@ def _import_saved(slot: _SlotPtr, call: _CallPtr, part: Int) raises:
         else:
             at = _seq_put_group(slot, gi, at, words[1 + gi], four, over_model, grouped)
     if G == 0:
+        if torch:
+            slot[].groups[0].hyper = slot[].base
+            slot[].groups[0].initial_lr = slot[].initial_lr
         return
     if torch and not over_model:
         slot[].grouped = grouped
