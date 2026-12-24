@@ -211,6 +211,16 @@ struct WeightedRounds(Movable):
         self.gk = put_rule(c, end, QuadRule(QR_CELL, GK_NODES, GK_NODES, 1, gk_nodes()))
         self.end = end
 
+    def reuse(mut self, width: Float64, count: Int, moments: List[Float64], columns: Int):
+        """scipy's wopts (lane w795): the moments of `count` halvings of a range of `width`, a column a halving of the
+        25 rows, as an earlier call's infodict holds them (momcom, chebmo); they are not made again."""
+        var turn = qp_mul(self.weight.p, qp_mul(0.5, width))
+        for l in range(count):  # small-loop(the halvings)
+            self.waves.turns.append(turn)
+            for e in range(CC_NODES):  # admission: the 25 moments
+                self.waves.rows.append(moments[e * columns + l])
+            turn = qp_mul(0.5, turn)
+
     def clear(mut self):
         self.ask.clear()
         self.owner.clear()
@@ -375,10 +385,26 @@ comptime LIMIT_LATER = 1
 comptime LIMIT_ALL = 2
 
 
+struct QuadOwn(Copyable, Movable):
+    """One variable's own settings in nquad (lane w795: scipy's opts as a list): its tolerances, its limit, and its break
+    points, ascending."""
+
+    var eps_abs: Float64
+    var eps_rel: Float64
+    var limit: Int
+    var points: List[Float64]
+
+    def __init__(out self, eps_abs: Float64, eps_rel: Float64, limit: Int):
+        self.eps_abs = eps_abs
+        self.eps_rel = eps_rel
+        self.limit = limit
+        self.points = List[Float64]()
+
+
 struct QuadNest(Movable):
     """An integral over x0 (innermost) .. x_(d - 1): the integrand, the ends of each range, the tolerances of every
-    level, and what the integrations report. Over one variable the program may have two answers, a complex integrand's
-    parts: an integration each, side by side."""
+    level (`own`: each variable's own, x0's first; empty: the same for all), and what the integrations report. Over one
+    variable the program may have two answers, a complex integrand's parts: an integration each, side by side."""
 
     var program: QuadProgram
     var ends: List[QuadLimit]  # 2 a variable
@@ -387,6 +413,7 @@ struct QuadNest(Movable):
     var eps_abs: Float64
     var eps_rel: Float64
     var limit: Int
+    var own: List[QuadOwn]
     var kept: Int
     var gk21: RulePlace
     var gk15: RulePlace
@@ -404,6 +431,7 @@ struct QuadNest(Movable):
         self.eps_abs = eps_abs
         self.eps_rel = eps_rel
         self.limit = limit
+        self.own = List[QuadOwn]()
         self.kept = 0
         self.gk21 = RulePlace(QR_TABLE, 21, 21, 1, 0)
         self.gk15 = RulePlace(QR_TABLE, 15, 15, 1, 0)
@@ -486,6 +514,8 @@ struct QuadNest(Movable):
         first), each asking for its first interval."""
         var lo = self._end(c, level, 0, outer, count)
         var hi = self._end(c, level, 1, outer, count)
+        if len(self.own) > 0:
+            return self._open_own(level, outer^, count, lo, hi)
         var states = List[QagState](capacity=count)
         var change = List[Int](capacity=count)
         var shift = List[Float64](capacity=count)
@@ -515,6 +545,54 @@ struct QuadNest(Movable):
             change.append(own)
             shift.append(from_)
             states.append(QagState(asked^, len(self.points) > 0, self.eps_abs, self.eps_rel, self.limit))
+            if a == b:  # scipy's answer without an evaluation
+                states[t].done = True
+                states[t].asked.clear()
+        return QuadLevel(level, self.dims() - 1 - level, count, states^, outer^, change^, shift^, sign^)
+
+    def _open_own(self, level: Int, var outer: List[Float64], count: Int, lo: List[Float64],
+                  hi: List[Float64]) raises -> QuadLevel:
+        """`_open` where every variable has settings of its own: x_level's tolerances and limit, and of its break points
+        those inside each integration's range, as scipy's nquad hands them to quad."""
+        ref mine = self.own[level]
+        var states = List[QagState](capacity=count)
+        var change = List[Int](capacity=count)
+        var shift = List[Float64](capacity=count)
+        var sign = List[Float64](capacity=count)
+        for t in range(count):  # driver-loop: over the integrations of this level
+            var a = min(lo[t], hi[t])
+            var b = max(lo[t], hi[t])
+            sign.append(-1.0 if hi[t] < lo[t] else 1.0)
+            var asked = List[Float64]()
+            var kind = QT_NONE
+            var from_ = Float64(0.0)
+            var cut = False
+            if a != b and (_infinite(a) or _infinite(b)):
+                if len(mine.points) > 0:
+                    raise Error("ValueError: Infinity inputs cannot be used with break points.")
+                asked.append(0.0)
+                asked.append(1.0)
+                kind = QT_FOLD
+                if not _infinite(a):
+                    kind = QT_UP
+                    from_ = a
+                elif not _infinite(b):
+                    kind = QT_DOWN
+                    from_ = b
+            else:
+                asked.append(a)
+                for k in range(len(mine.points)):  # small-loop(the variable's points)
+                    if mine.points[k] > a and mine.points[k] < b:
+                        asked.append(mine.points[k])
+                        asked.append(mine.points[k])
+                        cut = True
+                asked.append(b)
+                if len(asked) // 2 > mine.limit:
+                    raise Error("ValueError: Number of break points (" + String(len(asked) // 2 - 1)
+                                + ") must be less than subinterval limit (" + String(mine.limit) + ")")
+            change.append(kind)
+            shift.append(from_)
+            states.append(QagState(asked^, cut, mine.eps_abs, mine.eps_rel, mine.limit))
             if a == b:  # scipy's answer without an evaluation
                 states[t].done = True
                 states[t].asked.clear()

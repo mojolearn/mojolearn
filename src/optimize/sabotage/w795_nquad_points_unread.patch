@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_adaptive.mojo b/optimize/quad_adaptive.mojo
+--- a/optimize/quad_adaptive.mojo
++++ b/optimize/quad_adaptive.mojo
+@@ -582,7 +582,7 @@
+             else:
+                 asked.append(a)
+                 for k in range(len(mine.points)):  # small-loop(the variable's points)
+-                    if mine.points[k] > a and mine.points[k] < b:
++                    if mine.points[k] > b and mine.points[k] < a:  # SABOTAGE (w795-nquad-points-unread)
+                         asked.append(mine.points[k])
+                         asked.append(mine.points[k])
+                         cut = True
