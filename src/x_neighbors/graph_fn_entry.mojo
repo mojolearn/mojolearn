@@ -81,7 +81,7 @@ below is split over the host's workers. State: none (the entry keeps nothing bet
 process share nothing of it).
 """
 from std.memory import unsafe_memcpy, bitcast
-from checks.numerics import ftz
+from checks.numerics import ftz, identical_mul64
 from core.host_column import host_items
 from x_neighbors.csgraph_run import (
     CsgGraph, CsgCsr, csg_laplacian, csg_shortest_path, csg_minimum_spanning_tree, CSG_SOURCES_ALL, CSG_SOURCES_ROWS,
@@ -104,7 +104,10 @@ from x_neighbors.csgraph_tools import (
     Arcs, arcs_of, distances_along, most_pairs, shortest_ways, tree_of, ways_before, weight_table,
 )  # lane w804
 from x_neighbors.hull_dev import HULL_DEVICE_DIM
-from x_neighbors.hull import convex_hull_of, delaunay_of, hull_on_device, voronoi_of
+from x_neighbors.hull import (
+    convex_hull_of, delaunay_of, halfspace_of, hull_on_device, spherical_voronoi_of, tsearch_of, voronoi_of,
+)
+from x_neighbors.hull_tables import PARAM_NEAR, PARAM_NEAR2, PARAM_RADIUS, PARAM_RADIUS2, PARAM_WORDS
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
@@ -223,12 +226,16 @@ comptime GRAPH_FN_TO_MASKED = 42
 comptime GRAPH_FN_MOST_PAIRS = 43
 comptime GRAPH_FN_STRUCTURAL_RANK = 44
 comptime GRAPH_FN_YEN = 45
-comptime GRAPH_FN_OPERATION_COUNT = 46
+# lane w807: scipy.spatial's other answers of the exact hull (x_neighbors/hull.mojo)
+comptime GRAPH_FN_SPHERICAL_VORONOI = 46
+comptime GRAPH_FN_HALFSPACES = 47
+comptime GRAPH_FN_TSEARCH = 48
+comptime GRAPH_FN_OPERATION_COUNT = 49
 comptime GRAPH_FN_ADDRESSES = 12
 comptime GRAPH_FN_INTS = 24
 comptime GRAPH_FN_FLOATS = 8
 #: The operation list GEN reads (code, public name, the float words' parameter).
-comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius;17 laplacian -;18 shortest_path -;19 dijkstra limit;20 minimum_spanning_tree -;21 single_source_shortest_path_length -;22 sort_graph_by_row_values -;23 bellman_ford -;24 floyd_warshall -;25 johnson -;26 breadth_first_order -;27 depth_first_order -;28 reverse_cuthill_mckee -;29 maximum_flow -;30 min_weight_full_bipartite_matching -;31 ConvexHull -;32 Delaunay -;33 Voronoi -;34 breadth_first_tree -;35 depth_first_tree -;36 reconstruct_path -;37 construct_dist_matrix null_value;38 csgraph_from_dense null_value;39 csgraph_to_dense null_value;40 csgraph_from_masked -;41 csgraph_masked_from_dense null_value;42 csgraph_to_masked -;43 maximum_bipartite_matching -;44 structural_rank -;45 yen -"
+comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius;17 laplacian -;18 shortest_path -;19 dijkstra limit;20 minimum_spanning_tree -;21 single_source_shortest_path_length -;22 sort_graph_by_row_values -;23 bellman_ford -;24 floyd_warshall -;25 johnson -;26 breadth_first_order -;27 depth_first_order -;28 reverse_cuthill_mckee -;29 maximum_flow -;30 min_weight_full_bipartite_matching -;31 ConvexHull -;32 Delaunay -;33 Voronoi -;34 breadth_first_tree -;35 depth_first_tree -;36 reconstruct_path -;37 construct_dist_matrix null_value;38 csgraph_from_dense null_value;39 csgraph_to_dense null_value;40 csgraph_from_masked -;41 csgraph_masked_from_dense null_value;42 csgraph_to_masked -;43 maximum_bipartite_matching -;44 structural_rank -;45 yen -;46 SphericalVoronoi radius;47 HalfspaceIntersection -;48 tsearch -"
 #: An int param's None (the schema's union / number packs None as this Int64 where 0 or -1 is a value a caller
 #: may give and the door refuses or reads differently).
 comptime GRAPH_FN_NONE = -9223372036854775808
@@ -1748,9 +1755,141 @@ def _spatial_hull(operation: Int, a: _IP, q: _IP) raises:
 
 
 def _float64_field(var name: String, words: List[UInt64], rank: Int, cols: Int) -> ResultArray:
-    """A float64 field of numbers given as their words: rank 0 the one, rank 2 rows of `cols`."""
-    return ResultArray(name^, MEMBER_F64, rank, len(words) // cols if rank == 2 else 1, cols,
-                       result_bytes(words.unsafe_ptr(), len(words)))
+    """A float64 field of numbers given as their words: rank 0 the one, rank 1 all of them, rank 2 rows of `cols`."""
+    var rows = 1
+    if rank == 2:
+        rows = len(words) // cols
+    elif rank == 1:
+        rows = len(words)
+    return ResultArray(name^, MEMBER_F64, rank, rows, cols, result_bytes(words.unsafe_ptr(), len(words)))
+
+
+# 46 spatial.SphericalVoronoi (address 0 the points, float64; 1 the center, float64, or 0; ints 1 n, 2 d, 4 the center's
+#    length; floats 0 radius, 1 threshold), 47 spatial.HalfspaceIntersection (address 0 the halfspaces, float64; 1 the
+#    interior point; ints 1 n, 2 d + 1, 4 the point's length), 48 spatial.tsearch (address 0 the triangulation's points,
+#    1 xi; ints 1 n, 2 d, 4 xi's rank, 5 .. its extents): lane w807, on x_neighbors/hull.mojo
+
+
+def _u64_into(mut dst: List[UInt64], at: Int, address: Int, count: Int):
+    """`count` float64 words of a caller's array at `address`, as they are, to dst[at ..]: one copy."""
+    if count > 0:
+        unsafe_memcpy(dest=dst.unsafe_ptr().unsafe_offset(at),
+                      src=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address), count=count)
+
+
+def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
+    var n = q[1]
+    if operation == GRAPH_FN_SPHERICAL_VORONOI:
+        var d = q[2]
+        if n < 1:
+            raise Error("ValueError: No points given")
+        if d < 2:
+            raise Error("ValueError: Need at least 2-D data")
+        var param = List[UInt64](length=d + PARAM_WORDS, fill=UInt64(0))
+        if a[1] != 0:
+            if q[4] != d:
+                raise Error("ValueError: mojolearn.spatial.SphericalVoronoi: center must have the points' " + String(d)
+                    + " coordinates, got " + String(q[4]))
+            _u64_into(param, 0, a[1], d)
+        var radius = _f(ff, 0)
+        var near = identical_mul64(_f(ff, 1), radius)
+        param[d + PARAM_RADIUS] = bitcast[DType.uint64](radius)
+        param[d + PARAM_NEAR] = bitcast[DType.uint64](near)
+        param[d + PARAM_NEAR2] = bitcast[DType.uint64](identical_mul64(near, near))
+        param[d + PARAM_RADIUS2] = bitcast[DType.uint64](identical_mul64(radius, radius))
+        var points = List[UInt64](length=n * d, fill=UInt64(0))
+        _u64_into(points, 0, a[0], n * d)
+        try:
+            var answer = spherical_voronoi_of(points^, n, d, param)
+            _put(a, _float64_field(String("vertices"), answer.vertices, 2, d))
+            _put(a, result_words(String("regions"), answer.regions))
+            _put(a, result_words(String("region_indptr"), answer.region_ptr))
+            _put(a, result_words(String("sorted_regions"), answer.ordered))
+            _put(a, _float64_field(String("areas"), answer.areas, 1, 0))
+        except problem:
+            if String(problem).startswith("RuntimeError: QH6214"):  # (HULL_FEW_TEXT) SciPy's own words for such points
+                raise Error("ValueError: Rank of input points must be at least " + String(d))
+            raise problem
+        if not hull_on_device(d):
+            _host_ran(a, String("spatial.SphericalVoronoi"), "the hull",
+                      "a device holds a facet of at most " + String(HULL_DEVICE_DIM) + " dimensions")
+    elif operation == GRAPH_FN_HALFSPACES:
+        var d = q[2] - 1
+        if n < 1:
+            raise Error("ValueError: No points given")
+        if a[1] == 0 or q[4] != d:
+            raise Error("ValueError: Feasible point must be a (ndim-1,) array")
+        if d < 2:
+            raise Error("ValueError: Need at least 2-D data")
+        var halves = List[UInt64](length=n * (d + 1) + d, fill=UInt64(0))
+        _u64_into(halves, 0, a[0], n * (d + 1))
+        _u64_into(halves, n * (d + 1), a[1], d)
+        var duals = List[UInt64]()
+        var answer = halfspace_of(halves, n, d, duals)
+        _put(a, _float64_field(String("intersections"), answer.meets, 2, d))
+        _put(a, _float64_field(String("dual_points"), duals, 2, d))
+        _put(a, result_words(String("dual_facets"), answer.facets))
+        _put(a, result_words(String("dual_facet_indptr"), answer.facet_ptr))
+        _put(a, result_words(String("dual_vertices"), answer.vertices))
+        _put(a, _float64_field(String("dual_equations"), answer.planes, 2, d + 1))
+        _put(a, _float64_field(String("dual_area"), answer.area, 0, 0))
+        _put(a, _float64_field(String("dual_volume"), answer.volume, 0, 0))
+        if not hull_on_device(d):
+            _host_ran(a, String("spatial.HalfspaceIntersection"), "the hull",
+                      "a device holds a facet of at most " + String(HULL_DEVICE_DIM) + " dimensions")
+    else:
+        var d = q[2]
+        var rank = q[4]
+        if n < 1:
+            raise Error("ValueError: No points given")
+        if d < 2:
+            raise Error("ValueError: Need at least 2-D data")
+        if rank < 1 or rank > 3:
+            raise Error("ValueError: mojolearn.spatial.tsearch: xi takes one point, a list of points or a table of them "
+                + "(one to three axes), got " + String(rank) + " axes")
+        if q[5 + rank - 1] != d:
+            raise Error("ValueError: wrong dimensionality in xi")
+        var asked = 1
+        for k in range(rank - 1):  # small-loop(xi's axes but the last)
+            asked *= q[5 + k]
+        var points = List[UInt64](length=(n + asked) * d, fill=UInt64(0))
+        _u64_into(points, 0, a[0], n * d)
+        _u64_into(points, n * d, a[1], asked * d)
+        # a point that is not finite is in no simplex (SciPy answers -1): it is given the first point's place for the
+        # tables, which hold finite numbers only, and its answer is put right below
+        var unfit = List[Int32](length=asked, fill=Int32(0))
+        var some: List[Int32] = [Int32(0)]
+        var px = points.unsafe_ptr()
+        var pu = unfit.unsafe_ptr()
+        var ps = some.unsafe_ptr()
+
+        def scan(i: Int) {imm px, imm pu, imm ps, imm n, imm d}:
+            var finite = True
+            for c in range(d):
+                if ((px[(n + i) * d + c] >> 52) & UInt64(0x7FF)) == UInt64(0x7FF):
+                    finite = False
+            if not finite:
+                for c in range(d):
+                    px[(n + i) * d + c] = px[c]
+                pu[i] = Int32(1)
+                ps[0] = Int32(1)
+
+        host_items(scan, asked, asked * d)
+        var any_unfit = some[0] != 0  # (the lists are named after the last write through their addresses)
+        var found = tsearch_of(points^, n, asked, d)
+        if any_unfit:
+            for i in range(asked):  # only with a point that is not finite
+                if unfit[i] != 0:
+                    found[i] = Int32(-1)
+        if rank == 1:
+            _put(a, result_words(String("i"), found, 0))
+        elif rank == 2:
+            _put(a, result_words(String("i"), found))
+        else:
+            _put(a, result_words(String("i"), found, 2, q[6]))
+        if not hull_on_device(d + 1):
+            _host_ran(a, String("spatial.tsearch"), "the triangulation and the search",
+                      "a device holds a facet of at most " + String(HULL_DEVICE_DIM) + " dimensions")
 
 
 # 21 utils.graph.single_source_shortest_path_length (ints 0 dtype, 1 n, 2 m, 3 source, 4 cutoff's form (0 None, 1 an
@@ -2082,6 +2221,8 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _maximum_flow(a, q)
         elif operation == GRAPH_FN_BIPARTITE_MATCHING:
             _bipartite_matching(a, q)
+        elif operation >= GRAPH_FN_SPHERICAL_VORONOI:
+            _spatial_more(operation, a, q, ff)
         elif operation >= GRAPH_FN_BREADTH_TREE:
             _tools(operation, a, q, ff)
         elif operation >= GRAPH_FN_CONVEX_HULL:
