@@ -578,7 +578,7 @@ fn stub_forms_an_interpolator_object_is_changed_into_another() {
 fn stub_forms_an_object_is_its_array_and_has_its_operators() {
     use mojolearn::functions::{optimize, signal};
     let rule = optimize::objects::BFGS::builder().build().unwrap();
-    optimize::rosen(rule.held().array("strategy").unwrap()).call().unwrap();
+    optimize::rosen(rule.held().array("strategy").unwrap().as_array_ref()).call().unwrap();
     let want = record_last();
     assert!(want.starts_with("function optimize.rosen\n"), "{want}");
     optimize::rosen(&rule).call().unwrap();

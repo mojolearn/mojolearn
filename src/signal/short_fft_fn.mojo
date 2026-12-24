@@ -553,7 +553,8 @@ def _inverse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     if plan.one_sided() and mo_is_complex(dx):
         raise Error("ValueError: mojolearn.signal.ShortTimeFFT.istft: the inverse of a one-sided spectrum is real, and "
                     + "dual_win is complex")
-    # SciPy's own range: from a negative k0 on, the slice k0 // hop is the first (S has none before p_min)
+    # SciPy's own range: from a negative k0 on, the slice k0 // hop is the first. One before p_min is none of S's: SciPy
+    # indexes S with q - p_min < 0 there, NumPy's count from the end, and adds S's last slices; they are not added here
     var q0 = k0 // plan.hop + least[1] if k0 >= 0 else max(k0 // plan.hop, least[1])
     var q1 = min(plan.past(k1)[1], q_max)
     var low = min(f_axis, t_axis)

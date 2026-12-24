@@ -860,6 +860,24 @@ func TestStubFormsAnInterpolatorObjectMakesItsFunctionsCalls(t *testing.T) {
 	}
 }
 
+// lane w813: a BFGS object is an Array, its strategy, where a function takes one
+func TestStubFormsAnObjectIsItsArray(t *testing.T) {
+	rule, err := NewOptimizeBFGS()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OptimizeRosen(rule.Array("strategy")); err != nil {
+		t.Fatal(err)
+	}
+	want := stubLast(t)
+	if _, err := OptimizeRosen(rule); err != nil {
+		t.Fatal(err)
+	}
+	if got := stubLast(t); got != want || !strings.HasPrefix(want, "function optimize.rosen\n") {
+		t.Errorf("the object made the call\n%s\nits strategy\n%s", got, want)
+	}
+}
+
 // lane w785: a method that changes what the object holds (SetYi) answers the changed object, which then makes the calls of
 // one made with the new values; the first one stays as it is
 func TestStubFormsAnInterpolatorObjectIsChangedIntoAnother(t *testing.T) {

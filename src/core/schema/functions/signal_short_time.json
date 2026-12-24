@@ -132,7 +132,7 @@
     },
     {
       "name": "short_time_istft",
-      "doc": "The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for the one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32 either way. From a negative k0 the slices before k0 // hop are not summed, as in SciPy, so that the first samples lack them.",
+      "doc": "The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for the one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32 either way. From a negative k0 the slices before k0 // hop are not summed, as in SciPy, so that the first samples lack them; where k0 // hop lies before the first slice of S, SciPy reads slices from the end of S, which are not added here.",
       "signature": ["S", "k0", "k1", "*", "f_axis", "t_axis", "win", "dual_win", "settings", "device"],
       "entry": {"operation": 34},
       "arrays": [{"name": "S", "role": "data", "dtypes": ["C64", "C128"], "cast": "C64", "cast_from": ["F32", "F64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The transform."}, "win", "dual_win", "settings"],
