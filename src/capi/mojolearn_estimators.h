@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 591
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 856101981965147048LL
+#define MOJOLEARN_SCHEMA_HASH 1057154869399375684LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -70,6 +70,8 @@
 #define MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED 8
 #define MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE 9
 #define MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT 10
+#define MOJOLEARN_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT 11
+#define MOJOLEARN_NOTICE_CATEGORY_DEGENERATE_DATA 12
 
 #define MOJOLEARN_EST_IVFPQINDEX "IVFPQIndex"
 #define MOJOLEARN_EST_IVFPQINDEX_FAMILY MOJOLEARN_FAMILY_NEIGHBORS

@@ -423,7 +423,7 @@
     },
     {
       "name": "make_splrep", "makes": "BSpline", "fit": "make_splrep", "keeps": ["t", "c", "k"],
-      "defaults": [{"param": "extrapolate", "value": "periodic", "when": {"bc_type": "periodic"}}, {"param": "extrapolate", "value": true}],
+      "defaults": [{"param": "extrapolate", "value": "periodic", "when": {"bc_type": "periodic"}}, {"param": "extrapolate", "value": true}, {"param": "axis", "value": 0}],
       "doc": "make_splrep's spline as a BSpline, as SciPy answers it."
     },
     {
