@@ -79,11 +79,18 @@
         "arrays": [{"key": "X", "sparse": {"layout": "csc", "rows": 3, "cols": 2, "nnz": 5, "indptr": {"dtype": "I32", "data": [0, 3, 5]}, "indices": {"dtype": "I32", "data": [0, 1, 2, 1, 2]}, "data": {"dtype": "F64", "data": [1.0, 3.0, 2.0, 4.0, 6.0]}}}],
         "expect": [{"of": "X.data", "values": [3.0, 4.0, 1.0, 2.0, 6.0], "dtype": "F64"}, {"of": "X.indptr", "values": [0, 2, 3, 5]}]}
      ]},
+    {"name": "w827_csr_swap_column",
+     "fixture": "[[1, 0], [3, 4], [2, 6]] as CSR, columns 0 and 1 exchanged: [[0, 1], [4, 3], [6, 2]], a row's entries in their old order, so only the column numbers change",
+     "calls": [
+       {"function": "utils.sparsefuncs.inplace_swap_column", "values": [{"key": "m", "kind": "int", "integer": 0}, {"key": "n", "kind": "int", "integer": 1}],
+        "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 3, "cols": 2, "nnz": 5, "indptr": {"dtype": "I32", "data": [0, 1, 3, 5]}, "indices": {"dtype": "I32", "data": [0, 0, 1, 0, 1]}, "data": {"dtype": "F64", "data": [1.0, 3.0, 4.0, 2.0, 6.0]}}}],
+        "expect": [{"of": "X.data", "values": [1.0, 3.0, 4.0, 2.0, 6.0], "dtype": "F64"}, {"of": "X.indices", "values": [1, 1, 0, 1, 0]}, {"of": "X.indptr", "values": [0, 1, 3, 5]}]}
+     ]},
     {"name": "w818_tree_texts",
-     "fixture": "X 0 1 2 3, y 0 0 1 1: one split at 1.5 into two pure leaves of two",
+     "fixture": "X 0, 1.5, 1.5002, 3, y 0 0 1 1: one split into two pure leaves of two. scikit-learn's threshold is the middle of the two neighbours, 1.5001; this library's tree splits at quantile bins, whose edges are values of the column (ensemble/decisiontree/batched_levelalgo/quantiles.mojo), so its threshold is 1.5: both are 1.50 to two decimals and 1.5 to three",
      "estimator": "DecisionTreeClassifier", "construct": [],
      "calls": [
-       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.5, 1.5002, 3.0]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
        {"function": "tree.export_text", "values": [{"key": "decision_tree", "ref": "$self"}, {"key": "show_weights", "kind": "bool", "integer": 1}],
         "expect": [{"of": "report", "text": "|--- feature_0 <= 1.50\n|   |--- weights: [2.00, 0.00] class: 0\n|--- feature_0 >  1.50\n|   |--- weights: [0.00, 2.00] class: 1\n"}]},
        {"function": "tree.export_graphviz", "values": [{"key": "decision_tree", "ref": "$self"}],

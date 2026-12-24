@@ -414,7 +414,6 @@
   "integrate.bdf_start": "no function: give fun",
   "integrate.lsoda_start": "no function: give fun",
   "integrate.ode_integrate": "no function: give f,",
-  "integrate.ode_solout": "selected integrator does not support solout",
   "integrate.ode_step": "no function: give fun",
   "integrate.ode_dense_evaluate": "no function: give fun",
   "integrate.odeint": "no function: give func",
