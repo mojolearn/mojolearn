@@ -50,9 +50,10 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt,
     dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dto_int, dfloor, dmax, dmin,
 )
+from core.special_bessel_d64 import _hypotenuse
 from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1p, sd_ndtr, sd_softplus
 from core.special_dist_d64 import smirnov_sum
-from core.tails_d64 import d_log_gamma_ratio, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2
+from core.tails_d64 import _d_log1pmx, d_log_gamma_ratio, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
@@ -72,6 +73,8 @@ comptime _QUARTER = bitcast[DType.uint64](Float64(0.25))
 comptime _EIGHTH = bitcast[DType.uint64](Float64(0.125))
 comptime _SIXTEENTH = bitcast[DType.uint64](Float64(0.0625))
 comptime _TWENTIETH = bitcast[DType.uint64](Float64(0.05))
+comptime _E_150 = bitcast[DType.uint64](Float64(1.0e-150))
+comptime _E_300_UP = bitcast[DType.uint64](Float64(1.0e300))
 comptime _LEVEL = bitcast[DType.uint64](Float64(41.5))  # e^-41.5 = 1e-18
 #: caps of loops that end by their own rule
 comptime _CLIMBS = 400
@@ -111,6 +114,12 @@ comptime LT_STUDENT_CDF = 7  # the three above at w = q e^u under the law of log
 comptime LT_STUDENT_SF = 8
 comptime LT_STUDENT_PDF = 9
 comptime LT_RANGE_MOMENT = 10  # p2 u + log(the range's density at e^u e^u), p1 = k
+# (lane w834) the first three at an order above 1, over s = u less the peak u0 = asinh(p / b) of p u - b (cosh u - 1) and with its value there
+# taken out: what is left is E(s) = -|p| (e^(+-s) - 1 -+ s) - r (cosh s - 1), + for p > 0, r = b^2 / (C + |p|), C = sqrt(p^2 + b^2)
+# (`_past_peak`), of one sign. As p u and the powers p log x they were of the size p, and their difference kept nine digits at 1e6
+comptime LT_BESSEL_PEAK = 11   # E(s), p1 = |p|, p2 = r
+comptime LT_GIG_PEAK = 12      # E(log(v / M)) + u - log v, v = p3 + e^u, p1 = p, p2 = r, p4 = M the mode of v
+comptime LT_MIX_PEAK = 13      # E(s) + log Phi((p3 v - p4) / sqrt v), v = p5 e^s, p1 = p, p2 = r
 
 
 @always_inline
@@ -118,6 +127,21 @@ def _cosh_less_one(u: D64) -> D64:
     """cosh u - 1 = m^2 / (2 (1 + m)), m = e^|u| - 1; inf at a far u."""
     var m = sd_expm1(dabs(u))
     return dmul(dmul(D64_HALF, m), dsub(D64_ONE, ddiv(D64_ONE, dadd(D64_ONE, m))))
+
+
+@always_inline
+def _past_peak(s: D64, p: D64, r: D64) -> D64:
+    """E(s) of the list above, 0 at s = 0 and below it elsewhere, s finite."""
+    var half = dmul(D64_HALF, s)
+    var fall = chi_exponent(dabs(p), half if dgt(p, D64_ZERO) else dneg(half))
+    return dsub(fall, dmul(r, _cosh_less_one(s))) if dgt(r, D64_ZERO) else fall
+
+
+@always_inline
+def _log_quotient(v: D64, gap: D64, m: D64) -> D64:
+    """log(v / m), gap = v - m: from the gap where v is near m."""
+    var q = ddiv(v, m)
+    return dlog(q) if dlt(q, D64_HALF) or dgt(q, D64_TWO) else sd_log1p(ddiv(gap, m))
 
 
 @always_inline
@@ -166,6 +190,17 @@ def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -
             return D64_NEG_INF
         var r = dadd(dmul(p1, dadd(log_t, dlog(p5))), dmul(dsub(p2, D64_ONE), dlog(other)))
         return dadd(dsub(r, dmul(p3, dlog(dadd(other, dmul(dadd(D64_ONE, p4), x))))), log_rest)
+    elif TERM == LT_BESSEL_PEAK:
+        return _past_peak(u, p1, p2)
+    elif TERM == LT_GIG_PEAK:
+        var e = dexp(u)
+        var v = dadd(p3, e)
+        if not dlt(v, D64_INF):
+            return D64_NEG_INF
+        return dadd(_past_peak(_log_quotient(v, dadd(dsub(p3, p4), e), p4), p1, p2), dsub(u, dlog(v)))
+    elif TERM == LT_MIX_PEAK:
+        var root = dmul(dsqrt(p5), dexp(dmul(D64_HALF, u)))
+        return dadd(_past_peak(u, p1, p2), d_log_ndtr(dsub(dmul(p3, root), ddiv(p4, root))))
     else:
         comptime assert TERM == LT_RANGE_CDF or TERM == LT_RANGE_SF or TERM == LT_RANGE_PDF, "a term that is an integral itself"
         return _range_term[TERM](u, p1, p2)
@@ -399,8 +434,45 @@ def log_two_ke(p: D64, b: D64) -> D64:
     return line_log_integral[LT_BESSEL](u, dabs(p), b, D64_ZERO, D64_ZERO, D64_ZERO)
 
 
+@always_inline
+def _orders(p: D64, z: D64) -> SIMD[DType.uint64, 4]:
+    """C = sqrt(p^2 + z^2), C + |p|, z^2 over that (C - |p|), 0: what the peak of p u - z cosh u is made of (e^u0 = (C + p) / z)."""
+    var c = _hypotenuse(dabs(p), z)
+    var up = dadd(c, dabs(p))
+    return SIMD[DType.uint64, 4](c, up, dmul(z, ddiv(z, up)), D64_ZERO)
+
+
+def _bessel_rest(p: D64, z: D64) -> D64:
+    """log(2 e^z K_p(z)) less the exponent's value at its peak: the logarithm of the integral of e^E (LT_BESSEL_PEAK)."""
+    return line_log_integral[LT_BESSEL_PEAK](D64_ZERO, dabs(p), _orders(p, z)[2], D64_ZERO, D64_ZERO, D64_ZERO)
+
+
+@always_inline
+def _gig_at_peak(p: D64, b: D64) -> Bool:
+    """geninvgauss is taken from its peak: an order above 1 (below it the exponent is of no size), its words inside the float64
+    range."""
+    var size = dabs(p)
+    return dgt(size, D64_ONE) and dgt(b, _E_150) and dlt(ddiv(size, b), _E_300_UP)
+
+
+@always_inline
+def _gig_mode(p: D64, b: D64, up: D64) -> D64:
+    """(C + p) / b, `up` = C + |p|."""
+    return ddiv(up, b) if dgt(p, D64_ZERO) else ddiv(b, up)
+
+
+def gig_log_shape(p: D64, b: D64) -> D64:
+    """What `gig_logpdf` takes from the parameters alone."""
+    return dneg(_bessel_rest(p, b) if _gig_at_peak(p, b) else log_two_ke(p, b))
+
+
 def gig_log_upper(x: D64, p: D64, b: D64) -> D64:
     """log P(X > x) of geninvgauss, x > 0."""
+    if _gig_at_peak(p, b):
+        var c = _orders(p, b)
+        var m = _gig_mode(p, b, c[1])
+        var from_ = dlog(dmax(dsub(m, x), ddiv(m, dsqrt(dadd(D64_ONE, c[0])))))
+        return dsub(line_log_integral[LT_GIG_PEAK](from_, p, c[2], x, m, D64_ZERO), _bessel_rest(p, b))
     var r = ddiv(dsub(p, D64_ONE), b)
     var mode = dadd(r, dsqrt(dadd(D64_ONE, dmul(r, r))))
     var start = dlog(dsub(mode, x)) if dgt(mode, x) else dneg(dlog(dadd(D64_ONE, b)))
@@ -408,7 +480,11 @@ def gig_log_upper(x: D64, p: D64, b: D64) -> D64:
 
 
 def gig_logpdf(x: D64, p: D64, b: D64, shape: D64) -> D64:
-    """geninvgauss' log density at x > 0, `shape` -`log_two_ke`."""
+    """geninvgauss' log density at x > 0, `shape` its `gig_log_shape`."""
+    if _gig_at_peak(p, b):
+        var c = _orders(p, b)
+        var m = _gig_mode(p, b, c[1])
+        return dsub(dadd(shape, _past_peak(_log_quotient(x, dsub(x, m), m), p, c[2])), dlog(x))
     var past = dsub(x, D64_ONE)
     return dsub(dadd(shape, dmul(dsub(p, D64_ONE), dlog(x))), dmul(dmul(D64_HALF, b), dmul(past, ddiv(past, x))))
 
@@ -427,17 +503,88 @@ def mix_log_norm(p: D64, a: D64, b: D64) -> D64:
     return dsub(log_two_ke(p, root), dmul(p, dlog(root)))
 
 
+@always_inline
+def _mix_at_peak(p: D64, root: D64) -> Bool:
+    """genhyperbolic is taken from the peak of log V (`_gig_at_peak`'s rule; below 0 the order alone ends V's law, root may be 0)."""
+    return dgt(dabs(p), D64_ONE) and (dlt(p, D64_ZERO) or dgt(root, _E_150))
+
+
+def mix_log_shape(p: D64, a: D64, b: D64) -> D64:
+    """What `mix_logpdf` takes from the parameters alone: `mix_log_norm`, or at the peak `_bessel_rest`."""
+    var root = _mix_root(a, b)
+    return _bessel_rest(p, root) if _mix_at_peak(p, root) else mix_log_norm(p, a, b)
+
+
 def mix_log_upper(x: D64, p: D64, a: D64, b: D64) -> D64:
     """log P(X > x) of genhyperbolic."""
+    var root = _mix_root(a, b)
+    if _mix_at_peak(p, root):
+        # log V = u0 - log root at the peak: V = (C + p) / root^2 = 1 / (C - p)
+        var c = _orders(p, root)
+        var v = ddiv(D64_ONE, c[2] if dgt(p, D64_ZERO) else c[1])
+        return dsub(line_log_integral[LT_MIX_PEAK](D64_ZERO, p, c[2], b, x, v), _bessel_rest(p, root))
     # V's mode, moved to where a far x needs a wide V: v ~ sqrt(1 + x^2) / a
     var start = dlog(ddiv(dadd(D64_ONE, dabs(x)), dadd(D64_ONE, a)))
-    return dsub(line_log_integral[LT_MIX_UPPER](start, p, _mix_root(a, b), b, x, D64_ZERO), mix_log_norm(p, a, b))
+    return dsub(line_log_integral[LT_MIX_UPPER](start, p, root, b, x, D64_ZERO), mix_log_norm(p, a, b))
+
+
+def _mix_logpdf_at_peak(x: D64, p: D64, a: D64, b: D64, root: D64, rest: D64) -> D64:
+    """genhyperbolic's log density at an order above 1, `rest` = `_bessel_rest`(p, root) (lane w834). With q = p - 1/2, z = a d and C = sqrt(q^2 + z^2)
+    the density's exponent but for `_bessel_rest`(q, z) is g(x) = b x + q log(q + C) - C and constants. Its peak is where a^2 x = b (q + C):
+    x0 = b / T, q + C0 = a^2 / T, T = root^2 / (q + sqrt(q^2 + root^2)). There every constant of the size p cancels by hand and
+      p log(Sq / Sp) + log(T) / 2 + (p - 1/4) / (Cp + Cq) - log(2 pi) / 2
+    is left, S = q + sqrt(q^2 + root^2) (Sp at p). g(x) - g(x0) = q (log(1 + w) - w) + b (x - x0) - C0 w, w = (C - C0) / (q + C0), the last two
+    together -a^2 (q^2 + a^2) (x - x0)^2 (x + x0) / ((q + C0) (C + C0) (x0 C + C0 x)): of one sign for q > 0; for q < 0 the first is
+    at most half of the second near x0, and away from it b x - C is taken whole."""
+    var q = dsub(p, D64_HALF)
+    var up_order = dgt(p, D64_ZERO)
+    var cp = _orders(p, root)
+    var cq = _orders(q, root)
+    var apart = ddiv(dsub(_QUARTER, p), dadd(cp[0], cq[0]))  # Cq - Cp
+    var level = (dmul(p, sd_log1p(ddiv(dsub(apart, D64_HALF), cp[1]))) if up_order
+                 else dneg(dmul(p, sd_log1p(ddiv(dadd(apart, D64_HALF), cp[1])))))
+    var t = cq[2] if up_order else cq[1]
+    level = dsub(dadd(level, dmul(D64_HALF, dlog(t))), dadd(apart, _LOG_SQRT_2PI))
+    var x0 = ddiv(b, t)
+    var scale = dmul(a, ddiv(a, t))  # q + C0
+    var c0 = dsub(scale, q)
+    var wide = _hypotenuse(dabs(q), a)
+    var ax = dmul(a, dabs(x))
+    var c = _hypotenuse(wide, ax)
+    var step = dmul(a, dsub(x, x0))
+    var change = D64_ZERO
+    if not deq(step, D64_ZERO):
+        var both = dadd(c, c0)
+        var part = ddiv(step, both)
+        var w = dmul(part, ddiv(dmul(a, dadd(x, x0)), scale))
+        if not up_order and dgt(dabs(w), D64_HALF):
+            var bx = dmul(b, x)
+            var line = dsub(bx, c)  # b x - C
+            if dgt(bx, D64_ZERO):
+                var rx = dmul(root, dabs(x))
+                var under = dadd(bx, c)
+                line = dneg(dadd(dmul(wide, ddiv(wide, under)), dmul(rx, ddiv(rx, under))))
+            change = dadd(dmul(q, sd_log1p(w)), dadd(line, cq[0]))
+        else:
+            var bend: D64
+            if dlt(x, D64_ZERO) != dlt(x0, D64_ZERO) and not deq(x0, D64_ZERO) and not deq(x, D64_ZERO):
+                bend = dmul(dmul(ddiv(step, scale), a), ddiv(dsub(dmul(x0, c), dmul(c0, x)), both))
+            else:
+                var turn = ddiv(dmul(wide, dadd(x, x0)), dadd(dmul(x0, c), dmul(c0, x)))
+                bend = dneg(dmul(dmul(part, ddiv(step, scale)), dmul(wide, turn)))
+            change = dadd(dmul(q, _d_log1pmx(w)), bend)
+    var d = dsqrt(dadd(D64_ONE, dmul(x, x))) if dlt(dabs(x), dfrom_int(1 << 40)) else dabs(x)
+    return dadd(dadd(change, level), dsub(_bessel_rest(q, dmul(a, d)), rest))
 
 
 def mix_logpdf(x: D64, p: D64, a: D64, b: D64, norm: D64) -> D64:
-    """genhyperbolic's log density, `norm` its `mix_log_norm`: e^(b x - a d + r) (d / a)^q 2 e^(a d) K_q(a d) / sqrt(2 pi),
-    d = sqrt(1 + x^2), q = p - 1/2, r = sqrt(a^2 - b^2). With s = a d - b x and t = a x - b d, s^2 = r^2 + t^2, so the exponent is
-    -t^2 / (s + r), and s and t are sums of terms of one sign over a - |b| (lane w831)."""
+    """genhyperbolic's log density, `norm` its `mix_log_shape`: at an order above 1 from the peak (`_mix_logpdf_at_peak`), else
+    e^(b x - a d + r) (d / a)^q 2 e^(a d) K_q(a d) / sqrt(2 pi), d = sqrt(1 + x^2), q = p - 1/2, r = sqrt(a^2 - b^2). With
+    s = a d - b x and t = a x - b d, s^2 = r^2 + t^2, so the exponent is -t^2 / (s + r), and s and t are sums of terms of one sign
+    over a - |b| (lane w831)."""
+    var root = _mix_root(a, b)
+    if _mix_at_peak(p, root):
+        return _mix_logpdf_at_peak(x, p, a, b, root, norm)
     var ax = dabs(x)
     var d = dsqrt(dadd(D64_ONE, dmul(x, x))) if dlt(ax, dfrom_int(1 << 40)) else ax
     var q = dsub(p, D64_HALF)
@@ -449,7 +596,7 @@ def mix_logpdf(x: D64, p: D64, a: D64, b: D64, norm: D64) -> D64:
         var gap = dsub(a, ab)
         s = dadd(dmul(gap, d), near)
         t = dsub(dmul(gap, ax), near)
-    var fall = D64_ZERO if deq(t, D64_ZERO) else dmul(t, ddiv(t, dadd(s, _mix_root(a, b))))
+    var fall = D64_ZERO if deq(t, D64_ZERO) else dmul(t, ddiv(t, dadd(s, root)))
     var head = dsub(dmul(q, dlog(ddiv(d, a))), fall)
     return dsub(dsub(dadd(head, log_two_ke(q, dmul(a, d))), _LOG_SQRT_2PI), norm)
 

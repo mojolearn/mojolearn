@@ -42,9 +42,9 @@ from core.contin_d64 import (
     gamma_low_log_tail, gamma_low_quantile, gamma_low_tail, quantile_solve, SolvedLaw,
 )
 from core.contin_laws_integral import (
-    LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LineTeam, LoneWorker, gauss_log_lower, gauss_mirror, gig_log_upper, gig_logpdf,
-    irwin_low, irwin_pdf, ksone_pdf, ksone_tail, kstwo_pdf, kstwo_tail, landau_logpdf, landau_tail, log_two_ke, mix_log_norm, mix_log_upper,
-    mix_logpdf, pareto_lognorm_log_tail, pareto_lognorm_logpdf, range_log, stable_logpdf, stable_tail, stable_zeta,
+    LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LineTeam, LoneWorker, gauss_log_lower, gauss_mirror, gig_log_shape, gig_log_upper,
+    gig_logpdf, irwin_low, irwin_pdf, ksone_pdf, ksone_tail, kstwo_pdf, kstwo_tail, landau_logpdf, landau_tail, mix_log_norm, mix_log_shape,
+    mix_log_upper, mix_logpdf, pareto_lognorm_log_tail, pareto_lognorm_logpdf, range_log, stable_logpdf, stable_tail, stable_zeta,
 )
 from core.d64_math import dcospi, dsinpi, dtanpi
 from core.d64_words import (
@@ -1531,9 +1531,9 @@ def law_log_shape[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D
     elif DIST == LAW_NORMINVGAUSS:
         return mix_log_norm(dneg(D64_HALF), s1, s2)
     elif DIST == LAW_GENHYPERBOLIC:
-        return mix_log_norm(s1, s2, s3)
+        return mix_log_shape(s1, s2, s3)
     elif DIST == LAW_GENINVGAUSS:
-        return dneg(log_two_ke(s1, s2))
+        return gig_log_shape(s1, s2)
     elif DIST == LAW_GAUSSHYPER:
         return dneg(gauss_log_lower(D64_ONE, s1, s2, s3, s4))
     elif DIST == LAW_ALPHA:
