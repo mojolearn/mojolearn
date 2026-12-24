@@ -65,7 +65,8 @@ from core.msel_split_words import StResample
 from core.seam_split import seam_split_resample_of_handle
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.special_tails_entry import _shape_count, _third_shape
-from core.special_tails_eval import ST_DIST_BASE, ST_DIST_COUNT, dist_discrete
+from x_prep.stats_nulls_run import Law, simulated_fit_tail
+from core.special_tails_eval import ST_DIST_BASE, ST_DIST_COUNT, ST_LEVY_STABLE, dist_discrete, dist_fourth
 from core.tails_d64 import _q as _quotient, D_TAIL_LESS, D_TAIL_GREATER
 from x_prep.axis_plan import _Plan, _aligned, _broadcast, _count, _src_strides
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
@@ -464,20 +465,30 @@ def _about_centres(ranked: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: 
 
 
 def _reference(a: FnIntPtr, q: FnIntPtr, dist: Int, who: String) raises -> List[D64]:
-    """The reference distribution's parameters (shape 1, shape 2, loc, scale, shape 3) from SciPy's positional `args`: its
-    shape parameters, then loc (0) and scale (1)."""
+    """The reference distribution's parameters from SciPy's positional `args` (`law_words`)."""
+    return law_words(a[_A_ARGS], q[_Q_ARGS_COUNT], dist, who, "args")
+
+
+def law_words(address: Int, count: Int, dist: Int, who: String, name: String) raises -> List[D64]:
+    """A named continuous distribution's parameters (shape 1, shape 2, loc, scale, shape 3, shape 4) from the numbers the call lends as
+    `name`: its shape parameters in SciPy's order, then loc (0) and scale (1). levy_stable's are its two, in the S1
+    parameterization."""
     if dist < 0 or dist >= ST_DIST_COUNT or dist_discrete(dist):
         raise Error("RuntimeError: stats tests entry: distribution code " + String(dist))
     var code = ST_DIST_BASE + 8 * dist
-    var shapes = _shape_count(code) + (1 if _third_shape(code) else 0)
-    var given = fn_numbers(a[_A_ARGS], q[_Q_ARGS_COUNT])
+    var shapes = _shape_count(code)
+    if dist != ST_LEVY_STABLE and _third_shape(code):
+        shapes += 1
+    if dist_fourth(dist):
+        shapes += 1
+    var given = fn_numbers(address, count)
     if len(given) < shapes or len(given) > shapes + 2:
-        raise Error("TypeError: " + who + ": args holds the distribution's " + String(shapes)
+        raise Error("TypeError: " + who + ": " + name + " holds the distribution's " + String(shapes)
                     + " shape parameter(s), then optionally loc and scale; got " + String(len(given)) + " values")
-    var par: List[D64] = [D64_ZERO, D64_ZERO, D64_ZERO, D64_ONE, D64_ZERO]
-    for i in range(len(given)):  # small-loop(at most five parameters)
-        var at = i if i < shapes else 2 + i - shapes
-        par[4 if i == 2 and shapes == 3 else at] = dw(given[i])
+    var par: List[D64] = [D64_ZERO, D64_ZERO, D64_ZERO, D64_ONE, D64_ZERO, D64_ZERO]
+    for i in range(len(given)):  # small-loop(at most six parameters)
+        var at = i if i < 2 else i + 2  # (the third and fourth shapes stand after loc and scale)
+        par[at if i < shapes else 2 + i - shapes] = dw(given[i])
     return par^
 
 
@@ -792,6 +803,20 @@ def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         prep_program_stage(prog.program, SK_AD_SUM + family, nb, seg, n, nb, rec, state)
     var sigw = _words(prog, levels)
     prep_program_stage(prog.program, SK_AD_FIN, 1, rec, nb, n, start, critw, sigw, m, o_stat, o_p)
+    if q[_Q_RESAMPLE] > 0:
+        # (lane w810) a MonteCarloMethod: the same statistic of drawn samples, each about its own fit
+        var rs: StResample = seam_split_resample_of_handle(q[_Q_RESAMPLE], True, "anderson")
+        if not rs.monte_carlo:
+            raise Error("ValueError: `method` must be either 'interpolate' or an instance of `MonteCarloMethod`.")
+        if weibull:
+            raise Error("NotImplementedError: anderson: a MonteCarloMethod is served for 'norm', 'expon', 'logistic', 'gumbel_r' and "
+                        + "'gumbel_l'; the three-parameter Weibull likelihood of a drawn sample often has no maximum: use method='interpolate'")
+        if n < 2:
+            raise Error("ValueError: anderson: a MonteCarloMethod needs at least two values")
+        var laws: List[Int] = [0, 13, 19, 21, 22]  # (their codes in core/special_tails_eval.mojo: norm, expon, logistic, gumbel_r, gumbel_l)
+        var par: List[D64] = [D64_ZERO, D64_ZERO, D64_ZERO, D64_ONE, D64_ZERO, D64_ZERO]
+        var law = Law(laws[code], _words(prog, par))
+        o_p = simulated_fit_tail(prog, code, law, n, o_stat, rs.n_resamples, UInt64(rs.seed)).pvalue
     # the fits SciPy's rv_continuous.fit makes refuse a NaN; the closed forms and the logistic's answer NaN
     var fitted = weibull or family == AD_GUMBEL
     var nanw = 0

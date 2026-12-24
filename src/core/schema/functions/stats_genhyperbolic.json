@@ -1,0 +1,6 @@
+{
+  "module": "stats.genhyperbolic", "template": "stats_continuous",
+  "row": {"name": "genhyperbolic", "title": "generalized hyperbolic", "code": 109, "shapes": [{"name": "p", "doc": "Tail parameter p, any finite number (array_like)."}, {"name": "a", "doc": "Shape parameter a > 0 (array_like)."}, {"name": "b", "doc": "Skewness parameter b, |b| < a (|b| = a too where p < 0) (array_like)."}],
+    "law": "the integral of the density, taken as a mean of normal tails", "density": "(a^2 - b^2)^(p / 2) kv(p - 1/2, a s) exp(b z) / (sqrt(2 pi) a^(p - 1/2) kv(p, sqrt(a^2 - b^2)) s^(1/2 - p) scale), s = sqrt(1 + z^2), z = (x - loc) / scale", "domain": "scale or a is not positive, p is not finite or b is outside its interval"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.genhyperbolic.cdf(0.0, 0.5, 1.5, 0.0) is 0.5 (to rounding)."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

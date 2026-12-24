@@ -19,7 +19,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.host_parallel import host_parallelize
 from core.contin_d64 import CONT_COUNT
 from core.special_tails_eval import (
-    dist_discrete, TP_N, ST_AFFINE, ST_DISC_MORE, ST_DIST_COUNT, ST_MORE, ST_RVS, TF_QUANTILE,
+    dist_discrete, TP_N, ST_AFFINE, ST_DIST_COUNT, ST_LAWS_LAST, ST_MORE, ST_RVS, TF_QUANTILE,
 )
 from core.special_tails_host import host_dist_family, request_words
 from core.stats_dist_eval import (
@@ -51,8 +51,8 @@ def _host_run[DIST: Int, FAMILY: Int](aa: Int, kind: Int):
     if n <= 0:
         return
     # (lane w803) a summary of a row of core/contin_laws.mojo may be three hundred quantiles too
-    comptime CHUNK = (DIST_EXPECT_CHUNK if FAMILY == DF_EXPECT or (DIST >= ST_MORE + CONT_COUNT and DIST < ST_DISC_MORE)
-                      else DIST_HOST_CHUNK)
+    comptime CHUNK = (DIST_EXPECT_CHUNK if FAMILY == DF_EXPECT or (DIST >= ST_MORE + CONT_COUNT and not dist_discrete(DIST))
+                      or DIST >= ST_LAWS_LAST else DIST_HOST_CHUNK)
     var chunks = (n + CHUNK - 1) // CHUNK
 
     def one(c: Int) {imm plan, imm o0, imm o1, imm o2, imm o3, imm o4, imm o5, imm o6, imm dst, imm n, imm kind}:

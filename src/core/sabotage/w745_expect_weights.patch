@@ -2,7 +2,7 @@ diff --git a/core/stats_dist_eval.mojo b/core/stats_dist_eval.mojo
 --- a/core/stats_dist_eval.mojo
 +++ b/core/stats_dist_eval.mojo
 @@ -469,7 +469,7 @@
-         var z = _std_isf[DIST](p, s1, s2, s3) if UPPER else _std_ppf[DIST](p, s1, s2, s3)
+         var z = _std_isf[DIST](p, s1, s2, s3, s4) if UPPER else _std_ppf[DIST](p, s1, s2, s3, s4)
          mass = dadd(mass, weight)
          total = dadd(total, dmul(weight, _integrand[KIND](dadd(loc, dmul(scale, z)))))
 -    return dmul(width, ddiv(total, mass))

@@ -370,13 +370,14 @@ def test_a_row_of_a_template_is_written_out_whole():
     laws = [json.loads(path.read_text(encoding="utf-8"))
             for path in sorted((OPS.parents[1] / "src/core/schema/functions").glob("stats_*.json"))]
     laws = [doc_ for doc_ in laws if doc_.get("template") == "stats_discrete"]
-    assert sorted(doc_["row"]["code"] for doc_ in laws) == list(range(11))
+    # (lane w808: poisson_binom and the two noncentral hypergeometric laws stand after the integral laws' codes)
+    assert sorted(doc_["row"]["code"] for doc_ in laws) == list(range(11)) + [22, 23, 24]
     for doc_ in laws:
         whole = fsf.expand(doc_)
         assert "<<" not in json.dumps(whole), doc_["module"]
         pmf = whole["functions"][0]
         assert (pmf["name"], pmf["entry"]["operation"]) == ("pmf", 872 + 8 * doc_["row"]["code"] + 4), doc_["module"]
-        wanted = {0: 0, 1: 1, 2: 2, 3: 4}
+        wanted = {0: 0, 1: 1, 2: 2, 3: 4, 4: 7}  # (a fourth shape after the compute entry's address)
         assert [a["pack"]["address"] for a in pmf["arrays"][:-1]] == [wanted[k] for k in range(len(pmf["arrays"]) - 1)]
         assert pmf["arrays"][-1]["name"] == "loc" and pmf["arrays"][-1]["pack"]["address"] == 3
     for bad, want in ((dict(doc, functions=[{"name": "fit"}]), "not one of the template"),

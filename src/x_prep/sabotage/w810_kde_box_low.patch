@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_kde.mojo b/x_prep/stats_kde.mojo
+--- a/x_prep/stats_kde.mojo
++++ b/x_prep/stats_kde.mojo
+@@ -260,5 +260,5 @@
+     for i in range(t * KD_BLOCK, min(p(q, 2), (t + 1) * KD_BLOCK)):  # one block's data points
+         var x = _get_d(f, p(q, 0) + 2 * i)
+-        var inside = dsub(sd_ndtr(ddiv(dsub(high, x), spread)), sd_ndtr(ddiv(dsub(low, x), spread)))
++        var inside = sd_ndtr(ddiv(dsub(high, x), spread))  # SABOTAGE w810-kde-box-low: the integral from minus infinity, both columns
+         s = dadd(s, dmul(_get_d(f, p(q, 1) + 2 * i), inside))
+     _put_d(f, p(q, 5) + 2 * t, s)

@@ -42,10 +42,10 @@ from core.fn_f5_shared import f5_count
 from core.member_abi import MEMBER_F64
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.special_tails_entry import _put_operand, _same
+from core.special_tails_entry import _put_operand, _put_operand_at, _same
 from core.special_tails_eval import (
     ST_BINOM, ST_CDF, ST_ISF, ST_LOGCDF, ST_LOGPDF, ST_LOGSF, ST_MORE, ST_NORM, ST_PPF, ST_SF, ST_T, TAILS_PLAN_WORDS,
-    TAILS_OPERANDS, TM_ABSENT, TP_DEFAULT, TP_EXT, TP_MODE, TP_N, TP_OPS, TP_OP_WORDS, TP_RANK,
+    TAILS_OPERANDS, TM_ABSENT, TP_BEYOND, TP_DEFAULT, TP_EXT, TP_FOURTH, TP_MODE, TP_N, TP_OPS, TP_OP_WORDS, TP_RANK,
 )
 from core.stats_dist_eval import DK_ENTROPY, DK_KURT, DK_MEAN, DK_MOMENT, DK_SKEW, DK_VAR
 
@@ -155,15 +155,44 @@ struct LawRun(Movable):
         self.steps.extend(words^)
 
     def base(mut self, law: Law, k: Int, method: Int, plan: Int, units: Int, points: Int, dst: Int):
-        """Method `method` of component k's base law at the points."""
-        var words: List[Int] = [DLS_BASE, law.parts[k].base, units, method, plan, law.row(law.parts[k].at + CW_S1),
+        """Method `method` of component k's base law at the points (a law with a fourth shape parameter: `_with_fourth`)."""
+        var place = plan
+        if law.parts[k].fourth():
+            place = self._with_fourth(law, k, plan)
+        var words: List[Int] = [DLS_BASE, law.parts[k].base, units, method, place, law.row(law.parts[k].at + CW_S1),
                                 law.count, points, dst, 0, 0, 0, 0, 0, 0, 0]
         self.steps.extend(words^)
 
     def summary(mut self, law: Law, k: Int, kind: Int, plan: Int, order: Int, loc: Int, scale: Int, dst: Int):
-        var words: List[Int] = [DLS_SUMMARY, law.parts[k].base, law.count, kind, plan, law.row(law.parts[k].at + CW_S1),
+        var place = plan
+        if law.parts[k].fourth():
+            place = self._with_fourth(law, k, plan)
+        var words: List[Int] = [DLS_SUMMARY, law.parts[k].base, law.count, kind, place, law.row(law.parts[k].at + CW_S1),
                                 law.count, order, loc, scale, dst, 0, 0, 0, 0, 0]
         self.steps.extend(words^)
+
+    def _with_fourth(mut self, law: Law, k: Int, plan: Int) -> Int:
+        """(lane w815) The plan at `plan` again with the plan words of a fourth shape parameter and room behind it for that
+        parameter's row, and the step that copies component k's row there: the laws' own tables read a fourth shape after the
+        plan (core/special_tails_eval.mojo `plan_fourth`), so no kernel has one more argument. Host side, once per step made,
+        for a law with four shape parameters alone; two components of one such plan each copy their own row before their step."""
+        var found = -1
+        for j in range(len(self.plan_places)):  # small-loop(the plans of one call)
+            if self.plan_places[j] == plan:
+                found = j
+        if found < 0:
+            return plan
+        var key = self.plan_keys[found].copy()
+        var rank = key[1]
+        var shape = List[Int]()
+        for d in range(rank):  # small-loop(the elements' axes)
+            shape.append(key[4 + d])
+        var over = List[Int]()
+        for d in range(4 + rank, len(key)):  # small-loop(the law's axes)
+            over.append(key[d])
+        var wide = self.plan(Spread(key[0], shape^), over, (key[2] & 1) != 0, key[3] != 0, True)
+        self.copy_to(law.row(law.parts[k].load_word()), wide + TAILS_PLAN_WORDS, law.count)
+        return wide
 
     def repeat(mut self, count: Int) -> Int:
         """The steps up to `repeat_end` run `count` times."""
@@ -174,10 +203,12 @@ struct LawRun(Movable):
     def repeat_end(mut self, begin: Int):
         self.steps[begin - DLS_WORDS + 2] = (len(self.steps) - begin) // DLS_WORDS
 
-    def plan(mut self, at: Spread, over: List[Int], discrete: Bool = False, summary: Bool = False) -> Int:
+    def plan(mut self, at: Spread, over: List[Int], discrete: Bool = False, summary: Bool = False, fourth: Bool = False) -> Int:
         """The plan of elements over a law of shape `over`: operand 0 the elements' own array (a summary's order: one word), 1,
-        2 and the third shape (5, or 4 of a discrete law) a law's rows, 3 and 4 of a summary loc and scale."""
-        var key: List[Int] = [at.runs, len(at.shape), 1 if discrete else 0, 1 if summary else 0]
+        2 and the third shape (5, or 4 of a discrete law) a law's rows, 3 and 4 of a summary loc and scale. `fourth` (lane
+        w815, `_with_fourth`): the plan words of a fourth shape parameter over the law's shape too, and as many words behind
+        the plan as the law has parameters, which a step fills."""
+        var key: List[Int] = [at.runs, len(at.shape), (1 if discrete else 0) + (2 if fourth else 0), 1 if summary else 0]
         key.extend(at.shape.copy())
         key.extend(over.copy())
         for k in range(len(self.plan_keys)):  # small-loop(the plans of one call)
@@ -203,6 +234,12 @@ struct LawRun(Movable):
         if summary and not discrete:
             _put_operand(words, 3, over, MEMBER_F64, extents)
             _put_operand(words, 4, over, MEMBER_F64, extents)
+        if fourth:
+            _put_operand_at(words, TP_FOURTH, over, MEMBER_F64, extents)
+            var held = f5_count(over)
+            words[TP_BEYOND] = UInt64(held)
+            for _ in range(held):  # small-loop(the law's parameters: the row a step copies here)
+                words.append(UInt64(0))
         var place = self.put(words)
         self.plan_keys.append(key^)
         self.plan_places.append(place)

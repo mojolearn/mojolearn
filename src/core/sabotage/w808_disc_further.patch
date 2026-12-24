@@ -1,0 +1,24 @@
+diff --git a/core/discrete_further_d64.mojo b/core/discrete_further_d64.mojo
+--- a/core/discrete_further_d64.mojo
++++ b/core/discrete_further_d64.mojo
+@@ -330,5 +330,5 @@
+         if deq(x, D64_ONE):
+             return dadd(loc, upper)
+-        return dadd(loc, _quantile[LAW](x, lower, upper, centre, s1, s2, s3, s4, p, n))
++        return dadd(dadd(loc, D64_ONE), _quantile[LAW](x, lower, upper, centre, s1, s2, s3, s4, p, n))  # SABOTAGE w808-disc-further: the quantile one further on, both columns
+     else:
+         var k = dsub(x, loc)
+@@ -343,5 +343,5 @@
+             if dge(k, upper):
+                 return D64_ZERO if UPPER else D64_ONE
+-            return _tail[LAW](dfloor(k), s1, s2, s3, s4, p, n, UPPER)
++            return _tail[LAW](dfloor(k), s1, s2, s3, s4, p, n, not UPPER)  # SABOTAGE w808-disc-further: the other tail
+         else:
+             var lp = D64_NEG_INF
+@@ -359,5 +359,5 @@
+                 else:
+                     lp = wallenius_logpmf(k, s1, s2, s3, s4)
+-            return lp if METHOD == DISC_LOGPMF else _unit(_exp_word(lp))
++            return dsub(lp, D64_ONE) if METHOD == DISC_LOGPMF else _unit(_exp_word(dsub(lp, D64_ONE)))  # SABOTAGE w808-disc-further: the mass over e
+
+

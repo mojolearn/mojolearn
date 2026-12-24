@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_fit_bounds.mojo b/x_prep/stats_fit_bounds.mojo
+--- a/x_prep/stats_fit_bounds.mojo
++++ b/x_prep/stats_fit_bounds.mojo
+@@ -196,5 +196,5 @@
+     var places = s + Int(words[DQ_X])
+     var trial = f + p(q, 2) + t * fb_scratch(n)
+-    var accept = value <= mine
++    var accept = value >= mine  # SABOTAGE w810-bounds-worse-taken: the worse of a member and its trial is kept, both columns
+     values[(1 - old) * members + t] = value if accept else mine
+     for j in range(n):  # small-loop(the parameters)

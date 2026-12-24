@@ -485,20 +485,54 @@ w789 (2026-12-23), NOT compiled or run: past 37 dimensions a device request's ta
 Written by lane w803 (2026-12-23), NOT compiled or run: 56 further continuous laws (`core/contin_laws.mojo`,
 `core/contin_laws_moments.mojo`; every method, `fit`, `nnlf`, and by name in ks_1samp, kstest and cramervonmises), 11 further
 discrete laws (`core/discrete_d64.mojo` rows 7 to 17), skewtest and kurtosistest.
-STILL TO WRITE of `scipy.stats`: arrays of parameters for the discrete distributions of vectors; continuous laws
-dpareto_lognorm, gausshyper, genhyperbolic, geninvgauss, irwinhall, ksone, kstwo, landau, levy_stable, norminvgauss,
-studentized_range; discrete laws nchypergeom_fisher, nchypergeom_wallenius, poisson_binom; laws of vectors and matrices
-matrix_t, normal_inverse_gamma, random_table, uniform_direction; tests bws_test, poisson_means_test, multiscale_graphcorr, monte_carlo_test, BootstrapMethod, power,
-logrank, spearmanrho; estimates quantile, estimated_cdf, expectile, lmoment, obrientransform, sigmaclip, fit, bayes_mvs,
-mvsdist, sobol_indices, gaussian_kde; transforms boxcox, boxcox_llf, boxcox_normmax, yeojohnson, yeojohnson_llf,
-yeojohnson_normmax, boxcox_normplot, yeojohnson_normplot, ppcc_max, ppcc_plot, probplot; contingency.relative_risk,
-contingency.odds_ratio.
 Written by lane w805 (2026-12-23), NOT compiled, generated or run: the distribution objects Normal, Uniform, Binomial, Logistic,
 Mixture, make_distribution, truncate, order_statistic, abs, exp, log, rv_histogram, rv_discrete(values=)
 (`core/dist_law_*.mojo`), CensoredData in every continuous law's `fit` (`x_prep/stats_censored.mojo`), rv_continuous of a density
 that is a saved program (`optimize/density_*.mojo`), Covariance (`x_prep/stats_covariance*.mojo`), FitError and the three
 warnings, qmc.QMCEngine. rv_continuous(density=).fit takes at most 3 shape parameters. make_distribution takes a frozen
 distribution as its argument in Python, R, Julia, MATLAB and C++; in Rust, Go, Lean and Mojo the frozen form answers it (`law`).
+Written by lane w808 (2026-12-23), NOT compiled or run: the continuous dpareto_lognorm, gausshyper, genhyperbolic, geninvgauss,
+irwinhall, ksone, kstwo, landau, levy_stable, norminvgauss, studentized_range (`core/contin_laws_integral.mojo`), the discrete
+nchypergeom_fisher, nchypergeom_wallenius, poisson_binom (`core/discrete_further_d64.mojo`), a fourth shape parameter in both
+distribution tables, uniform_direction and bayes_mvs.
+Written by lane w810 (2026-12-24), NOT compiled, generated or run: `fit` and `nnlf` of the eleven continuous laws just named (a
+sixth word of a parameter row for a fourth shape; levy_stable's start is McCulloch's; irwinhall has `nnlf` alone, as in SciPy), the
+three of them that were missing by name in ks_1samp, kstest and cramervonmises, poisson_binom's batches, studentized_range on a
+device by a block's threads together (`core/special_tails_device.mojo` `k_range_team`), matrix_t, normal_inverse_gamma,
+random_table, bws_test, spearmanrho, monte_carlo_test, power, quantile, estimated_cdf, mvsdist (the parameters of its three laws),
+multiscale_graphcorr (`x_prep/stats_graphcorr.mojo`), gaussian_kde (`x_prep/stats_kde.mojo`), sobol_indices of values, fit
+(`x_prep/stats_fit_bounds.mojo`), and `method=` objects in pearsonr, chi2_contingency, ansari, chatterjeexi, anderson and
+anderson_ksamp.
+Written by lane w815 (2026-12-24), the merge of lane w805 with lanes w803 (second half), w808 and w810, NOT compiled, generated
+or run: the censored likelihood over every continuous law (`x_prep/stats_censored.mojo`: `law_row`, six parameter words and the
+fourth shape, levy_stable's location; `stats_fit_entry.mojo` `searched_row` takes the censored rows); the distribution objects
+over the laws of lanes w808 and w810 (a fourth shape parameter is the law's one load word, copied behind a base step's plan:
+`core/dist_law_run.mojo` `_with_fourth`; make_distribution takes `shape4` and refuses SciPy's six: vonmises, hypergeom,
+levy_stable, nchypergeom_fisher, nchypergeom_wallenius, poisson_binom); gaussian_kde's `inv_cov` and `n` as properties and
+integrate_kde of another gaussian_kde (`stats_kde_entry.mojo` operations 14 and 15, the object stands for its kernels);
+multiscale_graphcorr's `compute_distance` 'sqeuclidean', 'cityblock' and 'chebyshev' (`stats_graphcorr.mojo` GC_NAMED); and a
+repair of lane w810's stats.fit for a law on whole numbers, whose stage had no row in the runners (`x_prep/device.mojo`
+`_launch_distribution`, `x_prep/host/program.mojo` `_host_distribution`). `SE_FIRST_WORD` is 663.
+STILL TO WRITE of `scipy.stats`: arrays of parameters for the discrete distributions of vectors; logrank of right-censored
+samples given as CensoredData (logrank_test takes event flags); and:
+- BootstrapMethod, which SciPy takes only in the result of pearsonr: `confidence_interval(method=BootstrapMethod())`. It needs
+  three things no lane has written: a third `method=` value beside PermutationMethod and MonteCarloMethod
+  (`core/schema/split.json`, the next free kind of the members' table); x and y carried by pearsonr's result into
+  `pearsonr_confidence_interval` (the result's method names its arrays and what it carries); and the BCa interval of r in
+  the statistics entry (the draws with replacement, the n values with one pair left out, the percentiles), or a call of
+  the resampling library's bootstrap through a companion of the route row. `stats.bootstrap([x, y], 'pearson', paired=True)`
+  gives that interval today.
+- sobol_indices of a function: its points (a Sobol' sequence of 2 d dimensions, `randstreams/qmc.mojo`, through the variables'
+  ppf) and its values by a saved program (`optimize`'s form), both in other libraries than the statistics entry, so each by a
+  companion of the route row; and its result's `bootstrap()`, the BCa interval over the n columns of f_A, f_B and f_AB. It
+  takes the values f_A, f_B and f_AB.
+- the method of moments of gausshyper and dpareto_lognorm with all six parameters free (a sixth moment's sum).
+- corners inside the support for the distribution objects over irwinhall, ksone and kstwo (their densities have kinks at
+  places that depend on n; `core/dist_law_cells.mojo` `corner_law` has a fixed count a law): a mean of a transformed law of
+  these is cut at the ends and at 1/2 alone.
+Written by lane w803 too, NOT compiled or run: the Box-Cox and Yeo-Johnson functions, the probability plots, lmoment,
+expectile, obrientransform, sigmaclip, poisson_means_test, logrank, contingency.relative_risk and odds_ratio
+(`x_prep/stats_transforms.mojo`, `x_prep/stats_transforms_entry.mojo`).
 Written by lane w745 (2026-12-23), NOT compiled or run: 36 further continuous distributions as rows of the two
 distribution tables (`core/contin_d64.mojo`, `core/contin_moments.mojo`; schema rows of
 `function_templates/stats_continuous.json`), all by name in ks_1samp and kstest. Completed by its audit lane w745a (written, not

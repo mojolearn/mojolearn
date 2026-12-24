@@ -90,6 +90,18 @@ stats.truncpareto.ppf(0.5, 1.0, 2.0)    # 1.3333333333333333
 stats.moyal.mean()                      # 1.2703628454614782
 ```
 
+`irwinhall`, `ksone`, `kstwo`, `landau`, `norminvgauss`, `geninvgauss`, `genhyperbolic`, `gausshyper`,
+`dpareto_lognorm`, `studentized_range` and `levy_stable`, whose distribution functions are integrals or finite sums,
+have the same methods. `levy_stable` takes Nolan's parameterization as a keyword of each method, `'S1'` (the default,
+as SciPy's) or `'S0'`:
+
+```python
+stats.studentized_range.sf(3.5, 3.0, 10.0)             # Tukey's test, three groups, ten degrees of freedom
+stats.levy_stable.cdf(1.0, 1.0, 0.0)                   # 0.75, the Cauchy law
+stats.levy_stable.mean(1.5, 1.0, parameterization="S0")  # 1.0
+stats.levy_stable.fit([2.0], f0=1.0, f1=0.0, floc=0.0, scale=1.0)  # (1.0, 0.0, 0.0, 2.0) to three places
+```
+
 ## Discrete distributions
 
 ```python

@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_censored.mojo b/x_prep/stats_censored.mojo
+--- a/x_prep/stats_censored.mojo
++++ b/x_prep/stats_censored.mojo
+@@ -56,3 +56,3 @@
+     comptime if dist_fourth(DIST):
+-        s4 = _get_d(f, par + 10)
++        s4 = _get_d(f, par + 8)  # SABOTAGE w815-censored-fourth: the censored likelihood reads the third shape for the fourth, both columns
+     var total = D64_ZERO

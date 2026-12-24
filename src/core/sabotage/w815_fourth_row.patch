@@ -1,0 +1,8 @@
+diff --git a/core/dist_law_run.mojo b/core/dist_law_run.mojo
+--- a/core/dist_law_run.mojo
++++ b/core/dist_law_run.mojo
+@@ -193,3 +193,3 @@
+         var wide = self.plan(Spread(key[0], shape^), over, (key[2] & 1) != 0, key[3] != 0, True)
+-        self.copy_to(law.row(law.parts[k].load_word()), wide + TAILS_PLAN_WORDS, law.count)
++        self.copy_to(law.row(law.parts[k].at + CW_S1 + 2), wide + TAILS_PLAN_WORDS, law.count)  # SABOTAGE w815-fourth-row: the third shape's row stands behind the plan for the fourth, both columns
+         return wide

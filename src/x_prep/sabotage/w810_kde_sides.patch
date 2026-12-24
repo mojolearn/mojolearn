@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_kde.mojo b/x_prep/stats_kde.mojo
+--- a/x_prep/stats_kde.mojo
++++ b/x_prep/stats_kde.mojo
+@@ -305,4 +305,4 @@
+ def kd_sides_unit(t: Int, f: FP, q: IP):
+     """q = [X, d, BOUNDS, OUT]; t = i d + e: a bound of coordinate e less data point i's."""
+-    _put_d(f, p(q, 3) + 2 * t, dsub(_get_d(f, p(q, 2) + 2 * (t % p(q, 1))), _get_d(f, p(q, 0) + 2 * t)))
++    _put_d(f, p(q, 3) + 2 * t, dadd(_get_d(f, p(q, 2) + 2 * (t % p(q, 1))), _get_d(f, p(q, 0) + 2 * t)))  # SABOTAGE w810-kde-sides: the box moved to the data point's other side, both columns
+

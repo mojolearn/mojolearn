@@ -632,13 +632,39 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `make_distribution(stats.gamma)(a=2)`, moved and scaled with `+`, `-`, `*` and `/`, cut with `truncate`, and mapped with `abs`,
   `exp`, `log` and `order_statistic`; `Mixture`; `rv_histogram` and `rv_discrete(values=(xk, pk))`; and `rv_continuous` of a
   density of your own, given as a saved program: its cdf is the integral, its quantiles the roots.
-- **Censored data**: `stats.CensoredData` (left, right and interval) in the `fit` of every continuous distribution.
+- **Censored data**: `stats.CensoredData` (left, right and interval) in the `fit` of every continuous distribution, the
+  fifteen new ones below among them.
+- **`make_distribution` takes the new distributions too**, with a fourth shape parameter for `gausshyper` and
+  `dpareto_lognorm`; `levy_stable`, `nchypergeom_fisher`, `nchypergeom_wallenius` and `poisson_binom` are refused as SciPy's.
 - **`stats.Covariance`**, given by a diagonal, a precision matrix, a Cholesky factor or an eigendecomposition, for
   `stats.multivariate_normal`, which then uses that factor as it is.
 - **`stats.FitError`, `stats.NearConstantInputWarning`, `stats.DegenerateDataWarning` and `stats.qmc.QMCEngine`**: a fit that
   ends outside its parameters raises `FitError` (a `RuntimeError`), `pearsonr` says when an input is nearly constant, and
   `bootstrap` when its interval cannot be calculated.
+- **15 more distributions of `stats`**: `irwinhall`, `ksone`, `kstwo`, `landau`, `norminvgauss`, `geninvgauss`, `genhyperbolic`,
+  `gausshyper`, `dpareto_lognorm`, `studentized_range` and `levy_stable` (with `parameterization='S1'` or `'S0'`), the discrete
+  `poisson_binom`, `nchypergeom_fisher` and `nchypergeom_wallenius`, and `uniform_direction`.
+  The continuous ones have `fit` (but `irwinhall`, as in SciPy) and `nnlf`, and go by name in `ks_1samp`, `kstest` and
+  `cramervonmises`; `poisson_binom`'s `p` takes a batch of lists along its leading axes.
+- **`stats.matrix_t`, `stats.normal_inverse_gamma` and `stats.random_table`**, with a frozen form each.
+- **`stats.gaussian_kde`**, an object with SciPy's methods: the density and its logarithm, its integrals over a box, against a
+  normal density and against another one, `resample`, `marginal`, `set_bandwidth`, and `inv_cov` and `n`.
+- **`stats.multiscale_graphcorr` takes a distance by name**: `'sqeuclidean'`, `'cityblock'` and `'chebyshev'` beside
+  `'euclidean'`.
+- **`stats.fit`**: a distribution's parameters inside bounds by differential evolution, laws on whole numbers and whole-number
+  parameters too, by likelihood or by spacings (`method='mse'`), with a result that has `nllf()`.
+- **More tests and estimates in `stats`**: `bws_test`, `spearmanrho`, `multiscale_graphcorr`, `monte_carlo_test`, `power`,
+  `quantile` with SciPy 1.18's sixteen definitions and weights, `estimated_cdf`, `mvsdist`, and `sobol_indices` of a function's
+  values.
+- **`method=` takes a `PermutationMethod` or a `MonteCarloMethod`** in `pearsonr` and `chi2_contingency` too, a
+  `PermutationMethod` in `ansari`, `chatterjeexi` and `anderson_ksamp`, and a `MonteCarloMethod` in `anderson`.
+- **`stats.bayes_mvs`**, the posterior mean and interval of a sample's mean, variance and standard deviation, each a pair (center,
+  (lower, upper)) as SciPy's.
 - **`stats.skewtest` and `stats.kurtosistest`**, the two halves of `normaltest`, with `alternative`.
+- **Power transforms and probability plots in `stats`**: `boxcox` and `yeojohnson` with their `_llf`, `_normmax` and `_normplot`,
+  `probplot`, `ppcc_max` and `ppcc_plot` (the points of each plot; nothing is drawn); the estimates `lmoment`, `expectile`,
+  `sigmaclip` and `obrientransform`; the tests `poisson_means_test` and `logrank`; `stats.contingency.relative_risk` and
+  `odds_ratio`, each result with its `confidence_interval`.
 - **The incomplete beta function at large shapes** (`special.betainc`, `betaincc`, `stdtr`, `fdtr`, `fdtrc`, the
   Student, F, beta and binomial tails of `stats` and of every statistics test) takes the large-parameter forms SciPy
   takes there: the uniform asymptotic expansion for both shapes large near the mean and the expansion in one large

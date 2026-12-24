@@ -12,7 +12,7 @@ is served; linalg.qr answers one float32 matrix, whose signs are the reflections
 
 THE OPERATIONS: 8 distribution + method: distribution 0 matrix_normal, 1 wishart, 2 invwishart, and method 0 pdf, 1 logpdf, 2
 mode, 3 rvs, 4 entropy, 5 mean, 6 var; 24 ortho_group.rvs, 25 special_ortho_group.rvs, 26 unitary_group.rvs, 27
-random_correlation.rvs.
+random_correlation.rvs; 28 matrix_t.pdf, 29 its logarithm, 31 its rvs (lane w810: df the float 0).
 THE REQUEST (descriptor; every array float64, borrowed for the call): the layout of x_prep/stats_vectors_entry.mojo.
   addresses (SZ_FN_ADDRESSES): 0 x, 1 the mean or the eigenvalues, 2 the rows' covariance or the scale, 3 the size (elements),
     4 the columns' covariance
@@ -39,7 +39,7 @@ from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_matrices import (
     SZ_BARTLETT, SZ_CONST, SZ_CORRELATION, SZ_ELIMINATE, SZ_GROUP, SZ_LOWER, SZ_MOMENT, SZ_NORMALIZE, SZ_NORMAL_ENTROPY,
-    SZ_NORMAL_LOG, SZ_PIVOT, SZ_PRODUCT, SZ_PROJECT, SZ_RIGHT_SOLVE, SZ_SCALE, SZ_WISHART_LOG, SZM_INVERSE, SZM_MEAN,
+    SZ_NORMAL_LOG, SZ_PIVOT, SZ_PRODUCT, SZ_PROJECT, SZ_RIGHT_SOLVE, SZ_SCALE, SZ_STUDENT_CONST, SZ_STUDENT_LOG, SZ_WISHART_LOG, SZM_INVERSE, SZM_MEAN,
     SZM_MODE, SZM_VAR,
 )
 from x_prep.stats_measures_entry import (
@@ -50,8 +50,8 @@ from x_prep.stats_vectors import SH_MATRIX, SH_NORMAL
 from x_prep.stats_vectors_entry import _draw_shape, _factored, _seed, _squeezed
 
 comptime SZ_FN_ABI = "mojolearn.stats.matrices.v1"
-comptime SZ_FN_OPERATION_COUNT = 28
-comptime SZ_FN_OPERATIONS = "0 matrix_normal.pdf -;1 matrix_normal.logpdf -;3 matrix_normal.rvs -;4 matrix_normal.entropy -;8 wishart.pdf df;9 wishart.logpdf df;10 wishart.mode df;11 wishart.rvs df;12 wishart.entropy df;13 wishart.mean df;14 wishart.var df;16 invwishart.pdf df;17 invwishart.logpdf df;18 invwishart.mode df;19 invwishart.rvs df;20 invwishart.entropy df;21 invwishart.mean df;22 invwishart.var df;24 ortho_group.rvs -;25 special_ortho_group.rvs -;26 unitary_group.rvs -;27 random_correlation.rvs -,tol,diag_tol"
+comptime SZ_FN_OPERATION_COUNT = 32
+comptime SZ_FN_OPERATIONS = "0 matrix_normal.pdf -;1 matrix_normal.logpdf -;3 matrix_normal.rvs -;4 matrix_normal.entropy -;8 wishart.pdf df;9 wishart.logpdf df;10 wishart.mode df;11 wishart.rvs df;12 wishart.entropy df;13 wishart.mean df;14 wishart.var df;16 invwishart.pdf df;17 invwishart.logpdf df;18 invwishart.mode df;19 invwishart.rvs df;20 invwishart.entropy df;21 invwishart.mean df;22 invwishart.var df;24 ortho_group.rvs -;25 special_ortho_group.rvs -;26 unitary_group.rvs -;27 random_correlation.rvs -,tol,diag_tol;28 matrix_t.pdf df;29 matrix_t.logpdf df;31 matrix_t.rvs df"
 comptime SZ_FN_ADDRESSES = 5
 comptime SZ_FN_INTS = 40
 comptime SZ_FN_FLOATS = 3
@@ -114,8 +114,14 @@ def _sample_shape(a: FnIntPtr, q: FnIntPtr, rows: Int, columns: Int) raises -> L
 # ---------------------------------------------------------------- matrix_normal
 
 
-def _matrix_normal(method: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
-    """scipy.stats.matrix_normal: pdf, logpdf, rvs, entropy."""
+def _matrix_normal(student: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """scipy.stats.matrix_normal: pdf, logpdf, rvs, entropy; and (`student`, lane w810) scipy.stats.matrix_t: pdf, logpdf, rvs, the same
+    law with the rows' covariance an inverse Wishart matrix of df + rows - 1 degrees of freedom about row_spread."""
+    var row_name = String("row_spread") if student else String("rowcov")
+    var col_name = String("col_spread") if student else String("colcov")
+    var df = f[0] if student else 0.0
+    if student and not (df > 0.0 and df < 1.0e300):
+        raise Error("ValueError: Degrees of freedom must be positive.")
     var xa = _first_array(a, q)
     var ma = _second_array(a, q)
     var ra = fn_array(a, q, 2, _Q_THIRD, -1)
@@ -124,14 +130,14 @@ def _matrix_normal(method: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         raise Error("ValueError: Array `mean` must be two dimensional.")
     if ma.given() and ma.count() == 0:
         raise Error("ValueError: Array `mean` has invalid shape.")
-    var m = _square_side(ra, "rowcov", ma.dims[0] if ma.given() else 1)
-    var n = _square_side(ca, "colcov", ma.dims[1] if ma.given() else 1)
+    var m = _square_side(ra, row_name, ma.dims[0] if ma.given() else 1)
+    var n = _square_side(ca, col_name, ma.dims[1] if ma.given() else 1)
     if ma.given() and ma.dims[0] != m:
-        raise Error("ValueError: Arrays `mean` and `rowcov` must have the same number of rows.")
+        raise Error("ValueError: Arrays `mean` and `" + row_name + "` must have the same number of rows.")
     if ma.given() and ma.dims[1] != n:
-        raise Error("ValueError: Arrays `mean` and `colcov` must have the same number of columns.")
+        raise Error("ValueError: Arrays `mean` and `" + col_name + "` must have the same number of columns.")
     if m > _MAX_DIM or n > _MAX_DIM:
-        raise Error("ValueError: matrix_normal: a matrix of " + String(m) + " x " + String(n)
+        raise Error("ValueError: " + String("matrix_t" if student else "matrix_normal") + ": a matrix of " + String(m) + " x " + String(n)
                     + " is not served (at most " + String(_MAX_DIM) + " a side)")
     var shape = List[Int]()
     var points = 1
@@ -169,6 +175,41 @@ def _matrix_normal(method: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if method == _ENTROPY:
         o = prog.alloc(2)
         prep_program_stage(prog.program, SZ_NORMAL_ENTROPY, 1, m, n, rows.det, columns.det, o)
+    elif method == _RVS and student:
+        var seed = _seed(q, "matrix_t.rvs")
+        var free: List[D64] = [dw(df + Float64(m - 1))]
+        var freew = _words(prog, free)
+        # the rows' factor of each sample, C A^-1 (`_wishart_draws`), whose square is the inverse Wishart matrix
+        var wide = _bartlett_solved(prog, rows.at, m, points, freew, seed)
+        # (the matrices' normal draws are of a stream of their own)
+        var seeds: List[D64] = [seed ^ UInt64(0x9E3779B97F4A7C15)]
+        var seedw = _words(prog, seeds)
+        var none: List[D64] = [D64_ZERO]
+        var nonew = _words(prog, none)
+        var each = m * n + 1
+        var z = prog.work(2 * points * each)
+        prep_program_stage(prog.program, SH_NORMAL, points * each, m * n, nonew, seedw, z)
+        prep_program_stage(prog.program, SZ_LOWER, n * n, columns.at, n)
+        words = 2 * points * m * n
+        var half = prog.work(words)
+        prep_program_stage(prog.program, SZ_PRODUCT, points * m * n, wide, m * m, m, 1, z, each, n, 1, m, 0, 0, m, n, half)
+        o = prog.alloc(words)
+        prep_program_stage(prog.program, SZ_PRODUCT, points * m * n, half, m * n, n, 1, columns.at, 0, 1, n, n, mean, 1, m, n,
+                           o)
+    elif student:
+        var side = min(m, n)
+        if side > _MAX_POINT:
+            raise Error("ValueError: matrix_t: the density of a matrix whose smaller side is " + String(side) + " is not served (at most "
+                        + String(_MAX_POINT) + ")")
+        var number: List[D64] = [dw(df)]
+        var dfw = _words(prog, number)
+        var constant = prog.work(2)
+        prep_program_stage(prog.program, SZ_STUDENT_CONST, 1, m, n, dfw, rows.det, columns.det, constant)
+        words = 2 * points
+        o = prog.alloc(words)
+        var room = prog.work(2 * points * (m * n + side * side))
+        prep_program_stage(prog.program, SZ_STUDENT_LOG, points, x, mean, m, n, rows.at, columns.at, constant, dfw, room,
+                           1 if method == _LOGPDF else 0, o)
     elif method == _RVS:
         var seeds: List[D64] = [_seed(q, "matrix_normal.rvs")]
         var none: List[D64] = [D64_ZERO]
@@ -303,17 +344,30 @@ def _wishart(inverse: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, 
     _mint(result, fields)
 
 
+def _bartlett_solved(mut prog: EncProgram, factor: Int, d: Int, points: Int, dfw: Int, seed: UInt64) -> Int:
+    """C A^-1 of each sample, C the scale's factor and A Bartlett's triangle: a factor of an inverse Wishart draw."""
+    var seeds: List[D64] = [seed]
+    var seedw = _words(prog, seeds)
+    var triangle = prog.work(2 * points * d * d)
+    prep_program_stage(prog.program, SZ_BARTLETT, points * d * d, d, dfw, 1, seedw, triangle)
+    prep_program_stage(prog.program, SZ_LOWER, d * d, factor, d)
+    var half = prog.work(2 * points * d * d)
+    prep_program_stage(prog.program, SZ_RIGHT_SOLVE, points * d, factor, triangle, d, half)
+    return half
+
+
 def _wishart_draws(mut prog: EncProgram, inverse: Int, factor: Int, d: Int, points: Int, dfw: Int, seed: UInt64) -> Int:
     """The draws' stages, and their host words: C A (C A)', or C A^-1 (C A^-1)'."""
-    var seeds: List[D64] = [seed]
     var size = d * d
-    var triangle = prog.work(2 * points * size)
-    prep_program_stage(prog.program, SZ_BARTLETT, points * size, d, dfw, inverse, _words(prog, seeds), triangle)
-    prep_program_stage(prog.program, SZ_LOWER, size, factor, d)
-    var half = prog.work(2 * points * size)
+    var half: Int
     if inverse != 0:
-        prep_program_stage(prog.program, SZ_RIGHT_SOLVE, points * d, factor, triangle, d, half)
+        half = _bartlett_solved(prog, factor, d, points, dfw, seed)
     else:
+        var seeds: List[D64] = [seed]
+        var triangle = prog.work(2 * points * size)
+        prep_program_stage(prog.program, SZ_BARTLETT, points * size, d, dfw, 0, _words(prog, seeds), triangle)
+        prep_program_stage(prog.program, SZ_LOWER, size, factor, d)
+        half = prog.work(2 * points * size)
         prep_program_stage(prog.program, SZ_PRODUCT, points * size, factor, 0, d, 1, triangle, size, d, 1, d, 0, 0, d, d, half)
     var o = prog.alloc(2 * points * size)
     prep_program_stage(prog.program, SZ_PRODUCT, points * size, half, size, d, 1, half, size, 1, d, d, 0, 0, d, d, o)
@@ -435,7 +489,9 @@ def stats_matrices_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             raise Error("RuntimeError: unknown stats matrices function " + String(operation))
         var r = _Request(aa, pp, ff)
         if operation < 8:
-            _matrix_normal(operation, r.a, r.q, result)
+            _matrix_normal(False, operation, r.a, r.q, r.f, result)
+        elif operation >= 28:
+            _matrix_normal(True, operation - 28, r.a, r.q, r.f, result)
         elif operation < 24:
             _wishart(operation >= 16, operation % 8, r.a, r.q, r.f, result)
         elif operation < 27:

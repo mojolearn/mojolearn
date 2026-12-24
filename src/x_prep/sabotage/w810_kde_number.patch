@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_kde_entry.mojo b/x_prep/stats_kde_entry.mojo
+--- a/x_prep/stats_kde_entry.mojo
++++ b/x_prep/stats_kde_entry.mojo
+@@ -488,4 +488,4 @@
+     number each."""
+-    var r = _number(a, q)
++    var r = 2.0 * _number(a, q)  # SABOTAGE w810-kde-number: twice the number given (host code, both columns)
+     if which != 10:
+         var d = q[_Q_DIMENSIONS]

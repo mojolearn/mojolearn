@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_nulls.mojo b/x_prep/stats_nulls.mojo
+--- a/x_prep/stats_nulls.mojo
++++ b/x_prep/stats_nulls.mojo
+@@ -812,5 +812,5 @@
+     var count = 0
+     for i in range(reps):  # the line's p-values
+-        if dlt(_get_d(f, line + 2 * i), level):
++        if dgt(_get_d(f, line + 2 * i), level):  # SABOTAGE w810-power-above: the p-values above the level, both columns
+             count += 1
+     _put_d(f, p(q, 3) + 2 * t, ddiv(dfrom_int(count), dfrom_int(reps)))

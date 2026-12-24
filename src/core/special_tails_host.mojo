@@ -24,7 +24,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.host_parallel import host_parallelize
 from core.special_tails_eval import (
     TailsP, tails_element, dist_method_element, family_method, method_family, TP_N, ST_SPECIAL_COUNT, ST_DIST_BASE,
-    ST_DIST_COUNT, TF_COUNT, TF_METHODS, tails_op_known,
+    ST_DIST_COUNT, ST_LAWS_LAST, TF_COUNT, TF_METHODS, tails_op_known,
 )
 
 comptime SPECIAL_TAILS_RUN_ADDRESSES = 8
@@ -77,11 +77,13 @@ def host_dist_family[DIST: Int, FAMILY: Int](aa: Int, method: Int):
     var n = Int(plan[TP_N])
     if n <= 0:
         return
-    var chunks = (n + TAILS_HOST_CHUNK - 1) // TAILS_HOST_CHUNK
+    # (lane w808) an element of a law whose tail is an integral is hundreds to thousands of the others' terms
+    comptime CHUNK = 4 if DIST >= ST_LAWS_LAST else TAILS_HOST_CHUNK
+    var chunks = (n + CHUNK - 1) // CHUNK
 
     def one(c: Int) {imm plan, imm o0, imm o1, imm o2, imm o3, imm o4, imm o5, imm dst, imm n, imm method}:
-        var lo = c * TAILS_HOST_CHUNK
-        var hi = min(lo + TAILS_HOST_CHUNK, n)
+        var lo = c * CHUNK
+        var hi = min(lo + CHUNK, n)
         comptime for k in range(TF_METHODS):
             comptime M = family_method(DIST, FAMILY, k)
             comptime if M >= 0:
@@ -89,7 +91,7 @@ def host_dist_family[DIST: Int, FAMILY: Int](aa: Int, method: Int):
                     for i in range(lo, hi):  # one chunk's elements, each independent
                         dist_method_element[DIST, M](plan, i, o0, o1, o2, o3, o4, o5, dst)
 
-    host_parallelize(one, chunks, n * _WORK_PER_ELEMENT)
+    host_parallelize(one, chunks, n * _WORK_PER_ELEMENT * (TAILS_HOST_CHUNK // CHUNK))
 
 
 def _host_dispatch(operation: Int, aa: Int) raises:

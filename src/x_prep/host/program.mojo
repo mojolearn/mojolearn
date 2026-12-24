@@ -32,7 +32,7 @@ from x_prep.stage_split import (
     check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle,
 )
 from x_prep.func_special import se_served
-from core.special_tails_eval import dist_discrete
+from core.special_tails_eval import dist_discrete, ST_DISC_LAST
 from x_prep.host.sort import sort_cols_host_unit, sort_cols_host_column
 from x_prep.host.power import pt_fit_host_unit
 from x_prep.host.rr_eigh_host import IDN_RR_EIGH, eigh_rr_host_unit
@@ -271,6 +271,13 @@ def _host_distribution[ROWS: Int](op: Int, total: Int, f: FP, q: IP) raises:
             if op == ROWS + d:
                 _run_stage[ROWS + d](total, f, q)
                 return
+    # (lane w815) the laws on whole numbers that stats.fit stages (lane w810), after every continuous law's compare
+    comptime if ROWS == STAGE_ROWS:
+        comptime for d in range(STAGE_ROW_COUNT):
+            comptime if dist_discrete(d) and d < ST_DISC_LAST:
+                if op == ROWS + d:
+                    _run_stage[ROWS + d](total, f, q)
+                    return
     raise Error(String("x_prep: unknown op ", op))
 
 

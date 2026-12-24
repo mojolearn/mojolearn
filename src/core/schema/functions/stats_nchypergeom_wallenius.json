@@ -1,0 +1,6 @@
+{
+  "module": "stats.nchypergeom_wallenius", "template": "stats_discrete",
+  "row": {"name": "nchypergeom_wallenius", "title": "Wallenius noncentral hypergeometric", "code": 24, "shapes": [{"name": "M", "doc": "Number of objects, an integer M >= 0 (array_like)."}, {"name": "n", "doc": "Number of objects of the first kind, an integer 0 <= n <= M (array_like)."}, {"name": "N", "doc": "Number of objects drawn one after another, an integer 0 <= N <= M (array_like)."}, {"name": "odds", "doc": "The odds of each draw taking a given object of the first kind over one of the other, odds > 0 (array_like)."}],
+    "mass": "binom(n, k) binom(M - n, N - k) times the integral over t in [0, 1] of (1 - t^(odds / D))^k (1 - t^(1 / D))^(N - k), D = odds (n - k) + (M - n - N + k)", "law": "the sum of the mass up to k", "upper": ", summed on its own side, so a small upper tail keeps its digits", "domain": "M, n and N are not integers with 0 <= n, N <= M or odds is not positive"},
+  "functions": [{"name": "pmf", "example": "stats.nchypergeom_wallenius.pmf(1, 2, 1, 1, 3.0) is 0.75 (to rounding)."}, {"name": "logpmf"}, {"name": "cdf"}, {"name": "sf"}, {"name": "ppf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "stats"}]
+}

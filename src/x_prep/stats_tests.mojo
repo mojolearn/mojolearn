@@ -41,7 +41,8 @@ from core.tails64 import TAIL_TWO_SIDED, TAIL_LESS, TAIL_GREATER
 # the neural stream's one normal body (Box-Muller through the identical seams), read by the resampling units below
 from core.philox import PhiloxState
 from core.philox_neural import neural_normal_words
-from core.resample_index_map import draw_row_index, draw_pair_flip, key_join, position_subsequence
+from core.resample_index_map import draw_pair_flip, key_join, position_subsequence
+from x_prep.arrangements import _Pick, st_binom, st_binom_upto
 # lane w530-t14: the public statistics measures' units (scipy.stats pearsonr, spearmanr, kendalltau, f_oneway,
 # chi2_contingency, describe, sem, iqr, zscore) are the last kinds of this range, ST_BASE + 30 .. (x_prep/stats_measures.mojo
 # SM_*), dispatched below; the 64-bit word helpers are that file's
@@ -62,6 +63,8 @@ from x_prep.stats_bins import SB_BASE, SB_N, run_sb_unit
 from x_prep.stats_vectors import SH_BASE, SH_N, run_sh_unit
 from x_prep.stats_matrices import SZ_BASE, SZ_N, run_sz_unit
 from x_prep.stats_space import SJ_BASE, SJ_N, run_sj_unit
+from x_prep.stats_transforms import SY_BASE, SY_N, run_sy_unit
+from x_prep.stats_nulls import SN_BASE, SN_N, run_sn_unit
 from x_prep.stats_censored import censored_block, place_block
 from core.special_tails_eval import ST_DIST_COUNT
 
@@ -74,9 +77,11 @@ from core.special_tails_eval import ST_DIST_COUNT
 comptime ST_BASE = 400
 comptime ST_TESTS_N = 30
 comptime SE_BASE = SF_BASE + SF_N
-comptime ST_N = ST_TESTS_N + SM_N + SK_N + SF_N + SE_N + SU_N + SV_N + SW_N + SR_N + SG_N + SQ_N + SB_N + SH_N + SZ_N + SJ_N + SX_N
-#: (lane w805) the censored fits' (x_prep/stats_censored.mojo), the LAST words of the table whatever stands before them: the
-#: start's sample, then the likelihood's blocks, a word a distribution (x_prep/stage_split.mojo STAGE_CENSORED)
+comptime ST_N = (ST_TESTS_N + SM_N + SK_N + SF_N + SE_N + SU_N + SV_N + SW_N + SR_N + SG_N + SQ_N + SB_N + SH_N + SZ_N + SJ_N + SY_N
+                 + SN_N + SX_N)
+#: (lane w805) the censored fits' (x_prep/stats_censored.mojo), the LAST words of the table whatever stands before them (lane
+#: w815's merge: after lane w810's SY and SN ranges): the start's sample, then the likelihood's blocks, a word a distribution
+#: code of core/special_tails_eval.mojo, the laws of lanes w808 and w810 among them (x_prep/stage_split.mojo STAGE_CENSORED)
 comptime SX_N = 1 + ST_DIST_COUNT
 comptime SX_PLACE = ST_BASE + ST_N - SX_N
 comptime SX_CENSORED = SX_PLACE + 1
@@ -212,43 +217,6 @@ def _put_nan_rank(f: FP, dst: Int, d: Int, c: Int):
     st(f, dst + c, canonical_nan())
     sti(f, dst + d + c, ST_TAIL_NORMAL)
     st(f, dst + 2 * d + c, canonical_nan())
-
-
-def _gcd(a: Int, b: Int) -> Int:
-    var x = a
-    var y = b
-    while y != 0:
-        var r = x % y
-        x = y
-        y = r
-    return x
-
-
-def st_binom(big: Int, m: Int) -> Int:
-    """C(big + m, m) exactly (each step's quotient is exact: C(big + i, i) = C(big + i - 1, i - 1) (big + i) / i,
-    divided through the gcd first, so no step exceeds the result). The caller keeps the result below 2^62."""
-    var total = 1
-    for i in range(1, m + 1):
-        var g = _gcd(total, i)
-        total = (total // g) * ((big + i) // (i // g))
-    return total
-
-
-def st_binom_fits(big: Int, m: Int) -> Bool:
-    """C(big + m, m) < 2^62 (the door's sizes check for the exact Mann-Whitney counts), without overflow: the
-    product of `st_binom` tested before each step; it stops at the first step past the bound."""
-    comptime LIM = 1 << 62
-    var total = 1
-    for i in range(1, m + 1):  # driver-loop: over the smaller sample's size, sizes only; stops past 2^62
-        var g = _gcd(total, i)
-        var a = total // g
-        var b = (big + i) // (i // g)
-        if a > LIM // b:
-            return False
-        total = a * b
-        if total >= LIM:
-            return False
-    return True
 
 
 @always_inline
@@ -1499,74 +1467,6 @@ def _rec4(f: FP, at: Int, le: Int, ge: Int, cnt: Int, exact: Int):
     sti(f, at + 3, exact)
 
 
-def st_binom_upto(big: Int, m: Int, bound: Int) -> Int:
-    """C(big + m, m) when it is at most `bound`, else -1: `st_binom`'s exact steps, each product tested before it is
-    formed (the steps grow, so the first one past the bound ends it); `bound` below 2^31."""
-    var total = 1
-    for i in range(1, m + 1):  # driver-loop: over the smaller sample's size, sizes only; stops past the bound
-        var g = _gcd(total, i)
-        var a = total // g
-        var b = (big + i) // (i // g)
-        if a > bound // b:
-            return -1
-        total = a * b
-    return total
-
-
-struct _Pick(Movable):
-    """Replicate r's first-group membership of N pooled positions, one position at a time, ascending. Mode 1: the
-    r-th n1-subset in lexicographic order (a position taken first), by exact integer unranking (`c` = C(left - 1,
-    need - 1), the subsets left that take this position); mode 0: selection sampling, the position joins when
-    `draw_row_index(key, r, pos, left) < need` (every n1-subset equally likely, exact integers); mode 2: the observed
-    split, the first n1 positions."""
-
-    var mode: Int
-    var key: UInt64
-    var r: Int
-    var pos: Int
-    var need: Int
-    var left: Int
-    var rem: Int
-    var c: Int
-
-    def __init__(out self, mode: Int, key: UInt64, r: Int, pos0: Int, big: Int, k1: Int):
-        self.mode = mode
-        self.key = key
-        self.r = r
-        self.pos = pos0
-        self.need = k1
-        self.left = big
-        self.rem = r
-        self.c = 0
-        if mode == 1 and k1 > 0:
-            # C(big - 1, k1 - 1): at most the call's C(big, k1) <= n_resamples < 2^31
-            self.c = st_binom(big - k1, k1 - 1)
-
-    @always_inline
-    def take(mut self) -> Bool:
-        var m = False
-        if self.need > 0:
-            if self.mode == 2:
-                m = True
-            elif self.mode == 1:
-                var a = self.left - 1
-                if self.rem < self.c:
-                    m = True
-                    if a > 0:
-                        self.c = self.c * (self.need - 1) // a
-                else:
-                    self.rem -= self.c
-                    if a > 0:
-                        self.c = self.c * (a - self.need + 1) // a
-            else:
-                m = Int(draw_row_index(self.key, self.r, self.pos, Int32(self.left))) < self.need
-        if m:
-            self.need -= 1
-        self.left -= 1
-        self.pos += 1
-        return m
-
-
 def st_r_w2_unit(t: Int, f: FP, q: IP):
     """q = [XS, XST, YS, YST, YREL, START, L, W]; t = c*L + j. Mann-Whitney's operand: W[c*L + j] (an int word) = twice
     the average rank of pooled position j of feature c among its m0 + m1 values (x's sorted run XS + c*XST, m0
@@ -2222,6 +2122,12 @@ def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
     # and the measures of a sample's spread (lane w765b)
     comptime if OP >= SJ_BASE and OP < SJ_BASE + SJ_N:
         run_sj_unit[OP](t, f, q)
+    # and the power transforms, probability plots and estimates from order statistics (lane w803)
+    comptime if OP >= SY_BASE and OP < SY_BASE + SY_N:
+        run_sy_unit[OP](t, f, q)
+    # and the simulated nulls and the sample quantiles (lane w810)
+    comptime if OP >= SN_BASE and OP < SN_BASE + SN_N:
+        run_sn_unit[OP](t, f, q)
     # and, last, the fits over censored data (lane w805)
     comptime if OP == SX_PLACE:
         place_block(t, f, q)

@@ -1,0 +1,6 @@
+{
+  "module": "stats.dpareto_lognorm", "template": "stats_continuous",
+  "row": {"name": "dpareto_lognorm", "title": "double Pareto lognormal", "code": 111, "shapes": [{"name": "u", "doc": "Mean of the normal part of the logarithm (array_like)."}, {"name": "s", "doc": "Standard deviation of that part, s > 0 (array_like)."}, {"name": "a", "doc": "Power of the upper tail, a > 0 (array_like)."}, {"name": "b", "doc": "Power of the lower tail, b > 0 (array_like)."}],
+    "law": "P(exp(u + s N + E1 / a - E2 / b) <= z), N a standard normal and E1, E2 two exponential variables, z = (x - loc) / scale", "density": "a b / ((a + b) z scale) phi(y) (R(a s - y) + R(b s + y)), y = (log(z) - u) / s, R(t) = (1 - Phi(t)) / phi(t)", "domain": "scale, s, a or b is not positive or u is not finite"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.dpareto_lognorm.cdf(1.0, 0.0, 1.0, 2.0, 2.0) is 0.5."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

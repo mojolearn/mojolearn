@@ -19,7 +19,12 @@ THE OPERATIONS.
             (lanes w745, w803) the further continuous ones, d 13 .. 104 (13 + core/contin_laws.mojo's row: expon,
             lognorm, .., johnsonsb, alpha, .., wrapcauchy), m as the first six's; slot 5 is the third shape parameter of
             ncf, genexpon and truncweibull_min;
-            (lane w803) the further discrete ones, d 105 .. (105 + core/discrete_d64.mojo's row less DISC_FIRST: betabinom ..)
+            (lane w803) the further discrete ones, d 105 .. 115 (105 + core/discrete_d64.mojo's row less DISC_FIRST: betabinom ..)
+            (lane w808) d 116 .. 126 the continuous irwinhall, ksone, kstwo, landau, norminvgauss, geninvgauss, genhyperbolic,
+            gausshyper, dpareto_lognorm, studentized_range, levy_stable (core/contin_laws.mojo's rows from LAW_INTEGRAL_FIRST;
+            slot 5 is levy_stable's parameterization too); d 127 .. 129 the discrete poisson_binom, nchypergeom_fisher,
+            nchypergeom_wallenius (core/discrete_further_d64.mojo). A fourth shape parameter (gausshyper's z,
+            dpareto_lognorm's b, the last two's odds) and poisson_binom's list of probabilities stand after the plan's words
 
 THE METHOD FAMILIES (audit w745a, 2026-12-23). A distribution's eight methods are three loops and three kernels, not eight:
 the tail (cdf, sf, logcdf, logsf), the quantile (ppf, isf, and core/stats_dist_entry.mojo's median, support, interval and
@@ -64,8 +69,11 @@ from core.discrete_d64 import (  # lane w731: the discrete distributions' one bo
 )
 from core.contin_d64 import CONT_VONMISES
 from core.contin_laws import (  # lanes w745, w803: the further continuous distributions by their row number
-    LAW_COUNT, law_ok, law_lower, law_upper, law_tail, law_log_tail, law_logpdf, law_quantile, law_third,
+    LAW_COUNT, LAW_INTEGRAL_FIRST, LAW_LEVY_STABLE, LAW_STUDENTIZED_RANGE, law_fourth, law_ok, law_lower, law_upper, law_tail,
+    law_log_tail, law_logpdf, law_quantile, law_third, range_log_tail, range_logpdf, range_quantile, range_tail,
 )
+from core.contin_laws_integral import LineTeam
+from core.discrete_further_d64 import nch_eval, pbinom_eval  # lane w808
 
 comptime ST_BETAINC = 0
 comptime ST_BETAINCC = 1
@@ -110,8 +118,17 @@ comptime ST_RANDINT = ST_CONTINUOUS + DISC_RANDINT
 #: core/contin_d64.mojo's)
 comptime ST_MORE = ST_CONTINUOUS + DISC_FIRST
 #: lane w803: the further discrete distributions, ST_DISC_MORE + core/discrete_d64.mojo's row less DISC_FIRST
-comptime ST_DISC_MORE = ST_MORE + LAW_COUNT
-comptime ST_DIST_COUNT = ST_DISC_MORE + DISC_COUNT - DISC_FIRST
+comptime ST_DISC_MORE = ST_MORE + LAW_INTEGRAL_FIRST
+#: lane w808: core/contin_laws.mojo's rows from LAW_INTEGRAL_FIRST on (irwinhall .. levy_stable), after them poisson_binom (its
+#: parameter is a list) and the two noncentral hypergeometric laws (four shape parameters: M, n, N, odds)
+comptime ST_LAWS_LAST = ST_DISC_MORE + DISC_COUNT - DISC_FIRST
+comptime ST_LEVY_STABLE = ST_LAWS_LAST + LAW_LEVY_STABLE - LAW_INTEGRAL_FIRST
+comptime ST_STUDENTIZED_RANGE = ST_LAWS_LAST + LAW_STUDENTIZED_RANGE - LAW_INTEGRAL_FIRST
+comptime ST_DISC_LAST = ST_LAWS_LAST + LAW_COUNT - LAW_INTEGRAL_FIRST
+comptime ST_POISSON_BINOM = ST_DISC_LAST
+comptime ST_NCH_FISHER = ST_DISC_LAST + 1
+comptime ST_NCH_WALLENIUS = ST_DISC_LAST + 2
+comptime ST_DIST_COUNT = ST_DISC_LAST + 3
 comptime ST_CDF = 0
 comptime ST_SF = 1
 comptime ST_PPF = 2
@@ -155,7 +172,13 @@ comptime TP_C0 = TP_OPS + TAILS_OPERANDS * TP_OP_WORDS
 comptime TP_C1 = TP_C0 + 1
 comptime TP_FLAG = TP_C0 + 2
 comptime TP_SEED = TP_C0 + 3
-comptime TAILS_PLAN_WORDS = TP_C0 + 4
+#: (lane w808) the plan words of a fourth shape parameter, and how many words stand after the plan: that parameter's elements,
+#: widened to float64 words by the entry, or poisson_binom's probabilities, list after list (the first words then those of the
+#: batch of lists: `plan_list`). They travel in the plan's own array, so no kernel and no
+#: other distribution's call has one more argument.
+comptime TP_FOURTH = TP_C0 + 4
+comptime TP_BEYOND = TP_FOURTH + TP_OP_WORDS
+comptime TAILS_PLAN_WORDS = TP_BEYOND + 1
 comptime TM_ABSENT = 0
 comptime TM_ONE = 1
 comptime TM_SAME = 2
@@ -199,25 +222,43 @@ def family_method(dist: Int, family: Int, k: Int) -> Int:
 @always_inline
 def dist_discrete(dist: Int) -> Bool:
     """Distribution code `dist` is a discrete one (compile time, or once per call)."""
-    return (dist >= ST_CONTINUOUS and dist < ST_MORE) or dist >= ST_DISC_MORE
+    return ((dist >= ST_CONTINUOUS and dist < ST_MORE) or (dist >= ST_DISC_MORE and dist < ST_LAWS_LAST)
+            or dist >= ST_DISC_LAST)
 
 
 def disc_row(dist: Int) -> Int:
-    """(compile time, or once per call) core/discrete_d64.mojo's row of a discrete distribution's code."""
+    """(compile time, or once per call) core/discrete_d64.mojo's row of a discrete distribution's code below ST_LAWS_LAST."""
     return dist - ST_CONTINUOUS if dist < ST_MORE else dist - ST_DISC_MORE + DISC_FIRST
+
+
+def law_row(dist: Int) -> Int:
+    """(compile time, or once per call) core/contin_laws.mojo's row of a further continuous distribution's code."""
+    return dist - ST_MORE if dist < ST_DISC_MORE else dist - ST_LAWS_LAST + LAW_INTEGRAL_FIRST
+
+
+def is_further_law(dist: Int) -> Bool:
+    """(compile time, or once per call) A continuous distribution of core/contin_laws.mojo's numbering (`law_row`)."""
+    return dist >= ST_MORE and not dist_discrete(dist)
 
 
 def dist_third(dist: Int) -> Bool:
     """(compile time, or once per call) Slot 5 holds a shape parameter: the third of a continuous distribution (slot 4 is its
     scale)."""
-    return dist >= ST_MORE and dist < ST_DISC_MORE and law_third(dist - ST_MORE)
+    return is_further_law(dist) and law_third(law_row(dist))
+
+
+def dist_fourth(dist: Int) -> Bool:
+    """(compile time, or once per call) The distribution has a fourth shape parameter, lent beside the plan (`plan_fourth`)."""
+    if dist_discrete(dist):
+        return dist == ST_NCH_FISHER or dist == ST_NCH_WALLENIUS
+    return is_further_law(dist) and law_fourth(law_row(dist))
 
 
 @always_inline
-def _dist_ok[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO) -> Bool:
+def _dist_ok[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> Bool:
     """The shape parameters are in their domain (false for NaN: a word comparison); s3 is read where `dist_third` says."""
     comptime if DIST >= ST_MORE:
-        return law_ok[DIST - ST_MORE](s1, s2, s3)
+        return law_ok[law_row(DIST)](s1, s2, s3, s4)
     elif DIST == ST_NORM:
         return True
     elif DIST == ST_T:
@@ -229,10 +270,10 @@ def _dist_ok[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO) -> Bool:
 
 
 @always_inline
-def _dist_lower[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
+def _dist_lower[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
     """The lower end of the standardized support."""
     comptime if DIST >= ST_MORE:
-        return law_lower[DIST - ST_MORE](s1, s2, s3)
+        return law_lower[law_row(DIST)](s1, s2, s3)
     elif DIST == ST_NORM or DIST == ST_T:
         return D64_NEG_INF
     else:
@@ -240,20 +281,20 @@ def _dist_lower[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
 
 
 @always_inline
-def _dist_upper[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
+def _dist_upper[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
     """The upper end of the standardized support."""
     comptime if DIST >= ST_MORE:
-        return law_upper[DIST - ST_MORE](s1, s2, s3)
+        return law_upper[law_row(DIST)](s1, s2, s3)
     elif DIST == ST_BETA:
         return D64_ONE
     else:
         return D64_INF
 
 
-def _std_cdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
+def _std_cdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
     """The standardized CDF (0 below a support that starts at 0, 1 at and past the beta's 1)."""
     comptime if DIST >= ST_MORE:
-        return law_tail[DIST - ST_MORE, False](z, s1, s2, s3)
+        return law_tail[law_row(DIST), False](z, s1, s2, s3, s4)
     elif DIST == ST_NORM:
         return sd_ndtr(z)
     elif DIST == ST_T:
@@ -271,10 +312,10 @@ def _std_cdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
             return d_gammainc(s1, z)
 
 
-def _std_sf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
+def _std_sf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
     """The standardized survival function, formed directly (never 1 - cdf)."""
     comptime if DIST >= ST_MORE:
-        return law_tail[DIST - ST_MORE, True](z, s1, s2, s3)
+        return law_tail[law_row(DIST), True](z, s1, s2, s3, s4)
     elif DIST == ST_NORM:
         return sd_ndtr(dneg(z))
     elif DIST == ST_T:
@@ -292,10 +333,10 @@ def _std_sf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
             return d_gammaincc(s1, z)
 
 
-def _std_ppf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
+def _std_ppf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
     """0 < q < 1."""
     comptime if DIST >= ST_MORE:
-        return law_quantile[DIST - ST_MORE, False](q, s1, s2, s3)
+        return law_quantile[law_row(DIST), False](q, s1, s2, s3, s4)
     elif DIST == ST_NORM:
         return sd_ndtri(q)
     elif DIST == ST_T:
@@ -310,10 +351,10 @@ def _std_ppf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
         return d_gammaincinv(s1, q)
 
 
-def _std_isf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
+def _std_isf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
     """0 < q < 1: the ppf of 1 - q, the complement never formed."""
     comptime if DIST >= ST_MORE:
-        return law_quantile[DIST - ST_MORE, True](q, s1, s2, s3)
+        return law_quantile[law_row(DIST), True](q, s1, s2, s3, s4)
     elif DIST == ST_NORM:
         return dneg(sd_ndtri(q))
     elif DIST == ST_T:
@@ -328,9 +369,9 @@ def _std_isf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
         return d_gammainccinv(s1, q)
 
 
-def _std_logpdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
+def _std_logpdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
     comptime if DIST >= ST_MORE:
-        return law_logpdf[DIST - ST_MORE](z, s1, s2, s3)
+        return law_logpdf[law_row(DIST)](z, s1, s2, s3, s4)
     elif DIST == ST_NORM:
         return d_norm_logpdf(z)
     elif DIST == ST_T:
@@ -345,7 +386,7 @@ def _std_logpdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
         return d_gamma_logpdf(s1, z)
 
 
-def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
+def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
     """The standardized log CDF (LOWER) or log survival function, as SciPy 1.18 forms them (audit w656a): the normal's
     is scipy.special.log_ndtr of z (of -z for the survival function: _continuous_distns.py `_norm_logcdf` /
     `_norm_logsf`), every other distribution's rv_continuous._logcdf / _logsf (_distn_infrastructure.py): below its
@@ -354,7 +395,7 @@ def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D6
     and sf are 0 or 1 (`_std_cdf` / `_std_sf`): -inf and 0 come out as SciPy's wrapper places them. The further
     distributions form it from their own map (core/contin_laws.mojo `law_log_tail`), with no median to find."""
     comptime if DIST >= ST_MORE:
-        return law_log_tail[DIST - ST_MORE, not LOWER](z, s1, s2, s3)
+        return law_log_tail[law_row(DIST), not LOWER](z, s1, s2, s3, s4)
     elif DIST == ST_NORM:
         comptime if LOWER:
             return d_log_ndtr(z)
@@ -377,10 +418,25 @@ def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D6
         return sd_log1p(dneg(other))
 
 
-def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale: D64, s3: D64 = D64_ZERO) -> D64:
-    """scipy.stats.<DIST>.<METHOD>(x, shapes, loc, scale) (the module note); s3 is read where `dist_third` says."""
-    if disnan(x) or disnan(loc) or disnan(scale) or not dgt(scale, D64_ZERO) or not _dist_ok[DIST](s1, s2, s3):
+@always_inline
+def dist_loc[DIST: Int](loc: D64, scale: D64, s1: D64, s2: D64, s3: D64) -> D64:
+    """The location the standardized law is moved by: loc, but for levy_stable at alpha = 1 in Nolan's S1 parameterization, where a
+    scaled law is moved by 2 beta scale log(scale) / pi too (scipy.stats.levy_stable)."""
+    comptime if DIST == ST_LEVY_STABLE:
+        if deq(s1, D64_ONE) and deq(s3, D64_ZERO):
+            return dadd(loc, ddiv(dmul(dmul(D64_TWO, s2), dmul(scale, dlog(scale))), _PI))
+        return loc
+    else:
+        return loc
+
+
+def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc_in: D64, scale: D64, s3: D64 = D64_ZERO,
+                                       s4: D64 = D64_ZERO) -> D64:
+    """scipy.stats.<DIST>.<METHOD>(x, shapes, loc, scale) (the module note); s3 is read where `dist_third` says, s4 where
+    `dist_fourth` does."""
+    if disnan(x) or disnan(loc_in) or disnan(scale) or not dgt(scale, D64_ZERO) or not _dist_ok[DIST](s1, s2, s3, s4):
         return D64_NAN
+    var loc = dist_loc[DIST](loc_in, scale, s1, s2, s3)
     comptime if METHOD == ST_PPF or METHOD == ST_ISF:
         if dlt(x, D64_ZERO) or dgt(x, D64_ONE):
             return D64_NAN
@@ -391,14 +447,14 @@ def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale
             elif deq(x, D64_ONE):
                 v = _dist_upper[DIST](s1, s2, s3)
             else:
-                v = _std_ppf[DIST](x, s1, s2, s3)
+                v = _std_ppf[DIST](x, s1, s2, s3, s4)
         else:
             if deq(x, D64_ONE):
                 v = _dist_lower[DIST](s1, s2, s3)
             elif deq(x, D64_ZERO):
                 v = _dist_upper[DIST](s1, s2, s3)
             else:
-                v = _std_isf[DIST](x, s1, s2, s3)
+                v = _std_isf[DIST](x, s1, s2, s3, s4)
         return dadd(loc, dmul(scale, v))
     else:
         var z = ddiv(dsub(x, loc), scale)
@@ -406,13 +462,13 @@ def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale
             if disnan(z):
                 return D64_NAN  # (an infinite x beside an infinite loc or scale)
         comptime if METHOD == ST_CDF:
-            return _std_cdf[DIST](z, s1, s2, s3)
+            return _std_cdf[DIST](z, s1, s2, s3, s4)
         elif METHOD == ST_SF:
-            return _std_sf[DIST](z, s1, s2, s3)
+            return _std_sf[DIST](z, s1, s2, s3, s4)
         elif METHOD == ST_LOGCDF or METHOD == ST_LOGSF:
-            return _std_log_tail[DIST, METHOD == ST_LOGCDF](z, s1, s2, s3)
+            return _std_log_tail[DIST, METHOD == ST_LOGCDF](z, s1, s2, s3, s4)
         else:
-            var lp = dsub(_std_logpdf[DIST](z, s1, s2, s3), dlog(scale))
+            var lp = dsub(_std_logpdf[DIST](z, s1, s2, s3, s4), dlog(scale))
             comptime if METHOD == ST_LOGPDF:
                 return lp
             else:
@@ -421,6 +477,56 @@ def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale
                 if deq(lp, D64_INF):
                     return D64_INF
                 return dexp(lp)
+
+
+def range_element[METHOD: Int, Team: LineTeam](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP,
+                                               mut team: Team) -> D64:
+    """Element i of method METHOD of studentized_range, its integrals' nodes formed by `team` (lane w810): what
+    `dist_method_element` answers for this law, the same words (`_dist_eval`'s cases, in its order)."""
+    var k = _operand(plan, 1, i, o1)
+    var df = _operand(plan, 2, i, o2)
+    var loc = _operand(plan, 3, i, o3)
+    var scale = _operand(plan, 4, i, o4)
+    comptime if METHOD == ST_RVS:
+        return dadd(loc, dmul(scale, range_quantile[False](_uniform_midpoint(plan[TP_SEED], i), k, df, team)))
+    else:
+        var x = _operand(plan, 0, i, o0)
+        comptime if METHOD == ST_AFFINE:
+            x = dadd(plan[TP_C0], dmul(plan[TP_C1], x))
+        if (disnan(x) or disnan(loc) or disnan(scale) or not dgt(scale, D64_ZERO)
+                or not _dist_ok[ST_STUDENTIZED_RANGE](k, df)):
+            return D64_NAN
+        comptime if METHOD == ST_PPF or METHOD == ST_ISF or METHOD == ST_AFFINE:
+            comptime UPPER = METHOD == ST_ISF
+            if dlt(x, D64_ZERO) or dgt(x, D64_ONE):
+                return D64_NAN
+            var v: D64
+            if deq(x, D64_ONE if UPPER else D64_ZERO):
+                v = D64_ZERO
+            elif deq(x, D64_ZERO if UPPER else D64_ONE):
+                v = D64_INF
+            else:
+                v = range_quantile[UPPER](x, k, df, team)
+            return dadd(loc, dmul(scale, v))
+        else:
+            var z = ddiv(dsub(x, loc), scale)
+            if disnan(z):
+                return D64_NAN
+            comptime if METHOD == ST_CDF or METHOD == ST_SF:
+                return range_tail[METHOD == ST_SF](z, k, df, team)
+            elif METHOD == ST_LOGCDF or METHOD == ST_LOGSF:
+                return range_log_tail[METHOD == ST_LOGSF](z, k, df, team)
+            else:
+                var lp = D64_NEG_INF
+                if not dlt(z, D64_ZERO) and not deq(z, D64_INF):
+                    lp = range_logpdf(z, k, df, team)
+                lp = dsub(lp, dlog(scale))
+                comptime if METHOD == ST_LOGPDF:
+                    return lp
+                else:
+                    if deq(lp, D64_NEG_INF):
+                        return D64_ZERO
+                    return D64_INF if deq(lp, D64_INF) else dexp(lp)
 
 
 # ================================================================ one operation, one element
@@ -486,7 +592,27 @@ def tails_op_known(op: Int) -> Bool:
 @always_inline
 def _operand(plan: TailsP, k: Int, i: Int, src: TailsP) -> D64:
     """Operand k's word for element i (the plan's mode, dtype and strides)."""
-    var base = TP_OPS + k * TP_OP_WORDS
+    return _operand_at(plan, TP_OPS + k * TP_OP_WORDS, i, src)
+
+
+@always_inline
+def plan_fourth(plan: TailsP, i: Int) -> D64:
+    """The fourth shape parameter of element i (`dist_fourth`): its plan words from TP_FOURTH, its elements after the plan."""
+    return _operand_at(plan, TP_FOURTH, i, plan + TAILS_PLAN_WORDS)
+
+
+@always_inline
+def plan_list(plan: TailsP, i: Int) -> SIMD[DType.int64, 2]:
+    """poisson_binom's list of probabilities for element i: its place after the plan, and its length (the trials). The lists stand one after
+    another, one a member of the batch whose plan words are at TP_FOURTH (lane w810)."""
+    var trials = Int(plan[TP_BEYOND]) // Int(plan[TP_FOURTH + TP_COUNT])
+    var which = _operand_offset(plan, TP_FOURTH, Int(plan[TP_FOURTH + TP_MODE]), i)
+    return SIMD[DType.int64, 2](Int64(which * trials), Int64(trials))
+
+
+@always_inline
+def _operand_at(plan: TailsP, base: Int, i: Int, src: TailsP) -> D64:
+    """The word for element i of the operand whose plan words start at `base`."""
     var mode = Int(plan[base + TP_MODE])
     if mode == TM_ABSENT:
         return plan[base + TP_DEFAULT]
@@ -552,20 +678,34 @@ def dist_method_element[DIST: Int, METHOD: Int](plan: TailsP, i: Int, o0: TailsP
     var s3 = D64_ZERO
     comptime if dist_third(DIST):
         s3 = _operand(plan, 5, i, o5)
+    var s4 = D64_ZERO
+    comptime if dist_fourth(DIST):
+        s4 = plan_fourth(plan, i)
     var r: D64
-    comptime if dist_discrete(DIST):
+    comptime if DIST == ST_POISSON_BINOM:
+        # (lane w808) its one parameter, a list of probabilities, stands after the plan
+        var list_ = plan_list(plan, i)
+        r = pbinom_eval[METHOD](_operand(plan, 0, i, o0), plan + TAILS_PLAN_WORDS + Int(list_[0]), Int(list_[1]), loc)
+    elif DIST == ST_NCH_FISHER or DIST == ST_NCH_WALLENIUS:
+        r = nch_eval[DIST == ST_NCH_WALLENIUS, METHOD](_operand(plan, 0, i, o0), s1, s2, scale, s4, loc,
+                                                              plan + TAILS_PLAN_WORDS)
+    elif dist_discrete(DIST):
         # (lane w731) slot 4 is a discrete distribution's third shape parameter (hypergeom's N; it has no scale)
         r = disc_eval[disc_row(DIST), METHOD](_operand(plan, 0, i, o0), s1, s2, scale, loc)
     elif METHOD == ST_RVS:
         # the parameters are admitted by the entry (a scale of 0 draws loc, as SciPy's)
-        r = dadd(loc, dmul(scale, _std_ppf[DIST](_uniform_midpoint(plan[TP_SEED], i), s1, s2, s3)))
+        var from_ = loc
+        comptime if DIST == ST_LEVY_STABLE:
+            if dgt(scale, D64_ZERO):
+                from_ = dist_loc[DIST](loc, scale, s1, s2, s3)
+        r = dadd(from_, dmul(scale, _std_ppf[DIST](_uniform_midpoint(plan[TP_SEED], i), s1, s2, s3, s4)))
         comptime if DIST == ST_MORE + CONT_VONMISES:
             # an angle, held to [-pi, pi) as SciPy's vonmises.rvs holds it: less its whole turns
             var turn = dadd(_PI, _PI)
             r = dsub(r, dmul(turn, dfloor(ddiv(dadd(r, _PI), turn))))
     elif METHOD == ST_AFFINE:
         var q = dadd(plan[TP_C0], dmul(plan[TP_C1], _operand(plan, 0, i, o0)))
-        r = _dist_eval[DIST, ST_PPF](q, s1, s2, loc, scale, s3)
+        r = _dist_eval[DIST, ST_PPF](q, s1, s2, loc, scale, s3, s4)
     else:
-        r = _dist_eval[DIST, METHOD](_operand(plan, 0, i, o0), s1, s2, loc, scale, s3)
+        r = _dist_eval[DIST, METHOD](_operand(plan, 0, i, o0), s1, s2, loc, scale, s3, s4)
     put_word(plan, i, r, dst)

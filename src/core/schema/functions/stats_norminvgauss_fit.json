@@ -1,0 +1,6 @@
+{
+  "module": "stats.norminvgauss", "template": "stats_fit",
+  "row": {"name": "norminvgauss", "title": "normal inverse Gaussian", "code": 120, "shapes": [{"name": "a", "doc": "Tail heaviness a > 0."}, {"name": "b", "doc": "Asymmetry b, |b| < a."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit"}, {"name": "nnlf"}]
+}

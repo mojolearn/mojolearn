@@ -54,7 +54,10 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.special_tails_entry import _broadcast, _dist_name, _np_shape, _same, _shape_count, _shape_in_scale, _third_shape
-from core.special_tails_eval import ST_BINOM, ST_DIST_BASE, ST_DIST_COUNT, ST_HYPERGEOM, ST_MORE, ST_NORM, TAILS_RANK_MAX
+from core.special_tails_eval import (
+    dist_fourth, ST_BINOM, ST_DIST_BASE, ST_DIST_COUNT, ST_HYPERGEOM, ST_LEVY_STABLE, ST_MORE, ST_NCH_FISHER, ST_NCH_WALLENIUS,
+    ST_NORM, ST_POISSON_BINOM, TAILS_RANK_MAX,
+)
 
 comptime LAW_FN_ABI = "mojolearn.stats.objects.v1"
 comptime LAW_FN_ADDRESSES = 8
@@ -122,6 +125,8 @@ comptime LAW_FN_OPERATION_COUNT = 62
 comptime LAW_FN_OPERATIONS = "0 distribution_pdf -;1 distribution_logpdf -;2 distribution_pmf -;3 distribution_logpmf -;4 distribution_cdf -;5 distribution_logcdf -;6 distribution_ccdf -;7 distribution_logccdf -;8 distribution_icdf -;9 distribution_ilogcdf -;10 distribution_iccdf -;11 distribution_ilogccdf -;16 distribution_mode -;17 distribution_median -;18 distribution_mean -;19 distribution_variance -;20 distribution_standard_deviation -;21 distribution_skewness -;22 distribution_kurtosis -;23 distribution_moment order;24 distribution_entropy -;25 distribution_logentropy -;26 distribution_support -;27 distribution_sample -;28 distribution_stats -;29 distribution_interval -;30 distribution_expect -;31 distribution_rvs -;32 normal_distribution -;33 uniform_distribution -;34 logistic_distribution -;35 binomial_distribution -;36 make_distribution -;37 mixture_distribution -;38 histogram_distribution -;39 discrete_distribution -;40 censored_data -;41 right_censored -;42 left_censored -;43 interval_censored -;44 num_censored -;48 truncate -;49 order_statistic -;50 abs -;51 exp -;52 log -;53 distribution_add -;54 distribution_subtract -;55 distribution_subtract_from -;56 distribution_multiply -;57 distribution_divide -;58 distribution_divide_into -;59 distribution_negative -;60 distribution_power power;61 distribution_power_of base"
 
 comptime _A_FIRST = 1
+#: (lane w815) make_distribution's fourth shape parameter, in the slot of the law the call does not have
+comptime _A_FOURTH = 0
 comptime _A_LOC = 4
 comptime _A_SCALE = 5
 comptime _A_EXTRA = 6
@@ -588,13 +593,20 @@ def _draws(mut c: _Call) raises -> Int:
 # ================================================================ the constructors
 
 
+@always_inline
+def _shape_slot(k: Int) -> Int:
+    """The request's slot of a constructor's k-th shape parameter: 1 .. 3, and (lane w815) the law's own slot 0 for a fourth,
+    which a call that makes a law from a name does not lend."""
+    return _A_FIRST + k if k < 3 else _A_FOURTH
+
+
 def _parameters(mut c: _Call, count: Int, mut to: List[Int]) raises -> List[Int]:
     """The call's first `count` own arrays over their broadcast shape, which is written to `to` (Normal's mu and sigma are 0 and
     1 where they are not given)."""
     var shapes = List[List[Int]]()
     for k in range(count):  # small-loop(the parameters)
-        if c.given(_A_FIRST + k):
-            shapes.append(c.shape(_A_FIRST + k))
+        if c.given(_shape_slot(k)):
+            shapes.append(c.shape(_shape_slot(k)))
         elif c.op != LO_NORMAL:
             raise Error("TypeError: " + c.where + ": the distribution takes " + String(count) + " parameters")
     to = _joined(c.where, shapes^)
@@ -602,8 +614,8 @@ def _parameters(mut c: _Call, count: Int, mut to: List[Int]) raises -> List[Int]
         raise Error("ValueError: " + c.where + ": the parameters hold no number")
     var places = List[Int]()
     for k in range(count):  # driver-loop: over the parameters
-        if c.given(_A_FIRST + k):
-            places.append(c.input(_A_FIRST + k, to))
+        if c.given(_shape_slot(k)):
+            places.append(c.input(_shape_slot(k), to))
         else:
             places.append(c.run.constant(D64_ZERO if k == 0 else D64_ONE, f5_count(to)))
     return places^
@@ -630,12 +642,15 @@ def _constructor(mut c: _Call) raises -> Int:
                 dist = d
         if dist < 0:
             raise Error("ValueError: " + c.where + ": dist must name a distribution of mojolearn.stats, got '" + name + "'")
-        if dist == ST_MORE + CONT_VONMISES or dist == ST_HYPERGEOM:
+        # (SciPy's make_distribution refuses these six in these words: scipy/stats/_distribution_infrastructure.py; the last
+        # four are laws of lanes w808 and w810)
+        if (dist == ST_MORE + CONT_VONMISES or dist == ST_HYPERGEOM or dist == ST_LEVY_STABLE or dist == ST_NCH_FISHER
+                or dist == ST_NCH_WALLENIUS or dist == ST_POISSON_BINOM):
             raise Error("NotImplementedError: `" + name + "` is not supported.")
         var op = ST_DIST_BASE + 8 * dist
-        count = _shape_count(op) + (1 if _shape_in_scale(op) or _third_shape(op) else 0)
-        for k in range(count, 3):  # small-loop(the parameters it does not have)
-            if c.given(_A_FIRST + k):
+        count = _shape_count(op) + (1 if _shape_in_scale(op) or _third_shape(op) else 0) + (1 if dist_fourth(dist) else 0)
+        for k in range(count, 4):  # small-loop(the parameters it does not have)
+            if c.given(_shape_slot(k)):
                 raise Error("TypeError: " + c.where + ": `" + name + "` takes " + String(count) + " parameters")
     var places = _parameters(c, count, to)
     var held = f5_count(to)

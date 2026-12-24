@@ -1,0 +1,241 @@
+{
+  "module": "stats",
+  "source": "lane w810 (2026-12-24): scipy.stats.gaussian_kde with SciPy 1.18.1's names, argument order and results: the object (the \"objects\" below: tools/ops/gen_function_schema.py `attach_objects`) and the functions its constructor and methods call; and sobol_indices of a function's values. On the typed entry x_prep/stats_kde_entry.mojo (table mojolearn.stats.kde.v1).",
+  "note": "THE C FORM: x_prep/stats_kde_entry.mojo THE REQUEST. Every array is float64, and every answer but the counts d and n. The object holds what a method's function takes; SciPy's attributes inv_cov and n are properties of it (lane w815: gaussian_kde_inv_cov of the covariance it holds, gaussian_kde_n of its weights, so both follow set_bandwidth and marginal), and \"stands_for\": {\"array\": \"kernels\"} lets integrate_kde take the other object itself.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.kde.v1", "host": "x_prep/stats_kde_entry.mojo stats_kde_fn_v1", "layout": "descriptor", "addresses": 7, "ints": 61, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "dataset": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The data points as gaussian_kde_fit answers them, (d, n): a column a point."},
+      "weights": {"role": "w", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Their weights, (n,), which sum to 1."},
+      "covariance": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The covariance of each kernel, (d, d)."},
+      "third": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "Another array."},
+      "fourth": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "doc": "Another array."},
+      "factor": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "doc": "The bandwidth factor, one number."}
+    },
+    "params": {
+      "bandwidth": {"type": "union", "default": null, "pack": {"float": 0}, "forms": [{"accept": "none", "words": {"54": 3}}, {"accept": "number", "words": {"54": 2}}, {"accept": "spelling", "spellings": {"scott": 0, "silverman": 1}, "words": {"54": "code"}, "enum_text": "ValueError: `bw_method` should be 'scott', 'silverman', a scalar or a callable."}], "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|float|None", "doc": "The bandwidth factor: 'scott' (also None), n^(-1 / (d + 4)) for n effective points, 'silverman', (n (d + 2) / 4)^(-1 / (d + 4)), or a number, the factor itself. A function is not called back: pass its value."},
+      "seed": {"type": "number", "default": null, "none": 0, "none_flag_word": 57, "truncate": true, "pack": {"int": 56}, "min": {"value": 0, "inclusive": true, "text": "ValueError: the seed must be None or a non-negative int"}, "kind_texts": ["", "TypeError: the seed must be None or a non-negative int (a seed of this library's generator)", "TypeError: the seed must be None or a non-negative int (a seed of this library's generator)", "TypeError: the seed must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "fit", "value": "int|None", "doc": "The seed of the counter-based stream; None is a fixed seed, so a call always answers the same."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "gaussian_kde_fit", "result_object": true,
+      "doc": "The kernels of a density estimated from data, what scipy.stats.gaussian_kde(dataset, bw_method, weights) computes when it is made: normal kernels of the data's weighted covariance times the square of a bandwidth factor, one a data point. The methods of stats.gaussian_kde take its answers. Example: gaussian_kde_fit([0, 2], 0.5) has the covariance [[0.5]]: the data's 2 times 0.25.",
+      "signature": ["dataset", "bw_method", "weights", "*", "device"],
+      "entry": {"operation": 0},
+      "arrays": [{"like": "dataset", "doc": "The data, (d, n): a column a point; or n values of one dimension."}, {"like": "weights", "optional": true, "default_python": "None", "doc": "The points' weights, not negative, (n,); None weighs them alike. They are divided by their sum."}],
+      "params": [{"like": "bandwidth", "name": "bw_method"}, "device"],
+      "outputs": [
+        {"name": "kernels", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The data, the covariance and the weights as one matrix, (d + 1, n + d): what integrate_kde takes for the other density."},
+        {"name": "dataset", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The data, (d, n)."},
+        {"name": "weights", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The weights over their sum, (n,)."},
+        {"name": "covariance", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The kernels' covariance, (d, d)."},
+        {"name": "inv_cov", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Its inverse."},
+        {"name": "factor", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The bandwidth factor."},
+        {"name": "neff", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The effective number of points: 1 over the sum of the squared weights."},
+        {"name": "d", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The number of dimensions."},
+        {"name": "n", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The number of points."}
+      ],
+      "conformance": {"refusal": {"param": "bw_method", "kind": "str", "value": "wide", "text": "ValueError: `bw_method` should be 'scott', 'silverman', a scalar or a callable."}}
+    },
+    {
+      "name": "gaussian_kde_set_bandwidth", "result_object": true,
+      "doc": "The kernels of a density at another bandwidth, scipy.stats.gaussian_kde's set_bandwidth(bw_method); method None keeps the factor. Example: gaussian_kde_set_bandwidth([[0, 2]], [0.5, 0.5], 0.5, 1.0) has the covariance [[2]].",
+      "signature": ["dataset", "weights", "factor", "method", "*", "device"],
+      "entry": {"operation": 1},
+      "arrays": ["dataset", "weights", "factor"],
+      "params": [{"like": "bandwidth", "name": "method", "doc": "'scott', 'silverman', a number, or None for the factor as it is."}, "device"],
+      "outputs": [
+        {"name": "kernels", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "As gaussian_kde_fit's."},
+        {"name": "dataset", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The data, (d, n)."},
+        {"name": "weights", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The weights."},
+        {"name": "covariance", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The kernels' covariance."},
+        {"name": "inv_cov", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Its inverse."},
+        {"name": "factor", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The bandwidth factor."},
+        {"name": "neff", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The effective number of points."},
+        {"name": "d", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The number of dimensions."},
+        {"name": "n", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The number of points."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "wide", "text": "ValueError: `bw_method` should be 'scott', 'silverman', a scalar or a callable."}}
+    },
+    {
+      "name": "gaussian_kde_marginal", "result_object": true,
+      "doc": "The kernels of a density of some of its dimensions, the others integrated out, scipy.stats.gaussian_kde's marginal(dimensions). Example: gaussian_kde_marginal([[0, 2], [5, 7]], [0.5, 0.5], 0.5, 1) has the data [[5, 7]].",
+      "signature": ["dataset", "weights", "factor", "dimensions", "*", "device"],
+      "entry": {"operation": 2}, "aux_counts": [{"address": 6, "count": {"int": 55}}],
+      "arrays": ["dataset", "weights", "factor"],
+      "params": [
+        {"name": "dimensions", "type": "int_list", "default": null, "required": true, "pack": {"address": 6}, "scalar_as_list": "all", "element_text": "ValueError: Elements of `dimensions` must be integers - the indices of the marginal variables being retained.", "kind_texts": ["", "ValueError: Elements of `dimensions` must be integers - the indices of the marginal variables being retained.", "ValueError: Elements of `dimensions` must be integers - the indices of the marginal variables being retained.", "ValueError: Elements of `dimensions` must be integers - the indices of the marginal variables being retained.", "ValueError: Elements of `dimensions` must be integers - the indices of the marginal variables being retained.", "", ""], "stage": "fit", "value": "int|tuple", "doc": "The dimensions kept, one or several; below 0 counted from the last."},
+        "device"],
+      "outputs": [
+        {"name": "kernels", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "As gaussian_kde_fit's."},
+        {"name": "dataset", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The data in the dimensions kept."},
+        {"name": "weights", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The weights."},
+        {"name": "covariance", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The kernels' covariance."},
+        {"name": "inv_cov", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Its inverse."},
+        {"name": "factor", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The bandwidth factor, the whole density's."},
+        {"name": "neff", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The effective number of points."},
+        {"name": "d", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The number of dimensions."},
+        {"name": "n", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The number of points."}
+      ]
+    },
+    {
+      "name": "gaussian_kde_evaluate",
+      "doc": "An estimated density at points, scipy.stats.gaussian_kde's evaluate and pdf: the weighted sum of the normal kernels, over every pair of a point and a data point. Example: gaussian_kde_evaluate(1, [[0, 2]], [0.5, 0.5], [[1]]) is [0.24197072], the normal density at 1.",
+      "signature": ["points", "dataset", "weights", "covariance", "*", "device"],
+      "entry": {"operation": 3},
+      "arrays": [{"like": "third", "name": "points", "doc": "The points, (d, m): a column a point; m values of one dimension, or the d values of one point."}, "dataset", "weights", "covariance"],
+      "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The density at each point, (m,)."}]
+    },
+    {
+      "name": "gaussian_kde_logpdf",
+      "doc": "The logarithm of an estimated density at points, scipy.stats.gaussian_kde's logpdf, right where the density itself is below float64's range. Example: gaussian_kde_logpdf(1, [[0, 2]], [0.5, 0.5], [[1]]) is [-1.41893853].",
+      "signature": ["points", "dataset", "weights", "covariance", "*", "device"],
+      "entry": {"operation": 4},
+      "arrays": [{"like": "third", "name": "points", "doc": "The points, as gaussian_kde_evaluate's."}, "dataset", "weights", "covariance"],
+      "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the density at each point, (m,)."}]
+    },
+    {
+      "name": "gaussian_kde_integrate_box_1d",
+      "doc": "The integral of an estimated density of one dimension between two ends, scipy.stats.gaussian_kde's integrate_box_1d. Example: gaussian_kde_integrate_box_1d(0, 2, [[0, 2]], [0.5, 0.5], [[1]]) is 0.47724987.",
+      "signature": ["low", "high", "dataset", "weights", "covariance", "*", "device"],
+      "entry": {"operation": 5},
+      "arrays": ["dataset", "weights", "covariance"],
+      "params": [
+        {"name": "low", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: low must be a number, got {repr}", "TypeError: low must be a number, got {repr}"], "stage": "fit", "value": "float", "doc": "The lower end, which may be -inf."},
+        {"name": "high", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: high must be a number, got {repr}", "TypeError: high must be a number, got {repr}"], "stage": "fit", "value": "float", "doc": "The upper end, which may be inf."},
+        "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The integral."}]
+    },
+    {
+      "name": "gaussian_kde_integrate_box",
+      "doc": "The integral of an estimated density over a box, scipy.stats.gaussian_kde's integrate_box: the weighted mean of the kernels' integrals, each taken as multivariate_normal.cdf takes it (Genz's method on a randomly shifted lattice; exact in one dimension). Example: gaussian_kde_integrate_box([0], [2], [[0, 2]], [0.5, 0.5], [[1]]) is 0.47724987.",
+      "signature": ["low_bounds", "high_bounds", "dataset", "weights", "covariance", "maxpts", "*", "rng", "device"],
+      "entry": {"operation": 6},
+      "arrays": [{"like": "third", "name": "low_bounds", "doc": "The box's lower ends, (d,), -inf for none."}, {"like": "fourth", "name": "high_bounds", "doc": "Its upper ends, (d,)."}, "dataset", "weights", "covariance"],
+      "params": [
+        {"name": "maxpts", "type": "number", "default": null, "none": 0, "none_flag_word": 59, "truncate": true, "pack": {"int": 58}, "kind_texts": ["", "TypeError: maxpts must be None or an integer", "TypeError: maxpts must be None or an integer", "TypeError: maxpts must be None or an integer", ""], "stage": "fit", "value": "int|None", "doc": "The most points of the lattice for each kernel; None is 1,000,000 times d."},
+        {"like": "seed", "name": "rng"}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The integral."}]
+    },
+    {
+      "name": "gaussian_kde_integrate_gaussian",
+      "doc": "The integral of an estimated density times a normal density over the whole space, scipy.stats.gaussian_kde's integrate_gaussian. Example: gaussian_kde_integrate_gaussian([1], [[3]], [[0, 2]], [0.5, 0.5], [[1]]) is 0.17603266, the density of variance 4 one unit from its mean.",
+      "signature": ["mean", "cov", "dataset", "weights", "covariance", "*", "device"],
+      "entry": {"operation": 7},
+      "arrays": [{"like": "third", "name": "mean", "doc": "The normal density's mean, (d,)."}, {"like": "fourth", "name": "cov", "doc": "Its covariance, (d, d)."}, "dataset", "weights", "covariance"],
+      "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The integral."}]
+    },
+    {
+      "name": "gaussian_kde_integrate_kde",
+      "doc": "The integral of the product of two estimated densities, scipy.stats.gaussian_kde's integrate_kde(other): each is given by its kernels, the matrix that gaussian_kde_fit answers. Example: with the kernels k = [[0, 2, 1], [0.5, 0.5, 0]], gaussian_kde_integrate_kde(k, k) is 0.19293583.",
+      "signature": ["other", "kernels", "*", "device"],
+      "entry": {"operation": 8},
+      "arrays": [{"like": "dataset", "name": "other", "doc": "The other density's kernels, (d + 1, m + d)."}, {"like": "weights", "name": "kernels", "role": "data", "doc": "The density's kernels, (d + 1, n + d)."}],
+      "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The integral."}]
+    },
+    {
+      "name": "gaussian_kde_resample",
+      "doc": "Random draws from an estimated density, scipy.stats.gaussian_kde's resample: a data point drawn by its weight and a draw of its kernel. One seed gives the same draws on every device (they are not NumPy's). Example: gaussian_kde_resample([[0, 2]], [0.5, 0.5], [[1]], 2.0, 100, 0) is a (1, 100) array.",
+      "signature": ["dataset", "weights", "covariance", "neff", "size", "seed", "*", "device"],
+      "entry": {"operation": 9},
+      "arrays": ["dataset", "weights", "covariance", {"like": "factor", "name": "neff", "doc": "The effective number of points, one number."}],
+      "params": [
+        {"name": "size", "type": "number", "default": null, "none": 0, "none_flag_word": 59, "pack": {"int": 58}, "min": {"value": 0, "inclusive": true, "text": "ValueError: negative dimensions are not allowed"}, "kind_texts": ["", "TypeError: size must be None or an integer, got {repr}", "TypeError: size must be None or an integer, got {repr}", "TypeError: size must be None or an integer, got {repr}", ""], "stage": "fit", "value": "int|None", "doc": "How many draws; None is neff, rounded down."},
+        "seed", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The draws, (d, size)."}]
+    },
+    {
+      "name": "gaussian_kde_covariance_factor",
+      "doc": "The bandwidth factor of an estimated density, scipy.stats.gaussian_kde's covariance_factor(). Example: gaussian_kde_covariance_factor(0.5) is 0.5.",
+      "signature": ["factor", "*", "device"],
+      "entry": {"operation": 10}, "arrays": ["factor"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The factor."}]
+    },
+    {
+      "name": "gaussian_kde_inv_cov",
+      "doc": "The inverse of the kernels' covariance of an estimated density, scipy.stats.gaussian_kde's inv_cov, (d, d). Example: gaussian_kde_inv_cov([[0.5]]) is [[2]].",
+      "signature": ["covariance", "*", "device"],
+      "entry": {"operation": 14}, "arrays": ["covariance"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The inverse, (d, d)."}]
+    },
+    {
+      "name": "gaussian_kde_n",
+      "doc": "The number of data points of an estimated density, scipy.stats.gaussian_kde's n: the length of its weights. Example: gaussian_kde_n([0.5, 0.5]) is 2.",
+      "signature": ["weights", "*", "device"],
+      "entry": {"operation": 15}, "arrays": ["weights"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The number of points."}]
+    },
+    {
+      "name": "gaussian_kde_scotts_factor",
+      "doc": "Scott's bandwidth factor, neff^(-1 / (d + 4)), scipy.stats.gaussian_kde's scotts_factor(). Example: gaussian_kde_scotts_factor(2.0, 1) is 0.87055056.",
+      "signature": ["neff", "d", "*", "device"],
+      "entry": {"operation": 11}, "arrays": [{"like": "factor", "name": "neff", "doc": "The effective number of points, one number."}],
+      "params": [{"name": "d", "type": "number", "default": null, "required": true, "pack": {"int": 60}, "kind_texts": ["", "TypeError: d must be an integer, got {repr}", "TypeError: d must be an integer, got {repr}", "TypeError: d must be an integer, got {repr}", "TypeError: d must be an integer, got {repr}"], "stage": "fit", "value": "int", "doc": "The number of dimensions."}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The factor."}]
+    },
+    {
+      "name": "gaussian_kde_silverman_factor",
+      "doc": "Silverman's bandwidth factor, (neff (d + 2) / 4)^(-1 / (d + 4)), scipy.stats.gaussian_kde's silverman_factor(). Example: gaussian_kde_silverman_factor(2.0, 1) is 0.92210791.",
+      "signature": ["neff", "d", "*", "device"],
+      "entry": {"operation": 12}, "arrays": [{"like": "factor", "name": "neff", "doc": "The effective number of points, one number."}],
+      "params": [{"name": "d", "type": "number", "default": null, "required": true, "pack": {"int": 60}, "kind_texts": ["", "TypeError: d must be an integer, got {repr}", "TypeError: d must be an integer, got {repr}", "TypeError: d must be an integer, got {repr}", "TypeError: d must be an integer, got {repr}"], "stage": "fit", "value": "int", "doc": "The number of dimensions."}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The factor."}]
+    },
+    {
+      "name": "sobol_indices", "result_object": true,
+      "doc": "Sobol' indices of a function's variables (scipy.stats.sobol_indices): the share of the output's variance that each variable explains alone (first order) and with all its interactions (total order), by Saltelli's estimators of 2010. The function's values are given, as SciPy's func={'f_A': ..., 'f_B': ..., 'f_AB': ...}: at n points A, at n independent points B, and at A with one variable's column taken from B; stats.qmc.Sobol(2 * d) and the distributions' ppf make the points. A function is not called back. Example: with f_A=[0, 2], f_B=[2, 0], f_AB=[[2, 0], [0, 2]] and n=2 the function depends on its first variable alone, and the second one's indices are 0.",
+      "signature": ["f_A", "f_B", "f_AB", "n", "*", "func", "dists", "method", "rng", "device"],
+      "entry": {"operation": 13},
+      "arrays": [{"like": "dataset", "name": "f_A", "doc": "The values at the points A, (s, n) for s outputs, or (n,)."}, {"like": "weights", "name": "f_B", "role": "y", "doc": "The values at the points B, as f_A."}, {"like": "covariance", "name": "f_AB", "doc": "The values at A with variable j taken from B, (d, s, n), or (d, n) for one output."}],
+      "params": [
+        {"name": "n", "type": "number", "default": null, "required": true, "pack": {"int": 58}, "kind_texts": ["", "ValueError: The balance properties of Sobol' points require 'n' to be a power of 2.", "ValueError: The balance properties of Sobol' points require 'n' to be a power of 2.", "TypeError: n must be an integer, got {repr}", "TypeError: n must be an integer, got {repr}"], "stage": "fit", "value": "int", "doc": "The number of points, a power of 2."},
+        {"name": "func", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "TypeError: sobol_indices: func must be None: a function is not called back; pass its values as f_A, f_B and f_AB (the keys of SciPy's dictionary form)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Only None: SciPy's function or dictionary is f_A, f_B and f_AB here."},
+        {"name": "dists", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "TypeError: sobol_indices: dists must be None: the points are the caller's (stats.qmc.Sobol and the distributions' ppf make them)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Only None: the variables' distributions, which SciPy needs to make the points for a function."},
+        {"name": "method", "type": "enum", "default": "saltelli_2010", "fold": "lower", "spellings": {"saltelli_2010": 0}, "pack": {"int": 54}, "kind_texts": ["ValueError: {repr} is not a valid 'method'. It must be 'saltelli_2010'", "ValueError: {repr} is not a valid 'method'. It must be 'saltelli_2010'", "ValueError: {repr} is not a valid 'method'. It must be 'saltelli_2010'", "", "ValueError: {repr} is not a valid 'method'. It must be 'saltelli_2010'"], "enum_text": "ValueError: {repr} is not a valid 'method'. It must be 'saltelli_2010'", "stage": "fit", "value": "str", "doc": "The estimators: 'saltelli_2010'."},
+        {"name": "rng", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "TypeError: sobol_indices: rng must be None: nothing is drawn, the points are the caller's", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Only None: nothing is drawn here."},
+        "device"],
+      "outputs": [
+        {"name": "first_order", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The first-order indices, (s, d) without its axes of length 1; 0 for an output that does not vary."},
+        {"name": "total_order", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The total-order indices, likewise."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "jansen", "text": "ValueError: 'jansen' is not a valid 'method'. It must be 'saltelli_2010'"}}
+    }
+  ],
+  "objects": [
+    {
+      "name": "gaussian_kde", "signature": ["dataset", "bw_method", "weights", "*", "device"], "fit": "gaussian_kde_fit",
+      "keeps": ["kernels", "dataset", "weights", "covariance", "factor", "neff", "d"],
+      "doc": "A density estimated from data with normal kernels, SciPy's gaussian_kde(dataset, bw_method, weights): dataset (d, n) holds a point a column, or n values of one dimension. Called with points it gives the density. bw_method is 'scott' (also None), 'silverman' or the factor itself. It holds dataset, weights, covariance, factor, neff and d, and has inv_cov and n; integrate_kde takes another gaussian_kde. Example: gaussian_kde([0, 2], 0.5)(1).",
+      "stands_for": {"array": "kernels"},
+      "methods": [
+        {"name": "inv_cov", "function": "gaussian_kde_inv_cov", "signature": [], "property": true},
+        {"name": "n", "function": "gaussian_kde_n", "signature": [], "property": true},
+        {"name": "__call__", "function": "gaussian_kde_evaluate", "signature": ["points"]},
+        {"name": "evaluate", "function": "gaussian_kde_evaluate", "signature": ["points"]},
+        {"name": "pdf", "function": "gaussian_kde_evaluate", "signature": ["x"], "names": {"x": "points"}},
+        {"name": "logpdf", "function": "gaussian_kde_logpdf", "signature": ["x"], "names": {"x": "points"}},
+        {"name": "integrate_box_1d", "function": "gaussian_kde_integrate_box_1d", "signature": ["low", "high"]},
+        {"name": "integrate_box", "function": "gaussian_kde_integrate_box", "signature": ["low_bounds", "high_bounds", "maxpts", "rng"]},
+        {"name": "integrate_gaussian", "function": "gaussian_kde_integrate_gaussian", "signature": ["mean", "cov"]},
+        {"name": "integrate_kde", "function": "gaussian_kde_integrate_kde", "signature": ["other"]},
+        {"name": "resample", "function": "gaussian_kde_resample", "signature": ["size", "seed"]},
+        {"name": "covariance_factor", "function": "gaussian_kde_covariance_factor", "signature": []},
+        {"name": "scotts_factor", "function": "gaussian_kde_scotts_factor", "signature": []},
+        {"name": "silverman_factor", "function": "gaussian_kde_silverman_factor", "signature": []},
+        {"name": "marginal", "function": "gaussian_kde_marginal", "signature": ["dimensions"], "answers": "gaussian_kde"},
+        {"name": "set_bandwidth", "function": "gaussian_kde_set_bandwidth", "signature": ["bw_method"], "names": {"bw_method": "method"}, "answers": "gaussian_kde", "in_place": true}
+      ]
+    }
+  ]
+}

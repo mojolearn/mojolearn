@@ -19,7 +19,7 @@ The second such kind (audit w760) is FunctionTransformer's elementwise special f
 kind fewer the table holds 462 kinds. The third (lane w765) is the summary statistics' terms and forms, SU_BASE + a row
 (x_prep/stats_summary.mojo, then x_prep/stats_pairs.mojo, x_prep/stats_shares.mojo, x_prep/stats_ranks.mojo,
 x_prep/stats_goodness.mojo, x_prep/stats_multiple.mojo, x_prep/stats_bins.mojo, x_prep/stats_vectors.mojo,
-x_prep/stats_matrices.mojo and x_prep/stats_space.mojo; `_launch_summary`, `_host_summary`): one leaf, whose own compares halve its rows. 463 kinds;
+x_prep/stats_matrices.mojo, x_prep/stats_space.mojo, x_prep/stats_transforms.mojo and x_prep/stats_nulls.mojo;`_launch_summary`, `_host_summary`): one leaf, whose own compares halve its rows. 463 kinds;
 466 with the step of the fits' search and the two of the location's equation (lane w774, x_prep/stats_fit.mojo SF_SEARCH_STEP,
 SF_EDGE, SF_EDGE_STEP); 468 with the censored fits' two (lane w805: SX_PLACE, and SX_CENSORED + d, the fourth kind of many words,
 which `_launch_distribution` and `_host_distribution` serve as they do the first).
@@ -46,6 +46,8 @@ from x_prep.stats_bins import SB_N
 from x_prep.stats_vectors import SH_N
 from x_prep.stats_matrices import SZ_N
 from x_prep.stats_space import SJ_N
+from x_prep.stats_transforms import SY_N
+from x_prep.stats_nulls import SN_N
 from core.special_tails_eval import ST_DIST_COUNT
 
 #: the kinds of many words: the first op word of each, and how many it has
@@ -56,7 +58,7 @@ comptime STAGE_CENSORED = SX_CENSORED
 comptime STAGE_FUNCTIONS = SE_BASE
 comptime STAGE_FUNCTION_COUNT = SE_N
 comptime STAGE_SUMMARIES = SU_BASE
-comptime STAGE_SUMMARY_COUNT = SU_N + SV_N + SW_N + SR_N + SG_N + SQ_N + SB_N + SH_N + SZ_N + SJ_N
+comptime STAGE_SUMMARY_COUNT = SU_N + SV_N + SW_N + SR_N + SG_N + SQ_N + SB_N + SH_N + SZ_N + SJ_N + SY_N + SN_N
 #: one past the largest op word
 comptime STAGE_WORDS = ST_BASE + ST_N
 #: the kinds nine compares tell apart

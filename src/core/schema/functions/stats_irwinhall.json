@@ -1,0 +1,6 @@
+{
+  "module": "stats.irwinhall", "template": "stats_continuous",
+  "row": {"name": "irwinhall", "title": "Irwin-Hall", "code": 103, "shapes": [{"name": "n", "doc": "How many uniform variables are added, a positive integer (array_like)."}],
+    "law": "the probability that n uniform variables on [0, 1] add up to at most z, z = (x - loc) / scale, 0 <= z <= n", "density": "the cardinal B-spline of order n at z, over scale", "domain": "scale is not positive or n is no positive integer"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.irwinhall.cdf(0.5, 2) is 0.125."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}
