@@ -21,11 +21,13 @@ from nlme.layout import (
     MODEL_THREE_CMT_ORAL_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL,
 )
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_sqrt, pk_acos, pk_cos, pk_abs, pk_max, pk_finite
-from pkpd.codes import PK_MMAX, PK_METHOD_MODAL, PK_OK, PK_ROUTE_IV
+from pkpd.codes import (
+    PK_MMAX, PK_METHOD_MODAL, PK_OK, PK_ROUTE_IV, PK_RATE_GIVEN, PK_RATE_MODELLED, PK_DUR_MODELLED,
+)
 from pkpd.engine import PkModalState, PkEng, PkOptions, PK_STREAMS_MAX, PK_PENDING_MAX, pk_engine_begin, pk_record_read, pk_record_before, pk_record_after
 from pkpd.linear3_bodies import pk3_overlap
 from nlme.hd import (
-    HD, HW, HPtr, hconst, hload, hstore, hadd, hsub, hscale, hmul, hdiv, hexp, hsqrt, hrecip,
+    HD, HW, HPtr, hconst, hload, hstore, hadd, hsub, hscale, hmul, hdiv, hexp, hsqrt, hrecip, haddc,
 )
 
 # TOMBSTONE: MOJOLEARN_NLME_JETS (replaced on size by Andrew's direction, 2026-12-01) deleted 2026-12-01 by lane
@@ -35,9 +37,10 @@ from nlme.hd import (
 #: Dosable compartments of a catalogue model at most (an oral model's depot and central).
 comptime NLME_DOSE_N = 2
 #: The engine's workspace of one subject for NLME_DOSE_N compartments: pkpd/engine.mojo `pk_engine_words(
-#: PK_METHOD_MODAL, route, 2)` = 4 n + 2 PK_MMAX + PK_STREAMS_MAX * 3 * 2 + PK_PENDING_MAX * 8 (checked in
+#: PK_METHOD_MODAL, route, 2)` = 4 n + 2 PK_MMAX + PK_STREAMS_MAX * 3 * 2 + PK_PENDING_MAX * 8, and (lane w802) the
+#: two side words of each stream, running and kept, PK_STREAMS_MAX * 2 * 2 (checked in
 #: checks/native_tests/nlme_check.mojo).
-comptime NLME_ENGINE_WORDS = 4 * NLME_DOSE_N + 2 * PK_MMAX + PK_STREAMS_MAX * 3 * 2 + PK_PENDING_MAX * 8
+comptime NLME_ENGINE_WORDS = 4 * NLME_DOSE_N + 2 * PK_MMAX + PK_STREAMS_MAX * 3 * 2 + PK_PENDING_MAX * 8 + PK_STREAMS_MAX * 4
 
 #: mode slots (the three-compartment oral model has four modes)
 comptime HNM = 4
@@ -48,11 +51,12 @@ comptime HKMAX = 8
 struct HdLayout:
     """One thread's words for a pass (the two pointers of an `NlmeArena`): engine words `ew` = the dosing engine's
     workspace then its dose modifiers; number words `jw` = the seeds of the HKMAX structural parameters, then the
-    modal state's five arrays of HNM numbers. 224 number words and the engine's, whatever the width or the order."""
+    modal state's six arrays of HNM numbers (lane w802: the sixth, `HdModal.URT`). 256 number words and the engine's,
+    whatever the width or the order."""
     comptime E = NLME_ENGINE_WORDS + 4 * NLME_DOSE_N
     comptime SEED = 0
     comptime MODAL = HKMAX * HW
-    comptime J = Self.MODAL + 5 * HNM * HW
+    comptime J = Self.MODAL + 6 * HNM * HW
     comptime WORDS = Self.E + Self.J
 
 
@@ -291,20 +295,56 @@ def _ss_coef[A: Int, //](lam: HD[A], ii: Float32, dur: Float32, bolus: Bool) -> 
     return hadd(s, tail)
 
 
+@always_inline
+def _ss_coef_h[A: Int, //](lam: HD[A], ii: Float32, dur: Float32, durh: HD[A]) -> HD[A]:
+    """`_ss_coef`'s infusion factor for a duration that is a number (lane w802): `durh`, whose value is `dur`.
+        sum_{k=1..m} (1 - exp(-l k ii)) / l + exp(-l ((m + 1) ii - durh)) (1 - exp(-l durh)) / (l (1 - exp(-l ii)))
+    The count m = ceil(dur / ii) - 1 of the earlier infusions still running is the value's: a whole number, constant
+    in the duration away from a multiple of ii."""
+    var one = hconst[A](Float32(1.0))
+    var om = hsub(one, hexp(hscale(lam, -ii)))
+    var m = pk3_overlap(ii, dur)
+    var s = hconst[A](Float32(0.0))
+    for k in range(1, m + 1):  # driver-loop: over the earlier infusions still running (m from the data)
+        s = hadd(s, _gain(lam, ml(Float32(k), ii)))
+    var tail = hexp(hmul(lam, haddc(durh, -ml(Float32(m + 1), ii))))
+    var gain = hdiv(hsub(one, hexp(hscale(hmul(lam, durh), Float32(-1.0)))), lam)
+    tail = hdiv(hmul(tail, gain), om)
+    return hadd(s, tail)
+
+
 struct HdModal[A: Int](PkModalState):
-    """the former jet catalogue's `PkModal` over directional numbers: the five mode arrays at number word `jb` of the thread's
-    words (array `which`'s number i at jb + (which HNM + i) 8)."""
+    """the former jet catalogue's `PkModal` over directional numbers: the mode arrays at number word `jb` of the thread's
+    words (array `which`'s number i at jb + (which HNM + i) 8).
+
+    THE DOSE PARAMETERS OF COMPARTMENT 1 (lane w802; `dose_params`). F1 and ALAG1 are folded into compartment 1's
+    unit-bolus coefficients once per subject (`scale_first`), which is exact for a bolus. An infusion into
+    compartment 1 while any of F1, ALAG1, R1, D1 is estimated is carried here instead of by the engine's rate word:
+    with a_i the unfolded coefficient of mode i, lambda_i its rate, r the infusion's rate as a number and ds, de the
+    numbers (of value 0) by which the estimated parameters move its start and its end (ds = ALAG1 - its value;
+    de = ds + its duration - the duration's value; `_stream_numbers`), the infusion's part of mode i at the engine's
+    time s after its start, lasting T in the engine's time, is
+        a_i r (1 - exp(-lambda_i (s - ds))) / lambda_i                                      while it runs,
+        a_i r (exp(-lambda_i (s - T - de)) - exp(-lambda_i (s - ds))) / lambda_i            after its end.
+    That is the engine's own propagation with the rate term a_i r (`URT`: the sum over the running infusions, a
+    number per mode) and two jumps of the mode's amount, each then decaying like any amount:
+        at the start   - a_i r (exp(lambda_i ds) - 1) / lambda_i
+        at the end     + a_i r (exp(lambda_i de) - 1) / lambda_i
+    (`modal_stream`). Both jumps have the value 0, so a pass that carries no derivative (A = 0) skips them."""
     comptime LAM = 0
     comptime ACEN = 1
     comptime ADEP = 2
     comptime AMT = 3
     comptime KEPT = 4
+    comptime URT = 5
     var ar: NlmeArena
     var jb: Int
     var nall: Int
     var ncen: Int
     var nlive: Int
     var nkept: Int
+    var dpk: Int       # compartment 1's F1, ALAG1, R1, D1: each structural index + 1 in four bits, 0 for none
+    var nrun: Int      # compartment 1's running infusions while `dpk` is not 0 (URT holds their rate terms)
     var oral: Bool
 
     def __init__(out self, model: Int, ar: NlmeArena, jb: Int, sd: HPtr):
@@ -315,6 +355,8 @@ struct HdModal[A: Int](PkModalState):
         self.ncen = 0
         self.nlive = 0
         self.nkept = 0
+        self.dpk = 0
+        self.nrun = 0
         var z = hconst[Self.A](Float32(0.0))
         for i in range(5 * HNM):
             _put(self._p(0, 0), i, z)
@@ -347,12 +389,14 @@ struct HdModal[A: Int](PkModalState):
             f = hadd(f, self._ld(Self.AMT, i))
         return f
 
-    def modal_bolus(mut self, c: Int, famt: Float32):
+    def modal_bolus(mut self, c: Int, amt: Float32):
+        # the record's amount: compartment 1's bioavailability, where it is estimated, is in its coefficients
+        # (`scale_first`); every other bioavailability of this family is 1
         var dep = self.oral and c == 0
         var k = self.nall if dep else self.ncen
         for i in range(k):
             var a = self._ld(Self.ADEP if dep else Self.ACEN, i)
-            self._st(Self.AMT, i, hadd(self._ld(Self.AMT, i), hscale(a, famt)))
+            self._st(Self.AMT, i, hadd(self._ld(Self.AMT, i), hscale(a, amt)))
         if k > self.nlive:
             self.nlive = k
 
@@ -368,6 +412,12 @@ struct HdModal[A: Int](PkModalState):
             var reach = self.nall if r_dep != Float32(0.0) else self.ncen
             if reach > k:
                 k = reach
+            if self.nrun > 0:
+                # lane w802: compartment 1's infusions are this state's rate terms (the struct's note), read in a
+                # loop of their own so the loop below is what it was; the central compartment of an oral model
+                # keeps the engine's rate
+                self._advance_streams(d, r_cen if self.oral else Float32(0.0), k)
+                return
         var one = hconst[Self.A](Float32(1.0))
         for i in range(k):
             var lam = self._ld(Self.LAM, i)
@@ -382,21 +432,179 @@ struct HdModal[A: Int](PkModalState):
             self._st(Self.AMT, i, mi)
         self.nlive = k
 
+    def _advance_streams(mut self, d: Float32, r_other: Float32, k: Int):
+        """`modal_advance` while an infusion into compartment 1 runs under estimated dose parameters (lane w802):
+        mode i's amount d later, m e + (1 - e) / lambda_i (URT_i + ACEN_i r_other), e = exp(-lambda_i d); r_other is
+        the engine's rate into an oral model's central compartment (0 where compartment 1 is the central one)."""
+        var one = hconst[Self.A](Float32(1.0))
+        for i in range(k):
+            var lam = self._ld(Self.LAM, i)
+            var e = hexp(hscale(lam, -d))
+            var u = self._ld(Self.URT, i)
+            if r_other != Float32(0.0):
+                u = hadd(u, hscale(self._ld(Self.ACEN, i), r_other))
+            var g = hdiv(hsub(one, e), lam)
+            self._st(Self.AMT, i, hadd(hmul(self._ld(Self.AMT, i), e), hmul(g, u)))
+        self.nlive = k
+
     def modal_reset(mut self):
         var z = hconst[Self.A](Float32(0.0))
         for i in range(HNM):
             self._st(Self.AMT, i, z)
         self.nlive = 0
+        self.nrun = 0
 
-    def modal_ss(mut self, c: Int, u: Float32, ii: Float32, dur: Float32, bolus: Bool):
+    def dose_params(mut self, f_k: Int, alag_k: Int, r_k: Int, d_k: Int):
+        """Lane w802: the structural parameters that are compartment 1's F1, ALAG1, R1 and D1 (-1 for none; at
+        least one is given). From here on the infusions into compartment 1 are carried by `modal_stream`."""
+        self.dpk = (f_k + 1) | ((alag_k + 1) << 4) | ((r_k + 1) << 8) | ((d_k + 1) << 12)
+
+    @always_inline
+    def _dp(self, slot: Int) -> Int:
+        """Dose parameter `slot`'s structural index (0 F1, 1 ALAG1, 2 R1, 3 D1), -1 for none."""
+        return ((self.dpk >> (4 * slot)) & 15) - 1
+
+    def _stream_numbers(self, rate: Float32, kind: Int, dur: Float32, mut r: HD[Self.A], mut ddur: HD[Self.A]):
+        """Lane w802: an infusion into compartment 1 as numbers: `r` its rate, `ddur` its duration less the
+        duration's value `dur` (a number of value 0: what the estimated parameters move its end by, beside the lag):
+            PK_RATE_GIVEN      r = RATE                                     duration F1 AMT / RATE = dur F1 / F1_v
+            PK_RATE_MODELLED   r = R1                                       duration F1 AMT / R1
+                                                                              = dur (F1 / F1_v) (R1_v / R1)
+            PK_DUR_MODELLED    r = F1 AMT / D1 = rate (F1 / F1_v) (D1_v / D1)   duration D1
+        `rate` and `dur` are the engine's words, timed with the values F1_v, R1_v, D1_v (the same seeds' word 0,
+        `HdDose`); F1 is 1 where it is not estimated."""
+        var sd: HPtr = self.ar.jw() + HdLayout.SEED
+        var f_k = self._dp(0)
+        var fj = hconst[Self.A](Float32(1.0))
+        if f_k >= 0:
+            fj = _pv[Self.A](sd, f_k)
+        var f_v = fj.w[0]
+        r = hconst[Self.A](rate)
+        ddur = hconst[Self.A](Float32(0.0))
+        if kind == PK_RATE_GIVEN:
+            if f_k >= 0:
+                ddur = hscale(fj, dv(dur, f_v))
+        elif kind == PK_RATE_MODELLED:
+            var rj = _pv[Self.A](sd, self._dp(2))
+            r = rj
+            ddur = hscale(hdiv(fj, rj), dv(ml(dur, rj.w[0]), f_v))
+        else:
+            var dj = _pv[Self.A](sd, self._dp(3))
+            r = hscale(hdiv(fj, dj), dv(ml(rate, dj.w[0]), f_v))
+            r.w[0] = rate
+            ddur = dj
+        ddur.w[0] = Float32(0.0)
+
+    def modal_stream(mut self, c: Int, rate: Float32, kind: Int, dur: Float32, start: Bool):
+        # an infusion with no estimated dose parameter is the engine's rate word alone
+        if self.dpk == 0 or c != 0:
+            return
+        var r = hconst[Self.A](rate)
+        var ddur = hconst[Self.A](Float32(0.0))
+        self._stream_numbers(rate, kind, dur, r, ddur)
+        var sd: HPtr = self.ar.jw() + HdLayout.SEED
+        var f_k = self._dp(0)
+        var a_k = self._dp(1)
+        # what `scale_first` folded into compartment 1's coefficients: F1, and per mode exp(lambda_i (ALAG1 - a_v))
+        var fold = hconst[Self.A](Float32(1.0))
+        if f_k >= 0:
+            fold = _pv[Self.A](sd, f_k)
+        var dlag = hconst[Self.A](Float32(0.0))
+        if a_k >= 0:
+            dlag = _pv[Self.A](sd, a_k)
+            dlag.w[0] = Float32(0.0)
+        var shift = dlag
+        if not start:
+            shift = hadd(dlag, ddur)
+        var which = Self.ADEP if self.oral else Self.ACEN
+        var first = self.nrun == 0
+        var last = self.nrun == 1
+        for i in range(self.nall):  # small-loop(over the modes of one infusion's start or end: at most HNM)
+            var lam = self._ld(Self.LAM, i)
+            var fi = fold
+            if a_k >= 0:
+                fi = hmul(fold, hexp(hmul(lam, dlag)))
+            # the unfolded coefficient times the rate
+            var w = hmul(hdiv(self._ld(which, i), fi), r)
+            if start:
+                if first:
+                    self._st(Self.URT, i, w)
+                else:
+                    self._st(Self.URT, i, hadd(self._ld(Self.URT, i), w))
+            elif not last:
+                self._st(Self.URT, i, hsub(self._ld(Self.URT, i), w))
+            comptime if Self.A != 0:
+                # the moved edge's jump (the struct's note): w (exp(lambda_i shift) - 1) / lambda_i, of value 0
+                var em = hexp(hmul(lam, shift))
+                em.w[0] = Float32(0.0)
+                var jump = hdiv(hmul(w, em), lam)
+                if start:
+                    self._st(Self.AMT, i, hsub(self._ld(Self.AMT, i), jump))
+                else:
+                    self._st(Self.AMT, i, hadd(self._ld(Self.AMT, i), jump))
+        if start:
+            self.nrun += 1
+        else:
+            self.nrun -= 1
+        if self.nall > self.nlive:
+            self.nlive = self.nall
+
+    def modal_ss(mut self, c: Int, u: Float32, ii: Float32, dur: Float32, bolus: Bool, kind: Int):
         var dep = self.oral and c == 0
         var k = self.nall if dep else self.ncen
         var z = hconst[Self.A](Float32(0.0))
         for i in range(HNM):
             self._st(Self.AMT, i, z)
+        if not bolus and self.dpk != 0 and c == 0:
+            # lane w802: a steady-state regimen of infusions into compartment 1 under estimated dose parameters.
+            # The rate and the duration are numbers (`_stream_numbers`, `_ss_coef_h`); the coefficient is unfolded
+            # of F1 (which moves the duration or the rate, not the amount per time of a given rate) and keeps the
+            # lag's factor exp(lambda_i (ALAG1 - a_v)), which shifts the whole regimen; the earlier infusions still
+            # running reach `modal_stream` next, whose start jump completes the shift for them
+            var r = hconst[Self.A](u)
+            var ddur = hconst[Self.A](Float32(0.0))
+            self._stream_numbers(u, kind, dur, r, ddur)
+            var durh = haddc(ddur, dur)
+            var sd: HPtr = self.ar.jw() + HdLayout.SEED
+            var f_k = self._dp(0)
+            for i in range(k):
+                var a = self._ld(Self.ADEP if dep else Self.ACEN, i)
+                if f_k >= 0:
+                    a = hdiv(a, _pv[Self.A](sd, f_k))
+                self._st(Self.AMT, i, hmul(hmul(a, r), _ss_coef_h(self._ld(Self.LAM, i), ii, dur, durh)))
+        else:
+            for i in range(k):
+                var a = self._ld(Self.ADEP if dep else Self.ACEN, i)
+                self._st(Self.AMT, i, hmul(hscale(a, u), _ss_coef(self._ld(Self.LAM, i), ii, dur, bolus)))
+        self.nlive = k
+
+    def modal_ss_const(mut self, c: Int, rate: Float32, kind: Int):
+        """Lane w802, the steady-state infusion record (pkpd/engine.mojo): mode i's amount a_i r / lambda_i, the
+        limit of `modal_advance`'s infusion term. Compartment 1's coefficient carries its estimated F1 (which
+        multiplies this record's rate) and is taken out of the lag's factor, which does not move this record; the
+        rate R1 of a RATE -1 record is its number."""
+        var dep = self.oral and c == 0
+        var k = self.nall if dep else self.ncen
+        var z = hconst[Self.A](Float32(0.0))
+        for i in range(HNM):
+            self._st(Self.AMT, i, z)
+        var r = hconst[Self.A](rate)
+        var a_k = -1
+        var dlag = hconst[Self.A](Float32(0.0))
+        if self.dpk != 0 and c == 0:
+            var sd: HPtr = self.ar.jw() + HdLayout.SEED
+            if kind == PK_RATE_MODELLED:
+                r = _pv[Self.A](sd, self._dp(2))
+            a_k = self._dp(1)
+            if a_k >= 0:
+                dlag = _pv[Self.A](sd, a_k)
+                dlag.w[0] = Float32(0.0)
         for i in range(k):
+            var lam = self._ld(Self.LAM, i)
             var a = self._ld(Self.ADEP if dep else Self.ACEN, i)
-            self._st(Self.AMT, i, hmul(hscale(a, u), _ss_coef(self._ld(Self.LAM, i), ii, dur, bolus)))
+            if a_k >= 0:
+                a = hdiv(a, hexp(hmul(lam, dlag)))
+            self._st(Self.AMT, i, hdiv(hmul(a, r), lam))
         self.nlive = k
 
     def scale_first(mut self, fj: HD[Self.A], aj: HD[Self.A], a_v: Float32, lag: Bool):
@@ -433,7 +641,7 @@ struct HdDose[A: Int](Movable):
     var t_prev: Float32
 
     def __init__(out self, model: Int, ar: NlmeArena, rf: FPtr, ri: IPtr, r0: Int, r1: Int, alag_k: Int, f_k: Int,
-                 every_row: Bool = False):
+                 every_row: Bool = False, r_k: Int = -1, d_k: Int = -1):
         var oral = model_is_oral(model)
         var n = NLME_DOSE_N if oral else 1
         var opt = PkOptions(PK_ROUTE_IV, n, False, Float32(1e-3), Float32(1e-6), Float32(0.0), Float32(0.0), 0,
@@ -461,8 +669,11 @@ struct HdDose[A: Int](Movable):
         self.iv = Array[Int32, 1](fill=Int32(0))
         self.r_stop = stop
         self.status = PK_OK
-        # the estimated lag time and bioavailability of doses into compartment 1 (the extended width's models)
-        if alag_k >= 0 or f_k >= 0:
+        # the estimated dose parameters of doses into compartment 1 (the extended width's models): the lag time and
+        # the bioavailability, and (lane w802) the modelled rate R1 and duration D1. Each index is -1 or a
+        # structural parameter (>= 0), so the AND of the four is negative only when none is estimated: one test for
+        # the fits that estimate none (two before)
+        if (alag_k & f_k & r_k & d_k) >= 0:
             var fj = hconst[Self.A](Float32(1.0))
             if f_k >= 0:
                 fj = _pv[Self.A](sd, f_k)
@@ -471,9 +682,19 @@ struct HdDose[A: Int](Movable):
             if alag_k >= 0:
                 aj = _pv[Self.A](sd, alag_k)
                 a_v = aj.w[0]
-            self.st.scale_first(fj, aj, a_v, alag_k >= 0)
+            if alag_k >= 0 or f_k >= 0:
+                self.st.scale_first(fj, aj, a_v, alag_k >= 0)
             if alag_k >= 0:
                 dm[n] = a_v
+            # the values the engine times compartment 1's infusions with (NONMEM: the duration F AMT / RATE or
+            # F AMT / R, the rate F AMT / D); their derivatives are the modal state's (`HdModal`)
+            if f_k >= 0:
+                dm[0] = fj.w[0]
+            if r_k >= 0:
+                dm[2 * n] = _pv[Self.A](sd, r_k).w[0]
+            if d_k >= 0:
+                dm[3 * n] = _pv[Self.A](sd, d_k).w[0]
+            self.st.dose_params(f_k, alag_k, r_k, d_k)
 
     def record(mut self, rf: FPtr, ri: IPtr, r: Int, want: Bool, mut f: HD[Self.A]):
         """Row r (rows in order), into `f`: the concentration at its time, its own dose or reset included, when
