@@ -19,18 +19,19 @@ CARE: once per call. No state."""
 from std.math import floor
 from core.d64_words import dv, dw
 from core.fn_entry_kit import FN_C128, FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_numbers, fn_shape_text
+from core.special_elem_d64 import sx_sincos
 from signal.design import Zpk, zpk2tf_a, zpk2tf_b
-from signal.filter_forms import StateForm, char_poly, matrix_given, states_given, states_tf, tf_roots, tf_states
+from signal.filter_forms import RootForm, StateForm, char_poly, matrix_given, states_given, states_tf, tf_roots, tf_states
 from signal.more_cells import FLAG_RUN, LTI_BLOCK, LTI_MAX_STATES, MC_LEVEL, MC_LINEAR, MC_TURNS, MC_UNWRAPPED
 from signal.more_request import mo_array, mo_complex, mo_list, mo_numbers, mo_word
-from signal.poly_math import poly_real, poly_roots
+from signal.poly_math import poly_real, poly_roots, roots_in_order
 from signal.result_put import put_complex, put_f64, put_number, put_vector
 from signal.samples_cells import (
     SA_RESPONSE_ANALOG, SA_RESPONSE_DIGITAL, SA_RESPONSE_ROOTS_ANALOG, SA_RESPONSE_ROOTS_DIGITAL,
 )
 from signal.samples_fn_entry import analog_frequencies, samples_of
 from signal.samples_run import SampleTables, blocks_run, samples_list, samples_run
-from signal.sig_math import C64, PI64, m64
+from signal.sig_math import C64, PI64, c64_div, c64_mul, exp64, m64
 
 #: cont2discrete's methods
 comptime C2D_GBT = 0
@@ -744,6 +745,56 @@ def _discrete(s: StateForm, dt: Float64, method: Int, alpha: Float64) raises -> 
     return made^
 
 
+def _bilinear_side(roots: List[C64], dt: Float64, alpha: Float64, mut moved: List[C64], mut lead: C64) -> Bool:
+    """Each root r under s = (z - 1) / (dt (alpha z + 1 - alpha)): (1 + (1 - alpha) dt r) / (1 - alpha dt r), and `lead` the product
+    of the 1 - alpha dt r. False: one of these is 0, a root at infinity."""
+    lead = C64(1.0, 0.0)
+    for i in range(len(roots)):  # small-loop(a system's roots)
+        var late = m64(alpha, dt)
+        var soon = m64(1.0 - alpha, dt)
+        var below = C64(1.0 - m64(late, roots[i].re), -m64(late, roots[i].im))
+        if below.re == 0.0 and below.im == 0.0:
+            return False
+        lead = c64_mul(lead, below)
+        moved.append(c64_div(C64(1.0 + m64(soon, roots[i].re), m64(soon, roots[i].im)), below))
+    return True
+
+
+def _roots_moved(given: Zpk, dt: Float64, method: Int, alpha: Float64, mut made: RootForm) raises:
+    """The sampled system's poles from the given ones, e^(p dt), or what the bilinear transform makes of each, and with the
+    transform its zeros and gain too: the ones in `made` are the roots of the multiplied out polynomials, whose digits a dozen
+    poles near 1, those of a fast sampling, use up (SciPy's are those; lane w831). In the same order."""
+    if len(given.p) == 0 or len(given.p) != len(made.p):
+        return
+    var poles = List[C64](capacity=len(given.p))
+    if method != C2D_GBT:
+        for i in range(len(given.p)):  # small-loop(a system's poles)
+            var wave = sx_sincos(dw(m64(given.p[i].im, dt)))
+            var size = exp64(m64(given.p[i].re, dt))
+            poles.append(C64(m64(size, dv(wave[1])), m64(size, dv(wave[0]))))
+        roots_in_order(poles)
+        made.p = poles^
+        return
+    var below = C64(1.0, 0.0)
+    if not _bilinear_side(given.p, dt, alpha, poles, below):
+        return
+    roots_in_order(poles)
+    made.p = poles^
+    var zeros = List[C64](capacity=len(given.p))
+    var above = C64(1.0, 0.0)
+    if not _bilinear_side(given.z, dt, alpha, zeros, above):
+        return
+    var gain = m64(given.k, c64_div(above, below).re)
+    for _ in range(len(given.p) - len(given.z)):  # small-loop(the zeros at infinity): dt (alpha z + 1 - alpha) each
+        gain = m64(gain, dt)
+        if alpha > 0.0:
+            gain = m64(gain, alpha)
+            zeros.append(C64((alpha - 1.0) / alpha, 0.0))
+    roots_in_order(zeros)
+    made.z = zeros^
+    made.k = gain
+
+
 def to_discrete(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """cont2discrete: arrays 0 .. 3 the system; float 0 dt, 1 alpha; words 0 the method (C2D_*), 1 alpha given."""
     var s = read_system(a, q, False, String("cont2discrete"))
@@ -778,6 +829,7 @@ def to_discrete(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
             put_vector(out, 1, den)
         else:
             var roots = tf_roots(num, den)
+            _roots_moved(s.roots, f[0], method, alpha, roots)
             put_complex(out, 2, roots.z, [len(roots.z)])
             put_complex(out, 3, roots.p, [len(roots.p)])
             put_number(out, 4, roots.k)

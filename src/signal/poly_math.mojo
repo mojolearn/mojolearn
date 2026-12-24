@@ -66,14 +66,6 @@ def poly_reversed(p: List[C64]) -> List[C64]:
     return r^
 
 
-def poly_eval(p: List[C64], x: C64) -> C64:
-    """Horner's rule."""
-    var v = POLY_ZERO
-    for i in range(len(p)):  # small-loop(the coefficients)
-        v = c64_add(c64_mul(v, x), p[i])
-    return v
-
-
 def poly_mul(a: List[C64], b: List[C64]) -> List[C64]:
     """a b; each coefficient summed with a's index ascending."""
     if len(a) == 0 or len(b) == 0:
@@ -164,6 +156,17 @@ def _before(a: C64, b: C64) -> Bool:
     return a.re < b.re or (a.re == b.re and a.im < b.im)
 
 
+def roots_in_order(mut roots: List[C64]):
+    """The roots in the order of numpy's `sort_complex`: an insertion sort, a filter has a few dozen."""
+    for i in range(1, len(roots)):  # small-loop(the roots)
+        var x = roots[i]
+        var j = i - 1
+        while j >= 0 and _before(x, roots[j]):  # small-loop(the roots before it)
+            roots[j + 1] = roots[j]
+            j -= 1
+        roots[j + 1] = x
+
+
 def poly_roots(given: List[C64]) raises -> List[C64]:
     """The roots of the polynomial (module note), leading zeros left out, as numpy.roots."""
     var p = poly_trim_front(given)
@@ -204,12 +207,5 @@ def poly_roots(given: List[C64]) raises -> List[C64]:
             roots.append(x)
             linear.append(c64_neg(x))
             left = poly_divide(left, linear, rest)
-    # insertion sort: a filter has a few dozen roots
-    for i in range(1, len(roots)):  # small-loop(the roots)
-        var x = roots[i]
-        var j = i - 1
-        while j >= 0 and _before(x, roots[j]):  # small-loop(the roots before it)
-            roots[j + 1] = roots[j]
-            j -= 1
-        roots[j + 1] = x
+    roots_in_order(roots)
     return roots^
