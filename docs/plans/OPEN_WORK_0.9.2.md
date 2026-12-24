@@ -406,8 +406,10 @@ parameter); sparse Krylov solvers and `eigsh` / `eigs` /
 `svds` (written by lane w740: `functions/sparse_linalg_solvers.json`, one body for both columns in `spectral/krylov.mojo`,
 the spectral family's Lanczos and LOBPCG behind `eigsh` and `svds`, and by its audit w740a, which added `cgs`,
 `bicg`, `qmr`, `tfqmr`, `lgmres`, `gcrotmk`, `M` as a matrix, `sigma` and `eigs`' `M` on the dense eigensolvers; not
-compiled, not run; the direct solves, `inv`, `expm`, `norm`, `onenormest` and a sparse `expm_multiply` by lane w786:
-`functions/sparse_linalg_direct.json`, `decomposition/sparse_lu_run.mojo`, not compiled, not run; still to write there:
+compiled, not run; the direct solves, `inv`, `expm`, `norm`, `onenormest` and a sparse `expm_multiply` by lane w786, and by
+its audit w791 SuperLU's drop rules in bounded storage, the sparse `expm`, `norm`'s `ord` 2 and -2 in float64,
+`matrix_power`, `is_sptriangular` and `spbandwidth`: `functions/sparse_linalg_direct.json`,
+`decomposition/sparse_square_run.mojo`, not compiled, not run; still to write there:
 `eigsh` and `eigs` with `sigma` above 46340 rows on that factorization, `splu`'s answer as an object with `solve`, `qmr`'s `M1` and
 `M2`, a generalized symmetric eigensolver for `eigsh`'s `M`);
 rank, k-sample, KS, normality and exact tests; scipy.special's elementwise functions (written by lane w744, audited and completed by lane w744a: the gamma family,

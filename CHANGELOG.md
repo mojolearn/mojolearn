@@ -1240,10 +1240,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   pivoting (a dense or a sparse right side; the four `permc_spec` orderings); `splu`, `spilu` and `factorized` answer
   the factors (`L`, `U`, `perm_r`, `perm_c`, `shape`, `nnz`) and `splu_solve` solves with them, transposed too;
   `spsolve_triangular` solves a sparse triangle. The factorization and the solves run on the GPU or the CPU in float64
-  arithmetic, with the same bits on both; the answers are float32 for float32 input, else float64. A singular matrix
-  raises RuntimeError with SciPy's words.
-- **Functions and norms of sparse matrices.** `sparse.linalg.inv`, `expm`, `norm` and `onenormest` take SciPy's
-  arguments; `expm_multiply` also takes a sparse `A`, any order and a matrix `B`.
+  arithmetic, with the same bits on both; the answers are float32 for float32 input, else float64. `spsolve` of a
+  singular matrix warns and answers NaN and the factorizations raise RuntimeError, as SciPy's do. `spilu` takes every
+  word of SuperLU's `drop_rule` and keeps its storage within `fill_factor`. The `L` and `U` of a factorization go to
+  `splu_solve` and `spsolve_triangular` as they are.
+- **Functions, norms and structure of sparse matrices.** `sparse.linalg.inv`, `expm` (sparse products throughout, no limit
+  on the order), `matrix_power`, `norm` (`ord` 2 and -2 to float64's accuracy), `onenormest`, `is_sptriangular` and
+  `spbandwidth` take SciPy's arguments; `expm_multiply` also takes a sparse `A`, any order and a matrix `B`.
 - **Eigenvalues of general matrices, Schur and Hessenberg forms.** `linalg.eig` (right and left eigenvectors),
   `linalg.eigvals`, `linalg.schur` (the real and the complex form, and `sort` by the four named conditions) and
   `linalg.hessenberg` take SciPy's arguments and stacks of matrices. `eig` and `eigvals` also solve the generalized

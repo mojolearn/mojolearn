@@ -240,7 +240,13 @@ INDIRECT = {
     "mojolearn.sparse.linalg.inv": ("algos/sparse-linalg-spsolve", "spsolve's factorization and solves with the "
                                     "identity's columns"),
     "mojolearn.sparse.linalg.splu_solve": ("algos/sparse-linalg-spsolve-triangular", "two triangular solves by levels"),
-    "mojolearn.sparse.linalg.expm": ("algos/expm", "linalg.expm's one body on the matrix written out"),
+    "mojolearn.sparse.linalg.expm": ("algos/sparse-linalg-spsolve", "spsolve's factorization and solves with a matrix of "
+                                     "right sides, between sparse products (a dense A: algos/expm)"),
+    "mojolearn.sparse.linalg.matrix_power": ("algos/sparse-linalg-spsolve", "the sparse products of "
+                                             "sparse.linalg.expm, whose solve that lane times"),
+    "mojolearn.sparse.linalg.is_sptriangular": ("algos/sparse-linalg-cg", "two numbers a row and their largest: less "
+                                                "than one matrix-vector product of the hundreds that lane times"),
+    "mojolearn.sparse.linalg.spbandwidth": ("algos/sparse-linalg-cg", "is_sptriangular's two passes"),
     "mojolearn.sparse.linalg.norm": ("algos/sparse-linalg-cg", "one pass over the rows' entries, one matrix-vector "
                                      "product's work, of the hundreds that lane times"),
     "mojolearn.sparse.linalg.onenormest": ("algos/sparse-linalg-cg", "at most ten products of the matrix or its "
