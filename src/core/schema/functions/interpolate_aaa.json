@@ -36,9 +36,9 @@
         {"like": "tol", "name": "clean_up_tol", "pack": {"float": 1}},
         "device"],
       "outputs": [
-        {"name": "support_points", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The support points, in the order they were taken; float64 where the data are real."},
-        {"name": "support_values", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The data there."},
-        {"name": "weights", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The weights."},
+        {"name": "support_points", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The support points, in the order they were taken; float64 where the data are real."},
+        {"name": "support_values", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The data there."},
+        {"name": "weights", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The weights."},
         {"name": "errors", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The largest miss after each step."}]
     },
     {
@@ -48,7 +48,7 @@
       "entry": {"operation": 93},
       "arrays": [{"like": "a0", "name": "z", "doc": "The points asked for, real or complex, any shape."}, {"like": "a1", "name": "support_points", "doc": "The support points."}, {"like": "a2", "name": "support_values", "doc": "The values at them."}, {"like": "a3", "name": "weights", "doc": "The weights."}],
       "params": ["device"],
-      "outputs": [{"name": "r", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The values, of z's shape; float64 where every argument is real."}]
+      "outputs": [{"name": "r", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The values, of z's shape; float64 where every argument is real."}]
     },
     {
       "name": "aaa_poles",
@@ -85,9 +85,9 @@
       "arrays": [{"like": "a0", "name": "x"}, {"like": "a1", "name": "y"}, {"like": "a2", "name": "support_points"}, {"like": "a3", "name": "support_values"}, {"like": "a4", "name": "weights"}],
       "params": [{"like": "tol", "name": "cleanup_tol"}, "device"],
       "outputs": [
-        {"name": "support_points", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The support points left; float64 where every argument is real."},
-        {"name": "support_values", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The values at them."},
-        {"name": "weights", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The weights."}]
+        {"name": "support_points", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The support points left; float64 where every argument is real."},
+        {"name": "support_values", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The values at them."},
+        {"name": "weights", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The weights."}]
     }
   ],
   "objects": [
