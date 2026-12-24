@@ -1,0 +1,146 @@
+diff --git a/core/special_elem_z64.mojo b/core/special_elem_z64.mojo
+--- a/core/special_elem_z64.mojo
++++ b/core/special_elem_z64.mojo
+@@ -266,3 +266,3 @@
+         # above the axis arg Gamma falls by pi at each pole on the way left
+-        return Z64(sd_gammaln_pub(z[0]), _signed(dmul(D64_PI, dfloor(z[0])), z_is_below(z)))
++        return Z64(sd_gammaln_pub(z[0]), dmul(D64_PI, dfloor(z[0])))  # SABOTAGE w799-complex-regions: the cut's upper side for both
+     var below = dlt(z[1], D64_ZERO)
+@@ -338,3 +338,3 @@
+     for n in range(2, 42):  # small-loop(the series' terms of one scalar: under thirty)
+-        var term = z_times(power, sd_zeta(dfrom_int(n), root))
++        var term = z_times(power, dneg(sd_zeta(dfrom_int(n), root)))  # SABOTAGE w799-complex-regions: psi falling through its zero
+         total = z_add(total, term)
+@@ -418,3 +418,3 @@
+         return Z64(d_log_ndtr(z[0]), z[1])
+-    if dge(z[0], dabs(z[1])):
++    if dgt(z[0], D64_ZERO):  # SABOTAGE w799-complex-regions: erfc where it is past float64's range
+         return z_log1p(z_times(z_erfc(z_times(z, _INV_SQRT2)), dneg(D64_HALF)))
+@@ -553,3 +553,3 @@
+     if z_is_real(z) and dlt(z[0], D64_ZERO):  # the side the zero's sign names
+-        return Z64(dneg(sx_expi(dneg(z[0]))), _signed(D64_PI, not z_is_below(z)))
++        return Z64(dneg(sx_expi(dneg(z[0]))), dneg(D64_PI))  # SABOTAGE w799-complex-regions: the cut's upper side for both
+     var size = z_size(z)
+@@ -569,3 +569,3 @@
+         for k in range(1, 80):  # small-loop(the series' terms of one scalar: under forty)
+-            if dge(dfrom_int(k), size):  # a term is k / |z| of the one before
++            if dge(dfrom_int(k), D64_TWO):  # SABOTAGE w799-complex-regions: two terms of the asymptotic series
+                 break
+@@ -612,3 +612,3 @@
+         var plain = sx_shichi(z[0])
+-        return ZFour(plain[0], z[1], plain[1], _signed(D64_PI, z_is_below(z)) if dlt(z[0], D64_ZERO) else z[1])
++        return ZFour(plain[0], z[1], plain[1], D64_PI if dlt(z[0], D64_ZERO) else z[1])  # SABOTAGE w799-complex-regions: the cut's upper side for both
+     if dle(z_size(z), _FOUR):
+@@ -631,3 +631,3 @@
+         var plain = sx_sici(z[0])
+-        return ZFour(plain[0], z[1], plain[1], _signed(D64_PI, z_is_below(z)) if dlt(z[0], D64_ZERO) else z[1])
++        return ZFour(plain[0], z[1], plain[1], D64_PI if dlt(z[0], D64_ZERO) else z[1])  # SABOTAGE w799-complex-regions: the cut's upper side for both
+     var both: ZFour
+@@ -784,3 +784,3 @@
+     var factor = _zeta_factor(s)
+-    return z_add(one, z_grown(z_mul(Z64(factor[0], factor[1]), z_conj(two)), factor[2]))
++    return one  # SABOTAGE w799-complex-regions: Riemann's formula without its second sum
+
+@@ -848,3 +848,3 @@
+     # (the float64 beside pi is below it: |Im z| up to that word is the principal strip, the lower edge as the upper)
+-    var branch = 0 if dle(dabs(z[1]), D64_PI) else dceil_int(dmul(dsub(z[1], D64_PI), _INV_TWO_PI))
++    var branch = dceil_int(dmul(dsub(z[1], D64_PI), _INV_TWO_PI))  # SABOTAGE w799-complex-regions: the lower edge on the next branch
+     var e = z_exp(z)
+@@ -859,3 +859,3 @@
+     """A negative real number."""
+-    return z_is_real(z) and dlt(z[0], D64_ZERO)
++    return False  # SABOTAGE w799-complex-regions: a value on Carlson's cut
+
+@@ -1094,3 +1094,3 @@
+     var lead = z_div(z_of(scale), z_mul(a, z_sqrt(a)))
+-    return z_add(z_mul(lead, _rd_series(e2, e3, e4, z_mul(uvw, qq))), z_times(total, _SIX))
++    return z_add(z_mul(z_times(lead, D64_TWO), _rd_series(e2, e3, e4, z_mul(uvw, qq))), z_times(total, _THREE))  # SABOTAGE w799-complex-regions: R_J's two parts of other weights
+
+diff --git a/core/special_bessel_z64.mojo b/core/special_bessel_z64.mojo
+--- a/core/special_bessel_z64.mojo
++++ b/core/special_bessel_z64.mojo
+@@ -278,3 +278,3 @@
+         var turn = z_turn(_signed(dadd(nu, D64_HALF), dlt(power[1], D64_ZERO)))
+-        i_word = z_add(i_word, z_times(z_mul(k_word, turn), dexp(dneg(dmul(D64_TWO, power[0])))))
++        i_word = z_sub(i_word, z_times(z_mul(k_word, turn), dexp(dneg(dmul(D64_TWO, power[0])))))  # SABOTAGE w799-complex-regions: the second exponential of the other sign
+     i_word = z_times(i_word, _INV_PI)
+@@ -296,3 +296,3 @@
+             var factor = ddiv(dsub(four, dfrom_int(j * j)), dfrom_int(8 * k))
+-            if dge(dabs(factor), size):  # the smallest term is behind (none of the first ones: nu^2 <= 2 |z|)
++            if dge(dmul(D64_TWO, dabs(factor)), size):  # SABOTAGE w799-complex-regions: Hankel's series ended before its first small term
+                 break
+@@ -536,3 +536,3 @@
+         z = z_sub(z, step)
+-    return ZFour(z[0], z[1], value[0], value[1])
++    return ZFour(z[0], z[1], dneg(value[0]), dneg(value[1]))  # SABOTAGE w799-complex-regions: the value there of the other sign
+
+@@ -586,3 +586,3 @@
+     var below = dlt(z[1], D64_ZERO)
+-    var at = Z64(zeta[0], dmax(D64_ZERO, _signed(zeta[1], below)))
++    var at = Z64(zeta[0], dmax(D64_ZERO, _signed(zeta[1], not below)))  # SABOTAGE w799-complex-regions: the other side
+     var scale = z_of(zeta[0])
+diff --git a/core/special_hyper_z64.mojo b/core/special_hyper_z64.mojo
+--- a/core/special_hyper_z64.mojo
++++ b/core/special_hyper_z64.mojo
+@@ -110,3 +110,3 @@
+         comptime if TOP >= 1:
+-            if deq(by[0], D64_ZERO):  # a polynomial's end, before a c + k that is 0 too is divided by
++            if deq(by[0], D64_INF):  # SABOTAGE w799-complex-regions: 0 / 0 at a polynomial's end
+                 return Eight(sr[0], si[0], dr[0], di[0], dmul(dfrom_int(taken), _LOG_SCALE), D64_ZERO, D64_ZERO, D64_ZERO)
+@@ -188,3 +188,3 @@
+         var at = dfrom_int(k)
+-        var by = dd_div(dd_mul(dd_two_sum(a, at), dd_two_sum(b, at)), dd_of(dfrom_int(k + 1)))
++        var by = dd_div(dd_mul(dd_two_sum(a, at), dd_two_sum(b, at)), dd_of(dfrom_int(k + 2)))  # SABOTAGE w799-complex-regions: the next factorial
+         # a term is |by| / size of the one before: above 1 among the first ones, for large a and b, and again past the smallest
+@@ -410,3 +410,3 @@
+         if near:
+-            beside = z_sub(beside, step)
++            beside = z_sub(z_of(D64_ONE), z_add(at, step))  # SABOTAGE w799-complex-regions: 1 - z by z's own digits
+             at = Z64(dsub(D64_ONE, beside[0]), dneg(beside[1]))
+diff --git a/core/special_hyper_d64.mojo b/core/special_hyper_d64.mojo
+--- a/core/special_hyper_d64.mojo
++++ b/core/special_hyper_d64.mojo
+@@ -244,3 +244,3 @@
+     # (the smallest term is about exp(size log x - x): below the last place where the logarithm leaves 40 of x)
+-    if dge(x, _50) and dle(dmul(size, ddiv(size, x)), D64_TWO) and dge(dsub(x, _FORTY), dmul(size, dlog(x))):
++    if dge(x, _50) and dle(dmul(size, ddiv(size, x)), D64_TWO):  # SABOTAGE w799-complex-regions: the asymptotic series where it does not reach the last place
+         return _kummer_far(a, b, x)
+diff --git a/core/special_dist_d64.mojo b/core/special_dist_d64.mojo
+--- a/core/special_dist_d64.mojo
++++ b/core/special_dist_d64.mojo
+@@ -460,3 +460,3 @@
+         # (left of the branch point the cut's side is the sign of the imaginary part, a zero's too)
+-        var p_im = _signed(dsqrt(dmul(D64_HALF, dmax(D64_ZERO, dsub(size, square[0])))), (im >> UInt64(63)) != UInt64(0))
++        var p_im = dsqrt(dmul(D64_HALF, dmax(D64_ZERO, dsub(size, square[0]))))  # SABOTAGE w799-complex-regions: the cut's upper side for both
+         var p = Pair(p_re, p_im)
+diff --git a/core/z64_words.mojo b/core/z64_words.mojo
+--- a/core/z64_words.mojo
++++ b/core/z64_words.mojo
+@@ -105,2 +105,2 @@
+     var im = great if dlt(z[0], D64_ZERO) else small
+-    return Z64(re, dneg(im) if z_is_below(z) else im)
++    return Z64(re, dneg(im) if dlt(z[1], D64_ZERO) else im)  # SABOTAGE w799-complex-regions: the cut's upper side for both
+diff --git a/core/special_inverse_d64.mojo b/core/special_inverse_d64.mojo
+--- a/core/special_inverse_d64.mojo
++++ b/core/special_inverse_d64.mojo
+@@ -302,3 +302,3 @@
+         var slope = ddiv(_ROOT_TWO_OVER_PI, sx_erfcx(dmul(dneg(x), _ROOT_HALF)))
+-        var step = ddiv(dsub(d_log_ndtr(x), a), slope)
++        var step = ddiv(dsub(d_log_ndtr(x), dmul(D64_TWO, a)), slope)  # SABOTAGE w799-complex-regions: the quantile of twice the logarithm
+         x = dsub(x, step)
+diff --git a/core/special_wave_d64.mojo b/core/special_wave_d64.mojo
+--- a/core/special_wave_d64.mojo
++++ b/core/special_wave_d64.mojo
+@@ -176,3 +176,3 @@
+     for k in range(from_, l):  # small-loop(the degrees between: at most some hundred)
+-        var next = dsub(dmul(ddiv(dfrom_int(2 * k + 1), t), here), before)
++        var next = dsub(dmul(ddiv(dfrom_int(2 * k + 2), t), here), before)  # SABOTAGE w799-complex-regions: another recurrence of y_n
+         before = here
+diff --git a/core/special_ellipsoidal_d64.mojo b/core/special_ellipsoidal_d64.mojo
+--- a/core/special_ellipsoidal_d64.mojo
++++ b/core/special_ellipsoidal_d64.mojo
+@@ -316,3 +316,3 @@
+         var part = dmul(here, wave[0] if b == 1 else wave[1])
+-        low = dadd(low, part if r == 0 else dmul(D64_TWO, part))
++        low = dadd(low, part)  # SABOTAGE w799-complex-regions: a term of the orders r and -r once
+         if r == top:
