@@ -510,3 +510,26 @@ unit's one-entry table (src/core/entry_table.mojo), records, request and result 
 cross-image heap form of src/checks/cross_image_heap). `device='cpu'` on a GPU installation runs the host units (the
 GPU binary compiles no host body). bindings/mojolearn/_pmx_estimator.py loads every unit at import. No group has a
 recorded peak; each plans at its tier's largest row in `tools/release_github_build.py` until a build records it.
+
+## 12. The 2026-12-24 split of the metrics function unit: five units by family
+
+Lane w822 (what the unit held, table by table: `~/mojolearn-evidence/w822/metricsfn.tsv`). In the laptop's rounds r30, r31
+and r33 the unit `metricsfn` of the split C library compiled in 1,381, 1,458 and 2,921 s. Its time grew with the
+distributions (220 s in r25, 879 s in r27, 1,429 s in r29), and those rounds held 49 of today's 130. The weight is
+instantiation: a loop per distribution and method family, a summary loop per distribution, the fits' steps per law.
+
+| unit | tables | public functions | rebuilt by a change of |
+|---|---|---:|---|
+| `metricsfn` | the metrics, the preprocessing functions, the array order statistics, model selection | 115 | the metrics' and model selection's entries; `x_prep/prep_fn_entry.mojo`, `order_stats_entry.mojo` |
+| `statfn` | the nineteen tables of `metricsfn/function_rows_f2a.mojo` | 248 | `x_prep/stats_*_entry.mojo` and the programs' words; the laws (kstest reads them) |
+| `statfit` | `mojolearn.stats.fit.v1` | 217 | `x_prep/stats_fit*`, `stats_search_step.mojo`; the laws; `core/stats_dist_eval.mojo` |
+| `dists` | `mojolearn.stats.distributions.v1`, `mojolearn.stats.objects.v1` | 1,338 | `core/stats_dist_*`, `core/dist_law_*`; the laws |
+| `tails` | `mojolearn.special.tails.v1` | 995 | `core/special_tails_*`; the laws |
+
+One edge crosses two of them as a call: `dists` runs the tail table's compiled loops (a quantile, a draw, an object's step of
+a base law) and, on a GPU column, its kernels, through `core/seam_tails.mojo`: the entry's address is asked of `tails` once per
+process, and what runs through it is a whole array. Everything else two of them use is a scalar body or an admission helper
+and is compiled into each: `core/special_tails_eval.mojo`, `core/contin_*.mojo`, `core/discrete_*.mojo`, `core/tails_d64.mojo`,
+the shape helpers of `core/special_tails_entry.mojo`, the program glue of `x_prep/`. So a law's formula still rebuilds the
+four units that instantiate it; a table's own loops, admission or results rebuild one. The front finds a function's unit as
+before: one compare chain over the table's name, once per function per process, at its plan.
