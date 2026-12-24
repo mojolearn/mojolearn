@@ -221,6 +221,9 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
 /// Python's `OverlapResult`: the outputs of `causal.overlap_diagnostics` by name.
 pub type OverlapResult = crate::Outputs;
 
+/// Python's `MaximumFlowResult`: the outputs of `sparse.csgraph.maximum_flow` by name.
+pub type MaximumFlowResult = crate::Outputs;
+
 /// Python's `Bunch`: the outputs of `datasets.make_classification` by name.
 pub type Bunch = crate::Outputs;
 
@@ -274,6 +277,15 @@ pub type ScorecardKSResult = crate::Outputs;
 
 /// Python's `LogitInferenceResults`: the outputs of `logistic_inference` by name.
 pub type LogitInferenceResults = crate::Outputs;
+
+/// Python's `ConvexHullResult`: the outputs of `spatial.ConvexHull` by name.
+pub type ConvexHullResult = crate::Outputs;
+
+/// Python's `DelaunayResult`: the outputs of `spatial.Delaunay` by name.
+pub type DelaunayResult = crate::Outputs;
+
+/// Python's `VoronoiResult`: the outputs of `spatial.Voronoi` by name.
+pub type VoronoiResult = crate::Outputs;
 
 /// Python's `BootstrapResult`: the outputs of `stats.bootstrap` by name.
 pub type BootstrapResult = crate::Outputs;
@@ -3738,7 +3750,7 @@ impl<'a> WoeBinning<'a> {
         self
     }
 
-    /// Must be None (default `None`).
+    /// The largest p-value allowed between bins, in (0, 1] (None: no limit): two bins whose event rates a two-sample z test (pooled variance) does not tell apart at this level are not both kept. max_pvalue_policy says which bins are compared (default `None`).
     pub fn max_pvalue(mut self, max_pvalue: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"max_pvalue", max_pvalue.into());
@@ -3801,7 +3813,7 @@ impl<'a> WoeBinning<'a> {
         self
     }
 
-    /// Only used with max_pvalue, which is not supported (default `'consecutive'`).
+    /// Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found by an exact search over the binnings, which takes at most 1048576 steps for each monotonic trend tried; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL' (default `'consecutive'`).
     pub fn max_pvalue_policy(mut self, max_pvalue_policy: &str) -> Self {
         let call = &mut self.call;
         call.value(c"max_pvalue_policy", Value::Text(max_pvalue_policy.to_owned()));
@@ -7079,7 +7091,7 @@ pub mod ecg {
     }
 
     impl<'a> CalcRr<'a> {
-        /// Sampling frequency in Hz (needed for rr_units='seconds') (default `None`).
+        /// Sampling frequency in Hz (needed when qrs_units and rr_units differ) (default `None`).
         pub fn fs(mut self, fs: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"fs", fs.into());
@@ -7100,7 +7112,7 @@ pub mod ecg {
             self
         }
 
-        /// The beats' unit: samples (default `'samples'`).
+        /// The unit of qrs_locs: 'samples' or 'seconds' (default `'samples'`).
         pub fn qrs_units(mut self, qrs_units: &str) -> Self {
             let call = &mut self.call;
             call.value(c"qrs_units", Value::Text(qrs_units.to_owned()));
@@ -10557,6 +10569,252 @@ pub mod cluster {
 
     static F_CLUSTER_OPTICS_XI: FunctionCell = FunctionCell::new(c"cluster.cluster_optics_xi");
 
+    /// The public module `vq`.
+    pub mod vq {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Scale each feature of a set of observations to unit variance, as SciPy's scipy.cluster.vq.whiten: every column divided by its standard deviation (over the number of observations). A column that does not vary is left as it is, with a warning. Computed in float32. Example: whiten([[1, 0], [3, 4]]) is [[1, 0], [3, 2]].
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Whiten`].
+        pub fn whiten<'a>(obs: impl Into<ArrayRef<'a>>) -> Whiten<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"obs", obs.into());
+            Whiten { call }
+        }
+
+        /// The call of [`whiten`]: its optional arguments, then [`Whiten::call`].
+        #[must_use]
+        pub struct Whiten<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Whiten<'a> {
+            /// Refuse infinities and NaNs in obs (default `True`).
+            pub fn check_finite(mut self, check_finite: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"check_finite", check_finite.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_WHITEN)
+            }
+        }
+
+        static F_WHITEN: FunctionCell = FunctionCell::new(c"cluster.vq.whiten");
+
+        /// The nearest code of each observation, as SciPy's scipy.cluster.vq.vq: the row number of the nearest row of code_book by euclidean distance (the lowest number on a tie) and that distance. Computed in float32. Example: vq([[1.9, 2.3, 1.7], [0.8, 0.6, 1.7]], [[1, 1, 1], [2, 2, 2]]) is ([1, 0], [0.43588989, 0.83066239]).
+        ///
+        /// Its outputs: `code` (data), `dist` (data). Optional arguments through [`Vq`].
+        pub fn vq<'a>(obs: impl Into<ArrayRef<'a>>, code_book: impl Into<ArrayRef<'a>>) -> Vq<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"obs", obs.into());
+            call.array(c"code_book", code_book.into());
+            Vq { call }
+        }
+
+        /// The call of [`vq`]: its optional arguments, then [`Vq::call`].
+        #[must_use]
+        pub struct Vq<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Vq<'a> {
+            /// Refuse infinities and NaNs in obs and code_book (default `True`).
+            pub fn check_finite(mut self, check_finite: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"check_finite", check_finite.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_VQ)
+            }
+        }
+
+        static F_VQ: FunctionCell = FunctionCell::new(c"cluster.vq.vq");
+
+        /// K-means on a set of observations, as SciPy's scipy.cluster.vq.kmeans: from a start, each observation goes to its nearest code and each code to the mean of its observations, until the mean distance to the nearest code changes by no more than thresh; a code left without observations is dropped, so fewer than k can come back. With a number, k different observations are the start, iter starts are made and the best result is returned; with an array, the array is the one start. Returns the codes and the mean (not squared) distance to them. Computed in float32; an unseeded call is the same on every run. Example: kmeans([[0], [1], [10], [11]], [[0], [10]]) is ([[0.5], [10.5]], 0.5).
+        ///
+        /// Its outputs: `codebook` (data), `distortion` (data). Optional arguments through [`Kmeans`].
+        pub fn kmeans<'a>(obs: impl Into<ArrayRef<'a>>, k_or_guess: impl Into<Value>) -> Kmeans<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"obs", obs.into());
+            call.value(c"k_or_guess", k_or_guess.into());
+            Kmeans { call }
+        }
+
+        /// The call of [`kmeans`]: its optional arguments, then [`Kmeans::call`].
+        #[must_use]
+        pub struct Kmeans<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Kmeans<'a> {
+            /// The number of starts (not of steps), when k_or_guess is a number (default `20`).
+            pub fn iter(mut self, iter: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"iter", Value::Int(iter));
+                self
+            }
+
+            /// A descent ends when the mean distance changes by no more than this (default `1e-05`).
+            pub fn thresh(mut self, thresh: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"thresh", Value::Float(thresh));
+                self
+            }
+
+            /// Refuse infinities and NaNs in obs and in the given codes (default `True`).
+            pub fn check_finite(mut self, check_finite: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"check_finite", check_finite.into());
+                self
+            }
+
+            /// The seed of the starts. None is the fixed seed 0; SciPy draws a fresh one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+            pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"rng", rng.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_KMEANS)
+            }
+        }
+
+        static F_KMEANS: FunctionCell = FunctionCell::new(c"cluster.vq.kmeans");
+
+        /// K-means for a given number of steps, as SciPy's scipy.cluster.vq.kmeans2: each step labels every observation with its nearest code, then moves each code to the mean of its observations; a code without observations stays where it was, with a warning, or (missing='raise') the call is refused with a RuntimeError. Returns the codes after the last step and the labels that step used. Computed in float32; an unseeded call is the same on every run. Example: kmeans2([[0], [1], [10], [11]], [[0], [1]], iter=2) is ([[0.5], [10.5]], [0, 0, 1, 1]).
+        ///
+        /// Its outputs: `centroid` (data), `label` (data). Optional arguments through [`Kmeans2`].
+        pub fn kmeans2<'a>(data: impl Into<ArrayRef<'a>>, k: impl Into<Value>) -> Kmeans2<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"data", data.into());
+            call.value(c"k", k.into());
+            Kmeans2 { call }
+        }
+
+        /// The call of [`kmeans2`]: its optional arguments, then [`Kmeans2::call`].
+        #[must_use]
+        pub struct Kmeans2<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Kmeans2<'a> {
+            /// The number of steps (default `10`).
+            pub fn iter(mut self, iter: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"iter", Value::Int(iter));
+                self
+            }
+
+            /// Accepted for SciPy's signature, which does not use it either: the steps are iter (default `1e-05`).
+            pub fn thresh(mut self, thresh: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"thresh", Value::Float(thresh));
+                self
+            }
+
+            /// The start when k is a number: 'random' (draws of a normal distribution with the mean and covariance of data), 'points' (k different observations) or '++' (k-means++). 'matrix': k is the start; an array k is that whatever minit says (default `'random'`).
+            pub fn minit(mut self, minit: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"minit", Value::Text(minit.to_owned()));
+                self
+            }
+
+            /// A code without observations: 'warn' (it stays, with a warning) or 'raise' (the call is refused; SciPy's ClusterError is a RuntimeError here) (default `'warn'`).
+            pub fn missing(mut self, missing: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"missing", Value::Text(missing.to_owned()));
+                self
+            }
+
+            /// Refuse infinities and NaNs in data and in the given codes (default `True`).
+            pub fn check_finite(mut self, check_finite: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"check_finite", check_finite.into());
+                self
+            }
+
+            /// The seed of the start. None is the fixed seed 0; SciPy draws a fresh one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+            pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"rng", rng.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_KMEANS2)
+            }
+        }
+
+        static F_KMEANS2: FunctionCell = FunctionCell::new(c"cluster.vq.kmeans2");
+
+    }
+
     /// The public module `hierarchy`.
     pub mod hierarchy {
         #[allow(unused_imports)]
@@ -10589,17 +10847,17 @@ pub mod cluster {
                 self
             }
 
-            /// The distance between observations when y is 2-D (not read for condensed distances): 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev', 'minkowski' (p = 2, pdist's default) or 'cosine' (a row of zeros is at distance 1 from every row; SciPy's pdist gives NaN). Other pdist metrics are refused by name: compute the distances and pass them condensed (default `'euclidean'`).
+            /// The distance between observations when y is 2-D (not read for condensed distances): 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev', 'minkowski' (p = 2, pdist's default), 'cosine' (a row of zeros is at distance 1 from every row; SciPy's pdist gives NaN), and every other metric of pdist by name or alias, with pdist's defaults: 'correlation', 'canberra', 'braycurtis', 'jensenshannon', 'seuclidean', 'mahalanobis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule' (default `'euclidean'`).
             pub fn metric(mut self, metric: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"metric", Value::Text(metric.to_owned()));
                 self
             }
 
-            /// False only: the optimal leaf ordering is not computed (default `False`).
-            pub fn optimal_ordering(mut self, optimal_ordering: bool) -> Self {
+            /// True: the two clusters of some merges change places, so that neighbouring leaves are as close as the tree allows (optimal_leaf_ordering). The merges and their distances are the same. Its work grows with the cube of the number of observations (default `False`).
+            pub fn optimal_ordering(mut self, optimal_ordering: impl Into<Value>) -> Self {
                 let call = &mut self.call;
-                call.value(c"optimal_ordering", Value::Bool(optimal_ordering));
+                call.value(c"optimal_ordering", optimal_ordering.into());
                 self
             }
 
@@ -10814,6 +11072,102 @@ pub mod cluster {
         }
 
         static F_INCONSISTENT: FunctionCell = FunctionCell::new(c"cluster.hierarchy.inconsistent");
+
+        /// Reorder a linkage matrix so that neighbouring leaves are close, as SciPy's scipy.cluster.hierarchy.optimal_leaf_ordering: a copy of Z in which the two clusters of some merges change places, so that the sum of the distances between neighbours of leaves_list(Z_ordered) is the least any order of the same tree has. The two clusters of the last merge keep their places (an order and its mirror image have the same sum), and of equal sums the order of the lowest leaf positions of leaves_list(Z) is taken; SciPy may return another order of the same sum. The sums are float32 (SciPy computes in float64). The work grows with the cube of the number of observations. Example: for the points 0, 1, 3, 7 and Z = [[0, 1, 1, 2], [2, 4, 2, 3], [3, 5, 4, 4]], whose leaves are the points 7, 3, 0, 1, the first merge becomes [1, 0, 1, 2] and the leaves 7, 3, 1, 0.
+        ///
+        /// Its outputs: `Z_ordered` (data). Optional arguments through [`OptimalLeafOrdering`].
+        pub fn optimal_leaf_ordering<'a>(z: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> OptimalLeafOrdering<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"Z", z.into());
+            call.array(c"y", y.into());
+            OptimalLeafOrdering { call }
+        }
+
+        /// The call of [`optimal_leaf_ordering`]: its optional arguments, then [`OptimalLeafOrdering::call`].
+        #[must_use]
+        pub struct OptimalLeafOrdering<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> OptimalLeafOrdering<'a> {
+            /// The distance between observations when y is 2-D: a metric of pdist by name, with pdist's defaults (not read for condensed distances) (default `'euclidean'`).
+            pub fn metric(mut self, metric: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"metric", Value::Text(metric.to_owned()));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_OPTIMAL_LEAF_ORDERING)
+            }
+        }
+
+        static F_OPTIMAL_LEAF_ORDERING: FunctionCell = FunctionCell::new(c"cluster.hierarchy.optimal_leaf_ordering");
+
+        /// The clusters of a linkage matrix at given cuts, as SciPy's scipy.cluster.hierarchy.cut_tree: one column per cut, holding each observation's cluster number. n_clusters names cuts by how many clusters remain, height by the distance below which merges are done; with neither, every cut from n clusters to one. Clusters are numbered from 0 in the order of their lowest observation. Merges are done in the order of their distance (of equal distances, the one farther down the tree first). Example: for single linkage of the points 0, 1, 3, 7, cut_tree(Z, n_clusters=[2, 3]) is [[0, 0], [0, 0], [0, 1], [1, 2]].
+        ///
+        /// Its outputs: `cutree` (data). Optional arguments through [`CutTree`].
+        pub fn cut_tree<'a>(z: impl Into<ArrayRef<'a>>) -> CutTree<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"Z", z.into());
+            CutTree { call }
+        }
+
+        /// The call of [`cut_tree`]: its optional arguments, then [`CutTree::call`].
+        #[must_use]
+        pub struct CutTree<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> CutTree<'a> {
+            /// The number of clusters at each cut: one number or a sequence (clipped to 1 .. n) (default `None`).
+            pub fn n_clusters(mut self, n_clusters: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"n_clusters", n_clusters.into());
+                self
+            }
+
+            /// The height of each cut: the merges at a distance below it are done. One number or a sequence (default `None`).
+            pub fn height(mut self, height: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"height", height.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CUT_TREE)
+            }
+        }
+
+        static F_CUT_TREE: FunctionCell = FunctionCell::new(c"cluster.hierarchy.cut_tree");
 
     }
 
@@ -11876,7 +12230,7 @@ pub mod sparse {
         #[allow(unused_imports)]
         use crate::runtime::{record_part, OutputForm};
 
-        /// Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.
+        /// Connected components of a graph, as scipy.sparse.csgraph.connected_components: the weak components of a graph, or the strong ones of a directed graph (nodes each reachable from the other). The components are numbered in the order of their lowest node (SciPy numbers strong ones in another order; the partition is the same). Example: connected_components([[0, 1, 0], [1, 0, 1], [0, 0, 0]], connection='strong') is (2, [0, 0, 1]).
         ///
         /// Its outputs: `n_components` (scalar), `labels` (array). Optional arguments through [`ConnectedComponents`].
         pub fn connected_components<'a>(csgraph: impl Into<ArrayRef<'a>>) -> ConnectedComponents<'a> {
@@ -11899,7 +12253,7 @@ pub mod sparse {
                 self
             }
 
-            /// 'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one) (default `'weak'`).
+            /// 'weak' (direction ignored) or 'strong' (a path each way; equal to 'weak' on an undirected graph) (default `'weak'`).
             pub fn connection(mut self, connection: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"connection", Value::Text(connection.to_owned()));
@@ -12034,7 +12388,7 @@ pub mod sparse {
 
         static F_LAPLACIAN: FunctionCell = FunctionCell::new(c"sparse.csgraph.laplacian");
 
-        /// Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by Dijkstra's algorithm (non-negative weights; 'FW' gives the same distances and runs it too; a negative weight is refused). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
+        /// Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by the method named: Dijkstra's, Floyd and Warshall's, Bellman and Ford's or Johnson's. A cycle of negative weight is refused with a ValueError. Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
         ///
         /// Its outputs: `dist_matrix` (data), `predecessors` (data). Optional arguments through [`ShortestPath`].
         pub fn shortest_path<'a>(csgraph: impl Into<ArrayRef<'a>>) -> ShortestPath<'a> {
@@ -12050,7 +12404,7 @@ pub mod sparse {
         }
 
         impl<'a> ShortestPath<'a> {
-            /// 'auto', 'D' (Dijkstra), 'FW' (Floyd-Warshall), 'BF' (Bellman-Ford) or 'J' (Johnson). Every name gives the same distances by the same computation: one Dijkstra search from each source, which is exact on non-negative weights; negative weights, the reason to choose 'BF' or 'J', are refused. Where several shortest paths tie, the predecessor is the one this search's fixed tie rule keeps, whatever the name (default `'auto'`).
+            /// 'D' (Dijkstra: non-negative weights, a negative one is refused), 'FW' (Floyd-Warshall: every pair at once, indices not taken), 'BF' (Bellman-Ford) or 'J' (Johnson); the last three take negative weights. 'auto': Dijkstra, or Johnson when a weight is negative. The methods agree on the distances up to float32 rounding; where several shortest paths tie, each keeps its own predecessor (default `'auto'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -12256,6 +12610,439 @@ pub mod sparse {
         }
 
         static F_MINIMUM_SPANNING_TREE: FunctionCell = FunctionCell::new(c"sparse.csgraph.minimum_spanning_tree");
+
+        /// Shortest paths by Bellman and Ford's method, as scipy.sparse.csgraph.bellman_ford: weights may be negative. A cycle of negative weight that a source reaches is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].
+        ///
+        /// Its outputs: `dist_matrix` (data), `predecessors` (data). Optional arguments through [`BellmanFord`].
+        pub fn bellman_ford<'a>(csgraph: impl Into<ArrayRef<'a>>) -> BellmanFord<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"csgraph", csgraph.into());
+            BellmanFord { call }
+        }
+
+        /// The call of [`bellman_ford`]: its optional arguments, then [`BellmanFord::call`].
+        #[must_use]
+        pub struct BellmanFord<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> BellmanFord<'a> {
+            /// Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle) (default `True`).
+            pub fn directed(mut self, directed: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"directed", directed.into());
+                self
+            }
+
+            /// The source nodes: one int (a length-N result), a sequence (one row per node), or None for every node (default `None`).
+            pub fn indices(mut self, indices: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"indices", indices.into());
+                self
+            }
+
+            /// Also return the predecessors (default `False`).
+            pub fn return_predecessors(mut self, return_predecessors: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_predecessors", return_predecessors.into());
+                self
+            }
+
+            /// Count edges instead of summing weights (default `False`).
+            pub fn unweighted(mut self, unweighted: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"unweighted", unweighted.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_BELLMAN_FORD)
+            }
+        }
+
+        static F_BELLMAN_FORD: FunctionCell = FunctionCell::new(c"sparse.csgraph.bellman_ford");
+
+        /// Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a ValueError (SciPy: NegativeCycleError). Suited to dense graphs: the work is the cube of the number of nodes whatever the edges. Unreachable nodes are inf; predecessors use -9999. Computed in float32: the same bits on every device. Example: floyd_warshall([[0, 4, 5], [0, 0, -3], [0, 0, 0]]) is [[0, 4, 1], [inf, 0, -3], [inf, inf, 0]].
+        ///
+        /// Its outputs: `dist_matrix` (data), `predecessors` (data). Optional arguments through [`FloydWarshall`].
+        pub fn floyd_warshall<'a>(csgraph: impl Into<ArrayRef<'a>>) -> FloydWarshall<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"csgraph", csgraph.into());
+            FloydWarshall { call }
+        }
+
+        /// The call of [`floyd_warshall`]: its optional arguments, then [`FloydWarshall::call`].
+        #[must_use]
+        pub struct FloydWarshall<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> FloydWarshall<'a> {
+            /// Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle) (default `True`).
+            pub fn directed(mut self, directed: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"directed", directed.into());
+                self
+            }
+
+            /// Also return the predecessors (default `False`).
+            pub fn return_predecessors(mut self, return_predecessors: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_predecessors", return_predecessors.into());
+                self
+            }
+
+            /// Count edges instead of summing weights (default `False`).
+            pub fn unweighted(mut self, unweighted: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"unweighted", unweighted.into());
+                self
+            }
+
+            /// Accepted for SciPy's signature: the input is never changed (default `False`).
+            pub fn overwrite(mut self, overwrite: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"overwrite", overwrite.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_FLOYD_WARSHALL)
+            }
+        }
+
+        static F_FLOYD_WARSHALL: FunctionCell = FunctionCell::new(c"sparse.csgraph.floyd_warshall");
+
+        /// Shortest paths by Johnson's method, as scipy.sparse.csgraph.johnson: Bellman and Ford's method once, to make every weight non-negative, then Dijkstra's from each source. Suited to sparse graphs with negative weights; a cycle of negative weight anywhere is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].
+        ///
+        /// Its outputs: `dist_matrix` (data), `predecessors` (data). Optional arguments through [`Johnson`].
+        pub fn johnson<'a>(csgraph: impl Into<ArrayRef<'a>>) -> Johnson<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"csgraph", csgraph.into());
+            Johnson { call }
+        }
+
+        /// The call of [`johnson`]: its optional arguments, then [`Johnson::call`].
+        #[must_use]
+        pub struct Johnson<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Johnson<'a> {
+            /// Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle) (default `True`).
+            pub fn directed(mut self, directed: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"directed", directed.into());
+                self
+            }
+
+            /// The source nodes: one int (a length-N result), a sequence (one row per node), or None for every node (default `None`).
+            pub fn indices(mut self, indices: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"indices", indices.into());
+                self
+            }
+
+            /// Also return the predecessors (default `False`).
+            pub fn return_predecessors(mut self, return_predecessors: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_predecessors", return_predecessors.into());
+                self
+            }
+
+            /// Count edges instead of summing weights (default `False`).
+            pub fn unweighted(mut self, unweighted: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"unweighted", unweighted.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_JOHNSON)
+            }
+        }
+
+        static F_JOHNSON: FunctionCell = FunctionCell::new(c"sparse.csgraph.johnson");
+
+        /// The nodes a breadth-first walk from i_start meets, in order, as scipy.sparse.csgraph.breadth_first_order: the start, then each met node's unmet neighbours in the order the graph stores them. Example: from node 0 of [[0, 1, 2, 0], [0, 0, 0, 1], [2, 0, 0, 3], [0, 0, 0, 0]] the order is [0, 1, 2, 3] and the predecessors are [-9999, 0, 0, 1].
+        ///
+        /// Its outputs: `node_array` (data), `predecessors` (data). Optional arguments through [`BreadthFirstOrder`].
+        pub fn breadth_first_order<'a>(csgraph: impl Into<ArrayRef<'a>>, i_start: i64) -> BreadthFirstOrder<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"csgraph", csgraph.into());
+            call.value(c"i_start", Value::Int(i_start));
+            BreadthFirstOrder { call }
+        }
+
+        /// The call of [`breadth_first_order`]: its optional arguments, then [`BreadthFirstOrder::call`].
+        #[must_use]
+        pub struct BreadthFirstOrder<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> BreadthFirstOrder<'a> {
+            /// Follow csgraph[i, j] from i to j only; False: either way (a node's row first, then its column) (default `True`).
+            pub fn directed(mut self, directed: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"directed", directed.into());
+                self
+            }
+
+            /// Also return the predecessors (default `True`).
+            pub fn return_predecessors(mut self, return_predecessors: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_predecessors", return_predecessors.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_BREADTH_FIRST_ORDER)
+            }
+        }
+
+        static F_BREADTH_FIRST_ORDER: FunctionCell = FunctionCell::new(c"sparse.csgraph.breadth_first_order");
+
+        /// The nodes a depth-first walk from i_start meets, in order, as scipy.sparse.csgraph.depth_first_order: always on to the first unmet neighbour in the order the graph stores them, back when there is none. The walk runs on the CPU, also in a GPU library, which says so in a warning: its next node depends on every node it has met. Example: from node 0 of [[0, 1, 2, 0], [0, 0, 0, 1], [2, 0, 0, 3], [0, 0, 0, 0]] the order is [0, 1, 3, 2] and the predecessors are [-9999, 0, 0, 1].
+        ///
+        /// Its outputs: `node_array` (data), `predecessors` (data). Optional arguments through [`DepthFirstOrder`].
+        pub fn depth_first_order<'a>(csgraph: impl Into<ArrayRef<'a>>, i_start: i64) -> DepthFirstOrder<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"csgraph", csgraph.into());
+            call.value(c"i_start", Value::Int(i_start));
+            DepthFirstOrder { call }
+        }
+
+        /// The call of [`depth_first_order`]: its optional arguments, then [`DepthFirstOrder::call`].
+        #[must_use]
+        pub struct DepthFirstOrder<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> DepthFirstOrder<'a> {
+            /// Follow csgraph[i, j] from i to j only; False: either way (a node's row first, then its column) (default `True`).
+            pub fn directed(mut self, directed: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"directed", directed.into());
+                self
+            }
+
+            /// Also return the predecessors (default `True`).
+            pub fn return_predecessors(mut self, return_predecessors: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_predecessors", return_predecessors.into());
+                self
+            }
+
+            /// Which library answers: None uses this one (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_DEPTH_FIRST_ORDER)
+            }
+        }
+
+        static F_DEPTH_FIRST_ORDER: FunctionCell = FunctionCell::new(c"sparse.csgraph.depth_first_order");
+
+        /// The reverse Cuthill-McKee ordering of a graph, as scipy.sparse.csgraph.reverse_cuthill_mckee: a permutation that brings the entries of a sparse matrix close to its diagonal (graph[perm][:, perm] has a small bandwidth). From the node of lowest degree, each placed node's unplaced neighbours follow by degree; the order is then reversed. Equal degrees take the lower node. The same permutation on every device. Example: for the path 0 - 2 - 1 the ordering is [1, 2, 0].
+        ///
+        /// Its outputs: `perm` (data). Optional arguments through [`ReverseCuthillMckee`].
+        pub fn reverse_cuthill_mckee<'a>(graph: impl Into<ArrayRef<'a>>) -> ReverseCuthillMckee<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"graph", graph.into());
+            ReverseCuthillMckee { call }
+        }
+
+        /// The call of [`reverse_cuthill_mckee`]: its optional arguments, then [`ReverseCuthillMckee::call`].
+        #[must_use]
+        pub struct ReverseCuthillMckee<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> ReverseCuthillMckee<'a> {
+            /// The matrix is symmetric in structure: its rows alone are read. False: the structure of graph + graph.T (default `False`).
+            pub fn symmetric_mode(mut self, symmetric_mode: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"symmetric_mode", symmetric_mode.into());
+                self
+            }
+
+            /// Which library answers: None uses this one (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_REVERSE_CUTHILL_MCKEE)
+            }
+        }
+
+        static F_REVERSE_CUTHILL_MCKEE: FunctionCell = FunctionCell::new(c"sparse.csgraph.reverse_cuthill_mckee");
+
+        /// The largest flow from one node to another, as scipy.sparse.csgraph.maximum_flow: csgraph[i, j] is the whole-number capacity of the edge i to j. The result's flow_value is the size of the flow and its flow a CSR matrix of int32 with the net flow of each edge (flow[j, i] = -flow[i, j]). Several flows can have the largest size; the method and the order of the nodes decide which is returned, the same one on every device (SciPy may return another of them). A dense array is taken too. Example: maximum_flow([[0, 5, 0], [0, 0, 3], [0, 0, 0]], 0, 2).flow_value is 3.
+        ///
+        /// Its outputs: `flow_value` (data), `flow` (data). Optional arguments through [`MaximumFlow`].
+        pub fn maximum_flow<'a>(csgraph: impl Into<ArrayRef<'a>>, source: i64, sink: i64) -> MaximumFlow<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"csgraph", csgraph.into());
+            call.value(c"source", Value::Int(source));
+            call.value(c"sink", Value::Int(sink));
+            MaximumFlow { call }
+        }
+
+        /// The call of [`maximum_flow`]: its optional arguments, then [`MaximumFlow::call`].
+        #[must_use]
+        pub struct MaximumFlow<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> MaximumFlow<'a> {
+            /// 'dinic' (Dinic: a blocking flow through all the shortest paths at a time) or 'edmonds_karp' (Edmonds and Karp: one shortest path at a time) (default `'dinic'`).
+            pub fn method(mut self, method: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"method", Value::Text(method.to_owned()));
+                self
+            }
+
+            /// Which library answers: None uses this one (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_MAXIMUM_FLOW)
+            }
+        }
+
+        static F_MAXIMUM_FLOW: FunctionCell = FunctionCell::new(c"sparse.csgraph.maximum_flow");
+
+        /// The full matching of least total weight in a bipartite graph, as scipy.sparse.csgraph.min_weight_full_bipartite_matching: biadjacency[i, j] is the weight of the edge between row i and column j (a zero is no edge), and as many pairs as the smaller side has nodes are chosen. A graph without a full matching is refused with a ValueError. The weights are read as float64 and compared and added exactly, so the matching is a least one of the weights given; the memory grows with the edges. Where several matchings have the least weight, every device returns the same one (SciPy may return another of them). Example: min_weight_full_bipartite_matching([[0, 1, 1], [0, 2, 3]]) is ([0, 1], [2, 1]).
+        ///
+        /// Its outputs: `row_ind` (data), `col_ind` (data). Optional arguments through [`MinWeightFullBipartiteMatching`].
+        pub fn min_weight_full_bipartite_matching<'a>(biadjacency: impl Into<ArrayRef<'a>>) -> MinWeightFullBipartiteMatching<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"biadjacency", biadjacency.into());
+            MinWeightFullBipartiteMatching { call }
+        }
+
+        /// The call of [`min_weight_full_bipartite_matching`]: its optional arguments, then [`MinWeightFullBipartiteMatching::call`].
+        #[must_use]
+        pub struct MinWeightFullBipartiteMatching<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> MinWeightFullBipartiteMatching<'a> {
+            /// The matching of greatest weight instead (default `False`).
+            pub fn maximize(mut self, maximize: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"maximize", maximize.into());
+                self
+            }
+
+            /// Which library answers: None uses this one (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_MIN_WEIGHT_FULL_BIPARTITE_MATCHING)
+            }
+        }
+
+        static F_MIN_WEIGHT_FULL_BIPARTITE_MATCHING: FunctionCell = FunctionCell::new(c"sparse.csgraph.min_weight_full_bipartite_matching");
 
     }
 
@@ -50605,7 +51392,7 @@ pub mod optimize {
             self
         }
 
-        /// How the first population is drawn: 'latinhypercube', 'sobol' (scrambled, at most 37 variables), 'halton' (scrambled) or 'random' (default `'latinhypercube'`).
+        /// How the first population is drawn: 'latinhypercube', 'sobol' (scrambled, at most 21,201 variables), 'halton' (scrambled) or 'random' (default `'latinhypercube'`).
         pub fn init(mut self, init: &str) -> Self {
             let call = &mut self.call;
             call.value(c"init", Value::Text(init.to_owned()));
@@ -51003,7 +51790,7 @@ pub mod optimize {
             self
         }
 
-        /// 'sobol' (at most 37 variables) or 'halton', both unscrambled (default `'sobol'`).
+        /// 'sobol' (at most 21,201 variables) or 'halton', both unscrambled (default `'sobol'`).
         pub fn sampling_method(mut self, sampling_method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"sampling_method", Value::Text(sampling_method.to_owned()));
@@ -60508,7 +61295,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -60576,7 +61363,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -60649,7 +61436,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -60717,7 +61504,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -60771,7 +61558,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -60825,7 +61612,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -60879,7 +61666,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -60933,7 +61720,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -60970,7 +61757,7 @@ pub mod signal {
     }
 
     impl<'a> Buttap<'a> {
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61008,7 +61795,7 @@ pub mod signal {
     }
 
     impl<'a> Cheb1ap<'a> {
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61046,7 +61833,7 @@ pub mod signal {
     }
 
     impl<'a> Cheb2ap<'a> {
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61085,7 +61872,7 @@ pub mod signal {
     }
 
     impl<'a> Ellipap<'a> {
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61129,7 +61916,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61174,7 +61961,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61219,7 +62006,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61264,7 +62051,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61316,7 +62103,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61368,7 +62155,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61408,7 +62195,7 @@ pub mod signal {
     }
 
     impl<'a> BilinearZpk<'a> {
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61454,7 +62241,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61500,7 +62287,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61553,7 +62340,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61606,7 +62393,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61644,7 +62431,7 @@ pub mod signal {
     }
 
     impl<'a> Kaiserord<'a> {
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61681,7 +62468,7 @@ pub mod signal {
     }
 
     impl<'a> KaiserBeta<'a> {
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61719,7 +62506,7 @@ pub mod signal {
     }
 
     impl<'a> KaiserAtten<'a> {
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61786,7 +62573,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61839,7 +62626,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61915,7 +62702,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61953,7 +62740,7 @@ pub mod signal {
     }
 
     impl<'a> Tf2zpk<'a> {
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62005,7 +62792,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62042,7 +62829,7 @@ pub mod signal {
     }
 
     impl<'a> Sos2zpk<'a> {
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62080,7 +62867,7 @@ pub mod signal {
     }
 
     impl<'a> Tf2ss<'a> {
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62127,7 +62914,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62166,7 +62953,7 @@ pub mod signal {
     }
 
     impl<'a> Zpk2ss<'a> {
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62213,7 +63000,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62251,7 +63038,7 @@ pub mod signal {
     }
 
     impl<'a> Normalize<'a> {
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62303,7 +63090,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62355,7 +63142,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62376,7 +63163,7 @@ pub mod signal {
 
     static F_RESIDUEZ: FunctionCell = FunctionCell::new(c"signal.residuez");
 
-    /// The numerator and denominator of the sum of partial fractions r, p, k (scipy.signal.invres), residue's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, which the first of them stands for whatever rtype says, as in SciPy. The answer is float64 when all of it is real, else complex128. Example: invres([1, -1], [-1, -2], []) is ([0, 1], [1, 3, 2]).
+    /// The numerator and denominator of the sum of partial fractions r, p, k (scipy.signal.invres), residue's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, for which rtype's one of them stands (SciPy 1.18 reads rtype and takes the first whatever it says). The answer is float64 when all of it is real, else complex128. Example: invres([1, -1], [-1, -2], []) is ([0, 1], [1, 3, 2]).
     ///
     /// Its outputs: `b` (data), `a` (data). Optional arguments through [`Invres`].
     pub fn invres<'a>(r: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, k: impl Into<ArrayRef<'a>>) -> Invres<'a> {
@@ -62408,7 +63195,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62429,7 +63216,7 @@ pub mod signal {
 
     static F_INVRES: FunctionCell = FunctionCell::new(c"signal.invres");
 
-    /// The numerator and denominator, in ascending powers of z^-1, of the sum of partial fractions r, p, k (scipy.signal.invresz), residuez's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, which the first of them stands for whatever rtype says, as in SciPy. The answer is float64 when all of it is real, else complex128. Example: invresz([-1, 2], [0.25, 0.5], []) is ([1, 0], [1, -0.75, 0.125]).
+    /// The numerator and denominator, in ascending powers of z^-1, of the sum of partial fractions r, p, k (scipy.signal.invresz), residuez's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, for which rtype's one of them stands (SciPy 1.18 reads rtype and takes the first whatever it says). The answer is float64 when all of it is real, else complex128. Example: invresz([-1, 2], [0.25, 0.5], []) is ([1, 0], [1, -0.75, 0.125]).
     ///
     /// Its outputs: `b` (data), `a` (data). Optional arguments through [`Invresz`].
     pub fn invresz<'a>(r: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, k: impl Into<ArrayRef<'a>>) -> Invresz<'a> {
@@ -62461,7 +63248,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62512,7 +63299,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62558,7 +63345,7 @@ pub mod signal {
             self
         }
 
-        /// Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere (default `None`).
+        /// Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62818,7 +63605,7 @@ pub mod signal {
 
     static F_MINIMUM_PHASE: FunctionCell = FunctionCell::new(c"signal.minimum_phase");
 
-    /// Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. A small computation on the CPU in float64 for every device. Example: check_COLA('hann', 4, 2) is True.
+    /// Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. In float64 on every device. Example: check_COLA('hann', 4, 2) is True.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`CheckCOLA`].
     pub fn check_cola<'a>(window: impl Into<Value>, nperseg: i64, noverlap: i64) -> CheckCOLA<'a> {
@@ -62864,7 +63651,7 @@ pub mod signal {
 
     static F_CHECK_COLA: FunctionCell = FunctionCell::new(c"signal.check_COLA");
 
-    /// Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. A small computation on the CPU in float64 for every device. Example: check_NOLA([0, 1], 2, 0) is False.
+    /// Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. In float64 on every device. Example: check_NOLA([0, 1], 2, 0) is False.
     ///
     /// Its outputs: `result` (data). Optional arguments through [`CheckNOLA`].
     pub fn check_nola<'a>(window: impl Into<Value>, nperseg: i64, noverlap: i64) -> CheckNOLA<'a> {
@@ -67196,6 +67983,270 @@ pub mod signal {
 
 /// The public module `spatial`.
 pub mod spatial {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// The Minkowski distances between every row of x and every row of y (scipy.spatial.distance_matrix; SciPy asks for spatial.distance.cdist in its place). Computed in float32. Example: distance_matrix([[0, 0], [0, 1]], [[1, 0], [1, 1]]) is [[1, 1.4142135], [1.4142135, 1]].
+    ///
+    /// Its outputs: `Y` (data). Optional arguments through [`DistanceMatrix`].
+    pub fn distance_matrix<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> DistanceMatrix<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        call.array(c"y", y.into());
+        DistanceMatrix { call }
+    }
+
+    /// The call of [`distance_matrix`]: its optional arguments, then [`DistanceMatrix::call`].
+    #[must_use]
+    pub struct DistanceMatrix<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> DistanceMatrix<'a> {
+        /// The order of the norm (above 0; inf: the largest difference) (default `2`).
+        pub fn p(mut self, p: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"p", Value::Float(p));
+            self
+        }
+
+        /// Accepted for SciPy's signature: it chooses SciPy's memory layout, not the answer (default `1000000`).
+        pub fn threshold(mut self, threshold: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"threshold", Value::Int(threshold));
+            self
+        }
+
+        /// Which library answers: None uses this one (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_DISTANCE_MATRIX)
+        }
+    }
+
+    static F_DISTANCE_MATRIX: FunctionCell = FunctionCell::new(c"spatial.distance_matrix");
+
+    /// Compare two sets of points up to shift, scale, rotation and reflection (scipy.spatial.procrustes): both are centered and brought to unit size, the second is turned and scaled onto the first as closely as possible, and the disparity is the sum of the squared differences left. Computed in float32. Example: for [[1, 3], [1, 2], [1, 1], [2, 1]] and [[4, -2], [4, -4], [4, -6], [2, -6]], its mirror image at twice the size, the disparity is 0.
+    ///
+    /// Its outputs: `mtx1` (data), `mtx2` (data), `disparity` (data). Optional arguments through [`Procrustes`].
+    pub fn procrustes<'a>(data1: impl Into<ArrayRef<'a>>, data2: impl Into<ArrayRef<'a>>) -> Procrustes<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"data1", data1.into());
+        call.array(c"data2", data2.into());
+        Procrustes { call }
+    }
+
+    /// The call of [`procrustes`]: its optional arguments, then [`Procrustes::call`].
+    #[must_use]
+    pub struct Procrustes<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Procrustes<'a> {
+        /// Which library answers: None uses this one (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PROCRUSTES)
+        }
+    }
+
+    static F_PROCRUSTES: FunctionCell = FunctionCell::new(c"spatial.procrustes");
+
+    /// The convex hull of points in two or more dimensions (scipy.spatial.ConvexHull, as a function whose result holds the class's attributes). simplices are the hull's facets (edges in the plane, triangles in space, a flat face with more corners in several), each row's points ascending and the rows in lexicographic order; neighbors[i, k] is the facet across from the k-th point of facet i. Whether a point lies on a facet is decided exactly, and only true corners are vertices. In the plane area is the perimeter and volume the area, as in SciPy. A GPU library computes hulls of up to eight dimensions on the device; above that it uses the CPU and a warning says so. Example: the vertices of [[0, 0], [2, 0], [2, 2], [0, 2], [1, 1]] are [0, 1, 2, 3], the area 8 and the volume 4.
+    ///
+    /// Its outputs: `vertices` (data), `simplices` (data), `neighbors` (data), `equations` (data), `area` (data), `volume` (data). Optional arguments through [`ConvexHull`].
+    pub fn convexhull<'a>(points: impl Into<ArrayRef<'a>>) -> ConvexHull<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"points", points.into());
+        ConvexHull { call }
+    }
+
+    /// The call of [`convexhull`]: its optional arguments, then [`ConvexHull::call`].
+    #[must_use]
+    pub struct ConvexHull<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> ConvexHull<'a> {
+        /// False only: the result takes no further points (default `False`).
+        pub fn incremental(mut self, incremental: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"incremental", Value::Bool(incremental));
+            self
+        }
+
+        /// None only: Qhull is not used (default `None`).
+        pub fn qhull_options(mut self, qhull_options: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"qhull_options", match qhull_options { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Which library answers: None uses this one (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CONVEXHULL)
+        }
+    }
+
+    static F_CONVEXHULL: FunctionCell = FunctionCell::new(c"spatial.ConvexHull");
+
+    /// The Delaunay triangulation of points in two or more dimensions (scipy.spatial.Delaunay, as a function whose result holds the class's attributes): simplices whose circumscribed sphere holds no point inside. Rows are in lexicographic order of their points; in the plane each triangle is given counterclockwise from its lowest point. neighbors[i, k] is the simplex across from the k-th point of simplex i, -1 for none. Every test is exact; points on one empty sphere are triangulated in one fixed way. A point given twice is a corner once. With furthest_site=True the simplices are those whose sphere holds every point. A GPU library computes it on the device for points of up to seven dimensions; above that it uses the CPU and a warning says so. Example: the simplices of [[0, 0], [4, 0], [0, 4], [1, 1]] are [[0, 1, 3], [0, 3, 2], [1, 2, 3]].
+    ///
+    /// Its outputs: `simplices` (data), `neighbors` (data), `convex_hull` (data), `vertex_to_simplex` (data), `vertex_neighbor_indptr` (data), `vertex_neighbor_indices` (data). Optional arguments through [`Delaunay`].
+    pub fn delaunay<'a>(points: impl Into<ArrayRef<'a>>) -> Delaunay<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"points", points.into());
+        Delaunay { call }
+    }
+
+    /// The call of [`delaunay`]: its optional arguments, then [`Delaunay::call`].
+    #[must_use]
+    pub struct Delaunay<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Delaunay<'a> {
+        /// The farthest-site form: simplices whose circumscribed sphere holds every point, and the regions of what lies farthest from a point. Only corners of the points' hull take part (default `False`).
+        pub fn furthest_site(mut self, furthest_site: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"furthest_site", furthest_site.into());
+            self
+        }
+
+        /// False only: the result takes no further points (default `False`).
+        pub fn incremental(mut self, incremental: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"incremental", Value::Bool(incremental));
+            self
+        }
+
+        /// None only: Qhull is not used (default `None`).
+        pub fn qhull_options(mut self, qhull_options: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"qhull_options", match qhull_options { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Which library answers: None uses this one (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_DELAUNAY)
+        }
+    }
+
+    static F_DELAUNAY: FunctionCell = FunctionCell::new(c"spatial.Delaunay");
+
+    /// The Voronoi diagram of points in two or more dimensions (scipy.spatial.Voronoi, as a function whose result holds the class's attributes). vertices are the points as far from three or more (in space four or more) of the given points as from no nearer one; a ridge lies between the two points of ridge_points; a region is what lies nearest to a point. SciPy's lists of lists ridge_vertices and regions are given as one array each with the places where the lists begin: list k is a[indptr[k]:indptr[k + 1]]; -1 stands for a vertex at infinity and comes first. regions are in the order of the points. In the plane a region's vertices are in order around it, in space a ridge's. With furthest_site=True a region is what lies farthest from a point (empty for a point inside the hull). The simplices behind it are found exactly. A GPU library computes it on the device for points of up to seven dimensions; above that it uses the CPU and a warning says so. Example: for [[0, 0], [4, 0], [0, 4], [1, 1]] the vertices are [[2, -1], [-1, 2], [3.5, 3.5]].
+    ///
+    /// Its outputs: `vertices` (data), `ridge_points` (data), `ridge_vertices` (data), `ridge_indptr` (data), `regions` (data), `region_indptr` (data). Optional arguments through [`Voronoi`].
+    pub fn voronoi<'a>(points: impl Into<ArrayRef<'a>>) -> Voronoi<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"points", points.into());
+        Voronoi { call }
+    }
+
+    /// The call of [`voronoi`]: its optional arguments, then [`Voronoi::call`].
+    #[must_use]
+    pub struct Voronoi<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Voronoi<'a> {
+        /// The farthest-site form: simplices whose circumscribed sphere holds every point, and the regions of what lies farthest from a point. Only corners of the points' hull take part (default `False`).
+        pub fn furthest_site(mut self, furthest_site: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"furthest_site", furthest_site.into());
+            self
+        }
+
+        /// False only: the result takes no further points (default `False`).
+        pub fn incremental(mut self, incremental: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"incremental", Value::Bool(incremental));
+            self
+        }
+
+        /// None only: Qhull is not used (default `None`).
+        pub fn qhull_options(mut self, qhull_options: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"qhull_options", match qhull_options { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Which library answers: None uses this one (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_VORONOI)
+        }
+    }
+
+    static F_VORONOI: FunctionCell = FunctionCell::new(c"spatial.Voronoi");
+
     /// The public module `distance`.
     pub mod distance {
         #[allow(unused_imports)]
@@ -67414,6 +68465,878 @@ pub mod spatial {
         }
 
         static F_SQUAREFORM: FunctionCell = FunctionCell::new(c"spatial.distance.squareform");
+
+        /// The Euclidean distance of two vectors, the root of the (weighted) sum of squared differences (scipy.spatial.distance.euclidean). Example: euclidean([0, 0], [3, 4]) is 5.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Euclidean`].
+        pub fn euclidean<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Euclidean<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Euclidean { call }
+        }
+
+        /// The call of [`euclidean`]: its optional arguments, then [`Euclidean::call`].
+        #[must_use]
+        pub struct Euclidean<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Euclidean<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_EUCLIDEAN)
+            }
+        }
+
+        static F_EUCLIDEAN: FunctionCell = FunctionCell::new(c"spatial.distance.euclidean");
+
+        /// The squared Euclidean distance of two vectors (scipy.spatial.distance.sqeuclidean). Example: sqeuclidean([0, 0], [3, 4]) is 25.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Sqeuclidean`].
+        pub fn sqeuclidean<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Sqeuclidean<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Sqeuclidean { call }
+        }
+
+        /// The call of [`sqeuclidean`]: its optional arguments, then [`Sqeuclidean::call`].
+        #[must_use]
+        pub struct Sqeuclidean<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Sqeuclidean<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SQEUCLIDEAN)
+            }
+        }
+
+        static F_SQEUCLIDEAN: FunctionCell = FunctionCell::new(c"spatial.distance.sqeuclidean");
+
+        /// The city block (Manhattan) distance of two vectors, the (weighted) sum of absolute differences (scipy.spatial.distance.cityblock). Example: cityblock([0, 0], [3, 4]) is 7.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Cityblock`].
+        pub fn cityblock<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Cityblock<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Cityblock { call }
+        }
+
+        /// The call of [`cityblock`]: its optional arguments, then [`Cityblock::call`].
+        #[must_use]
+        pub struct Cityblock<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Cityblock<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CITYBLOCK)
+            }
+        }
+
+        static F_CITYBLOCK: FunctionCell = FunctionCell::new(c"spatial.distance.cityblock");
+
+        /// The Chebyshev distance of two vectors, the largest absolute difference (scipy.spatial.distance.chebyshev); an element of weight 0 is left out. Example: chebyshev([0, 0], [3, 4]) is 4.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Chebyshev`].
+        pub fn chebyshev<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Chebyshev<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Chebyshev { call }
+        }
+
+        /// The call of [`chebyshev`]: its optional arguments, then [`Chebyshev::call`].
+        #[must_use]
+        pub struct Chebyshev<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Chebyshev<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CHEBYSHEV)
+            }
+        }
+
+        static F_CHEBYSHEV: FunctionCell = FunctionCell::new(c"spatial.distance.chebyshev");
+
+        /// The Minkowski distance of two vectors, the p-th root of the (weighted) sum of p-th powers of absolute differences (scipy.spatial.distance.minkowski). Example: minkowski([0, 0], [3, 4], 1) is 7.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Minkowski`].
+        pub fn minkowski<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Minkowski<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Minkowski { call }
+        }
+
+        /// The call of [`minkowski`]: its optional arguments, then [`Minkowski::call`].
+        #[must_use]
+        pub struct Minkowski<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Minkowski<'a> {
+            /// The order of the norm (above 0; inf: the largest difference) (default `2`).
+            pub fn p(mut self, p: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"p", Value::Float(p));
+                self
+            }
+
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_MINKOWSKI)
+            }
+        }
+
+        static F_MINKOWSKI: FunctionCell = FunctionCell::new(c"spatial.distance.minkowski");
+
+        /// The cosine distance of two vectors, 1 less the cosine of their angle (scipy.spatial.distance.cosine). NaN when one of them is zero. Example: cosine([1, 0], [0, 1]) is 1.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Cosine`].
+        pub fn cosine<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Cosine<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Cosine { call }
+        }
+
+        /// The call of [`cosine`]: its optional arguments, then [`Cosine::call`].
+        #[must_use]
+        pub struct Cosine<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Cosine<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_COSINE)
+            }
+        }
+
+        static F_COSINE: FunctionCell = FunctionCell::new(c"spatial.distance.cosine");
+
+        /// The correlation distance of two vectors, 1 less their (weighted) correlation coefficient (scipy.spatial.distance.correlation). NaN when one of them is constant. Example: correlation([1, 2, 3], [1, 3, 2]) is 0.5.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Correlation`].
+        pub fn correlation<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Correlation<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Correlation { call }
+        }
+
+        /// The call of [`correlation`]: its optional arguments, then [`Correlation::call`].
+        #[must_use]
+        pub struct Correlation<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Correlation<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Take the means off first; False: the cosine distance (default `True`).
+            pub fn centered(mut self, centered: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"centered", centered.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CORRELATION)
+            }
+        }
+
+        static F_CORRELATION: FunctionCell = FunctionCell::new(c"spatial.distance.correlation");
+
+        /// The Canberra distance of two vectors, the (weighted) sum of |u - v| / (|u| + |v|), a pair of zeros counting 0 (scipy.spatial.distance.canberra). Example: canberra([1, 3], [3, 1]) is 1.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Canberra`].
+        pub fn canberra<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Canberra<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Canberra { call }
+        }
+
+        /// The call of [`canberra`]: its optional arguments, then [`Canberra::call`].
+        #[must_use]
+        pub struct Canberra<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Canberra<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CANBERRA)
+            }
+        }
+
+        static F_CANBERRA: FunctionCell = FunctionCell::new(c"spatial.distance.canberra");
+
+        /// The Bray-Curtis distance of two vectors, the (weighted) sum of |u - v| over that of |u + v| (scipy.spatial.distance.braycurtis). Example: braycurtis([1, 3], [3, 1]) is 0.5.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Braycurtis`].
+        pub fn braycurtis<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Braycurtis<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Braycurtis { call }
+        }
+
+        /// The call of [`braycurtis`]: its optional arguments, then [`Braycurtis::call`].
+        #[must_use]
+        pub struct Braycurtis<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Braycurtis<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_BRAYCURTIS)
+            }
+        }
+
+        static F_BRAYCURTIS: FunctionCell = FunctionCell::new(c"spatial.distance.braycurtis");
+
+        /// The Jensen-Shannon distance of two probability vectors, the root of their Jensen-Shannon divergence; of two arrays, the distance of each pair of vectors along `axis` (scipy.spatial.distance.jensenshannon). Example: jensenshannon([1, 0], [0, 1], 2.0) is 1.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Jensenshannon`].
+        pub fn jensenshannon<'a>(p: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> Jensenshannon<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"p", p.into());
+            call.array(c"q", q.into());
+            Jensenshannon { call }
+        }
+
+        /// The call of [`jensenshannon`]: its optional arguments, then [`Jensenshannon::call`].
+        #[must_use]
+        pub struct Jensenshannon<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Jensenshannon<'a> {
+            /// The base of the logarithm, above 1; None: e (default `None`).
+            pub fn base(mut self, base: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"base", match base { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// The axis the vectors run along; a negative one counts from the end (arrays of two different ranks need a negative one) (default `0`).
+            pub fn axis(mut self, axis: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"axis", Value::Int(axis));
+                self
+            }
+
+            /// Keep `axis` in the answer's shape, with one value along it (default `False`).
+            pub fn keepdims(mut self, keepdims: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"keepdims", keepdims.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_JENSENSHANNON)
+            }
+        }
+
+        static F_JENSENSHANNON: FunctionCell = FunctionCell::new(c"spatial.distance.jensenshannon");
+
+        /// The standardized Euclidean distance of two vectors, each squared difference over its element's variance (scipy.spatial.distance.seuclidean). Example: seuclidean([0, 0], [3, 4], [9, 4]) is 2.236068.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Seuclidean`].
+        /// Argument `v_upper`: Its core name is `V`.
+        pub fn seuclidean<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>, v_upper: impl Into<ArrayRef<'a>>) -> Seuclidean<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            call.array(c"V", v_upper.into());
+            Seuclidean { call }
+        }
+
+        /// The call of [`seuclidean`]: its optional arguments, then [`Seuclidean::call`].
+        #[must_use]
+        pub struct Seuclidean<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Seuclidean<'a> {
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SEUCLIDEAN)
+            }
+        }
+
+        static F_SEUCLIDEAN: FunctionCell = FunctionCell::new(c"spatial.distance.seuclidean");
+
+        /// The Mahalanobis distance of two vectors, the root of (u - v) VI (u - v) (scipy.spatial.distance.mahalanobis). Example: mahalanobis([0, 0], [3, 4], [[1, 0], [0, 0.25]]) is 3.6055512.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Mahalanobis`].
+        pub fn mahalanobis<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>, vi: impl Into<ArrayRef<'a>>) -> Mahalanobis<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            call.array(c"VI", vi.into());
+            Mahalanobis { call }
+        }
+
+        /// The call of [`mahalanobis`]: its optional arguments, then [`Mahalanobis::call`].
+        #[must_use]
+        pub struct Mahalanobis<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Mahalanobis<'a> {
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_MAHALANOBIS)
+            }
+        }
+
+        static F_MAHALANOBIS: FunctionCell = FunctionCell::new(c"spatial.distance.mahalanobis");
+
+        /// The Hamming distance of two vectors, the (weighted) share of elements that differ (scipy.spatial.distance.hamming). Example: hamming([1, 0, 0, 1], [1, 1, 0, 0]) is 0.5.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Hamming`].
+        pub fn hamming<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Hamming<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Hamming { call }
+        }
+
+        /// The call of [`hamming`]: its optional arguments, then [`Hamming::call`].
+        #[must_use]
+        pub struct Hamming<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Hamming<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_HAMMING)
+            }
+        }
+
+        static F_HAMMING: FunctionCell = FunctionCell::new(c"spatial.distance.hamming");
+
+        /// The Jaccard distance of two vectors, the elements that differ over those not zero in both (scipy.spatial.distance.jaccard). Example: jaccard([1, 0, 0], [1, 1, 0]) is 0.5.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Jaccard`].
+        pub fn jaccard<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Jaccard<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Jaccard { call }
+        }
+
+        /// The call of [`jaccard`]: its optional arguments, then [`Jaccard::call`].
+        #[must_use]
+        pub struct Jaccard<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Jaccard<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_JACCARD)
+            }
+        }
+
+        static F_JACCARD: FunctionCell = FunctionCell::new(c"spatial.distance.jaccard");
+
+        /// The Dice distance of two boolean vectors, the elements that differ over the trues of both (scipy.spatial.distance.dice). Example: dice([1, 0, 0], [1, 1, 0]) is 0.33333333.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Dice`].
+        pub fn dice<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Dice<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Dice { call }
+        }
+
+        /// The call of [`dice`]: its optional arguments, then [`Dice::call`].
+        #[must_use]
+        pub struct Dice<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Dice<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_DICE)
+            }
+        }
+
+        static F_DICE: FunctionCell = FunctionCell::new(c"spatial.distance.dice");
+
+        /// The Rogers-Tanimoto distance of two boolean vectors: 2 R / (S + 2 R), R elements that differ and S that agree (scipy.spatial.distance.rogerstanimoto). Example: rogerstanimoto([1, 0, 0], [1, 1, 0]) is 0.5.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Rogerstanimoto`].
+        pub fn rogerstanimoto<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Rogerstanimoto<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Rogerstanimoto { call }
+        }
+
+        /// The call of [`rogerstanimoto`]: its optional arguments, then [`Rogerstanimoto::call`].
+        #[must_use]
+        pub struct Rogerstanimoto<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Rogerstanimoto<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROGERSTANIMOTO)
+            }
+        }
+
+        static F_ROGERSTANIMOTO: FunctionCell = FunctionCell::new(c"spatial.distance.rogerstanimoto");
+
+        /// The Russell-Rao distance of two boolean vectors, the share of elements not true in both (scipy.spatial.distance.russellrao). Example: russellrao([1, 0, 0], [1, 1, 0]) is 0.66666667.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Russellrao`].
+        pub fn russellrao<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Russellrao<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Russellrao { call }
+        }
+
+        /// The call of [`russellrao`]: its optional arguments, then [`Russellrao::call`].
+        #[must_use]
+        pub struct Russellrao<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Russellrao<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_RUSSELLRAO)
+            }
+        }
+
+        static F_RUSSELLRAO: FunctionCell = FunctionCell::new(c"spatial.distance.russellrao");
+
+        /// The Sokal-Sneath distance of two boolean vectors: 2 R / (T + 2 R), R elements that differ and T true in both (scipy.spatial.distance.sokalsneath). Example: sokalsneath([1, 0, 0], [1, 1, 0]) is 0.66666667.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Sokalsneath`].
+        pub fn sokalsneath<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Sokalsneath<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Sokalsneath { call }
+        }
+
+        /// The call of [`sokalsneath`]: its optional arguments, then [`Sokalsneath::call`].
+        #[must_use]
+        pub struct Sokalsneath<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Sokalsneath<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SOKALSNEATH)
+            }
+        }
+
+        static F_SOKALSNEATH: FunctionCell = FunctionCell::new(c"spatial.distance.sokalsneath");
+
+        /// The Yule distance of two boolean vectors: 2 a b / (t f + a b), t and f elements true and false in both, a and b true in the first and in the second alone (scipy.spatial.distance.yule). Example: yule([1, 1, 0, 0], [1, 0, 1, 0]) is 1.
+        ///
+        /// Its outputs: `distance` (data). Optional arguments through [`Yule`].
+        pub fn yule<'a>(u: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>) -> Yule<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"u", u.into());
+            call.array(c"v", v.into());
+            Yule { call }
+        }
+
+        /// The call of [`yule`]: its optional arguments, then [`Yule::call`].
+        #[must_use]
+        pub struct Yule<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Yule<'a> {
+            /// the array `w` (F32).
+            pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"w", w.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_YULE)
+            }
+        }
+
+        static F_YULE: FunctionCell = FunctionCell::new(c"spatial.distance.yule");
 
     }
 
@@ -84740,7 +86663,7 @@ pub mod stats {
 
     static F_BOOTSTRAP: FunctionCell = FunctionCell::new(c"stats.bootstrap");
 
-    /// Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means', 'mean' and 'std' of the first sample), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); permutation_type='pairings' is refused by name. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+    /// Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' need two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
     ///
     /// Its outputs: `statistic` (scalar), `pvalue` (scalar), `null_distribution` (data), `count_less` (scalar), `count_greater` (scalar). Optional arguments through [`PermutationTest`].
     pub fn permutation_test<'a>(data: impl IntoIterator<Item = ArrayRef<'a>>, statistic: impl Into<Value>) -> PermutationTest<'a> {
@@ -84757,7 +86680,7 @@ pub mod stats {
     }
 
     impl<'a> PermutationTest<'a> {
-        /// 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions) or 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements), case-insensitive; 'pairings' is refused by name (default `'independent'`).
+        /// 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions), 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements) or 'pairings' (each sample keeps its observations and the pairs are formed anew: factorial(n)**2 orders), case-insensitive (default `'independent'`).
         pub fn permutation_type(mut self, permutation_type: &str) -> Self {
             let call = &mut self.call;
             call.value(c"permutation_type", Value::Text(permutation_type.to_owned()));
@@ -84810,6 +86733,13 @@ pub mod stats {
         pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"random_state", random_state.into());
+            self
+        }
+
+        /// This library's parameter of the named statistic, as bootstrap's: q of 'quantile' (in [0, 1]), proportiontocut of 'trimmed_mean' (in [0, 0.5)); ignored otherwise (default `0.5`).
+        pub fn q_or_prop(mut self, q_or_prop: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"q_or_prop", q_or_prop.into());
             self
         }
 
@@ -89339,7 +91269,7 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.beta.logpdf");
 
-        /// Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
+        /// Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
         ///
         /// Its outputs: `a` (data), `b` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -91817,7 +93747,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.cauchy.rvs");
 
-        /// Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
+        /// Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to; where half of the data or more are one value the likelihood has no maximum and the answer is where SciPy's search ends, that value and a scale near 0. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -93137,7 +95067,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.chi.rvs");
 
-        /// Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
+        /// Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
         ///
         /// Its outputs: `df` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -93860,7 +95790,7 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.chi2.logpdf");
 
-        /// Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
+        /// Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
         ///
         /// Its outputs: `df` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -96606,7 +98536,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.expon.rvs");
 
-        /// Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
+        /// Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -97926,7 +99856,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.exponpow.rvs");
 
-        /// Estimate of the parameters of the exponential power distribution from data, as scipy.stats.exponpow.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponpow.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
+        /// Estimate of the parameters of the exponential power distribution from data, as scipy.stats.exponpow.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponpow.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
         ///
         /// Its outputs: `b` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -99280,7 +101210,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.exponweib.rvs");
 
-        /// Estimate of the parameters of the exponentiated Weibull distribution from data, as scipy.stats.exponweib.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponweib.fit([1.0, 7.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places.
+        /// Estimate of the parameters of the exponentiated Weibull distribution from data, as scipy.stats.exponweib.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponweib.fit([1.0, 7.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places.
         ///
         /// Its outputs: `a` (data), `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -100026,7 +101956,7 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.f.logpdf");
 
-        /// Estimate of the parameters of the F distribution from data, as scipy.stats.f.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.f.fit([1.0, 4.0], f0=2.0, f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places.
+        /// Estimate of the parameters of the F distribution from data, as scipy.stats.f.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.f.fit([1.0, 4.0], f0=2.0, f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places.
         ///
         /// Its outputs: `dfn` (data), `dfd` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -101999,7 +103929,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.fisk.rvs");
 
-        /// Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
+        /// Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -102722,7 +104652,7 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.gamma.logpdf");
 
-        /// Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
+        /// Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
         ///
         /// Its outputs: `a` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -104669,7 +106599,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.genextreme.rvs");
 
-        /// Estimate of the parameters of the generalized extreme value distribution from data, as scipy.stats.genextreme.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c above 1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0) is (0.0, log(3 / 2), 1.0) to three places.
+        /// Estimate of the parameters of the generalized extreme value distribution from data, as scipy.stats.genextreme.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c above 1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0) is (0.0, log(3 / 2), 1.0) to three places.
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -106004,7 +107934,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.genpareto.rvs");
 
-        /// Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
+        /// Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -107853,7 +109783,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.gompertz.rvs");
 
-        /// Estimate of the parameters of the Gompertz distribution from data, as scipy.stats.gompertz.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for many samples the likelihood has no maximum at a finite scale: the search ends at its limit of evaluations). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gompertz.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
+        /// Estimate of the parameters of the Gompertz distribution from data, as scipy.stats.gompertz.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for many samples the likelihood has no maximum at a finite scale: the search ends at its limit of evaluations). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gompertz.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -109169,7 +111099,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.gumbel_l.rvs");
 
-        /// Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+        /// Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -110470,7 +112400,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.gumbel_r.rvs");
 
-        /// Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+        /// Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -111771,7 +113701,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.halfcauchy.rvs");
 
-        /// Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
+        /// Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -113072,7 +115002,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.halfnorm.rvs");
 
-        /// Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
+        /// Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -114935,7 +116865,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.invgamma.rvs");
 
-        /// Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
+        /// Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
         ///
         /// Its outputs: `a` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -116270,7 +118200,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.invgauss.rvs");
 
-        /// Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
+        /// Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
         ///
         /// Its outputs: `mu` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -117992,7 +119922,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.johnsonsb.rvs");
 
-        /// Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
+        /// Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
         ///
         /// Its outputs: `a` (data), `b` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -119361,7 +121291,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.johnsonsu.rvs");
 
-        /// Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
+        /// Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
         ///
         /// Its outputs: `a` (data), `b` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -120692,7 +122622,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.laplace.rvs");
 
-        /// Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
+        /// Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -122012,7 +123942,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.loggamma.rvs");
 
-        /// Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
+        /// Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -123328,7 +125258,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.logistic.rvs");
 
-        /// Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
+        /// Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -124648,7 +126578,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.loglaplace.rvs");
 
-        /// Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
+        /// Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -125983,7 +127913,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.lognorm.rvs");
 
-        /// Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
+        /// Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
         ///
         /// Its outputs: `s` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -127549,7 +129479,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.maxwell.rvs");
 
-        /// Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
+        /// Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -130912,7 +132842,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.ncf.rvs");
 
-        /// Estimate of the parameters of the noncentral F distribution from data, as scipy.stats.ncf.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncf.fit([1.0, 4.0], f0=2.0, f1=2.0, f2=0.0, floc=0) is (2.0, 2.0, 0.0, 0.0, 2.0) to three places.
+        /// Estimate of the parameters of the noncentral F distribution from data, as scipy.stats.ncf.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncf.fit([1.0, 4.0], f0=2.0, f1=2.0, f2=0.0, floc=0) is (2.0, 2.0, 0.0, 0.0, 2.0) to three places.
         ///
         /// Its outputs: `dfn` (data), `dfd` (data), `nc` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -132296,7 +134226,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.nct.rvs");
 
-        /// Estimate of the parameters of the noncentral Student's t distribution from data, as scipy.stats.nct.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places.
+        /// Estimate of the parameters of the noncentral Student's t distribution from data, as scipy.stats.nct.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places.
         ///
         /// Its outputs: `df` (data), `nc` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -133665,7 +135595,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.ncx2.rvs");
 
-        /// Estimate of the parameters of the noncentral chi-squared distribution from data, as scipy.stats.ncx2.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncx2.fit([2.0, 4.0, 6.0], f0=2.0, f1=0.0, floc=0) is (2.0, 0.0, 0.0, 2.0) to three places.
+        /// Estimate of the parameters of the noncentral chi-squared distribution from data, as scipy.stats.ncx2.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncx2.fit([2.0, 4.0, 6.0], f0=2.0, f1=0.0, floc=0) is (2.0, 0.0, 0.0, 2.0) to three places.
         ///
         /// Its outputs: `df` (data), `nc` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -134395,7 +136325,7 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.norm.logpdf");
 
-        /// Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
+        /// Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -136410,7 +138340,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.pareto.rvs");
 
-        /// Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
+        /// Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
         ///
         /// Its outputs: `b` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -138259,7 +140189,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.powerlaw.rvs");
 
-        /// Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
+        /// Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
         ///
         /// Its outputs: `a` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -140405,7 +142335,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.rayleigh.rvs");
 
-        /// Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
+        /// Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -141725,7 +143655,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.skewnorm.rvs");
 
-        /// Estimate of the parameters of the skew-normal distribution from data, as scipy.stats.skewnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places.
+        /// Estimate of the parameters of the skew-normal distribution from data, as scipy.stats.skewnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places.
         ///
         /// Its outputs: `a` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -142542,7 +144472,7 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.t.logpdf");
 
-        /// Estimate of the parameters of the Student's t distribution from data, as scipy.stats.t.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.t.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
+        /// Estimate of the parameters of the Student's t distribution from data, as scipy.stats.t.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.t.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
         ///
         /// Its outputs: `df` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -144489,7 +146419,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.triang.rvs");
 
-        /// Estimate of the parameters of the triangular distribution from data, as scipy.stats.triang.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.triang.fit([1.0, 3.0], f0=0.5, fscale=4.0) is (0.5, 0.0, 4.0) to three places.
+        /// Estimate of the parameters of the triangular distribution from data, as scipy.stats.triang.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.triang.fit([1.0, 3.0], f0=0.5, fscale=4.0) is (0.5, 0.0, 4.0) to three places.
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -145843,7 +147773,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.truncnorm.rvs");
 
-        /// Estimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.truncnorm.fit([1.0, 7.0], f0=-2.0, f1=2.0, floc=0) is (-2.0, 2.0, 0.0, 5.0) to three places.
+        /// Estimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.truncnorm.fit([1.0, 7.0], f0=-2.0, f1=2.0, floc=0) is (-2.0, 2.0, 0.0, 5.0) to three places.
         ///
         /// Its outputs: `a` (data), `b` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -147174,7 +149104,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.uniform.rvs");
 
-        /// Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
+        /// Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -148588,7 +150518,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.vonmises.rvs");
 
-        /// Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
+        /// Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
         ///
         /// Its outputs: `kappa` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -150223,7 +152153,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.weibull_max.rvs");
 
-        /// Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+        /// Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -151558,7 +153488,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.weibull_min.rvs");
 
-        /// Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+        /// Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {

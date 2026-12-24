@@ -8,11 +8,11 @@ multivariate_normal_qmc(mean, cov = NULL, ..., cov_root = NULL, inv_transform = 
     engine = NULL, rng = NULL, seed = NULL, device = NULL)
 }
 \arguments{
-\item{mean}{The mean, d numbers (10,000 at most with the default engine, 65,536 with a LatinHypercube) (required).}
+\item{mean}{The mean, d numbers (21,201 at most with the default engine, 65,536 with a LatinHypercube) (required).}
 \item{cov}{The covariance matrix, symmetric and positive semidefinite, taken apart by its Cholesky factor. None takes cov_root, or without it the identity (default NULL).}
 \item{cov_root}{A d x d matrix F with F' F the covariance, read when cov is None: a sample is mean + z F for a normal vector z (default NULL).}
 \item{inv_transform}{Map each coordinate by the normal quantile; False maps each two coordinates by Box and Muller's method, which takes an engine of an even number of dimensions (default TRUE).}
-\item{engine}{A Sobol, Halton, LatinHypercube or PoissonDisk of d dimensions (the next even number with inv_transform=False), whose own points are taken: it moves on by every sample. A PoissonDisk that has no room for n points gives fewer samples. None is a scrambled Sobol of rng's seed up to 37 dimensions, and above them, where Sobol is not served, a scrambled Halton of that seed (SciPy's is a Sobol there too) (default NULL).}
+\item{engine}{A Sobol, Halton, LatinHypercube or PoissonDisk of d dimensions (the next even number with inv_transform=False), whose own points are taken: it moves on by every sample. A PoissonDisk that has no room for n points gives fewer samples. None is a scrambled Sobol of rng's seed (default NULL).}
 \item{rng}{The seed of the default engine, an integer in [0, 2**64); an engine that is given has its own. None is the fixed seed 0, the same samples on every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{seed}{SciPy's former name of rng, still taken with the same meaning; giving both raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{device}{Where the samples are computed. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

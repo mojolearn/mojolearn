@@ -182,15 +182,15 @@ def main : IO UInt32 := do
   case "cluster.cluster_optics_xi" do
     let _ ← Mojolearn.Cluster.clusterOpticsXi (reachability := (typedArray 1 0)) (predecessor := (typedArray 1 10)) (ordering := (typedArray 1 20)) (minSamples := Arg.given (.float 0.5)) (minClusterSize := Arg.given (.float 0.5)) (predecessorCorrection := Arg.given (.bool false))
     return checkRecord (← lastRecord) [("function cluster.cluster_optics_xi", []), ("array reachability", ["rank=1", "shape=3", "sum=6"]), ("array predecessor", ["rank=1", "shape=3", "sum=36"]), ("array ordering", ["rank=1", "shape=3", "sum=66"]), ("value min_samples", ["kind=FLOAT", "number=0.5"]), ("value min_cluster_size", ["kind=FLOAT", "number=0.5"]), ("value predecessor_correction", ["kind=BOOL", "number=0"])]
+  case "cluster.vq.whiten" do
+    let _ ← Mojolearn.Cluster.Vq.whiten (obs := (typedArray 1 0))
+    return checkRecord (← lastRecord) [("function cluster.vq.whiten", []), ("array obs", ["rank=1", "shape=3", "sum=6"])]
   case "conformal.split_conformal_interval" do
     let _ ← Mojolearn.Conformal.splitConformalInterval (yPred := (typedArray 1 0)) (yConformalize := (typedArray 1 10)) (yPredConformalize := (typedArray 1 20)) (sigma := (Option.some (typedArray 1 30))) (conformityScore := Arg.given (.text "residual_normalized")) (allowInfiniteBounds := Arg.given (.bool true))
     return checkRecord (← lastRecord) [("function conformal.split_conformal_interval", []), ("array y_pred", ["rank=1", "shape=3", "sum=6"]), ("array y_conformalize", ["rank=1", "shape=3", "sum=36"]), ("array y_pred_conformalize", ["rank=1", "shape=3", "sum=66"]), ("array sigma", ["rank=1", "shape=3", "sum=96"]), ("value conformity_score", ["kind=TEXT", "text=residual_normalized"]), ("value allow_infinite_bounds", ["kind=BOOL", "number=1"])]
   case "conformal.split_conformal_set" do
     let _ ← Mojolearn.Conformal.splitConformalSet (yPredProba := (typedArray 2 0)) (yConformalize := (typedArray 1 10)) (yPredProbaConformalize := (typedArray 2 20)) (conformityScore := Arg.given (.text "aps")) (kReg := Arg.given (.int 2)) (lambdaReg := Arg.given (.float 0.5))
     return checkRecord (← lastRecord) [("function conformal.split_conformal_set", []), ("array y_pred_proba", ["rank=2", "shape=2x2", "sum=10"]), ("array y_conformalize", ["rank=1", "shape=3", "sum=36"]), ("array y_pred_proba_conformalize", ["rank=2", "shape=2x2", "sum=90"]), ("value conformity_score", ["kind=TEXT", "text=aps"]), ("value k_reg", ["kind=INT", "integer=2"]), ("value lambda_reg", ["kind=FLOAT", "number=0.5"])]
-  case "conformal.regression_mean_width_score" do
-    let _ ← Mojolearn.Conformal.regressionMeanWidthScore (yIntervals := (typedArray 2 0))
-    return checkRecord (← lastRecord) [("function conformal.regression_mean_width_score", []), ("array y_intervals", ["rank=2", "shape=2x2", "sum=10"])]
   case "conformal.conformal_folds" do
     let _ ← Mojolearn.Conformal.conformalFolds (nSamples := Arg.given (.int 2)) (nSplits := Arg.given (.int 2))
     return checkRecord (← lastRecord) [("function conformal.conformal_folds", []), ("value n_samples", ["kind=INT", "integer=2"]), ("value n_splits", ["kind=INT", "integer=2"])]
@@ -227,6 +227,9 @@ def main : IO UInt32 := do
   case "sparse.csgraph.connected_components" do
     let _ ← Mojolearn.Sparse.Csgraph.connectedComponents (csgraph := (typedArray 2 0)) (connection := Arg.given (.text "strong"))
     return checkRecord (← lastRecord) [("function sparse.csgraph.connected_components", []), ("array csgraph", ["rank=2", "shape=2x2", "sum=10"]), ("value connection", ["kind=TEXT", "text=strong"])]
+  case "sparse.csgraph.breadth_first_order" do
+    let _ ← Mojolearn.Sparse.Csgraph.breadthFirstOrder (csgraph := (typedArray 2 0)) (iStart := Arg.given (.int 2))
+    return checkRecord (← lastRecord) [("function sparse.csgraph.breadth_first_order", []), ("array csgraph", ["rank=2", "shape=2x2", "sum=10"]), ("value i_start", ["kind=INT", "integer=2"])]
   case "datasets.make_blobs" do
     let _ ← Mojolearn.Datasets.makeBlobs (nFeatures := Arg.given (.int 3)) (shuffle := Arg.given (.bool false))
     return checkRecord (← lastRecord) [("function datasets.make_blobs", []), ("value n_features", ["kind=INT", "integer=3"]), ("value shuffle", ["kind=BOOL", "number=0"])]
@@ -236,9 +239,6 @@ def main : IO UInt32 := do
   case "datasets.make_regression" do
     let _ ← Mojolearn.Datasets.makeRegression (nSamples := Arg.given (.int 2)) (bias := Arg.given (.float 0.5)) (shuffle := Arg.given (.bool false))
     return checkRecord (← lastRecord) [("function datasets.make_regression", []), ("value n_samples", ["kind=INT", "integer=2"]), ("value bias", ["kind=FLOAT", "number=0.5"]), ("value shuffle", ["kind=BOOL", "number=0"])]
-  case "datasets.make_gaussian_quantiles" do
-    let _ ← Mojolearn.Datasets.makeGaussianQuantiles (cov := Arg.given (.float 0.5)) (nSamples := Arg.given (.int 2)) (shuffle := Arg.given (.bool false))
-    return checkRecord (← lastRecord) [("function datasets.make_gaussian_quantiles", []), ("value cov", ["kind=FLOAT", "number=0.5"]), ("value n_samples", ["kind=INT", "integer=2"]), ("value shuffle", ["kind=BOOL", "number=0"])]
   case "IVFPQIndex" do
     let _ ← IVFPQIndex.new { nLists := Arg.given (.int 2), nProbes := Arg.given (.int 2), pqDim := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct IVFPQIndex", []), ("value n_lists", ["kind=INT", "integer=2"]), ("value n_probes", ["kind=INT", "integer=2"]), ("value pq_dim", ["kind=INT", "integer=2"])]

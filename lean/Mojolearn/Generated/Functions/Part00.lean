@@ -203,7 +203,7 @@ def correctPeaks (sig : NDArray) (peakInds : NDArray) (searchRadius : Arg) (smoo
 def compareAnnotations (refSample : NDArray) (testSample : NDArray) (windowWidth : Arg) (signal : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 45 "ecg.compare_annotations" (#[("ref_sample", (Option.some refSample)), ("test_sample", (Option.some testSample))]) (Runtime.given #[("window_width", windowWidth), ("signal", signal)] kwargs)
 
-/-- RR intervals of each line's beats, optionally bounded (wfdb.processing.calc_rr). Arrays: `qrsLocs` (I32). Python's `ecg.calc_rr`; returns its output (several: `Value.fields` by name: rr, counts). -/
+/-- RR intervals of each line's beats, optionally bounded (wfdb.processing.calc_rr). Arrays: `qrsLocs` (I32/F64). Python's `ecg.calc_rr`; returns its output (several: `Value.fields` by name: rr, counts). -/
 def calcRr (qrsLocs : NDArray) (fs : Arg := .unset) (minRr : Arg := .unset) (maxRr : Arg := .unset) (qrsUnits : Arg := .unset) (rrUnits : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 46 "ecg.calc_rr" (#[("qrs_locs", (Option.some qrsLocs))]) (Runtime.given #[("fs", fs), ("min_rr", minRr), ("max_rr", maxRr), ("qrs_units", qrsUnits), ("rr_units", rrUnits)] kwargs)
 

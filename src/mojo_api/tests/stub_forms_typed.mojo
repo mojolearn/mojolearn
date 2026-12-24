@@ -12,7 +12,7 @@ from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, func
 from mojo_api.functions import function_call_in_place
 from mojo_api.member import named_float, named_int, named_text, named_bool, Value
 from mojo_api.values import SchemaValue
-from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CALIBRATION_CALIBRATION_CURVE, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CLUSTER_AFFINITY_PROPAGATION, FN_CLUSTER_CLUSTER_OPTICS_DBSCAN, FN_CLUSTER_CLUSTER_OPTICS_XI, FN_CLUSTER_COMPUTE_OPTICS_GRAPH, FN_CLUSTER_DBSCAN, FN_CLUSTER_ESTIMATE_BANDWIDTH, FN_CLUSTER_GET_BIN_SEEDS, FN_CLUSTER_KMEANS_PLUSPLUS, FN_CLUSTER_K_MEANS, FN_CLUSTER_LINKAGE_TREE, FN_CLUSTER_MEAN_SHIFT, FN_CLUSTER_SPECTRAL_CLUSTERING, FN_CLUSTER_WARD_TREE, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_COVARIANCE_FAST_MCD, FN_COVARIANCE_GRAPHICAL_LASSO, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_CROSS_VENDOR_STATE_HASH, FN_CUMSUM, FN_DATASETS_MAKE_BLOBS, FN_DATASETS_MAKE_CIRCLES, FN_DATASETS_MAKE_GAUSSIAN_QUANTILES, FN_DATASETS_MAKE_REGRESSION, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_MEDIAN, FN_NEIGHBORS_GRAPH, FN_QUANTILE, FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH
+from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CALIBRATION_CALIBRATION_CURVE, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CLUSTER_AFFINITY_PROPAGATION, FN_CLUSTER_CLUSTER_OPTICS_DBSCAN, FN_CLUSTER_CLUSTER_OPTICS_XI, FN_CLUSTER_COMPUTE_OPTICS_GRAPH, FN_CLUSTER_DBSCAN, FN_CLUSTER_ESTIMATE_BANDWIDTH, FN_CLUSTER_GET_BIN_SEEDS, FN_CLUSTER_KMEANS_PLUSPLUS, FN_CLUSTER_K_MEANS, FN_CLUSTER_LINKAGE_TREE, FN_CLUSTER_MEAN_SHIFT, FN_CLUSTER_SPECTRAL_CLUSTERING, FN_CLUSTER_VQ_WHITEN, FN_CLUSTER_WARD_TREE, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_COVARIANCE_FAST_MCD, FN_COVARIANCE_GRAPHICAL_LASSO, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_CROSS_VENDOR_STATE_HASH, FN_CUMSUM, FN_DATASETS_MAKE_BLOBS, FN_DATASETS_MAKE_CIRCLES, FN_DATASETS_MAKE_REGRESSION, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_MEDIAN, FN_NEIGHBORS_GRAPH, FN_QUANTILE, FN_SPARSE_CSGRAPH_BREADTH_FIRST_ORDER, FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH
 from mojo_api.estimators_generated import BasicBlock, BatchNorm2d, BatchSource, CagraIndex, Cholesky, ConformalizedQuantileRegressor, Coordinator, CoxTimeVaryingFitter, CrossConformalRegressor, DRLearner, Embedding, GCNConv, HFConfig, Halton, IVFPQIndex, ImportedTreeModel, LeavePOut, LedoitWolf, LogisticRegressionPropensityModel, NearestNeighborMatch, PoissonDisk, QuadraticDiscriminantAnalysis, RBF, RealSHT, SAGEConv, SLearner, SafetensorsFile, Sobol, SplitConformalRegressor, StudentTCopula, TokenBatches, TokenizedCorpus, TransformedTargetRegressor
 from mojo_api.member import EstimatorList
 from mojo_api.estimators_generated import KMeans, Sequential
@@ -1018,22 +1018,40 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "cluster.cluster_optics_xi", String(e))
-    # conformal.split_conformal_interval
-    var keys45: List[String] = ["conformity_score", "allow_infinite_bounds"]
+    # cluster.vq.whiten
+    var keys45: List[String] = []
     var values45 = List[SchemaValue]()
-    values45.append(named_text("residual_normalized"))
-    values45.append(named_bool(True))
-    var akeys45: List[String] = ["y_pred", "y_conformalize", "y_pred_conformalize", "sigma"]
+    var akeys45: List[String] = ["obs"]
     var arrays45 = List[FunctionArray]()
     arrays45.append(typed_array(1, 0.0))
-    arrays45.append(typed_array(1, 10.0))
-    arrays45.append(typed_array(1, 20.0))
-    arrays45.append(typed_array(1, 30.0))
-    var heads45: List[String] = ["function conformal.split_conformal_interval", "array y_pred", "array y_conformalize", "array y_pred_conformalize", "array sigma", "value conformity_score", "value allow_infinite_bounds"]
-    var parts45: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "kind=TEXT|text=residual_normalized", "kind=BOOL|number=1"]
+    var heads45: List[String] = ["function cluster.vq.whiten", "array obs"]
+    var parts45: List[String] = ["", "rank=1|shape=3|sum=6"]
     try:
-        _ = function_call(function_id(FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL), keys45, values45, akeys45, arrays45)
+        _ = function_call(function_id(FN_CLUSTER_VQ_WHITEN), keys45, values45, akeys45, arrays45)
         if check(last_record(), heads45, parts45):
+            print("PASS", "cluster.vq.whiten")
+        else:
+            failures += 1
+            print("FAIL", "cluster.vq.whiten")
+    except e:
+        failures += 1
+        print("FAIL", "cluster.vq.whiten", String(e))
+    # conformal.split_conformal_interval
+    var keys46: List[String] = ["conformity_score", "allow_infinite_bounds"]
+    var values46 = List[SchemaValue]()
+    values46.append(named_text("residual_normalized"))
+    values46.append(named_bool(True))
+    var akeys46: List[String] = ["y_pred", "y_conformalize", "y_pred_conformalize", "sigma"]
+    var arrays46 = List[FunctionArray]()
+    arrays46.append(typed_array(1, 0.0))
+    arrays46.append(typed_array(1, 10.0))
+    arrays46.append(typed_array(1, 20.0))
+    arrays46.append(typed_array(1, 30.0))
+    var heads46: List[String] = ["function conformal.split_conformal_interval", "array y_pred", "array y_conformalize", "array y_pred_conformalize", "array sigma", "value conformity_score", "value allow_infinite_bounds"]
+    var parts46: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "kind=TEXT|text=residual_normalized", "kind=BOOL|number=1"]
+    try:
+        _ = function_call(function_id(FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL), keys46, values46, akeys46, arrays46)
+        if check(last_record(), heads46, parts46):
             print("PASS", "conformal.split_conformal_interval")
         else:
             failures += 1
@@ -1042,21 +1060,21 @@ def main() raises:
         failures += 1
         print("FAIL", "conformal.split_conformal_interval", String(e))
     # conformal.split_conformal_set
-    var keys46: List[String] = ["conformity_score", "k_reg", "lambda_reg"]
-    var values46 = List[SchemaValue]()
-    values46.append(named_text("aps"))
-    values46.append(named_int(2))
-    values46.append(named_float(0.5))
-    var akeys46: List[String] = ["y_pred_proba", "y_conformalize", "y_pred_proba_conformalize"]
-    var arrays46 = List[FunctionArray]()
-    arrays46.append(typed_array(2, 0.0))
-    arrays46.append(typed_array(1, 10.0))
-    arrays46.append(typed_array(2, 20.0))
-    var heads46: List[String] = ["function conformal.split_conformal_set", "array y_pred_proba", "array y_conformalize", "array y_pred_proba_conformalize", "value conformity_score", "value k_reg", "value lambda_reg"]
-    var parts46: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=1|shape=3|sum=36", "rank=2|shape=2x2|sum=90", "kind=TEXT|text=aps", "kind=INT|integer=2", "kind=FLOAT|number=0.5"]
+    var keys47: List[String] = ["conformity_score", "k_reg", "lambda_reg"]
+    var values47 = List[SchemaValue]()
+    values47.append(named_text("aps"))
+    values47.append(named_int(2))
+    values47.append(named_float(0.5))
+    var akeys47: List[String] = ["y_pred_proba", "y_conformalize", "y_pred_proba_conformalize"]
+    var arrays47 = List[FunctionArray]()
+    arrays47.append(typed_array(2, 0.0))
+    arrays47.append(typed_array(1, 10.0))
+    arrays47.append(typed_array(2, 20.0))
+    var heads47: List[String] = ["function conformal.split_conformal_set", "array y_pred_proba", "array y_conformalize", "array y_pred_proba_conformalize", "value conformity_score", "value k_reg", "value lambda_reg"]
+    var parts47: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=1|shape=3|sum=36", "rank=2|shape=2x2|sum=90", "kind=TEXT|text=aps", "kind=INT|integer=2", "kind=FLOAT|number=0.5"]
     try:
-        _ = function_call(function_id(FN_CONFORMAL_SPLIT_CONFORMAL_SET), keys46, values46, akeys46, arrays46)
-        if check(last_record(), heads46, parts46):
+        _ = function_call(function_id(FN_CONFORMAL_SPLIT_CONFORMAL_SET), keys47, values47, akeys47, arrays47)
+        if check(last_record(), heads47, parts47):
             print("PASS", "conformal.split_conformal_set")
         else:
             failures += 1
@@ -1064,24 +1082,6 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "conformal.split_conformal_set", String(e))
-    # conformal.regression_mean_width_score
-    var keys47: List[String] = []
-    var values47 = List[SchemaValue]()
-    var akeys47: List[String] = ["y_intervals"]
-    var arrays47 = List[FunctionArray]()
-    arrays47.append(typed_array(2, 0.0))
-    var heads47: List[String] = ["function conformal.regression_mean_width_score", "array y_intervals"]
-    var parts47: List[String] = ["", "rank=2|shape=2x2|sum=10"]
-    try:
-        _ = function_call(function_id(FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE), keys47, values47, akeys47, arrays47)
-        if check(last_record(), heads47, parts47):
-            print("PASS", "conformal.regression_mean_width_score")
-        else:
-            failures += 1
-            print("FAIL", "conformal.regression_mean_width_score")
-    except e:
-        failures += 1
-        print("FAIL", "conformal.regression_mean_width_score", String(e))
     # conformal.conformal_folds
     var keys48: List[String] = ["n_samples", "n_splits"]
     var values48 = List[SchemaValue]()
@@ -1314,18 +1314,37 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "sparse.csgraph.connected_components", String(e))
-    # datasets.make_blobs
-    var keys60: List[String] = ["n_features", "shuffle"]
+    # sparse.csgraph.breadth_first_order
+    var keys60: List[String] = ["i_start"]
     var values60 = List[SchemaValue]()
-    values60.append(named_int(3))
-    values60.append(named_bool(False))
-    var akeys60: List[String] = []
+    values60.append(named_int(2))
+    var akeys60: List[String] = ["csgraph"]
     var arrays60 = List[FunctionArray]()
-    var heads60: List[String] = ["function datasets.make_blobs", "value n_features", "value shuffle"]
-    var parts60: List[String] = ["", "kind=INT|integer=3", "kind=BOOL|number=0"]
+    arrays60.append(typed_array(2, 0.0))
+    var heads60: List[String] = ["function sparse.csgraph.breadth_first_order", "array csgraph", "value i_start"]
+    var parts60: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=2"]
     try:
-        _ = function_call(function_id(FN_DATASETS_MAKE_BLOBS), keys60, values60, akeys60, arrays60)
+        _ = function_call(function_id(FN_SPARSE_CSGRAPH_BREADTH_FIRST_ORDER), keys60, values60, akeys60, arrays60)
         if check(last_record(), heads60, parts60):
+            print("PASS", "sparse.csgraph.breadth_first_order")
+        else:
+            failures += 1
+            print("FAIL", "sparse.csgraph.breadth_first_order")
+    except e:
+        failures += 1
+        print("FAIL", "sparse.csgraph.breadth_first_order", String(e))
+    # datasets.make_blobs
+    var keys61: List[String] = ["n_features", "shuffle"]
+    var values61 = List[SchemaValue]()
+    values61.append(named_int(3))
+    values61.append(named_bool(False))
+    var akeys61: List[String] = []
+    var arrays61 = List[FunctionArray]()
+    var heads61: List[String] = ["function datasets.make_blobs", "value n_features", "value shuffle"]
+    var parts61: List[String] = ["", "kind=INT|integer=3", "kind=BOOL|number=0"]
+    try:
+        _ = function_call(function_id(FN_DATASETS_MAKE_BLOBS), keys61, values61, akeys61, arrays61)
+        if check(last_record(), heads61, parts61):
             print("PASS", "datasets.make_blobs")
         else:
             failures += 1
@@ -1334,17 +1353,17 @@ def main() raises:
         failures += 1
         print("FAIL", "datasets.make_blobs", String(e))
     # datasets.make_circles
-    var keys61: List[String] = ["shuffle", "noise"]
-    var values61 = List[SchemaValue]()
-    values61.append(named_bool(False))
-    values61.append(named_float(0.5))
-    var akeys61: List[String] = []
-    var arrays61 = List[FunctionArray]()
-    var heads61: List[String] = ["function datasets.make_circles", "value shuffle", "value noise"]
-    var parts61: List[String] = ["", "kind=BOOL|number=0", "kind=FLOAT|number=0.5"]
+    var keys62: List[String] = ["shuffle", "noise"]
+    var values62 = List[SchemaValue]()
+    values62.append(named_bool(False))
+    values62.append(named_float(0.5))
+    var akeys62: List[String] = []
+    var arrays62 = List[FunctionArray]()
+    var heads62: List[String] = ["function datasets.make_circles", "value shuffle", "value noise"]
+    var parts62: List[String] = ["", "kind=BOOL|number=0", "kind=FLOAT|number=0.5"]
     try:
-        _ = function_call(function_id(FN_DATASETS_MAKE_CIRCLES), keys61, values61, akeys61, arrays61)
-        if check(last_record(), heads61, parts61):
+        _ = function_call(function_id(FN_DATASETS_MAKE_CIRCLES), keys62, values62, akeys62, arrays62)
+        if check(last_record(), heads62, parts62):
             print("PASS", "datasets.make_circles")
         else:
             failures += 1
@@ -1353,18 +1372,18 @@ def main() raises:
         failures += 1
         print("FAIL", "datasets.make_circles", String(e))
     # datasets.make_regression
-    var keys62: List[String] = ["n_samples", "bias", "shuffle"]
-    var values62 = List[SchemaValue]()
-    values62.append(named_int(2))
-    values62.append(named_float(0.5))
-    values62.append(named_bool(False))
-    var akeys62: List[String] = []
-    var arrays62 = List[FunctionArray]()
-    var heads62: List[String] = ["function datasets.make_regression", "value n_samples", "value bias", "value shuffle"]
-    var parts62: List[String] = ["", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
+    var keys63: List[String] = ["n_samples", "bias", "shuffle"]
+    var values63 = List[SchemaValue]()
+    values63.append(named_int(2))
+    values63.append(named_float(0.5))
+    values63.append(named_bool(False))
+    var akeys63: List[String] = []
+    var arrays63 = List[FunctionArray]()
+    var heads63: List[String] = ["function datasets.make_regression", "value n_samples", "value bias", "value shuffle"]
+    var parts63: List[String] = ["", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_DATASETS_MAKE_REGRESSION), keys62, values62, akeys62, arrays62)
-        if check(last_record(), heads62, parts62):
+        _ = function_call(function_id(FN_DATASETS_MAKE_REGRESSION), keys63, values63, akeys63, arrays63)
+        if check(last_record(), heads63, parts63):
             print("PASS", "datasets.make_regression")
         else:
             failures += 1
@@ -1372,26 +1391,6 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "datasets.make_regression", String(e))
-    # datasets.make_gaussian_quantiles
-    var keys63: List[String] = ["cov", "n_samples", "shuffle"]
-    var values63 = List[SchemaValue]()
-    values63.append(named_float(0.5))
-    values63.append(named_int(2))
-    values63.append(named_bool(False))
-    var akeys63: List[String] = []
-    var arrays63 = List[FunctionArray]()
-    var heads63: List[String] = ["function datasets.make_gaussian_quantiles", "value cov", "value n_samples", "value shuffle"]
-    var parts63: List[String] = ["", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=BOOL|number=0"]
-    try:
-        _ = function_call(function_id(FN_DATASETS_MAKE_GAUSSIAN_QUANTILES), keys63, values63, akeys63, arrays63)
-        if check(last_record(), heads63, parts63):
-            print("PASS", "datasets.make_gaussian_quantiles")
-        else:
-            failures += 1
-            print("FAIL", "datasets.make_gaussian_quantiles")
-    except e:
-        failures += 1
-        print("FAIL", "datasets.make_gaussian_quantiles", String(e))
     # IVFPQIndex
     var eheads0: List[String] = ["construct IVFPQIndex", "value n_lists", "value n_probes", "value pq_dim"]
     var eparts0: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=INT|integer=2"]

@@ -255,6 +255,11 @@ test_that("cluster.cluster_optics_xi", {
   check(last_record(), list(list("function cluster.cluster_optics_xi", character(0)), list("array reachability", c("rank=1", "shape=3", "sum=6")), list("array predecessor", c("rank=1", "shape=3", "sum=36")), list("array ordering", c("rank=1", "shape=3", "sum=66")), list("value min_samples", c("kind=FLOAT", "number=0.5")), list("value min_cluster_size", c("kind=FLOAT", "number=0.5")), list("value predecessor_correction", c("kind=BOOL", "number=0"))))
 })
 
+test_that("cluster.vq.whiten", {
+  mojolearn:::cluster_vq$whiten(obs = typed_array(1, 0))
+  check(last_record(), list(list("function cluster.vq.whiten", character(0)), list("array obs", c("rank=1", "shape=3", "sum=6"))))
+})
+
 test_that("conformal.split_conformal_interval", {
   mojolearn:::conformal$split_conformal_interval(y_pred = typed_array(1, 0), y_conformalize = typed_array(1, 10), y_pred_conformalize = typed_array(1, 20), sigma = typed_array(1, 30), conformity_score = "residual_normalized", allow_infinite_bounds = TRUE)
   check(last_record(), list(list("function conformal.split_conformal_interval", character(0)), list("array y_pred", c("rank=1", "shape=3", "sum=6")), list("array y_conformalize", c("rank=1", "shape=3", "sum=36")), list("array y_pred_conformalize", c("rank=1", "shape=3", "sum=66")), list("array sigma", c("rank=1", "shape=3", "sum=96")), list("value conformity_score", c("kind=TEXT", "text=residual_normalized")), list("value allow_infinite_bounds", c("kind=BOOL", "number=1"))))
@@ -263,11 +268,6 @@ test_that("conformal.split_conformal_interval", {
 test_that("conformal.split_conformal_set", {
   mojolearn:::conformal$split_conformal_set(y_pred_proba = typed_array(2, 0), y_conformalize = typed_array(1, 10), y_pred_proba_conformalize = typed_array(2, 20), conformity_score = "aps", k_reg = 2L, lambda_reg = 0.5)
   check(last_record(), list(list("function conformal.split_conformal_set", character(0)), list("array y_pred_proba", c("rank=2", "shape=2x2", "sum=10")), list("array y_conformalize", c("rank=1", "shape=3", "sum=36")), list("array y_pred_proba_conformalize", c("rank=2", "shape=2x2", "sum=90")), list("value conformity_score", c("kind=TEXT", "text=aps")), list("value k_reg", c("kind=INT", "integer=2")), list("value lambda_reg", c("kind=FLOAT", "number=0.5"))))
-})
-
-test_that("conformal.regression_mean_width_score", {
-  mojolearn:::conformal$regression_mean_width_score(y_intervals = typed_array(2, 0))
-  check(last_record(), list(list("function conformal.regression_mean_width_score", character(0)), list("array y_intervals", c("rank=2", "shape=2x2", "sum=10"))))
 })
 
 test_that("conformal.conformal_folds", {
@@ -330,6 +330,11 @@ test_that("sparse.csgraph.connected_components", {
   check(last_record(), list(list("function sparse.csgraph.connected_components", character(0)), list("array csgraph", c("rank=2", "shape=2x2", "sum=10")), list("value connection", c("kind=TEXT", "text=strong"))))
 })
 
+test_that("sparse.csgraph.breadth_first_order", {
+  mojolearn:::sparse_csgraph$breadth_first_order(csgraph = typed_array(2, 0), i_start = 2L)
+  check(last_record(), list(list("function sparse.csgraph.breadth_first_order", character(0)), list("array csgraph", c("rank=2", "shape=2x2", "sum=10")), list("value i_start", c("kind=INT", "integer=2"))))
+})
+
 test_that("datasets.make_blobs", {
   mojolearn:::datasets$make_blobs(n_features = 3L, shuffle = FALSE)
   check(last_record(), list(list("function datasets.make_blobs", character(0)), list("value n_features", c("kind=INT", "integer=3")), list("value shuffle", c("kind=BOOL", "number=0"))))
@@ -343,11 +348,6 @@ test_that("datasets.make_circles", {
 test_that("datasets.make_regression", {
   mojolearn:::datasets$make_regression(n_samples = 2L, bias = 0.5, shuffle = FALSE)
   check(last_record(), list(list("function datasets.make_regression", character(0)), list("value n_samples", c("kind=INT", "integer=2")), list("value bias", c("kind=FLOAT", "number=0.5")), list("value shuffle", c("kind=BOOL", "number=0"))))
-})
-
-test_that("datasets.make_gaussian_quantiles", {
-  mojolearn:::datasets$make_gaussian_quantiles(cov = 0.5, n_samples = 2L, shuffle = FALSE)
-  check(last_record(), list(list("function datasets.make_gaussian_quantiles", character(0)), list("value cov", c("kind=FLOAT", "number=0.5")), list("value n_samples", c("kind=INT", "integer=2")), list("value shuffle", c("kind=BOOL", "number=0"))))
 })
 
 test_that("IVFPQIndex", {

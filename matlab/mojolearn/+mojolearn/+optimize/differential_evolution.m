@@ -20,7 +20,7 @@ function varargout = differential_evolution(varargin)
 %     callback: SciPy's callback: only None is taken (None, default null).
 %     disp: Must be False: nothing is printed (bool, default false).
 %     polish: Run a local search from the best member at the end: L-BFGS-B, or SLSQP with constraints (SciPy's is trust-constr) (bool, default true).
-%     init: How the first population is drawn: 'latinhypercube', 'sobol' (scrambled, at most 37 variables), 'halton' (scrambled) or 'random' (str, default "latinhypercube").
+%     init: How the first population is drawn: 'latinhypercube', 'sobol' (scrambled, at most 21,201 variables), 'halton' (scrambled) or 'random' (str, default "latinhypercube").
 %     atol: The absolute part of the test of tol (float, default 0).
 %     updating: 'deferred' (the default; SciPy's is 'immediate'): the best member is replaced once a generation, whose members are evaluated all at once. 'immediate': each member's trial reads the members before it as they already are, so a generation is evaluated one member after another, on one core or one GPU thread (str, default "deferred").
 %     workers: Must be 1: the points are always evaluated on every core, or on the GPU, and the count never changes the answer (int, default 1).

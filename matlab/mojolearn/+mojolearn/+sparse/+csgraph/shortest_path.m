@@ -1,9 +1,9 @@
 function varargout = shortest_path(varargin)
-%SHORTEST_PATH  Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by Dijkstra's algorithm (non-negative weights; 'FW' gives the same distances and runs it too; a negative weight is refused). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
+%SHORTEST_PATH  Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by the method named: Dijkstra's, Floyd and Warshall's, Bellman and Ford's or Johnson's. A cycle of negative weight is refused with a ValueError. Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
 %   [dist_matrix, predecessors] = mojolearn.sparse.csgraph.shortest_path(csgraph, method, directed, return_predecessors, unweighted, overwrite, indices, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     csgraph: an array (F32).
-%     method: 'auto', 'D' (Dijkstra), 'FW' (Floyd-Warshall), 'BF' (Bellman-Ford) or 'J' (Johnson). Every name gives the same distances by the same computation: one Dijkstra search from each source, which is exact on non-negative weights; negative weights, the reason to choose 'BF' or 'J', are refused. Where several shortest paths tie, the predecessor is the one this search's fixed tie rule keeps, whatever the name (str, default "auto").
+%     method: 'D' (Dijkstra: non-negative weights, a negative one is refused), 'FW' (Floyd-Warshall: every pair at once, indices not taken), 'BF' (Bellman-Ford) or 'J' (Johnson); the last three take negative weights. 'auto': Dijkstra, or Johnson when a weight is negative. The methods agree on the distances up to float32 rounding; where several shortest paths tie, each keeps its own predecessor (str, default "auto").
 %     directed: Follow csgraph[i, j] from i to j only; False: either way (an undirected graph, an edge the smaller of its two directions) (bool|int|float|str|None, default true).
 %     return_predecessors: Also return the predecessor matrix (bool|int|float|str|None, default false).
 %     unweighted: Count edges instead of summing weights (bool|int|float|str|None, default false).

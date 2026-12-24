@@ -216,6 +216,10 @@ end
         ML.Cluster.cluster_optics_xi(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); min_samples = 0.5, min_cluster_size = 0.5, predecessor_correction = false)
         check(last_call(), [("function cluster.cluster_optics_xi", String[]), ("array reachability", String["rank=1", "shape=3", "sum=6"]), ("array predecessor", String["rank=1", "shape=3", "sum=36"]), ("array ordering", String["rank=1", "shape=3", "sum=66"]), ("value min_samples", String["kind=FLOAT", "number=0.5"]), ("value min_cluster_size", String["kind=FLOAT", "number=0.5"]), ("value predecessor_correction", String["kind=BOOL", "number=0"])])
     end
+    @testset "cluster.vq.whiten" begin
+        ML.ClusterVq.whiten(typed_array(1, 0))
+        check(last_call(), [("function cluster.vq.whiten", String[]), ("array obs", String["rank=1", "shape=3", "sum=6"])])
+    end
     @testset "conformal.split_conformal_interval" begin
         ML.Conformal.split_conformal_interval(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20); sigma = typed_array(1, 30), conformity_score = "residual_normalized", allow_infinite_bounds = true)
         check(last_call(), [("function conformal.split_conformal_interval", String[]), ("array y_pred", String["rank=1", "shape=3", "sum=6"]), ("array y_conformalize", String["rank=1", "shape=3", "sum=36"]), ("array y_pred_conformalize", String["rank=1", "shape=3", "sum=66"]), ("array sigma", String["rank=1", "shape=3", "sum=96"]), ("value conformity_score", String["kind=TEXT", "text=residual_normalized"]), ("value allow_infinite_bounds", String["kind=BOOL", "number=1"])])
@@ -223,10 +227,6 @@ end
     @testset "conformal.split_conformal_set" begin
         ML.Conformal.split_conformal_set(typed_array(2, 0), typed_array(1, 10), typed_array(2, 20); conformity_score = "aps", k_reg = 2, lambda_reg = 0.5)
         check(last_call(), [("function conformal.split_conformal_set", String[]), ("array y_pred_proba", String["rank=2", "shape=2x2", "sum=10"]), ("array y_conformalize", String["rank=1", "shape=3", "sum=36"]), ("array y_pred_proba_conformalize", String["rank=2", "shape=2x2", "sum=90"]), ("value conformity_score", String["kind=TEXT", "text=aps"]), ("value k_reg", String["kind=INT", "integer=2"]), ("value lambda_reg", String["kind=FLOAT", "number=0.5"])])
-    end
-    @testset "conformal.regression_mean_width_score" begin
-        ML.Conformal.regression_mean_width_score(typed_array(2, 0))
-        check(last_call(), [("function conformal.regression_mean_width_score", String[]), ("array y_intervals", String["rank=2", "shape=2x2", "sum=10"])])
     end
     @testset "conformal.conformal_folds" begin
         ML.Conformal.conformal_folds(; n_samples = 2, n_splits = 2)
@@ -276,6 +276,10 @@ end
         ML.SparseCsgraph.connected_components(typed_array(2, 0); connection = "strong")
         check(last_call(), [("function sparse.csgraph.connected_components", String[]), ("array csgraph", String["rank=2", "shape=2x2", "sum=10"]), ("value connection", String["kind=TEXT", "text=strong"])])
     end
+    @testset "sparse.csgraph.breadth_first_order" begin
+        ML.SparseCsgraph.breadth_first_order(typed_array(2, 0); i_start = 2)
+        check(last_call(), [("function sparse.csgraph.breadth_first_order", String[]), ("array csgraph", String["rank=2", "shape=2x2", "sum=10"]), ("value i_start", String["kind=INT", "integer=2"])])
+    end
     @testset "datasets.make_blobs" begin
         ML.Datasets.make_blobs(; n_features = 3, shuffle = false)
         check(last_call(), [("function datasets.make_blobs", String[]), ("value n_features", String["kind=INT", "integer=3"]), ("value shuffle", String["kind=BOOL", "number=0"])])
@@ -287,10 +291,6 @@ end
     @testset "datasets.make_regression" begin
         ML.Datasets.make_regression(; n_samples = 2, bias = 0.5, shuffle = false)
         check(last_call(), [("function datasets.make_regression", String[]), ("value n_samples", String["kind=INT", "integer=2"]), ("value bias", String["kind=FLOAT", "number=0.5"]), ("value shuffle", String["kind=BOOL", "number=0"])])
-    end
-    @testset "datasets.make_gaussian_quantiles" begin
-        ML.Datasets.make_gaussian_quantiles(; cov = 0.5, n_samples = 2, shuffle = false)
-        check(last_call(), [("function datasets.make_gaussian_quantiles", String[]), ("value cov", String["kind=FLOAT", "number=0.5"]), ("value n_samples", String["kind=INT", "integer=2"]), ("value shuffle", String["kind=BOOL", "number=0"])])
     end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)

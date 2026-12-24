@@ -8,7 +8,7 @@ classdef ARIMA < mojolearn.Model
 %     order: Non-seasonal AR order, differencing and MA order (tuple, default [1, 0, 0]).
 %     seasonal_order: Seasonal AR order, differencing, MA order and period (tuple, default [0, 0, 0, 0]).
 %     trend: 'c' fits an intercept, 'n' none, None applies statsmodels' rule (an intercept when d + D == 0) (str|None, default null).
-%     method: Likelihood: only 'ml' is available; 'css' and 'css-ml' are recognized but raise an error at fit (str, default "ml").
+%     method: What the fit maximizes. 'ml': the exact Gaussian likelihood. 'css': the conditional one, which minimizes the conditional sum of squares: the first p + s P values of the differenced series are taken as given, the innovations before them as 0, e_t is the one-step error of each later value, and with S the sum of the m squared errors sigma2 is S / m and llf_ is -m / 2 (log(2 pi) + log(S / m) + 1). 'css-ml': the exact likelihood, started from the 'css' optimum. aic_ and bic_ are built on llf_, so compare them only between fits of one method, and for 'css' of one p + s P (its likelihood counts the values after them) (str, default "ml").
 %     maxiter: L-BFGS iteration cap, at least 1 (int, default 1000).
 %     verbose: Accepted for compatibility with cuML; nothing is printed and it does not change the result (bool, default false).
 %     output_type: Must be None (cuML's array-type selector is not supported) (None, default null).

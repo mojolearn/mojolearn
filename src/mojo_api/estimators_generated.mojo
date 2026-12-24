@@ -365,7 +365,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 922876911110709517
+comptime MOJO_API_SCHEMA_HASH = 870282592211475709
 
 
 trait MojolearnModel:
@@ -11106,7 +11106,7 @@ struct ARIMA(MojolearnModelFile, Movable):
         return String("ARIMA")
 
     def fit(mut self, y: List[Float32], rows: Int, cols: Int, *, exog: Optional[List[Float32]] = None, exog_cols: Int = 0) raises:
-        """`fit`: y, exog -> self. Fit one ARIMA(p, d, q)(P, D, Q, s) model per series by maximum likelihood (L-BFGS, at most maxiter iterations): y is one series of n_obs values, or a batch of shape (n_series, n_obs) fitted together; exog, when given, holds the regressors of every observation, shape (n_series, n_obs, n_exog). Returns the estimator, with params_, llf_, aic_, bic_ and the coefficient arrays per series. Raises ValueError for an order the model cannot fit (a seasonal period below 2 or not above p and q, too many differences), for method 'css' or 'css-ml', and for an exog whose rows do not match y."""
+        """`fit`: y, exog -> self. Fit one ARIMA(p, d, q)(P, D, Q, s) model per series by maximum likelihood, the exact or the conditional one as method says (L-BFGS, at most maxiter iterations): y is one series of n_obs values, or a batch of shape (n_series, n_obs) fitted together; exog, when given, holds the regressors of every observation, shape (n_series, n_obs, n_exog). Returns the estimator, with params_, llf_, aic_, bic_ and the coefficient arrays per series. Raises ValueError for an order the model cannot fit (a seasonal period below 2 or not above p and q, too many differences), for method 'css' or 'css-ml' with fewer than 2 values after the first p + s P of the differenced series, and for an exog whose rows do not match y."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if exog:
@@ -12342,7 +12342,7 @@ struct AutoARIMA(MojolearnModelFile, Movable):
         return String("AutoARIMA")
 
     def fit(mut self, h: Optional[Float64] = None, maxiter: Optional[Int] = None, method: Optional[String] = None, truncate: Optional[Int] = None) raises:
-        """`fit`: its keywords -> self (the data is the constructor's). Fit the order search chose for each series by maximum likelihood with maxiter iterations (a model the search already fitted at this maxiter is adopted as it is). Returns the estimator. Raises an error when search has not been called, and NotImplementedError for h, truncate or a method other than the defaults. Keywords: `h` (default 1e-08): Only the default is supported; `maxiter` (default 1000): Optimizer iterations; `method` (default \"ml\"): Maximum likelihood only (\"ml\"); `truncate` (default 0): Only 0 is supported."""
+        """`fit`: its keywords -> self (the data is the constructor's). Fit the order search chose for each series by method with maxiter iterations (for method \"ml\", a model the search already fitted by it at this maxiter may be kept as it is). Returns the estimator. Raises an error when search has not been called, and NotImplementedError for h or truncate other than the defaults. Keywords: `h` (default 1e-08): Only the default is supported; `maxiter` (default 1000): Optimizer iterations; `method` (default \"ml\"): Fitting method of the chosen models, as ARIMA's method: \"ml\" the exact likelihood, \"css\" the conditional sum of squares, \"css-ml\" the exact likelihood from the conditional optimum; `truncate` (default 0): Only 0 is supported."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if h:

@@ -320,21 +320,21 @@ typed_check(last_record(), {{'function cluster.cluster_optics_xi', {}}, {'array 
 end
 
 function t_typed_function_46()
+% cluster.vq.whiten
+mojolearn.cluster.vq.whiten(typed_array(1, 0));
+typed_check(last_record(), {{'function cluster.vq.whiten', {}}, {'array obs', {'sum=6'}}});
+end
+
+function t_typed_function_47()
 % conformal.split_conformal_interval
 mojolearn.conformal.split_conformal_interval(typed_array(1, 0), typed_array(1, 10), typed_array(1, 20), 'sigma', typed_array(1, 30), 'conformity_score', 'residual_normalized', 'allow_infinite_bounds', true);
 typed_check(last_record(), {{'function conformal.split_conformal_interval', {}}, {'array y_pred', {'sum=6'}}, {'array y_conformalize', {'sum=36'}}, {'array y_pred_conformalize', {'sum=66'}}, {'array sigma', {'sum=96'}}, {'value conformity_score', {'kind=TEXT', 'text=residual_normalized'}}, {'value allow_infinite_bounds', {'kind=BOOL', 'number=1'}}});
 end
 
-function t_typed_function_47()
+function t_typed_function_48()
 % conformal.split_conformal_set
 mojolearn.conformal.split_conformal_set(typed_array(2, 0), typed_array(1, 10), typed_array(2, 20), 'conformity_score', 'aps', 'k_reg', int64(2), 'lambda_reg', 0.5);
 typed_check(last_record(), {{'function conformal.split_conformal_set', {}}, {'array y_pred_proba', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array y_conformalize', {'sum=36'}}, {'array y_pred_proba_conformalize', {'rank=2', 'shape=2x2', 'sum=90'}}, {'value conformity_score', {'kind=TEXT', 'text=aps'}}, {'value k_reg', {'kind=INT', 'integer=2'}}, {'value lambda_reg', {'kind=FLOAT', 'number=0.5'}}});
-end
-
-function t_typed_function_48()
-% conformal.regression_mean_width_score
-mojolearn.conformal.regression_mean_width_score(typed_array(2, 0));
-typed_check(last_record(), {{'function conformal.regression_mean_width_score', {}}, {'array y_intervals', {'rank=2', 'shape=2x2', 'sum=10'}}});
 end
 
 function t_typed_function_49()
@@ -410,27 +410,27 @@ typed_check(last_record(), {{'function sparse.csgraph.connected_components', {}}
 end
 
 function t_typed_function_61()
+% sparse.csgraph.breadth_first_order
+mojolearn.sparse.csgraph.breadth_first_order(typed_array(2, 0), int64(2));
+typed_check(last_record(), {{'function sparse.csgraph.breadth_first_order', {}}, {'array csgraph', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value i_start', {'kind=INT', 'integer=2'}}});
+end
+
+function t_typed_function_62()
 % datasets.make_blobs
 mojolearn.datasets.make_blobs('n_features', int64(3), 'shuffle', false);
 typed_check(last_record(), {{'function datasets.make_blobs', {}}, {'value n_features', {'kind=INT', 'integer=3'}}, {'value shuffle', {'kind=BOOL', 'number=0'}}});
 end
 
-function t_typed_function_62()
+function t_typed_function_63()
 % datasets.make_circles
 mojolearn.datasets.make_circles('shuffle', false, 'noise', 0.5);
 typed_check(last_record(), {{'function datasets.make_circles', {}}, {'value shuffle', {'kind=BOOL', 'number=0'}}, {'value noise', {'kind=FLOAT', 'number=0.5'}}});
 end
 
-function t_typed_function_63()
+function t_typed_function_64()
 % datasets.make_regression
 mojolearn.datasets.make_regression(int64(2), 'bias', 0.5, 'shuffle', false);
 typed_check(last_record(), {{'function datasets.make_regression', {}}, {'value n_samples', {'kind=INT', 'integer=2'}}, {'value bias', {'kind=FLOAT', 'number=0.5'}}, {'value shuffle', {'kind=BOOL', 'number=0'}}});
-end
-
-function t_typed_function_64()
-% datasets.make_gaussian_quantiles
-mojolearn.datasets.make_gaussian_quantiles('cov', 0.5, 'n_samples', int64(2), 'shuffle', false);
-typed_check(last_record(), {{'function datasets.make_gaussian_quantiles', {}}, {'value cov', {'kind=FLOAT', 'number=0.5'}}, {'value n_samples', {'kind=INT', 'integer=2'}}, {'value shuffle', {'kind=BOOL', 'number=0'}}});
 end
 
 function t_typed_construction_1()

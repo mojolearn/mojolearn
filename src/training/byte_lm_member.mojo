@@ -2788,7 +2788,8 @@ def _byte_lm_member(operation: Int, address: Int) raises -> Int:
         return _CAPS_CONFIG if _cell(call[].state)[].kind == LM_KIND_CONFIG else _CAPS
     if operation == MEMBER_OP_NEW:
         var kind = Int(_words(call)[0])
-        if (call[].flags & MEMBER_NEW_BLANK) != 0 and kind != LM_KIND_CONFIG:
+        var blank_asked = (call[].flags & MEMBER_NEW_BLANK) != 0
+        if blank_asked and kind != LM_KIND_CONFIG:
             call[].state = _new_blank(call)
         elif kind == LM_KIND_TRAINER:
             call[].state = _new_trainer(call)

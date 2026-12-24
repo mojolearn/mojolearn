@@ -10,6 +10,9 @@ package mojolearn
 // OverlapResult is Python's OverlapResult: the outputs of causal.overlap_diagnostics by name.
 type OverlapResult = Outputs
 
+// MaximumFlowResult is Python's MaximumFlowResult: the outputs of sparse.csgraph.maximum_flow by name.
+type MaximumFlowResult = Outputs
+
 // Bunch is Python's Bunch: the outputs of datasets.make_classification by name.
 type Bunch = Outputs
 
@@ -63,6 +66,15 @@ type ScorecardKSResult = Outputs
 
 // LogitInferenceResults is Python's LogitInferenceResults: the outputs of logistic_inference by name.
 type LogitInferenceResults = Outputs
+
+// ConvexHullResult is Python's ConvexHullResult: the outputs of spatial.ConvexHull by name.
+type ConvexHullResult = Outputs
+
+// DelaunayResult is Python's DelaunayResult: the outputs of spatial.Delaunay by name.
+type DelaunayResult = Outputs
+
+// VoronoiResult is Python's VoronoiResult: the outputs of spatial.Voronoi by name.
+type VoronoiResult = Outputs
 
 // BootstrapResult is Python's BootstrapResult: the outputs of stats.bootstrap by name.
 type BootstrapResult = Outputs
@@ -1453,14 +1465,14 @@ func EcgCompareAnnotationsSignalNone() Option { return With("signal", None()) }
 var fnEcgCalcRr = &function{path: "ecg.calc_rr"}
 
 // EcgCalcRr is ecg.calc_rr: RR intervals of each line's beats, optionally bounded (wfdb.processing.calc_rr).
-// Its arrays: qrsLocs (I32).
+// Its arrays: qrsLocs (I32/F64).
 // Its options: EcgCalcRrFs, EcgCalcRrMinRr, EcgCalcRrMaxRr, EcgCalcRrQrsUnits, EcgCalcRrRrUnits.
 // It returns the function's outputs by name: rr (array), counts (array).
 func EcgCalcRr(qrsLocs Array, opts ...Option) (Outputs, error) {
 	return fnEcgCalcRr.call([]fnArray{{"qrs_locs", qrsLocs, 2}}, opts)
 }
 
-// EcgCalcRrFs sets fs (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Sampling frequency in Hz (needed for rr_units='seconds'). Default: None.
+// EcgCalcRrFs sets fs (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Sampling frequency in Hz (needed when qrs_units and rr_units differ). Default: None.
 func EcgCalcRrFs(v Value) Option { return With("fs", v) }
 
 // EcgCalcRrMinRr sets min_rr (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Only intervals longer than this (in rr_units) are kept (wfdb: rr > min_rr). Default: None.
@@ -1469,7 +1481,7 @@ func EcgCalcRrMinRr(v Value) Option { return With("min_rr", v) }
 // EcgCalcRrMaxRr sets max_rr (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Only intervals shorter than this (in rr_units) are kept (wfdb: rr < max_rr). Default: None.
 func EcgCalcRrMaxRr(v Value) Option { return With("max_rr", v) }
 
-// EcgCalcRrQrsUnits sets qrs_units: The beats' unit: samples. One of 'samples', 'seconds'. Default: 'samples'.
+// EcgCalcRrQrsUnits sets qrs_units: The unit of qrs_locs: 'samples' or 'seconds'. One of 'samples', 'seconds'. Default: 'samples'.
 func EcgCalcRrQrsUnits(v string) Option { return With("qrs_units", Str(v)) }
 
 // EcgCalcRrRrUnits sets rr_units: The intervals' unit. One of 'samples', 'seconds'. Default: 'samples'.
@@ -2640,6 +2652,112 @@ func ClusterClusterOpticsXiDevice(v string) Option { return With("device", Str(v
 // ClusterClusterOpticsXiDeviceNone sets device to None.
 func ClusterClusterOpticsXiDeviceNone() Option { return With("device", None()) }
 
+var fnClusterVqWhiten = &function{path: "cluster.vq.whiten"}
+
+// ClusterVqWhiten is cluster.vq.whiten: Scale each feature of a set of observations to unit variance, as SciPy's scipy.cluster.vq.whiten: every column divided by its standard deviation (over the number of observations). A column that does not vary is left as it is, with a warning. Computed in float32. Example: whiten([[1, 0], [3, 4]]) is [[1, 0], [3, 2]].
+// Its arrays: obs (F32).
+// Its options: ClusterVqWhitenCheckFinite, ClusterVqWhitenDevice.
+// It returns the function's outputs by name: result (data).
+func ClusterVqWhiten(obs Array, opts ...Option) (Outputs, error) {
+	return fnClusterVqWhiten.call([]fnArray{{"obs", obs, rank1or2}}, opts)
+}
+
+// ClusterVqWhitenCheckFinite sets check_finite (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Refuse infinities and NaNs in obs. Default: True.
+func ClusterVqWhitenCheckFinite(v Value) Option { return With("check_finite", v) }
+
+// ClusterVqWhitenDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterVqWhitenDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterVqWhitenDeviceNone sets device to None.
+func ClusterVqWhitenDeviceNone() Option { return With("device", None()) }
+
+var fnClusterVqVq = &function{path: "cluster.vq.vq"}
+
+// ClusterVqVq is cluster.vq.vq: The nearest code of each observation, as SciPy's scipy.cluster.vq.vq: the row number of the nearest row of code_book by euclidean distance (the lowest number on a tie) and that distance. Computed in float32. Example: vq([[1.9, 2.3, 1.7], [0.8, 0.6, 1.7]], [[1, 1, 1], [2, 2, 2]]) is ([1, 0], [0.43588989, 0.83066239]).
+// Its arrays: obs (F32); codeBook (F32).
+// Its options: ClusterVqVqCheckFinite, ClusterVqVqDevice.
+// It returns the function's outputs by name: code (data), dist (data).
+func ClusterVqVq(obs Array, codeBook Array, opts ...Option) (Outputs, error) {
+	return fnClusterVqVq.call([]fnArray{{"obs", obs, rank1or2}, {"code_book", codeBook, rank1or2}}, opts)
+}
+
+// ClusterVqVqCheckFinite sets check_finite (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Refuse infinities and NaNs in obs and code_book. Default: True.
+func ClusterVqVqCheckFinite(v Value) Option { return With("check_finite", v) }
+
+// ClusterVqVqDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterVqVqDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterVqVqDeviceNone sets device to None.
+func ClusterVqVqDeviceNone() Option { return With("device", None()) }
+
+var fnClusterVqKmeans = &function{path: "cluster.vq.kmeans"}
+
+// ClusterVqKmeans is cluster.vq.kmeans: K-means on a set of observations, as SciPy's scipy.cluster.vq.kmeans: from a start, each observation goes to its nearest code and each code to the mean of its observations, until the mean distance to the nearest code changes by no more than thresh; a code left without observations is dropped, so fewer than k can come back. With a number, k different observations are the start, iter starts are made and the best result is returned; with an array, the array is the one start. Returns the codes and the mean (not squared) distance to them. Computed in float32; an unseeded call is the same on every run. Example: kmeans([[0], [1], [10], [11]], [[0], [10]]) is ([[0.5], [10.5]], 0.5).
+// Its arrays: obs (F32).
+// Its options: ClusterVqKmeansKOrGuess, ClusterVqKmeansIter, ClusterVqKmeansThresh, ClusterVqKmeansCheckFinite, ClusterVqKmeansRng, ClusterVqKmeansDevice.
+// It returns the function's outputs by name: codebook (data), distortion (data).
+func ClusterVqKmeans(obs Array, opts ...Option) (Outputs, error) {
+	return fnClusterVqKmeans.call([]fnArray{{"obs", obs, rank1or2}}, opts)
+}
+
+// ClusterVqKmeansKOrGuess sets k_or_guess (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The number of codes, or the codes to start from (k rows of obs' features). Required.
+func ClusterVqKmeansKOrGuess(v Value) Option { return With("k_or_guess", v) }
+
+// ClusterVqKmeansIter sets iter: The number of starts (not of steps), when k_or_guess is a number. Default: 20.
+func ClusterVqKmeansIter(v int64) Option { return With("iter", Int(v)) }
+
+// ClusterVqKmeansThresh sets thresh: A descent ends when the mean distance changes by no more than this. Default: 1e-05.
+func ClusterVqKmeansThresh(v float64) Option { return With("thresh", Float(v)) }
+
+// ClusterVqKmeansCheckFinite sets check_finite (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Refuse infinities and NaNs in obs and in the given codes. Default: True.
+func ClusterVqKmeansCheckFinite(v Value) Option { return With("check_finite", v) }
+
+// ClusterVqKmeansRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the starts. None is the fixed seed 0; SciPy draws a fresh one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func ClusterVqKmeansRng(v Value) Option { return With("rng", v) }
+
+// ClusterVqKmeansDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterVqKmeansDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterVqKmeansDeviceNone sets device to None.
+func ClusterVqKmeansDeviceNone() Option { return With("device", None()) }
+
+var fnClusterVqKmeans2 = &function{path: "cluster.vq.kmeans2"}
+
+// ClusterVqKmeans2 is cluster.vq.kmeans2: K-means for a given number of steps, as SciPy's scipy.cluster.vq.kmeans2: each step labels every observation with its nearest code, then moves each code to the mean of its observations; a code without observations stays where it was, with a warning, or (missing='raise') the call is refused with a RuntimeError. Returns the codes after the last step and the labels that step used. Computed in float32; an unseeded call is the same on every run. Example: kmeans2([[0], [1], [10], [11]], [[0], [1]], iter=2) is ([[0.5], [10.5]], [0, 0, 1, 1]).
+// Its arrays: data (F32).
+// Its options: ClusterVqKmeans2K, ClusterVqKmeans2Iter, ClusterVqKmeans2Thresh, ClusterVqKmeans2Minit, ClusterVqKmeans2Missing, ClusterVqKmeans2CheckFinite, ClusterVqKmeans2Rng, ClusterVqKmeans2Device.
+// It returns the function's outputs by name: centroid (data), label (data).
+func ClusterVqKmeans2(data Array, opts ...Option) (Outputs, error) {
+	return fnClusterVqKmeans2.call([]fnArray{{"data", data, rank1or2}}, opts)
+}
+
+// ClusterVqKmeans2K sets k (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The number of codes, or the codes to start from (k rows of data's features). Required.
+func ClusterVqKmeans2K(v Value) Option { return With("k", v) }
+
+// ClusterVqKmeans2Iter sets iter: The number of steps. Default: 10.
+func ClusterVqKmeans2Iter(v int64) Option { return With("iter", Int(v)) }
+
+// ClusterVqKmeans2Thresh sets thresh: Accepted for SciPy's signature, which does not use it either: the steps are iter. Default: 1e-05.
+func ClusterVqKmeans2Thresh(v float64) Option { return With("thresh", Float(v)) }
+
+// ClusterVqKmeans2Minit sets minit: The start when k is a number: 'random' (draws of a normal distribution with the mean and covariance of data), 'points' (k different observations) or '++' (k-means++). 'matrix': k is the start; an array k is that whatever minit says. One of 'random', 'points', '++', 'matrix'. Default: 'random'.
+func ClusterVqKmeans2Minit(v string) Option { return With("minit", Str(v)) }
+
+// ClusterVqKmeans2Missing sets missing: A code without observations: 'warn' (it stays, with a warning) or 'raise' (the call is refused; SciPy's ClusterError is a RuntimeError here). One of 'warn', 'raise'. Default: 'warn'.
+func ClusterVqKmeans2Missing(v string) Option { return With("missing", Str(v)) }
+
+// ClusterVqKmeans2CheckFinite sets check_finite (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Refuse infinities and NaNs in data and in the given codes. Default: True.
+func ClusterVqKmeans2CheckFinite(v Value) Option { return With("check_finite", v) }
+
+// ClusterVqKmeans2Rng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the start. None is the fixed seed 0; SciPy draws a fresh one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func ClusterVqKmeans2Rng(v Value) Option { return With("rng", v) }
+
+// ClusterVqKmeans2Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterVqKmeans2Device(v string) Option { return With("device", Str(v)) }
+
+// ClusterVqKmeans2DeviceNone sets device to None.
+func ClusterVqKmeans2DeviceNone() Option { return With("device", None()) }
+
 var fnConformalSplitConformalInterval = &function{path: "conformal.split_conformal_interval"}
 
 // ConformalSplitConformalInterval is conformal.split_conformal_interval: Split conformal prediction intervals for regression (MAPIE's split method).
@@ -3153,7 +3271,7 @@ func CrossVendorStateHashTrainerNone() Option { return With("trainer", None()) }
 
 var fnSparseCsgraphConnectedComponents = &function{path: "sparse.csgraph.connected_components"}
 
-// SparseCsgraphConnectedComponents is sparse.csgraph.connected_components: Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.
+// SparseCsgraphConnectedComponents is sparse.csgraph.connected_components: Connected components of a graph, as scipy.sparse.csgraph.connected_components: the weak components of a graph, or the strong ones of a directed graph (nodes each reachable from the other). The components are numbered in the order of their lowest node (SciPy numbers strong ones in another order; the partition is the same). Example: connected_components([[0, 1, 0], [1, 0, 1], [0, 0, 0]], connection='strong') is (2, [0, 0, 1]).
 // Its arrays: csgraph (F32, or a *CSR).
 // Its options: SparseCsgraphConnectedComponentsDirected, SparseCsgraphConnectedComponentsConnection, SparseCsgraphConnectedComponentsReturnLabels, SparseCsgraphConnectedComponentsNumericMode, SparseCsgraphConnectedComponentsDevice.
 // It returns the function's outputs by name: n_components (scalar), labels (array).
@@ -3164,7 +3282,7 @@ func SparseCsgraphConnectedComponents(csgraph Array, opts ...Option) (Outputs, e
 // SparseCsgraphConnectedComponentsDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Whether the graph is directed (Python truthiness). Default: True.
 func SparseCsgraphConnectedComponentsDirected(v Value) Option { return With("directed", v) }
 
-// SparseCsgraphConnectedComponentsConnection sets connection: 'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one). One of 'weak', 'strong'. Default: 'weak'.
+// SparseCsgraphConnectedComponentsConnection sets connection: 'weak' (direction ignored) or 'strong' (a path each way; equal to 'weak' on an undirected graph). One of 'weak', 'strong'. Default: 'weak'.
 func SparseCsgraphConnectedComponentsConnection(v string) Option {
 	return With("connection", Str(v))
 }
@@ -3238,7 +3356,7 @@ func SparseCsgraphLaplacianDeviceNone() Option { return With("device", None()) }
 
 var fnSparseCsgraphShortestPath = &function{path: "sparse.csgraph.shortest_path"}
 
-// SparseCsgraphShortestPath is sparse.csgraph.shortest_path: Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by Dijkstra's algorithm (non-negative weights; 'FW' gives the same distances and runs it too; a negative weight is refused). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
+// SparseCsgraphShortestPath is sparse.csgraph.shortest_path: Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by the method named: Dijkstra's, Floyd and Warshall's, Bellman and Ford's or Johnson's. A cycle of negative weight is refused with a ValueError. Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
 // Its arrays: csgraph (F32, or a *CSR).
 // Its options: SparseCsgraphShortestPathMethod, SparseCsgraphShortestPathDirected, SparseCsgraphShortestPathReturnPredecessors, SparseCsgraphShortestPathUnweighted, SparseCsgraphShortestPathOverwrite, SparseCsgraphShortestPathIndices, SparseCsgraphShortestPathNumericMode, SparseCsgraphShortestPathDevice.
 // It returns the function's outputs by name: dist_matrix (data), predecessors (data).
@@ -3246,7 +3364,7 @@ func SparseCsgraphShortestPath(csgraph Array, opts ...Option) (Outputs, error) {
 	return fnSparseCsgraphShortestPath.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
 }
 
-// SparseCsgraphShortestPathMethod sets method: 'auto', 'D' (Dijkstra), 'FW' (Floyd-Warshall), 'BF' (Bellman-Ford) or 'J' (Johnson). Every name gives the same distances by the same computation: one Dijkstra search from each source, which is exact on non-negative weights; negative weights, the reason to choose 'BF' or 'J', are refused. Where several shortest paths tie, the predecessor is the one this search's fixed tie rule keeps, whatever the name. One of 'auto', 'D', 'FW', 'BF', 'J'. Default: 'auto'.
+// SparseCsgraphShortestPathMethod sets method: 'D' (Dijkstra: non-negative weights, a negative one is refused), 'FW' (Floyd-Warshall: every pair at once, indices not taken), 'BF' (Bellman-Ford) or 'J' (Johnson); the last three take negative weights. 'auto': Dijkstra, or Johnson when a weight is negative. The methods agree on the distances up to float32 rounding; where several shortest paths tie, each keeps its own predecessor. One of 'auto', 'D', 'FW', 'BF', 'J'. Default: 'auto'.
 func SparseCsgraphShortestPathMethod(v string) Option { return With("method", Str(v)) }
 
 // SparseCsgraphShortestPathDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Follow csgraph[i, j] from i to j only; False: either way (an undirected graph, an edge the smaller of its two directions). Default: True.
@@ -3348,6 +3466,221 @@ func SparseCsgraphMinimumSpanningTreeDevice(v string) Option { return With("devi
 
 // SparseCsgraphMinimumSpanningTreeDeviceNone sets device to None.
 func SparseCsgraphMinimumSpanningTreeDeviceNone() Option { return With("device", None()) }
+
+var fnSparseCsgraphBellmanFord = &function{path: "sparse.csgraph.bellman_ford"}
+
+// SparseCsgraphBellmanFord is sparse.csgraph.bellman_ford: Shortest paths by Bellman and Ford's method, as scipy.sparse.csgraph.bellman_ford: weights may be negative. A cycle of negative weight that a source reaches is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].
+// Its arrays: csgraph (F32, or a *CSR).
+// Its options: SparseCsgraphBellmanFordDirected, SparseCsgraphBellmanFordIndices, SparseCsgraphBellmanFordReturnPredecessors, SparseCsgraphBellmanFordUnweighted, SparseCsgraphBellmanFordDevice.
+// It returns the function's outputs by name: dist_matrix (data), predecessors (data).
+func SparseCsgraphBellmanFord(csgraph Array, opts ...Option) (Outputs, error) {
+	return fnSparseCsgraphBellmanFord.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
+}
+
+// SparseCsgraphBellmanFordDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle). Default: True.
+func SparseCsgraphBellmanFordDirected(v Value) Option { return With("directed", v) }
+
+// SparseCsgraphBellmanFordIndices sets indices (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The source nodes: one int (a length-N result), a sequence (one row per node), or None for every node. Default: None.
+func SparseCsgraphBellmanFordIndices(v Value) Option { return With("indices", v) }
+
+// SparseCsgraphBellmanFordReturnPredecessors sets return_predecessors (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Also return the predecessors. Default: False.
+func SparseCsgraphBellmanFordReturnPredecessors(v Value) Option {
+	return With("return_predecessors", v)
+}
+
+// SparseCsgraphBellmanFordUnweighted sets unweighted (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Count edges instead of summing weights. Default: False.
+func SparseCsgraphBellmanFordUnweighted(v Value) Option { return With("unweighted", v) }
+
+// SparseCsgraphBellmanFordDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SparseCsgraphBellmanFordDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseCsgraphBellmanFordDeviceNone sets device to None.
+func SparseCsgraphBellmanFordDeviceNone() Option { return With("device", None()) }
+
+var fnSparseCsgraphFloydWarshall = &function{path: "sparse.csgraph.floyd_warshall"}
+
+// SparseCsgraphFloydWarshall is sparse.csgraph.floyd_warshall: Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a ValueError (SciPy: NegativeCycleError). Suited to dense graphs: the work is the cube of the number of nodes whatever the edges. Unreachable nodes are inf; predecessors use -9999. Computed in float32: the same bits on every device. Example: floyd_warshall([[0, 4, 5], [0, 0, -3], [0, 0, 0]]) is [[0, 4, 1], [inf, 0, -3], [inf, inf, 0]].
+// Its arrays: csgraph (F32, or a *CSR).
+// Its options: SparseCsgraphFloydWarshallDirected, SparseCsgraphFloydWarshallReturnPredecessors, SparseCsgraphFloydWarshallUnweighted, SparseCsgraphFloydWarshallOverwrite, SparseCsgraphFloydWarshallDevice.
+// It returns the function's outputs by name: dist_matrix (data), predecessors (data).
+func SparseCsgraphFloydWarshall(csgraph Array, opts ...Option) (Outputs, error) {
+	return fnSparseCsgraphFloydWarshall.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
+}
+
+// SparseCsgraphFloydWarshallDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle). Default: True.
+func SparseCsgraphFloydWarshallDirected(v Value) Option { return With("directed", v) }
+
+// SparseCsgraphFloydWarshallReturnPredecessors sets return_predecessors (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Also return the predecessors. Default: False.
+func SparseCsgraphFloydWarshallReturnPredecessors(v Value) Option {
+	return With("return_predecessors", v)
+}
+
+// SparseCsgraphFloydWarshallUnweighted sets unweighted (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Count edges instead of summing weights. Default: False.
+func SparseCsgraphFloydWarshallUnweighted(v Value) Option { return With("unweighted", v) }
+
+// SparseCsgraphFloydWarshallOverwrite sets overwrite (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for SciPy's signature: the input is never changed. Default: False.
+func SparseCsgraphFloydWarshallOverwrite(v Value) Option { return With("overwrite", v) }
+
+// SparseCsgraphFloydWarshallDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SparseCsgraphFloydWarshallDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseCsgraphFloydWarshallDeviceNone sets device to None.
+func SparseCsgraphFloydWarshallDeviceNone() Option { return With("device", None()) }
+
+var fnSparseCsgraphJohnson = &function{path: "sparse.csgraph.johnson"}
+
+// SparseCsgraphJohnson is sparse.csgraph.johnson: Shortest paths by Johnson's method, as scipy.sparse.csgraph.johnson: Bellman and Ford's method once, to make every weight non-negative, then Dijkstra's from each source. Suited to sparse graphs with negative weights; a cycle of negative weight anywhere is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].
+// Its arrays: csgraph (F32, or a *CSR).
+// Its options: SparseCsgraphJohnsonDirected, SparseCsgraphJohnsonIndices, SparseCsgraphJohnsonReturnPredecessors, SparseCsgraphJohnsonUnweighted, SparseCsgraphJohnsonDevice.
+// It returns the function's outputs by name: dist_matrix (data), predecessors (data).
+func SparseCsgraphJohnson(csgraph Array, opts ...Option) (Outputs, error) {
+	return fnSparseCsgraphJohnson.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
+}
+
+// SparseCsgraphJohnsonDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle). Default: True.
+func SparseCsgraphJohnsonDirected(v Value) Option { return With("directed", v) }
+
+// SparseCsgraphJohnsonIndices sets indices (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The source nodes: one int (a length-N result), a sequence (one row per node), or None for every node. Default: None.
+func SparseCsgraphJohnsonIndices(v Value) Option { return With("indices", v) }
+
+// SparseCsgraphJohnsonReturnPredecessors sets return_predecessors (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Also return the predecessors. Default: False.
+func SparseCsgraphJohnsonReturnPredecessors(v Value) Option {
+	return With("return_predecessors", v)
+}
+
+// SparseCsgraphJohnsonUnweighted sets unweighted (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Count edges instead of summing weights. Default: False.
+func SparseCsgraphJohnsonUnweighted(v Value) Option { return With("unweighted", v) }
+
+// SparseCsgraphJohnsonDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SparseCsgraphJohnsonDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseCsgraphJohnsonDeviceNone sets device to None.
+func SparseCsgraphJohnsonDeviceNone() Option { return With("device", None()) }
+
+var fnSparseCsgraphBreadthFirstOrder = &function{path: "sparse.csgraph.breadth_first_order"}
+
+// SparseCsgraphBreadthFirstOrder is sparse.csgraph.breadth_first_order: The nodes a breadth-first walk from i_start meets, in order, as scipy.sparse.csgraph.breadth_first_order: the start, then each met node's unmet neighbours in the order the graph stores them. Example: from node 0 of [[0, 1, 2, 0], [0, 0, 0, 1], [2, 0, 0, 3], [0, 0, 0, 0]] the order is [0, 1, 2, 3] and the predecessors are [-9999, 0, 0, 1].
+// Its arrays: csgraph (F32, or a *CSR).
+// Its options: SparseCsgraphBreadthFirstOrderIStart, SparseCsgraphBreadthFirstOrderDirected, SparseCsgraphBreadthFirstOrderReturnPredecessors, SparseCsgraphBreadthFirstOrderDevice.
+// It returns the function's outputs by name: node_array (data), predecessors (data).
+func SparseCsgraphBreadthFirstOrder(csgraph Array, opts ...Option) (Outputs, error) {
+	return fnSparseCsgraphBreadthFirstOrder.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
+}
+
+// SparseCsgraphBreadthFirstOrderIStart sets i_start: The node the walk starts from. Required.
+func SparseCsgraphBreadthFirstOrderIStart(v int64) Option { return With("i_start", Int(v)) }
+
+// SparseCsgraphBreadthFirstOrderDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Follow csgraph[i, j] from i to j only; False: either way (a node's row first, then its column). Default: True.
+func SparseCsgraphBreadthFirstOrderDirected(v Value) Option { return With("directed", v) }
+
+// SparseCsgraphBreadthFirstOrderReturnPredecessors sets return_predecessors (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Also return the predecessors. Default: True.
+func SparseCsgraphBreadthFirstOrderReturnPredecessors(v Value) Option {
+	return With("return_predecessors", v)
+}
+
+// SparseCsgraphBreadthFirstOrderDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SparseCsgraphBreadthFirstOrderDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseCsgraphBreadthFirstOrderDeviceNone sets device to None.
+func SparseCsgraphBreadthFirstOrderDeviceNone() Option { return With("device", None()) }
+
+var fnSparseCsgraphDepthFirstOrder = &function{path: "sparse.csgraph.depth_first_order"}
+
+// SparseCsgraphDepthFirstOrder is sparse.csgraph.depth_first_order: The nodes a depth-first walk from i_start meets, in order, as scipy.sparse.csgraph.depth_first_order: always on to the first unmet neighbour in the order the graph stores them, back when there is none. The walk runs on the CPU, also in a GPU library, which says so in a warning: its next node depends on every node it has met. Example: from node 0 of [[0, 1, 2, 0], [0, 0, 0, 1], [2, 0, 0, 3], [0, 0, 0, 0]] the order is [0, 1, 3, 2] and the predecessors are [-9999, 0, 0, 1].
+// Its arrays: csgraph (F32, or a *CSR).
+// Its options: SparseCsgraphDepthFirstOrderIStart, SparseCsgraphDepthFirstOrderDirected, SparseCsgraphDepthFirstOrderReturnPredecessors, SparseCsgraphDepthFirstOrderDevice.
+// It returns the function's outputs by name: node_array (data), predecessors (data).
+func SparseCsgraphDepthFirstOrder(csgraph Array, opts ...Option) (Outputs, error) {
+	return fnSparseCsgraphDepthFirstOrder.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
+}
+
+// SparseCsgraphDepthFirstOrderIStart sets i_start: The node the walk starts from. Required.
+func SparseCsgraphDepthFirstOrderIStart(v int64) Option { return With("i_start", Int(v)) }
+
+// SparseCsgraphDepthFirstOrderDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Follow csgraph[i, j] from i to j only; False: either way (a node's row first, then its column). Default: True.
+func SparseCsgraphDepthFirstOrderDirected(v Value) Option { return With("directed", v) }
+
+// SparseCsgraphDepthFirstOrderReturnPredecessors sets return_predecessors (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Also return the predecessors. Default: True.
+func SparseCsgraphDepthFirstOrderReturnPredecessors(v Value) Option {
+	return With("return_predecessors", v)
+}
+
+// SparseCsgraphDepthFirstOrderDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
+func SparseCsgraphDepthFirstOrderDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseCsgraphDepthFirstOrderDeviceNone sets device to None.
+func SparseCsgraphDepthFirstOrderDeviceNone() Option { return With("device", None()) }
+
+var fnSparseCsgraphReverseCuthillMckee = &function{path: "sparse.csgraph.reverse_cuthill_mckee"}
+
+// SparseCsgraphReverseCuthillMckee is sparse.csgraph.reverse_cuthill_mckee: The reverse Cuthill-McKee ordering of a graph, as scipy.sparse.csgraph.reverse_cuthill_mckee: a permutation that brings the entries of a sparse matrix close to its diagonal (graph[perm][:, perm] has a small bandwidth). From the node of lowest degree, each placed node's unplaced neighbours follow by degree; the order is then reversed. Equal degrees take the lower node. The same permutation on every device. Example: for the path 0 - 2 - 1 the ordering is [1, 2, 0].
+// Its arrays: graph (F32, or a *CSR).
+// Its options: SparseCsgraphReverseCuthillMckeeSymmetricMode, SparseCsgraphReverseCuthillMckeeDevice.
+// It returns the function's outputs by name: perm (data).
+func SparseCsgraphReverseCuthillMckee(graph Array, opts ...Option) (Outputs, error) {
+	return fnSparseCsgraphReverseCuthillMckee.call([]fnArray{{"graph", graph, 2}}, opts)
+}
+
+// SparseCsgraphReverseCuthillMckeeSymmetricMode sets symmetric_mode (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): The matrix is symmetric in structure: its rows alone are read. False: the structure of graph + graph.T. Default: False.
+func SparseCsgraphReverseCuthillMckeeSymmetricMode(v Value) Option {
+	return With("symmetric_mode", v)
+}
+
+// SparseCsgraphReverseCuthillMckeeDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
+func SparseCsgraphReverseCuthillMckeeDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseCsgraphReverseCuthillMckeeDeviceNone sets device to None.
+func SparseCsgraphReverseCuthillMckeeDeviceNone() Option { return With("device", None()) }
+
+var fnSparseCsgraphMaximumFlow = &function{path: "sparse.csgraph.maximum_flow"}
+
+// SparseCsgraphMaximumFlow is sparse.csgraph.maximum_flow: The largest flow from one node to another, as scipy.sparse.csgraph.maximum_flow: csgraph[i, j] is the whole-number capacity of the edge i to j. The result's flow_value is the size of the flow and its flow a CSR matrix of int32 with the net flow of each edge (flow[j, i] = -flow[i, j]). Several flows can have the largest size; the method and the order of the nodes decide which is returned, the same one on every device (SciPy may return another of them). A dense array is taken too. Example: maximum_flow([[0, 5, 0], [0, 0, 3], [0, 0, 0]], 0, 2).flow_value is 3.
+// Its arrays: csgraph (F32, or a *CSR).
+// Its options: SparseCsgraphMaximumFlowSource, SparseCsgraphMaximumFlowSink, SparseCsgraphMaximumFlowMethod, SparseCsgraphMaximumFlowDevice.
+// It returns the function's outputs by name: flow_value (data), flow (data).
+func SparseCsgraphMaximumFlow(csgraph Array, opts ...Option) (Outputs, error) {
+	return fnSparseCsgraphMaximumFlow.call([]fnArray{{"csgraph", csgraph, 2}}, opts)
+}
+
+// SparseCsgraphMaximumFlowSource sets source: The node the flow leaves. Required.
+func SparseCsgraphMaximumFlowSource(v int64) Option { return With("source", Int(v)) }
+
+// SparseCsgraphMaximumFlowSink sets sink: The node the flow reaches. Required.
+func SparseCsgraphMaximumFlowSink(v int64) Option { return With("sink", Int(v)) }
+
+// SparseCsgraphMaximumFlowMethod sets method: 'dinic' (Dinic: a blocking flow through all the shortest paths at a time) or 'edmonds_karp' (Edmonds and Karp: one shortest path at a time). One of 'dinic', 'edmonds_karp'. Default: 'dinic'.
+func SparseCsgraphMaximumFlowMethod(v string) Option { return With("method", Str(v)) }
+
+// SparseCsgraphMaximumFlowDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
+func SparseCsgraphMaximumFlowDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseCsgraphMaximumFlowDeviceNone sets device to None.
+func SparseCsgraphMaximumFlowDeviceNone() Option { return With("device", None()) }
+
+var fnSparseCsgraphMinWeightFullBipartiteMatching = &function{path: "sparse.csgraph.min_weight_full_bipartite_matching"}
+
+// SparseCsgraphMinWeightFullBipartiteMatching is sparse.csgraph.min_weight_full_bipartite_matching: The full matching of least total weight in a bipartite graph, as scipy.sparse.csgraph.min_weight_full_bipartite_matching: biadjacency[i, j] is the weight of the edge between row i and column j (a zero is no edge), and as many pairs as the smaller side has nodes are chosen. A graph without a full matching is refused with a ValueError. The weights are read as float64 and compared and added exactly, so the matching is a least one of the weights given; the memory grows with the edges. Where several matchings have the least weight, every device returns the same one (SciPy may return another of them). Example: min_weight_full_bipartite_matching([[0, 1, 1], [0, 2, 3]]) is ([0, 1], [2, 1]).
+// Its arrays: biadjacency (F64, or a *CSR).
+// Its options: SparseCsgraphMinWeightFullBipartiteMatchingMaximize, SparseCsgraphMinWeightFullBipartiteMatchingDevice.
+// It returns the function's outputs by name: row_ind (data), col_ind (data).
+func SparseCsgraphMinWeightFullBipartiteMatching(biadjacency Array, opts ...Option) (Outputs, error) {
+	return fnSparseCsgraphMinWeightFullBipartiteMatching.call([]fnArray{{"biadjacency", biadjacency, 2}}, opts)
+}
+
+// SparseCsgraphMinWeightFullBipartiteMatchingMaximize sets maximize (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): The matching of greatest weight instead. Default: False.
+func SparseCsgraphMinWeightFullBipartiteMatchingMaximize(v Value) Option {
+	return With("maximize", v)
+}
+
+// SparseCsgraphMinWeightFullBipartiteMatchingDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
+func SparseCsgraphMinWeightFullBipartiteMatchingDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// SparseCsgraphMinWeightFullBipartiteMatchingDeviceNone sets device to None.
+func SparseCsgraphMinWeightFullBipartiteMatchingDeviceNone() Option {
+	return With("device", None())
+}
 
 var fnDatasetsMakeBlobs = &function{path: "datasets.make_blobs"}
 
@@ -6852,13 +7185,11 @@ func ClusterHierarchyLinkage(y Array, opts ...Option) (Outputs, error) {
 // ClusterHierarchyLinkageMethod sets method: The linkage: 'single' (nearest point), 'complete' (farthest point), 'average' (UPGMA), 'weighted' (WPGMA), 'centroid' (UPGMC), 'median' (WPGMC) or 'ward' (incremental variance). One of 'ward', 'complete', 'average', 'single', 'weighted', 'centroid', 'median'. Default: 'single'.
 func ClusterHierarchyLinkageMethod(v string) Option { return With("method", Str(v)) }
 
-// ClusterHierarchyLinkageMetric sets metric: The distance between observations when y is 2-D (not read for condensed distances): 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev', 'minkowski' (p = 2, pdist's default) or 'cosine' (a row of zeros is at distance 1 from every row; SciPy's pdist gives NaN). Other pdist metrics are refused by name: compute the distances and pass them condensed. One of 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev', 'minkowski', 'cosine'. Default: 'euclidean'.
+// ClusterHierarchyLinkageMetric sets metric: The distance between observations when y is 2-D (not read for condensed distances): 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev', 'minkowski' (p = 2, pdist's default), 'cosine' (a row of zeros is at distance 1 from every row; SciPy's pdist gives NaN), and every other metric of pdist by name or alias, with pdist's defaults: 'correlation', 'canberra', 'braycurtis', 'jensenshannon', 'seuclidean', 'mahalanobis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. One of 'euclidean', 'euclid', 'eu', 'e', 'sqeuclidean', 'sqe', 'sqeuclid', 'cityblock', 'cblock', 'cb', 'c', 'chebyshev', 'chebychev', 'cheby', 'cheb', 'ch', 'minkowski', 'mi', 'm', 'pnorm', 'cosine', 'cos', 'correlation', 'co', 'canberra', 'braycurtis', 'jensenshannon', 'js', 'seuclidean', 'se', 's', 'mahalanobis', 'mahal', 'mah', 'hamming', 'matching', 'hamm', 'ha', 'h', 'jaccard', 'jacc', 'ja', 'j', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'euclidean'.
 func ClusterHierarchyLinkageMetric(v string) Option { return With("metric", Str(v)) }
 
-// ClusterHierarchyLinkageOptimalOrdering sets optimal_ordering: False only: the optimal leaf ordering is not computed. Default: False.
-func ClusterHierarchyLinkageOptimalOrdering(v bool) Option {
-	return With("optimal_ordering", Bool(v))
-}
+// ClusterHierarchyLinkageOptimalOrdering sets optimal_ordering (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): True: the two clusters of some merges change places, so that neighbouring leaves are as close as the tree allows (optimal_leaf_ordering). The merges and their distances are the same. Its work grows with the cube of the number of observations. Default: False.
+func ClusterHierarchyLinkageOptimalOrdering(v Value) Option { return With("optimal_ordering", v) }
 
 // ClusterHierarchyLinkageDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
 func ClusterHierarchyLinkageDevice(v string) Option { return With("device", Str(v)) }
@@ -6941,6 +7272,47 @@ func ClusterHierarchyInconsistentDevice(v string) Option { return With("device",
 
 // ClusterHierarchyInconsistentDeviceNone sets device to None.
 func ClusterHierarchyInconsistentDeviceNone() Option { return With("device", None()) }
+
+var fnClusterHierarchyOptimalLeafOrdering = &function{path: "cluster.hierarchy.optimal_leaf_ordering"}
+
+// ClusterHierarchyOptimalLeafOrdering is cluster.hierarchy.optimal_leaf_ordering: Reorder a linkage matrix so that neighbouring leaves are close, as SciPy's scipy.cluster.hierarchy.optimal_leaf_ordering: a copy of Z in which the two clusters of some merges change places, so that the sum of the distances between neighbours of leaves_list(Z_ordered) is the least any order of the same tree has. The two clusters of the last merge keep their places (an order and its mirror image have the same sum), and of equal sums the order of the lowest leaf positions of leaves_list(Z) is taken; SciPy may return another order of the same sum. The sums are float32 (SciPy computes in float64). The work grows with the cube of the number of observations. Example: for the points 0, 1, 3, 7 and Z = [[0, 1, 1, 2], [2, 4, 2, 3], [3, 5, 4, 4]], whose leaves are the points 7, 3, 0, 1, the first merge becomes [1, 0, 1, 2] and the leaves 7, 3, 1, 0.
+// Its arrays: z (F64); y (F32).
+// Its options: ClusterHierarchyOptimalLeafOrderingMetric, ClusterHierarchyOptimalLeafOrderingDevice.
+// It returns the function's outputs by name: Z_ordered (data).
+func ClusterHierarchyOptimalLeafOrdering(z Array, y Array, opts ...Option) (Outputs, error) {
+	return fnClusterHierarchyOptimalLeafOrdering.call([]fnArray{{"Z", z, 2}, {"y", y, rank1or2}}, opts)
+}
+
+// ClusterHierarchyOptimalLeafOrderingMetric sets metric: The distance between observations when y is 2-D: a metric of pdist by name, with pdist's defaults (not read for condensed distances). One of 'euclidean', 'euclid', 'eu', 'e', 'sqeuclidean', 'sqe', 'sqeuclid', 'cityblock', 'cblock', 'cb', 'c', 'chebyshev', 'chebychev', 'cheby', 'cheb', 'ch', 'minkowski', 'mi', 'm', 'pnorm', 'cosine', 'cos', 'correlation', 'co', 'canberra', 'braycurtis', 'jensenshannon', 'js', 'seuclidean', 'se', 's', 'mahalanobis', 'mahal', 'mah', 'hamming', 'matching', 'hamm', 'ha', 'h', 'jaccard', 'jacc', 'ja', 'j', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'euclidean'.
+func ClusterHierarchyOptimalLeafOrderingMetric(v string) Option { return With("metric", Str(v)) }
+
+// ClusterHierarchyOptimalLeafOrderingDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterHierarchyOptimalLeafOrderingDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterHierarchyOptimalLeafOrderingDeviceNone sets device to None.
+func ClusterHierarchyOptimalLeafOrderingDeviceNone() Option { return With("device", None()) }
+
+var fnClusterHierarchyCutTree = &function{path: "cluster.hierarchy.cut_tree"}
+
+// ClusterHierarchyCutTree is cluster.hierarchy.cut_tree: The clusters of a linkage matrix at given cuts, as SciPy's scipy.cluster.hierarchy.cut_tree: one column per cut, holding each observation's cluster number. n_clusters names cuts by how many clusters remain, height by the distance below which merges are done; with neither, every cut from n clusters to one. Clusters are numbered from 0 in the order of their lowest observation. Merges are done in the order of their distance (of equal distances, the one farther down the tree first). Example: for single linkage of the points 0, 1, 3, 7, cut_tree(Z, n_clusters=[2, 3]) is [[0, 0], [0, 0], [0, 1], [1, 2]].
+// Its arrays: z (F64).
+// Its options: ClusterHierarchyCutTreeNClusters, ClusterHierarchyCutTreeHeight, ClusterHierarchyCutTreeDevice.
+// It returns the function's outputs by name: cutree (data).
+func ClusterHierarchyCutTree(z Array, opts ...Option) (Outputs, error) {
+	return fnClusterHierarchyCutTree.call([]fnArray{{"Z", z, 2}}, opts)
+}
+
+// ClusterHierarchyCutTreeNClusters sets n_clusters (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The number of clusters at each cut: one number or a sequence (clipped to 1 .. n). Default: None.
+func ClusterHierarchyCutTreeNClusters(v Value) Option { return With("n_clusters", v) }
+
+// ClusterHierarchyCutTreeHeight sets height (float|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The height of each cut: the merges at a distance below it are done. One number or a sequence. Default: None.
+func ClusterHierarchyCutTreeHeight(v Value) Option { return With("height", v) }
+
+// ClusterHierarchyCutTreeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func ClusterHierarchyCutTreeDevice(v string) Option { return With("device", Str(v)) }
+
+// ClusterHierarchyCutTreeDeviceNone sets device to None.
+func ClusterHierarchyCutTreeDeviceNone() Option { return With("device", None()) }
 
 var fnImageResize = &function{path: "image.resize"}
 
@@ -21285,7 +21657,7 @@ func OptimizeDifferentialEvolutionDisp(v bool) Option { return With("disp", Bool
 // OptimizeDifferentialEvolutionPolish sets polish: Run a local search from the best member at the end: L-BFGS-B, or SLSQP with constraints (SciPy's is trust-constr). Default: True.
 func OptimizeDifferentialEvolutionPolish(v bool) Option { return With("polish", Bool(v)) }
 
-// OptimizeDifferentialEvolutionInit sets init: How the first population is drawn: 'latinhypercube', 'sobol' (scrambled, at most 37 variables), 'halton' (scrambled) or 'random'. One of 'latinhypercube', 'sobol', 'halton', 'random'. Default: 'latinhypercube'.
+// OptimizeDifferentialEvolutionInit sets init: How the first population is drawn: 'latinhypercube', 'sobol' (scrambled, at most 21,201 variables), 'halton' (scrambled) or 'random'. One of 'latinhypercube', 'sobol', 'halton', 'random'. Default: 'latinhypercube'.
 func OptimizeDifferentialEvolutionInit(v string) Option { return With("init", Str(v)) }
 
 // OptimizeDifferentialEvolutionAtol sets atol: The absolute part of the test of tol. Default: 0.
@@ -21510,7 +21882,7 @@ func OptimizeShgoMinimizerKwargs(v Value) Option { return With("minimizer_kwargs
 // OptimizeShgoOptions sets options (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's further stopping rules: only None is taken. Default: None.
 func OptimizeShgoOptions(v Value) Option { return With("options", v) }
 
-// OptimizeShgoSamplingMethod sets sampling_method: 'sobol' (at most 37 variables) or 'halton', both unscrambled. One of 'sobol', 'halton'. Default: 'sobol'.
+// OptimizeShgoSamplingMethod sets sampling_method: 'sobol' (at most 21,201 variables) or 'halton', both unscrambled. One of 'sobol', 'halton'. Default: 'sobol'.
 func OptimizeShgoSamplingMethod(v string) Option { return With("sampling_method", Str(v)) }
 
 // OptimizeShgoWorkers sets workers: Must be 1: the points are always evaluated on every core, or on the GPU, and the count never changes the answer. Default: 1.
@@ -25181,7 +25553,7 @@ func WoeBinningDivergence(v string) Option { return With("divergence", Str(v)) }
 // WoeBinningSolver sets solver: 'cp', 'mip' and 'dp' name exact solvers of one problem, the binning of largest total IV under the constraints; under all three names this library finds that optimum by one exact dynamic programme over the prebins (no constraint-programming or mixed-integer solver runs), and binnings that tie are separated by a fixed order. The heuristic 'ls' raises NotImplementedError. One of 'cp', 'mip', 'dp'. Default: 'cp'.
 func WoeBinningSolver(v string) Option { return With("solver", Str(v)) }
 
-// WoeBinningMaxPvalue sets max_pvalue (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
+// WoeBinningMaxPvalue sets max_pvalue (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The largest p-value allowed between bins, in (0, 1] (None: no limit): two bins whose event rates a two-sample z test (pooled variance) does not tell apart at this level are not both kept. max_pvalue_policy says which bins are compared. Default: None.
 func WoeBinningMaxPvalue(v Value) Option { return With("max_pvalue", v) }
 
 // WoeBinningGamma sets gamma (int|float: give a Value, such as Int, Float, Str, Dict or None): Must be 0 (no IV regularization). Default: 0.
@@ -25214,7 +25586,7 @@ func WoeBinningOutlierParams(v Value) Option { return With("outlier_params", v) 
 // WoeBinningUserSplitsFixed sets user_splits_fixed (list|array|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
 func WoeBinningUserSplitsFixed(v Value) Option { return With("user_splits_fixed", v) }
 
-// WoeBinningMaxPvaluePolicy sets max_pvalue_policy: Only used with max_pvalue, which is not supported. One of 'consecutive', 'all'. Default: 'consecutive'.
+// WoeBinningMaxPvaluePolicy sets max_pvalue_policy: Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found by an exact search over the binnings, which takes at most 1048576 steps for each monotonic trend tried; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL'. One of 'consecutive', 'all'. Default: 'consecutive'.
 func WoeBinningMaxPvaluePolicy(v string) Option { return With("max_pvalue_policy", Str(v)) }
 
 // WoeBinningMipSolver sets mip_solver: optbinning's back end of solver='mip': 'bop' or 'cbc'. Under both names the optimum is found by this library's one exact dynamic programme, and no mixed-integer solver runs. Any other name raises ValueError. One of 'bop', 'cbc'. Default: 'bop'.
@@ -26841,7 +27213,7 @@ func SignalIirfilterFs(v float64) Option { return With("fs", Float(v)) }
 // SignalIirfilterFsNone sets fs to None.
 func SignalIirfilterFsNone() Option { return With("fs", None()) }
 
-// SignalIirfilterDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalIirfilterDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalIirfilterDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalIirfilterDeviceNone sets device to None.
@@ -26883,7 +27255,7 @@ func SignalEllipFs(v float64) Option { return With("fs", Float(v)) }
 // SignalEllipFsNone sets fs to None.
 func SignalEllipFsNone() Option { return With("fs", None()) }
 
-// SignalEllipDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalEllipDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalEllipDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalEllipDeviceNone sets device to None.
@@ -26922,7 +27294,7 @@ func SignalBesselFs(v float64) Option { return With("fs", Float(v)) }
 // SignalBesselFsNone sets fs to None.
 func SignalBesselFsNone() Option { return With("fs", None()) }
 
-// SignalBesselDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalBesselDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalBesselDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalBesselDeviceNone sets device to None.
@@ -26964,7 +27336,7 @@ func SignalIirdesignFs(v float64) Option { return With("fs", Float(v)) }
 // SignalIirdesignFsNone sets fs to None.
 func SignalIirdesignFsNone() Option { return With("fs", None()) }
 
-// SignalIirdesignDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalIirdesignDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalIirdesignDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalIirdesignDeviceNone sets device to None.
@@ -27000,7 +27372,7 @@ func SignalButtordFs(v float64) Option { return With("fs", Float(v)) }
 // SignalButtordFsNone sets fs to None.
 func SignalButtordFsNone() Option { return With("fs", None()) }
 
-// SignalButtordDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalButtordDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalButtordDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalButtordDeviceNone sets device to None.
@@ -27036,7 +27408,7 @@ func SignalCheb1ordFs(v float64) Option { return With("fs", Float(v)) }
 // SignalCheb1ordFsNone sets fs to None.
 func SignalCheb1ordFsNone() Option { return With("fs", None()) }
 
-// SignalCheb1ordDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalCheb1ordDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalCheb1ordDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCheb1ordDeviceNone sets device to None.
@@ -27072,7 +27444,7 @@ func SignalCheb2ordFs(v float64) Option { return With("fs", Float(v)) }
 // SignalCheb2ordFsNone sets fs to None.
 func SignalCheb2ordFsNone() Option { return With("fs", None()) }
 
-// SignalCheb2ordDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalCheb2ordDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalCheb2ordDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCheb2ordDeviceNone sets device to None.
@@ -27108,7 +27480,7 @@ func SignalEllipordFs(v float64) Option { return With("fs", Float(v)) }
 // SignalEllipordFsNone sets fs to None.
 func SignalEllipordFsNone() Option { return With("fs", None()) }
 
-// SignalEllipordDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalEllipordDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalEllipordDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalEllipordDeviceNone sets device to None.
@@ -27126,7 +27498,7 @@ func SignalButtap(opts ...Option) (Outputs, error) {
 // SignalButtapN sets N: The order of the filter. Required.
 func SignalButtapN(v int64) Option { return With("N", Int(v)) }
 
-// SignalButtapDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalButtapDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalButtapDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalButtapDeviceNone sets device to None.
@@ -27147,7 +27519,7 @@ func SignalCheb1apN(v int64) Option { return With("N", Int(v)) }
 // SignalCheb1apRp sets rp: The largest ripple in the passband, in dB. Required.
 func SignalCheb1apRp(v float64) Option { return With("rp", Float(v)) }
 
-// SignalCheb1apDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalCheb1apDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalCheb1apDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCheb1apDeviceNone sets device to None.
@@ -27168,7 +27540,7 @@ func SignalCheb2apN(v int64) Option { return With("N", Int(v)) }
 // SignalCheb2apRs sets rs: The smallest attenuation in the stopband, in dB. Required.
 func SignalCheb2apRs(v float64) Option { return With("rs", Float(v)) }
 
-// SignalCheb2apDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalCheb2apDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalCheb2apDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCheb2apDeviceNone sets device to None.
@@ -27192,7 +27564,7 @@ func SignalEllipapRp(v float64) Option { return With("rp", Float(v)) }
 // SignalEllipapRs sets rs: The smallest attenuation in the stopband, in dB. Required.
 func SignalEllipapRs(v float64) Option { return With("rs", Float(v)) }
 
-// SignalEllipapDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalEllipapDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalEllipapDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalEllipapDeviceNone sets device to None.
@@ -27213,7 +27585,7 @@ func SignalBesselapN(v int64) Option { return With("N", Int(v)) }
 // SignalBesselapNorm sets norm: 'phase', 'delay' or 'mag'. One of 'phase', 'delay', 'mag'. Default: 'phase'.
 func SignalBesselapNorm(v string) Option { return With("norm", Str(v)) }
 
-// SignalBesselapDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalBesselapDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalBesselapDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalBesselapDeviceNone sets device to None.
@@ -27232,7 +27604,7 @@ func SignalBilinear(b Array, a Array, opts ...Option) (Outputs, error) {
 // SignalBilinearFs sets fs: The sampling frequency. Default: 1.0.
 func SignalBilinearFs(v float64) Option { return With("fs", Float(v)) }
 
-// SignalBilinearDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalBilinearDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalBilinearDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalBilinearDeviceNone sets device to None.
@@ -27251,7 +27623,7 @@ func SignalLp2lp(b Array, a Array, opts ...Option) (Outputs, error) {
 // SignalLp2lpWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
 func SignalLp2lpWo(v float64) Option { return With("wo", Float(v)) }
 
-// SignalLp2lpDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2lpDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2lpDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2lpDeviceNone sets device to None.
@@ -27270,7 +27642,7 @@ func SignalLp2hp(b Array, a Array, opts ...Option) (Outputs, error) {
 // SignalLp2hpWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
 func SignalLp2hpWo(v float64) Option { return With("wo", Float(v)) }
 
-// SignalLp2hpDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2hpDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2hpDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2hpDeviceNone sets device to None.
@@ -27292,7 +27664,7 @@ func SignalLp2bpWo(v float64) Option { return With("wo", Float(v)) }
 // SignalLp2bpBw sets bw: The width of the new band, in rad/s. Default: 1.0.
 func SignalLp2bpBw(v float64) Option { return With("bw", Float(v)) }
 
-// SignalLp2bpDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2bpDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2bpDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2bpDeviceNone sets device to None.
@@ -27314,7 +27686,7 @@ func SignalLp2bsWo(v float64) Option { return With("wo", Float(v)) }
 // SignalLp2bsBw sets bw: The width of the new band, in rad/s. Default: 1.0.
 func SignalLp2bsBw(v float64) Option { return With("bw", Float(v)) }
 
-// SignalLp2bsDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2bsDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2bsDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2bsDeviceNone sets device to None.
@@ -27336,7 +27708,7 @@ func SignalBilinearZpkK(v float64) Option { return With("k", Float(v)) }
 // SignalBilinearZpkFs sets fs: The sampling frequency. Required.
 func SignalBilinearZpkFs(v float64) Option { return With("fs", Float(v)) }
 
-// SignalBilinearZpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalBilinearZpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalBilinearZpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalBilinearZpkDeviceNone sets device to None.
@@ -27358,7 +27730,7 @@ func SignalLp2lpZpkK(v float64) Option { return With("k", Float(v)) }
 // SignalLp2lpZpkWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
 func SignalLp2lpZpkWo(v float64) Option { return With("wo", Float(v)) }
 
-// SignalLp2lpZpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2lpZpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2lpZpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2lpZpkDeviceNone sets device to None.
@@ -27380,7 +27752,7 @@ func SignalLp2hpZpkK(v float64) Option { return With("k", Float(v)) }
 // SignalLp2hpZpkWo sets wo: The new cutoff, or the centre of the new band, in rad/s. Default: 1.0.
 func SignalLp2hpZpkWo(v float64) Option { return With("wo", Float(v)) }
 
-// SignalLp2hpZpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2hpZpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2hpZpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2hpZpkDeviceNone sets device to None.
@@ -27405,7 +27777,7 @@ func SignalLp2bpZpkWo(v float64) Option { return With("wo", Float(v)) }
 // SignalLp2bpZpkBw sets bw: The width of the new band, in rad/s. Default: 1.0.
 func SignalLp2bpZpkBw(v float64) Option { return With("bw", Float(v)) }
 
-// SignalLp2bpZpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2bpZpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2bpZpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2bpZpkDeviceNone sets device to None.
@@ -27430,7 +27802,7 @@ func SignalLp2bsZpkWo(v float64) Option { return With("wo", Float(v)) }
 // SignalLp2bsZpkBw sets bw: The width of the new band, in rad/s. Default: 1.0.
 func SignalLp2bsZpkBw(v float64) Option { return With("bw", Float(v)) }
 
-// SignalLp2bsZpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLp2bsZpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLp2bsZpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLp2bsZpkDeviceNone sets device to None.
@@ -27451,7 +27823,7 @@ func SignalKaiserordRipple(v float64) Option { return With("ripple", Float(v)) }
 // SignalKaiserordWidth sets width: The width of the transition, positive, a fraction of the Nyquist frequency. Required.
 func SignalKaiserordWidth(v float64) Option { return With("width", Float(v)) }
 
-// SignalKaiserordDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalKaiserordDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalKaiserordDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalKaiserordDeviceNone sets device to None.
@@ -27469,7 +27841,7 @@ func SignalKaiserBeta(opts ...Option) (Outputs, error) {
 // SignalKaiserBetaA sets a: The attenuation, in dB. Required.
 func SignalKaiserBetaA(v float64) Option { return With("a", Float(v)) }
 
-// SignalKaiserBetaDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalKaiserBetaDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalKaiserBetaDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalKaiserBetaDeviceNone sets device to None.
@@ -27490,7 +27862,7 @@ func SignalKaiserAttenNumtaps(v int64) Option { return With("numtaps", Int(v)) }
 // SignalKaiserAttenWidth sets width: The width of the transition, a fraction of the Nyquist frequency. Required.
 func SignalKaiserAttenWidth(v float64) Option { return With("width", Float(v)) }
 
-// SignalKaiserAttenDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalKaiserAttenDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalKaiserAttenDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalKaiserAttenDeviceNone sets device to None.
@@ -27532,7 +27904,7 @@ func SignalFirwin2Fs(v float64) Option { return With("fs", Float(v)) }
 // SignalFirwin2FsNone sets fs to None.
 func SignalFirwin2FsNone() Option { return With("fs", None()) }
 
-// SignalFirwin2Device sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalFirwin2Device sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalFirwin2Device(v string) Option { return With("device", Str(v)) }
 
 // SignalFirwin2DeviceNone sets device to None.
@@ -27565,7 +27937,7 @@ func SignalFirlsFs(v float64) Option { return With("fs", Float(v)) }
 // SignalFirlsFsNone sets fs to None.
 func SignalFirlsFsNone() Option { return With("fs", None()) }
 
-// SignalFirlsDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalFirlsDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalFirlsDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalFirlsDeviceNone sets device to None.
@@ -27607,7 +27979,7 @@ func SignalRemezFs(v float64) Option { return With("fs", Float(v)) }
 // SignalRemezFsNone sets fs to None.
 func SignalRemezFsNone() Option { return With("fs", None()) }
 
-// SignalRemezDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalRemezDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalRemezDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalRemezDeviceNone sets device to None.
@@ -27623,7 +27995,7 @@ func SignalTf2zpk(b Array, a Array, opts ...Option) (Outputs, error) {
 	return fnSignalTf2zpk.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
 }
 
-// SignalTf2zpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalTf2zpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalTf2zpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalTf2zpkDeviceNone sets device to None.
@@ -27648,7 +28020,7 @@ func SignalTf2sosPairingNone() Option { return With("pairing", None()) }
 // SignalTf2sosAnalog sets analog: True for an analog filter. Default: False.
 func SignalTf2sosAnalog(v bool) Option { return With("analog", Bool(v)) }
 
-// SignalTf2sosDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalTf2sosDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalTf2sosDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalTf2sosDeviceNone sets device to None.
@@ -27664,7 +28036,7 @@ func SignalSos2zpk(sos Array, opts ...Option) (Outputs, error) {
 	return fnSignalSos2zpk.call([]fnArray{{"sos", sos, rankAsGiven}}, opts)
 }
 
-// SignalSos2zpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalSos2zpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalSos2zpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalSos2zpkDeviceNone sets device to None.
@@ -27680,7 +28052,7 @@ func SignalTf2ss(num Array, den Array, opts ...Option) (Outputs, error) {
 	return fnSignalTf2ss.call([]fnArray{{"num", num, rankAsGiven}, {"den", den, rankAsGiven}}, opts)
 }
 
-// SignalTf2ssDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalTf2ssDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalTf2ssDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalTf2ssDeviceNone sets device to None.
@@ -27699,7 +28071,7 @@ func SignalSs2tf(a Array, b Array, c Array, d Array, opts ...Option) (Outputs, e
 // SignalSs2tfInput sets input: The input to use, of a system of several. Default: 0.
 func SignalSs2tfInput(v int64) Option { return With("input", Int(v)) }
 
-// SignalSs2tfDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalSs2tfDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalSs2tfDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalSs2tfDeviceNone sets device to None.
@@ -27718,7 +28090,7 @@ func SignalZpk2ss(z Array, p Array, opts ...Option) (Outputs, error) {
 // SignalZpk2ssK sets k: The gain. Required.
 func SignalZpk2ssK(v float64) Option { return With("k", Float(v)) }
 
-// SignalZpk2ssDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalZpk2ssDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalZpk2ssDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalZpk2ssDeviceNone sets device to None.
@@ -27737,7 +28109,7 @@ func SignalSs2zpk(a Array, b Array, c Array, d Array, opts ...Option) (Outputs, 
 // SignalSs2zpkInput sets input: The input to use, of a system of several. Default: 0.
 func SignalSs2zpkInput(v int64) Option { return With("input", Int(v)) }
 
-// SignalSs2zpkDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalSs2zpkDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalSs2zpkDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalSs2zpkDeviceNone sets device to None.
@@ -27753,7 +28125,7 @@ func SignalNormalize(b Array, a Array, opts ...Option) (Outputs, error) {
 	return fnSignalNormalize.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
 }
 
-// SignalNormalizeDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalNormalizeDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalNormalizeDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalNormalizeDeviceNone sets device to None.
@@ -27775,7 +28147,7 @@ func SignalResidueTol(v float64) Option { return With("tol", Float(v)) }
 // SignalResidueRtype sets rtype: What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'avg'.
 func SignalResidueRtype(v string) Option { return With("rtype", Str(v)) }
 
-// SignalResidueDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalResidueDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalResidueDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalResidueDeviceNone sets device to None.
@@ -27797,7 +28169,7 @@ func SignalResiduezTol(v float64) Option { return With("tol", Float(v)) }
 // SignalResiduezRtype sets rtype: What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'avg'.
 func SignalResiduezRtype(v string) Option { return With("rtype", Str(v)) }
 
-// SignalResiduezDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalResiduezDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalResiduezDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalResiduezDeviceNone sets device to None.
@@ -27805,7 +28177,7 @@ func SignalResiduezDeviceNone() Option { return With("device", None()) }
 
 var fnSignalInvres = &function{path: "signal.invres"}
 
-// SignalInvres is signal.invres: The numerator and denominator of the sum of partial fractions r, p, k (scipy.signal.invres), residue's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, which the first of them stands for whatever rtype says, as in SciPy. The answer is float64 when all of it is real, else complex128. Example: invres([1, -1], [-1, -2], []) is ([0, 1], [1, 3, 2]).
+// SignalInvres is signal.invres: The numerator and denominator of the sum of partial fractions r, p, k (scipy.signal.invres), residue's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, for which rtype's one of them stands (SciPy 1.18 reads rtype and takes the first whatever it says). The answer is float64 when all of it is real, else complex128. Example: invres([1, -1], [-1, -2], []) is ([0, 1], [1, 3, 2]).
 // Its arrays: r (F64/C128); p (F64/C128); k (F64/C128).
 // Its options: SignalInvresTol, SignalInvresRtype, SignalInvresDevice.
 // It returns the function's outputs by name: b (data), a (data).
@@ -27819,7 +28191,7 @@ func SignalInvresTol(v float64) Option { return With("tol", Float(v)) }
 // SignalInvresRtype sets rtype: What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'avg'.
 func SignalInvresRtype(v string) Option { return With("rtype", Str(v)) }
 
-// SignalInvresDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalInvresDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalInvresDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalInvresDeviceNone sets device to None.
@@ -27827,7 +28199,7 @@ func SignalInvresDeviceNone() Option { return With("device", None()) }
 
 var fnSignalInvresz = &function{path: "signal.invresz"}
 
-// SignalInvresz is signal.invresz: The numerator and denominator, in ascending powers of z^-1, of the sum of partial fractions r, p, k (scipy.signal.invresz), residuez's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, which the first of them stands for whatever rtype says, as in SciPy. The answer is float64 when all of it is real, else complex128. Example: invresz([-1, 2], [0.25, 0.5], []) is ([1, 0], [1, -0.75, 0.125]).
+// SignalInvresz is signal.invresz: The numerator and denominator, in ascending powers of z^-1, of the sum of partial fractions r, p, k (scipy.signal.invresz), residuez's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, for which rtype's one of them stands (SciPy 1.18 reads rtype and takes the first whatever it says). The answer is float64 when all of it is real, else complex128. Example: invresz([-1, 2], [0.25, 0.5], []) is ([1, 0], [1, -0.75, 0.125]).
 // Its arrays: r (F64/C128); p (F64/C128); k (F64/C128).
 // Its options: SignalInvreszTol, SignalInvreszRtype, SignalInvreszDevice.
 // It returns the function's outputs by name: b (data), a (data).
@@ -27841,7 +28213,7 @@ func SignalInvreszTol(v float64) Option { return With("tol", Float(v)) }
 // SignalInvreszRtype sets rtype: What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'avg'.
 func SignalInvreszRtype(v string) Option { return With("rtype", Str(v)) }
 
-// SignalInvreszDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalInvreszDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalInvreszDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalInvreszDeviceNone sets device to None.
@@ -27863,7 +28235,7 @@ func SignalUniqueRootsTol(v float64) Option { return With("tol", Float(v)) }
 // SignalUniqueRootsRtype sets rtype: What stands for a group: 'min', 'max' or 'avg', by the real part and then the imaginary part; 'minimum', 'maximum' and 'mean' are SciPy's other names of the same three. One of 'min', 'minimum', 'max', 'maximum', 'avg', 'mean'. Default: 'min'.
 func SignalUniqueRootsRtype(v string) Option { return With("rtype", Str(v)) }
 
-// SignalUniqueRootsDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalUniqueRootsDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalUniqueRootsDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalUniqueRootsDeviceNone sets device to None.
@@ -27879,7 +28251,7 @@ func SignalLfiltic(b Array, a Array, y Array, x Array, opts ...Option) (Outputs,
 	return fnSignalLfiltic.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}, {"y", y, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
 }
 
-// SignalLfilticDevice sets device: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
+// SignalLfilticDevice sets device: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. One of 'gpu', 'cpu'. Default: None.
 func SignalLfilticDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLfilticDeviceNone sets device to None.
@@ -27991,7 +28363,7 @@ func SignalMinimumPhaseDeviceNone() Option { return With("device", None()) }
 
 var fnSignalCheckCOLA = &function{path: "signal.check_COLA"}
 
-// SignalCheckCOLA is signal.check_COLA: Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. A small computation on the CPU in float64 for every device. Example: check_COLA('hann', 4, 2) is True.
+// SignalCheckCOLA is signal.check_COLA: Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. In float64 on every device. Example: check_COLA('hann', 4, 2) is True.
 // Its options: SignalCheckCOLAWindow, SignalCheckCOLANperseg, SignalCheckCOLANoverlap, SignalCheckCOLATol, SignalCheckCOLADevice.
 // It returns the function's outputs by name: result (data).
 func SignalCheckCOLA(opts ...Option) (Outputs, error) {
@@ -28018,7 +28390,7 @@ func SignalCheckCOLADeviceNone() Option { return With("device", None()) }
 
 var fnSignalCheckNOLA = &function{path: "signal.check_NOLA"}
 
-// SignalCheckNOLA is signal.check_NOLA: Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. A small computation on the CPU in float64 for every device. Example: check_NOLA([0, 1], 2, 0) is False.
+// SignalCheckNOLA is signal.check_NOLA: Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. In float64 on every device. Example: check_NOLA([0, 1], 2, 0) is False.
 // Its options: SignalCheckNOLAWindow, SignalCheckNOLANperseg, SignalCheckNOLANoverlap, SignalCheckNOLATol, SignalCheckNOLADevice.
 // It returns the function's outputs by name: result (data).
 func SignalCheckNOLA(opts ...Option) (Outputs, error) {
@@ -30927,6 +31299,447 @@ func SpatialDistanceSquareformDevice(v string) Option { return With("device", St
 
 // SpatialDistanceSquareformDeviceNone sets device to None.
 func SpatialDistanceSquareformDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceMatrix = &function{path: "spatial.distance_matrix"}
+
+// SpatialDistanceMatrix is spatial.distance_matrix: The Minkowski distances between every row of x and every row of y (scipy.spatial.distance_matrix; SciPy asks for spatial.distance.cdist in its place). Computed in float32. Example: distance_matrix([[0, 0], [0, 1]], [[1, 0], [1, 1]]) is [[1, 1.4142135], [1.4142135, 1]].
+// Its arrays: x (F32); y (F32).
+// Its options: SpatialDistanceMatrixP, SpatialDistanceMatrixThreshold, SpatialDistanceMatrixDevice.
+// It returns the function's outputs by name: Y (data).
+func SpatialDistanceMatrix(x Array, y Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceMatrix.call([]fnArray{{"x", x, 2}, {"y", y, 2}}, opts)
+}
+
+// SpatialDistanceMatrixP sets p: The order of the norm (above 0; inf: the largest difference). Default: 2.
+func SpatialDistanceMatrixP(v float64) Option { return With("p", Float(v)) }
+
+// SpatialDistanceMatrixThreshold sets threshold: Accepted for SciPy's signature: it chooses SciPy's memory layout, not the answer. Default: 1000000.
+func SpatialDistanceMatrixThreshold(v int64) Option { return With("threshold", Int(v)) }
+
+// SpatialDistanceMatrixDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceMatrixDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceMatrixDeviceNone sets device to None.
+func SpatialDistanceMatrixDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialProcrustes = &function{path: "spatial.procrustes"}
+
+// SpatialProcrustes is spatial.procrustes: Compare two sets of points up to shift, scale, rotation and reflection (scipy.spatial.procrustes): both are centered and brought to unit size, the second is turned and scaled onto the first as closely as possible, and the disparity is the sum of the squared differences left. Computed in float32. Example: for [[1, 3], [1, 2], [1, 1], [2, 1]] and [[4, -2], [4, -4], [4, -6], [2, -6]], its mirror image at twice the size, the disparity is 0.
+// Its arrays: data1 (F32); data2 (F32).
+// Its options: SpatialProcrustesDevice.
+// It returns the function's outputs by name: mtx1 (data), mtx2 (data), disparity (data).
+func SpatialProcrustes(data1 Array, data2 Array, opts ...Option) (Outputs, error) {
+	return fnSpatialProcrustes.call([]fnArray{{"data1", data1, rankAsGiven}, {"data2", data2, rankAsGiven}}, opts)
+}
+
+// SpatialProcrustesDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
+func SpatialProcrustesDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialProcrustesDeviceNone sets device to None.
+func SpatialProcrustesDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialConvexHull = &function{path: "spatial.ConvexHull"}
+
+// SpatialConvexHull is spatial.ConvexHull: The convex hull of points in two or more dimensions (scipy.spatial.ConvexHull, as a function whose result holds the class's attributes). simplices are the hull's facets (edges in the plane, triangles in space, a flat face with more corners in several), each row's points ascending and the rows in lexicographic order; neighbors[i, k] is the facet across from the k-th point of facet i. Whether a point lies on a facet is decided exactly, and only true corners are vertices. In the plane area is the perimeter and volume the area, as in SciPy. A GPU library computes hulls of up to eight dimensions on the device; above that it uses the CPU and a warning says so. Example: the vertices of [[0, 0], [2, 0], [2, 2], [0, 2], [1, 1]] are [0, 1, 2, 3], the area 8 and the volume 4.
+// Its arrays: points (F64).
+// Its options: SpatialConvexHullIncremental, SpatialConvexHullQhullOptions, SpatialConvexHullDevice.
+// It returns the function's outputs by name: vertices (data), simplices (data), neighbors (data), equations (data), area (data), volume (data).
+func SpatialConvexHull(points Array, opts ...Option) (Outputs, error) {
+	return fnSpatialConvexHull.call([]fnArray{{"points", points, 2}}, opts)
+}
+
+// SpatialConvexHullIncremental sets incremental: False only: the result takes no further points. Default: False.
+func SpatialConvexHullIncremental(v bool) Option { return With("incremental", Bool(v)) }
+
+// SpatialConvexHullQhullOptions sets qhull_options: None only: Qhull is not used. Default: None.
+func SpatialConvexHullQhullOptions(v string) Option { return With("qhull_options", Str(v)) }
+
+// SpatialConvexHullQhullOptionsNone sets qhull_options to None.
+func SpatialConvexHullQhullOptionsNone() Option { return With("qhull_options", None()) }
+
+// SpatialConvexHullDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
+func SpatialConvexHullDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialConvexHullDeviceNone sets device to None.
+func SpatialConvexHullDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDelaunay = &function{path: "spatial.Delaunay"}
+
+// SpatialDelaunay is spatial.Delaunay: The Delaunay triangulation of points in two or more dimensions (scipy.spatial.Delaunay, as a function whose result holds the class's attributes): simplices whose circumscribed sphere holds no point inside. Rows are in lexicographic order of their points; in the plane each triangle is given counterclockwise from its lowest point. neighbors[i, k] is the simplex across from the k-th point of simplex i, -1 for none. Every test is exact; points on one empty sphere are triangulated in one fixed way. A point given twice is a corner once. With furthest_site=True the simplices are those whose sphere holds every point. A GPU library computes it on the device for points of up to seven dimensions; above that it uses the CPU and a warning says so. Example: the simplices of [[0, 0], [4, 0], [0, 4], [1, 1]] are [[0, 1, 3], [0, 3, 2], [1, 2, 3]].
+// Its arrays: points (F64).
+// Its options: SpatialDelaunayFurthestSite, SpatialDelaunayIncremental, SpatialDelaunayQhullOptions, SpatialDelaunayDevice.
+// It returns the function's outputs by name: simplices (data), neighbors (data), convex_hull (data), vertex_to_simplex (data), vertex_neighbor_indptr (data), vertex_neighbor_indices (data).
+func SpatialDelaunay(points Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDelaunay.call([]fnArray{{"points", points, 2}}, opts)
+}
+
+// SpatialDelaunayFurthestSite sets furthest_site (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): The farthest-site form: simplices whose circumscribed sphere holds every point, and the regions of what lies farthest from a point. Only corners of the points' hull take part. Default: False.
+func SpatialDelaunayFurthestSite(v Value) Option { return With("furthest_site", v) }
+
+// SpatialDelaunayIncremental sets incremental: False only: the result takes no further points. Default: False.
+func SpatialDelaunayIncremental(v bool) Option { return With("incremental", Bool(v)) }
+
+// SpatialDelaunayQhullOptions sets qhull_options: None only: Qhull is not used. Default: None.
+func SpatialDelaunayQhullOptions(v string) Option { return With("qhull_options", Str(v)) }
+
+// SpatialDelaunayQhullOptionsNone sets qhull_options to None.
+func SpatialDelaunayQhullOptionsNone() Option { return With("qhull_options", None()) }
+
+// SpatialDelaunayDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
+func SpatialDelaunayDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDelaunayDeviceNone sets device to None.
+func SpatialDelaunayDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialVoronoi = &function{path: "spatial.Voronoi"}
+
+// SpatialVoronoi is spatial.Voronoi: The Voronoi diagram of points in two or more dimensions (scipy.spatial.Voronoi, as a function whose result holds the class's attributes). vertices are the points as far from three or more (in space four or more) of the given points as from no nearer one; a ridge lies between the two points of ridge_points; a region is what lies nearest to a point. SciPy's lists of lists ridge_vertices and regions are given as one array each with the places where the lists begin: list k is a[indptr[k]:indptr[k + 1]]; -1 stands for a vertex at infinity and comes first. regions are in the order of the points. In the plane a region's vertices are in order around it, in space a ridge's. With furthest_site=True a region is what lies farthest from a point (empty for a point inside the hull). The simplices behind it are found exactly. A GPU library computes it on the device for points of up to seven dimensions; above that it uses the CPU and a warning says so. Example: for [[0, 0], [4, 0], [0, 4], [1, 1]] the vertices are [[2, -1], [-1, 2], [3.5, 3.5]].
+// Its arrays: points (F64).
+// Its options: SpatialVoronoiFurthestSite, SpatialVoronoiIncremental, SpatialVoronoiQhullOptions, SpatialVoronoiDevice.
+// It returns the function's outputs by name: vertices (data), ridge_points (data), ridge_vertices (data), ridge_indptr (data), regions (data), region_indptr (data).
+func SpatialVoronoi(points Array, opts ...Option) (Outputs, error) {
+	return fnSpatialVoronoi.call([]fnArray{{"points", points, 2}}, opts)
+}
+
+// SpatialVoronoiFurthestSite sets furthest_site (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): The farthest-site form: simplices whose circumscribed sphere holds every point, and the regions of what lies farthest from a point. Only corners of the points' hull take part. Default: False.
+func SpatialVoronoiFurthestSite(v Value) Option { return With("furthest_site", v) }
+
+// SpatialVoronoiIncremental sets incremental: False only: the result takes no further points. Default: False.
+func SpatialVoronoiIncremental(v bool) Option { return With("incremental", Bool(v)) }
+
+// SpatialVoronoiQhullOptions sets qhull_options: None only: Qhull is not used. Default: None.
+func SpatialVoronoiQhullOptions(v string) Option { return With("qhull_options", Str(v)) }
+
+// SpatialVoronoiQhullOptionsNone sets qhull_options to None.
+func SpatialVoronoiQhullOptionsNone() Option { return With("qhull_options", None()) }
+
+// SpatialVoronoiDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
+func SpatialVoronoiDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialVoronoiDeviceNone sets device to None.
+func SpatialVoronoiDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceEuclidean = &function{path: "spatial.distance.euclidean"}
+
+// SpatialDistanceEuclidean is spatial.distance.euclidean: The Euclidean distance of two vectors, the root of the (weighted) sum of squared differences (scipy.spatial.distance.euclidean). Example: euclidean([0, 0], [3, 4]) is 5.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceEuclideanDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceEuclidean(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceEuclidean.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceEuclideanDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceEuclideanDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceEuclideanDeviceNone sets device to None.
+func SpatialDistanceEuclideanDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceSqeuclidean = &function{path: "spatial.distance.sqeuclidean"}
+
+// SpatialDistanceSqeuclidean is spatial.distance.sqeuclidean: The squared Euclidean distance of two vectors (scipy.spatial.distance.sqeuclidean). Example: sqeuclidean([0, 0], [3, 4]) is 25.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceSqeuclideanDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceSqeuclidean(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceSqeuclidean.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceSqeuclideanDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceSqeuclideanDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceSqeuclideanDeviceNone sets device to None.
+func SpatialDistanceSqeuclideanDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceCityblock = &function{path: "spatial.distance.cityblock"}
+
+// SpatialDistanceCityblock is spatial.distance.cityblock: The city block (Manhattan) distance of two vectors, the (weighted) sum of absolute differences (scipy.spatial.distance.cityblock). Example: cityblock([0, 0], [3, 4]) is 7.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceCityblockDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceCityblock(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceCityblock.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceCityblockDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceCityblockDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceCityblockDeviceNone sets device to None.
+func SpatialDistanceCityblockDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceChebyshev = &function{path: "spatial.distance.chebyshev"}
+
+// SpatialDistanceChebyshev is spatial.distance.chebyshev: The Chebyshev distance of two vectors, the largest absolute difference (scipy.spatial.distance.chebyshev); an element of weight 0 is left out. Example: chebyshev([0, 0], [3, 4]) is 4.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceChebyshevDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceChebyshev(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceChebyshev.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceChebyshevDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceChebyshevDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceChebyshevDeviceNone sets device to None.
+func SpatialDistanceChebyshevDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceMinkowski = &function{path: "spatial.distance.minkowski"}
+
+// SpatialDistanceMinkowski is spatial.distance.minkowski: The Minkowski distance of two vectors, the p-th root of the (weighted) sum of p-th powers of absolute differences (scipy.spatial.distance.minkowski). Example: minkowski([0, 0], [3, 4], 1) is 7.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceMinkowskiP, SpatialDistanceMinkowskiDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceMinkowski(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceMinkowski.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceMinkowskiP sets p: The order of the norm (above 0; inf: the largest difference). Default: 2.
+func SpatialDistanceMinkowskiP(v float64) Option { return With("p", Float(v)) }
+
+// SpatialDistanceMinkowskiDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceMinkowskiDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceMinkowskiDeviceNone sets device to None.
+func SpatialDistanceMinkowskiDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceCosine = &function{path: "spatial.distance.cosine"}
+
+// SpatialDistanceCosine is spatial.distance.cosine: The cosine distance of two vectors, 1 less the cosine of their angle (scipy.spatial.distance.cosine). NaN when one of them is zero. Example: cosine([1, 0], [0, 1]) is 1.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceCosineDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceCosine(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceCosine.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceCosineDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceCosineDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceCosineDeviceNone sets device to None.
+func SpatialDistanceCosineDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceCorrelation = &function{path: "spatial.distance.correlation"}
+
+// SpatialDistanceCorrelation is spatial.distance.correlation: The correlation distance of two vectors, 1 less their (weighted) correlation coefficient (scipy.spatial.distance.correlation). NaN when one of them is constant. Example: correlation([1, 2, 3], [1, 3, 2]) is 0.5.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceCorrelationCentered, SpatialDistanceCorrelationDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceCorrelation(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceCorrelation.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceCorrelationCentered sets centered (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Take the means off first; False: the cosine distance. Default: True.
+func SpatialDistanceCorrelationCentered(v Value) Option { return With("centered", v) }
+
+// SpatialDistanceCorrelationDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceCorrelationDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceCorrelationDeviceNone sets device to None.
+func SpatialDistanceCorrelationDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceCanberra = &function{path: "spatial.distance.canberra"}
+
+// SpatialDistanceCanberra is spatial.distance.canberra: The Canberra distance of two vectors, the (weighted) sum of |u - v| / (|u| + |v|), a pair of zeros counting 0 (scipy.spatial.distance.canberra). Example: canberra([1, 3], [3, 1]) is 1.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceCanberraDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceCanberra(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceCanberra.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceCanberraDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceCanberraDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceCanberraDeviceNone sets device to None.
+func SpatialDistanceCanberraDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceBraycurtis = &function{path: "spatial.distance.braycurtis"}
+
+// SpatialDistanceBraycurtis is spatial.distance.braycurtis: The Bray-Curtis distance of two vectors, the (weighted) sum of |u - v| over that of |u + v| (scipy.spatial.distance.braycurtis). Example: braycurtis([1, 3], [3, 1]) is 0.5.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceBraycurtisDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceBraycurtis(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceBraycurtis.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceBraycurtisDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceBraycurtisDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceBraycurtisDeviceNone sets device to None.
+func SpatialDistanceBraycurtisDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceJensenshannon = &function{path: "spatial.distance.jensenshannon"}
+
+// SpatialDistanceJensenshannon is spatial.distance.jensenshannon: The Jensen-Shannon distance of two probability vectors, the root of their Jensen-Shannon divergence; of two arrays, the distance of each pair of vectors along `axis` (scipy.spatial.distance.jensenshannon). Example: jensenshannon([1, 0], [0, 1], 2.0) is 1.
+// Its arrays: p (F32/BOOL); q (F32/BOOL).
+// Its options: SpatialDistanceJensenshannonBase, SpatialDistanceJensenshannonAxis, SpatialDistanceJensenshannonKeepdims, SpatialDistanceJensenshannonDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceJensenshannon(p Array, q Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceJensenshannon.call([]fnArray{{"p", p, rankAsGiven}, {"q", q, rankAsGiven}}, opts)
+}
+
+// SpatialDistanceJensenshannonBase sets base: The base of the logarithm, above 1; None: e. Default: None.
+func SpatialDistanceJensenshannonBase(v float64) Option { return With("base", Float(v)) }
+
+// SpatialDistanceJensenshannonBaseNone sets base to None.
+func SpatialDistanceJensenshannonBaseNone() Option { return With("base", None()) }
+
+// SpatialDistanceJensenshannonAxis sets axis: The axis the vectors run along; a negative one counts from the end (arrays of two different ranks need a negative one). Default: 0.
+func SpatialDistanceJensenshannonAxis(v int64) Option { return With("axis", Int(v)) }
+
+// SpatialDistanceJensenshannonKeepdims sets keepdims (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Keep `axis` in the answer's shape, with one value along it. Default: False.
+func SpatialDistanceJensenshannonKeepdims(v Value) Option { return With("keepdims", v) }
+
+// SpatialDistanceJensenshannonDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceJensenshannonDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceJensenshannonDeviceNone sets device to None.
+func SpatialDistanceJensenshannonDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceSeuclidean = &function{path: "spatial.distance.seuclidean"}
+
+// SpatialDistanceSeuclidean is spatial.distance.seuclidean: The standardized Euclidean distance of two vectors, each squared difference over its element's variance (scipy.spatial.distance.seuclidean). Example: seuclidean([0, 0], [3, 4], [9, 4]) is 2.236068.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); vArg (F32).
+// Its options: SpatialDistanceSeuclideanDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceSeuclidean(u Array, v Array, vArg Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceSeuclidean.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"V", vArg, 1}}, opts)
+}
+
+// SpatialDistanceSeuclideanDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceSeuclideanDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceSeuclideanDeviceNone sets device to None.
+func SpatialDistanceSeuclideanDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceMahalanobis = &function{path: "spatial.distance.mahalanobis"}
+
+// SpatialDistanceMahalanobis is spatial.distance.mahalanobis: The Mahalanobis distance of two vectors, the root of (u - v) VI (u - v) (scipy.spatial.distance.mahalanobis). Example: mahalanobis([0, 0], [3, 4], [[1, 0], [0, 0.25]]) is 3.6055512.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); vI (F32).
+// Its options: SpatialDistanceMahalanobisDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceMahalanobis(u Array, v Array, vI Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceMahalanobis.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"VI", vI, 2}}, opts)
+}
+
+// SpatialDistanceMahalanobisDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceMahalanobisDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceMahalanobisDeviceNone sets device to None.
+func SpatialDistanceMahalanobisDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceHamming = &function{path: "spatial.distance.hamming"}
+
+// SpatialDistanceHamming is spatial.distance.hamming: The Hamming distance of two vectors, the (weighted) share of elements that differ (scipy.spatial.distance.hamming). Example: hamming([1, 0, 0, 1], [1, 1, 0, 0]) is 0.5.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceHammingDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceHamming(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceHamming.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceHammingDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceHammingDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceHammingDeviceNone sets device to None.
+func SpatialDistanceHammingDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceJaccard = &function{path: "spatial.distance.jaccard"}
+
+// SpatialDistanceJaccard is spatial.distance.jaccard: The Jaccard distance of two vectors, the elements that differ over those not zero in both (scipy.spatial.distance.jaccard). Example: jaccard([1, 0, 0], [1, 1, 0]) is 0.5.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceJaccardDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceJaccard(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceJaccard.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceJaccardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceJaccardDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceJaccardDeviceNone sets device to None.
+func SpatialDistanceJaccardDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceDice = &function{path: "spatial.distance.dice"}
+
+// SpatialDistanceDice is spatial.distance.dice: The Dice distance of two boolean vectors, the elements that differ over the trues of both (scipy.spatial.distance.dice). Example: dice([1, 0, 0], [1, 1, 0]) is 0.33333333.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceDiceDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceDice(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceDice.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceDiceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceDiceDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceDiceDeviceNone sets device to None.
+func SpatialDistanceDiceDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceRogerstanimoto = &function{path: "spatial.distance.rogerstanimoto"}
+
+// SpatialDistanceRogerstanimoto is spatial.distance.rogerstanimoto: The Rogers-Tanimoto distance of two boolean vectors: 2 R / (S + 2 R), R elements that differ and S that agree (scipy.spatial.distance.rogerstanimoto). Example: rogerstanimoto([1, 0, 0], [1, 1, 0]) is 0.5.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceRogerstanimotoDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceRogerstanimoto(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceRogerstanimoto.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceRogerstanimotoDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceRogerstanimotoDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceRogerstanimotoDeviceNone sets device to None.
+func SpatialDistanceRogerstanimotoDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceRussellrao = &function{path: "spatial.distance.russellrao"}
+
+// SpatialDistanceRussellrao is spatial.distance.russellrao: The Russell-Rao distance of two boolean vectors, the share of elements not true in both (scipy.spatial.distance.russellrao). Example: russellrao([1, 0, 0], [1, 1, 0]) is 0.66666667.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceRussellraoDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceRussellrao(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceRussellrao.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceRussellraoDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceRussellraoDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceRussellraoDeviceNone sets device to None.
+func SpatialDistanceRussellraoDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceSokalsneath = &function{path: "spatial.distance.sokalsneath"}
+
+// SpatialDistanceSokalsneath is spatial.distance.sokalsneath: The Sokal-Sneath distance of two boolean vectors: 2 R / (T + 2 R), R elements that differ and T true in both (scipy.spatial.distance.sokalsneath). Example: sokalsneath([1, 0, 0], [1, 1, 0]) is 0.66666667.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceSokalsneathDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceSokalsneath(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceSokalsneath.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceSokalsneathDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceSokalsneathDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceSokalsneathDeviceNone sets device to None.
+func SpatialDistanceSokalsneathDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialDistanceYule = &function{path: "spatial.distance.yule"}
+
+// SpatialDistanceYule is spatial.distance.yule: The Yule distance of two boolean vectors: 2 a b / (t f + a b), t and f elements true and false in both, a and b true in the first and in the second alone (scipy.spatial.distance.yule). Example: yule([1, 1, 0, 0], [1, 0, 1, 0]) is 1.
+// Its arrays: u (F32/BOOL); v (F32/BOOL); w (F32, nil: not given).
+// Its options: SpatialDistanceYuleDevice.
+// It returns the function's outputs by name: distance (data).
+func SpatialDistanceYule(u Array, v Array, w Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDistanceYule.call([]fnArray{{"u", u, 1}, {"v", v, 1}, {"w", w, 1}}, opts)
+}
+
+// SpatialDistanceYuleDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func SpatialDistanceYuleDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialDistanceYuleDeviceNone sets device to None.
+func SpatialDistanceYuleDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialErf = &function{path: "special.erf"}
 
@@ -37029,7 +37842,7 @@ func StatsBetaLogpdfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsBetaFit = &function{path: "stats.beta.fit"}
 
-// StatsBetaFit is stats.beta.fit: Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
+// StatsBetaFit is stats.beta.fit: Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
 // Its arrays: data (F32).
 // Its options: StatsBetaFitA, StatsBetaFitB, StatsBetaFitF0, StatsBetaFitF1, StatsBetaFitFloc, StatsBetaFitFscale, StatsBetaFitLoc, StatsBetaFitScale, StatsBetaFitMethod, StatsBetaFitDevice.
 // It returns the function's outputs by name: a (data), b (data), loc (data), scale (data).
@@ -38007,7 +38820,7 @@ func StatsCauchyRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsCauchyFit = &function{path: "stats.cauchy.fit"}
 
-// StatsCauchyFit is stats.cauchy.fit: Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
+// StatsCauchyFit is stats.cauchy.fit: Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to; where half of the data or more are one value the likelihood has no maximum and the answer is where SciPy's search ends, that value and a scale near 0. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
 // Its arrays: data (F32).
 // Its options: StatsCauchyFitFloc, StatsCauchyFitFscale, StatsCauchyFitLoc, StatsCauchyFitScale, StatsCauchyFitMethod, StatsCauchyFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
@@ -38516,7 +39329,7 @@ func StatsChi2LogpdfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsChi2Fit = &function{path: "stats.chi2.fit"}
 
-// StatsChi2Fit is stats.chi2.fit: Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
+// StatsChi2Fit is stats.chi2.fit: Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
 // Its arrays: data (F32).
 // Its options: StatsChi2FitDf, StatsChi2FitF0, StatsChi2FitFloc, StatsChi2FitFscale, StatsChi2FitLoc, StatsChi2FitScale, StatsChi2FitMethod, StatsChi2FitDevice.
 // It returns the function's outputs by name: df (data), loc (data), scale (data).
@@ -38781,7 +39594,7 @@ func StatsChi2RvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsChiFit = &function{path: "stats.chi.fit"}
 
-// StatsChiFit is stats.chi.fit: Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
+// StatsChiFit is stats.chi.fit: Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
 // Its arrays: data (F32).
 // Its options: StatsChiFitDf, StatsChiFitF0, StatsChiFitFloc, StatsChiFitFscale, StatsChiFitLoc, StatsChiFitScale, StatsChiFitMethod, StatsChiFitDevice.
 // It returns the function's outputs by name: df (data), loc (data), scale (data).
@@ -39466,7 +40279,7 @@ func StatsExponRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponFit = &function{path: "stats.expon.fit"}
 
-// StatsExponFit is stats.expon.fit: Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
+// StatsExponFit is stats.expon.fit: Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
 // Its arrays: data (F32).
 // Its options: StatsExponFitFloc, StatsExponFitFscale, StatsExponFitLoc, StatsExponFitScale, StatsExponFitMethod, StatsExponFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
@@ -39847,7 +40660,7 @@ func StatsExponpowRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponpowFit = &function{path: "stats.exponpow.fit"}
 
-// StatsExponpowFit is stats.exponpow.fit: Estimate of the parameters of the exponential power distribution from data, as scipy.stats.exponpow.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponpow.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
+// StatsExponpowFit is stats.exponpow.fit: Estimate of the parameters of the exponential power distribution from data, as scipy.stats.exponpow.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponpow.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
 // Its arrays: data (F32).
 // Its options: StatsExponpowFitB, StatsExponpowFitF0, StatsExponpowFitFloc, StatsExponpowFitFscale, StatsExponpowFitLoc, StatsExponpowFitScale, StatsExponpowFitMethod, StatsExponpowFitDevice.
 // It returns the function's outputs by name: b (data), loc (data), scale (data).
@@ -40240,7 +41053,7 @@ func StatsExponweibRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponweibFit = &function{path: "stats.exponweib.fit"}
 
-// StatsExponweibFit is stats.exponweib.fit: Estimate of the parameters of the exponentiated Weibull distribution from data, as scipy.stats.exponweib.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponweib.fit([1.0, 7.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places.
+// StatsExponweibFit is stats.exponweib.fit: Estimate of the parameters of the exponentiated Weibull distribution from data, as scipy.stats.exponweib.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponweib.fit([1.0, 7.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places.
 // Its arrays: data (F32).
 // Its options: StatsExponweibFitA, StatsExponweibFitC, StatsExponweibFitF0, StatsExponweibFitF1, StatsExponweibFitFloc, StatsExponweibFitFscale, StatsExponweibFitLoc, StatsExponweibFitScale, StatsExponweibFitMethod, StatsExponweibFitDevice.
 // It returns the function's outputs by name: a (data), c (data), loc (data), scale (data).
@@ -40451,7 +41264,7 @@ func StatsFLogpdfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsFFit = &function{path: "stats.f.fit"}
 
-// StatsFFit is stats.f.fit: Estimate of the parameters of the F distribution from data, as scipy.stats.f.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.f.fit([1.0, 4.0], f0=2.0, f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places.
+// StatsFFit is stats.f.fit: Estimate of the parameters of the F distribution from data, as scipy.stats.f.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.f.fit([1.0, 4.0], f0=2.0, f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places.
 // Its arrays: data (F32).
 // Its options: StatsFFitDfn, StatsFFitDfd, StatsFFitF0, StatsFFitF1, StatsFFitFloc, StatsFFitFscale, StatsFFitLoc, StatsFFitScale, StatsFFitMethod, StatsFFitDevice.
 // It returns the function's outputs by name: dfn (data), dfd (data), loc (data), scale (data).
@@ -41050,7 +41863,7 @@ func StatsFiskRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsFiskFit = &function{path: "stats.fisk.fit"}
 
-// StatsFiskFit is stats.fisk.fit: Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
+// StatsFiskFit is stats.fisk.fit: Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
 // Its arrays: data (F32).
 // Its options: StatsFiskFitC, StatsFiskFitF0, StatsFiskFitFloc, StatsFiskFitFscale, StatsFiskFitLoc, StatsFiskFitScale, StatsFiskFitMethod, StatsFiskFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
@@ -41249,7 +42062,7 @@ func StatsGammaLogpdfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGammaFit = &function{path: "stats.gamma.fit"}
 
-// StatsGammaFit is stats.gamma.fit: Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
+// StatsGammaFit is stats.gamma.fit: Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
 // Its arrays: data (F32).
 // Its options: StatsGammaFitA, StatsGammaFitF0, StatsGammaFitFloc, StatsGammaFitFscale, StatsGammaFitLoc, StatsGammaFitScale, StatsGammaFitMethod, StatsGammaFitDevice.
 // It returns the function's outputs by name: a (data), loc (data), scale (data).
@@ -41836,7 +42649,7 @@ func StatsGenextremeRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGenextremeFit = &function{path: "stats.genextreme.fit"}
 
-// StatsGenextremeFit is stats.genextreme.fit: Estimate of the parameters of the generalized extreme value distribution from data, as scipy.stats.genextreme.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c above 1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0) is (0.0, log(3 / 2), 1.0) to three places.
+// StatsGenextremeFit is stats.genextreme.fit: Estimate of the parameters of the generalized extreme value distribution from data, as scipy.stats.genextreme.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c above 1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0) is (0.0, log(3 / 2), 1.0) to three places.
 // Its arrays: data (F32).
 // Its options: StatsGenextremeFitC, StatsGenextremeFitF0, StatsGenextremeFitFloc, StatsGenextremeFitFscale, StatsGenextremeFitLoc, StatsGenextremeFitScale, StatsGenextremeFitMethod, StatsGenextremeFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
@@ -42229,7 +43042,7 @@ func StatsGenparetoRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGenparetoFit = &function{path: "stats.genpareto.fit"}
 
-// StatsGenparetoFit is stats.genpareto.fit: Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
+// StatsGenparetoFit is stats.genpareto.fit: Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
 // Its arrays: data (F32).
 // Its options: StatsGenparetoFitC, StatsGenparetoFitF0, StatsGenparetoFitFloc, StatsGenparetoFitFscale, StatsGenparetoFitLoc, StatsGenparetoFitScale, StatsGenparetoFitMethod, StatsGenparetoFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
@@ -42769,7 +43582,7 @@ func StatsGompertzRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGompertzFit = &function{path: "stats.gompertz.fit"}
 
-// StatsGompertzFit is stats.gompertz.fit: Estimate of the parameters of the Gompertz distribution from data, as scipy.stats.gompertz.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for many samples the likelihood has no maximum at a finite scale: the search ends at its limit of evaluations). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gompertz.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
+// StatsGompertzFit is stats.gompertz.fit: Estimate of the parameters of the Gompertz distribution from data, as scipy.stats.gompertz.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for many samples the likelihood has no maximum at a finite scale: the search ends at its limit of evaluations). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gompertz.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
 // Its arrays: data (F32).
 // Its options: StatsGompertzFitC, StatsGompertzFitF0, StatsGompertzFitFloc, StatsGompertzFitFscale, StatsGompertzFitLoc, StatsGompertzFitScale, StatsGompertzFitMethod, StatsGompertzFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
@@ -43307,7 +44120,7 @@ func StatsGumbelLRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGumbelLFit = &function{path: "stats.gumbel_l.fit"}
 
-// StatsGumbelLFit is stats.gumbel_l.fit: Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+// StatsGumbelLFit is stats.gumbel_l.fit: Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
 // Its arrays: data (F32).
 // Its options: StatsGumbelLFitFloc, StatsGumbelLFitFscale, StatsGumbelLFitLoc, StatsGumbelLFitScale, StatsGumbelLFitMethod, StatsGumbelLFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
@@ -43688,7 +44501,7 @@ func StatsGumbelRRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGumbelRFit = &function{path: "stats.gumbel_r.fit"}
 
-// StatsGumbelRFit is stats.gumbel_r.fit: Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+// StatsGumbelRFit is stats.gumbel_r.fit: Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
 // Its arrays: data (F32).
 // Its options: StatsGumbelRFitFloc, StatsGumbelRFitFscale, StatsGumbelRFitLoc, StatsGumbelRFitScale, StatsGumbelRFitMethod, StatsGumbelRFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
@@ -44069,7 +44882,7 @@ func StatsHalfcauchyRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsHalfcauchyFit = &function{path: "stats.halfcauchy.fit"}
 
-// StatsHalfcauchyFit is stats.halfcauchy.fit: Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
+// StatsHalfcauchyFit is stats.halfcauchy.fit: Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
 // Its arrays: data (F32).
 // Its options: StatsHalfcauchyFitFloc, StatsHalfcauchyFitFscale, StatsHalfcauchyFitLoc, StatsHalfcauchyFitScale, StatsHalfcauchyFitMethod, StatsHalfcauchyFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
@@ -44450,7 +45263,7 @@ func StatsHalfnormRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsHalfnormFit = &function{path: "stats.halfnorm.fit"}
 
-// StatsHalfnormFit is stats.halfnorm.fit: Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
+// StatsHalfnormFit is stats.halfnorm.fit: Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
 // Its arrays: data (F32).
 // Its options: StatsHalfnormFitFloc, StatsHalfnormFitFscale, StatsHalfnormFitLoc, StatsHalfnormFitScale, StatsHalfnormFitMethod, StatsHalfnormFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
@@ -44978,7 +45791,7 @@ func StatsInvgammaRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsInvgammaFit = &function{path: "stats.invgamma.fit"}
 
-// StatsInvgammaFit is stats.invgamma.fit: Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
+// StatsInvgammaFit is stats.invgamma.fit: Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
 // Its arrays: data (F32).
 // Its options: StatsInvgammaFitA, StatsInvgammaFitF0, StatsInvgammaFitFloc, StatsInvgammaFitFscale, StatsInvgammaFitLoc, StatsInvgammaFitScale, StatsInvgammaFitMethod, StatsInvgammaFitDevice.
 // It returns the function's outputs by name: a (data), loc (data), scale (data).
@@ -45371,7 +46184,7 @@ func StatsInvgaussRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsInvgaussFit = &function{path: "stats.invgauss.fit"}
 
-// StatsInvgaussFit is stats.invgauss.fit: Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
+// StatsInvgaussFit is stats.invgauss.fit: Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
 // Its arrays: data (F32).
 // Its options: StatsInvgaussFitMu, StatsInvgaussFitF0, StatsInvgaussFitFloc, StatsInvgaussFitFscale, StatsInvgaussFitLoc, StatsInvgaussFitScale, StatsInvgaussFitMethod, StatsInvgaussFitDevice.
 // It returns the function's outputs by name: mu (data), loc (data), scale (data).
@@ -45903,7 +46716,7 @@ func StatsJohnsonsbRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsJohnsonsbFit = &function{path: "stats.johnsonsb.fit"}
 
-// StatsJohnsonsbFit is stats.johnsonsb.fit: Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
+// StatsJohnsonsbFit is stats.johnsonsb.fit: Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
 // Its arrays: data (F32).
 // Its options: StatsJohnsonsbFitA, StatsJohnsonsbFitB, StatsJohnsonsbFitF0, StatsJohnsonsbFitF1, StatsJohnsonsbFitFloc, StatsJohnsonsbFitFscale, StatsJohnsonsbFitLoc, StatsJohnsonsbFitScale, StatsJohnsonsbFitMethod, StatsJohnsonsbFitDevice.
 // It returns the function's outputs by name: a (data), b (data), loc (data), scale (data).
@@ -46308,7 +47121,7 @@ func StatsJohnsonsuRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsJohnsonsuFit = &function{path: "stats.johnsonsu.fit"}
 
-// StatsJohnsonsuFit is stats.johnsonsu.fit: Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
+// StatsJohnsonsuFit is stats.johnsonsu.fit: Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
 // Its arrays: data (F32).
 // Its options: StatsJohnsonsuFitA, StatsJohnsonsuFitB, StatsJohnsonsuFitF0, StatsJohnsonsuFitF1, StatsJohnsonsuFitFloc, StatsJohnsonsuFitFscale, StatsJohnsonsuFitLoc, StatsJohnsonsuFitScale, StatsJohnsonsuFitMethod, StatsJohnsonsuFitDevice.
 // It returns the function's outputs by name: a (data), b (data), loc (data), scale (data).
@@ -46713,7 +47526,7 @@ func StatsLaplaceRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLaplaceFit = &function{path: "stats.laplace.fit"}
 
-// StatsLaplaceFit is stats.laplace.fit: Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
+// StatsLaplaceFit is stats.laplace.fit: Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
 // Its arrays: data (F32).
 // Its options: StatsLaplaceFitFloc, StatsLaplaceFitFscale, StatsLaplaceFitLoc, StatsLaplaceFitScale, StatsLaplaceFitMethod, StatsLaplaceFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
@@ -47094,7 +47907,7 @@ func StatsLoggammaRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLoggammaFit = &function{path: "stats.loggamma.fit"}
 
-// StatsLoggammaFit is stats.loggamma.fit: Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
+// StatsLoggammaFit is stats.loggamma.fit: Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
 // Its arrays: data (F32).
 // Its options: StatsLoggammaFitC, StatsLoggammaFitF0, StatsLoggammaFitFloc, StatsLoggammaFitFscale, StatsLoggammaFitLoc, StatsLoggammaFitScale, StatsLoggammaFitMethod, StatsLoggammaFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
@@ -47487,7 +48300,7 @@ func StatsLogisticRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLogisticFit = &function{path: "stats.logistic.fit"}
 
-// StatsLogisticFit is stats.logistic.fit: Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
+// StatsLogisticFit is stats.logistic.fit: Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
 // Its arrays: data (F32).
 // Its options: StatsLogisticFitFloc, StatsLogisticFitFscale, StatsLogisticFitLoc, StatsLogisticFitScale, StatsLogisticFitMethod, StatsLogisticFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
@@ -47868,7 +48681,7 @@ func StatsLoglaplaceRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLoglaplaceFit = &function{path: "stats.loglaplace.fit"}
 
-// StatsLoglaplaceFit is stats.loglaplace.fit: Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
+// StatsLoglaplaceFit is stats.loglaplace.fit: Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
 // Its arrays: data (F32).
 // Its options: StatsLoglaplaceFitC, StatsLoglaplaceFitF0, StatsLoglaplaceFitFloc, StatsLoglaplaceFitFscale, StatsLoglaplaceFitLoc, StatsLoglaplaceFitScale, StatsLoglaplaceFitMethod, StatsLoglaplaceFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
@@ -48261,7 +49074,7 @@ func StatsLognormRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLognormFit = &function{path: "stats.lognorm.fit"}
 
-// StatsLognormFit is stats.lognorm.fit: Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
+// StatsLognormFit is stats.lognorm.fit: Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
 // Its arrays: data (F32).
 // Its options: StatsLognormFitS, StatsLognormFitF0, StatsLognormFitFloc, StatsLognormFitFscale, StatsLognormFitLoc, StatsLognormFitScale, StatsLognormFitMethod, StatsLognormFitDevice.
 // It returns the function's outputs by name: s (data), loc (data), scale (data).
@@ -48724,7 +49537,7 @@ func StatsMaxwellRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsMaxwellFit = &function{path: "stats.maxwell.fit"}
 
-// StatsMaxwellFit is stats.maxwell.fit: Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
+// StatsMaxwellFit is stats.maxwell.fit: Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
 // Its arrays: data (F32).
 // Its options: StatsMaxwellFitFloc, StatsMaxwellFitFscale, StatsMaxwellFitLoc, StatsMaxwellFitScale, StatsMaxwellFitMethod, StatsMaxwellFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
@@ -49817,7 +50630,7 @@ func StatsNcfRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNcfFit = &function{path: "stats.ncf.fit"}
 
-// StatsNcfFit is stats.ncf.fit: Estimate of the parameters of the noncentral F distribution from data, as scipy.stats.ncf.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncf.fit([1.0, 4.0], f0=2.0, f1=2.0, f2=0.0, floc=0) is (2.0, 2.0, 0.0, 0.0, 2.0) to three places.
+// StatsNcfFit is stats.ncf.fit: Estimate of the parameters of the noncentral F distribution from data, as scipy.stats.ncf.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncf.fit([1.0, 4.0], f0=2.0, f1=2.0, f2=0.0, floc=0) is (2.0, 2.0, 0.0, 0.0, 2.0) to three places.
 // Its arrays: data (F32).
 // Its options: StatsNcfFitDfn, StatsNcfFitDfd, StatsNcfFitNc, StatsNcfFitF0, StatsNcfFitF1, StatsNcfFitF2, StatsNcfFitFloc, StatsNcfFitFscale, StatsNcfFitLoc, StatsNcfFitScale, StatsNcfFitMethod, StatsNcfFitDevice.
 // It returns the function's outputs by name: dfn (data), dfd (data), nc (data), loc (data), scale (data).
@@ -50234,7 +51047,7 @@ func StatsNctRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNctFit = &function{path: "stats.nct.fit"}
 
-// StatsNctFit is stats.nct.fit: Estimate of the parameters of the noncentral Student's t distribution from data, as scipy.stats.nct.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places.
+// StatsNctFit is stats.nct.fit: Estimate of the parameters of the noncentral Student's t distribution from data, as scipy.stats.nct.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places.
 // Its arrays: data (F32).
 // Its options: StatsNctFitDf, StatsNctFitNc, StatsNctFitF0, StatsNctFitF1, StatsNctFitFloc, StatsNctFitFscale, StatsNctFitLoc, StatsNctFitScale, StatsNctFitMethod, StatsNctFitDevice.
 // It returns the function's outputs by name: df (data), nc (data), loc (data), scale (data).
@@ -50639,7 +51452,7 @@ func StatsNcx2RvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNcx2Fit = &function{path: "stats.ncx2.fit"}
 
-// StatsNcx2Fit is stats.ncx2.fit: Estimate of the parameters of the noncentral chi-squared distribution from data, as scipy.stats.ncx2.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncx2.fit([2.0, 4.0, 6.0], f0=2.0, f1=0.0, floc=0) is (2.0, 0.0, 0.0, 2.0) to three places.
+// StatsNcx2Fit is stats.ncx2.fit: Estimate of the parameters of the noncentral chi-squared distribution from data, as scipy.stats.ncx2.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncx2.fit([2.0, 4.0, 6.0], f0=2.0, f1=0.0, floc=0) is (2.0, 0.0, 0.0, 2.0) to three places.
 // Its arrays: data (F32).
 // Its options: StatsNcx2FitDf, StatsNcx2FitNc, StatsNcx2FitF0, StatsNcx2FitF1, StatsNcx2FitFloc, StatsNcx2FitFscale, StatsNcx2FitLoc, StatsNcx2FitScale, StatsNcx2FitMethod, StatsNcx2FitDevice.
 // It returns the function's outputs by name: df (data), nc (data), loc (data), scale (data).
@@ -50850,7 +51663,7 @@ func StatsNormLogpdfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNormFit = &function{path: "stats.norm.fit"}
 
-// StatsNormFit is stats.norm.fit: Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
+// StatsNormFit is stats.norm.fit: Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
 // Its arrays: data (F32).
 // Its options: StatsNormFitFloc, StatsNormFitFscale, StatsNormFitLoc, StatsNormFitScale, StatsNormFitMethod, StatsNormFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
@@ -51734,7 +52547,7 @@ func StatsParetoRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsParetoFit = &function{path: "stats.pareto.fit"}
 
-// StatsParetoFit is stats.pareto.fit: Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
+// StatsParetoFit is stats.pareto.fit: Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
 // Its arrays: data (F32).
 // Its options: StatsParetoFitB, StatsParetoFitF0, StatsParetoFitFloc, StatsParetoFitFscale, StatsParetoFitLoc, StatsParetoFitScale, StatsParetoFitMethod, StatsParetoFitDevice.
 // It returns the function's outputs by name: b (data), loc (data), scale (data).
@@ -52274,7 +53087,7 @@ func StatsPowerlawRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsPowerlawFit = &function{path: "stats.powerlaw.fit"}
 
-// StatsPowerlawFit is stats.powerlaw.fit: Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
+// StatsPowerlawFit is stats.powerlaw.fit: Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
 // Its arrays: data (F32).
 // Its options: StatsPowerlawFitA, StatsPowerlawFitF0, StatsPowerlawFitFloc, StatsPowerlawFitFscale, StatsPowerlawFitLoc, StatsPowerlawFitScale, StatsPowerlawFitMethod, StatsPowerlawFitDevice.
 // It returns the function's outputs by name: a (data), loc (data), scale (data).
@@ -53068,7 +53881,7 @@ func StatsRayleighRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsRayleighFit = &function{path: "stats.rayleigh.fit"}
 
-// StatsRayleighFit is stats.rayleigh.fit: Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
+// StatsRayleighFit is stats.rayleigh.fit: Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
 // Its arrays: data (F32).
 // Its options: StatsRayleighFitFloc, StatsRayleighFitFscale, StatsRayleighFitLoc, StatsRayleighFitScale, StatsRayleighFitMethod, StatsRayleighFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
@@ -53200,9 +54013,9 @@ func StatsBootstrapDevices(v Value) Option { return With("devices", v) }
 
 var fnStatsPermutationTest = &function{path: "stats.permutation_test"}
 
-// StatsPermutationTest is stats.permutation_test: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means', 'mean' and 'std' of the first sample), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); permutation_type='pairings' is refused by name. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+// StatsPermutationTest is stats.permutation_test: Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' need two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
 // Its arrays: data (a list of arrays, F32).
-// Its options: StatsPermutationTestStatistic, StatsPermutationTestPermutationType, StatsPermutationTestVectorized, StatsPermutationTestNResamples, StatsPermutationTestBatch, StatsPermutationTestAlternative, StatsPermutationTestAxis, StatsPermutationTestRng, StatsPermutationTestRandomState, StatsPermutationTestRFirst, StatsPermutationTestNumericMode, StatsPermutationTestDevice, StatsPermutationTestDevices.
+// Its options: StatsPermutationTestStatistic, StatsPermutationTestPermutationType, StatsPermutationTestVectorized, StatsPermutationTestNResamples, StatsPermutationTestBatch, StatsPermutationTestAlternative, StatsPermutationTestAxis, StatsPermutationTestRng, StatsPermutationTestRandomState, StatsPermutationTestQOrProp, StatsPermutationTestRFirst, StatsPermutationTestNumericMode, StatsPermutationTestDevice, StatsPermutationTestDevices.
 // It returns the function's outputs by name: statistic (scalar), pvalue (scalar), null_distribution (data), count_less (scalar), count_greater (scalar).
 func StatsPermutationTest(data []Array, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 1)
@@ -53210,10 +54023,10 @@ func StatsPermutationTest(data []Array, opts ...Option) (Outputs, error) {
 	return fnStatsPermutationTest.call(arrays_, opts)
 }
 
-// StatsPermutationTestStatistic sets statistic (str|int: give a Value, such as Int, Float, Str, Dict or None): The statistic, by name: 'diff_means' (mean of the first sample minus mean of the second), 'mean' or 'std' (ddof=1) of the first sample; with permutation_type='samples', 'diff_means' (two samples) or 'mean' (one). SciPy takes a callable; this library computes the named statistic natively and does not call Python. One of 'mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'. Required.
+// StatsPermutationTestStatistic sets statistic (str|int: give a Value, such as Int, Float, Str, Dict or None): The statistic, by name: 'diff_means' (mean of the first sample minus mean of the second), 'mean' or 'std' (ddof=1) of the first sample, 'quantile' (at q_or_prop, linear interpolation; 0.5 is the median) or 'trimmed_mean' (q_or_prop cut from each end, scipy.stats.trim_mean) of the first sample, 'pearson' (the correlation of two paired samples). 'diff_means' and 'pearson' take two samples. SciPy takes a callable; this library computes the named statistic natively and does not call Python. One of 'mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'. Required.
 func StatsPermutationTestStatistic(v Value) Option { return With("statistic", v) }
 
-// StatsPermutationTestPermutationType sets permutation_type: 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions) or 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements), case-insensitive; 'pairings' is refused by name. One of 'independent', 'samples', 'pairings'. Default: 'independent'.
+// StatsPermutationTestPermutationType sets permutation_type: 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions), 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements) or 'pairings' (each sample keeps its observations and the pairs are formed anew: factorial(n)**2 orders), case-insensitive. One of 'independent', 'samples', 'pairings'. Default: 'independent'.
 func StatsPermutationTestPermutationType(v string) Option {
 	return With("permutation_type", Str(v))
 }
@@ -53244,6 +54057,9 @@ func StatsPermutationTestRng(v Value) Option { return With("rng", v) }
 
 // StatsPermutationTestRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func StatsPermutationTestRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsPermutationTestQOrProp sets q_or_prop (float|int: give a Value, such as Int, Float, Str, Dict or None): This library's parameter of the named statistic, as bootstrap's: q of 'quantile' (in [0, 1]), proportiontocut of 'trimmed_mean' (in [0, 0.5)); ignored otherwise. Default: 0.5.
+func StatsPermutationTestQOrProp(v Value) Option { return With("q_or_prop", v) }
 
 // StatsPermutationTestRFirst sets r_first: This library's index of the first random rearrangement of a seeded stream (a slice equals the same slice of one whole run); a nonzero r_first always draws at random, never enumerates. Default: 0.
 func StatsPermutationTestRFirst(v int64) Option { return With("r_first", Int(v)) }
@@ -53828,7 +54644,7 @@ func StatsSkewnormRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsSkewnormFit = &function{path: "stats.skewnorm.fit"}
 
-// StatsSkewnormFit is stats.skewnorm.fit: Estimate of the parameters of the skew-normal distribution from data, as scipy.stats.skewnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places.
+// StatsSkewnormFit is stats.skewnorm.fit: Estimate of the parameters of the skew-normal distribution from data, as scipy.stats.skewnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places.
 // Its arrays: data (F32).
 // Its options: StatsSkewnormFitA, StatsSkewnormFitF0, StatsSkewnormFitFloc, StatsSkewnormFitFscale, StatsSkewnormFitLoc, StatsSkewnormFitScale, StatsSkewnormFitMethod, StatsSkewnormFitDevice.
 // It returns the function's outputs by name: a (data), loc (data), scale (data).
@@ -54870,7 +55686,7 @@ func StatsTLogpdfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTFit = &function{path: "stats.t.fit"}
 
-// StatsTFit is stats.t.fit: Estimate of the parameters of the Student's t distribution from data, as scipy.stats.t.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.t.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
+// StatsTFit is stats.t.fit: Estimate of the parameters of the Student's t distribution from data, as scipy.stats.t.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.t.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
 // Its arrays: data (F32).
 // Its options: StatsTFitDf, StatsTFitF0, StatsTFitFloc, StatsTFitFscale, StatsTFitLoc, StatsTFitScale, StatsTFitMethod, StatsTFitDevice.
 // It returns the function's outputs by name: df (data), loc (data), scale (data).
@@ -55929,7 +56745,7 @@ func StatsTriangRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTriangFit = &function{path: "stats.triang.fit"}
 
-// StatsTriangFit is stats.triang.fit: Estimate of the parameters of the triangular distribution from data, as scipy.stats.triang.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.triang.fit([1.0, 3.0], f0=0.5, fscale=4.0) is (0.5, 0.0, 4.0) to three places.
+// StatsTriangFit is stats.triang.fit: Estimate of the parameters of the triangular distribution from data, as scipy.stats.triang.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.triang.fit([1.0, 3.0], f0=0.5, fscale=4.0) is (0.5, 0.0, 4.0) to three places.
 // Its arrays: data (F32).
 // Its options: StatsTriangFitC, StatsTriangFitF0, StatsTriangFitFloc, StatsTriangFitFscale, StatsTriangFitLoc, StatsTriangFitScale, StatsTriangFitMethod, StatsTriangFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
@@ -56322,7 +57138,7 @@ func StatsTruncnormRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTruncnormFit = &function{path: "stats.truncnorm.fit"}
 
-// StatsTruncnormFit is stats.truncnorm.fit: Estimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.truncnorm.fit([1.0, 7.0], f0=-2.0, f1=2.0, floc=0) is (-2.0, 2.0, 0.0, 5.0) to three places.
+// StatsTruncnormFit is stats.truncnorm.fit: Estimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.truncnorm.fit([1.0, 7.0], f0=-2.0, f1=2.0, floc=0) is (-2.0, 2.0, 0.0, 5.0) to three places.
 // Its arrays: data (F32).
 // Its options: StatsTruncnormFitA, StatsTruncnormFitB, StatsTruncnormFitF0, StatsTruncnormFitF1, StatsTruncnormFitFloc, StatsTruncnormFitFscale, StatsTruncnormFitLoc, StatsTruncnormFitScale, StatsTruncnormFitMethod, StatsTruncnormFitDevice.
 // It returns the function's outputs by name: a (data), b (data), loc (data), scale (data).
@@ -56727,7 +57543,7 @@ func StatsUniformRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsUniformFit = &function{path: "stats.uniform.fit"}
 
-// StatsUniformFit is stats.uniform.fit: Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
+// StatsUniformFit is stats.uniform.fit: Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
 // Its arrays: data (F32).
 // Its options: StatsUniformFitFloc, StatsUniformFitFscale, StatsUniformFitLoc, StatsUniformFitScale, StatsUniformFitMethod, StatsUniformFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
@@ -57230,7 +58046,7 @@ func StatsVonmisesFisherFitDeviceNone() Option { return With("device", None()) }
 
 var fnStatsVonmisesFit = &function{path: "stats.vonmises.fit"}
 
-// StatsVonmisesFit is stats.vonmises.fit: Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
+// StatsVonmisesFit is stats.vonmises.fit: Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
 // Its arrays: data (F32).
 // Its options: StatsVonmisesFitKappa, StatsVonmisesFitF0, StatsVonmisesFitFloc, StatsVonmisesFitFscale, StatsVonmisesFitLoc, StatsVonmisesFitScale, StatsVonmisesFitMethod, StatsVonmisesFitDevice.
 // It returns the function's outputs by name: kappa (data), loc (data), scale (data).
@@ -57623,7 +58439,7 @@ func StatsWeibullMaxRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsWeibullMaxFit = &function{path: "stats.weibull_max.fit"}
 
-// StatsWeibullMaxFit is stats.weibull_max.fit: Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+// StatsWeibullMaxFit is stats.weibull_max.fit: Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
 // Its arrays: data (F32).
 // Its options: StatsWeibullMaxFitC, StatsWeibullMaxFitF0, StatsWeibullMaxFitFloc, StatsWeibullMaxFitFscale, StatsWeibullMaxFitLoc, StatsWeibullMaxFitScale, StatsWeibullMaxFitMethod, StatsWeibullMaxFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
@@ -58016,7 +58832,7 @@ func StatsWeibullMinRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsWeibullMinFit = &function{path: "stats.weibull_min.fit"}
 
-// StatsWeibullMinFit is stats.weibull_min.fit: Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+// StatsWeibullMinFit is stats.weibull_min.fit: Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
 // Its arrays: data (F32).
 // Its options: StatsWeibullMinFitC, StatsWeibullMinFitF0, StatsWeibullMinFitFloc, StatsWeibullMinFitFscale, StatsWeibullMinFitLoc, StatsWeibullMinFitScale, StatsWeibullMinFitMethod, StatsWeibullMinFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).

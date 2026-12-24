@@ -242,6 +242,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := ClusterClusterOpticsXi(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), ClusterClusterOpticsXiMinSamples(Float(0.5)), ClusterClusterOpticsXiMinClusterSize(Float(0.5)), ClusterClusterOpticsXiPredecessorCorrection(false))
 			return err
 		}, []typedLine{{"function cluster.cluster_optics_xi", nil}, {"array reachability", []string{"rank=1", "shape=3", "sum=6"}}, {"array predecessor", []string{"rank=1", "shape=3", "sum=36"}}, {"array ordering", []string{"rank=1", "shape=3", "sum=66"}}, {"value min_samples", []string{"kind=FLOAT", "number=0.5"}}, {"value min_cluster_size", []string{"kind=FLOAT", "number=0.5"}}, {"value predecessor_correction", []string{"kind=BOOL", "number=0"}}}},
+		{"cluster.vq.whiten", func() error {
+			_, err := ClusterVqWhiten(typedArray(1, 0))
+			return err
+		}, []typedLine{{"function cluster.vq.whiten", nil}, {"array obs", []string{"rank=1", "shape=3", "sum=6"}}}},
 		{"conformal.split_conformal_interval", func() error {
 			_, err := ConformalSplitConformalInterval(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), nil, ConformalSplitConformalIntervalConformityScore("residual_normalized"), ConformalSplitConformalIntervalAllowInfiniteBounds(true))
 			return err
@@ -250,10 +254,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := ConformalSplitConformalSet(typedArray(2, 0), typedArray(1, 10), typedArray(2, 20), ConformalSplitConformalSetConformityScore("aps"), ConformalSplitConformalSetKReg(2), ConformalSplitConformalSetLambdaReg(Float(0.5)))
 			return err
 		}, []typedLine{{"function conformal.split_conformal_set", nil}, {"array y_pred_proba", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array y_conformalize", []string{"rank=1", "shape=3", "sum=36"}}, {"array y_pred_proba_conformalize", []string{"rank=2", "shape=2x2", "sum=90"}}, {"value conformity_score", []string{"kind=TEXT", "text=aps"}}, {"value k_reg", []string{"kind=INT", "integer=2"}}, {"value lambda_reg", []string{"kind=FLOAT", "number=0.5"}}}},
-		{"conformal.regression_mean_width_score", func() error {
-			_, err := ConformalRegressionMeanWidthScore(typedArray(2, 0))
-			return err
-		}, []typedLine{{"function conformal.regression_mean_width_score", nil}, {"array y_intervals", []string{"rank=2", "shape=2x2", "sum=10"}}}},
 		{"conformal.conformal_folds", func() error {
 			_, err := ConformalConformalFolds(ConformalConformalFoldsNSamples(2), ConformalConformalFoldsNSplits(2))
 			return err
@@ -302,6 +302,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := SparseCsgraphConnectedComponents(typedArray(2, 0), SparseCsgraphConnectedComponentsConnection("strong"))
 			return err
 		}, []typedLine{{"function sparse.csgraph.connected_components", nil}, {"array csgraph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value connection", []string{"kind=TEXT", "text=strong"}}}},
+		{"sparse.csgraph.breadth_first_order", func() error {
+			_, err := SparseCsgraphBreadthFirstOrder(typedArray(2, 0), SparseCsgraphBreadthFirstOrderIStart(2))
+			return err
+		}, []typedLine{{"function sparse.csgraph.breadth_first_order", nil}, {"array csgraph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value i_start", []string{"kind=INT", "integer=2"}}}},
 		{"datasets.make_blobs", func() error {
 			_, err := DatasetsMakeBlobs(DatasetsMakeBlobsNFeatures(3), DatasetsMakeBlobsShuffle(false))
 			return err
@@ -314,10 +318,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := DatasetsMakeRegression(DatasetsMakeRegressionNSamples(2), DatasetsMakeRegressionBias(0.5), DatasetsMakeRegressionShuffle(false))
 			return err
 		}, []typedLine{{"function datasets.make_regression", nil}, {"value n_samples", []string{"kind=INT", "integer=2"}}, {"value bias", []string{"kind=FLOAT", "number=0.5"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}}},
-		{"datasets.make_gaussian_quantiles", func() error {
-			_, err := DatasetsMakeGaussianQuantiles(DatasetsMakeGaussianQuantilesCov(0.5), DatasetsMakeGaussianQuantilesNSamples(2), DatasetsMakeGaussianQuantilesShuffle(false))
-			return err
-		}, []typedLine{{"function datasets.make_gaussian_quantiles", nil}, {"value cov", []string{"kind=FLOAT", "number=0.5"}}, {"value n_samples", []string{"kind=INT", "integer=2"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {

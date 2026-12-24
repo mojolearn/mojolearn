@@ -1,5 +1,5 @@
 function varargout = check_COLA(varargin)
-%CHECK_COLA  Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. A small computation on the CPU in float64 for every device. Example: check_COLA('hann', 4, 2) is True.
+%CHECK_COLA  Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. In float64 on every device. Example: check_COLA('hann', 4, 2) is True.
 %   [result] = mojolearn.signal.check_COLA(window, nperseg, noverlap, tol, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     window: A window name, a text list (name, *params), a Kaiser beta, or the window's values (str|tuple|float|array, required).

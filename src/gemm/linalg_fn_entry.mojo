@@ -227,12 +227,12 @@ comptime LINALG_FN_EIGVALSH = 36
 comptime LINALG_FN_PINV = 37
 comptime LINALG_FN_NORM = 38
 comptime LINALG_FN_POLAR = 39
-comptime LINALG_FN_PROCRUSTES = 40
+comptime LINALG_FN_ORTHOGONAL_PROCRUSTES = 40
 # lane w729 (2026-12-23): scipy.linalg's null_space and orth
 comptime LINALG_FN_NULL_SPACE = 41
 comptime LINALG_FN_ORTH = 42
 # lane w780: scipy.spatial.procrustes, on op 40's steps
-comptime LINALG_FN_SPATIAL_PROCRUSTES = 43
+comptime LINALG_FN_PROCRUSTES = 43
 
 # ---- the request's slots (module note)
 comptime LINALG_FN_LIN = 0
@@ -3689,11 +3689,11 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _norm(a, q, f)
         elif operation == LINALG_FN_POLAR:
             _polar(a, q)
-        elif operation == LINALG_FN_PROCRUSTES:
+        elif operation == LINALG_FN_ORTHOGONAL_PROCRUSTES:
             _procrustes(a, q)
         elif operation == LINALG_FN_NULL_SPACE or operation == LINALG_FN_ORTH:
             _basis(a, q, f, operation == LINALG_FN_NULL_SPACE)
-        elif operation == LINALG_FN_SPATIAL_PROCRUSTES:
+        elif operation == LINALG_FN_PROCRUSTES:
             _spatial_procrustes(a)
         else:
             # 19 and 20, the retired linalg_fast.matmul_fused / has_fused (no schema row routes them)

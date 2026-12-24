@@ -1,10 +1,10 @@
 function varargout = connected_components(varargin)
-%CONNECTED_COMPONENTS  Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.
+%CONNECTED_COMPONENTS  Connected components of a graph, as scipy.sparse.csgraph.connected_components: the weak components of a graph, or the strong ones of a directed graph (nodes each reachable from the other). The components are numbered in the order of their lowest node (SciPy numbers strong ones in another order; the partition is the same). Example: connected_components([[0, 1, 0], [1, 0, 1], [0, 0, 0]], connection='strong') is (2, [0, 0, 1]).
 %   [n_components, labels] = mojolearn.sparse.csgraph.connected_components(csgraph, directed, connection, return_labels, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     csgraph: an array (F32).
 %     directed: Whether the graph is directed (Python truthiness) (bool|int|float|str|None, default true).
-%     connection: 'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one) (str, default "weak").
+%     connection: 'weak' (direction ignored) or 'strong' (a path each way; equal to 'weak' on an undirected graph) (str, default "weak").
 %     return_labels: Also return each node's component label (bool|int|float|str|None, default true).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

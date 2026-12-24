@@ -4,8 +4,8 @@ function varargout = linkage(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y: an array (F32).
 %     method: The linkage: 'single' (nearest point), 'complete' (farthest point), 'average' (UPGMA), 'weighted' (WPGMA), 'centroid' (UPGMC), 'median' (WPGMC) or 'ward' (incremental variance) (str, default "single").
-%     metric: The distance between observations when y is 2-D (not read for condensed distances): 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev', 'minkowski' (p = 2, pdist's default) or 'cosine' (a row of zeros is at distance 1 from every row; SciPy's pdist gives NaN). Other pdist metrics are refused by name: compute the distances and pass them condensed (str, default "euclidean").
-%     optimal_ordering: False only: the optimal leaf ordering is not computed (bool, default false).
+%     metric: The distance between observations when y is 2-D (not read for condensed distances): 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev', 'minkowski' (p = 2, pdist's default), 'cosine' (a row of zeros is at distance 1 from every row; SciPy's pdist gives NaN), and every other metric of pdist by name or alias, with pdist's defaults: 'correlation', 'canberra', 'braycurtis', 'jensenshannon', 'seuclidean', 'mahalanobis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule' (str, default "euclidean").
+%     optimal_ordering: True: the two clusters of some merges change places, so that neighbouring leaves are as close as the tree allows (optimal_leaf_ordering). The merges and their distances are the same. Its work grows with the cube of the number of observations (bool|int|float|str|None, default false).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: Z
 %

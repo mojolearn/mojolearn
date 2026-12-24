@@ -2,11 +2,11 @@ function varargout = calc_rr(varargin)
 %CALC_RR  RR intervals of each line's beats, optionally bounded (wfdb.processing.calc_rr).
 %   [rr, counts] = mojolearn.ecg.calc_rr(qrs_locs, fs, min_rr, max_rr, qrs_units, rr_units, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     qrs_locs: an array (I32).
-%     fs: Sampling frequency in Hz (needed for rr_units='seconds') (int|float|None, default null).
+%     qrs_locs: an array (I32/F64).
+%     fs: Sampling frequency in Hz (needed when qrs_units and rr_units differ) (int|float|None, default null).
 %     min_rr: Only intervals longer than this (in rr_units) are kept (wfdb: rr > min_rr) (int|float|None, default null).
 %     max_rr: Only intervals shorter than this (in rr_units) are kept (wfdb: rr < max_rr) (int|float|None, default null).
-%     qrs_units: The beats' unit: samples (str, default "samples").
+%     qrs_units: The unit of qrs_locs: 'samples' or 'seconds' (str, default "samples").
 %     rr_units: The intervals' unit (str, default "samples").
 %   Outputs, in this order: rr, counts
 %

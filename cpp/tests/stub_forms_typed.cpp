@@ -348,6 +348,10 @@ int main() {
         p.predecessor_correction = Value(false);
         (void)mojolearn::cluster::cluster_optics_xi(array_of(1, 0), array_of(1, 1), array_of(1, 2), p);
     }, {{"function cluster.cluster_optics_xi", {}}, {"array reachability", {"rank=1", "shape=3", "sum=6"}}, {"array predecessor", {"rank=1", "shape=3", "sum=36"}}, {"array ordering", {"rank=1", "shape=3", "sum=66"}}, {"value min_samples", {"kind=FLOAT", "number=0.5"}}, {"value min_cluster_size", {"kind=FLOAT", "number=0.5"}}, {"value predecessor_correction", {"kind=BOOL", "number=0"}}});
+    run("cluster.vq.whiten", [&]() {
+        mojolearn::cluster::vq::whiten_params p;
+        (void)mojolearn::cluster::vq::whiten(array_of(1, 0), p);
+    }, {{"function cluster.vq.whiten", {}}, {"array obs", {"rank=1", "shape=3", "sum=6"}}});
     run("conformal.split_conformal_interval", [&]() {
         mojolearn::conformal::split_conformal_interval_params p;
         p.conformity_score = Value(std::string("residual_normalized"));
@@ -361,10 +365,6 @@ int main() {
         p.lambda_reg = Value(0.5);
         (void)mojolearn::conformal::split_conformal_set(array_of(2, 0), array_of(1, 1), array_of(2, 2), p);
     }, {{"function conformal.split_conformal_set", {}}, {"array y_pred_proba", {"rank=2", "shape=2x2", "sum=10"}}, {"array y_conformalize", {"rank=1", "shape=3", "sum=36"}}, {"array y_pred_proba_conformalize", {"rank=2", "shape=2x2", "sum=90"}}, {"value conformity_score", {"kind=TEXT", "text=aps"}}, {"value k_reg", {"kind=INT", "integer=2"}}, {"value lambda_reg", {"kind=FLOAT", "number=0.5"}}});
-    run("conformal.regression_mean_width_score", [&]() {
-        mojolearn::conformal::regression_mean_width_score_params p;
-        (void)mojolearn::conformal::regression_mean_width_score(array_of(2, 0), p);
-    }, {{"function conformal.regression_mean_width_score", {}}, {"array y_intervals", {"rank=2", "shape=2x2", "sum=10"}}});
     run("conformal.conformal_folds", [&]() {
         mojolearn::conformal::conformal_folds_params p;
         p.n_samples = Value(std::int64_t{2});
@@ -428,6 +428,11 @@ int main() {
         p.connection = Value(std::string("strong"));
         (void)mojolearn::sparse::csgraph::connected_components(array_of(2, 0), p);
     }, {{"function sparse.csgraph.connected_components", {}}, {"array csgraph", {"rank=2", "shape=2x2", "sum=10"}}, {"value connection", {"kind=TEXT", "text=strong"}}});
+    run("sparse.csgraph.breadth_first_order", [&]() {
+        mojolearn::sparse::csgraph::breadth_first_order_params p;
+        p.i_start = Value(std::int64_t{2});
+        (void)mojolearn::sparse::csgraph::breadth_first_order(array_of(2, 0), p);
+    }, {{"function sparse.csgraph.breadth_first_order", {}}, {"array csgraph", {"rank=2", "shape=2x2", "sum=10"}}, {"value i_start", {"kind=INT", "integer=2"}}});
     run("datasets.make_blobs", [&]() {
         mojolearn::datasets::make_blobs_params p;
         p.n_features = Value(std::int64_t{3});
@@ -447,13 +452,6 @@ int main() {
         p.shuffle = Value(false);
         (void)mojolearn::datasets::make_regression(p);
     }, {{"function datasets.make_regression", {}}, {"value n_samples", {"kind=INT", "integer=2"}}, {"value bias", {"kind=FLOAT", "number=0.5"}}, {"value shuffle", {"kind=BOOL", "number=0"}}});
-    run("datasets.make_gaussian_quantiles", [&]() {
-        mojolearn::datasets::make_gaussian_quantiles_params p;
-        p.cov = Value(0.5);
-        p.n_samples = Value(std::int64_t{2});
-        p.shuffle = Value(false);
-        (void)mojolearn::datasets::make_gaussian_quantiles(p);
-    }, {{"function datasets.make_gaussian_quantiles", {}}, {"value cov", {"kind=FLOAT", "number=0.5"}}, {"value n_samples", {"kind=INT", "integer=2"}}, {"value shuffle", {"kind=BOOL", "number=0"}}});
     run("IVFPQIndex", [&]() {
         mojolearn::IVFPQIndex::Params p;
         p.n_lists = Value(std::int64_t{2});

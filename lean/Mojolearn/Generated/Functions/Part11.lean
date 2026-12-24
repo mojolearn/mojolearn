@@ -7,328 +7,324 @@ import Mojolearn.Runtime
 
 namespace Mojolearn.Signal
 
+/-- Move an analog lowpass prototype's cutoff from 1 to wo rad/s (scipy.signal.lp2lp), its coefficients normalized. Example: lp2lp([1], [1, 1], 2) is ([2], [1, 2]). Arrays: `b` (F64), `a` (F64). Python's `signal.lp2lp`; returns its output (several: `Value.fields` by name: b, a). -/
+def lp2lp (b : NDArray) (a : NDArray) (wo : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 880 "signal.lp2lp" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("wo", wo), ("device", device)] kwargs)
+
+/-- Turn an analog lowpass prototype of cutoff 1 into a highpass filter of cutoff wo rad/s (scipy.signal.lp2hp), its coefficients normalized. Example: lp2hp([1], [1, 1], 2) is ([1, 0], [1, 2]). Arrays: `b` (F64), `a` (F64). Python's `signal.lp2hp`; returns its output (several: `Value.fields` by name: b, a). -/
+def lp2hp (b : NDArray) (a : NDArray) (wo : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 881 "signal.lp2hp" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("wo", wo), ("device", device)] kwargs)
+
+/-- Turn an analog lowpass prototype of cutoff 1 into a bandpass filter centred at wo rad/s, bw rad/s wide (scipy.signal.lp2bp), its coefficients normalized. Example: lp2bp([1], [1, 1], 2, 3) is ([3, 0], [1, 3, 4]). Arrays: `b` (F64), `a` (F64). Python's `signal.lp2bp`; returns its output (several: `Value.fields` by name: b, a). -/
+def lp2bp (b : NDArray) (a : NDArray) (wo : Arg := .unset) (bw : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 882 "signal.lp2bp" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("wo", wo), ("bw", bw), ("device", device)] kwargs)
+
+/-- Turn an analog lowpass prototype of cutoff 1 into a bandstop filter centred at wo rad/s, bw rad/s wide (scipy.signal.lp2bs), its coefficients normalized. Example: lp2bs([1], [1, 1], 2, 3) is ([1, 0, 4], [1, 3, 4]). Arrays: `b` (F64), `a` (F64). Python's `signal.lp2bs`; returns its output (several: `Value.fields` by name: b, a). -/
+def lp2bs (b : NDArray) (a : NDArray) (wo : Arg := .unset) (bw : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 883 "signal.lp2bs" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("wo", wo), ("bw", bw), ("device", device)] kwargs)
+
+/-- The bilinear transform of an analog filter's zeros, poles and gain at the sampling frequency fs (scipy.signal.bilinear_zpk). Example: bilinear_zpk([], [-1], 1, 0.5) is ([-1], [0], 0.5). Arrays: `z` (F64/C128), `p` (F64/C128). Python's `signal.bilinear_zpk`; returns its output (several: `Value.fields` by name: z, p, k). -/
+def bilinearZpk (z : NDArray) (p : NDArray) (k : Arg) (fs : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 884 "signal.bilinear_zpk" (#[("z", (Option.some z)), ("p", (Option.some p))]) (Runtime.given #[("k", k), ("fs", fs), ("device", device)] kwargs)
+
+/-- Move an analog lowpass prototype's cutoff from 1 to wo rad/s, by its zeros, poles and gain (scipy.signal.lp2lp_zpk). Example: lp2lp_zpk([], [-1], 1, 2) is ([], [-2], 2.0). Arrays: `z` (F64/C128), `p` (F64/C128). Python's `signal.lp2lp_zpk`; returns its output (several: `Value.fields` by name: z, p, k). -/
+def lp2lpZpk (z : NDArray) (p : NDArray) (k : Arg) (wo : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 885 "signal.lp2lp_zpk" (#[("z", (Option.some z)), ("p", (Option.some p))]) (Runtime.given #[("k", k), ("wo", wo), ("device", device)] kwargs)
+
+/-- Turn an analog lowpass prototype of cutoff 1 into a highpass filter of cutoff wo rad/s, by its zeros, poles and gain (scipy.signal.lp2hp_zpk). Example: lp2hp_zpk([], [-1], 1, 2) is ([0], [-2], 1.0). Arrays: `z` (F64/C128), `p` (F64/C128). Python's `signal.lp2hp_zpk`; returns its output (several: `Value.fields` by name: z, p, k). -/
+def lp2hpZpk (z : NDArray) (p : NDArray) (k : Arg) (wo : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 886 "signal.lp2hp_zpk" (#[("z", (Option.some z)), ("p", (Option.some p))]) (Runtime.given #[("k", k), ("wo", wo), ("device", device)] kwargs)
+
+/-- Turn an analog lowpass prototype of cutoff 1 into a bandpass filter centred at wo rad/s, bw rad/s wide, by its zeros, poles and gain (scipy.signal.lp2bp_zpk). Example: lp2bp_zpk([], [-1], 1, 2, 5) is ([0], [-1, -4], 5.0). Arrays: `z` (F64/C128), `p` (F64/C128). Python's `signal.lp2bp_zpk`; returns its output (several: `Value.fields` by name: z, p, k). -/
+def lp2bpZpk (z : NDArray) (p : NDArray) (k : Arg) (wo : Arg := .unset) (bw : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 887 "signal.lp2bp_zpk" (#[("z", (Option.some z)), ("p", (Option.some p))]) (Runtime.given #[("k", k), ("wo", wo), ("bw", bw), ("device", device)] kwargs)
+
+/-- Turn an analog lowpass prototype of cutoff 1 into a bandstop filter centred at wo rad/s, bw rad/s wide, by its zeros, poles and gain (scipy.signal.lp2bs_zpk). Example: lp2bs_zpk([], [-1], 1, 2, 5) is ([2j, -2j], [-1, -4], 1.0). Arrays: `z` (F64/C128), `p` (F64/C128). Python's `signal.lp2bs_zpk`; returns its output (several: `Value.fields` by name: z, p, k). -/
+def lp2bsZpk (z : NDArray) (p : NDArray) (k : Arg) (wo : Arg := .unset) (bw : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 888 "signal.lp2bs_zpk" (#[("z", (Option.some z)), ("p", (Option.some p))]) (Runtime.given #[("k", k), ("wo", wo), ("bw", bw), ("device", device)] kwargs)
+
+/-- The number of taps and the Kaiser window's beta of a windowed FIR filter whose response stays within ripple dB of the ideal one outside transitions of the given width, a fraction of the Nyquist frequency (scipy.signal.kaiserord): (numtaps, beta). Example: kaiserord(65, 0.05) is (160, 6.20426). Python's `signal.kaiserord`; returns its output (several: `Value.fields` by name: numtaps, beta). -/
+def kaiserord (ripple : Arg) (width : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 889 "signal.kaiserord" (#[]) (Runtime.given #[("ripple", ripple), ("width", width), ("device", device)] kwargs)
+
+/-- The Kaiser window's beta for an attenuation of a dB (scipy.signal.kaiser_beta). Example: kaiser_beta(65) is 6.20426. Python's `signal.kaiser_beta`; returns its output. -/
+def kaiserBeta (a : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 890 "signal.kaiser_beta" (#[]) (Runtime.given #[("a", a), ("device", device)] kwargs)
+
+/-- The attenuation, in dB, of a Kaiser-windowed FIR filter of numtaps taps whose transitions are width wide, a fraction of the Nyquist frequency (scipy.signal.kaiser_atten). Example: kaiser_atten(211, 0.0375) is 64.48099630593983. Python's `signal.kaiser_atten`; returns its output. -/
+def kaiserAtten (numtaps : Arg) (width : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 891 "signal.kaiser_atten" (#[]) (Runtime.given #[("numtaps", numtaps), ("width", width), ("device", device)] kwargs)
+
+/-- Design a linear-phase FIR filter by frequency sampling (scipy.signal.firwin2): the response that joins the points (freq, gain) by straight lines, taken at nfreqs frequencies and transformed to numtaps taps, times a window. freq runs from 0 to fs / 2; a frequency given twice is a step. antisymmetric=True gives a filter of odd symmetry. Computed in float64. Example: firwin2(3, [0, 1], [1, 1], window=None) is [0, 1, 0]. Python's `signal.firwin2`; returns its output. -/
+def firwin2 (numtaps : Arg) (freq : Arg) (gain : Arg) (nfreqs : Arg := .unset) (window : Arg := .unset) (antisymmetric : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 892 "signal.firwin2" (#[]) (Runtime.given #[("numtaps", numtaps), ("freq", freq), ("gain", gain), ("nfreqs", nfreqs), ("window", window), ("antisymmetric", antisymmetric), ("fs", fs), ("device", device)] kwargs)
+
+/-- Design a linear-phase FIR filter of an odd number of taps by least squares (scipy.signal.firls): the smallest weighted integral of the squared error between the response and the wanted one, which is a straight line in each band from the gain at its lower edge to the gain at its upper edge. Bands that do not determine the taps are refused. Computed in float64. Example: firls(1, [0, 1], [1, 1]) is [1]. Python's `signal.firls`; returns its output. -/
+def firls (numtaps : Arg) (bands : Arg) (desired : Arg) (weight : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 893 "signal.firls" (#[]) (Runtime.given #[("numtaps", numtaps), ("bands", bands), ("desired", desired), ("weight", weight), ("fs", fs), ("device", device)] kwargs)
+
 /-- Design a linear-phase FIR filter by the Remez exchange of Parks and McClellan (scipy.signal.remez): the smallest largest weighted error between the response and the wanted gain of each band. type is 'bandpass' (any gains), 'differentiator' (a gain proportional to the frequency) or 'hilbert' (odd symmetry). Raises ValueError when the exchange has not settled after maxiter steps. Computed in float64. Example: remez(1, [0, 0.5], [1]) is [1]. Python's `signal.remez`; returns its output. -/
 def remez (numtaps : Arg) (bands : Arg) (desired : Arg) (weight : Arg := .unset) (type : Arg := .unset) (maxiter : Arg := .unset) (gridDensity : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 880 "signal.remez" (#[]) (Runtime.given #[("numtaps", numtaps), ("bands", bands), ("desired", desired), ("weight", weight), ("type", type), ("maxiter", maxiter), ("grid_density", gridDensity), ("fs", fs), ("device", device)] kwargs)
+  Runtime.function 894 "signal.remez" (#[]) (Runtime.given #[("numtaps", numtaps), ("bands", bands), ("desired", desired), ("weight", weight), ("type", type), ("maxiter", maxiter), ("grid_density", gridDensity), ("fs", fs), ("device", device)] kwargs)
 
 /-- The zeros, poles and gain of a transfer function b / a (scipy.signal.tf2zpk). The roots come by ascending real part, then ascending imaginary part, complex ones in exactly conjugate pairs. Example: tf2zpk([2, -10, 12], [1, 0]) is ([2, 3], [0], 2.0). Arrays: `b` (F64), `a` (F64). Python's `signal.tf2zpk`; returns its output (several: `Value.fields` by name: z, p, k). -/
 def tf2zpk (b : NDArray) (a : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 881 "signal.tf2zpk" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 895 "signal.tf2zpk" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Second-order sections of a transfer function b / a (scipy.signal.tf2sos): tf2zpk, then zpk2sos with its pairing. A design made as sections from the start (output='sos') is more accurate. Example: tf2sos([1, 2, 1], [1, -0.75, 0.125]) is [[1, 2, 1, 1, -0.75, 0.125]]. Arrays: `b` (F64), `a` (F64). Python's `signal.tf2sos`; returns its output. -/
 def tf2sos (b : NDArray) (a : NDArray) (pairing : Arg := .unset) (analog : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 882 "signal.tf2sos" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("pairing", pairing), ("analog", analog), ("device", device)] kwargs)
+  Runtime.function 896 "signal.tf2sos" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("pairing", pairing), ("analog", analog), ("device", device)] kwargs)
 
 /-- The zeros, poles and gain of second-order sections (scipy.signal.sos2zpk): two zeros and two poles a section, zeros at the origin where a section has fewer. Example: sos2zpk([[1, 3, 2, 1, -0.75, 0.125]]) is ([-2, -1], [0.25, 0.5], 1.0). Arrays: `sos` (F64). Python's `signal.sos2zpk`; returns its output (several: `Value.fields` by name: z, p, k). -/
 def sos2zpk (sos : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 883 "signal.sos2zpk" (#[("sos", (Option.some sos))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 897 "signal.sos2zpk" (#[("sos", (Option.some sos))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The state-space matrices A, B, C, D of a transfer function num / den, in controller canonical form (scipy.signal.tf2ss); num may hold one numerator a row, for several outputs. Example: tf2ss([1, 3, 3], [1, 2, 1]) is ([[-2, -1], [1, 0]], [[1], [0]], [[1, 2]], [[1]]). Arrays: `num` (F64), `den` (F64). Python's `signal.tf2ss`; returns its output (several: `Value.fields` by name: A, B, C, D). -/
 def tf2ss (num : NDArray) (den : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 884 "signal.tf2ss" (#[("num", (Option.some num)), ("den", (Option.some den))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 898 "signal.tf2ss" (#[("num", (Option.some num)), ("den", (Option.some den))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The transfer function of a state-space system from one of its inputs (scipy.signal.ss2tf): num, one numerator a row for each output, and den. Example: ss2tf([[-2, -1], [1, 0]], [[1], [0]], [[1, 2]], [[1]]) is ([[1, 3, 3]], [1, 2, 1]). Arrays: `A` (F64), `B` (F64), `C` (F64), `D` (F64). Python's `signal.ss2tf`; returns its output (several: `Value.fields` by name: num, den). -/
 def ss2tf (A : NDArray) (B : NDArray) (C : NDArray) (D : NDArray) (input : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 885 "signal.ss2tf" (#[("A", (Option.some A)), ("B", (Option.some B)), ("C", (Option.some C)), ("D", (Option.some D))]) (Runtime.given #[("input", input), ("device", device)] kwargs)
+  Runtime.function 899 "signal.ss2tf" (#[("A", (Option.some A)), ("B", (Option.some B)), ("C", (Option.some C)), ("D", (Option.some D))]) (Runtime.given #[("input", input), ("device", device)] kwargs)
 
 /-- The state-space matrices A, B, C, D of a filter given by zeros, poles and gain, in controller canonical form (scipy.signal.zpk2ss). Roots without conjugates give the real parts of their polynomials' coefficients. Example: zpk2ss([-3], [-1, -2], 2) is ([[-3, -2], [1, 0]], [[1], [0]], [[2, 6]], [[0]]). Arrays: `z` (F64/C128), `p` (F64/C128). Python's `signal.zpk2ss`; returns its output (several: `Value.fields` by name: A, B, C, D). -/
 def zpk2ss (z : NDArray) (p : NDArray) (k : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 886 "signal.zpk2ss" (#[("z", (Option.some z)), ("p", (Option.some p))]) (Runtime.given #[("k", k), ("device", device)] kwargs)
+  Runtime.function 900 "signal.zpk2ss" (#[("z", (Option.some z)), ("p", (Option.some p))]) (Runtime.given #[("k", k), ("device", device)] kwargs)
 
 /-- The zeros, poles and gain of a state-space system of one output from one of its inputs (scipy.signal.ss2zpk): ss2tf, then tf2zpk. Example: ss2zpk([[-3, -2], [1, 0]], [[1], [0]], [[2, 6]], [[0]]) is ([-3], [-2, -1], 2.0). Arrays: `A` (F64), `B` (F64), `C` (F64), `D` (F64). Python's `signal.ss2zpk`; returns its output (several: `Value.fields` by name: z, p, k). -/
 def ss2zpk (A : NDArray) (B : NDArray) (C : NDArray) (D : NDArray) (input : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 887 "signal.ss2zpk" (#[("A", (Option.some A)), ("B", (Option.some B)), ("C", (Option.some C)), ("D", (Option.some D))]) (Runtime.given #[("input", input), ("device", device)] kwargs)
+  Runtime.function 901 "signal.ss2zpk" (#[("A", (Option.some A)), ("B", (Option.some B)), ("C", (Option.some C)), ("D", (Option.some D))]) (Runtime.given #[("input", input), ("device", device)] kwargs)
 
 /-- A transfer function b / a with a leading denominator coefficient of one (scipy.signal.normalize): the denominator's leading zeros and the numerator's leading columns below 1e-14 are dropped, the latter with a warning. b may hold one numerator a row. Example: normalize([0, 2, 4], [0, 2, 6]) is ([1, 2], [1, 3]). Arrays: `b` (F64), `a` (F64). Python's `signal.normalize`; returns its output (several: `Value.fields` by name: b, a). -/
 def normalize (b : NDArray) (a : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 888 "signal.normalize" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 902 "signal.normalize" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The partial fractions of b(s) / a(s) (scipy.signal.residue): the residues r, the poles p and the polynomial part k. A pole of multiplicity m has m residues, of (s - p), (s - p)^2, ..., in that order; poles within tol of each other are one. The poles come by ascending magnitude. The answer is float64 when all of it is real, else complex128. Example: residue([1], [1, 3, 2]) is ([1, -1], [-1, -2], []). Arrays: `b` (F64/C128), `a` (F64/C128). Python's `signal.residue`; returns its output (several: `Value.fields` by name: r, p, k). -/
 def residue (b : NDArray) (a : NDArray) (tol : Arg := .unset) (rtype : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 889 "signal.residue" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("tol", tol), ("rtype", rtype), ("device", device)] kwargs)
+  Runtime.function 903 "signal.residue" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("tol", tol), ("rtype", rtype), ("device", device)] kwargs)
 
 /-- The partial fractions of b(z) / a(z), both in ascending powers of z^-1 (scipy.signal.residuez): the residues r of 1 / (1 - p z^-1), its square, ..., the poles p and the terms k in powers of z^-1. The answer is float64 when all of it is real, else complex128. Example: residuez([1], [1, -0.75, 0.125]) is ([-1, 2], [0.25, 0.5], []). Arrays: `b` (F64/C128), `a` (F64/C128). Python's `signal.residuez`; returns its output (several: `Value.fields` by name: r, p, k). -/
 def residuez (b : NDArray) (a : NDArray) (tol : Arg := .unset) (rtype : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 890 "signal.residuez" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("tol", tol), ("rtype", rtype), ("device", device)] kwargs)
+  Runtime.function 904 "signal.residuez" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("tol", tol), ("rtype", rtype), ("device", device)] kwargs)
 
-/-- The numerator and denominator of the sum of partial fractions r, p, k (scipy.signal.invres), residue's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, which the first of them stands for whatever rtype says, as in SciPy. The answer is float64 when all of it is real, else complex128. Example: invres([1, -1], [-1, -2], []) is ([0, 1], [1, 3, 2]). Arrays: `r` (F64/C128), `p` (F64/C128), `k` (F64/C128). Python's `signal.invres`; returns its output (several: `Value.fields` by name: b, a). -/
+/-- The numerator and denominator of the sum of partial fractions r, p, k (scipy.signal.invres), residue's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, for which rtype's one of them stands (SciPy 1.18 reads rtype and takes the first whatever it says). The answer is float64 when all of it is real, else complex128. Example: invres([1, -1], [-1, -2], []) is ([0, 1], [1, 3, 2]). Arrays: `r` (F64/C128), `p` (F64/C128), `k` (F64/C128). Python's `signal.invres`; returns its output (several: `Value.fields` by name: b, a). -/
 def invres (r : NDArray) (p : NDArray) (k : NDArray) (tol : Arg := .unset) (rtype : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 891 "signal.invres" (#[("r", (Option.some r)), ("p", (Option.some p)), ("k", (Option.some k))]) (Runtime.given #[("tol", tol), ("rtype", rtype), ("device", device)] kwargs)
+  Runtime.function 905 "signal.invres" (#[("r", (Option.some r)), ("p", (Option.some p)), ("k", (Option.some k))]) (Runtime.given #[("tol", tol), ("rtype", rtype), ("device", device)] kwargs)
 
-/-- The numerator and denominator, in ascending powers of z^-1, of the sum of partial fractions r, p, k (scipy.signal.invresz), residuez's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, which the first of them stands for whatever rtype says, as in SciPy. The answer is float64 when all of it is real, else complex128. Example: invresz([-1, 2], [0.25, 0.5], []) is ([1, 0], [1, -0.75, 0.125]). Arrays: `r` (F64/C128), `p` (F64/C128), `k` (F64/C128). Python's `signal.invresz`; returns its output (several: `Value.fields` by name: b, a). -/
+/-- The numerator and denominator, in ascending powers of z^-1, of the sum of partial fractions r, p, k (scipy.signal.invresz), residuez's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, for which rtype's one of them stands (SciPy 1.18 reads rtype and takes the first whatever it says). The answer is float64 when all of it is real, else complex128. Example: invresz([-1, 2], [0.25, 0.5], []) is ([1, 0], [1, -0.75, 0.125]). Arrays: `r` (F64/C128), `p` (F64/C128), `k` (F64/C128). Python's `signal.invresz`; returns its output (several: `Value.fields` by name: b, a). -/
 def invresz (r : NDArray) (p : NDArray) (k : NDArray) (tol : Arg := .unset) (rtype : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 892 "signal.invresz" (#[("r", (Option.some r)), ("p", (Option.some p)), ("k", (Option.some k))]) (Runtime.given #[("tol", tol), ("rtype", rtype), ("device", device)] kwargs)
+  Runtime.function 906 "signal.invresz" (#[("r", (Option.some r)), ("p", (Option.some p)), ("k", (Option.some k))]) (Runtime.given #[("tol", tol), ("rtype", rtype), ("device", device)] kwargs)
 
 /-- The distinct values among the roots p, and how often each occurs (scipy.signal.unique_roots): each root takes the later ones within tol of it into its group, in the order given. rtype says what stands for a group. Example: unique_roots([1, 3, 1.0005, 3]) is ([1, 3], [2, 2]). Arrays: `p` (F64/C128). Python's `signal.unique_roots`; returns its output (several: `Value.fields` by name: unique, multiplicity). -/
 def uniqueRoots (p : NDArray) (tol : Arg := .unset) (rtype : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 893 "signal.unique_roots" (#[("p", (Option.some p))]) (Runtime.given #[("tol", tol), ("rtype", rtype), ("device", device)] kwargs)
+  Runtime.function 907 "signal.unique_roots" (#[("p", (Option.some p))]) (Runtime.given #[("tol", tol), ("rtype", rtype), ("device", device)] kwargs)
 
 /-- The state for lfilter's zi after the outputs y and inputs x, the most recent first (scipy.signal.lfiltic); values past the ends of y and x are zero. Example: lfiltic([1], [1, -0.5], [4]) is [2]. Arrays: `b` (F64), `a` (F64), `y` (F64), `x` (F64, optional). Python's `signal.lfiltic`; returns its output. -/
 def lfiltic (b : NDArray) (a : NDArray) (y : NDArray) (x : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 894 "signal.lfiltic" (Runtime.pushOptionalArray (#[("b", (Option.some b)), ("a", (Option.some a)), ("y", (Option.some y))]) "x" x) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 908 "signal.lfiltic" (Runtime.pushOptionalArray (#[("b", (Option.some b)), ("a", (Option.some a)), ("y", (Option.some y))]) "x" x) (Runtime.given #[("device", device)] kwargs)
 
 /-- Convolve two arrays through the Fourier transform (scipy.signal.fftconvolve), over all their axes or those given; along the others the inputs are paired, an axis of length 1 repeated. The answer is float32, or complex64 when an input is complex, computed in float32: its error is of the order of 1e-7 of the largest term. The same bits on every device. Example: fftconvolve([1, 2, 3], [1, 1]) is about [1, 3, 5, 3]. Arrays: `in1` (F32/C64), `in2` (F32/C64). Python's `signal.fftconvolve`; returns its output. -/
 def fftconvolve (in1 : NDArray) (in2 : NDArray) (mode : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 895 "signal.fftconvolve" (#[("in1", (Option.some in1)), ("in2", (Option.some in2))]) (Runtime.given #[("mode", mode), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 909 "signal.fftconvolve" (#[("in1", (Option.some in1)), ("in2", (Option.some in2))]) (Runtime.given #[("mode", mode), ("axes", axes), ("device", device)] kwargs)
 
 /-- Convolve two arrays by the overlap-add method (scipy.signal.oaconvolve): the longer input is cut into blocks, every block is transformed and the ends that overlap are added, which costs less than fftconvolve when one input is much shorter. The block length is the one whose transforms cost least for each sample kept, and where that is a single block the answer is fftconvolve's. float32 or complex64, the same bits on every device. Example: oaconvolve(x, [0.5, 0.5]) smooths a long x. Arrays: `in1` (F32/C64), `in2` (F32/C64). Python's `signal.oaconvolve`; returns its output. -/
 def oaconvolve (in1 : NDArray) (in2 : NDArray) (mode : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 896 "signal.oaconvolve" (#[("in1", (Option.some in1)), ("in2", (Option.some in2))]) (Runtime.given #[("mode", mode), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 910 "signal.oaconvolve" (#[("in1", (Option.some in1)), ("in2", (Option.some in2))]) (Runtime.given #[("mode", mode), ("axes", axes), ("device", device)] kwargs)
 
 /-- Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D; the divisor has at most 65 terms. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]). Arrays: `signal` (F64), `divisor` (F64). Python's `signal.deconvolve`; returns its output (several: `Value.fields` by name: quotient, remainder). -/
 def deconvolve (signal : NDArray) (divisor : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 897 "signal.deconvolve" (#[("signal", (Option.some signal)), ("divisor", (Option.some divisor))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 911 "signal.deconvolve" (#[("signal", (Option.some signal)), ("divisor", (Option.some divisor))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Convolve a 2-D array with a separable filter (scipy.signal.sepfir2d): hrow along every row, then hcol along every column, both of odd length, the array mirrored about its edge samples. The answer has the input's shape and dtype (float32 or float64), each point summed in float64, the same bits on every device. Example: sepfir2d([[1, 2, 3]], [1, 0, 0], [1]) is [[2, 3, 2]]. Arrays: `input` (F32/F64), `hrow` (F64), `hcol` (F64). Python's `signal.sepfir2d`; returns its output. -/
 def sepfir2d (input : NDArray) (hrow : NDArray) (hcol : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 898 "signal.sepfir2d" (#[("input", (Option.some input)), ("hrow", (Option.some hrow)), ("hcol", (Option.some hcol))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 912 "signal.sepfir2d" (#[("input", (Option.some input)), ("hrow", (Option.some hrow)), ("hcol", (Option.some hcol))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Turn a linear-phase FIR filter into one of minimum phase (scipy.signal.minimum_phase). With half=True (the default) the answer has half the taps and the square root of the magnitude response; half=False keeps both and is for method='homomorphic' only. A design in float64 on the filter's own numbers, the same on every machine whatever device is given. Example: minimum_phase([0.25, 1.0625, 0.25]) is about [1, 0.25]. Arrays: `h` (F64). Python's `signal.minimum_phase`; returns its output. -/
 def minimumPhase (h : NDArray) (method : Arg := .unset) (nFft : Arg := .unset) (half : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 899 "signal.minimum_phase" (#[("h", (Option.some h))]) (Runtime.given #[("method", method), ("n_fft", nFft), ("half", half), ("device", device)] kwargs)
+  Runtime.function 913 "signal.minimum_phase" (#[("h", (Option.some h))]) (Runtime.given #[("method", method), ("n_fft", nFft), ("half", half), ("device", device)] kwargs)
 
-/-- Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. A small computation on the CPU in float64 for every device. Example: check_COLA('hann', 4, 2) is True. Python's `signal.check_COLA`; returns its output. -/
+/-- Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. In float64 on every device. Example: check_COLA('hann', 4, 2) is True. Python's `signal.check_COLA`; returns its output. -/
 def checkCOLA (window : Arg) (nperseg : Arg) (noverlap : Arg) (tol : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 900 "signal.check_COLA" (#[]) (Runtime.given #[("window", window), ("nperseg", nperseg), ("noverlap", noverlap), ("tol", tol), ("device", device)] kwargs)
+  Runtime.function 914 "signal.check_COLA" (#[]) (Runtime.given #[("window", window), ("nperseg", nperseg), ("noverlap", noverlap), ("tol", tol), ("device", device)] kwargs)
 
-/-- Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. A small computation on the CPU in float64 for every device. Example: check_NOLA([0, 1], 2, 0) is False. Python's `signal.check_NOLA`; returns its output. -/
+/-- Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. In float64 on every device. Example: check_NOLA([0, 1], 2, 0) is False. Python's `signal.check_NOLA`; returns its output. -/
 def checkNOLA (window : Arg) (nperseg : Arg) (noverlap : Arg) (tol : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 901 "signal.check_NOLA" (#[]) (Runtime.given #[("window", window), ("nperseg", nperseg), ("noverlap", noverlap), ("tol", tol), ("device", device)] kwargs)
+  Runtime.function 915 "signal.check_NOLA" (#[]) (Runtime.given #[("window", window), ("nperseg", nperseg), ("noverlap", noverlap), ("tol", tol), ("device", device)] kwargs)
 
 /-- The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open); it goes from the highest peak down, one after the other, on the CPU for every device. The properties come as fields of their SciPy names, those of the conditions given. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3]. Arrays: `x` (F64). Python's `signal.find_peaks`; returns its output (several: `Value.fields` by name: peaks, plateau_sizes, left_edges, right_edges, peak_heights, left_thresholds, right_thresholds, prominences, left_bases, right_bases, widths, width_heights, left_ips, right_ips). -/
 def findPeaks (x : NDArray) (height : Arg := .unset) (threshold : Arg := .unset) (distance : Arg := .unset) (prominence : Arg := .unset) (width : Arg := .unset) (wlen : Arg := .unset) (relHeight : Arg := .unset) (plateauSize : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 902 "signal.find_peaks" (#[("x", (Option.some x))]) (Runtime.given #[("height", height), ("threshold", threshold), ("distance", distance), ("prominence", prominence), ("width", width), ("wlen", wlen), ("rel_height", relHeight), ("plateau_size", plateauSize), ("device", device)] kwargs)
+  Runtime.function 916 "signal.find_peaks" (#[("x", (Option.some x))]) (Runtime.given #[("height", height), ("threshold", threshold), ("distance", distance), ("prominence", prominence), ("width", width), ("wlen", wlen), ("rel_height", relHeight), ("plateau_size", plateauSize), ("device", device)] kwargs)
 
 /-- How far each peak stands above the higher of the two valleys beside it (scipy.signal.peak_prominences), with those valleys' lowest samples. The same bits on every device. Example: peak_prominences([0, 2, 1, 3, 0], [1, 3]) has the prominences [1, 3]. Arrays: `x` (F64). Python's `signal.peak_prominences`; returns its output (several: `Value.fields` by name: prominences, left_bases, right_bases). -/
 def peakProminences (x : NDArray) (peaks : Arg) (wlen : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 903 "signal.peak_prominences" (#[("x", (Option.some x))]) (Runtime.given #[("peaks", peaks), ("wlen", wlen), ("device", device)] kwargs)
+  Runtime.function 917 "signal.peak_prominences" (#[("x", (Option.some x))]) (Runtime.given #[("peaks", peaks), ("wlen", wlen), ("device", device)] kwargs)
 
 /-- The width of each peak at a share of its prominence below its top (scipy.signal.peak_widths), the ends found on straight lines between samples. prominence_data is the three arrays peak_prominences gives; without it they are computed. The same bits on every device. Example: peak_widths([0, 1, 2, 1, 0], [2]) has the width 2 at the height 1. Arrays: `x` (F64). Python's `signal.peak_widths`; returns its output (several: `Value.fields` by name: widths, width_heights, left_ips, right_ips). -/
 def peakWidths (x : NDArray) (peaks : Arg) (relHeight : Arg := .unset) (prominences : Arg := .unset) (leftBases : Arg := .unset) (rightBases : Arg := .unset) (wlen : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 904 "signal.peak_widths" (#[("x", (Option.some x))]) (Runtime.given #[("peaks", peaks), ("rel_height", relHeight), ("prominences", prominences), ("left_bases", leftBases), ("right_bases", rightBases), ("wlen", wlen), ("device", device)] kwargs)
+  Runtime.function 918 "signal.peak_widths" (#[("x", (Option.some x))]) (Runtime.given #[("peaks", peaks), ("rel_height", relHeight), ("prominences", prominences), ("left_bases", leftBases), ("right_bases", rightBases), ("wlen", wlen), ("device", device)] kwargs)
 
 /-- Where the data compares with every neighbour within `order` samples along an axis (scipy.signal.argrelextrema). comparator is the comparison's name: 'greater', 'less', 'greater_equal' or 'less_equal' (SciPy takes NumPy's function of that name). The answer is one row of indices an axis, as SciPy's tuple. The same bits on every device. Example: argrelextrema([1, 3, 2], 'greater') is [[1]]. Arrays: `data` (F64). Python's `signal.argrelextrema`; returns its output. -/
 def argrelextrema (data : NDArray) (comparator : Arg) (axis : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 905 "signal.argrelextrema" (#[("data", (Option.some data))]) (Runtime.given #[("comparator", comparator), ("axis", axis), ("order", order), ("mode", mode), ("device", device)] kwargs)
+  Runtime.function 919 "signal.argrelextrema" (#[("data", (Option.some data))]) (Runtime.given #[("comparator", comparator), ("axis", axis), ("order", order), ("mode", mode), ("device", device)] kwargs)
 
 /-- The relative minima along an axis (scipy.signal.argrelmin): argrelextrema with 'less'. Example: argrelmin([3, 1, 2]) is [[1]]. Arrays: `data` (F64). Python's `signal.argrelmin`; returns its output. -/
 def argrelmin (data : NDArray) (axis : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 906 "signal.argrelmin" (#[("data", (Option.some data))]) (Runtime.given #[("axis", axis), ("order", order), ("mode", mode), ("device", device)] kwargs)
+  Runtime.function 920 "signal.argrelmin" (#[("data", (Option.some data))]) (Runtime.given #[("axis", axis), ("order", order), ("mode", mode), ("device", device)] kwargs)
 
 /-- The relative maxima along an axis (scipy.signal.argrelmax): argrelextrema with 'greater'. Example: argrelmax([1, 3, 2]) is [[1]]. Arrays: `data` (F64). Python's `signal.argrelmax`; returns its output. -/
 def argrelmax (data : NDArray) (axis : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 907 "signal.argrelmax" (#[("data", (Option.some data))]) (Runtime.given #[("axis", axis), ("order", order), ("mode", mode), ("device", device)] kwargs)
+  Runtime.function 921 "signal.argrelmax" (#[("data", (Option.some data))]) (Runtime.given #[("axis", axis), ("order", order), ("mode", mode), ("device", device)] kwargs)
 
 /-- Smooth an array where its local variance is near the noise's (scipy.signal.wiener). mysize is the window, one number or one an axis (None: 3); noise is the noise's power, the mean of the local variances when it is not given. Past the edges stand zeros. The input's shape and dtype (float32 or float64), computed in float64 in one order, the same bits on every device. Example: wiener([0, 3, 0], 3, noise=10) is [1, 1, 1]. Arrays: `im` (F32/F64). Python's `signal.wiener`; returns its output. -/
 def wiener (im : NDArray) (mysize : Arg := .unset) (noise : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 908 "signal.wiener" (#[("im", (Option.some im))]) (Runtime.given #[("mysize", mysize), ("noise", noise), ("device", device)] kwargs)
+  Runtime.function 922 "signal.wiener" (#[("im", (Option.some im))]) (Runtime.given #[("mysize", mysize), ("noise", noise), ("device", device)] kwargs)
 
 /-- The analytic signal: x with its Hilbert transform as the imaginary part (scipy.signal.hilbert), along an axis cropped or zero-padded to N. complex64, computed in float32, the same bits on every device. Example: hilbert([1, 0, -1, 0]) is about [1, 1j, -1, -1j]. Arrays: `x` (F32). Python's `signal.hilbert`; returns its output. -/
 def hilbert (x : NDArray) (N : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 909 "signal.hilbert" (#[("x", (Option.some x))]) (Runtime.given #[("N", N), ("axis", axis), ("device", device)] kwargs)
+  Runtime.function 923 "signal.hilbert" (#[("x", (Option.some x))]) (Runtime.given #[("N", N), ("axis", axis), ("device", device)] kwargs)
 
 /-- The analytic signal of a 2-D array, or of planes along two axes (scipy.signal.hilbert2): only the frequencies positive along both are kept. complex64, computed in float32, the same bits on every device. Example: hilbert2([[4]]) is [[4]]. Arrays: `x` (F32). Python's `signal.hilbert2`; returns its output. -/
 def hilbert2 (x : NDArray) (N : Arg := .unset) (axes : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 910 "signal.hilbert2" (#[("x", (Option.some x))]) (Runtime.given #[("N", N), ("axes", axes), ("device", device)] kwargs)
+  Runtime.function 924 "signal.hilbert2" (#[("x", (Option.some x))]) (Runtime.given #[("N", N), ("axes", axes), ("device", device)] kwargs)
 
 /-- The envelope of a signal within a band of its transform's bins, and what is left outside the band (scipy.signal.envelope). bp_in is the band's first bin and the one past its last (None: to the end); n_out resamples the answer. residual 'lowpass' (the default) keeps the bins below the band, 'all' every bin outside it, None gives the envelope alone; with a residual the answer has a first axis of two, the envelope and the residual. The residual is of the bins outside the band whichever bins the band names. float32 (complex64 for a complex signal with a residual), the same bits on every device. Example: envelope(x)[0] of a modulated tone is its modulation. Arrays: `z` (F32/C64). Python's `signal.envelope`; returns its output. -/
 def envelope (z : NDArray) (bpLow : Arg := .unset) (bpHigh : Arg := .unset) (nOut : Arg := .unset) (squared : Arg := .unset) (residual : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 911 "signal.envelope" (#[("z", (Option.some z))]) (Runtime.given #[("bp_low", bpLow), ("bp_high", bpHigh), ("n_out", nOut), ("squared", squared), ("residual", residual), ("axis", axis), ("device", device)] kwargs)
+  Runtime.function 925 "signal.envelope" (#[("z", (Option.some z))]) (Runtime.given #[("bp_low", bpLow), ("bp_high", bpHigh), ("n_out", nOut), ("squared", squared), ("residual", residual), ("axis", axis), ("device", device)] kwargs)
 
 /-- Resample a signal to num samples through its Fourier transform (scipy.signal.resample): the signal is taken as periodic. window weights the spectrum: a name, a text list (name, *params), a Kaiser beta, or values at the transform's own frequencies; a function is not taken. With t, the times of the samples, the new times come too. float32, or complex64 for a complex signal or domain='freq'; the same bits on every device. Example: resample([1, 0, -1, 0], 2) is about [1, -1]. Arrays: `x` (F32/C64). Python's `signal.resample`; returns its output (several: `Value.fields` by name: resampled_x, resampled_t). -/
 def resample (x : NDArray) (num : Arg) (t : Arg := .unset) (axis : Arg := .unset) (window : Arg := .unset) (domain : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 912 "signal.resample" (#[("x", (Option.some x))]) (Runtime.given #[("num", num), ("t", t), ("axis", axis), ("window", window), ("domain", domain), ("device", device)] kwargs)
+  Runtime.function 926 "signal.resample" (#[("x", (Option.some x))]) (Runtime.given #[("num", num), ("t", t), ("axis", axis), ("window", window), ("domain", domain), ("device", device)] kwargs)
 
 /-- The chirp z-transform: the z-transform of x at the m points a w^-k of a spiral (scipy.signal.czt), by Bluestein's convolution. Without w and a it is the discrete Fourier transform at m points. complex64, computed in float32 with chirps formed in float64, the same bits on every device. Example: czt([1, 0, 0]) is about [1, 1, 1]. Arrays: `x` (F32/C64), `w` (F64/C128, optional), `a` (F64/C128, optional). Python's `signal.czt`; returns its output. -/
 def czt (x : NDArray) (m : Arg := .unset) (w : Option NDArray := Option.none) (a : Option NDArray := Option.none) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 913 "signal.czt" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "w" w) "a" a) (Runtime.given #[("m", m), ("axis", axis), ("device", device)] kwargs)
+  Runtime.function 927 "signal.czt" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "w" w) "a" a) (Runtime.given #[("m", m), ("axis", axis), ("device", device)] kwargs)
 
 /-- The discrete Fourier transform of x at m frequencies of one range (scipy.signal.zoom_fft): fn is (f1, f2), or f2 with f1 = 0, in fs's units. complex64, computed in float32 with chirps formed in float64, the same bits on every device. Example: zoom_fft([1, 0, 0], 2) is about [1, 1, 1]. Arrays: `x` (F32/C64). Python's `signal.zoom_fft`; returns its output. -/
 def zoomFft (x : NDArray) (fn : Arg) (m : Arg := .unset) (fs : Arg := .unset) (endpoint : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 914 "signal.zoom_fft" (#[("x", (Option.some x))]) (Runtime.given #[("fn", fn), ("m", m), ("fs", fs), ("endpoint", endpoint), ("axis", axis), ("device", device)] kwargs)
+  Runtime.function 928 "signal.zoom_fft" (#[("x", (Option.some x))]) (Runtime.given #[("fn", fn), ("m", m), ("fs", fs), ("endpoint", endpoint), ("axis", axis), ("device", device)] kwargs)
 
 /-- An array of zeros with a one at idx (scipy.signal.unit_impulse): the first element (None), the middle ('mid'), or the place given, one number for every axis or one an axis. Example: unit_impulse(4, 2) is [0, 0, 1, 0]. Python's `signal.unit_impulse`; returns its output. -/
 def unitImpulse (shape : Arg) (idx : Arg := .unset) (dtype : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 915 "signal.unit_impulse" (#[]) (Runtime.given #[("shape", shape), ("idx", idx), ("dtype", dtype), ("device", device)] kwargs)
+  Runtime.function 929 "signal.unit_impulse" (#[]) (Runtime.given #[("shape", shape), ("idx", idx), ("dtype", dtype), ("device", device)] kwargs)
 
 /-- A maximum length sequence: the bits of a linear feedback shift register of nbits bits (scipy.signal.max_len_seq), 2**nbits - 1 of them before they repeat. state is the register's first bits (None: ones), length how many bits to make, taps the bits fed back (None: a set that gives the greatest length, nbits 2 to 32). The bits and the register after the last one are int8, as SciPy's. The same on every device. Example: max_len_seq(3)[0] is [1, 1, 1, 0, 1, 0, 0]. Python's `signal.max_len_seq`; returns its output (several: `Value.fields` by name: seq, state). -/
 def maxLenSeq (nbits : Arg) (state : Arg := .unset) (length : Arg := .unset) (taps : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 916 "signal.max_len_seq" (#[]) (Runtime.given #[("nbits", nbits), ("state", state), ("length", length), ("taps", taps), ("device", device)] kwargs)
+  Runtime.function 930 "signal.max_len_seq" (#[]) (Runtime.given #[("nbits", nbits), ("state", state), ("length", length), ("taps", taps), ("device", device)] kwargs)
 
 /-- Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments), of at most 64 states. U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632]. Arrays: `s0` (F64/C128), `s1` (F64/C128), `s2` (F64/C128, optional), `s3` (F64/C128, optional), `U` (F64). Python's `signal.lsim`; returns its output (several: `Value.fields` by name: T, yout, xout). -/
 def lsim (s0 : NDArray) (s1 : NDArray) (s2 : Option NDArray := Option.none) (s3 : Option NDArray := Option.none) (U : NDArray) (T : Arg) (X0 : Arg := .unset) (interp : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 917 "signal.lsim" ((Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3).push ("U", (Option.some U))) (Runtime.given #[("T", T), ("X0", X0), ("interp", interp), ("device", device)] kwargs)
+  Runtime.function 931 "signal.lsim" ((Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3).push ("U", (Option.some U))) (Runtime.given #[("T", T), ("X0", X0), ("interp", interp), ("device", device)] kwargs)
 
 /-- The impulse response of a continuous system of one input (scipy.signal.impulse); system as lsim's. float64, the same bits on every device. Example: impulse(([1], [1, 1]), T=[0, 1]) is ([0, 1], [1, 0.368]). Arrays: `s0` (F64/C128), `s1` (F64/C128), `s2` (F64/C128, optional), `s3` (F64/C128, optional). Python's `signal.impulse`; returns its output (several: `Value.fields` by name: T, yout). -/
 def impulse (s0 : NDArray) (s1 : NDArray) (s2 : Option NDArray := Option.none) (s3 : Option NDArray := Option.none) (X0 : Arg := .unset) (T : Arg := .unset) (N : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 918 "signal.impulse" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) (Runtime.given #[("X0", X0), ("T", T), ("N", N), ("device", device)] kwargs)
+  Runtime.function 932 "signal.impulse" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) (Runtime.given #[("X0", X0), ("T", T), ("N", N), ("device", device)] kwargs)
 
 /-- The step response of a continuous system of one input (scipy.signal.step); system as lsim's. float64, the same bits on every device. Example: step(([1], [1, 1]), T=[0, 1]) is ([0, 1], [0, 0.632]). Arrays: `s0` (F64/C128), `s1` (F64/C128), `s2` (F64/C128, optional), `s3` (F64/C128, optional). Python's `signal.step`; returns its output (several: `Value.fields` by name: T, yout). -/
 def step (s0 : NDArray) (s1 : NDArray) (s2 : Option NDArray := Option.none) (s3 : Option NDArray := Option.none) (X0 : Arg := .unset) (T : Arg := .unset) (N : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 919 "signal.step" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) (Runtime.given #[("X0", X0), ("T", T), ("N", N), ("device", device)] kwargs)
+  Runtime.function 933 "signal.step" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) (Runtime.given #[("X0", X0), ("T", T), ("N", N), ("device", device)] kwargs)
 
 /-- Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments), of at most 64 states; u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]]. Arrays: `s0` (F64/C128), `s1` (F64/C128), `s2` (F64/C128, optional), `s3` (F64/C128, optional), `s4` (F64/C128, optional), `u` (F64). Python's `signal.dlsim`; returns its output (several: `Value.fields` by name: tout, yout, xout). -/
 def dlsim (s0 : NDArray) (s1 : NDArray) (s2 : Option NDArray := Option.none) (s3 : Option NDArray := Option.none) (s4 : Option NDArray := Option.none) (u : NDArray) (t : Arg := .unset) (x0 : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 920 "signal.dlsim" ((Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) "s4" s4).push ("u", (Option.some u))) (Runtime.given #[("t", t), ("x0", x0), ("device", device)] kwargs)
+  Runtime.function 934 "signal.dlsim" ((Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) "s4" s4).push ("u", (Option.some u))) (Runtime.given #[("t", t), ("x0", x0), ("device", device)] kwargs)
 
 /-- The impulse response of a discrete system, to each input in turn (scipy.signal.dimpulse); system as dlsim's. float64, the same bits on every device. Example: dimpulse(([1], [1, -0.5], 1), n=3)'s response is [[[0], [1], [0.5]]]. Arrays: `s0` (F64/C128), `s1` (F64/C128), `s2` (F64/C128, optional), `s3` (F64/C128, optional), `s4` (F64/C128, optional). Python's `signal.dimpulse`; returns its output (several: `Value.fields` by name: tout, yout). -/
 def dimpulse (s0 : NDArray) (s1 : NDArray) (s2 : Option NDArray := Option.none) (s3 : Option NDArray := Option.none) (s4 : Option NDArray := Option.none) (x0 : Arg := .unset) (t : Arg := .unset) (n : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 921 "signal.dimpulse" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) "s4" s4) (Runtime.given #[("x0", x0), ("t", t), ("n", n), ("device", device)] kwargs)
+  Runtime.function 935 "signal.dimpulse" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) "s4" s4) (Runtime.given #[("x0", x0), ("t", t), ("n", n), ("device", device)] kwargs)
 
 /-- The step response of a discrete system, to each input in turn (scipy.signal.dstep); system as dlsim's. float64, the same bits on every device. Example: dstep(([1], [1, -0.5], 1), n=3)'s response is [[[0], [1], [1.5]]]. Arrays: `s0` (F64/C128), `s1` (F64/C128), `s2` (F64/C128, optional), `s3` (F64/C128, optional), `s4` (F64/C128, optional). Python's `signal.dstep`; returns its output (several: `Value.fields` by name: tout, yout). -/
 def dstep (s0 : NDArray) (s1 : NDArray) (s2 : Option NDArray := Option.none) (s3 : Option NDArray := Option.none) (s4 : Option NDArray := Option.none) (x0 : Arg := .unset) (t : Arg := .unset) (n : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 922 "signal.dstep" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) "s4" s4) (Runtime.given #[("x0", x0), ("t", t), ("n", n), ("device", device)] kwargs)
+  Runtime.function 936 "signal.dstep" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) "s4" s4) (Runtime.given #[("x0", x0), ("t", t), ("n", n), ("device", device)] kwargs)
 
 /-- The frequency response of a continuous system of one input and one output (scipy.signal.freqresp); system as lsim's. complex128, the same bits on every device. Example: freqresp(([1], [1, 1]), w=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]). Arrays: `s0` (F64/C128), `s1` (F64/C128), `s2` (F64/C128, optional), `s3` (F64/C128, optional). Python's `signal.freqresp`; returns its output (several: `Value.fields` by name: w, H). -/
 def freqresp (s0 : NDArray) (s1 : NDArray) (s2 : Option NDArray := Option.none) (s3 : Option NDArray := Option.none) (w : Arg := .unset) (n : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 923 "signal.freqresp" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) (Runtime.given #[("w", w), ("n", n), ("device", device)] kwargs)
+  Runtime.function 937 "signal.freqresp" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) (Runtime.given #[("w", w), ("n", n), ("device", device)] kwargs)
 
 /-- The magnitude in decibels and the phase in degrees of a continuous system's frequency response (scipy.signal.bode); system as lsim's. The phase is made continuous over the frequencies. float64, the same bits on every device. Example: bode(([1], [1, 1]), w=[1]) is ([1], [-3.01], [-45]). Arrays: `s0` (F64/C128), `s1` (F64/C128), `s2` (F64/C128, optional), `s3` (F64/C128, optional). Python's `signal.bode`; returns its output (several: `Value.fields` by name: w, mag, phase). -/
 def bode (s0 : NDArray) (s1 : NDArray) (s2 : Option NDArray := Option.none) (s3 : Option NDArray := Option.none) (w : Arg := .unset) (n : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 924 "signal.bode" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) (Runtime.given #[("w", w), ("n", n), ("device", device)] kwargs)
+  Runtime.function 938 "signal.bode" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) (Runtime.given #[("w", w), ("n", n), ("device", device)] kwargs)
 
 /-- Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, the same on every machine whatever device is given. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5). Arrays: `s0` (F64/C128), `s1` (F64/C128), `s2` (F64/C128, optional), `s3` (F64/C128, optional). Python's `signal.cont2discrete`; returns its output (several: `Value.fields` by name: num, den, zeros, poles, gain, A, B, C, D, dt). -/
 def cont2discrete (s0 : NDArray) (s1 : NDArray) (s2 : Option NDArray := Option.none) (s3 : Option NDArray := Option.none) (dt : Arg) (method : Arg := .unset) (alpha : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 925 "signal.cont2discrete" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) (Runtime.given #[("dt", dt), ("method", method), ("alpha", alpha), ("device", device)] kwargs)
+  Runtime.function 939 "signal.cont2discrete" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("s0", (Option.some s0)), ("s1", (Option.some s1))]) "s2" s2) "s3" s3) (Runtime.given #[("dt", dt), ("method", method), ("alpha", alpha), ("device", device)] kwargs)
 
 /-- The frequency response of a digital filter b / a (scipy.signal.freqz): the frequencies w and the complex response h at each. b and a are real or complex, in powers of z^-1; without a the filter is FIR. The response is complex128, summed term by term in one order, the same bits on every device. Example: freqz([1, 1], worN=2) is ([0, pi / 2], [2, 1 - 1j]). Arrays: `b` (F64/C128), `a` (F64/C128, optional). Python's `signal.freqz`; returns its output (several: `Value.fields` by name: w, h). -/
 def freqz (b : NDArray) (a : Option NDArray := Option.none) (worN : Arg := .unset) (whole : Arg := .unset) (plot : Arg := .unset) (fs : Arg := .unset) (includeNyquist : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 926 "signal.freqz" (Runtime.pushOptionalArray (#[("b", (Option.some b))]) "a" a) (Runtime.given #[("worN", worN), ("whole", whole), ("plot", plot), ("fs", fs), ("include_nyquist", includeNyquist), ("device", device)] kwargs)
+  Runtime.function 940 "signal.freqz" (Runtime.pushOptionalArray (#[("b", (Option.some b))]) "a" a) (Runtime.given #[("worN", worN), ("whole", whole), ("plot", plot), ("fs", fs), ("include_nyquist", includeNyquist), ("device", device)] kwargs)
 
 /-- The frequency response of a digital filter in second-order sections (scipy.signal.freqz_sos): the frequencies w and the complex response h, the product of the sections' in their order. complex128, the same bits on every device. Example: freqz_sos([[1, 1, 0, 1, 0, 0]], worN=2) is ([0, pi / 2], [2, 1 - 1j]). Arrays: `sos` (F64). Python's `signal.freqz_sos`; returns its output (several: `Value.fields` by name: w, h). -/
 def freqzSos (sos : NDArray) (worN : Arg := .unset) (whole : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 927 "signal.freqz_sos" (#[("sos", (Option.some sos))]) (Runtime.given #[("worN", worN), ("whole", whole), ("fs", fs), ("device", device)] kwargs)
+  Runtime.function 941 "signal.freqz_sos" (#[("sos", (Option.some sos))]) (Runtime.given #[("worN", worN), ("whole", whole), ("fs", fs), ("device", device)] kwargs)
 
 /-- freqz_sos under its older name (scipy.signal.sosfreqz), which SciPy keeps beside it: one computation. Example: sosfreqz([[1, 1, 0, 1, 0, 0]], worN=2) is ([0, pi / 2], [2, 1 - 1j]). Arrays: `sos` (F64). Python's `signal.sosfreqz`; returns its output (several: `Value.fields` by name: w, h). -/
 def sosfreqz (sos : NDArray) (worN : Arg := .unset) (whole : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 928 "signal.sosfreqz" (#[("sos", (Option.some sos))]) (Runtime.given #[("worN", worN), ("whole", whole), ("fs", fs), ("device", device)] kwargs)
+  Runtime.function 942 "signal.sosfreqz" (#[("sos", (Option.some sos))]) (Runtime.given #[("worN", worN), ("whole", whole), ("fs", fs), ("device", device)] kwargs)
 
 /-- The frequency response of a digital filter given by zeros, poles and gain (scipy.signal.freqz_zpk): the frequencies w and the complex response h. complex128, the same bits on every device. Example: freqz_zpk([-1], [0], 1, worN=2) is ([0, pi / 2], [2, 1 - 1j]). Arrays: `z` (F64/C128), `p` (F64/C128). Python's `signal.freqz_zpk`; returns its output (several: `Value.fields` by name: w, h). -/
 def freqzZpk (z : NDArray) (p : NDArray) (k : Arg) (worN : Arg := .unset) (whole : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 929 "signal.freqz_zpk" (#[("z", (Option.some z)), ("p", (Option.some p))]) (Runtime.given #[("k", k), ("worN", worN), ("whole", whole), ("fs", fs), ("device", device)] kwargs)
+  Runtime.function 943 "signal.freqz_zpk" (#[("z", (Option.some z)), ("p", (Option.some p))]) (Runtime.given #[("k", k), ("worN", worN), ("whole", whole), ("fs", fs), ("device", device)] kwargs)
 
 /-- The frequency response of an analog filter b / a (scipy.signal.freqs): the angular frequencies w and the complex response h at s = i w. b and a are real or complex, highest power first. Without frequencies given, worN of them (None: 200) are spaced by their logarithms around the filter's roots. complex128, the same bits on every device. Example: freqs([1], [1, 1], worN=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]). Arrays: `b` (F64/C128), `a` (F64/C128). Python's `signal.freqs`; returns its output (several: `Value.fields` by name: w, h). -/
 def freqs (b : NDArray) (a : NDArray) (worN : Arg := .unset) (plot : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 930 "signal.freqs" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("worN", worN), ("plot", plot), ("device", device)] kwargs)
+  Runtime.function 944 "signal.freqs" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("worN", worN), ("plot", plot), ("device", device)] kwargs)
 
 /-- The frequency response of an analog filter given by zeros, poles and gain (scipy.signal.freqs_zpk): the angular frequencies w and the complex response h at s = i w. Without frequencies given, worN of them (None: 200) are spaced by their logarithms around the filter's roots. complex128, the same bits on every device. Example: freqs_zpk([], [-1], 1, worN=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]). Arrays: `z` (F64/C128), `p` (F64/C128). Python's `signal.freqs_zpk`; returns its output (several: `Value.fields` by name: w, h). -/
 def freqsZpk (z : NDArray) (p : NDArray) (k : Arg) (worN : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 931 "signal.freqs_zpk" (#[("z", (Option.some z)), ("p", (Option.some p))]) (Runtime.given #[("k", k), ("worN", worN), ("device", device)] kwargs)
+  Runtime.function 945 "signal.freqs_zpk" (#[("z", (Option.some z)), ("p", (Option.some p))]) (Runtime.given #[("k", k), ("worN", worN), ("device", device)] kwargs)
 
 /-- The group delay of a digital filter, in samples, at each frequency (scipy.signal.group_delay). system is the pair (b, a) (other languages give b and a as two arguments). Where the delay is singular the answer is 0, with a warning. float64, the same bits on every device. Example: group_delay(([0, 0, 1], [1]), w=4) has the delays [2, 2, 2, 2]. Arrays: `b` (F64/C128), `a` (F64/C128). Python's `signal.group_delay`; returns its output (several: `Value.fields` by name: w, gd). -/
 def groupDelay (b : NDArray) (a : NDArray) (w : Arg := .unset) (whole : Arg := .unset) (fs : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 932 "signal.group_delay" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("w", w), ("whole", whole), ("fs", fs), ("device", device)] kwargs)
+  Runtime.function 946 "signal.group_delay" (#[("b", (Option.some b)), ("a", (Option.some a))]) (Runtime.given #[("w", w), ("whole", whole), ("fs", fs), ("device", device)] kwargs)
 
 /-- Convolve two 2-D arrays (scipy.signal.convolve2d). The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64); each point is summed in float64 over in2 row by row, the same bits on every device. Example: convolve2d([[1, 2], [3, 4]], [[1, 1]]) is [[1, 3, 2], [3, 7, 4]]. Arrays: `in1` (F32/F64), `in2` (F32/F64). Python's `signal.convolve2d`; returns its output. -/
 def convolve2d (in1 : NDArray) (in2 : NDArray) (mode : Arg := .unset) (boundary : Arg := .unset) (fillvalue : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 933 "signal.convolve2d" (#[("in1", (Option.some in1)), ("in2", (Option.some in2))]) (Runtime.given #[("mode", mode), ("boundary", boundary), ("fillvalue", fillvalue), ("device", device)] kwargs)
+  Runtime.function 947 "signal.convolve2d" (#[("in1", (Option.some in1)), ("in2", (Option.some in2))]) (Runtime.given #[("mode", mode), ("boundary", boundary), ("fillvalue", fillvalue), ("device", device)] kwargs)
 
 /-- Cross-correlate two 2-D arrays (scipy.signal.correlate2d): in2 slides over in1 without being reversed. The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64); each point is summed in float64 over in2 row by row, the same bits on every device. Example: correlate2d([[1, 2], [3, 4]], [[1, 0]]) is [[0, 1, 2], [0, 3, 4]]. Arrays: `in1` (F32/F64), `in2` (F32/F64). Python's `signal.correlate2d`; returns its output. -/
 def correlate2d (in1 : NDArray) (in2 : NDArray) (mode : Arg := .unset) (boundary : Arg := .unset) (fillvalue : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 934 "signal.correlate2d" (#[("in1", (Option.some in1)), ("in2", (Option.some in2))]) (Runtime.given #[("mode", mode), ("boundary", boundary), ("fillvalue", fillvalue), ("device", device)] kwargs)
+  Runtime.function 948 "signal.correlate2d" (#[("in1", (Option.some in1)), ("in2", (Option.some in2))]) (Runtime.given #[("mode", mode), ("boundary", boundary), ("fillvalue", fillvalue), ("device", device)] kwargs)
 
 /-- The lag of each element of correlate's answer for two 1-D inputs of the given lengths and mode (scipy.signal.correlation_lags), int64. Example: correlation_lags(3, 2) is [-1, 0, 1, 2]. Python's `signal.correlation_lags`; returns its output. -/
 def correlationLags (in1Len : Arg) (in2Len : Arg) (mode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 935 "signal.correlation_lags" (#[]) (Runtime.given #[("in1_len", in1Len), ("in2_len", in2Len), ("mode", mode), ("device", device)] kwargs)
+  Runtime.function 949 "signal.correlation_lags" (#[]) (Runtime.given #[("in1_len", in1Len), ("in2_len", in2Len), ("mode", mode), ("device", device)] kwargs)
 
 /-- Replace each element by the one of the given rank, 0 the smallest, among those under the footprint domain around it (scipy.signal.order_filter); the array is zero past its edges. a has any number of axes, domain as many, each of odd length, its nonzero elements the footprint. The answer is float32 for a float32 a, else float64; the same bits on every device. Example: order_filter([3, 1, 2], [1, 1, 1], 2) is [3, 3, 2]. Arrays: `a` (F32/F64), `domain` (F64). Python's `signal.order_filter`; returns its output. -/
 def orderFilter (a : NDArray) (domain : NDArray) (rank : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 936 "signal.order_filter" (#[("a", (Option.some a)), ("domain", (Option.some domain))]) (Runtime.given #[("rank", rank), ("device", device)] kwargs)
+  Runtime.function 950 "signal.order_filter" (#[("a", (Option.some a)), ("domain", (Option.some domain))]) (Runtime.given #[("rank", rank), ("device", device)] kwargs)
 
 /-- Median filter of an array of any number of axes (scipy.signal.medfilt): each element becomes the median of the window kernel_size around it, the array being zero past its edges. The answer is float32 for a float32 volume, else float64; the same bits on every device. Example: medfilt([3, 1, 2, 9, 4]) is [1, 2, 2, 4, 4]. Arrays: `volume` (F32/F64). Python's `signal.medfilt`; returns its output. -/
 def medfilt (volume : NDArray) (kernelSize : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 937 "signal.medfilt" (#[("volume", (Option.some volume))]) (Runtime.given #[("kernel_size", kernelSize), ("device", device)] kwargs)
+  Runtime.function 951 "signal.medfilt" (#[("volume", (Option.some volume))]) (Runtime.given #[("kernel_size", kernelSize), ("device", device)] kwargs)
 
 /-- Median filter of a 2-D array (scipy.signal.medfilt2d): each element becomes the median of the window kernel_size around it, the array being zero past its edges. The answer is float32 for a float32 input, else float64; the same bits on every device. Example: medfilt2d([[1, 2], [3, 4]], [1, 3]) is [[1, 1], [3, 3]]. Arrays: `input` (F32/F64). Python's `signal.medfilt2d`; returns its output. -/
 def medfilt2d (input : NDArray) (kernelSize : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 938 "signal.medfilt2d" (#[("input", (Option.some input))]) (Runtime.given #[("kernel_size", kernelSize), ("device", device)] kwargs)
+  Runtime.function 952 "signal.medfilt2d" (#[("input", (Option.some input))]) (Runtime.given #[("kernel_size", kernelSize), ("device", device)] kwargs)
 
 /-- The coefficients of a Savitzky-Golay filter (scipy.signal.savgol_coeffs): the least-squares polynomial of degree polyorder over window_length samples, or its deriv-th derivative, at the place pos (None: the middle). use='conv' gives them for a convolution, 'dot' in the samples' order. A small computation on the CPU in float64 for every device. Example: savgol_coeffs(5, 2) is [-3, 12, 17, 12, -3] / 35. Python's `signal.savgol_coeffs`; returns its output. -/
 def savgolCoeffs (windowLength : Arg) (polyorder : Arg) (deriv : Arg := .unset) (delta : Arg := .unset) (pos : Arg := .unset) (use : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 939 "signal.savgol_coeffs" (#[]) (Runtime.given #[("window_length", windowLength), ("polyorder", polyorder), ("deriv", deriv), ("delta", delta), ("pos", pos), ("use", use), ("device", device)] kwargs)
+  Runtime.function 953 "signal.savgol_coeffs" (#[]) (Runtime.given #[("window_length", windowLength), ("polyorder", polyorder), ("deriv", deriv), ("delta", delta), ("pos", pos), ("use", use), ("device", device)] kwargs)
 
 /-- Smooth an array along an axis, or take a derivative of it, with a Savitzky-Golay filter (scipy.signal.savgol_filter): each sample becomes the value of the least-squares polynomial of the window around it. mode='interp' (the default) takes the first and last half window from the polynomials of the first and last window; the other modes extend the array. The answer is float32 for a float32 x, else float64; the same bits on every device. Example: savgol_filter([0, 1, 4, 9, 16], 5, 2) is [0, 1, 4, 9, 16]. Arrays: `x` (F32/F64). Python's `signal.savgol_filter`; returns its output. -/
 def savgolFilter (x : NDArray) (windowLength : Arg) (polyorder : Arg) (deriv : Arg := .unset) (delta : Arg := .unset) (axis : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 940 "signal.savgol_filter" (#[("x", (Option.some x))]) (Runtime.given #[("window_length", windowLength), ("polyorder", polyorder), ("deriv", deriv), ("delta", delta), ("axis", axis), ("mode", mode), ("cval", cval), ("device", device)] kwargs)
+  Runtime.function 954 "signal.savgol_filter" (#[("x", (Option.some x))]) (Runtime.given #[("window_length", windowLength), ("polyorder", polyorder), ("deriv", deriv), ("delta", delta), ("axis", axis), ("mode", mode), ("cval", cval), ("device", device)] kwargs)
 
 /-- A cosine whose frequency moves from f0 at time 0 to f1 at time t1 (scipy.signal.chirp), along a straight line, a parabola, an exponential or a hyperbola; with complex=True the complex exponential. The phase is reduced in turns before the cosine, so a late sample keeps its digits. float64 (complex128), the same bits on every device. Example: chirp([0, 1], 0, 1, 1) is [1, -1]. Arrays: `t` (F64). Python's `signal.chirp`; returns its output. -/
 def chirp (t : NDArray) (f0 : Arg) (t1 : Arg) (f1 : Arg) (method : Arg := .unset) (phi : Arg := .unset) (vertexZero : Arg := .unset) (complex : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 941 "signal.chirp" (#[("t", (Option.some t))]) (Runtime.given #[("f0", f0), ("t1", t1), ("f1", f1), ("method", method), ("phi", phi), ("vertex_zero", vertexZero), ("complex", complex), ("device", device)] kwargs)
+  Runtime.function 955 "signal.chirp" (#[("t", (Option.some t))]) (Runtime.given #[("f0", f0), ("t1", t1), ("f1", f1), ("method", method), ("phi", phi), ("vertex_zero", vertexZero), ("complex", complex), ("device", device)] kwargs)
 
 /-- A sinusoid of frequency fc under a Gaussian envelope (scipy.signal.gausspulse): exp(-a t^2) cos(2 pi fc t), whose spectrum is down by bwr dB at the edges of the bandwidth bw fc. retquad adds the quadrature (the sine), retenv the envelope. SciPy's t='cutoff' is not taken, and tpr, which only it reads, is refused unless left out. float64, the same bits on every device. Example: gausspulse([0], 5) is [1]. Arrays: `t` (F64). Python's `signal.gausspulse`; returns its output (several: `Value.fields` by name: yI, yQ, yenv). -/
 def gausspulse (t : NDArray) (fc : Arg := .unset) (bw : Arg := .unset) (bwr : Arg := .unset) (tpr : Arg := .unset) (retquad : Arg := .unset) (retenv : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 942 "signal.gausspulse" (#[("t", (Option.some t))]) (Runtime.given #[("fc", fc), ("bw", bw), ("bwr", bwr), ("tpr", tpr), ("retquad", retquad), ("retenv", retenv), ("device", device)] kwargs)
+  Runtime.function 956 "signal.gausspulse" (#[("t", (Option.some t))]) (Runtime.given #[("fc", fc), ("bw", bw), ("bwr", bwr), ("tpr", tpr), ("retquad", retquad), ("retenv", retenv), ("device", device)] kwargs)
 
 /-- A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width of the period and falls back over the rest. width is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0]. Arrays: `t` (F64). Python's `signal.sawtooth`; returns its output. -/
 def sawtooth (t : NDArray) (width : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 943 "signal.sawtooth" (#[("t", (Option.some t))]) (Runtime.given #[("width", width), ("device", device)] kwargs)
+  Runtime.function 957 "signal.sawtooth" (#[("t", (Option.some t))]) (Runtime.given #[("width", width), ("device", device)] kwargs)
 
 /-- A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1]. Arrays: `t` (F64). Python's `signal.square`; returns its output. -/
 def square (t : NDArray) (duty : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 944 "signal.square" (#[("t", (Option.some t))]) (Runtime.given #[("duty", duty), ("device", device)] kwargs)
+  Runtime.function 958 "signal.square" (#[("t", (Option.some t))]) (Runtime.given #[("duty", duty), ("device", device)] kwargs)
 
 /-- A cosine whose frequency at time t is the polynomial poly(t), highest power first (scipy.signal.sweep_poly). The phase is reduced in turns before the cosine, so a late sample keeps its digits. float64, the same bits on every device. Example: sweep_poly([0, 1], [1, 0]) is [1, -1]. Arrays: `t` (F64). Python's `signal.sweep_poly`; returns its output. -/
 def sweepPoly (t : NDArray) (poly : Arg) (phi : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 945 "signal.sweep_poly" (#[("t", (Option.some t))]) (Runtime.given #[("poly", poly), ("phi", phi), ("device", device)] kwargs)
-
-/-- The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True). Arrays: `x` (F64), `y` (F64), `freqs` (F64), `weights` (F64, optional). Python's `signal.lombscargle`; returns its output (several: `Value.fields` by name: pgram, amplitude). -/
-def lombscargle (x : NDArray) (y : NDArray) (freqs : NDArray) (precenter : Arg := .unset) (normalize : Arg := .unset) (weights : Option NDArray := Option.none) (floatingMean : Arg := .unset) (frequencyUnit : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 946 "signal.lombscargle" (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y)), ("freqs", (Option.some freqs))]) "weights" weights) (Runtime.given #[("precenter", precenter), ("normalize", normalize), ("floating_mean", floatingMean), ("frequency_unit", frequencyUnit), ("device", device)] kwargs)
-
-/-- The best-fit sinusoid (plus offset) of the Lomb-Scargle fit at one frequency, evaluated at the times x_fit, as astropy's LombScargle.model: a cos(w t - tau) + b sin(w t - tau) + c, with the offset c fitted when floating_mean is True and the mean of y added back when precenter is True. frequency is angular (radians per unit of x) unless frequency_unit='cycles'. Example: y_fit = lombscargle_model(t, y, 2 * pi * f_best, t_grid, floating_mean=True). Arrays: `x` (F64), `y` (F64), `xFit` (F64), `weights` (F64, optional). Python's `signal.lombscargle_model`; returns its output. -/
-def lombscargleModel (x : NDArray) (y : NDArray) (frequency : Arg) (xFit : NDArray) (weights : Option NDArray := Option.none) (precenter : Arg := .unset) (floatingMean : Arg := .unset) (frequencyUnit : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 947 "signal.lombscargle_model" (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("y", (Option.some y)), ("x_fit", (Option.some xFit))]) "weights" weights) (Runtime.given #[("frequency", frequency), ("precenter", precenter), ("floating_mean", floatingMean), ("frequency_unit", frequencyUnit), ("device", device)] kwargs)
-
-/-- The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive' or 'single' (one frequency). fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0). Arrays: `power` (F64), `x` (F64), `dy` (F64, optional). Python's `signal.lombscargle_false_alarm_probability`; returns its output. -/
-def lombscargleFalseAlarmProbability (power : NDArray) (x : NDArray) (fmax : Arg) (dy : Option NDArray := Option.none) (method : Arg := .unset) (normalization : Arg := .unset) (frequencyUnit : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 948 "signal.lombscargle_false_alarm_probability" (Runtime.pushOptionalArray (#[("power", (Option.some power)), ("x", (Option.some x))]) "dy" dy) (Runtime.given #[("fmax", fmax), ("method", method), ("normalization", normalization), ("frequency_unit", frequencyUnit), ("device", device)] kwargs)
-
-/-- The multitaper power spectral density of signals, as mne.time_frequency.psd_array_multitaper: several Slepian (DPSS) tapers give nearly independent estimates that are combined, which suits short, noisy segments such as EEG epochs. x is (signals, times) (epochs x channels flattened); bandwidth is the full frequency bandwidth in Hz (None: a half-bandwidth of 4); low_bias keeps the tapers with a concentration above 0.9; adaptive uses Thomson's adaptive weights (at least 3 tapers); normalization 'length' or 'full' (divided by sfreq); output 'power' or 'complex' (the tapered spectra and their weights). Returns the estimate and the frequencies between fmin and fmax. Example: psd, freqs = psd_array_multitaper(epochs, 250.0, fmin=1.0, fmax=40.0, bandwidth=2.0). Arrays: `x` (F32). Python's `signal.psd_array_multitaper`; returns its output (several: `Value.fields` by name: psd, spectra, freqs, weights, warnings). -/
-def psdArrayMultitaper (x : NDArray) (sfreq : Arg) (fmin : Arg := .unset) (fmax : Arg := .unset) (bandwidth : Arg := .unset) (adaptive : Arg := .unset) (lowBias : Arg := .unset) (normalization : Arg := .unset) (removeDc : Arg := .unset) (output : Arg := .unset) (nJobs : Arg := .unset) (maxIter : Arg := .unset) (verbose : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 949 "signal.psd_array_multitaper" (#[("x", (Option.some x))]) (Runtime.given #[("sfreq", sfreq), ("fmin", fmin), ("fmax", fmax), ("bandwidth", bandwidth), ("adaptive", adaptive), ("low_bias", lowBias), ("normalization", normalization), ("remove_dc", removeDc), ("output", output), ("n_jobs", nJobs), ("max_iter", maxIter), ("verbose", verbose), ("device", device)] kwargs)
-
-/-- Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp, freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0). Arrays: `x` (F32). Python's `signal.multitaper_ftest`; returns its output (several: `Value.fields` by name: f_statistic, amplitude, freqs). -/
-def multitaperFtest (x : NDArray) (sfreq : Arg) (fmin : Arg := .unset) (fmax : Arg := .unset) (bandwidth : Arg := .unset) (lowBias : Arg := .unset) (removeDc : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 950 "signal.multitaper_ftest" (#[("x", (Option.some x))]) (Runtime.given #[("sfreq", sfreq), ("fmin", fmin), ("fmax", fmax), ("bandwidth", bandwidth), ("low_bias", lowBias), ("remove_dc", removeDc), ("device", device)] kwargs)
+  Runtime.function 959 "signal.sweep_poly" (#[("t", (Option.some t))]) (Runtime.given #[("poly", poly), ("phi", phi), ("device", device)] kwargs)
 
 end Mojolearn.Signal
-
-namespace Mojolearn.Signal.Windows
-
-/-- The rectangular window: ones (scipy.signal.windows.boxcar). Example: boxcar(3) is [1, 1, 1]. Python's `signal.windows.boxcar`; returns its output. -/
-def boxcar (M : Arg) (sym : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 951 "signal.windows.boxcar" (#[]) (Runtime.given #[("M", M), ("sym", sym), ("device", device)] kwargs)
-
-/-- The triangular window whose ends are not zero (scipy.signal.windows.triang). Example: triang(3) is [0.5, 1, 0.5]. Python's `signal.windows.triang`; returns its output. -/
-def triang (M : Arg) (sym : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 952 "signal.windows.triang" (#[]) (Runtime.given #[("M", M), ("sym", sym), ("device", device)] kwargs)
-
-/-- The Parzen window, a cubic spline (scipy.signal.windows.parzen). Example: parzen(3) is [0.074, 1, 0.074]. Python's `signal.windows.parzen`; returns its output. -/
-def parzen (M : Arg) (sym : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 953 "signal.windows.parzen" (#[]) (Runtime.given #[("M", M), ("sym", sym), ("device", device)] kwargs)
-
-/-- The Bohman window (scipy.signal.windows.bohman). Example: bohman(3) is [0, 1, 0]. Python's `signal.windows.bohman`; returns its output. -/
-def bohman (M : Arg) (sym : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 954 "signal.windows.bohman" (#[]) (Runtime.given #[("M", M), ("sym", sym), ("device", device)] kwargs)
-
-/-- The Blackman window (scipy.signal.windows.blackman). Example: blackman(3) is about [0, 1, 0]. Python's `signal.windows.blackman`; returns its output. -/
-def blackman (M : Arg) (sym : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 955 "signal.windows.blackman" (#[]) (Runtime.given #[("M", M), ("sym", sym), ("device", device)] kwargs)
-
-/-- Nuttall's minimum 4-term Blackman-Harris window (scipy.signal.windows.nuttall). Example: nuttall(3) is about [0.0004, 1, 0.0004]. Python's `signal.windows.nuttall`; returns its output. -/
-def nuttall (M : Arg) (sym : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 956 "signal.windows.nuttall" (#[]) (Runtime.given #[("M", M), ("sym", sym), ("device", device)] kwargs)
-
-/-- The minimum 4-term Blackman-Harris window (scipy.signal.windows.blackmanharris). Example: blackmanharris(3) is about [0.00006, 1, 0.00006]. Python's `signal.windows.blackmanharris`; returns its output. -/
-def blackmanharris (M : Arg) (sym : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 957 "signal.windows.blackmanharris" (#[]) (Runtime.given #[("M", M), ("sym", sym), ("device", device)] kwargs)
-
-/-- The flat top window (scipy.signal.windows.flattop), for the height of a spectral line. Example: flattop(3) is about [-0.0004, 1, -0.0004]. Python's `signal.windows.flattop`; returns its output. -/
-def flattop (M : Arg) (sym : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 958 "signal.windows.flattop" (#[]) (Runtime.given #[("M", M), ("sym", sym), ("device", device)] kwargs)
-
-/-- The triangular window whose ends are zero (scipy.signal.windows.bartlett). Example: bartlett(5) is [0, 0.5, 1, 0.5, 0]. Python's `signal.windows.bartlett`; returns its output. -/
-def bartlett (M : Arg) (sym : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 959 "signal.windows.bartlett" (#[]) (Runtime.given #[("M", M), ("sym", sym), ("device", device)] kwargs)
-
-end Mojolearn.Signal.Windows

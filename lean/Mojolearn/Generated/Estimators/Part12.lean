@@ -16,7 +16,7 @@ namespace MultivariateNormalQMC
 
 /-- The parameters of `MultivariateNormalQMC` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The mean, d numbers (10,000 at most with the default engine, 65,536 with a LatinHypercube). Required. -/
+  /-- The mean, d numbers (21,201 at most with the default engine, 65,536 with a LatinHypercube). Required. -/
   mean : Arg := .unset
   /-- The covariance matrix, symmetric and positive semidefinite, taken apart by its Cholesky factor. None takes cov_root, or without it the identity. Default: `none`. -/
   cov : Arg := .unset
@@ -24,7 +24,7 @@ structure Params where
   covRoot : Arg := .unset
   /-- Map each coordinate by the normal quantile; False maps each two coordinates by Box and Muller's method, which takes an engine of an even number of dimensions. Default: `true`. -/
   invTransform : Arg := .unset
-  /-- A Sobol, Halton, LatinHypercube or PoissonDisk of d dimensions (the next even number with inv_transform=False), whose own points are taken: it moves on by every sample. A PoissonDisk that has no room for n points gives fewer samples. None is a scrambled Sobol of rng's seed up to 37 dimensions, and above them, where Sobol is not served, a scrambled Halton of that seed (SciPy's is a Sobol there too). Default: `none`. -/
+  /-- A Sobol, Halton, LatinHypercube or PoissonDisk of d dimensions (the next even number with inv_transform=False), whose own points are taken: it moves on by every sample. A PoissonDisk that has no room for n points gives fewer samples. None is a scrambled Sobol of rng's seed. Default: `none`. -/
   engine : Arg := .unset
   /-- The seed of the default engine, an integer in [0, 2**64); an engine that is given has its own. None is the fixed seed 0, the same samples on every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   rng : Arg := .unset

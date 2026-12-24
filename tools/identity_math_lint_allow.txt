@@ -179,3 +179,4 @@ gaussian_process/gp_leaf_cells.mojo:gp_matern_nu_words:sqrt  # SAFE-EXACT: host 
 x_decomp/nmf_owner.mojo:_err_beta:sqrt  # SAFE-EXACT: host Float64 sqrt of the one reconstruction-error scalar, once per fit; IEEE correctly rounded, the same on every machine
 x_decomp/mani_decomp_run.mojo:lle_lanczos_run:sqrt  # SAFE-EXACT: host Float64 square roots of two scalar sums of squares (the size of R and the norm of the start vector), once per fit; IEEE correctly rounded, the same on every machine
 glm/ridge_named_run.mojo:ridge_named_run:sqrt  # SAFE-EXACT: host Float64 sqrt(alpha), lsqr's damp, one scalar per fit; IEEE correctly rounded, the same on every machine
+spatial/distance_fn_entry.mojo:_jensenshannon:sqrt  # SAFE-EXACT: one host Float64 square root of the scalar log(base), once per call; IEEE correctly rounded, the same on every machine

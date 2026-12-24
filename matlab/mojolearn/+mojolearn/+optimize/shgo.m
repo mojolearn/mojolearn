@@ -11,7 +11,7 @@ function varargout = shgo(varargin)
 %     callback: SciPy's callback: only None is taken (None, default null).
 %     minimizer_kwargs: SciPy's keywords of minimize for the local search: only None is taken; the settings served are arguments of this function (None, default null).
 %     options: SciPy's further stopping rules: only None is taken (None, default null).
-%     sampling_method: 'sobol' (at most 37 variables) or 'halton', both unscrambled (str, default "sobol").
+%     sampling_method: 'sobol' (at most 21,201 variables) or 'halton', both unscrambled (str, default "sobol").
 %     workers: Must be 1: the points are always evaluated on every core, or on the GPU, and the count never changes the answer (int, default 1).
 %     maxiter: A local search's most iterations; 0 is L-BFGS-B's own (int, default 0).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

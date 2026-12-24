@@ -1522,11 +1522,11 @@ namespace Sobol
 
 /-- The parameters of `Sobol` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Dimension, 1 to 37. Required. -/
+  /-- Dimension, 1 to 21,201. Required. -/
   d : Arg := .unset
   /-- Scramble the points (a random linear matrix scramble and a digital shift drawn from rng). Default: `true`. -/
   scramble : Arg := .unset
-  /-- Number of bits of the generator, 1 to 32; None (the default) is 30, as SciPy. At most 2**bits points are drawn (SciPy's ValueError past them), and with bits up to 24 every coordinate is a multiple of 2**-bits, as SciPy's. The points are float32, so with more than 24 bits each coordinate keeps its top 24 bits: coordinates that differ only below 2**-24 are equal float32 values, so past the first 2**24 points distinct points can share coordinates. SciPy allows up to 64; above 32 raises ValueError here. Default: `none`. -/
+  /-- Number of bits of the generator, 1 to 64; None (the default) is 30, as SciPy. At most 2**bits points are drawn (SciPy's ValueError past them), and with bits up to 24 every coordinate is a multiple of 2**-bits, as SciPy's. The points are float32, so with more than 24 bits each coordinate keeps its top 24 bits: coordinates that differ only below 2**-24 are equal float32 values, so past the first 2**24 points distinct points can share coordinates. integrate.qmc_quad and the laws over an engine take its float64 points, which keep up to 53 bits; more than 53 bits give the points of 53, and 2**53 of them. Default: `none`. -/
   bits : Arg := .unset
   /-- The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   rng : Arg := .unset

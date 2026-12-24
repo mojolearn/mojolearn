@@ -70,8 +70,11 @@ classdef AutoARIMA < mojolearn.Model
             %   seasonal_test: Only used with several D options, which are not supported (str, default "seas").
             %   h: Only the default is supported (float, default 1e-08).
             %   maxiter: Optimizer iterations per candidate fit (int, default 20).
-            %   method: Fitting method of the candidates: "auto" or "ml" (maximum likelihood); "css" and "css-ml" raise
-            %     NotImplementedError (str, default "auto").
+            %   method: Fitting method of the candidates, as ARIMA's method: "ml" maximizes the exact likelihood, "css"
+            %     minimizes the conditional sum of squares and "css-ml" maximizes the exact likelihood from the
+            %     conditional optimum. "auto" is "ml" for every series length and season. Under every method the
+            %     criterion is built on the exact likelihood of the fitted candidate, so candidates with different
+            %     numbers of autoregressive terms are compared on the same observations (str, default "auto").
             %   truncate: Only 0 is supported (int, default 0).
             %   trace: Keep the information criterion of every candidate order the search evaluates (pmdarima's trace,
             %     kept instead of printed): trace_ then holds one row per series and candidate. False keeps none (bool,

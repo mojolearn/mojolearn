@@ -22,7 +22,7 @@ function varargout = woe_binning(varargin)
 %     cat_cutoff: Categories with a smaller fraction of records go to the others bin, in (0, 1] (None: none) (int|float|None, default null).
 %     divergence: The merge's objective: 'iv' (str, default "iv").
 %     solver: 'cp', 'mip' and 'dp' name exact solvers of one problem, the binning of largest total IV under the constraints; under all three names this library finds that optimum by one exact dynamic programme over the prebins (no constraint-programming or mixed-integer solver runs), and binnings that tie are separated by a fixed order. The heuristic 'ls' raises NotImplementedError (str, default "cp").
-%     max_pvalue: Must be None (int|float|None, default null).
+%     max_pvalue: The largest p-value allowed between bins, in (0, 1] (None: no limit): two bins whose event rates a two-sample z test (pooled variance) does not tell apart at this level are not both kept. max_pvalue_policy says which bins are compared (int|float|None, default null).
 %     gamma: Must be 0 (no IV regularization) (int|float, default 0).
 %     user_splits: Must be None (list|array|None, default null).
 %     cat_unknown: Must be None (int|float|str|None, default null).
@@ -31,7 +31,7 @@ function varargout = woe_binning(varargin)
 %     split_digits: Must be None (int|None, default null).
 %     outlier_params: Must be None (dict|None, default null).
 %     user_splits_fixed: Must be None (list|array|None, default null).
-%     max_pvalue_policy: Only used with max_pvalue, which is not supported (str, default "consecutive").
+%     max_pvalue_policy: Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found by an exact search over the binnings, which takes at most 1048576 steps for each monotonic trend tried; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL' (str, default "consecutive").
 %     mip_solver: optbinning's back end of solver='mip': 'bop' or 'cbc'. Under both names the optimum is found by this library's one exact dynamic programme, and no mixed-integer solver runs. Any other name raises ValueError (str, default "bop").
 %     time_limit: Accepted (positive); the dynamic programme has no time limit (int|float, default 100).
 %     verbose: Accepted; nothing is printed (bool, default false).

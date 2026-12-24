@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 922876911110709517
+const schemaHash int64 = 870282592211475709
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -9947,7 +9947,7 @@ type ARIMAParams struct {
 	Order          Opt[[]float64] `ml:"order"`            // Non-seasonal AR order, differencing and MA order. Default: (1, 0, 0).
 	SeasonalOrder  Opt[[]float64] `ml:"seasonal_order"`   // Seasonal AR order, differencing, MA order and period. Default: (0, 0, 0, 0).
 	Trend          Opt[string]    `ml:"trend"`            // 'c' fits an intercept, 'n' none, None applies statsmodels' rule (an intercept when d + D == 0). Default: None.
-	Method         Opt[string]    `ml:"method"`           // Likelihood: only 'ml' is available; 'css' and 'css-ml' are recognized but raise an error at fit. One of 'ml', 'css', 'css-ml'. Default: 'ml'.
+	Method         Opt[string]    `ml:"method"`           // What the fit maximizes. 'ml': the exact Gaussian likelihood. 'css': the conditional one, which minimizes the conditional sum of squares: the first p + s P values of the differenced series are taken as given, the innovations before them as 0, e_t is the one-step error of each later value, and with S the sum of the m squared errors sigma2 is S / m and llf_ is -m / 2 (log(2 pi) + log(S / m) + 1). 'css-ml': the exact likelihood, started from the 'css' optimum. aic_ and bic_ are built on llf_, so compare them only between fits of one method, and for 'css' of one p + s P (its likelihood counts the values after them). One of 'ml', 'css', 'css-ml'. Default: 'ml'.
 	Maxiter        Opt[int]       `ml:"maxiter"`          // L-BFGS iteration cap, at least 1. Default: 1000.
 	Verbose        Opt[bool]      `ml:"verbose"`          // Accepted for compatibility with cuML; nothing is printed and it does not change the result. Default: False.
 	OutputType     Opt[Value]     `ml:"output_type"`      // Must be None (cuML's array-type selector is not supported). Default: None.
@@ -9975,13 +9975,14 @@ var LoadARIMAFile = loadFileOf[ARIMA](aRIMAInfo)
 
 var aRIMAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
-// Fit: Fit one ARIMA(p, d, q)(P, D, Q, s) model per series by maximum likelihood (L-BFGS, at most
-// maxiter iterations): y is one series of n_obs values, or a batch of shape (n_series, n_obs)
-// fitted together; exog, when given, holds the regressors of every observation, shape (n_series,
-// n_obs, n_exog). Returns the estimator, with params_, llf_, aic_, bic_ and the coefficient arrays
-// per series. Raises ValueError for an order the model cannot fit (a seasonal period below 2 or not
-// above p and q, too many differences), for method 'css' or 'css-ml', and for an exog whose rows do
-// not match y.
+// Fit: Fit one ARIMA(p, d, q)(P, D, Q, s) model per series by maximum likelihood, the exact or the
+// conditional one as method says (L-BFGS, at most maxiter iterations): y is one series of n_obs
+// values, or a batch of shape (n_series, n_obs) fitted together; exog, when given, holds the
+// regressors of every observation, shape (n_series, n_obs, n_exog). Returns the estimator, with
+// params_, llf_, aic_, bic_ and the coefficient arrays per series. Raises ValueError for an order
+// the model cannot fit (a seasonal period below 2 or not above p and q, too many differences), for
+// method 'css' or 'css-ml' with fewer than 2 values after the first p + s P of the differenced
+// series, and for an exog whose rows do not match y.
 //
 // Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: ARIMAFitExog.
 func (e *ARIMA) Fit(y Array, opts ...CallOption) error {
@@ -11635,14 +11636,14 @@ type AutoARIMASearchArgs struct {
 	SeasonalTest Opt[string]  `ml:"seasonal_test"` // Only used with several D options, which are not supported. Default: 'seas'.
 	H            Opt[float64] `ml:"h"`             // Only the default is supported. Default: 1e-08.
 	Maxiter      Opt[int]     `ml:"maxiter"`       // Optimizer iterations per candidate fit. Default: 20.
-	Method       Opt[string]  `ml:"method"`        // Fitting method of the candidates: "auto" or "ml" (maximum likelihood); "css" and "css-ml" raise NotImplementedError. One of 'auto', 'ml'. Default: 'auto'.
+	Method       Opt[string]  `ml:"method"`        // Fitting method of the candidates, as ARIMA's method: "ml" maximizes the exact likelihood, "css" minimizes the conditional sum of squares and "css-ml" maximizes the exact likelihood from the conditional optimum. "auto" is "ml" for every series length and season. Under every method the criterion is built on the exact likelihood of the fitted candidate, so candidates with different numbers of autoregressive terms are compared on the same observations. One of 'auto', 'ml', 'css', 'css-ml'. Default: 'auto'.
 	Truncate     Opt[int]     `ml:"truncate"`      // Only 0 is supported. Default: 0.
 	Trace        Opt[bool]    `ml:"trace"`         // Keep the information criterion of every candidate order the search evaluates (pmdarima's trace, kept instead of printed): trace_ then holds one row per series and candidate. False keeps none. Default: False.
 }
 type AutoARIMAFitArgs struct {
 	H        Opt[float64] `ml:"h"`        // Only the default is supported. Default: 1e-08.
 	Maxiter  Opt[int]     `ml:"maxiter"`  // Optimizer iterations. Default: 1000.
-	Method   Opt[string]  `ml:"method"`   // Maximum likelihood only ("ml"). One of 'ml'. Default: 'ml'.
+	Method   Opt[string]  `ml:"method"`   // Fitting method of the chosen models, as ARIMA's method: "ml" the exact likelihood, "css" the conditional sum of squares, "css-ml" the exact likelihood from the conditional optimum. One of 'ml', 'css', 'css-ml'. Default: 'ml'.
 	Truncate Opt[int]     `ml:"truncate"` // Only 0 is supported. Default: 0.
 }
 type AutoARIMAPredictArgs struct {
@@ -11696,8 +11697,12 @@ var autoARIMASearchMethod = &methodInfo{name: "search", op: opPartialFit, fitOut
 //   - seasonal_test: Only used with several D options, which are not supported (default 'seas').
 //   - h: Only the default is supported (default 1e-08).
 //   - maxiter: Optimizer iterations per candidate fit (default 20).
-//   - method: Fitting method of the candidates: "auto" or "ml" (maximum likelihood); "css" and
-//     "css-ml" raise NotImplementedError (default 'auto').
+//   - method: Fitting method of the candidates, as ARIMA's method: "ml" maximizes the exact
+//     likelihood, "css" minimizes the conditional sum of squares and "css-ml" maximizes the exact
+//     likelihood from the conditional optimum. "auto" is "ml" for every series length and season.
+//     Under every method the criterion is built on the exact likelihood of the fitted candidate, so
+//     candidates with different numbers of autoregressive terms are compared on the same
+//     observations (default 'auto').
 //   - truncate: Only 0 is supported (default 0).
 //   - trace: Keep the information criterion of every candidate order the search evaluates
 //     (pmdarima's trace, kept instead of printed): trace_ then holds one row per series and
@@ -11711,15 +11716,17 @@ func (e *AutoARIMA) Search(opts ...CallOption) error {
 
 var autoARIMAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: true, result: false, args: argsOf[AutoARIMAFitArgs]}
 
-// Fit: Fit the order search chose for each series by maximum likelihood with maxiter iterations (a
-// model the search already fitted at this maxiter is adopted as it is). Returns the estimator.
-// Raises an error when search has not been called, and NotImplementedError for h, truncate or a
-// method other than the defaults.
+// Fit: Fit the order search chose for each series by method with maxiter iterations (for method
+// "ml", a model the search already fitted by it at this maxiter may be kept as it is). Returns the
+// estimator. Raises an error when search has not been called, and NotImplementedError for h or
+// truncate other than the defaults.
 //
 // Keyword options (Keyword(name, value)):
 //   - h: Only the default is supported (default 1e-08).
 //   - maxiter: Optimizer iterations (default 1000).
-//   - method: Maximum likelihood only ("ml") (default 'ml').
+//   - method: Fitting method of the chosen models, as ARIMA's method: "ml" the exact likelihood,
+//     "css" the conditional sum of squares, "css-ml" the exact likelihood from the conditional
+//     optimum (default 'ml').
 //   - truncate: Only 0 is supported (default 0).
 //
 // Fit fits the model (a second call refits it) (the Python method fit). Its keyword options: Args(AutoARIMAFitArgs{...}), or Arg(name, v) by name.
@@ -53803,7 +53810,7 @@ type Sobol struct {
 }
 type SobolParams struct {
 	Scramble     Opt[bool]   `ml:"scramble"`     // Scramble the points (a random linear matrix scramble and a digital shift drawn from rng). Default: True.
-	Bits         Opt[int]    `ml:"bits"`         // Number of bits of the generator, 1 to 32; None (the default) is 30, as SciPy. At most 2**bits points are drawn (SciPy's ValueError past them), and with bits up to 24 every coordinate is a multiple of 2**-bits, as SciPy's. The points are float32, so with more than 24 bits each coordinate keeps its top 24 bits: coordinates that differ only below 2**-24 are equal float32 values, so past the first 2**24 points distinct points can share coordinates. SciPy allows up to 64; above 32 raises ValueError here. Default: None.
+	Bits         Opt[int]    `ml:"bits"`         // Number of bits of the generator, 1 to 64; None (the default) is 30, as SciPy. At most 2**bits points are drawn (SciPy's ValueError past them), and with bits up to 24 every coordinate is a multiple of 2**-bits, as SciPy's. The points are float32, so with more than 24 bits each coordinate keeps its top 24 bits: coordinates that differ only below 2**-24 are equal float32 values, so past the first 2**24 points distinct points can share coordinates. integrate.qmc_quad and the laws over an engine take its float64 points, which keep up to 53 bits; more than 53 bits give the points of 53, and 2**53 of them. Default: None.
 	Rng          Opt[Value]  `ml:"rng"`          // The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Optimization Opt[string] `ml:"optimization"` // Improve every draw after it is made: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most), 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 6 dimensions, at most 1,048,576 points). None leaves the points as drawn. One of 'random-cd', 'lloyd'. Default: None.
 	Seed         Opt[Value]  `ml:"seed"`         // SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
@@ -73261,7 +73268,7 @@ type MultivariateNormalQMCParams struct {
 	Cov          Opt[Value]     `ml:"cov"`           // The covariance matrix, symmetric and positive semidefinite, taken apart by its Cholesky factor. None takes cov_root, or without it the identity. Default: None.
 	CovRoot      Opt[Value]     `ml:"cov_root"`      // A d x d matrix F with F' F the covariance, read when cov is None: a sample is mean + z F for a normal vector z. Default: None.
 	InvTransform Opt[bool]      `ml:"inv_transform"` // Map each coordinate by the normal quantile; False maps each two coordinates by Box and Muller's method, which takes an engine of an even number of dimensions. Default: True.
-	Engine       Opt[Estimator] `ml:"engine"`        // A Sobol, Halton, LatinHypercube or PoissonDisk of d dimensions (the next even number with inv_transform=False), whose own points are taken: it moves on by every sample. A PoissonDisk that has no room for n points gives fewer samples. None is a scrambled Sobol of rng's seed up to 37 dimensions, and above them, where Sobol is not served, a scrambled Halton of that seed (SciPy's is a Sobol there too). Default: None.
+	Engine       Opt[Estimator] `ml:"engine"`        // A Sobol, Halton, LatinHypercube or PoissonDisk of d dimensions (the next even number with inv_transform=False), whose own points are taken: it moves on by every sample. A PoissonDisk that has no room for n points gives fewer samples. None is a scrambled Sobol of rng's seed. Default: None.
 	Rng          Opt[Value]     `ml:"rng"`           // The seed of the default engine, an integer in [0, 2**64); an engine that is given has its own. None is the fixed seed 0, the same samples on every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Seed         Opt[Value]     `ml:"seed"`          // SciPy's former name of rng, still taken with the same meaning; giving both raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Device       Opt[string]    `ml:"device"`        // Where the samples are computed. One of 'gpu', 'cpu'. Default: None.

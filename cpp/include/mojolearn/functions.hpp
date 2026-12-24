@@ -17,12 +17,14 @@
 #include "mojolearn.hpp"
 #include "estimators.hpp"
 
-static_assert(922876911110709517LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(870282592211475709LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
 /// Python's OverlapResult: the outputs of causal.overlap_diagnostics by name.
 using OverlapResult = Outputs;
+/// Python's MaximumFlowResult: the outputs of sparse.csgraph.maximum_flow by name.
+using MaximumFlowResult = Outputs;
 /// Python's Bunch: the outputs of datasets.make_classification by name.
 using Bunch = Outputs;
 /// Python's OdeResult: the outputs of integrate.solve_ivp by name.
@@ -59,6 +61,12 @@ using CSIResult = Outputs;
 using ScorecardKSResult = Outputs;
 /// Python's LogitInferenceResults: the outputs of logistic_inference by name.
 using LogitInferenceResults = Outputs;
+/// Python's ConvexHullResult: the outputs of spatial.ConvexHull by name.
+using ConvexHullResult = Outputs;
+/// Python's DelaunayResult: the outputs of spatial.Delaunay by name.
+using DelaunayResult = Outputs;
+/// Python's VoronoiResult: the outputs of spatial.Voronoi by name.
+using VoronoiResult = Outputs;
 /// Python's BootstrapResult: the outputs of stats.bootstrap by name.
 using BootstrapResult = Outputs;
 /// Python's PermutationTestResult: the outputs of stats.permutation_test by name.
@@ -1225,10 +1233,10 @@ namespace ecg {
 
 /// The parameters of calc_rr (Python's names); a field left unset is not sent: the core's default applies.
 struct calc_rr_params {
-    std::optional<Value> fs;  ///< int or float or None, default None: Sampling frequency in Hz (needed for rr_units='seconds').
+    std::optional<Value> fs;  ///< int or float or None, default None: Sampling frequency in Hz (needed when qrs_units and rr_units differ).
     std::optional<Value> min_rr;  ///< int or float or None, default None: Only intervals longer than this (in rr_units) are kept (wfdb: rr > min_rr).
     std::optional<Value> max_rr;  ///< int or float or None, default None: Only intervals shorter than this (in rr_units) are kept (wfdb: rr < max_rr).
-    std::optional<Value> qrs_units;  ///< str, default 'samples': The beats' unit: samples.
+    std::optional<Value> qrs_units;  ///< str, default 'samples': The unit of qrs_locs: 'samples' or 'seconds'.
     std::optional<Value> rr_units;  ///< str, default 'samples': The intervals' unit.
     detail::Pack pack() const { return detail::pack_fields<calc_rr_params>(*this, false, {{"fs", &calc_rr_params::fs}, {"min_rr", &calc_rr_params::min_rr}, {"max_rr", &calc_rr_params::max_rr}, {"qrs_units", &calc_rr_params::qrs_units}, {"rr_units", &calc_rr_params::rr_units}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -2285,6 +2293,116 @@ inline Outputs cluster_optics_xi(const Input &reachability, const Input &predece
 
 } // namespace cluster
 
+namespace cluster {
+namespace vq {
+
+/// The parameters of whiten (Python's names); a field left unset is not sent: the core's default applies.
+struct whiten_params {
+    std::optional<Value> check_finite;  ///< bool or int or float or str or None, default True: Refuse infinities and NaNs in obs.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<whiten_params>(*this, false, {{"check_finite", &whiten_params::check_finite}, {"device", &whiten_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Scale each feature of a set of observations to unit variance, as SciPy's scipy.cluster.vq.whiten: every column divided by its standard deviation (over the number of observations). A column that does not vary is left as it is, with a warning. Computed in float32. Example: whiten([[1, 0], [3, 4]]) is [[1, 0], [3, 2]].
+/// Python: whiten(obs, check_finite=True, *, device=None). Returns the array result (F32 [...]).
+inline AnyArray whiten(const Input &obs, const whiten_params &params = whiten_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.vq.whiten");  // found once per process
+    static const char *const names[] = {"obs"};
+    const Input arrays[] = {obs};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace vq
+} // namespace cluster
+
+namespace cluster {
+namespace vq {
+
+/// The parameters of vq (Python's names); a field left unset is not sent: the core's default applies.
+struct vq_params {
+    std::optional<Value> check_finite;  ///< bool or int or float or str or None, default True: Refuse infinities and NaNs in obs and code_book.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<vq_params>(*this, false, {{"check_finite", &vq_params::check_finite}, {"device", &vq_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The nearest code of each observation, as SciPy's scipy.cluster.vq.vq: the row number of the nearest row of code_book by euclidean distance (the lowest number on a tie) and that distance. Computed in float32. Example: vq([[1.9, 2.3, 1.7], [0.8, 0.6, 1.7]], [[1, 1, 1], [2, 2, 2]]) is ([1, 0], [0.43588989, 0.83066239]).
+/// Python: vq(obs, code_book, check_finite=True, *, device=None). Returns the outputs by name: code (data), dist (data).
+inline Outputs vq(const Input &obs, const Input &code_book, const vq_params &params = vq_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.vq.vq");  // found once per process
+    static const char *const names[] = {"obs", "code_book"};
+    const Input arrays[] = {obs, code_book};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace vq
+} // namespace cluster
+
+namespace cluster {
+namespace vq {
+
+/// The parameters of kmeans (Python's names); a field left unset is not sent: the core's default applies.
+struct kmeans_params {
+    std::optional<Value> k_or_guess;  ///< int or tuple of numbers or list of numbers, required: The number of codes, or the codes to start from (k rows of obs' features).
+    std::optional<Value> iter;  ///< int, default 20: The number of starts (not of steps), when k_or_guess is a number.
+    std::optional<Value> thresh;  ///< float, default 1e-05: A descent ends when the mean distance changes by no more than this.
+    std::optional<Value> check_finite;  ///< bool or int or float or str or None, default True: Refuse infinities and NaNs in obs and in the given codes.
+    std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the starts. None is the fixed seed 0; SciPy draws a fresh one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<kmeans_params>(*this, false, {{"k_or_guess", &kmeans_params::k_or_guess}, {"iter", &kmeans_params::iter}, {"thresh", &kmeans_params::thresh}, {"check_finite", &kmeans_params::check_finite}, {"rng", &kmeans_params::rng}, {"device", &kmeans_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// K-means on a set of observations, as SciPy's scipy.cluster.vq.kmeans: from a start, each observation goes to its nearest code and each code to the mean of its observations, until the mean distance to the nearest code changes by no more than thresh; a code left without observations is dropped, so fewer than k can come back. With a number, k different observations are the start, iter starts are made and the best result is returned; with an array, the array is the one start. Returns the codes and the mean (not squared) distance to them. Computed in float32; an unseeded call is the same on every run. Example: kmeans([[0], [1], [10], [11]], [[0], [10]]) is ([[0.5], [10.5]], 0.5).
+/// Python: kmeans(obs, k_or_guess, iter=20, thresh=1e-05, check_finite=True, *, rng=None, device=None). Returns the outputs by name: codebook (data), distortion (data).
+inline Outputs kmeans(const Input &obs, const kmeans_params &params = kmeans_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.vq.kmeans");  // found once per process
+    static const char *const names[] = {"obs"};
+    const Input arrays[] = {obs};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace vq
+} // namespace cluster
+
+namespace cluster {
+namespace vq {
+
+/// The parameters of kmeans2 (Python's names); a field left unset is not sent: the core's default applies.
+struct kmeans2_params {
+    std::optional<Value> k;  ///< int or tuple of numbers or list of numbers, required: The number of codes, or the codes to start from (k rows of data's features).
+    std::optional<Value> iter;  ///< int, default 10: The number of steps.
+    std::optional<Value> thresh;  ///< float, default 1e-05: Accepted for SciPy's signature, which does not use it either: the steps are iter.
+    std::optional<Value> minit;  ///< str, default 'random': The start when k is a number: 'random' (draws of a normal distribution with the mean and covariance of data), 'points' (k different observations) or '++' (k-means++). 'matrix': k is the start; an array k is that whatever minit says.
+    std::optional<Value> missing;  ///< str, default 'warn': A code without observations: 'warn' (it stays, with a warning) or 'raise' (the call is refused; SciPy's ClusterError is a RuntimeError here).
+    std::optional<Value> check_finite;  ///< bool or int or float or str or None, default True: Refuse infinities and NaNs in data and in the given codes.
+    std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the start. None is the fixed seed 0; SciPy draws a fresh one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<kmeans2_params>(*this, false, {{"k", &kmeans2_params::k}, {"iter", &kmeans2_params::iter}, {"thresh", &kmeans2_params::thresh}, {"minit", &kmeans2_params::minit}, {"missing", &kmeans2_params::missing}, {"check_finite", &kmeans2_params::check_finite}, {"rng", &kmeans2_params::rng}, {"device", &kmeans2_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// K-means for a given number of steps, as SciPy's scipy.cluster.vq.kmeans2: each step labels every observation with its nearest code, then moves each code to the mean of its observations; a code without observations stays where it was, with a warning, or (missing='raise') the call is refused with a RuntimeError. Returns the codes after the last step and the labels that step used. Computed in float32; an unseeded call is the same on every run. Example: kmeans2([[0], [1], [10], [11]], [[0], [1]], iter=2) is ([[0.5], [10.5]], [0, 0, 1, 1]).
+/// Python: kmeans2(data, k, iter=10, thresh=1e-05, minit='random', missing='warn', check_finite=True, *, rng=None, device=None). Returns the outputs by name: centroid (data), label (data).
+inline Outputs kmeans2(const Input &data, const kmeans2_params &params = kmeans2_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.vq.kmeans2");  // found once per process
+    static const char *const names[] = {"data"};
+    const Input arrays[] = {data};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace vq
+} // namespace cluster
+
 namespace conformal {
 
 /// The parameters of split_conformal_interval (Python's names); a field left unset is not sent: the core's default applies.
@@ -2839,14 +2957,14 @@ namespace csgraph {
 /// The parameters of connected_components (Python's names); a field left unset is not sent: the core's default applies.
 struct connected_components_params {
     std::optional<Value> directed;  ///< bool or int or float or str or None, default True: Whether the graph is directed (Python truthiness).
-    std::optional<Value> connection;  ///< str, default 'weak': 'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one).
+    std::optional<Value> connection;  ///< str, default 'weak': 'weak' (direction ignored) or 'strong' (a path each way; equal to 'weak' on an undirected graph).
     std::optional<Value> return_labels;  ///< bool or int or float or str or None, default True: Also return each node's component label.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<connected_components_params>(*this, false, {{"directed", &connected_components_params::directed}, {"connection", &connected_components_params::connection}, {"return_labels", &connected_components_params::return_labels}, {"numeric_mode", &connected_components_params::numeric_mode}, {"device", &connected_components_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.
+/// Connected components of a graph, as scipy.sparse.csgraph.connected_components: the weak components of a graph, or the strong ones of a directed graph (nodes each reachable from the other). The components are numbered in the order of their lowest node (SciPy numbers strong ones in another order; the partition is the same). Example: connected_components([[0, 1, 0], [1, 0, 1], [0, 0, 0]], connection='strong') is (2, [0, 0, 1]).
 /// Python: connected_components(csgraph, directed=True, connection='weak', return_labels=True, *, numeric_mode=None, device=None). Returns the outputs by name: n_components (scalar), labels (array, when given).
 inline Outputs connected_components(const Input &csgraph, const connected_components_params &params = connected_components_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("sparse.csgraph.connected_components");  // found once per process
@@ -2898,7 +3016,7 @@ namespace csgraph {
 
 /// The parameters of shortest_path (Python's names); a field left unset is not sent: the core's default applies.
 struct shortest_path_params {
-    std::optional<Value> method;  ///< str, default 'auto': 'auto', 'D' (Dijkstra), 'FW' (Floyd-Warshall), 'BF' (Bellman-Ford) or 'J' (Johnson). Every name gives the same distances by the same computation: one Dijkstra search from each source, which is exact on non-negative weights; negative weights, the reason to choose 'BF' or 'J', are refused. Where several shortest paths tie, the predecessor is the one this search's fixed tie rule keeps, whatever the name.
+    std::optional<Value> method;  ///< str, default 'auto': 'D' (Dijkstra: non-negative weights, a negative one is refused), 'FW' (Floyd-Warshall: every pair at once, indices not taken), 'BF' (Bellman-Ford) or 'J' (Johnson); the last three take negative weights. 'auto': Dijkstra, or Johnson when a weight is negative. The methods agree on the distances up to float32 rounding; where several shortest paths tie, each keeps its own predecessor.
     std::optional<Value> directed;  ///< bool or int or float or str or None, default True: Follow csgraph[i, j] from i to j only; False: either way (an undirected graph, an edge the smaller of its two directions).
     std::optional<Value> return_predecessors;  ///< bool or int or float or str or None, default False: Also return the predecessor matrix.
     std::optional<Value> unweighted;  ///< bool or int or float or str or None, default False: Count edges instead of summing weights.
@@ -2909,7 +3027,7 @@ struct shortest_path_params {
     detail::Pack pack() const { return detail::pack_fields<shortest_path_params>(*this, false, {{"method", &shortest_path_params::method}, {"directed", &shortest_path_params::directed}, {"return_predecessors", &shortest_path_params::return_predecessors}, {"unweighted", &shortest_path_params::unweighted}, {"overwrite", &shortest_path_params::overwrite}, {"indices", &shortest_path_params::indices}, {"numeric_mode", &shortest_path_params::numeric_mode}, {"device", &shortest_path_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by Dijkstra's algorithm (non-negative weights; 'FW' gives the same distances and runs it too; a negative weight is refused). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
+/// Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by the method named: Dijkstra's, Floyd and Warshall's, Bellman and Ford's or Johnson's. A cycle of negative weight is refused with a ValueError. Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.
 /// Python: shortest_path(csgraph, method='auto', directed=True, return_predecessors=False, unweighted=False, overwrite=False, indices=None, *, numeric_mode=None, device=None). Returns the outputs by name: dist_matrix (data), predecessors (data, when given).
 inline Outputs shortest_path(const Input &csgraph, const shortest_path_params &params = shortest_path_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("sparse.csgraph.shortest_path");  // found once per process
@@ -2972,6 +3090,221 @@ inline Outputs minimum_spanning_tree(const Input &csgraph, const minimum_spannin
     static const detail::FunctionTable table("sparse.csgraph.minimum_spanning_tree");  // found once per process
     static const char *const names[] = {"csgraph"};
     const Input arrays[] = {csgraph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace csgraph
+} // namespace sparse
+
+namespace sparse {
+namespace csgraph {
+
+/// The parameters of bellman_ford (Python's names); a field left unset is not sent: the core's default applies.
+struct bellman_ford_params {
+    std::optional<Value> directed;  ///< bool or int or float or str or None, default True: Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle).
+    std::optional<Value> indices;  ///< int or tuple of numbers or list of numbers or None, default None: The source nodes: one int (a length-N result), a sequence (one row per node), or None for every node.
+    std::optional<Value> return_predecessors;  ///< bool or int or float or str or None, default False: Also return the predecessors.
+    std::optional<Value> unweighted;  ///< bool or int or float or str or None, default False: Count edges instead of summing weights.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<bellman_ford_params>(*this, false, {{"directed", &bellman_ford_params::directed}, {"indices", &bellman_ford_params::indices}, {"return_predecessors", &bellman_ford_params::return_predecessors}, {"unweighted", &bellman_ford_params::unweighted}, {"device", &bellman_ford_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Shortest paths by Bellman and Ford's method, as scipy.sparse.csgraph.bellman_ford: weights may be negative. A cycle of negative weight that a source reaches is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].
+/// Python: bellman_ford(csgraph, directed=True, indices=None, return_predecessors=False, unweighted=False, *, device=None). Returns the outputs by name: dist_matrix (data), predecessors (data, when given).
+inline Outputs bellman_ford(const Input &csgraph, const bellman_ford_params &params = bellman_ford_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.csgraph.bellman_ford");  // found once per process
+    static const char *const names[] = {"csgraph"};
+    const Input arrays[] = {csgraph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace csgraph
+} // namespace sparse
+
+namespace sparse {
+namespace csgraph {
+
+/// The parameters of floyd_warshall (Python's names); a field left unset is not sent: the core's default applies.
+struct floyd_warshall_params {
+    std::optional<Value> directed;  ///< bool or int or float or str or None, default True: Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle).
+    std::optional<Value> return_predecessors;  ///< bool or int or float or str or None, default False: Also return the predecessors.
+    std::optional<Value> unweighted;  ///< bool or int or float or str or None, default False: Count edges instead of summing weights.
+    std::optional<Value> overwrite;  ///< bool or int or float or str or None, default False: Accepted for SciPy's signature: the input is never changed.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<floyd_warshall_params>(*this, false, {{"directed", &floyd_warshall_params::directed}, {"return_predecessors", &floyd_warshall_params::return_predecessors}, {"unweighted", &floyd_warshall_params::unweighted}, {"overwrite", &floyd_warshall_params::overwrite}, {"device", &floyd_warshall_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a ValueError (SciPy: NegativeCycleError). Suited to dense graphs: the work is the cube of the number of nodes whatever the edges. Unreachable nodes are inf; predecessors use -9999. Computed in float32: the same bits on every device. Example: floyd_warshall([[0, 4, 5], [0, 0, -3], [0, 0, 0]]) is [[0, 4, 1], [inf, 0, -3], [inf, inf, 0]].
+/// Python: floyd_warshall(csgraph, directed=True, return_predecessors=False, unweighted=False, overwrite=False, *, device=None). Returns the outputs by name: dist_matrix (data), predecessors (data, when given).
+inline Outputs floyd_warshall(const Input &csgraph, const floyd_warshall_params &params = floyd_warshall_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.csgraph.floyd_warshall");  // found once per process
+    static const char *const names[] = {"csgraph"};
+    const Input arrays[] = {csgraph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace csgraph
+} // namespace sparse
+
+namespace sparse {
+namespace csgraph {
+
+/// The parameters of johnson (Python's names); a field left unset is not sent: the core's default applies.
+struct johnson_params {
+    std::optional<Value> directed;  ///< bool or int or float or str or None, default True: Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle).
+    std::optional<Value> indices;  ///< int or tuple of numbers or list of numbers or None, default None: The source nodes: one int (a length-N result), a sequence (one row per node), or None for every node.
+    std::optional<Value> return_predecessors;  ///< bool or int or float or str or None, default False: Also return the predecessors.
+    std::optional<Value> unweighted;  ///< bool or int or float or str or None, default False: Count edges instead of summing weights.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<johnson_params>(*this, false, {{"directed", &johnson_params::directed}, {"indices", &johnson_params::indices}, {"return_predecessors", &johnson_params::return_predecessors}, {"unweighted", &johnson_params::unweighted}, {"device", &johnson_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Shortest paths by Johnson's method, as scipy.sparse.csgraph.johnson: Bellman and Ford's method once, to make every weight non-negative, then Dijkstra's from each source. Suited to sparse graphs with negative weights; a cycle of negative weight anywhere is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].
+/// Python: johnson(csgraph, directed=True, indices=None, return_predecessors=False, unweighted=False, *, device=None). Returns the outputs by name: dist_matrix (data), predecessors (data, when given).
+inline Outputs johnson(const Input &csgraph, const johnson_params &params = johnson_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.csgraph.johnson");  // found once per process
+    static const char *const names[] = {"csgraph"};
+    const Input arrays[] = {csgraph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace csgraph
+} // namespace sparse
+
+namespace sparse {
+namespace csgraph {
+
+/// The parameters of breadth_first_order (Python's names); a field left unset is not sent: the core's default applies.
+struct breadth_first_order_params {
+    std::optional<Value> i_start;  ///< int, required: The node the walk starts from.
+    std::optional<Value> directed;  ///< bool or int or float or str or None, default True: Follow csgraph[i, j] from i to j only; False: either way (a node's row first, then its column).
+    std::optional<Value> return_predecessors;  ///< bool or int or float or str or None, default True: Also return the predecessors.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<breadth_first_order_params>(*this, false, {{"i_start", &breadth_first_order_params::i_start}, {"directed", &breadth_first_order_params::directed}, {"return_predecessors", &breadth_first_order_params::return_predecessors}, {"device", &breadth_first_order_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The nodes a breadth-first walk from i_start meets, in order, as scipy.sparse.csgraph.breadth_first_order: the start, then each met node's unmet neighbours in the order the graph stores them. Example: from node 0 of [[0, 1, 2, 0], [0, 0, 0, 1], [2, 0, 0, 3], [0, 0, 0, 0]] the order is [0, 1, 2, 3] and the predecessors are [-9999, 0, 0, 1].
+/// Python: breadth_first_order(csgraph, i_start, directed=True, return_predecessors=True, *, device=None). Returns the outputs by name: node_array (data), predecessors (data, when given).
+inline Outputs breadth_first_order(const Input &csgraph, const breadth_first_order_params &params = breadth_first_order_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.csgraph.breadth_first_order");  // found once per process
+    static const char *const names[] = {"csgraph"};
+    const Input arrays[] = {csgraph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace csgraph
+} // namespace sparse
+
+namespace sparse {
+namespace csgraph {
+
+/// The parameters of depth_first_order (Python's names); a field left unset is not sent: the core's default applies.
+struct depth_first_order_params {
+    std::optional<Value> i_start;  ///< int, required: The node the walk starts from.
+    std::optional<Value> directed;  ///< bool or int or float or str or None, default True: Follow csgraph[i, j] from i to j only; False: either way (a node's row first, then its column).
+    std::optional<Value> return_predecessors;  ///< bool or int or float or str or None, default True: Also return the predecessors.
+    std::optional<Value> device;  ///< str or None, default None: Which library answers: None uses this one. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<depth_first_order_params>(*this, false, {{"i_start", &depth_first_order_params::i_start}, {"directed", &depth_first_order_params::directed}, {"return_predecessors", &depth_first_order_params::return_predecessors}, {"device", &depth_first_order_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The nodes a depth-first walk from i_start meets, in order, as scipy.sparse.csgraph.depth_first_order: always on to the first unmet neighbour in the order the graph stores them, back when there is none. The walk runs on the CPU, also in a GPU library, which says so in a warning: its next node depends on every node it has met. Example: from node 0 of [[0, 1, 2, 0], [0, 0, 0, 1], [2, 0, 0, 3], [0, 0, 0, 0]] the order is [0, 1, 3, 2] and the predecessors are [-9999, 0, 0, 1].
+/// Python: depth_first_order(csgraph, i_start, directed=True, return_predecessors=True, *, device=None). Returns the outputs by name: node_array (data), predecessors (data, when given).
+inline Outputs depth_first_order(const Input &csgraph, const depth_first_order_params &params = depth_first_order_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.csgraph.depth_first_order");  // found once per process
+    static const char *const names[] = {"csgraph"};
+    const Input arrays[] = {csgraph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace csgraph
+} // namespace sparse
+
+namespace sparse {
+namespace csgraph {
+
+/// The parameters of reverse_cuthill_mckee (Python's names); a field left unset is not sent: the core's default applies.
+struct reverse_cuthill_mckee_params {
+    std::optional<Value> symmetric_mode;  ///< bool or int or float or str or None, default False: The matrix is symmetric in structure: its rows alone are read. False: the structure of graph + graph.T.
+    std::optional<Value> device;  ///< str or None, default None: Which library answers: None uses this one. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<reverse_cuthill_mckee_params>(*this, false, {{"symmetric_mode", &reverse_cuthill_mckee_params::symmetric_mode}, {"device", &reverse_cuthill_mckee_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The reverse Cuthill-McKee ordering of a graph, as scipy.sparse.csgraph.reverse_cuthill_mckee: a permutation that brings the entries of a sparse matrix close to its diagonal (graph[perm][:, perm] has a small bandwidth). From the node of lowest degree, each placed node's unplaced neighbours follow by degree; the order is then reversed. Equal degrees take the lower node. The same permutation on every device. Example: for the path 0 - 2 - 1 the ordering is [1, 2, 0].
+/// Python: reverse_cuthill_mckee(graph, symmetric_mode=False, *, device=None). Returns the array perm (I32 None).
+inline AnyArray reverse_cuthill_mckee(const Input &graph, const reverse_cuthill_mckee_params &params = reverse_cuthill_mckee_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.csgraph.reverse_cuthill_mckee");  // found once per process
+    static const char *const names[] = {"graph"};
+    const Input arrays[] = {graph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace csgraph
+} // namespace sparse
+
+namespace sparse {
+namespace csgraph {
+
+/// The parameters of maximum_flow (Python's names); a field left unset is not sent: the core's default applies.
+struct maximum_flow_params {
+    std::optional<Value> source;  ///< int, required: The node the flow leaves.
+    std::optional<Value> sink;  ///< int, required: The node the flow reaches.
+    std::optional<Value> method;  ///< str, default 'dinic': 'dinic' (Dinic: a blocking flow through all the shortest paths at a time) or 'edmonds_karp' (Edmonds and Karp: one shortest path at a time).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers: None uses this one. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<maximum_flow_params>(*this, false, {{"source", &maximum_flow_params::source}, {"sink", &maximum_flow_params::sink}, {"method", &maximum_flow_params::method}, {"device", &maximum_flow_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The largest flow from one node to another, as scipy.sparse.csgraph.maximum_flow: csgraph[i, j] is the whole-number capacity of the edge i to j. The result's flow_value is the size of the flow and its flow a CSR matrix of int32 with the net flow of each edge (flow[j, i] = -flow[i, j]). Several flows can have the largest size; the method and the order of the nodes decide which is returned, the same one on every device (SciPy may return another of them). A dense array is taken too. Example: maximum_flow([[0, 5, 0], [0, 0, 3], [0, 0, 0]], 0, 2).flow_value is 3.
+/// Python: maximum_flow(csgraph, source, sink, *, method='dinic', device=None). Returns the outputs by name: flow_value (data), flow (data).
+inline Outputs maximum_flow(const Input &csgraph, const maximum_flow_params &params = maximum_flow_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.csgraph.maximum_flow");  // found once per process
+    static const char *const names[] = {"csgraph"};
+    const Input arrays[] = {csgraph};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace csgraph
+} // namespace sparse
+
+namespace sparse {
+namespace csgraph {
+
+/// The parameters of min_weight_full_bipartite_matching (Python's names); a field left unset is not sent: the core's default applies.
+struct min_weight_full_bipartite_matching_params {
+    std::optional<Value> maximize;  ///< bool or int or float or str or None, default False: The matching of greatest weight instead.
+    std::optional<Value> device;  ///< str or None, default None: Which library answers: None uses this one. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<min_weight_full_bipartite_matching_params>(*this, false, {{"maximize", &min_weight_full_bipartite_matching_params::maximize}, {"device", &min_weight_full_bipartite_matching_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The full matching of least total weight in a bipartite graph, as scipy.sparse.csgraph.min_weight_full_bipartite_matching: biadjacency[i, j] is the weight of the edge between row i and column j (a zero is no edge), and as many pairs as the smaller side has nodes are chosen. A graph without a full matching is refused with a ValueError. The weights are read as float64 and compared and added exactly, so the matching is a least one of the weights given; the memory grows with the edges. Where several matchings have the least weight, every device returns the same one (SciPy may return another of them). Example: min_weight_full_bipartite_matching([[0, 1, 1], [0, 2, 3]]) is ([0, 1], [2, 1]).
+/// Python: min_weight_full_bipartite_matching(biadjacency, maximize=False, *, device=None). Returns the outputs by name: row_ind (data), col_ind (data).
+inline Outputs min_weight_full_bipartite_matching(const Input &biadjacency, const min_weight_full_bipartite_matching_params &params = min_weight_full_bipartite_matching_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.csgraph.min_weight_full_bipartite_matching");  // found once per process
+    static const char *const names[] = {"biadjacency"};
+    const Input arrays[] = {biadjacency};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
@@ -5455,8 +5788,8 @@ namespace hierarchy {
 /// The parameters of linkage (Python's names); a field left unset is not sent: the core's default applies.
 struct linkage_params {
     std::optional<Value> method;  ///< str, default 'single': The linkage: 'single' (nearest point), 'complete' (farthest point), 'average' (UPGMA), 'weighted' (WPGMA), 'centroid' (UPGMC), 'median' (WPGMC) or 'ward' (incremental variance).
-    std::optional<Value> metric;  ///< str, default 'euclidean': The distance between observations when y is 2-D (not read for condensed distances): 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev', 'minkowski' (p = 2, pdist's default) or 'cosine' (a row of zeros is at distance 1 from every row; SciPy's pdist gives NaN). Other pdist metrics are refused by name: compute the distances and pass them condensed.
-    std::optional<Value> optimal_ordering;  ///< bool, default False: False only: the optimal leaf ordering is not computed.
+    std::optional<Value> metric;  ///< str, default 'euclidean': The distance between observations when y is 2-D (not read for condensed distances): 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev', 'minkowski' (p = 2, pdist's default), 'cosine' (a row of zeros is at distance 1 from every row; SciPy's pdist gives NaN), and every other metric of pdist by name or alias, with pdist's defaults: 'correlation', 'canberra', 'braycurtis', 'jensenshannon', 'seuclidean', 'mahalanobis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'.
+    std::optional<Value> optimal_ordering;  ///< bool or int or float or str or None, default False: True: the two clusters of some merges change places, so that neighbouring leaves are as close as the tree allows (optimal_leaf_ordering). The merges and their distances are the same. Its work grows with the cube of the number of observations.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<linkage_params>(*this, false, {{"method", &linkage_params::method}, {"metric", &linkage_params::metric}, {"optimal_ordering", &linkage_params::optimal_ordering}, {"device", &linkage_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -5565,6 +5898,57 @@ struct inconsistent_params {
 /// Python: inconsistent(Z, d=2, *, device=None). Returns the array R (F64 None).
 inline AnyArray inconsistent(const Input &Z, const inconsistent_params &params = inconsistent_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cluster.hierarchy.inconsistent");  // found once per process
+    static const char *const names[] = {"Z"};
+    const Input arrays[] = {Z};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace hierarchy
+} // namespace cluster
+
+namespace cluster {
+namespace hierarchy {
+
+/// The parameters of optimal_leaf_ordering (Python's names); a field left unset is not sent: the core's default applies.
+struct optimal_leaf_ordering_params {
+    std::optional<Value> metric;  ///< str, default 'euclidean': The distance between observations when y is 2-D: a metric of pdist by name, with pdist's defaults (not read for condensed distances).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<optimal_leaf_ordering_params>(*this, false, {{"metric", &optimal_leaf_ordering_params::metric}, {"device", &optimal_leaf_ordering_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Reorder a linkage matrix so that neighbouring leaves are close, as SciPy's scipy.cluster.hierarchy.optimal_leaf_ordering: a copy of Z in which the two clusters of some merges change places, so that the sum of the distances between neighbours of leaves_list(Z_ordered) is the least any order of the same tree has. The two clusters of the last merge keep their places (an order and its mirror image have the same sum), and of equal sums the order of the lowest leaf positions of leaves_list(Z) is taken; SciPy may return another order of the same sum. The sums are float32 (SciPy computes in float64). The work grows with the cube of the number of observations. Example: for the points 0, 1, 3, 7 and Z = [[0, 1, 1, 2], [2, 4, 2, 3], [3, 5, 4, 4]], whose leaves are the points 7, 3, 0, 1, the first merge becomes [1, 0, 1, 2] and the leaves 7, 3, 1, 0.
+/// Python: optimal_leaf_ordering(Z, y, metric='euclidean', *, device=None). Returns the array Z_ordered (F64 None).
+inline AnyArray optimal_leaf_ordering(const Input &Z, const Input &y, const optimal_leaf_ordering_params &params = optimal_leaf_ordering_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.hierarchy.optimal_leaf_ordering");  // found once per process
+    static const char *const names[] = {"Z", "y"};
+    const Input arrays[] = {Z, y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace hierarchy
+} // namespace cluster
+
+namespace cluster {
+namespace hierarchy {
+
+/// The parameters of cut_tree (Python's names); a field left unset is not sent: the core's default applies.
+struct cut_tree_params {
+    std::optional<Value> n_clusters;  ///< int or tuple of numbers or list of numbers or None, default None: The number of clusters at each cut: one number or a sequence (clipped to 1 .. n).
+    std::optional<Value> height;  ///< float or tuple of numbers or list of numbers or None, default None: The height of each cut: the merges at a distance below it are done. One number or a sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cut_tree_params>(*this, false, {{"n_clusters", &cut_tree_params::n_clusters}, {"height", &cut_tree_params::height}, {"device", &cut_tree_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The clusters of a linkage matrix at given cuts, as SciPy's scipy.cluster.hierarchy.cut_tree: one column per cut, holding each observation's cluster number. n_clusters names cuts by how many clusters remain, height by the distance below which merges are done; with neither, every cut from n clusters to one. Clusters are numbered from 0 in the order of their lowest observation. Merges are done in the order of their distance (of equal distances, the one farther down the tree first). Example: for single linkage of the points 0, 1, 3, 7, cut_tree(Z, n_clusters=[2, 3]) is [[0, 0], [0, 0], [0, 1], [1, 2]].
+/// Python: cut_tree(Z, n_clusters=None, height=None, *, device=None). Returns the array cutree (I64 None).
+inline AnyArray cut_tree(const Input &Z, const cut_tree_params &params = cut_tree_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("cluster.hierarchy.cut_tree");  // found once per process
     static const char *const names[] = {"Z"};
     const Input arrays[] = {Z};
     detail::Pack values = params.pack();
@@ -18171,7 +18555,7 @@ struct differential_evolution_params {
     std::optional<Value> callback;  ///< None, default None: SciPy's callback: only None is taken.
     std::optional<Value> disp;  ///< bool, default False: Must be False: nothing is printed.
     std::optional<Value> polish;  ///< bool, default True: Run a local search from the best member at the end: L-BFGS-B, or SLSQP with constraints (SciPy's is trust-constr).
-    std::optional<Value> init;  ///< str, default 'latinhypercube': How the first population is drawn: 'latinhypercube', 'sobol' (scrambled, at most 37 variables), 'halton' (scrambled) or 'random'.
+    std::optional<Value> init;  ///< str, default 'latinhypercube': How the first population is drawn: 'latinhypercube', 'sobol' (scrambled, at most 21,201 variables), 'halton' (scrambled) or 'random'.
     std::optional<Value> atol;  ///< float, default 0: The absolute part of the test of tol.
     std::optional<Value> updating;  ///< str, default 'deferred': 'deferred' (the default; SciPy's is 'immediate'): the best member is replaced once a generation, whose members are evaluated all at once. 'immediate': each member's trial reads the members before it as they already are, so a generation is evaluated one member after another, on one core or one GPU thread.
     std::optional<Value> workers;  ///< int, default 1: Must be 1: the points are always evaluated on every core, or on the GPU, and the count never changes the answer.
@@ -18283,7 +18667,7 @@ struct shgo_params {
     std::optional<Value> callback;  ///< None, default None: SciPy's callback: only None is taken.
     std::optional<Value> minimizer_kwargs;  ///< None, default None: SciPy's keywords of minimize for the local search: only None is taken; the settings served are arguments of this function.
     std::optional<Value> options;  ///< None, default None: SciPy's further stopping rules: only None is taken.
-    std::optional<Value> sampling_method;  ///< str, default 'sobol': 'sobol' (at most 37 variables) or 'halton', both unscrambled.
+    std::optional<Value> sampling_method;  ///< str, default 'sobol': 'sobol' (at most 21,201 variables) or 'halton', both unscrambled.
     std::optional<Value> workers;  ///< int, default 1: Must be 1: the points are always evaluated on every core, or on the GPU, and the count never changes the answer.
     std::optional<Value> maxiter;  ///< int, default 0: A local search's most iterations; 0 is L-BFGS-B's own.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -20914,7 +21298,7 @@ struct woe_binning_params {
     std::optional<Value> cat_cutoff;  ///< int or float or None, default None: Categories with a smaller fraction of records go to the others bin, in (0, 1] (None: none).
     std::optional<Value> divergence;  ///< str, default 'iv': The merge's objective: 'iv'.
     std::optional<Value> solver;  ///< str, default 'cp': 'cp', 'mip' and 'dp' name exact solvers of one problem, the binning of largest total IV under the constraints; under all three names this library finds that optimum by one exact dynamic programme over the prebins (no constraint-programming or mixed-integer solver runs), and binnings that tie are separated by a fixed order. The heuristic 'ls' raises NotImplementedError.
-    std::optional<Value> max_pvalue;  ///< int or float or None, default None: Must be None.
+    std::optional<Value> max_pvalue;  ///< int or float or None, default None: The largest p-value allowed between bins, in (0, 1] (None: no limit): two bins whose event rates a two-sample z test (pooled variance) does not tell apart at this level are not both kept. max_pvalue_policy says which bins are compared.
     std::optional<Value> gamma;  ///< int or float, default 0: Must be 0 (no IV regularization).
     std::optional<Value> user_splits;  ///< list of numbers or array or None, default None: Must be None.
     std::optional<Value> cat_unknown;  ///< int or float or str or None, default None: Must be None.
@@ -20923,7 +21307,7 @@ struct woe_binning_params {
     std::optional<Value> split_digits;  ///< int or None, default None: Must be None.
     std::optional<Value> outlier_params;  ///< dict or None, default None: Must be None.
     std::optional<Value> user_splits_fixed;  ///< list of numbers or array or None, default None: Must be None.
-    std::optional<Value> max_pvalue_policy;  ///< str, default 'consecutive': Only used with max_pvalue, which is not supported.
+    std::optional<Value> max_pvalue_policy;  ///< str, default 'consecutive': Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found by an exact search over the binnings, which takes at most 1048576 steps for each monotonic trend tried; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL'.
     std::optional<Value> mip_solver;  ///< str, default 'bop': optbinning's back end of solver='mip': 'bop' or 'cbc'. Under both names the optimum is found by this library's one exact dynamic programme, and no mixed-integer solver runs. Any other name raises ValueError.
     std::optional<Value> time_limit;  ///< int or float, default 100: Accepted (positive); the dynamic programme has no time limit.
     std::optional<Value> verbose;  ///< bool, default False: Accepted; nothing is printed.
@@ -22218,7 +22602,7 @@ struct iirfilter_params {
     std::optional<Value> ftype;  ///< str, default 'butter': 'butter', 'cheby1', 'cheby2', 'ellip' or 'bessel' ('bessel_phase', 'bessel_delay' and 'bessel_mag' name its normalization). SciPy's longer names are the same filters: 'butterworth' is 'butter', 'chebyshev1' and 'chebyshevi' are 'cheby1', 'chebyshev2' and 'chebyshevii' are 'cheby2', 'elliptic' and 'cauer' are 'ellip', and 'bessel' is 'bessel_phase'.
     std::optional<Value> output;  ///< str, default 'ba': 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with).
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<iirfilter_params>(*this, false, {{"N", &iirfilter_params::N}, {"Wn", &iirfilter_params::Wn}, {"rp", &iirfilter_params::rp}, {"rs", &iirfilter_params::rs}, {"btype", &iirfilter_params::btype}, {"analog", &iirfilter_params::analog}, {"ftype", &iirfilter_params::ftype}, {"output", &iirfilter_params::output}, {"fs", &iirfilter_params::fs}, {"device", &iirfilter_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22246,7 +22630,7 @@ struct ellip_params {
     std::optional<Value> analog;  ///< bool, default False: True for an analog filter.
     std::optional<Value> output;  ///< str, default 'ba': 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with).
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ellip_params>(*this, false, {{"N", &ellip_params::N}, {"rp", &ellip_params::rp}, {"rs", &ellip_params::rs}, {"Wn", &ellip_params::Wn}, {"btype", &ellip_params::btype}, {"analog", &ellip_params::analog}, {"output", &ellip_params::output}, {"fs", &ellip_params::fs}, {"device", &ellip_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22273,7 +22657,7 @@ struct bessel_params {
     std::optional<Value> output;  ///< str, default 'ba': 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with).
     std::optional<Value> norm;  ///< str, default 'phase': 'phase', 'delay' or 'mag'.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<bessel_params>(*this, false, {{"N", &bessel_params::N}, {"Wn", &bessel_params::Wn}, {"btype", &bessel_params::btype}, {"analog", &bessel_params::analog}, {"output", &bessel_params::output}, {"norm", &bessel_params::norm}, {"fs", &bessel_params::fs}, {"device", &bessel_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22301,7 +22685,7 @@ struct iirdesign_params {
     std::optional<Value> ftype;  ///< str, default 'ellip': 'ellip', 'butter', 'cheby1' or 'cheby2'; a Bessel filter has no order selection and is refused. SciPy's longer names are the same filters: 'elliptic' and 'cauer' are 'ellip', 'butterworth' is 'butter', 'chebyshev1' and 'chebyshevi' are 'cheby1', 'chebyshev2' and 'chebyshevii' are 'cheby2'.
     std::optional<Value> output;  ///< str, default 'ba': 'ba' (coefficients), 'zpk' (zeros, poles, gain) or 'sos' (second-order sections, the most accurate to filter with).
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<iirdesign_params>(*this, false, {{"wp", &iirdesign_params::wp}, {"ws", &iirdesign_params::ws}, {"gpass", &iirdesign_params::gpass}, {"gstop", &iirdesign_params::gstop}, {"analog", &iirdesign_params::analog}, {"ftype", &iirdesign_params::ftype}, {"output", &iirdesign_params::output}, {"fs", &iirdesign_params::fs}, {"device", &iirdesign_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22327,7 +22711,7 @@ struct buttord_params {
     std::optional<Value> gstop;  ///< float, required: The smallest attenuation in the stopband, in dB.
     std::optional<Value> analog;  ///< bool, default False: True for an analog filter.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<buttord_params>(*this, false, {{"wp", &buttord_params::wp}, {"ws", &buttord_params::ws}, {"gpass", &buttord_params::gpass}, {"gstop", &buttord_params::gstop}, {"analog", &buttord_params::analog}, {"fs", &buttord_params::fs}, {"device", &buttord_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22353,7 +22737,7 @@ struct cheb1ord_params {
     std::optional<Value> gstop;  ///< float, required: The smallest attenuation in the stopband, in dB.
     std::optional<Value> analog;  ///< bool, default False: True for an analog filter.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cheb1ord_params>(*this, false, {{"wp", &cheb1ord_params::wp}, {"ws", &cheb1ord_params::ws}, {"gpass", &cheb1ord_params::gpass}, {"gstop", &cheb1ord_params::gstop}, {"analog", &cheb1ord_params::analog}, {"fs", &cheb1ord_params::fs}, {"device", &cheb1ord_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22379,7 +22763,7 @@ struct cheb2ord_params {
     std::optional<Value> gstop;  ///< float, required: The smallest attenuation in the stopband, in dB.
     std::optional<Value> analog;  ///< bool, default False: True for an analog filter.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cheb2ord_params>(*this, false, {{"wp", &cheb2ord_params::wp}, {"ws", &cheb2ord_params::ws}, {"gpass", &cheb2ord_params::gpass}, {"gstop", &cheb2ord_params::gstop}, {"analog", &cheb2ord_params::analog}, {"fs", &cheb2ord_params::fs}, {"device", &cheb2ord_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22405,7 +22789,7 @@ struct ellipord_params {
     std::optional<Value> gstop;  ///< float, required: The smallest attenuation in the stopband, in dB.
     std::optional<Value> analog;  ///< bool, default False: True for an analog filter.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ellipord_params>(*this, false, {{"wp", &ellipord_params::wp}, {"ws", &ellipord_params::ws}, {"gpass", &ellipord_params::gpass}, {"gstop", &ellipord_params::gstop}, {"analog", &ellipord_params::analog}, {"fs", &ellipord_params::fs}, {"device", &ellipord_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22426,7 +22810,7 @@ namespace signal {
 /// The parameters of buttap (Python's names); a field left unset is not sent: the core's default applies.
 struct buttap_params {
     std::optional<Value> N;  ///< int, required: The order of the filter.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<buttap_params>(*this, false, {{"N", &buttap_params::N}, {"device", &buttap_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22448,7 +22832,7 @@ namespace signal {
 struct cheb1ap_params {
     std::optional<Value> N;  ///< int, required: The order of the filter.
     std::optional<Value> rp;  ///< float, required: The largest ripple in the passband, in dB.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cheb1ap_params>(*this, false, {{"N", &cheb1ap_params::N}, {"rp", &cheb1ap_params::rp}, {"device", &cheb1ap_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22470,7 +22854,7 @@ namespace signal {
 struct cheb2ap_params {
     std::optional<Value> N;  ///< int, required: The order of the filter.
     std::optional<Value> rs;  ///< float, required: The smallest attenuation in the stopband, in dB.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cheb2ap_params>(*this, false, {{"N", &cheb2ap_params::N}, {"rs", &cheb2ap_params::rs}, {"device", &cheb2ap_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22493,7 +22877,7 @@ struct ellipap_params {
     std::optional<Value> N;  ///< int, required: The order of the filter.
     std::optional<Value> rp;  ///< float, required: The largest ripple in the passband, in dB.
     std::optional<Value> rs;  ///< float, required: The smallest attenuation in the stopband, in dB.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ellipap_params>(*this, false, {{"N", &ellipap_params::N}, {"rp", &ellipap_params::rp}, {"rs", &ellipap_params::rs}, {"device", &ellipap_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22515,7 +22899,7 @@ namespace signal {
 struct besselap_params {
     std::optional<Value> N;  ///< int, required: The order of the filter.
     std::optional<Value> norm;  ///< str, default 'phase': 'phase', 'delay' or 'mag'.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<besselap_params>(*this, false, {{"N", &besselap_params::N}, {"norm", &besselap_params::norm}, {"device", &besselap_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22536,7 +22920,7 @@ namespace signal {
 /// The parameters of bilinear (Python's names); a field left unset is not sent: the core's default applies.
 struct bilinear_params {
     std::optional<Value> fs;  ///< float, default 1.0: The sampling frequency.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<bilinear_params>(*this, false, {{"fs", &bilinear_params::fs}, {"device", &bilinear_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22559,7 +22943,7 @@ namespace signal {
 /// The parameters of lp2lp (Python's names); a field left unset is not sent: the core's default applies.
 struct lp2lp_params {
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2lp_params>(*this, false, {{"wo", &lp2lp_params::wo}, {"device", &lp2lp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22582,7 +22966,7 @@ namespace signal {
 /// The parameters of lp2hp (Python's names); a field left unset is not sent: the core's default applies.
 struct lp2hp_params {
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2hp_params>(*this, false, {{"wo", &lp2hp_params::wo}, {"device", &lp2hp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22606,7 +22990,7 @@ namespace signal {
 struct lp2bp_params {
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
     std::optional<Value> bw;  ///< float, default 1.0: The width of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2bp_params>(*this, false, {{"wo", &lp2bp_params::wo}, {"bw", &lp2bp_params::bw}, {"device", &lp2bp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22630,7 +23014,7 @@ namespace signal {
 struct lp2bs_params {
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
     std::optional<Value> bw;  ///< float, default 1.0: The width of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2bs_params>(*this, false, {{"wo", &lp2bs_params::wo}, {"bw", &lp2bs_params::bw}, {"device", &lp2bs_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22654,7 +23038,7 @@ namespace signal {
 struct bilinear_zpk_params {
     std::optional<Value> k;  ///< float, required: The gain.
     std::optional<Value> fs;  ///< float, required: The sampling frequency.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<bilinear_zpk_params>(*this, false, {{"k", &bilinear_zpk_params::k}, {"fs", &bilinear_zpk_params::fs}, {"device", &bilinear_zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22678,7 +23062,7 @@ namespace signal {
 struct lp2lp_zpk_params {
     std::optional<Value> k;  ///< float, required: The gain.
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2lp_zpk_params>(*this, false, {{"k", &lp2lp_zpk_params::k}, {"wo", &lp2lp_zpk_params::wo}, {"device", &lp2lp_zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22702,7 +23086,7 @@ namespace signal {
 struct lp2hp_zpk_params {
     std::optional<Value> k;  ///< float, required: The gain.
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2hp_zpk_params>(*this, false, {{"k", &lp2hp_zpk_params::k}, {"wo", &lp2hp_zpk_params::wo}, {"device", &lp2hp_zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22727,7 +23111,7 @@ struct lp2bp_zpk_params {
     std::optional<Value> k;  ///< float, required: The gain.
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
     std::optional<Value> bw;  ///< float, default 1.0: The width of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2bp_zpk_params>(*this, false, {{"k", &lp2bp_zpk_params::k}, {"wo", &lp2bp_zpk_params::wo}, {"bw", &lp2bp_zpk_params::bw}, {"device", &lp2bp_zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22752,7 +23136,7 @@ struct lp2bs_zpk_params {
     std::optional<Value> k;  ///< float, required: The gain.
     std::optional<Value> wo;  ///< float, default 1.0: The new cutoff, or the centre of the new band, in rad/s.
     std::optional<Value> bw;  ///< float, default 1.0: The width of the new band, in rad/s.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lp2bs_zpk_params>(*this, false, {{"k", &lp2bs_zpk_params::k}, {"wo", &lp2bs_zpk_params::wo}, {"bw", &lp2bs_zpk_params::bw}, {"device", &lp2bs_zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22776,7 +23160,7 @@ namespace signal {
 struct kaiserord_params {
     std::optional<Value> ripple;  ///< float, required: The largest deviation, in dB (its magnitude is used), at least 8.
     std::optional<Value> width;  ///< float, required: The width of the transition, positive, a fraction of the Nyquist frequency.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<kaiserord_params>(*this, false, {{"ripple", &kaiserord_params::ripple}, {"width", &kaiserord_params::width}, {"device", &kaiserord_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22797,7 +23181,7 @@ namespace signal {
 /// The parameters of kaiser_beta (Python's names); a field left unset is not sent: the core's default applies.
 struct kaiser_beta_params {
     std::optional<Value> a;  ///< float, required: The attenuation, in dB.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<kaiser_beta_params>(*this, false, {{"a", &kaiser_beta_params::a}, {"device", &kaiser_beta_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22819,7 +23203,7 @@ namespace signal {
 struct kaiser_atten_params {
     std::optional<Value> numtaps;  ///< int, required: The number of taps of the filter.
     std::optional<Value> width;  ///< float, required: The width of the transition, a fraction of the Nyquist frequency.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<kaiser_atten_params>(*this, false, {{"numtaps", &kaiser_atten_params::numtaps}, {"width", &kaiser_atten_params::width}, {"device", &kaiser_atten_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22846,7 +23230,7 @@ struct firwin2_params {
     std::optional<Value> window;  ///< str or tuple of numbers or float or None, default 'hamming': A window name, a text list (name, *params), a Kaiser beta, or None for no window.
     std::optional<Value> antisymmetric;  ///< bool, default False: True for a filter of odd symmetry (types III and IV).
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<firwin2_params>(*this, false, {{"numtaps", &firwin2_params::numtaps}, {"freq", &firwin2_params::freq}, {"gain", &firwin2_params::gain}, {"nfreqs", &firwin2_params::nfreqs}, {"window", &firwin2_params::window}, {"antisymmetric", &firwin2_params::antisymmetric}, {"fs", &firwin2_params::fs}, {"device", &firwin2_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22871,7 +23255,7 @@ struct firls_params {
     std::optional<Value> desired;  ///< list of numbers or tuple of numbers or array, required: The gain at each edge, not negative.
     std::optional<Value> weight;  ///< list of numbers or tuple of numbers or array or None, default None: The weight of each band, not negative; None is 1 for every band.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<firls_params>(*this, false, {{"numtaps", &firls_params::numtaps}, {"bands", &firls_params::bands}, {"desired", &firls_params::desired}, {"weight", &firls_params::weight}, {"fs", &firls_params::fs}, {"device", &firls_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22899,7 +23283,7 @@ struct remez_params {
     std::optional<Value> maxiter;  ///< int, default 25: The largest number of exchanges.
     std::optional<Value> grid_density;  ///< int, default 16: The density of the frequency grid the error is taken on.
     std::optional<Value> fs;  ///< float or None, default None: The sampling frequency; None is SciPy's default unit.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<remez_params>(*this, false, {{"numtaps", &remez_params::numtaps}, {"bands", &remez_params::bands}, {"desired", &remez_params::desired}, {"weight", &remez_params::weight}, {"type", &remez_params::type}, {"maxiter", &remez_params::maxiter}, {"grid_density", &remez_params::grid_density}, {"fs", &remez_params::fs}, {"device", &remez_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22919,7 +23303,7 @@ namespace signal {
 
 /// The parameters of tf2zpk (Python's names); a field left unset is not sent: the core's default applies.
 struct tf2zpk_params {
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<tf2zpk_params>(*this, false, {{"device", &tf2zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22943,7 +23327,7 @@ namespace signal {
 struct tf2sos_params {
     std::optional<Value> pairing;  ///< str or None, default None: 'nearest', 'keep_odd', 'minimal' or None ('nearest' for a digital filter, 'minimal' for an analog one).
     std::optional<Value> analog;  ///< bool, default False: True for an analog filter.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<tf2sos_params>(*this, false, {{"pairing", &tf2sos_params::pairing}, {"analog", &tf2sos_params::analog}, {"device", &tf2sos_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22965,7 +23349,7 @@ namespace signal {
 
 /// The parameters of sos2zpk (Python's names); a field left unset is not sent: the core's default applies.
 struct sos2zpk_params {
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<sos2zpk_params>(*this, false, {{"device", &sos2zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -22987,7 +23371,7 @@ namespace signal {
 
 /// The parameters of tf2ss (Python's names); a field left unset is not sent: the core's default applies.
 struct tf2ss_params {
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<tf2ss_params>(*this, false, {{"device", &tf2ss_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -23010,7 +23394,7 @@ namespace signal {
 /// The parameters of ss2tf (Python's names); a field left unset is not sent: the core's default applies.
 struct ss2tf_params {
     std::optional<Value> input;  ///< int, default 0: The input to use, of a system of several.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ss2tf_params>(*this, false, {{"input", &ss2tf_params::input}, {"device", &ss2tf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -23033,7 +23417,7 @@ namespace signal {
 /// The parameters of zpk2ss (Python's names); a field left unset is not sent: the core's default applies.
 struct zpk2ss_params {
     std::optional<Value> k;  ///< float, required: The gain.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<zpk2ss_params>(*this, false, {{"k", &zpk2ss_params::k}, {"device", &zpk2ss_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -23056,7 +23440,7 @@ namespace signal {
 /// The parameters of ss2zpk (Python's names); a field left unset is not sent: the core's default applies.
 struct ss2zpk_params {
     std::optional<Value> input;  ///< int, default 0: The input to use, of a system of several.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ss2zpk_params>(*this, false, {{"input", &ss2zpk_params::input}, {"device", &ss2zpk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -23078,7 +23462,7 @@ namespace signal {
 
 /// The parameters of normalize (Python's names); a field left unset is not sent: the core's default applies.
 struct normalize_params {
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<normalize_params>(*this, false, {{"device", &normalize_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -23102,7 +23486,7 @@ namespace signal {
 struct residue_params {
     std::optional<Value> tol;  ///< float, default 0.001: The largest distance between two roots taken as one.
     std::optional<Value> rtype;  ///< str, default 'avg': What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<residue_params>(*this, false, {{"tol", &residue_params::tol}, {"rtype", &residue_params::rtype}, {"device", &residue_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -23126,7 +23510,7 @@ namespace signal {
 struct residuez_params {
     std::optional<Value> tol;  ///< float, default 0.001: The largest distance between two roots taken as one.
     std::optional<Value> rtype;  ///< str, default 'avg': What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<residuez_params>(*this, false, {{"tol", &residuez_params::tol}, {"rtype", &residuez_params::rtype}, {"device", &residuez_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -23150,11 +23534,11 @@ namespace signal {
 struct invres_params {
     std::optional<Value> tol;  ///< float, default 0.001: The largest distance between two roots taken as one.
     std::optional<Value> rtype;  ///< str, default 'avg': What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<invres_params>(*this, false, {{"tol", &invres_params::tol}, {"rtype", &invres_params::rtype}, {"device", &invres_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The numerator and denominator of the sum of partial fractions r, p, k (scipy.signal.invres), residue's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, which the first of them stands for whatever rtype says, as in SciPy. The answer is float64 when all of it is real, else complex128. Example: invres([1, -1], [-1, -2], []) is ([0, 1], [1, 3, 2]).
+/// The numerator and denominator of the sum of partial fractions r, p, k (scipy.signal.invres), residue's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, for which rtype's one of them stands (SciPy 1.18 reads rtype and takes the first whatever it says). The answer is float64 when all of it is real, else complex128. Example: invres([1, -1], [-1, -2], []) is ([0, 1], [1, 3, 2]).
 /// Python: invres(r, p, k, tol=0.001, rtype='avg', *, device=None). Returns the outputs by name: b (data), a (data).
 inline Outputs invres(const Input &r, const Input &p, const Input &k, const invres_params &params = invres_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.invres");  // found once per process
@@ -23174,11 +23558,11 @@ namespace signal {
 struct invresz_params {
     std::optional<Value> tol;  ///< float, default 0.001: The largest distance between two roots taken as one.
     std::optional<Value> rtype;  ///< str, default 'avg': What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the imaginary part.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<invresz_params>(*this, false, {{"tol", &invresz_params::tol}, {"rtype", &invresz_params::rtype}, {"device", &invresz_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The numerator and denominator, in ascending powers of z^-1, of the sum of partial fractions r, p, k (scipy.signal.invresz), residuez's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, which the first of them stands for whatever rtype says, as in SciPy. The answer is float64 when all of it is real, else complex128. Example: invresz([-1, 2], [0.25, 0.5], []) is ([1, 0], [1, -0.75, 0.125]).
+/// The numerator and denominator, in ascending powers of z^-1, of the sum of partial fractions r, p, k (scipy.signal.invresz), residuez's inverse. Neighbouring poles within tol of each other are one of higher multiplicity, for which rtype's one of them stands (SciPy 1.18 reads rtype and takes the first whatever it says). The answer is float64 when all of it is real, else complex128. Example: invresz([-1, 2], [0.25, 0.5], []) is ([1, 0], [1, -0.75, 0.125]).
 /// Python: invresz(r, p, k, tol=0.001, rtype='avg', *, device=None). Returns the outputs by name: b (data), a (data).
 inline Outputs invresz(const Input &r, const Input &p, const Input &k, const invresz_params &params = invresz_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.invresz");  // found once per process
@@ -23198,7 +23582,7 @@ namespace signal {
 struct unique_roots_params {
     std::optional<Value> tol;  ///< float, default 0.001: The largest distance between two roots taken as one.
     std::optional<Value> rtype;  ///< str, default 'min': What stands for a group: 'min', 'max' or 'avg', by the real part and then the imaginary part; 'minimum', 'maximum' and 'mean' are SciPy's other names of the same three.
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<unique_roots_params>(*this, false, {{"tol", &unique_roots_params::tol}, {"rtype", &unique_roots_params::rtype}, {"device", &unique_roots_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -23220,7 +23604,7 @@ namespace signal {
 
 /// The parameters of lfiltic (Python's names); a field left unset is not sent: the core's default applies.
 struct lfiltic_params {
-    std::optional<Value> device;  ///< str or None, default None: Which library answers. The function is a small computation on the filter's own numbers, done on the CPU in float64 for every device, so its result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Which library answers. firwin2 is made on the device; every other design or form is a small computation on the filter's own numbers, done on the CPU for either library. All are in float64, so the result is the same everywhere. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<lfiltic_params>(*this, false, {{"device", &lfiltic_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
@@ -23367,7 +23751,7 @@ struct check_COLA_params {
     detail::Pack pack() const { return detail::pack_fields<check_COLA_params>(*this, false, {{"window", &check_COLA_params::window}, {"nperseg", &check_COLA_params::nperseg}, {"noverlap", &check_COLA_params::noverlap}, {"tol", &check_COLA_params::tol}, {"device", &check_COLA_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. A small computation on the CPU in float64 for every device. Example: check_COLA('hann', 4, 2) is True.
+/// Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. In float64 on every device. Example: check_COLA('hann', 4, 2) is True.
 /// Python: check_COLA(window, nperseg, noverlap, tol=1e-10, *, device=None). Returns the array result (entry []).
 inline AnyArray check_COLA(const check_COLA_params &params = check_COLA_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.check_COLA");  // found once per process
@@ -23391,7 +23775,7 @@ struct check_NOLA_params {
     detail::Pack pack() const { return detail::pack_fields<check_NOLA_params>(*this, false, {{"window", &check_NOLA_params::window}, {"nperseg", &check_NOLA_params::nperseg}, {"noverlap", &check_NOLA_params::noverlap}, {"tol", &check_NOLA_params::tol}, {"device", &check_NOLA_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. A small computation on the CPU in float64 for every device. Example: check_NOLA([0, 1], 2, 0) is False.
+/// Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. In float64 on every device. Example: check_NOLA([0, 1], 2, 0) is False.
 /// Python: check_NOLA(window, nperseg, noverlap, tol=1e-10, *, device=None). Returns the array result (entry []).
 inline AnyArray check_NOLA(const check_NOLA_params &params = check_NOLA_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.check_NOLA");  // found once per process
@@ -25961,6 +26345,587 @@ inline AnyArray squareform(const Input &X, const squareform_params &params = squ
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+
+/// The parameters of distance_matrix (Python's names); a field left unset is not sent: the core's default applies.
+struct distance_matrix_params {
+    std::optional<Value> p;  ///< float, default 2: The order of the norm (above 0; inf: the largest difference).
+    std::optional<Value> threshold;  ///< int, default 1000000: Accepted for SciPy's signature: it chooses SciPy's memory layout, not the answer.
+    std::optional<Value> device;  ///< str or None, default None: Which library answers: None uses this one. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<distance_matrix_params>(*this, false, {{"p", &distance_matrix_params::p}, {"threshold", &distance_matrix_params::threshold}, {"device", &distance_matrix_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Minkowski distances between every row of x and every row of y (scipy.spatial.distance_matrix; SciPy asks for spatial.distance.cdist in its place). Computed in float32. Example: distance_matrix([[0, 0], [0, 1]], [[1, 0], [1, 1]]) is [[1, 1.4142135], [1.4142135, 1]].
+/// Python: distance_matrix(x, y, p=2, threshold=1000000, *, device=None). Returns the array Y (F32 [...]).
+inline AnyArray distance_matrix(const Input &x, const Input &y, const distance_matrix_params &params = distance_matrix_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance_matrix");  // found once per process
+    static const char *const names[] = {"x", "y"};
+    const Input arrays[] = {x, y};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace spatial
+
+namespace spatial {
+
+/// The parameters of procrustes (Python's names); a field left unset is not sent: the core's default applies.
+struct procrustes_params {
+    std::optional<Value> device;  ///< str or None, default None: Which library answers: None uses this one. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<procrustes_params>(*this, false, {{"device", &procrustes_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compare two sets of points up to shift, scale, rotation and reflection (scipy.spatial.procrustes): both are centered and brought to unit size, the second is turned and scaled onto the first as closely as possible, and the disparity is the sum of the squared differences left. Computed in float32. Example: for [[1, 3], [1, 2], [1, 1], [2, 1]] and [[4, -2], [4, -4], [4, -6], [2, -6]], its mirror image at twice the size, the disparity is 0.
+/// Python: procrustes(data1, data2, *, device=None). Returns the outputs by name: mtx1 (data), mtx2 (data), disparity (data).
+inline Outputs procrustes(const Input &data1, const Input &data2, const procrustes_params &params = procrustes_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.procrustes");  // found once per process
+    static const char *const names[] = {"data1", "data2"};
+    const Input arrays[] = {data1, data2};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace spatial
+
+namespace spatial {
+
+/// The parameters of ConvexHull (Python's names); a field left unset is not sent: the core's default applies.
+struct ConvexHull_params {
+    std::optional<Value> incremental;  ///< bool, default False: False only: the result takes no further points.
+    std::optional<Value> qhull_options;  ///< str or None, default None: None only: Qhull is not used.
+    std::optional<Value> device;  ///< str or None, default None: Which library answers: None uses this one. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<ConvexHull_params>(*this, false, {{"incremental", &ConvexHull_params::incremental}, {"qhull_options", &ConvexHull_params::qhull_options}, {"device", &ConvexHull_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The convex hull of points in two or more dimensions (scipy.spatial.ConvexHull, as a function whose result holds the class's attributes). simplices are the hull's facets (edges in the plane, triangles in space, a flat face with more corners in several), each row's points ascending and the rows in lexicographic order; neighbors[i, k] is the facet across from the k-th point of facet i. Whether a point lies on a facet is decided exactly, and only true corners are vertices. In the plane area is the perimeter and volume the area, as in SciPy. A GPU library computes hulls of up to eight dimensions on the device; above that it uses the CPU and a warning says so. Example: the vertices of [[0, 0], [2, 0], [2, 2], [0, 2], [1, 1]] are [0, 1, 2, 3], the area 8 and the volume 4.
+/// Python: ConvexHull(points, incremental=False, qhull_options=None, *, device=None). Returns the outputs by name: vertices (data), simplices (data), neighbors (data), equations (data), area (data), volume (data).
+inline Outputs ConvexHull(const Input &points, const ConvexHull_params &params = ConvexHull_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.ConvexHull");  // found once per process
+    static const char *const names[] = {"points"};
+    const Input arrays[] = {points};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace spatial
+
+namespace spatial {
+
+/// The parameters of Delaunay (Python's names); a field left unset is not sent: the core's default applies.
+struct Delaunay_params {
+    std::optional<Value> furthest_site;  ///< bool or int or float or str or None, default False: The farthest-site form: simplices whose circumscribed sphere holds every point, and the regions of what lies farthest from a point. Only corners of the points' hull take part.
+    std::optional<Value> incremental;  ///< bool, default False: False only: the result takes no further points.
+    std::optional<Value> qhull_options;  ///< str or None, default None: None only: Qhull is not used.
+    std::optional<Value> device;  ///< str or None, default None: Which library answers: None uses this one. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<Delaunay_params>(*this, false, {{"furthest_site", &Delaunay_params::furthest_site}, {"incremental", &Delaunay_params::incremental}, {"qhull_options", &Delaunay_params::qhull_options}, {"device", &Delaunay_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Delaunay triangulation of points in two or more dimensions (scipy.spatial.Delaunay, as a function whose result holds the class's attributes): simplices whose circumscribed sphere holds no point inside. Rows are in lexicographic order of their points; in the plane each triangle is given counterclockwise from its lowest point. neighbors[i, k] is the simplex across from the k-th point of simplex i, -1 for none. Every test is exact; points on one empty sphere are triangulated in one fixed way. A point given twice is a corner once. With furthest_site=True the simplices are those whose sphere holds every point. A GPU library computes it on the device for points of up to seven dimensions; above that it uses the CPU and a warning says so. Example: the simplices of [[0, 0], [4, 0], [0, 4], [1, 1]] are [[0, 1, 3], [0, 3, 2], [1, 2, 3]].
+/// Python: Delaunay(points, furthest_site=False, incremental=False, qhull_options=None, *, device=None). Returns the outputs by name: simplices (data), neighbors (data), convex_hull (data), vertex_to_simplex (data), vertex_neighbor_indptr (data), vertex_neighbor_indices (data).
+inline Outputs Delaunay(const Input &points, const Delaunay_params &params = Delaunay_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.Delaunay");  // found once per process
+    static const char *const names[] = {"points"};
+    const Input arrays[] = {points};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace spatial
+
+namespace spatial {
+
+/// The parameters of Voronoi (Python's names); a field left unset is not sent: the core's default applies.
+struct Voronoi_params {
+    std::optional<Value> furthest_site;  ///< bool or int or float or str or None, default False: The farthest-site form: simplices whose circumscribed sphere holds every point, and the regions of what lies farthest from a point. Only corners of the points' hull take part.
+    std::optional<Value> incremental;  ///< bool, default False: False only: the result takes no further points.
+    std::optional<Value> qhull_options;  ///< str or None, default None: None only: Qhull is not used.
+    std::optional<Value> device;  ///< str or None, default None: Which library answers: None uses this one. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<Voronoi_params>(*this, false, {{"furthest_site", &Voronoi_params::furthest_site}, {"incremental", &Voronoi_params::incremental}, {"qhull_options", &Voronoi_params::qhull_options}, {"device", &Voronoi_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Voronoi diagram of points in two or more dimensions (scipy.spatial.Voronoi, as a function whose result holds the class's attributes). vertices are the points as far from three or more (in space four or more) of the given points as from no nearer one; a ridge lies between the two points of ridge_points; a region is what lies nearest to a point. SciPy's lists of lists ridge_vertices and regions are given as one array each with the places where the lists begin: list k is a[indptr[k]:indptr[k + 1]]; -1 stands for a vertex at infinity and comes first. regions are in the order of the points. In the plane a region's vertices are in order around it, in space a ridge's. With furthest_site=True a region is what lies farthest from a point (empty for a point inside the hull). The simplices behind it are found exactly. A GPU library computes it on the device for points of up to seven dimensions; above that it uses the CPU and a warning says so. Example: for [[0, 0], [4, 0], [0, 4], [1, 1]] the vertices are [[2, -1], [-1, 2], [3.5, 3.5]].
+/// Python: Voronoi(points, furthest_site=False, incremental=False, qhull_options=None, *, device=None). Returns the outputs by name: vertices (data), ridge_points (data), ridge_vertices (data), ridge_indptr (data), regions (data), region_indptr (data).
+inline Outputs Voronoi(const Input &points, const Voronoi_params &params = Voronoi_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.Voronoi");  // found once per process
+    static const char *const names[] = {"points"};
+    const Input arrays[] = {points};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of euclidean (Python's names); a field left unset is not sent: the core's default applies.
+struct euclidean_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<euclidean_params>(*this, false, {{"device", &euclidean_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Euclidean distance of two vectors, the root of the (weighted) sum of squared differences (scipy.spatial.distance.euclidean). Example: euclidean([0, 0], [3, 4]) is 5.
+/// Python: euclidean(u, v, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray euclidean(const Input &u, const Input &v, const Input &w = Input(), const euclidean_params &params = euclidean_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.euclidean");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of sqeuclidean (Python's names); a field left unset is not sent: the core's default applies.
+struct sqeuclidean_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<sqeuclidean_params>(*this, false, {{"device", &sqeuclidean_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The squared Euclidean distance of two vectors (scipy.spatial.distance.sqeuclidean). Example: sqeuclidean([0, 0], [3, 4]) is 25.
+/// Python: sqeuclidean(u, v, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray sqeuclidean(const Input &u, const Input &v, const Input &w = Input(), const sqeuclidean_params &params = sqeuclidean_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.sqeuclidean");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of cityblock (Python's names); a field left unset is not sent: the core's default applies.
+struct cityblock_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cityblock_params>(*this, false, {{"device", &cityblock_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The city block (Manhattan) distance of two vectors, the (weighted) sum of absolute differences (scipy.spatial.distance.cityblock). Example: cityblock([0, 0], [3, 4]) is 7.
+/// Python: cityblock(u, v, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray cityblock(const Input &u, const Input &v, const Input &w = Input(), const cityblock_params &params = cityblock_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.cityblock");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of chebyshev (Python's names); a field left unset is not sent: the core's default applies.
+struct chebyshev_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<chebyshev_params>(*this, false, {{"device", &chebyshev_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Chebyshev distance of two vectors, the largest absolute difference (scipy.spatial.distance.chebyshev); an element of weight 0 is left out. Example: chebyshev([0, 0], [3, 4]) is 4.
+/// Python: chebyshev(u, v, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray chebyshev(const Input &u, const Input &v, const Input &w = Input(), const chebyshev_params &params = chebyshev_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.chebyshev");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of minkowski (Python's names); a field left unset is not sent: the core's default applies.
+struct minkowski_params {
+    std::optional<Value> p;  ///< float, default 2: The order of the norm (above 0; inf: the largest difference).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<minkowski_params>(*this, false, {{"p", &minkowski_params::p}, {"device", &minkowski_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Minkowski distance of two vectors, the p-th root of the (weighted) sum of p-th powers of absolute differences (scipy.spatial.distance.minkowski). Example: minkowski([0, 0], [3, 4], 1) is 7.
+/// Python: minkowski(u, v, p=2, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray minkowski(const Input &u, const Input &v, const Input &w = Input(), const minkowski_params &params = minkowski_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.minkowski");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of cosine (Python's names); a field left unset is not sent: the core's default applies.
+struct cosine_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cosine_params>(*this, false, {{"device", &cosine_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The cosine distance of two vectors, 1 less the cosine of their angle (scipy.spatial.distance.cosine). NaN when one of them is zero. Example: cosine([1, 0], [0, 1]) is 1.
+/// Python: cosine(u, v, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray cosine(const Input &u, const Input &v, const Input &w = Input(), const cosine_params &params = cosine_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.cosine");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of correlation (Python's names); a field left unset is not sent: the core's default applies.
+struct correlation_params {
+    std::optional<Value> centered;  ///< bool or int or float or str or None, default True: Take the means off first; False: the cosine distance.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<correlation_params>(*this, false, {{"centered", &correlation_params::centered}, {"device", &correlation_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The correlation distance of two vectors, 1 less their (weighted) correlation coefficient (scipy.spatial.distance.correlation). NaN when one of them is constant. Example: correlation([1, 2, 3], [1, 3, 2]) is 0.5.
+/// Python: correlation(u, v, w=None, centered=True, *, device=None). Returns the array distance (F32 None).
+inline AnyArray correlation(const Input &u, const Input &v, const Input &w = Input(), const correlation_params &params = correlation_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.correlation");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of canberra (Python's names); a field left unset is not sent: the core's default applies.
+struct canberra_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<canberra_params>(*this, false, {{"device", &canberra_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Canberra distance of two vectors, the (weighted) sum of |u - v| / (|u| + |v|), a pair of zeros counting 0 (scipy.spatial.distance.canberra). Example: canberra([1, 3], [3, 1]) is 1.
+/// Python: canberra(u, v, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray canberra(const Input &u, const Input &v, const Input &w = Input(), const canberra_params &params = canberra_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.canberra");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of braycurtis (Python's names); a field left unset is not sent: the core's default applies.
+struct braycurtis_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<braycurtis_params>(*this, false, {{"device", &braycurtis_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Bray-Curtis distance of two vectors, the (weighted) sum of |u - v| over that of |u + v| (scipy.spatial.distance.braycurtis). Example: braycurtis([1, 3], [3, 1]) is 0.5.
+/// Python: braycurtis(u, v, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray braycurtis(const Input &u, const Input &v, const Input &w = Input(), const braycurtis_params &params = braycurtis_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.braycurtis");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of jensenshannon (Python's names); a field left unset is not sent: the core's default applies.
+struct jensenshannon_params {
+    std::optional<Value> base;  ///< float or None, default None: The base of the logarithm, above 1; None: e.
+    std::optional<Value> axis;  ///< int, default 0: The axis the vectors run along; a negative one counts from the end (arrays of two different ranks need a negative one).
+    std::optional<Value> keepdims;  ///< bool or int or float or str or None, default False: Keep `axis` in the answer's shape, with one value along it.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<jensenshannon_params>(*this, false, {{"base", &jensenshannon_params::base}, {"axis", &jensenshannon_params::axis}, {"keepdims", &jensenshannon_params::keepdims}, {"device", &jensenshannon_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Jensen-Shannon distance of two probability vectors, the root of their Jensen-Shannon divergence; of two arrays, the distance of each pair of vectors along `axis` (scipy.spatial.distance.jensenshannon). Example: jensenshannon([1, 0], [0, 1], 2.0) is 1.
+/// Python: jensenshannon(p, q, base=None, *, axis=0, keepdims=False, device=None). Returns the array distance (F32 [...]).
+inline AnyArray jensenshannon(const Input &p, const Input &q, const jensenshannon_params &params = jensenshannon_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.jensenshannon");  // found once per process
+    static const char *const names[] = {"p", "q"};
+    const Input arrays[] = {p, q};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of seuclidean (Python's names); a field left unset is not sent: the core's default applies.
+struct seuclidean_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<seuclidean_params>(*this, false, {{"device", &seuclidean_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The standardized Euclidean distance of two vectors, each squared difference over its element's variance (scipy.spatial.distance.seuclidean). Example: seuclidean([0, 0], [3, 4], [9, 4]) is 2.236068.
+/// Python: seuclidean(u, v, V, *, device=None). Returns the array distance (F32 None).
+inline AnyArray seuclidean(const Input &u, const Input &v, const Input &V, const seuclidean_params &params = seuclidean_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.seuclidean");  // found once per process
+    static const char *const names[] = {"u", "v", "V"};
+    const Input arrays[] = {u, v, V};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of mahalanobis (Python's names); a field left unset is not sent: the core's default applies.
+struct mahalanobis_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<mahalanobis_params>(*this, false, {{"device", &mahalanobis_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Mahalanobis distance of two vectors, the root of (u - v) VI (u - v) (scipy.spatial.distance.mahalanobis). Example: mahalanobis([0, 0], [3, 4], [[1, 0], [0, 0.25]]) is 3.6055512.
+/// Python: mahalanobis(u, v, VI, *, device=None). Returns the array distance (F32 None).
+inline AnyArray mahalanobis(const Input &u, const Input &v, const Input &VI, const mahalanobis_params &params = mahalanobis_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.mahalanobis");  // found once per process
+    static const char *const names[] = {"u", "v", "VI"};
+    const Input arrays[] = {u, v, VI};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of hamming (Python's names); a field left unset is not sent: the core's default applies.
+struct hamming_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<hamming_params>(*this, false, {{"device", &hamming_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Hamming distance of two vectors, the (weighted) share of elements that differ (scipy.spatial.distance.hamming). Example: hamming([1, 0, 0, 1], [1, 1, 0, 0]) is 0.5.
+/// Python: hamming(u, v, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray hamming(const Input &u, const Input &v, const Input &w = Input(), const hamming_params &params = hamming_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.hamming");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of jaccard (Python's names); a field left unset is not sent: the core's default applies.
+struct jaccard_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<jaccard_params>(*this, false, {{"device", &jaccard_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Jaccard distance of two vectors, the elements that differ over those not zero in both (scipy.spatial.distance.jaccard). Example: jaccard([1, 0, 0], [1, 1, 0]) is 0.5.
+/// Python: jaccard(u, v, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray jaccard(const Input &u, const Input &v, const Input &w = Input(), const jaccard_params &params = jaccard_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.jaccard");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of dice (Python's names); a field left unset is not sent: the core's default applies.
+struct dice_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<dice_params>(*this, false, {{"device", &dice_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Dice distance of two boolean vectors, the elements that differ over the trues of both (scipy.spatial.distance.dice). Example: dice([1, 0, 0], [1, 1, 0]) is 0.33333333.
+/// Python: dice(u, v, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray dice(const Input &u, const Input &v, const Input &w = Input(), const dice_params &params = dice_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.dice");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of rogerstanimoto (Python's names); a field left unset is not sent: the core's default applies.
+struct rogerstanimoto_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<rogerstanimoto_params>(*this, false, {{"device", &rogerstanimoto_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Rogers-Tanimoto distance of two boolean vectors: 2 R / (S + 2 R), R elements that differ and S that agree (scipy.spatial.distance.rogerstanimoto). Example: rogerstanimoto([1, 0, 0], [1, 1, 0]) is 0.5.
+/// Python: rogerstanimoto(u, v, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray rogerstanimoto(const Input &u, const Input &v, const Input &w = Input(), const rogerstanimoto_params &params = rogerstanimoto_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.rogerstanimoto");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of russellrao (Python's names); a field left unset is not sent: the core's default applies.
+struct russellrao_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<russellrao_params>(*this, false, {{"device", &russellrao_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Russell-Rao distance of two boolean vectors, the share of elements not true in both (scipy.spatial.distance.russellrao). Example: russellrao([1, 0, 0], [1, 1, 0]) is 0.66666667.
+/// Python: russellrao(u, v, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray russellrao(const Input &u, const Input &v, const Input &w = Input(), const russellrao_params &params = russellrao_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.russellrao");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of sokalsneath (Python's names); a field left unset is not sent: the core's default applies.
+struct sokalsneath_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<sokalsneath_params>(*this, false, {{"device", &sokalsneath_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Sokal-Sneath distance of two boolean vectors: 2 R / (T + 2 R), R elements that differ and T true in both (scipy.spatial.distance.sokalsneath). Example: sokalsneath([1, 0, 0], [1, 1, 0]) is 0.66666667.
+/// Python: sokalsneath(u, v, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray sokalsneath(const Input &u, const Input &v, const Input &w = Input(), const sokalsneath_params &params = sokalsneath_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.sokalsneath");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace distance
+} // namespace spatial
+
+namespace spatial {
+namespace distance {
+
+/// The parameters of yule (Python's names); a field left unset is not sent: the core's default applies.
+struct yule_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<yule_params>(*this, false, {{"device", &yule_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Yule distance of two boolean vectors: 2 a b / (t f + a b), t and f elements true and false in both, a and b true in the first and in the second alone (scipy.spatial.distance.yule). Example: yule([1, 1, 0, 0], [1, 0, 1, 0]) is 1.
+/// Python: yule(u, v, w=None, *, device=None). Returns the array distance (F32 None).
+inline AnyArray yule(const Input &u, const Input &v, const Input &w = Input(), const yule_params &params = yule_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.distance.yule");  // found once per process
+    static const char *const names[] = {"u", "v", "w"};
+    const Input arrays[] = {u, v, w};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
     return answer.take(0);
 }
 
@@ -32667,7 +33632,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"a", &fit_params::a}, {"b", &fit_params::b}, {"f0", &fit_params::f0}, {"f1", &fit_params::f1}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
+/// Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
 /// Python: fit(data, a=None, b=None, *, f0=None, f1=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: a (data), b (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.beta.fit");  // found once per process
@@ -33916,7 +34881,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
+/// Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to; where half of the data or more are one value the likelihood has no maximum and the answer is where SciPy's search ends, that value and a scale near 0. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
 /// Python: fit(data, *, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.cauchy.fit");  // found once per process
@@ -34624,7 +35589,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"df", &fit_params::df}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
+/// Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
 /// Python: fit(data, df=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: df (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.chi2.fit");  // found once per process
@@ -34948,7 +35913,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"df", &fit_params::df}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
+/// Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
 /// Python: fit(data, df=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: df (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.chi.fit");  // found once per process
@@ -35870,7 +36835,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
+/// Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
 /// Python: fit(data, *, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.expon.fit");  // found once per process
@@ -36386,7 +37351,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"b", &fit_params::b}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the exponential power distribution from data, as scipy.stats.exponpow.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponpow.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
+/// Estimate of the parameters of the exponential power distribution from data, as scipy.stats.exponpow.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponpow.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
 /// Python: fit(data, b=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: b (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.exponpow.fit");  // found once per process
@@ -36904,7 +37869,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"a", &fit_params::a}, {"c", &fit_params::c}, {"f0", &fit_params::f0}, {"f1", &fit_params::f1}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the exponentiated Weibull distribution from data, as scipy.stats.exponweib.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponweib.fit([1.0, 7.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places.
+/// Estimate of the parameters of the exponentiated Weibull distribution from data, as scipy.stats.exponweib.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponweib.fit([1.0, 7.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places.
 /// Python: fit(data, a=None, c=None, *, f0=None, f1=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: a (data), c (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.exponweib.fit");  // found once per process
@@ -37153,7 +38118,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"dfn", &fit_params::dfn}, {"dfd", &fit_params::dfd}, {"f0", &fit_params::f0}, {"f1", &fit_params::f1}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the F distribution from data, as scipy.stats.f.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.f.fit([1.0, 4.0], f0=2.0, f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places.
+/// Estimate of the parameters of the F distribution from data, as scipy.stats.f.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.f.fit([1.0, 4.0], f0=2.0, f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places.
 /// Python: fit(data, dfn=None, dfd=None, *, f0=None, f1=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: dfn (data), dfd (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.f.fit");  // found once per process
@@ -37938,7 +38903,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"c", &fit_params::c}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
+/// Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
 /// Python: fit(data, c=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: c (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.fisk.fit");  // found once per process
@@ -38185,7 +39150,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"a", &fit_params::a}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
+/// Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
 /// Python: fit(data, a=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: a (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gamma.fit");  // found once per process
@@ -38970,7 +39935,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"c", &fit_params::c}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the generalized extreme value distribution from data, as scipy.stats.genextreme.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c above 1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0) is (0.0, log(3 / 2), 1.0) to three places.
+/// Estimate of the parameters of the generalized extreme value distribution from data, as scipy.stats.genextreme.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c above 1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0) is (0.0, log(3 / 2), 1.0) to three places.
 /// Python: fit(data, c=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: c (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.genextreme.fit");  // found once per process
@@ -39486,7 +40451,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"c", &fit_params::c}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
+/// Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
 /// Python: fit(data, c=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: c (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.genpareto.fit");  // found once per process
@@ -40219,7 +41184,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"c", &fit_params::c}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the Gompertz distribution from data, as scipy.stats.gompertz.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for many samples the likelihood has no maximum at a finite scale: the search ends at its limit of evaluations). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gompertz.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
+/// Estimate of the parameters of the Gompertz distribution from data, as scipy.stats.gompertz.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for many samples the likelihood has no maximum at a finite scale: the search ends at its limit of evaluations). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gompertz.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
 /// Python: fit(data, c=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: c (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gompertz.fit");  // found once per process
@@ -40873,7 +41838,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+/// Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
 /// Python: fit(data, *, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gumbel_l.fit");  // found once per process
@@ -41387,7 +42352,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+/// Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
 /// Python: fit(data, *, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gumbel_r.fit");  // found once per process
@@ -41901,7 +42866,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
+/// Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
 /// Python: fit(data, *, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.halfcauchy.fit");  // found once per process
@@ -42415,7 +43380,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
+/// Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
 /// Python: fit(data, *, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.halfnorm.fit");  // found once per process
@@ -43148,7 +44113,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"a", &fit_params::a}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
+/// Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
 /// Python: fit(data, a=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: a (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.invgamma.fit");  // found once per process
@@ -43664,7 +44629,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"mu", &fit_params::mu}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
+/// Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
 /// Python: fit(data, mu=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: mu (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.invgauss.fit");  // found once per process
@@ -44359,7 +45324,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"a", &fit_params::a}, {"b", &fit_params::b}, {"f0", &fit_params::f0}, {"f1", &fit_params::f1}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
+/// Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
 /// Python: fit(data, a=None, b=None, *, f0=None, f1=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: a (data), b (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.johnsonsb.fit");  // found once per process
@@ -44877,7 +45842,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"a", &fit_params::a}, {"b", &fit_params::b}, {"f0", &fit_params::f0}, {"f1", &fit_params::f1}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
+/// Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
 /// Python: fit(data, a=None, b=None, *, f0=None, f1=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: a (data), b (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.johnsonsu.fit");  // found once per process
@@ -45391,7 +46356,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
+/// Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
 /// Python: fit(data, *, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.laplace.fit");  // found once per process
@@ -45907,7 +46872,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"c", &fit_params::c}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
+/// Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
 /// Python: fit(data, c=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: c (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.loggamma.fit");  // found once per process
@@ -46421,7 +47386,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
+/// Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
 /// Python: fit(data, *, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.logistic.fit");  // found once per process
@@ -46937,7 +47902,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"c", &fit_params::c}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
+/// Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
 /// Python: fit(data, c=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: c (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.loglaplace.fit");  // found once per process
@@ -47453,7 +48418,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"s", &fit_params::s}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
+/// Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
 /// Python: fit(data, s=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: s (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.lognorm.fit");  // found once per process
@@ -48065,7 +49030,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
+/// Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
 /// Python: fit(data, *, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.maxwell.fit");  // found once per process
@@ -49480,7 +50445,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"dfn", &fit_params::dfn}, {"dfd", &fit_params::dfd}, {"nc", &fit_params::nc}, {"f0", &fit_params::f0}, {"f1", &fit_params::f1}, {"f2", &fit_params::f2}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the noncentral F distribution from data, as scipy.stats.ncf.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncf.fit([1.0, 4.0], f0=2.0, f1=2.0, f2=0.0, floc=0) is (2.0, 2.0, 0.0, 0.0, 2.0) to three places.
+/// Estimate of the parameters of the noncentral F distribution from data, as scipy.stats.ncf.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncf.fit([1.0, 4.0], f0=2.0, f1=2.0, f2=0.0, floc=0) is (2.0, 2.0, 0.0, 0.0, 2.0) to three places.
 /// Python: fit(data, dfn=None, dfd=None, nc=None, *, f0=None, f1=None, f2=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: dfn (data), dfd (data), nc (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ncf.fit");  // found once per process
@@ -49998,7 +50963,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"df", &fit_params::df}, {"nc", &fit_params::nc}, {"f0", &fit_params::f0}, {"f1", &fit_params::f1}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the noncentral Student's t distribution from data, as scipy.stats.nct.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places.
+/// Estimate of the parameters of the noncentral Student's t distribution from data, as scipy.stats.nct.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places.
 /// Python: fit(data, df=None, nc=None, *, f0=None, f1=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: df (data), nc (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.nct.fit");  // found once per process
@@ -50516,7 +51481,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"df", &fit_params::df}, {"nc", &fit_params::nc}, {"f0", &fit_params::f0}, {"f1", &fit_params::f1}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the noncentral chi-squared distribution from data, as scipy.stats.ncx2.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncx2.fit([2.0, 4.0, 6.0], f0=2.0, f1=0.0, floc=0) is (2.0, 0.0, 0.0, 2.0) to three places.
+/// Estimate of the parameters of the noncentral chi-squared distribution from data, as scipy.stats.ncx2.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncx2.fit([2.0, 4.0, 6.0], f0=2.0, f1=0.0, floc=0) is (2.0, 0.0, 0.0, 2.0) to three places.
 /// Python: fit(data, df=None, nc=None, *, f0=None, f1=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: df (data), nc (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ncx2.fit");  // found once per process
@@ -50761,7 +51726,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
+/// Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
 /// Python: fit(data, *, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.norm.fit");  // found once per process
@@ -51841,7 +52806,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"b", &fit_params::b}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
+/// Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
 /// Python: fit(data, b=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: b (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.pareto.fit");  // found once per process
@@ -52574,7 +53539,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"a", &fit_params::a}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
+/// Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
 /// Python: fit(data, a=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: a (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.powerlaw.fit");  // found once per process
@@ -53565,7 +54530,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
+/// Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
 /// Python: fit(data, *, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.rayleigh.fit");  // found once per process
@@ -53656,8 +54621,8 @@ namespace stats {
 
 /// The parameters of permutation_test (Python's names); a field left unset is not sent: the core's default applies.
 struct permutation_test_params {
-    std::optional<Value> statistic;  ///< str or int, required: The statistic, by name: 'diff_means' (mean of the first sample minus mean of the second), 'mean' or 'std' (ddof=1) of the first sample; with permutation_type='samples', 'diff_means' (two samples) or 'mean' (one). SciPy takes a callable; this library computes the named statistic natively and does not call Python.
-    std::optional<Value> permutation_type;  ///< str, default 'independent': 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions) or 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements), case-insensitive; 'pairings' is refused by name.
+    std::optional<Value> statistic;  ///< str or int, required: The statistic, by name: 'diff_means' (mean of the first sample minus mean of the second), 'mean' or 'std' (ddof=1) of the first sample, 'quantile' (at q_or_prop, linear interpolation; 0.5 is the median) or 'trimmed_mean' (q_or_prop cut from each end, scipy.stats.trim_mean) of the first sample, 'pearson' (the correlation of two paired samples). 'diff_means' and 'pearson' take two samples. SciPy takes a callable; this library computes the named statistic natively and does not call Python.
+    std::optional<Value> permutation_type;  ///< str, default 'independent': 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions), 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements) or 'pairings' (each sample keeps its observations and the pairs are formed anew: factorial(n)**2 orders), case-insensitive.
     std::optional<Value> vectorized;  ///< bool or None, default None: SciPy's description of how a callable statistic is called. True, False and None are accepted and change nothing: every named statistic is computed natively over all the rearrangements at once (it is always vectorized).
     std::optional<Value> n_resamples;  ///< int, default 9999: The number of random rearrangements; when the distinct rearrangements are at most this many, all of them are enumerated instead (the exact test) and the null distribution holds each once.
     std::optional<Value> batch;  ///< int or None, default None: The number of rearrangements held in memory at once (SciPy's memory bound): None holds them all; a positive int holds at most `batch` (on the CPU one rearrangement per thread in at most `batch` threads; on the device no rearrangement is ever materialised: each is computed in place from the samples). The answer, its bits included, does not depend on it.
@@ -53665,15 +54630,16 @@ struct permutation_test_params {
     std::optional<Value> axis;  ///< int, default 0: The axis of the samples along which the statistic is computed: 0 or -1, the one axis of a 1-D sample (a sample of more dimensions is refused).
     std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the random rearrangements. None (the default) is the fixed seed 0: with no seed the rearrangements are the same on every call, where SciPy draws new ones; pass an int of your own for different rearrangements. One seed gives the same bits on every vendor; the exact test reads no seed. SciPy also takes a numpy Generator; this library's generator is its own counter-based stream, seeded by an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: SciPy's legacy name of `rng`, still accepted by SciPy 1.18: the same seed through the same stream. Giving both `rng` and `random_state` is refused. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> q_or_prop;  ///< float or int, default 0.5: This library's parameter of the named statistic, as bootstrap's: q of 'quantile' (in [0, 1]), proportiontocut of 'trimmed_mean' (in [0, 0.5)); ignored otherwise.
     std::optional<Value> r_first;  ///< int, default 0: This library's index of the first random rearrangement of a seeded stream (a slice equals the same slice of one whole run); a nonzero r_first always draws at random, never enumerates.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> devices;  ///< list of numbers or tuple of numbers or None, default None: Distinct GPU indices to spread the random rearrangements over (the first the root); None runs on one device. The answer is the one-device answer. The exact test runs on one device. A CPU library runs on its cores and does not read it.
-    detail::Pack pack() const { return detail::pack_fields<permutation_test_params>(*this, false, {{"statistic", &permutation_test_params::statistic}, {"permutation_type", &permutation_test_params::permutation_type}, {"vectorized", &permutation_test_params::vectorized}, {"n_resamples", &permutation_test_params::n_resamples}, {"batch", &permutation_test_params::batch}, {"alternative", &permutation_test_params::alternative}, {"axis", &permutation_test_params::axis}, {"rng", &permutation_test_params::rng}, {"random_state", &permutation_test_params::random_state}, {"r_first", &permutation_test_params::r_first}, {"numeric_mode", &permutation_test_params::numeric_mode}, {"device", &permutation_test_params::device}, {"devices", &permutation_test_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<permutation_test_params>(*this, false, {{"statistic", &permutation_test_params::statistic}, {"permutation_type", &permutation_test_params::permutation_type}, {"vectorized", &permutation_test_params::vectorized}, {"n_resamples", &permutation_test_params::n_resamples}, {"batch", &permutation_test_params::batch}, {"alternative", &permutation_test_params::alternative}, {"axis", &permutation_test_params::axis}, {"rng", &permutation_test_params::rng}, {"random_state", &permutation_test_params::random_state}, {"q_or_prop", &permutation_test_params::q_or_prop}, {"r_first", &permutation_test_params::r_first}, {"numeric_mode", &permutation_test_params::numeric_mode}, {"device", &permutation_test_params::device}, {"devices", &permutation_test_params::devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means', 'mean' and 'std' of the first sample), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); permutation_type='pairings' is refused by name. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
-/// Python: permutation_test(data, statistic, *, permutation_type='independent', vectorized=None, n_resamples=9999, batch=None, alternative='two-sided', axis=0, rng=None, random_state=None, r_first=0, numeric_mode=None, device=None, devices=None). Returns the outputs by name: statistic (scalar), pvalue (scalar), null_distribution (data), count_less (scalar), count_greater (scalar).
+/// Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' need two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+/// Python: permutation_test(data, statistic, *, permutation_type='independent', vectorized=None, n_resamples=9999, batch=None, alternative='two-sided', axis=0, rng=None, random_state=None, q_or_prop=0.5, r_first=0, numeric_mode=None, device=None, devices=None). Returns the outputs by name: statistic (scalar), pvalue (scalar), null_distribution (data), count_less (scalar), count_greater (scalar).
 inline Outputs permutation_test(const std::vector<Input> &data, const permutation_test_params &params = permutation_test_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.permutation_test");  // found once per process
     std::vector<const char *> names;
@@ -54418,7 +55384,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"a", &fit_params::a}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the skew-normal distribution from data, as scipy.stats.skewnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places.
+/// Estimate of the parameters of the skew-normal distribution from data, as scipy.stats.skewnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places.
 /// Python: fit(data, a=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: a (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.skewnorm.fit");  // found once per process
@@ -55409,7 +56375,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"df", &fit_params::df}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the Student's t distribution from data, as scipy.stats.t.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.t.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
+/// Estimate of the parameters of the Student's t distribution from data, as scipy.stats.t.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.t.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
 /// Python: fit(data, df=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: df (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.t.fit");  // found once per process
@@ -56681,7 +57647,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"c", &fit_params::c}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the triangular distribution from data, as scipy.stats.triang.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.triang.fit([1.0, 3.0], f0=0.5, fscale=4.0) is (0.5, 0.0, 4.0) to three places.
+/// Estimate of the parameters of the triangular distribution from data, as scipy.stats.triang.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.triang.fit([1.0, 3.0], f0=0.5, fscale=4.0) is (0.5, 0.0, 4.0) to three places.
 /// Python: fit(data, c=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: c (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.triang.fit");  // found once per process
@@ -57199,7 +58165,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"a", &fit_params::a}, {"b", &fit_params::b}, {"f0", &fit_params::f0}, {"f1", &fit_params::f1}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.truncnorm.fit([1.0, 7.0], f0=-2.0, f1=2.0, floc=0) is (-2.0, 2.0, 0.0, 5.0) to three places.
+/// Estimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.truncnorm.fit([1.0, 7.0], f0=-2.0, f1=2.0, floc=0) is (-2.0, 2.0, 0.0, 5.0) to three places.
 /// Python: fit(data, a=None, b=None, *, f0=None, f1=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: a (data), b (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.truncnorm.fit");  // found once per process
@@ -57713,7 +58679,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
+/// Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
 /// Python: fit(data, *, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.uniform.fit");  // found once per process
@@ -58380,7 +59346,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"kappa", &fit_params::kappa}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
+/// Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
 /// Python: fit(data, kappa=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: kappa (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.vonmises.fit");  // found once per process
@@ -58896,7 +59862,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"c", &fit_params::c}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+/// Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
 /// Python: fit(data, c=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: c (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.weibull_max.fit");  // found once per process
@@ -59412,7 +60378,7 @@ struct fit_params {
     detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"c", &fit_params::c}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+/// Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
 /// Python: fit(data, c=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', device=None). Returns the outputs by name: c (data), loc (data), scale (data).
 inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.weibull_min.fit");  // found once per process

@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 922876911110709517,
+ "schema_hash": 870282592211475709,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -5690,6 +5690,61 @@
    ]
   },
   {
+   "path": "cluster.vq.whiten",
+   "module": "cluster.vq",
+   "name": "whiten",
+   "shape": [
+    1,
+    false,
+    [],
+    [],
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "obs",
+     "send": "positional",
+     "rank": 1,
+     "data": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function cluster.vq.whiten",
+     []
+    ],
+    [
+     "array obs",
+     [
+      "rank=1",
+      "shape=3",
+      "sum=6"
+     ]
+    ]
+   ]
+  },
+  {
    "path": "conformal.split_conformal_interval",
    "module": "conformal",
    "name": "split_conformal_interval",
@@ -5984,66 +6039,6 @@
      [
       "kind=FLOAT",
       "number=0.5"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "conformal.regression_mean_width_score",
-   "module": "conformal",
-   "name": "regression_mean_width_score",
-   "shape": [
-    1,
-    false,
-    [],
-    [],
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrays": [
-    {
-     "name": "y_intervals",
-     "send": "positional",
-     "rank": 2,
-     "data": [
-      [
-       1.0,
-       2.0
-      ],
-      [
-       3.0,
-       4.0
-      ]
-     ],
-     "offset": 0,
-     "optional": false,
-     "inplace": false
-    }
-   ],
-   "values": [],
-   "outputs": [
-    {
-     "name": "width",
-     "kind": "array",
-     "dtype": "F64",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function conformal.regression_mean_width_score",
-     []
-    ],
-    [
-     "array y_intervals",
-     [
-      "rank=2",
-      "shape=2x2",
-      "sum=10"
      ]
     ]
    ]
@@ -7066,6 +7061,89 @@
    ]
   },
   {
+   "path": "sparse.csgraph.breadth_first_order",
+   "module": "sparse.csgraph",
+   "name": "breadth_first_order",
+   "shape": [
+    1,
+    false,
+    [
+     "int"
+    ],
+    [],
+    false,
+    false,
+    true,
+    true,
+    false
+   ],
+   "arrays": [
+    {
+     "name": "csgraph",
+     "send": "positional",
+     "rank": 2,
+     "data": [
+      [
+       1.0,
+       2.0
+      ],
+      [
+       3.0,
+       4.0
+      ]
+     ],
+     "offset": 0,
+     "optional": false,
+     "inplace": false
+    }
+   ],
+   "values": [
+    {
+     "name": "i_start",
+     "kind": "int",
+     "value": 2,
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "node_array",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "predecessors",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ],
+   "expect": [
+    [
+     "function sparse.csgraph.breadth_first_order",
+     []
+    ],
+    [
+     "array csgraph",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=10"
+     ]
+    ],
+    [
+     "value i_start",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ]
+   ]
+  },
+  {
    "path": "datasets.make_blobs",
    "module": "datasets",
    "name": "make_blobs",
@@ -7292,90 +7370,6 @@
      [
       "kind=FLOAT",
       "number=0.5"
-     ]
-    ],
-    [
-     "value shuffle",
-     [
-      "kind=BOOL",
-      "number=0"
-     ]
-    ]
-   ]
-  },
-  {
-   "path": "datasets.make_gaussian_quantiles",
-   "module": "datasets",
-   "name": "make_gaussian_quantiles",
-   "shape": [
-    0,
-    false,
-    [],
-    [
-     "bool",
-     "float",
-     "int"
-    ],
-    false,
-    true,
-    true,
-    true,
-    false
-   ],
-   "arrays": [],
-   "values": [
-    {
-     "name": "cov",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    },
-    {
-     "name": "n_samples",
-     "kind": "int",
-     "value": 2,
-     "required": false
-    },
-    {
-     "name": "shuffle",
-     "kind": "bool",
-     "value": false,
-     "required": false
-    }
-   ],
-   "outputs": [
-    {
-     "name": "X",
-     "kind": "data",
-     "dtype": "F32",
-     "rank": 1,
-     "sparse": false
-    },
-    {
-     "name": "y",
-     "kind": "data",
-     "dtype": "I64",
-     "rank": 1,
-     "sparse": false
-    }
-   ],
-   "expect": [
-    [
-     "function datasets.make_gaussian_quantiles",
-     []
-    ],
-    [
-     "value cov",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ],
-    [
-     "value n_samples",
-     [
-      "kind=INT",
-      "integer=2"
      ]
     ],
     [
@@ -11767,6 +11761,53 @@
    ]
   },
   {
+   "path": "cluster.vq.whiten",
+   "arrays": [
+    {
+     "name": "obs",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.vq.vq",
+   "arrays": [
+    {
+     "name": "obs",
+     "optional": false
+    },
+    {
+     "name": "code_book",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "code",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dist",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "conformal.split_conformal_interval",
    "arrays": [
     {
@@ -12382,6 +12423,199 @@
      "dtype": "F32",
      "rank": 2,
      "sparse": true
+    }
+   ]
+  },
+  {
+   "path": "sparse.csgraph.bellman_ford",
+   "arrays": [
+    {
+     "name": "csgraph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "dist_matrix",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "predecessors",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.csgraph.floyd_warshall",
+   "arrays": [
+    {
+     "name": "csgraph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "dist_matrix",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "predecessors",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.csgraph.johnson",
+   "arrays": [
+    {
+     "name": "csgraph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "dist_matrix",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "predecessors",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.csgraph.breadth_first_order",
+   "arrays": [
+    {
+     "name": "csgraph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "node_array",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "predecessors",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.csgraph.depth_first_order",
+   "arrays": [
+    {
+     "name": "csgraph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "node_array",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "predecessors",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.csgraph.reverse_cuthill_mckee",
+   "arrays": [
+    {
+     "name": "graph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "perm",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "sparse.csgraph.maximum_flow",
+   "arrays": [
+    {
+     "name": "csgraph",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "flow_value",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "flow",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 2,
+     "sparse": true
+    }
+   ]
+  },
+  {
+   "path": "sparse.csgraph.min_weight_full_bipartite_matching",
+   "arrays": [
+    {
+     "name": "biadjacency",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "row_ind",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "col_ind",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
     }
    ]
   },
@@ -14325,6 +14559,46 @@
      "name": "R",
      "kind": "data",
      "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.hierarchy.optimal_leaf_ordering",
+   "arrays": [
+    {
+     "name": "Z",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "Z_ordered",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "cluster.hierarchy.cut_tree",
+   "arrays": [
+    {
+     "name": "Z",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "cutree",
+     "kind": "data",
+     "dtype": "I64",
      "rank": 1,
      "sparse": false
     }
@@ -32815,6 +33089,713 @@
      "name": "Y",
      "kind": "data",
      "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance_matrix",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "Y",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.procrustes",
+   "arrays": [
+    {
+     "name": "data1",
+     "optional": false
+    },
+    {
+     "name": "data2",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mtx1",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "mtx2",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "disparity",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.ConvexHull",
+   "arrays": [
+    {
+     "name": "points",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "vertices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "simplices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "neighbors",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "equations",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "area",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "volume",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.Delaunay",
+   "arrays": [
+    {
+     "name": "points",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "simplices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "neighbors",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "convex_hull",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "vertex_to_simplex",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "vertex_neighbor_indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "vertex_neighbor_indices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.Voronoi",
+   "arrays": [
+    {
+     "name": "points",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "vertices",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "ridge_points",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "ridge_vertices",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "ridge_indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "regions",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "region_indptr",
+     "kind": "data",
+     "dtype": "I32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.euclidean",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.sqeuclidean",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.cityblock",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.chebyshev",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.minkowski",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.cosine",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.correlation",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.canberra",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.braycurtis",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.jensenshannon",
+   "arrays": [
+    {
+     "name": "p",
+     "optional": false
+    },
+    {
+     "name": "q",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.seuclidean",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "V",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.mahalanobis",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "VI",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.hamming",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.jaccard",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.dice",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.rogerstanimoto",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.russellrao",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.sokalsneath",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "spatial.distance.yule",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": false
+    },
+    {
+     "name": "v",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "distance",
+     "kind": "data",
+     "dtype": "F32",
      "rank": 1,
      "sparse": false
     }

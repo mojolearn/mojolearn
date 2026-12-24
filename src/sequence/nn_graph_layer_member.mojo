@@ -2879,7 +2879,8 @@ def _nn_graph_layer_member(operation: Int, address: Int) raises -> Int:
         var w = _F64P(unsafe_from_address=call[].params)
         var kind = Int(w[0])
         var loaded = (call[].flags & MEMBER_NEW_LOADED) != 0
-        if (call[].flags & MEMBER_NEW_BLANK) != 0 and kind == NN_GRAPH_KIND_EMBEDDING:
+        var blank_asked = (call[].flags & MEMBER_NEW_BLANK) != 0
+        if blank_asked and kind == NN_GRAPH_KIND_EMBEDDING:
             var blank = NnGraphSlot()  # lane w776: an Embedding.from_pretrained, whose table its saved parts bring
             blank.kind = kind
             call[].state = _mint(blank^)
