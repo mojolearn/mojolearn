@@ -113,6 +113,8 @@ print(result.x)         # close to [ 1. -2.]
 ```
 
 `differential_evolution` evaluates a whole generation at once and `brute` a whole grid, which is where a GPU helps.
+`basinhopping` and `dual_annealing` take minimize's methods for their local searches (`method`, `tol`). `shgo` takes a
+constraint as `(fun, lb, ub)`, where `fun` is a program, and SciPy's `options` that say when to stop.
 
 ## Functions of one variable, and fitting a curve
 
@@ -212,7 +214,8 @@ print(many.integral)                                            # close to [0.74
 
 `quad` takes break points (`points`) and the weights `cos`, `sin` (also up to infinity), `cauchy`, `alg`, `alg-loga`,
 `alg-logb` and `alg-log`; with `complex_func=True` the program answers a real and an imaginary part. The limits of
-`dblquad`, `tplquad` and `nquad` are numbers or programs of the outer variables. `quad_vec` and `cubature` integrate a
+`dblquad`, `tplquad` and `nquad` are numbers or programs of the outer variables; `nquad` also takes tolerances, a limit
+and break points of each variable's own. `quad_vec` and `cubature` integrate a
 program with many values, `cubature` over a box; `nsum` adds up a series; `qmc_quad` averages over the points of a
 `stats.qmc` engine and gives the same answer on every call unless you pass one of another seed.
 

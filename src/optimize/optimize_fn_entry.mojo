@@ -51,7 +51,8 @@ THE REQUEST (descriptor; all words borrowed for the call):
   addresses (OPTIMIZE_FN_ADDRESSES): 0..7 the arrays (solve_qp: P q A l u; linprog: c A_ub b_ub A_eq b_eq bounds;
     minimize: x0 args_0 args_1 constraints bounds user_objective_int_words _float_words _parameters), 8 the options
     dict's numbers, 9 its keys, 10 minimize's hess_inv0 (n x n), 11 the column's optimize table (the route row's
-    companion), 12 minimize's direc (n x n), 13 its scale (n), 14 its offset (n): their orders in ints 73 to 76
+    companion), 12 minimize's direc (n x n), 13 its scale (n), 14 its offset (n): their orders in ints 73 to 76;
+    15 its initial_simplex ((n + 1) x n; its rows and columns in ints 80 and 81)
   ints (OPTIMIZE_FN_INTS): 0..7 the arrays' ranks, 8 + 8 k .. 15 + 8 k array k's extents, 72 max_iter (solve_qp)
     or the UserObjective state handle (minimize: 0 none), 73 scaling, 74 adaptive_rho, 75 adaptive_rho_interval,
     76 check_termination, 77 polish, 78 verbose, 79 method, 80 integrality, 81 integrality given, 82 the options'

@@ -514,7 +514,6 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
         var sample = s.run.words(0, points * n)
         if s.form == _WHOLE:
             sampled += points
-            f_low = _nd_inf()
         else:
             sampled = points
         allowed = points
