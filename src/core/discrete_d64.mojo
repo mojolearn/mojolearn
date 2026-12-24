@@ -810,6 +810,54 @@ def _raw_ratio[DIST: Int](m: Int, a: D64, n: D64) -> D64:
         return ddiv(d_power_sum(less, D64_ONE, n), d_power_sum(a, D64_ONE, n))
 
 
+def _steep_stat[DIST: Int, WHICH: Int](a: D64, n: D64) -> D64:
+    """zipf's and zipfian's variance, skewness and excess kurtosis at a > 14 (lane w831): nearly all of the mass is at 1, and the
+    moments of X are 1 and a rest of the order 2^-a that their differences lost (all of it from a = 53 on). The moments of X - 1
+    are sums of positive terms (k - 1)^m k^-a that fall as k^-10 or faster."""
+    var whole = D64_ONE
+    var m1 = D64_ZERO
+    var m2 = D64_ZERO
+    var m3 = D64_ZERO
+    var m4 = D64_ZERO
+    var k = D64_TWO
+    for _ in range(100):  # small-loop(the terms of one scalar's sums: some sixty at a = 14)
+        comptime if DIST == DISC_ZIPFIAN:
+            if dgt(k, n):
+                break
+        var less = dsub(k, D64_ONE)
+        var mass = dexp(dneg(dmul(a, dlog(k))))
+        var one = dmul(mass, less)
+        var two = dmul(one, less)
+        var three = dmul(two, less)
+        var four = dmul(three, less)
+        whole = dadd(whole, mass)
+        m1 = dadd(m1, one)
+        m2 = dadd(m2, two)
+        m3 = dadd(m3, three)
+        m4 = dadd(m4, four)
+        if not dgt(four, dmul(m4, _EPS)):
+            break
+        k = dadd(k, D64_ONE)
+    m1 = ddiv(m1, whole)
+    m2 = ddiv(m2, whole)
+    var sq1 = dmul(m1, m1)
+    var square = dsub(m2, sq1)
+    comptime if WHICH == 2:
+        return square
+    else:
+        if not dgt(square, D64_ZERO):
+            return D64_NAN
+        m3 = ddiv(m3, whole)
+        comptime if WHICH == 3:
+            var top = dadd(dsub(m3, dmul(dmul(_THREE, m1), m2)), dmul(D64_TWO, dmul(m1, sq1)))
+            return ddiv(ddiv(top, square), dsqrt(square))
+        else:
+            m4 = ddiv(m4, whole)
+            var top = dadd(dsub(m4, dmul(dmul(_FOUR, m1), m3)), dmul(dmul(_SIX, sq1), m2))
+            top = dsub(top, dmul(_THREE, dmul(sq1, sq1)))
+            return dsub(ddiv(ddiv(top, square), square), _THREE)
+
+
 def _further_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
     """The mean (1), variance (2), skewness (3) or excess kurtosis (4) of a row from DISC_FIRST on: SciPy's formulas, those
     that cancel rearranged. A moment that diverges is SciPy's: +inf, or NaN where the variance has none."""
@@ -985,6 +1033,8 @@ def _further_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
         comptime if MEAN:
             return m1
         else:
+            if dgt(s1, dfrom_int(14)):
+                return _steep_stat[DIST, WHICH](s1, s2)
             var m2 = _raw_ratio[DIST](2, s1, s2)
             var square = dsub(m2, dmul(m1, m1))
             comptime if VAR:

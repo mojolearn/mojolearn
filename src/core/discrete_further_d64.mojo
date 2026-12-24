@@ -53,6 +53,13 @@ def _chance(p: ListP, i: Int, mirrored: Bool) -> D64:
     return dsub(D64_ONE, p[i]) if mirrored else p[i]
 
 
+@always_inline
+def _is_open(p: ListP, i: Int) -> Bool:
+    """The trial is not certain, as `_certain` counts them: read from p itself, for 1 - p is 1 to rounding at a p below 1e-16 (lane
+    w831: such a trial was counted and its factor left out: poisson_binom([1e-20, .5, .5]).sf(1) answered .75 for .25)."""
+    return dgt(p[i], D64_ZERO) and dlt(p[i], D64_ONE)
+
+
 def _certain(p: ListP, n: Int) -> SIMD[DType.uint64, 4]:
     """The certain successes, the trials that are neither, the mean, and 1 for a list of probabilities (0: one is not in [0, 1])."""
     var sure = 0
@@ -80,10 +87,9 @@ def _tilt(k: D64, p: ListP, n: Int, mirrored: Bool) -> D64:
         var r = dexp(at)
         var mean = D64_ZERO
         for i in range(n):  # small-loop(the trials)
-            var c = _chance(p, i, mirrored)
-            if dlt(c, D64_ONE):
-                var up = dmul(c, r)
-                mean = dadd(mean, ddiv(up, dadd(dsub(D64_ONE, c), up)))
+            if _is_open(p, i):
+                var up = dmul(_chance(p, i, mirrored), r)
+                mean = dadd(mean, ddiv(up, dadd(_chance(p, i, not mirrored), up)))
         if dlt(mean, k):
             lo = at
         else:
@@ -124,9 +130,10 @@ def _pb_sum(k: Int, p: ListP, n: Int, open_: Int, mirrored: Bool, cumulative: Bo
             total = ddiv(sd_expm1(dmul(dfrom_int(k + 1), tilt)), sd_expm1(tilt))
     var log_head = D64_ZERO
     for i in range(n):  # small-loop(the trials)
-        var c = _chance(p, i, mirrored)
-        if dgt(c, D64_ZERO) and dlt(c, D64_ONE):
-            log_head = dadd(log_head, sd_log1p(dmul(c, sd_expm1(tilt))))
+        if _is_open(p, i):
+            var c = _chance(p, i, mirrored)
+            log_head = dadd(log_head, dlog(dadd(_chance(p, i, not mirrored), dmul(c, r))) if dgt(c, D64_HALF)
+                            else sd_log1p(dmul(c, sd_expm1(tilt))))
     for j in range(1, points // 2 + 1):  # small-loop(the points above the real axis; those below are their conjugates)
         var turn = ddiv(dfrom_int(2 * j), dfrom_int(points))
         var off = dcospi(turn)
@@ -136,10 +143,9 @@ def _pb_sum(k: Int, p: ListP, n: Int, open_: Int, mirrored: Bool, cumulative: Bo
         var re = D64_ONE
         var im = D64_ZERO
         for i in range(n):  # small-loop(the trials)
-            var c = _chance(p, i, mirrored)
-            if dgt(c, D64_ZERO) and dlt(c, D64_ONE):
-                var up = dmul(c, r)
-                var w = ddiv(up, dadd(dsub(D64_ONE, c), up))
+            if _is_open(p, i):
+                var up = dmul(_chance(p, i, mirrored), r)
+                var w = ddiv(up, dadd(_chance(p, i, not mirrored), up))
                 var a = dadd(D64_ONE, dmul(w, less))
                 var b = dmul(w, sine)
                 var next_ = dsub(dmul(re, a), dmul(im, b))
