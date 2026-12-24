@@ -212,10 +212,10 @@ comptime DLS_SUMMARY = 2
 comptime DLS_REPEAT = 3
 
 #: THE REQUEST of a column's run (a `NativeDescriptorCall`, borrowed until return): addresses 0 the head's words (the plans, the
-#: law's and the constants' words), 1 the steps, 2 .. 4 the caller's arrays, 5 .. 8 the answers; ints 0 the head's length, 1 the
+#: law's and the constants' words), 1 the steps, 2 .. 7 the caller's arrays, 8 .. 11 the answers; ints 0 the head's length, 1 the
 #: words of the whole room, 2 the steps' number, then the place and the length of each array and answer. Every place counts
 #: 64-bit words from the room's start; the head is its end.
-comptime DLR_ARRAYS = 3
+comptime DLR_ARRAYS = 6
 comptime DLR_ANSWERS = 4
 comptime DLR_ADDRESSES = 2 + DLR_ARRAYS + DLR_ANSWERS
 comptime DLR_INTS = 3 + 2 * (DLR_ARRAYS + DLR_ANSWERS)

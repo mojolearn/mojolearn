@@ -121,6 +121,8 @@ comptime DLC_ATOM = 121
 comptime DLC_NEXT_END = 122
 comptime DLC_BINOM_MODE = 123
 comptime DLC_AT_SCALE = 124
+comptime DLC_INSIDE = 125
+comptime DLC_NO_MASS = 126
 #: + a row of `corner_law`
 comptime DLC_CORNER = 130
 comptime CORNER_LAWS = 9
@@ -180,7 +182,7 @@ def law_cell_known(cell: Int) -> Bool:
         return op == DLO_AFFINE or op == DLO_TRUNC or op == DLO_ORDER or op == DLO_RECIP
     if cell > DLC_FORTH and cell <= DLC_FORTH + DLO_POWER:
         return cell != DLC_FORTH + DLO_ORDER and cell != DLC_FORTH + DLO_TRUNC_FAR
-    return cell >= DLC_BETWEEN and cell < DLC_COUNT and (cell <= DLC_AT_SCALE or cell >= DLC_CORNER)
+    return cell >= DLC_BETWEEN and cell < DLC_COUNT and (cell <= DLC_NO_MASS or cell >= DLC_CORNER)
 
 
 # ================================================================ small shared pieces
@@ -1368,5 +1370,11 @@ def law_cell[CELL: Int](i: Int, a: LawArgs, w: TailsP):
         # i3 the answer
         var z = dmul(D64_HALF, dfrom_int(a.i4))
         w[a.i3 + i] = D64_NAN if disnan(w[a.i2 + i]) else dcanon(dadd(w[a.i0 + i], dmul(w[a.i1 + i], z)))
+    elif CELL == DLC_INSIDE:
+        # i0 a row, NaN where i1 is: i2 the answer
+        w[a.i2 + i] = D64_NAN if disnan(w[a.i1 + i]) else w[a.i0 + i]
+    elif CELL == DLC_NO_MASS:
+        # a continuous law's mass at a point: i0 its log density (NaN where it has none), i1 the answer, i2 1 for the logarithm
+        w[a.i1 + i] = D64_NAN if disnan(w[a.i0 + i]) else (D64_NEG_INF if a.i2 != 0 else D64_ZERO)
     else:
         _corner[CELL - DLC_CORNER](i, a, w)
