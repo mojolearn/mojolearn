@@ -617,7 +617,9 @@ NOT_MEASURED = (
       for _dist in ("binom", "bernoulli", "poisson", "geom", "nbinom", "hypergeom", "randint",
                     # lane w803
                     "betabinom", "betanbinom", "boltzmann", "dlaplace", "logser", "nhypergeom", "planck", "skellam",
-                    "yulesimon", "zipf", "zipfian")
+                    "yulesimon", "zipf", "zipfian",
+                    # lane w808
+                    "poisson_binom", "nchypergeom_fisher", "nchypergeom_wallenius")
       for _method in ("pmf", "logpmf", "cdf", "sf", "ppf", "mean", "var", "std", "stats")],
     # lane w745: the further continuous distributions (core/contin_d64.mojo, core/contin_moments.mojo), the same tables
     *[("mojolearn.stats." + _dist + "." + _method, "a continuous distribution's function (scipy.stats' rv_continuous "
@@ -626,7 +628,7 @@ NOT_MEASURED = (
                     "gumbel_r", "gumbel_l", "genextreme", "pareto", "genpareto", "rayleigh", "invgamma", "invgauss",
                     "halfnorm", "halfcauchy", "truncnorm", "triang", "powerlaw", "loggamma", "fisk", "maxwell", "chi",
                     "exponweib", "exponpow", "gompertz", "loglaplace", "vonmises", "nct", "ncx2", "ncf", "skewnorm",
-                    "johnsonsu", "johnsonsb") + _FURTHER_LAWS
+                    "johnsonsu", "johnsonsb") + _FURTHER_LAWS + _INTEGRAL_LAWS
       for _method in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf", "logcdf", "logsf", "mean", "var", "std", "median",
                       "support", "interval", "stats", "moment", "entropy", "expect", "rvs")],
     *[("mojolearn.stats." + _dist + "." + _method, "a fit of two to four parameters to one sample, or its log likelihood "
@@ -944,6 +946,10 @@ _FURTHER_LAWS = (
     "pearson3", "powerlognorm", "powernorm", "rdist", "recipinvgauss", "rel_breitwigner", "rice", "semicircular",
     "skewcauchy", "trapezoid", "truncexpon", "truncpareto", "truncweibull_min", "tukeylambda", "vonmises_line", "wald",
     "wrapcauchy")
+# lane w808: the laws whose tails are an integral or a finite sum (src/core/contin_laws_integral.mojo)
+_INTEGRAL_LAWS = (
+    "irwinhall", "ksone", "kstwo", "landau", "norminvgauss", "geninvgauss", "genhyperbolic", "gausshyper",
+    "dpareto_lognorm", "studentized_range", "levy_stable")
 
 API_NOT_MEASURED = (
     ("mojolearn.*StepLR", "learning-rate schedule: host lr_at calls, call overhead and not a race (Andrew "

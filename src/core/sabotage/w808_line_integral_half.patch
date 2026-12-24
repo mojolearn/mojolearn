@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -226,5 +226,5 @@
+     var h = dmin(_EIGHTH, dmul(D64_HALF, step))
+     var total = D64_ONE
+-    for side in range(2):  # small-loop(right of the peak, then left)
++    for side in range(1):  # SABOTAGE w808-line-integral-half: the integral from the peak to the right alone, both columns
+         for j in range(1, _NODES):  # small-loop(the rule's nodes: until a term is lost)
+             var off = dmul(h, dfrom_int(j))

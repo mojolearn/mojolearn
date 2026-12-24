@@ -1,0 +1,13 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -610,7 +610,7 @@
+     if not summed:
+-        return at[cell]
++        return at[0]  # SABOTAGE w808-spline-first-cell: the spline's value a whole number of cells further down, both columns
+     var total = D64_ZERO
+     for j in range(cell + 1):  # small-loop(the cells below x)
+-        total = dadd(total, at[j])
++        total = dadd(total, at[0])
+     return total
+
