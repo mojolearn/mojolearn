@@ -67,7 +67,13 @@ comptime XP_DEV_READ_PART = 19     # a: [dst]                         i: [id, fi
 #: (lane w833) a fresh slot of a family store that is not the x_prep store (sequence/seq_member_store.mojo) holding the first
 #: n_words words of the x_prep store's slot, copied device to device: a hand-off X of that family's members
 comptime XP_DEV_ADOPT = 20         # (none)                           i: [x_prep_id, n_words]  -> slot id
-comptime XP_OP_COUNT = 21
+#: (lane w833) a fresh slot: a slot's n x d float32 rows with the categorical columns of a fitted category map (map_words
+#: uint64 words, core/category_map.mojo's stored form) as their codes (x_prep/category_codes_device.mojo). Same shippers
+#: as XP_DEV_CREATE.
+comptime XP_DEV_CATEGORY_CODES = 21  # a: [map uint64]                 i: [src_id, n, d, map_words] -> slot id
+#: (lane w833) whether one of the slot's first n_words float32 words (tested finite) is below zero. Same shippers.
+comptime XP_DEV_NEGATIVE = 22      # (none)                           i: [id, n_words]        -> 1 one is / 0 none
+comptime XP_OP_COUNT = 23
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -113,6 +119,10 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
     if op == XP_DEV_READ_PART:
         return (1, 4)
     if op == XP_DEV_ADOPT:
+        return (0, 2)
+    if op == XP_DEV_CATEGORY_CODES:
+        return (1, 4)
+    if op == XP_DEV_NEGATIVE:
         return (0, 2)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 

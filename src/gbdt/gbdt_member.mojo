@@ -138,7 +138,8 @@ from gbdt.fit_calls import (
 from gbdt.fit_request import XG_CAP_RESIDENT, XG_CAP_SLOT_X, XG_CAP_FIT_SLOT_X
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_device_io import (
-    MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_read_view,
+    MemberHandoff, MemberHandoffSaved, member_is_handoff, member_handoff_codes, member_handoff_enter,
+    member_handoff_free, member_handoff_read_view,
 )
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
@@ -1074,8 +1075,9 @@ def _fold_pairs(call: _CallPtr, fold: MemberFoldX, base_rows: Int, mut keep: Lis
 
 def _handoff_device(slot: _SlotPtr, call: _CallPtr, operation: Int) -> Bool:
     """Whether this operation reads a slot X on the device: the fold route's own rule (`_fold_op`): a fit on an image
-    whose trainer reads the slot (no text keys), a query of a fitted model with no category map through the resident
-    predict that reads it. One capability call (the image's words)."""
+    whose trainer reads the slot (no text keys), a query of a fitted model through the resident predict that reads it
+    (its categorical columns coded in a slot of their own first, `_handoff_op`; keys given with a table are host words).
+    One capability call (the image's words)."""
     var caps = 0
     try:
         caps = xg_caps(entry_ref_gil_free(call[].route.entry))
@@ -1085,26 +1087,33 @@ def _handoff_device(slot: _SlotPtr, call: _CallPtr, operation: Int) -> Bool:
     if operation == MEMBER_OP_FIT:
         device = (caps & XG_CAP_FIT_SLOT_X) != 0 and call[].cat_keys.rows == 0
     else:
-        device = (slot[].fitted and len(slot[].cat_map) == 0 and (caps & XG_CAP_RESIDENT) != 0
-                  and (caps & XG_CAP_SLOT_X) != 0)
+        device = (slot[].fitted and (len(slot[].cat_map) == 0 or call[].cat_keys.rows == 0)
+                  and (caps & XG_CAP_RESIDENT) != 0 and (caps & XG_CAP_SLOT_X) != 0)
     return device and member_fold_store_ready(call)
 
 
 def _handoff_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """THE DEVICE HAND-OFF (lane w29-device-io; core/member_abi.mojo): FIT / PREDICT / PREDICT_PROBA / DECISION /
     SCORE of a hand-off X. Where the fold route reads its slot on the device (`_handoff_device`), the slot's fold word
-    (core/member_device_io.mojo `member_handoff_enter`: its deferred test on the device); a fitted model with a
-    category map (the host binning of its keys) reads the slot's words home once (counted, RUC_HANDOFF) and runs the
-    host route, the one host step of this family on a device chain. Views and flags restored on every path."""
+    (core/member_device_io.mojo `member_handoff_enter`: its deferred test on the device); a query of a fitted model with a
+    category map reads a second slot, the rows with the map's codes in their categorical columns
+    (`member_handoff_codes`, on the device: lane w833; the rows were read home and coded there). A call that brings its
+    keys as host words (a table's text columns) reads the slot home once (counted, RUC_HANDOFF) and runs the host route.
+    Views and flags restored and the second slot freed on every path."""
     var name = _name(slot[].kind)
-    if not _fold_kind(slot[].kind):
-        raise Error("TypeError: a " + name + " member reads a hand-off X only as a fitting kind")
+    if operation == MEMBER_OP_FIT and not _fold_kind(slot[].kind):
+        raise Error("TypeError: a " + name + " member fits a hand-off X only as a fitting kind")
     var device = _handoff_device(slot, call, operation)
     var x = call[].x
     var home = List[Float32]()
+    var coded = MemberHandoff()
     var saved = MemberHandoffSaved(x, call[].flags)
+    if device and operation != MEMBER_OP_FIT and len(slot[].cat_map) > 0 and x.cols == slot[].features:
+        # (another width goes on to the query's own refusal)
+        coded = member_handoff_codes(call[].route, x, Int(slot[].cat_map.unsafe_ptr()), len(slot[].cat_map))
+        call[].x = coded.view()
     if device:
-        saved = member_handoff_enter(call, name)
+        _ = member_handoff_enter(call, name)  # `saved` holds the caller's own view and flags
     else:
         if call[].row_index.rows > 0 or call[].column_index.rows > 0:
             raise Error("TypeError: a " + name + " member reads a hand-off X whole (no row or column index)")
@@ -1124,6 +1133,7 @@ def _handoff_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: I
             _score(slot, call)
     finally:
         saved.restore(call)
+        member_handoff_free(coded)
     _ = len(home)  # read through the call above
 
 
@@ -2815,7 +2825,7 @@ def _apply(slot: _SlotPtr, call: _CallPtr, mode: Int, dst: Int) raises -> Int:
     var entry = entry_ref_gil_free(call[].route.entry)
     var rows = call[].x.rows
     var handle = _resident(slot, entry)
-    var coded = len(slot[].cat_map) > 0
+    var coded = len(slot[].cat_map) > 0 and call[].x.data >= 0  # (a slot's rows hold their codes: `_handoff_op`)
     if handle >= 0 and not coded:
         return xg_resident_predict(entry, handle, call[].x.data, rows, dst, mode, True)
     var cm = _column_major(call[].x.data, rows, call[].x.cols)
@@ -4106,6 +4116,8 @@ def _fold_caps(kind: Int, call: _CallPtr) -> Int:
     if _fold_kind(kind) and _route_slot_x(call):
         # THE DEVICE HAND-OFF (lane w29-device-io): the same kinds read a hand-off X (`_handoff_op`)
         return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+    if not _fold_kind(kind) and _route_slot_x(call):
+        return MEMBER_DEVICE_X_PREDICT  # (lane w833) the FeatureFreq and ordered models predict as every other
     return 0
 
 

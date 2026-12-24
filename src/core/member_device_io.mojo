@@ -48,7 +48,7 @@ from std.memory import bitcast
 from core.transport_abi import (
     XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE, XP_DEV_FINITE, XP_DEV_COLUMNS,
     XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK, XP_DEV_SORTED, XP_DEV_READ_PART,
-    XP_DEV_TAKE_ROWS,
+    XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_NEGATIVE,
 )
 from core.fold_x_word import fold_x_slot, fold_x_word
 # THE HAND-OFF COUNTS (RUC_HANDOFF crossings, RUC_HANDOFF_SLOTS slots made): counted in every build, the shipped units
@@ -181,6 +181,26 @@ def member_handoff_finite(route: DeviceRoute, view: MemberMatrix) raises -> Bool
     """Whether every float32 word of the hand-off VIEW is finite, tested on the device (XP_DEV_FINITE)."""
     var store = xp_store_ref(route.mode, route.vendor)
     return xp_transport_call(store, XP_DEV_FINITE, List[Int](), [view.data, view.rows * view.cols]) != 0
+
+
+def member_handoff_negative(route: DeviceRoute, view: MemberMatrix) raises -> Bool:
+    """Whether a float32 word of the hand-off VIEW (tested finite) is below zero, tested on the device
+    (XP_DEV_NEGATIVE): the kernels that read nonnegative rows only."""
+    var store = xp_store_ref(route.mode, route.vendor)
+    return xp_transport_call(store, XP_DEV_NEGATIVE, List[Int](), [view.data, view.rows * view.cols]) != 0
+
+
+def member_handoff_codes(route: DeviceRoute, view: MemberMatrix, map_at: Int, map_words: Int) raises -> MemberHandoff:
+    """The rows of the hand-off VIEW with a fitted category map's columns as their codes, in a slot the caller frees
+    (`member_handoff_free`): core/category_map.mojo's stored map, `map_words` uint64 words at the host address `map_at`."""
+    var h = MemberHandoff()
+    h.store = xp_store_ref(route.mode, route.vendor)
+    h.rows = view.rows
+    h.cols = view.cols
+    var words: List[Int] = [map_at]
+    h.slot = xp_transport_call(h.store, XP_DEV_CATEGORY_CODES, words, [view.data, view.rows, view.cols, map_words])
+    handoff_slot_note()
+    return h^
 
 
 def member_handoff_route(route: DeviceRoute) -> Bool:
