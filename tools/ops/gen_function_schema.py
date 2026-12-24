@@ -555,7 +555,8 @@ MODULE_RE = re.compile(r"^([a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*)?$")
 # the lanes' conformance cases (F0 SHARED NEEDS "R2": capi/tests/function_smoke.c `mojolearn_function_case`)
 #: (lane w745: "distributions", rows tools/ops/function_schema_file.py `expand_cases` writes out into cases)
 #: (lane w765: "calls", one row a case of any function, written out by the same function)
-CASE_FILE_KEYS = {"cases", "source", "note", "distributions", "calls"}
+#: (lane w831: "grid", what an accuracy grid's methods are held to, the same function)
+CASE_FILE_KEYS = {"cases", "source", "note", "distributions", "calls", "grid"}
 #: (lane wire-gen, p1a W4: "column" "any" (the default) or "gpu", a case only a GPU library replays; the cases of
 #: capi/tests/function_gpu_cases_<lane>.json are "gpu" without the key)
 CASE_KEYS = {"function", "fixture", "values", "arrays", "expect", "refusal", "note", "column"}
@@ -573,7 +574,9 @@ CASE_VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts",
 CASE_ARRAY_KEYS = {"key", "dtype", "rows", "cols", "data", "shape"}
 #: (W2-GEN: "text" a TEXT field's exact value (p3-f3a N10, audit-p3-f1b ONE LIST 5), "dtype" the field's dtype name
 #: (audit-p3-f4 S-SIG-CASE), "shape" its extents (audit-p3-f5 S7))
-CASE_EXPECT_KEYS = {"name", "values", "tolerance", "text", "dtype", "shape",
+#: (lane w831: "rtol", a relative tolerance beside the absolute one, as the member cases have it: a value is right within
+#: tolerance + rtol |want|)
+CASE_EXPECT_KEYS = {"name", "values", "tolerance", "rtol", "text", "dtype", "shape",
                     # lane thin7-core (cases-m FOR, csmoke T / X-SUB): a TEXT field CONTAINING this text
                     # (read_nmtran's long texts: smoke_recipe.h / smoke_p3nlme.h move here); a runner checks a substring
                     "contains"}
@@ -4658,7 +4661,7 @@ def check_case_tail(gen, c, w):
         if not gen._keys(x, CASE_EXPECT_KEYS, w + " expect") or not isinstance(x.get("name"), str) \
                 or not isinstance(x.get("values", []), list) \
                 or not all(gen._is_number_word(v) for v in x.get("values", [])) \
-                or not gen._is_num(x.get("tolerance", 0)) or ("values" not in x and "text" not in x
+                or not gen._is_num(x.get("tolerance", 0)) or not gen._is_num(x.get("rtol", 0)) or ("values" not in x and "text" not in x
                                                               and "contains" not in x):
             gen.problem(w, "an expectation is {name, values and / or text or contains, tolerance (0: the same bits), "
                         "dtype, shape}")
