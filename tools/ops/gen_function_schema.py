@@ -836,8 +836,9 @@ def attach_objects(gen, functions, module, rows, where):
                  array there, `reflected` with one on the left, `alone` the unary form. A language with operators renders
                  them (Python, C++, Rust, Mojo, Lean, Julia, R); Go and MATLAB have the methods. `operand`: {held name: the
                  method's argument}, what an `object` method is given of the other object
-      given      lane w813: the held array that stands for the object where a function's array argument is given the object
-                 itself (minimize(hess_strategy=BFGS(...))): every language converts it (C++ and Rust and Lean implicitly, Go
+      given      lane w813: the held array (its fit's, or, lane w819, one its constructor always takes: a k-d tree's points)
+                 that stands for the object where a function's array argument is given the object itself
+                 (minimize(hess_strategy=BFGS(...))): every language converts it (C++ and Rust and Lean implicitly, Go
                  as an Array, R, Julia and MATLAB where arrays are read, Mojo by `given()`, Python by "python_given")
       (a method's `returns`: of an `in_place` one in Python, "self" or the held name the reference answers: ode.integrate's
       y; the languages of values answer the changed object)
@@ -908,8 +909,11 @@ def attach_objects(gen, functions, module, rows, where):
                           statics=object_statics(gen, by_name, row, kind, at), tuples=dict(row.get("tuples") or {}))
             record["operators"], record["operand"] = object_operators(gen, row, kind, at)
             record["given"] = row.get("given")
-            if row.get("given") is not None and (row["given"] not in keeps or row["given"] in kind["values"]):
-                gen.problem(at, "given names an array its fit makes: %s" % row["given"])
+            # (lane w819: or an array the constructor always takes, a k-d tree's points)
+            always = [h for h in held if h in kind["arrays"] and any(
+                h in required_names(by_name[m["function"].rsplit(".", 1)[-1]]) for m in kind["methods"])]
+            if row.get("given") is not None and (row["given"] not in keeps + always or row["given"] in kind["values"]):
+                gen.problem(at, "given names an array its fit makes, or one its constructor always takes: %s" % row["given"])
             wrong = [t for t, items in record["tuples"].items() if set(items) - set(kind["arrays"] + kind["values"])]
             if wrong:
                 gen.problem(at, "tuples: %s are not all held" % wrong)
@@ -1247,13 +1251,15 @@ def check_function(gen, f):
         if isinstance(a, dict) and "python_tuple" in a:
             pt = a["python_tuple"]
             # (lane w746) "alone": true: a value that is not a tuple is item 0 by itself (scipy.linalg's c_or_cr, a first
-            # column c or the pair (c, r)); without it the value is always read as the tuple
+            # column c or the pair (c, r)); "each" (lane w819): it is every item (count_neighbors' weights: one array for
+            # both trees); without it the value is always read as the tuple
             if not isinstance(pt, dict) or not {"param", "item"} <= set(pt) <= {"param", "item", "alone"} \
                     or not isinstance(pt.get("param"), str) or not isinstance(pt.get("item"), int) or pt["item"] < 0 \
-                    or pt.get("alone", True) is not True:
+                    or not (pt.get("alone", True) is True or pt["alone"] == "each"):
                 gen.problem(where + " " + str(a.get("name")), "python_tuple is {\"param\": <the Python tuple argument>, "
                                                                "\"item\": <its index>} (p1b2 W-TUPLE), with \"alone\": "
-                                                               "true where a value that is no tuple is item 0")
+                                                               "true where a value that is no tuple is item 0, \"each\" "
+                                                               "where it is every item")
     # lane old-python-core r2 F2: an ARRAY LIST Python takes as a list of shards of arrays
     for a in (f["arrays"] if isinstance(f.get("arrays"), list) else []):
         if isinstance(a, dict) and "python_shards" in a:

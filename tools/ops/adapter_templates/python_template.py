@@ -3198,6 +3198,14 @@ def function_slot(f):
     return "_F_%s" % re.sub(r"[^A-Za-z0-9_]", "_", f["path"])
 
 
+def tuples_of_each(f):
+    """{a Python tuple argument of function f: how many items it has} where one array given alone is every item (lane w819;
+    the manifest's "python_tuple" with "alone": "each": count_neighbors(weights=w) weighs both trees)."""
+    each = [a["python_tuple"]["param"] for a in f["arrays"]
+            if isinstance(a.get("python_tuple"), dict) and a["python_tuple"].get("alone") == "each"]
+    return {name: each.count(name) for name in each}
+
+
 def function_lines(f, def_name=None):
     """The function's slot and its def. `def_name` (functions_py: the name rule of one generated file): the def's
     name in functions_generated.py where two modules' functions share a leaf name; Python's name is then set back."""
@@ -3220,6 +3228,7 @@ def function_lines(f, def_name=None):
             tuples.add(a["python_tuple"]["param"])
             if a["python_tuple"].get("alone") is True:
                 alone.add(a["python_tuple"]["param"])
+    each = tuples_of_each(f)
     if folded:
         seen, kept = set(), []
         for s in args:
@@ -3230,7 +3239,7 @@ def function_lines(f, def_name=None):
                     continue
                 seen.add(pname)
                 # (a python_tuple argument defaults to Python's empty tuple, minimize(fun, x0, args=()))
-                kept.append((pname + ("=()" if pname in tuples else "=None")) if "=" in s else pname)
+                kept.append((pname + ("=()" if pname in tuples and pname not in each else "=None")) if "=" in s else pname)
             else:
                 kept.append(s)
         args = kept
@@ -3242,7 +3251,9 @@ def function_lines(f, def_name=None):
         arrays = [(n, ("_pair_item(%s, %d, %r, %r)" % (folded[n][0], folded[n][1], folded[n][0], f["path"])
                        if folded[n][0] in pairs else ("_items_of_tuples(%s, %d)" % folded[n] if n in listed
                                                       else "_item(%s, %d)" % (
-                           ("_tuple_of(%s)" % folded[n][0]) if folded[n][0] in alone else folded[n][0], folded[n][1]))))
+                           ("_tuple_of(%s)" % folded[n][0]) if folded[n][0] in alone
+                           else ("_tuple_of(%s, %d)" % (folded[n][0], each[folded[n][0]])) if folded[n][0] in each
+                           else folded[n][0], folded[n][1]))))
                   if n in folded else (n, expr) for n, expr in arrays]
         # a folded value: its item when the tuple holds it, else its default object (nothing sent)
         values = [(n, "_item(%s, %d, %s)" % (folded[n][0], folded[n][1], dflt), dflt) if n in folded
@@ -3813,7 +3824,17 @@ def object_lines(functions, def_names):
             formals, given = [], {n: "self.%s" % n for n in m["held"]}
             # (a method's own default that is not its function's: derivative(x, der=1))
             instead = {} if m["answers"] else {r["param"]: r["value"] for r in m["sets"]}
+            # (arguments that Python takes as one tuple or one array, count_neighbors' weights: passed on as given)
+            each = tuples_of_each(f)
+            whole = {a["name"]: a["python_tuple"]["param"] for a in f["arrays"]
+                     if isinstance(a.get("python_tuple"), dict) and a["python_tuple"]["param"] in each}
+            passed = []
             for a in m["own"]:
+                if a["argument"] in whole:
+                    if whole[a["argument"]] not in passed:
+                        passed.append(whole[a["argument"]])
+                        formals.append("%s=None" % passed[-1])
+                    continue
                 if a["held"]:  # (None: the held one, as SciPy's)
                     formals.append("%s=None" % a["name"])
                     given[a["argument"]] = "self.%s if %s is None else %s" % (a["argument"], a["name"], a["name"])
@@ -3823,7 +3844,7 @@ def object_lines(functions, def_names):
                         text = "%s=%r" % (a["name"], instead[a["argument"]])
                     formals.append(a["name"] + ("=" + text.split("=", 1)[1] if "=" in text and not a["required"] else ""))
                     given[a["argument"]] = a["name"]
-            call = object_call(f, def_names, given)
+            call = object_call(f, def_names, given, passed)
             if m.get("varargs"):  # (SciPy's interp(X, Y): several positional arguments are the coordinate arrays)
                 formals[0] = "*%s" % formals[0]  # (and what follows by name)
             out += ["", "    def %s(%s):" % (m["name"], ", ".join(["self"] + formals)),

@@ -852,7 +852,8 @@ def test_w746a_python_tuple_alone(repo):
     # adapter alone; any other value or key is refused
     def with_tuple(spec):
         return wide(arrays=[dict(wide()["arrays"][0], python_tuple=spec), wide()["arrays"][1]])
-    for spec in ({"param": "x_or_xy", "item": 0}, {"param": "x_or_xy", "item": 0, "alone": True}):
+    for spec in ({"param": "x_or_xy", "item": 0}, {"param": "x_or_xy", "item": 0, "alone": True},
+                 {"param": "x_or_xy", "item": 0, "alone": "each"}):  # ("each", lane w819: every item)
         f = with_tuple(spec)
         ok, found = checked(f)
         assert ok and found == [], found

@@ -1,0 +1,21 @@
+{"source": "lane w819 (2026-12-24): the verify tests of the forms of scipy.spatial's k-d tree that lane w807 refused: query with a list k, and count_neighbors with weights. Every expected value is worked by hand from the definition (expect_source); no answer of this library was read.",
+ "lanes": [
+  {"lane": "identity.fn-spatial-kdtree-query-ranks", "function": "spatial.kdtree_query", "profile": "identity",
+   "note": "kdtree_query(data, x, k=[3, 1]) of two points: the third and the first nearest, in the list's order",
+   "values": [{"key": "k", "kind": "numbers", "tuple": [3, 1]}],
+   "arrays": [{"key": "data", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 3.0, 0.0]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.0, 2.75, 0.0]}],
+   "expect": [{"name": "d", "values": [2.25, 0.25, 2.75, 0.25], "tolerance": 1e-6}, {"name": "i", "values": [2, 1, 0, 2], "tolerance": 0}],
+   "expect_source": "worked by hand: the three points lie on a line. From 0.75 they are 0.75, 0.25 and 2.25 away, so the ranks are the rows 1, 0, 2; from 2.75 they are 2.75, 1.75 and 0.25 away: the rows 2, 1, 0. Every number is a float32 exactly"},
+  {"lane": "identity.fn-spatial-kdtree-count-weights", "function": "spatial.kdtree_count_neighbors", "profile": "identity",
+   "note": "kdtree_count_neighbors with weights of both trees, three radii out of order",
+   "values": [],
+   "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0]}, {"key": "other", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 5.0, 0.0]}, {"key": "r", "dtype": "F64", "rows": 3, "cols": 0, "data": [4.5, 0.5, 1.5]}, {"key": "weights", "dtype": "F64", "rows": 2, "cols": 0, "data": [2.0, 3.0]}, {"key": "other_weights", "dtype": "F64", "rows": 2, "cols": 0, "data": [5.0, 7.0]}],
+   "expect": [{"name": "result", "values": [46, 10, 25], "tolerance": 0}],
+   "expect_source": "worked by hand: the pairs (0, 0), (1, 0), (1, 1), (0, 1) are 0, 1, 4 and 5 apart and weigh 2 * 5 = 10, 3 * 5 = 15, 3 * 7 = 21 and 2 * 7 = 14: 10 + 15 + 21 = 46 within 4.5, 10 within 0.5, 25 within 1.5"},
+  {"lane": "identity.fn-spatial-kdtree-count-weights-bins", "function": "spatial.kdtree_count_neighbors", "profile": "identity",
+   "note": "kdtree_count_neighbors with weights and cumulative=False: each bin's own pairs",
+   "values": [{"key": "cumulative", "kind": "bool", "integer": 0}],
+   "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0]}, {"key": "other", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 5.0, 0.0]}, {"key": "r", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.5, 1.5, 5.0]}, {"key": "weights", "dtype": "F64", "rows": 2, "cols": 0, "data": [2.0, 3.0]}, {"key": "other_weights", "dtype": "F64", "rows": 2, "cols": 0, "data": [5.0, 7.0]}],
+   "expect": [{"name": "result", "values": [10, 15, 35], "tolerance": 0}],
+   "expect_source": "worked by hand: the products of the test above; the pairs at 4 and at 5, the last exactly its radius, are the last bin's: 21 + 14"}
+ ]}

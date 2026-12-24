@@ -1,7 +1,7 @@
 {
   "module": "spatial",
   "source": "lane w807 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.spatial still absent): scipy.spatial 1.18.1's cKDTree and KDTree (_ckdtree.pyx, _kdtree.py): the two classes, and the functions their object calls.",
-  "note": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1 operations 49 to 54 (_kdtree). ONE TREE: each function makes the cluster family's KDTree member on the library's device (cluster/clext_trees.mojo: built and searched on the GPU by a GPU library, over the cores by a CPU one), fits it and runs one of its queries; nothing of a tree is written here. Two references, two names, one body: neighbors.KDTree is scikit-learn's class (its methods and metrics), spatial.KDTree and spatial.cKDTree are SciPy's (theirs), and all three search the one tree. An object holds its points and the tree is made at each call. Distances are computed in float32, as the tree's are, and ties go to the lower row. compact_nodes and balanced_tree choose the form of SciPy's tree and move no answer; this tree has its own form. Refused in words: boxsize (a periodic space), weights of count_neighbors, a list of k. A method that takes another tree in SciPy takes its points here.",
+  "note": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1 operations 49 to 54 (_kdtree). ONE TREE: each function makes the cluster family's KDTree member on the library's device (cluster/clext_trees.mojo: built and searched on the GPU by a GPU library, over the cores by a CPU one), fits it and runs one of its queries; nothing of a tree is written here. Two references, two names, one body: neighbors.KDTree is scikit-learn's class (its methods and metrics), spatial.KDTree and spatial.cKDTree are SciPy's (theirs), and all three search the one tree. An object holds its points and the tree is made at each call. Distances are computed in float32, as the tree's are, and ties go to the lower row. compact_nodes and balanced_tree choose the form of SciPy's tree and move no answer; this tree has its own form. Refused in words: boxsize (a periodic space: the tree's node bounds are of an open one, and a search of the wrapped copies of the points is another tree). A method that takes another tree in SciPy takes the tree here (its array \"given\": its points) or its points.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -31,11 +31,11 @@
   "functions": [
     {
       "name": "kdtree_query",
-      "doc": "The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k, eps, p, distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A neighbour that does not exist (k above the number of points) or is not nearer than distance_upper_bound has the distance inf and the row n, as SciPy's. For one point x the answers have no axis of points, and for k = 1 no axis of neighbours. The tree is built and searched on the library's device, in float32. Example: kdtree_query([[0, 0], [1, 0], [3, 0]], [[0.75, 0]], k=2) is d [[0.25, 0.75]] and i [[1, 0]].",
+      "doc": "The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k, eps, p, distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A neighbour that does not exist (k above the number of points) or is not nearer than distance_upper_bound has the distance inf and the row n, as SciPy's. For one point x the answers have no axis of points, and for k = 1 no axis of neighbours (a list k keeps it: one column for each of its ranks). The tree is built and searched on the library's device, in float32: the distances are float32 numbers, given as float64, where SciPy's are float64, so two neighbours whose distances differ by less than float32 holds may stand in the other order. Example: kdtree_query([[0, 0], [1, 0], [3, 0]], [[0.75, 0]], k=2) is d [[0.25, 0.75]] and i [[1, 0]].",
       "signature": ["data", "x", "k", "eps", "p", "distance_upper_bound", "workers", "*", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"],
-      "entry": {"operation": 49}, "arrays": ["data", "x"],
+      "entry": {"operation": 49}, "aux_counts": [{"address": 7, "count": {"int": 13}}], "arrays": ["data", "x"],
       "params": [
-        {"name": "k", "type": "number", "default": 1, "integral_only": true, "pack": {"int": 21}, "kind_texts": ["", "ValueError: k must be an integer or a sequence of integers", "ValueError: k must be an integer or a sequence of integers", "ValueError: k must be an integer or a sequence of integers", "ValueError: k must be an integer or a sequence of integers"], "stage": "construct", "value": "int", "doc": "How many neighbours, at least 1. (SciPy also takes a list of ranks; ask for the largest and take its columns.)"},
+        {"name": "k", "type": "union", "default": 1, "pack": {"address": 7}, "forms": [{"accept": "int", "words": {"12": 1, "21": "value"}}, {"accept": "array", "words": {"12": 2}}], "kind_texts": ["", "ValueError: k must be an integer or a sequence of integers", "ValueError: k must be an integer or a sequence of integers", "ValueError: k must be an integer or a sequence of integers", "ValueError: k must be an integer or a sequence of integers", "", ""], "stage": "construct", "value": "int|list|tuple|array", "doc": "How many neighbours, at least 1; or a list of which ones, 1 the nearest: k=[2] is the second nearest alone, k=[1, 3] the first and the third."},
         "eps", "p",
         {"name": "distance_upper_bound", "type": "number", "default": null, "default_number": "inf", "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.spatial.cKDTree.query: distance_upper_bound must be a real number, got bool", "TypeError: mojolearn.spatial.cKDTree.query: distance_upper_bound must be a real number, got str", "TypeError: mojolearn.spatial.cKDTree.query: distance_upper_bound must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Only neighbours nearer than this are returned; 0 or more."},
         "workers", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"],
@@ -61,8 +61,9 @@
     },
     {
       "name": "kdtree_query_ball_tree",
-      "doc": "For each point of a k-d tree, the points of another tree within the distance r (scipy.spatial.cKDTree(data).query_ball_tree(other, r, p, eps), the other tree given by its points): the rows of other for point k of data are results[results_indptr[k]:results_indptr[k + 1]], ascending. A point at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_query_ball_tree([[0, 0], [2, 0]], [[0.5, 0], [1.5, 0], [9, 9]], 1) is results [0, 1] with results_indptr [0, 1, 2].",
+      "doc": "For each point of a k-d tree, the points of another tree within the distance r (scipy.spatial.cKDTree(data).query_ball_tree(other, r, p, eps); other is the other tree, or its points): the rows of other for point k of data are results[results_indptr[k]:results_indptr[k + 1]], ascending. A point at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_query_ball_tree([[0, 0], [2, 0]], [[0.5, 0], [1.5, 0], [9, 9]], 1) is results [0, 1] with results_indptr [0, 1, 2].",
       "signature": ["data", "other", "r", "p", "eps", "*", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"],
+      "python_given": {"other": {"array": "other"}},
       "entry": {"operation": 51}, "arrays": ["data", "other", "r"],
       "params": [
         "p", "eps", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"],
@@ -86,22 +87,32 @@
     },
     {
       "name": "kdtree_count_neighbors",
-      "doc": "The number of pairs of a point of a k-d tree and a point of another within the distance r (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative), the other tree given by its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within r[k]. A pair at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_count_neighbors([[0, 0], [1, 0]], [[0, 0], [5, 0]], [0.5, 1.5, 4.5]) is [1, 2, 3].",
-      "signature": ["data", "other", "r", "p", "weights", "cumulative", "*", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"],
-      "entry": {"operation": 53}, "arrays": ["data", "other", "r"],
+      "doc": "The number of pairs of a point of a k-d tree and a point of another within the distance r (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative); other is the other tree, or its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within r[k]. A pair at exactly r is within it. With weights a pair counts as the product of its two points' weights and the answer is float64: Python's weights is the pair (weights, other_weights), either of them None for 1 each, or one array for both trees, which are then the same one; other languages give weights and other_weights. A weighted count lists the pairs within the greatest radius first, and on a GPU library adds up their products on the CPU, which a warning says. Built and searched on the library's device, in float32: a pair whose distance is a radius but for float32's rounding may be counted on its other side. Example: kdtree_count_neighbors([[0, 0], [1, 0]], [[0, 0], [5, 0]], [0.5, 1.5, 4.5]) is [1, 2, 3].",
+      "signature": ["data", "other", "r", "p", "weights", "other_weights", "cumulative", "*", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"],
+      "python_given": {"other": {"array": "other"}},
+      "entry": {"operation": 53},
+      "dims": {"n": {"int": 1}, "d": {"int": 2}, "o": {"int": 4}, "e": {"int": 5}},
+      "fixed": [{"int": 3, "value": 2}],
+      "arrays": [
+        "data",
+        {"name": "other", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[o,e]", "pack": {"address": 1}, "finite_text": "ValueError: data must be finite, check for nan or inf values", "shape_text": "ValueError: data must be 2 dimensions", "doc": "The other tree, or its points, (no, m)."},
+        "r",
+        {"name": "weights", "role": "weights", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 7}, "python_tuple": {"param": "weights", "item": 0, "alone": "each"}, "shape_text": "ValueError: mojolearn.spatial.cKDTree.count_neighbors: weights must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: Number of weights differ from the number of data points", "doc": "The weight of each point of data; None: 1 each."},
+        {"name": "other_weights", "role": "weights", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[o]", "optional": true, "pack": {"address": 8}, "python_tuple": {"param": "weights", "item": 1, "alone": "each"}, "shape_text": "ValueError: mojolearn.spatial.cKDTree.count_neighbors: weights must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: Number of weights differ from the number of data points", "doc": "The weight of each point of other; None: 1 each."}
+      ],
       "params": [
         "p",
-        {"name": "weights", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.spatial.cKDTree.count_neighbors: weights are not counted here; pass weights=None for the number of pairs", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only: every pair counts once."},
         {"name": "cumulative", "type": "truthy", "default": true, "pack": {"int": 22}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether a count holds every pair within its radius, or only those beyond the radius before it."},
         "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"],
       "outputs": [
-        {"name": "result", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The counts: a number for a number r, else one for each radius."}
+        {"name": "result", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The counts, int64, or with weights the sums of the products, float64: a number for a number r, else one for each radius."}
       ]
     },
     {
       "name": "kdtree_sparse_distance_matrix",
-      "doc": "The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type), the other tree given by its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in float32. Example: kdtree_sparse_distance_matrix([[0, 0], [2, 0]], [[0.5, 0], [9, 9]], 1) holds the one entry 0.5 at (0, 0).",
+      "doc": "The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type); other is the other tree, or its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in float32. Example: kdtree_sparse_distance_matrix([[0, 0], [2, 0]], [[0.5, 0], [9, 9]], 1) holds the one entry 0.5 at (0, 0).",
       "signature": ["data", "other", "max_distance", "p", "output_type", "*", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"],
+      "python_given": {"other": {"array": "other"}},
       "entry": {"operation": 54},
       "dims": {"n": {"int": 1}, "d": {"int": 2}, "o": {"int": 4}, "e": {"int": 5}},
       "fixed": [{"int": 3, "value": 2}],
@@ -112,7 +123,7 @@
       "params": [
         {"name": "max_distance", "type": "number", "required": true, "default": null, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.spatial.cKDTree: max_distance must be a real number, got {repr}", "TypeError: mojolearn.spatial.cKDTree: max_distance must be a real number, got {repr}", "TypeError: mojolearn.spatial.cKDTree: max_distance must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The greatest distance kept."},
         "p",
-        {"name": "output_type", "type": "enum", "default": "dok_matrix", "spellings": {"dok_matrix": 0, "coo_matrix": 1, "dict": 2, "ndarray": 3}, "enum_text": "ValueError: Invalid output type", "kind_texts": ["ValueError: Invalid output type", "ValueError: Invalid output type", "ValueError: Invalid output type", "", "ValueError: Invalid output type"], "stage": "construct", "value": "str", "doc": "One of SciPy's four words: the same matrix either way."},
+        {"name": "output_type", "type": "enum", "default": "dok_matrix", "spellings": {"dok_matrix": 0, "coo_matrix": 1, "dict": 2, "ndarray": 3, "dok_array": 4, "coo_array": 5}, "enum_text": "ValueError: Invalid output type", "kind_texts": ["ValueError: Invalid output type", "ValueError: Invalid output type", "ValueError: Invalid output type", "", "ValueError: Invalid output type"], "stage": "construct", "value": "str", "doc": "One of SciPy's six words: the same matrix either way."},
         "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"],
       "outputs": [
         {"name": "matrix", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[n,o]", "doc": "The distances (CSR: matrix.indptr, matrix.indices, matrix.data, matrix.shape n x no)."}
@@ -121,14 +132,14 @@
   ],
   "objects": [
     {
-      "name": "cKDTree", "signature": ["data", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "*", "device"],
-      "doc": "A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32.",
+      "name": "cKDTree", "signature": ["data", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "*", "device"], "given": "data",
+      "doc": "A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32: distances that are equal as float32 numbers are ties, given in the order of the rows. A method that takes another tree takes a tree or its points.",
       "methods": [
         {"name": "query", "function": "kdtree_query", "signature": ["x", "k", "eps", "p", "distance_upper_bound", "workers"]},
         {"name": "query_ball_point", "function": "kdtree_query_ball_point", "signature": ["x", "r", "p", "eps", "workers", "return_sorted", "return_length"]},
         {"name": "query_ball_tree", "function": "kdtree_query_ball_tree", "signature": ["other", "r", "p", "eps"]},
         {"name": "query_pairs", "function": "kdtree_query_pairs", "signature": ["r", "p", "eps", "output_type"]},
-        {"name": "count_neighbors", "function": "kdtree_count_neighbors", "signature": ["other", "r", "p", "weights", "cumulative"]},
+        {"name": "count_neighbors", "function": "kdtree_count_neighbors", "signature": ["other", "r", "p", "weights", "other_weights", "cumulative"]},
         {"name": "sparse_distance_matrix", "function": "kdtree_sparse_distance_matrix", "signature": ["other", "max_distance", "p", "output_type"]}
       ]
     },

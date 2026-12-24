@@ -153,9 +153,10 @@ impl HeldFit<'_> {
         })
     }
 
-    /// The array of the object's fit that stands for the object as a function's argument (its fit always answers it).
+    /// The array that stands for the object as a function's argument (one its fit always answers, or its constructor
+    /// always takes: a k-d tree's points).
     pub(crate) fn given(&self, name: &'static CStr) -> ArrayRef<'_> {
-        self.lent(name).expect("the object's fit answered the array it is given as")
+        self.lent(name).expect("the object holds the array it is given as")
     }
 
     /// The array held under `name` that the object's fit made (a spline's coefficients `"c"`).

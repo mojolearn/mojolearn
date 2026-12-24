@@ -387,6 +387,20 @@ def test_the_schema_s_check_refuses_an_operator(values, want):
     assert any(want in p for p in problems), (want, problems)
 
 
+def test_an_object_given_as_an_array_its_constructor_takes():
+    # lane w819: a k-d tree holds no fit; where a function takes a tree it is its points, the array every method needs
+    row = {"name": "Tree", "doc": "A tree.", "signature": ["c", "*", "device"], "given": "c",
+           "methods": [{"name": "joined", "function": "joined", "signature": ["d"]}]}
+    outputs = [("e", "F64")]
+    f = function("joined", ["d", "c", "*", "device"], [array("d"), array("c")], [value("device", "str|None")], outputs)
+    gen = Gen()
+    fn.attach_objects(gen, [f], "m", [row], "w")
+    assert gen.problems == []
+    gen = Gen()
+    fn.attach_objects(gen, [f], "m", [dict(row, given="d")], "w")
+    assert any("given names an array" in p for p in gen.problems), gen.problems
+
+
 def test_what_a_method_returns_in_python():
     rows = copy.deepcopy(CHANGING)
     rows[0]["methods"][2]["returns"] = "self"

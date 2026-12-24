@@ -9932,10 +9932,11 @@ def _object_given(value, array):
     return value, array
 
 
-def _tuple_of(value):
+def _tuple_of(value, count=1):
     """A Python argument that is one array or the tuple of several (scipy.linalg's `c_or_cr`, c or (c, r)), as the tuple
-    `_item` reads: a value that is not a tuple is its item 0. Selection, never computing."""
-    return value if value is None or isinstance(value, tuple) else (value,)
+    `_item` reads: a value that is not a tuple is its item 0, or each of its `count` items (lane w819: cKDTree's
+    count_neighbors(weights=w) weighs both trees with w). Selection, never computing."""
+    return value if value is None or isinstance(value, tuple) else (value,) * count
 
 
 def _items_of_tuples(value, k):

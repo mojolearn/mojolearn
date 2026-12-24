@@ -1,7 +1,7 @@
 diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
 --- a/x_neighbors/graph_fn_entry.mojo
 +++ b/x_neighbors/graph_fn_entry.mojo
-@@ -1996,7 +1996,7 @@
+@@ -2004,7 +2004,7 @@
 
  def _kd_one_radius(r: Float64, want_distance: Bool) -> List[Float64]:
      """query_radius's option words for one radius: its lists (not their counts), unsorted by distance."""
@@ -10,16 +10,33 @@ diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
      return options^
 
 
-@@ -2035,7 +2035,7 @@
+@@ -2088,7 +2088,7 @@
+                     else:
+                         low = middle + 1
+                 if low < m:
+-                    bins[b * m + low] += identical_mul64(mine[i], theirs[Int(rows[t])])
++                    bins[b * m + low] += mine[i]  # SABOTAGE (w807-kdtree-answers): the other point's weight is lost
+
+     host_items(block, blocks, 8 * Int(starts[n]) + n)
+     var sums = List[Float64](length=m, fill=0.0)
+@@ -2162,14 +2162,14 @@
                          var v = Float64(near[i * kk + j])
                          if v < upper:
                              pd[i * k + j] = v
 -                            pi[i * k + j] = rows[i * kk + j]
 +                            pi[i * k + j] = rows[i * kk + j] + 1  # SABOTAGE (w807-kdtree-answers): the row after the neighbour
 
-                 host_items(row, nq, nq * kk)
-             finally:
-@@ -2071,7 +2071,7 @@
+                 def chosen(i: Int) {imm near, imm rows, imm pd, imm pi, imm ranks, imm k, imm kk, imm upper}:
+                     for j in range(k):  # the neighbours of the list's ranks
+                         var at = ranks[j] - 1
+                         if at < kk and Float64(near[i * kk + at]) < upper:
+                             pd[i * k + j] = Float64(near[i * kk + at])
+-                            pi[i * k + j] = rows[i * kk + at]
++                            pi[i * k + j] = rows[i * kk]  # SABOTAGE (w807-kdtree-answers): the nearest for every rank
+
+                 if listed:
+                     host_items(chosen, nq, nq * k)
+@@ -2217,7 +2217,7 @@
                  _nn_graph_query(plan, state, 3, a[1], no, d, options^)  # CX_QUERY_TWO_POINT
                  var found = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 11).data)
                  for j in range(radii):  # small-loop(the caller's radii)
@@ -28,7 +45,7 @@ diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
              finally:
                  member_free(plan, call)
          if q[22] == 0:
-@@ -2140,7 +2140,7 @@
+@@ -2286,7 +2286,7 @@
                  else:
                      cols = List[Int64](length=total, fill=Int64(0))
                      if total > 0:
