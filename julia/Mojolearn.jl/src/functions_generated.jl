@@ -89,6 +89,7 @@ const _F_astro_state_to_kepler = _Function("astro.state_to_kepler")
 const _F_astro_kepler_propagate = _Function("astro.kepler_propagate")
 const _F_astro_propagate_orbits = _Function("astro.propagate_orbits")
 const _F_astro_ballistic_trajectory = _Function("astro.ballistic_trajectory")
+const _F_base_clone = _Function("base.clone"; sizes = String["estimator_family"], state_rows = String["estimator"])
 const _F_bayes_rhat = _Function("bayes.rhat")
 const _F_bayes_ess = _Function("bayes.ess")
 const _F_bayes_mcse = _Function("bayes.mcse")
@@ -142,6 +143,9 @@ const _F_cluster_vq_whiten = _Function("cluster.vq.whiten")
 const _F_cluster_vq_vq = _Function("cluster.vq.vq")
 const _F_cluster_vq_kmeans = _Function("cluster.vq.kmeans")
 const _F_cluster_vq_kmeans2 = _Function("cluster.vq.kmeans2")
+const _F_compose_column_selection = _Function("compose.column_selection"; frame = String["columns", "dtypes"])
+const _F_get_config = _Function("get_config")
+const _F_set_config = _Function("set_config")
 const _F_conformal_split_conformal_interval = _Function("conformal.split_conformal_interval")
 const _F_conformal_split_conformal_set = _Function("conformal.split_conformal_set")
 const _F_conformal_regression_coverage_score = _Function("conformal.regression_coverage_score")
@@ -210,6 +214,9 @@ const _F_datasets_make_sparse_spd_matrix = _Function("datasets.make_sparse_spd_m
 const _F_datasets_make_multilabel_classification = _Function("datasets.make_multilabel_classification")
 const _F_datasets_make_biclusters = _Function("datasets.make_biclusters")
 const _F_datasets_make_checkerboard = _Function("datasets.make_checkerboard")
+const _F_datasets_load_svmlight_file = _Function("datasets.load_svmlight_file"; sizes = String["y_ends"])
+const _F_datasets_load_svmlight_files = _Function("datasets.load_svmlight_files")
+const _F_datasets_dump_svmlight_file = _Function("datasets.dump_svmlight_file")
 const _F_decomposition_randomized_svd = _Function("decomposition.randomized_svd")
 const _F_decomposition_sparse_encode = _Function("decomposition.sparse_encode")
 const _F_decomposition_dict_learning = _Function("decomposition.dict_learning")
@@ -324,6 +331,17 @@ const _F_integrate_romb = _Function("integrate.romb")
 const _F_integrate_simpson = _Function("integrate.simpson")
 const _F_integrate_solve_ivp = _Function("integrate.solve_ivp")
 const _F_integrate_odeint = _Function("integrate.odeint")
+const _F_integrate_ode_solution_evaluate = _Function("integrate.ode_solution_evaluate")
+const _F_integrate_ode_solution_ends = _Function("integrate.ode_solution_ends")
+const _F_integrate_ode_new = _Function("integrate.ode_new")
+const _F_integrate_ode_integrator = _Function("integrate.ode_integrator")
+const _F_integrate_ode_initial_value = _Function("integrate.ode_initial_value")
+const _F_integrate_ode_f_params = _Function("integrate.ode_f_params")
+const _F_integrate_ode_jac_params = _Function("integrate.ode_jac_params")
+const _F_integrate_ode_integrate = _Function("integrate.ode_integrate")
+const _F_integrate_ode_solout = _Function("integrate.ode_solout")
+const _F_integrate_ode_successful = _Function("integrate.ode_successful")
+const _F_integrate_ode_return_code = _Function("integrate.ode_return_code")
 const _F_integrate_quad = _Function("integrate.quad")
 const _F_integrate_dblquad = _Function("integrate.dblquad")
 const _F_integrate_tplquad = _Function("integrate.tplquad")
@@ -724,6 +742,8 @@ const _F_metrics_pairwise_paired_distances = _Function("metrics.pairwise.paired_
 const _F_metrics_pairwise_paired_euclidean_distances = _Function("metrics.pairwise.paired_euclidean_distances")
 const _F_metrics_pairwise_paired_manhattan_distances = _Function("metrics.pairwise.paired_manhattan_distances")
 const _F_metrics_pairwise_paired_cosine_distances = _Function("metrics.pairwise.paired_cosine_distances")
+const _F_metrics_dist_to_rdist = _Function("metrics.dist_to_rdist")
+const _F_metrics_rdist_to_dist = _Function("metrics.rdist_to_dist")
 const _F_model_selection_split_descriptor = _Function("model_selection.split_descriptor")
 const _F_model_selection_default_folds = _Function("model_selection.default_folds"; positions = String["train", "test"], sizes = String["test_ends", "train_ends"])
 const _F_model_selection_check_cv = _Function("model_selection.check_cv"; handles = Dict{String,Tuple{Int64,String}}("cv" => (57, "cv")))
@@ -905,6 +925,8 @@ const _F_optimize_golden = _Function("optimize.golden")
 const _F_optimize_bracket = _Function("optimize.bracket")
 const _F_optimize_leastsq = _Function("optimize.leastsq")
 const _F_optimize_quasi_newton_start = _Function("optimize.quasi_newton_start")
+const _F_optimize_bfgs_new = _Function("optimize.bfgs_new")
+const _F_optimize_sr1_new = _Function("optimize.sr1_new")
 const _F_optimize_bfgs_update = _Function("optimize.bfgs_update")
 const _F_optimize_sr1_update = _Function("optimize.sr1_update")
 const _F_optimize_quasi_newton_dot = _Function("optimize.quasi_newton_dot")
@@ -1164,6 +1186,22 @@ const _F_signal_gausspulse = _Function("signal.gausspulse")
 const _F_signal_sawtooth = _Function("signal.sawtooth")
 const _F_signal_square = _Function("signal.square")
 const _F_signal_sweep_poly = _Function("signal.sweep_poly")
+const _F_signal_short_time_fft = _Function("signal.short_time_fft")
+const _F_signal_stft_from_dual = _Function("signal.stft_from_dual")
+const _F_signal_stft_from_window = _Function("signal.stft_from_window")
+const _F_signal_stft_from_win_equals_dual = _Function("signal.stft_from_win_equals_dual")
+const _F_signal_stft_scaled = _Function("signal.stft_scaled")
+const _F_signal_short_time_stft = _Function("signal.short_time_stft")
+const _F_signal_short_time_spectrogram = _Function("signal.short_time_spectrogram")
+const _F_signal_short_time_istft = _Function("signal.short_time_istft")
+const _F_signal_stft_p_max = _Function("signal.stft_p_max")
+const _F_signal_stft_k_max = _Function("signal.stft_k_max")
+const _F_signal_stft_p_num = _Function("signal.stft_p_num")
+const _F_signal_stft_upper_border_begin = _Function("signal.stft_upper_border_begin")
+const _F_signal_stft_p_range = _Function("signal.stft_p_range")
+const _F_signal_stft_t = _Function("signal.stft_t")
+const _F_signal_stft_nearest_k_p = _Function("signal.stft_nearest_k_p")
+const _F_signal_stft_extent = _Function("signal.stft_extent")
 const _F_signal_lombscargle = _Function("signal.lombscargle")
 const _F_signal_lombscargle_model = _Function("signal.lombscargle_model")
 const _F_signal_lombscargle_false_alarm_probability = _Function("signal.lombscargle_false_alarm_probability")
@@ -1183,6 +1221,16 @@ const _F_signal_system_to_ss = _Function("signal.system_to_ss")
 const _F_signal_system_tf_to_discrete = _Function("signal.system_tf_to_discrete")
 const _F_signal_system_zpk_to_discrete = _Function("signal.system_zpk_to_discrete")
 const _F_signal_system_ss_to_discrete = _Function("signal.system_ss_to_discrete")
+const _F_signal_system_series = _Function("signal.system_series")
+const _F_signal_system_parallel = _Function("signal.system_parallel")
+const _F_signal_system_difference = _Function("signal.system_difference")
+const _F_signal_system_scaled = _Function("signal.system_scaled")
+const _F_signal_system_scaled_output = _Function("signal.system_scaled_output")
+const _F_signal_system_divided = _Function("signal.system_divided")
+const _F_signal_system_offset = _Function("signal.system_offset")
+const _F_signal_system_offset_less = _Function("signal.system_offset_less")
+const _F_signal_system_offset_from = _Function("signal.system_offset_from")
+const _F_signal_system_negated = _Function("signal.system_negated")
 const _F_signal_windows_boxcar = _Function("signal.windows.boxcar")
 const _F_signal_windows_triang = _Function("signal.windows.triang")
 const _F_signal_windows_parzen = _Function("signal.windows.parzen")
@@ -1635,7 +1683,7 @@ const _F_stats_ttest_confidence_interval = _Function("stats.ttest_confidence_int
 const _F_stats_rankdata = _Function("stats.rankdata")
 const _F_stats_ks_2samp = _Function("stats.ks_2samp")
 const _F_stats_pearsonr = _Function("stats.pearsonr")
-const _F_stats_pearsonr_confidence_interval = _Function("stats.pearsonr_confidence_interval")
+const _F_stats_pearsonr_confidence_interval = _Function("stats.pearsonr_confidence_interval"; lists = String["data"])
 const _F_stats_spearmanr = _Function("stats.spearmanr")
 const _F_stats_kendalltau = _Function("stats.kendalltau")
 const _F_stats_f_oneway = _Function("stats.f_oneway"; lists = String["samples"])
@@ -2979,7 +3027,8 @@ const _F_stats_gaussian_kde_inv_cov = _Function("stats.gaussian_kde_inv_cov")
 const _F_stats_gaussian_kde_n = _Function("stats.gaussian_kde_n")
 const _F_stats_gaussian_kde_scotts_factor = _Function("stats.gaussian_kde_scotts_factor")
 const _F_stats_gaussian_kde_silverman_factor = _Function("stats.gaussian_kde_silverman_factor")
-const _F_stats_sobol_indices = _Function("stats.sobol_indices")
+const _F_stats_sobol_indices = _Function("stats.sobol_indices"; lists = String["dists"])
+const _F_stats_sobol_indices_bootstrap = _Function("stats.sobol_indices_bootstrap")
 const _F_stats_ksone_pdf = _Function("stats.ksone.pdf")
 const _F_stats_ksone_logpdf = _Function("stats.ksone.logpdf")
 const _F_stats_ksone_cdf = _Function("stats.ksone.cdf")
@@ -4437,10 +4486,39 @@ const _F_cumulative_dynamic_auc = _Function("cumulative_dynamic_auc")
 const _F_brier_score = _Function("brier_score")
 const _F_integrated_brier_score = _Function("integrated_brier_score")
 const _F_svm_l1_min_c = _Function("svm.l1_min_c")
+const _F_tree_export_text = _Function("tree.export_text")
+const _F_tree_export_graphviz = _Function("tree.export_graphviz")
 const _F_kpss_test = _Function("kpss_test")
 const _F_select_d = _Function("select_d")
+const _F_utils_gen_batches = _Function("utils.gen_batches")
+const _F_utils_gen_even_slices = _Function("utils.gen_even_slices")
+const _F_utils_compute_class_weight = _Function("utils.compute_class_weight")
+const _F_utils_compute_sample_weight = _Function("utils.compute_sample_weight")
+const _F_utils_safe_sqr = _Function("utils.safe_sqr")
+const _F_utils_shuffle = _Function("utils.shuffle"; lists = String["arrays"], named = String["arrays"])
+const _F_utils_extmath_row_norms = _Function("utils.extmath.row_norms")
+const _F_utils_extmath_squared_norm = _Function("utils.extmath.squared_norm")
+const _F_utils_extmath_density = _Function("utils.extmath.density")
+const _F_utils_extmath_make_nonnegative = _Function("utils.extmath.make_nonnegative")
+const _F_utils_extmath_svd_flip = _Function("utils.extmath.svd_flip")
+const _F_utils_extmath_weighted_mode = _Function("utils.extmath.weighted_mode")
+const _F_utils_extmath_cartesian = _Function("utils.extmath.cartesian"; lists = String["arrays"])
+const _F_utils_extmath_safe_sparse_dot = _Function("utils.extmath.safe_sparse_dot")
+const _F_utils_extmath_softmax = _Function("utils.extmath.softmax")
+const _F_utils_extmath_fast_logdet = _Function("utils.extmath.fast_logdet")
+const _F_utils_extmath_randomized_range_finder = _Function("utils.extmath.randomized_range_finder")
 const _F_utils_graph_single_source_shortest_path_length = _Function("utils.graph.single_source_shortest_path_length")
 const _F_utils_murmurhash3_32 = _Function("utils.murmurhash3_32")
+const _F_utils_random_sample_without_replacement = _Function("utils.random.sample_without_replacement"; positions = String["out"])
+const _F_utils_sparsefuncs_mean_variance_axis = _Function("utils.sparsefuncs.mean_variance_axis")
+const _F_utils_sparsefuncs_incr_mean_variance_axis = _Function("utils.sparsefuncs.incr_mean_variance_axis")
+const _F_utils_sparsefuncs_min_max_axis = _Function("utils.sparsefuncs.min_max_axis")
+const _F_utils_sparsefuncs_count_nonzero = _Function("utils.sparsefuncs.count_nonzero")
+const _F_utils_sparsefuncs_inplace_column_scale = _Function("utils.sparsefuncs.inplace_column_scale")
+const _F_utils_sparsefuncs_inplace_row_scale = _Function("utils.sparsefuncs.inplace_row_scale")
+const _F_utils_sparsefuncs_inplace_swap_row = _Function("utils.sparsefuncs.inplace_swap_row"; position_params = String["m", "n"])
+const _F_utils_sparsefuncs_inplace_swap_column = _Function("utils.sparsefuncs.inplace_swap_column"; position_params = String["m", "n"])
+const _F_utils_sparsefuncs_csc_median_axis_0 = _Function("utils.sparsefuncs.csc_median_axis_0")
 const _F_verification_lanes = _Function("verification.lanes")
 const _F_verification_tamper_test = _Function("verification.tamper_test")
 const _F_verification_cross_check = _Function("verification.cross_check")
@@ -4459,7 +4537,7 @@ const _F_verification_distributed_program = _Function("verification.distributed_
 const _F_verification_partitioned_program = _Function("verification.partitioned_program")
 const _F_verification_show_paths = _Function("verification.show_paths")
 # every function slot, found once by __init__ (src/Mojolearn.jl)
-const _FUNCTIONS = _Function[_F_refine, _F_knn_graph, _F_neighbors_graph, _F_quantile, _F_percentile, _F_median, _F_nanquantile, _F_nanpercentile, _F_nanmedian, _F_cumsum, _F_cumprod, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_calibration_calibration_curve, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_cluster_vq_whiten, _F_cluster_vq_vq, _F_cluster_vq_kmeans, _F_cluster_vq_kmeans2, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_graphical_lasso, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_sparse_csgraph_connected_components, _F_sparse_csgraph_laplacian, _F_sparse_csgraph_shortest_path, _F_sparse_csgraph_dijkstra, _F_sparse_csgraph_minimum_spanning_tree, _F_sparse_csgraph_breadth_first_tree, _F_sparse_csgraph_depth_first_tree, _F_sparse_csgraph_reconstruct_path, _F_sparse_csgraph_construct_dist_matrix, _F_sparse_csgraph_csgraph_from_dense, _F_sparse_csgraph_csgraph_to_dense, _F_sparse_csgraph_csgraph_from_masked, _F_sparse_csgraph_csgraph_masked_from_dense, _F_sparse_csgraph_csgraph_to_masked, _F_sparse_csgraph_maximum_bipartite_matching, _F_sparse_csgraph_structural_rank, _F_sparse_csgraph_yen, _F_sparse_csgraph_bellman_ford, _F_sparse_csgraph_floyd_warshall, _F_sparse_csgraph_johnson, _F_sparse_csgraph_breadth_first_order, _F_sparse_csgraph_depth_first_order, _F_sparse_csgraph_reverse_cuthill_mckee, _F_sparse_csgraph_maximum_flow, _F_sparse_csgraph_min_weight_full_bipartite_matching, _F_datasets_make_blobs, _F_datasets_make_circles, _F_datasets_make_moons, _F_datasets_make_classification, _F_datasets_make_regression, _F_datasets_make_gaussian_quantiles, _F_datasets_make_hastie_10_2, _F_datasets_make_friedman1, _F_datasets_make_friedman2, _F_datasets_make_friedman3, _F_datasets_make_s_curve, _F_datasets_make_swiss_roll, _F_datasets_make_low_rank_matrix, _F_datasets_make_sparse_coded_signal, _F_datasets_make_sparse_uncorrelated, _F_datasets_make_spd_matrix, _F_datasets_make_sparse_spd_matrix, _F_datasets_make_multilabel_classification, _F_datasets_make_biclusters, _F_datasets_make_checkerboard, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_extraction_image_extract_patches_2d, _F_feature_extraction_image_reconstruct_from_patches_2d, _F_feature_extraction_image_img_to_graph, _F_feature_extraction_image_grid_to_graph, _F_feature_extraction_text_strip_accents_unicode, _F_feature_extraction_text_strip_accents_ascii, _F_feature_extraction_text_strip_tags, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_fft_hfftn, _F_fft_ihfftn, _F_fft_hfft2, _F_fft_ihfft2, _F_fft_dct, _F_fft_idct, _F_fft_dst, _F_fft_idst, _F_fft_dctn, _F_fft_idctn, _F_fft_dstn, _F_fft_idstn, _F_fft_fht, _F_fft_ifht, _F_fft_fhtoffset, _F_fft_next_fast_len, _F_fft_prev_fast_len, _F_vario_estimate, _F_standard_bins, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_adapters_h5ad_write_h5ad, _F_cluster_hierarchy_linkage, _F_cluster_hierarchy_fcluster, _F_cluster_hierarchy_cophenet, _F_cluster_hierarchy_leaves_list, _F_cluster_hierarchy_inconsistent, _F_cluster_hierarchy_optimal_leaf_ordering, _F_cluster_hierarchy_cut_tree, _F_cluster_hierarchy_single, _F_cluster_hierarchy_complete, _F_cluster_hierarchy_average, _F_cluster_hierarchy_weighted, _F_cluster_hierarchy_centroid, _F_cluster_hierarchy_median, _F_cluster_hierarchy_ward, _F_cluster_hierarchy_fclusterdata, _F_cluster_hierarchy_leaders, _F_cluster_hierarchy_maxdists, _F_cluster_hierarchy_maxinconsts, _F_cluster_hierarchy_maxRstat, _F_cluster_hierarchy_is_valid_linkage, _F_cluster_hierarchy_is_valid_im, _F_cluster_hierarchy_is_monotonic, _F_cluster_hierarchy_is_isomorphic, _F_cluster_hierarchy_correspond, _F_cluster_hierarchy_num_obs_linkage, _F_cluster_hierarchy_from_mlab_linkage, _F_cluster_hierarchy_to_mlab_linkage, _F_cluster_hierarchy_to_tree, _F_cluster_hierarchy_dendrogram, _F_image_resize, _F_image_rescale, _F_image_resample_to_spacing, _F_inspection_permutation_importance, _F_inspection_partial_dependence, _F_integrate_trapezoid, _F_integrate_cumulative_trapezoid, _F_integrate_cumulative_simpson, _F_integrate_romb, _F_integrate_simpson, _F_integrate_solve_ivp, _F_integrate_odeint, _F_integrate_quad, _F_integrate_dblquad, _F_integrate_tplquad, _F_integrate_nquad, _F_integrate_quad_vec, _F_integrate_cubature, _F_integrate_fixed_quad, _F_integrate_qmc_quad, _F_integrate_solve_bvp, _F_integrate_newton_cotes, _F_integrate_lebedev_rule, _F_integrate_rk45_start, _F_integrate_rk23_start, _F_integrate_dop853_start, _F_integrate_radau_start, _F_integrate_bdf_start, _F_integrate_lsoda_start, _F_integrate_ode_step, _F_integrate_ode_dense_output, _F_integrate_ode_dense_evaluate, _F_interpolate_ppoly, _F_interpolate_approximate_taylor_polynomial, _F_interpolate_aaa_fit, _F_interpolate_aaa_evaluate, _F_interpolate_aaa_poles, _F_interpolate_aaa_residues, _F_interpolate_aaa_roots, _F_interpolate_aaa_clean_up, _F_interpolate_generate_knots, _F_interpolate_make_splprep, _F_interpolate_splprep, _F_interpolate_barycentric_interpolate, _F_interpolate_krogh_interpolate, _F_interpolate_barycentric_weights, _F_interpolate_barycentric_derivatives, _F_interpolate_krogh_derivatives, _F_interpolate_lagrange, _F_interpolate_pade, _F_interpolate_interpn, _F_interpolate_griddata, _F_interpolate_nearest_nd_interpolator, _F_interpolate_rbf_interpolator, _F_interpolate_interp1d_values, _F_interpolate_interp, _F_interpolate_cubic_spline, _F_interpolate_pchip_interpolator, _F_interpolate_akima1d_interpolator, _F_interpolate_cubic_hermite_spline, _F_interpolate_pchip_interpolate, _F_interpolate_bpoly, _F_interpolate_ppoly_derivative, _F_interpolate_ppoly_antiderivative, _F_interpolate_ppoly_integrate, _F_interpolate_ppoly_roots, _F_interpolate_ppoly_from_bernstein_basis, _F_interpolate_bpoly_from_power_basis, _F_interpolate_bpoly_derivative, _F_interpolate_bpoly_antiderivative, _F_interpolate_bpoly_integrate, _F_interpolate_piece_coefficients, _F_interpolate_spline_coefficients, _F_interpolate_linear_nd_interpolator, _F_interpolate_clough_tocher_2d_interpolator, _F_interpolate_linear_nd_fit, _F_interpolate_clough_tocher_2d_fit, _F_interpolate_barycentric_add_xi, _F_interpolate_ppoly_extend, _F_interpolate_bpoly_extend, _F_interpolate_bpoly_from_derivatives, _F_interpolate_bspline_basis_element, _F_interpolate_bspline_from_power_basis, _F_interpolate_spline_knots, _F_interpolate_spline_coeffs, _F_interpolate_spline_residual, _F_interpolate_floater_hormann_weights, _F_interpolate_floater_hormann_interpolate, _F_interpolate_make_splrep, _F_interpolate_rbf, _F_interpolate_ppoly_from_spline, _F_interpolate_bspline, _F_interpolate_splev, _F_interpolate_splder, _F_interpolate_splantider, _F_interpolate_splint, _F_interpolate_sproot, _F_interpolate_spalde, _F_interpolate_insert, _F_interpolate_bspline_design_matrix, _F_interpolate_make_interp_spline, _F_interpolate_make_lsq_spline, _F_interpolate_make_smoothing_spline, _F_interpolate_splrep, _F_interpolate_univariate_spline_fit, _F_interpolate_interpolated_univariate_spline_fit, _F_interpolate_lsq_univariate_spline_fit, _F_interpolate_bisplrep, _F_interpolate_bisplev, _F_interpolate_smooth_bivariate_spline_fit, _F_interpolate_lsq_bivariate_spline_fit, _F_interpolate_rect_bivariate_spline_fit, _F_interpolate_bivariate_spline_evaluate, _F_interpolate_bivariate_spline_derivative, _F_interpolate_bivariate_spline_integral, _F_interpolate_bivariate_spline_residual, _F_interpolate_bivariate_spline_knots, _F_interpolate_bivariate_spline_coeffs, _F_interpolate_smooth_sphere_bivariate_spline_fit, _F_interpolate_lsq_sphere_bivariate_spline_fit, _F_interpolate_rect_sphere_bivariate_spline_fit, _F_interpolate_sphere_bivariate_spline_evaluate, _F_interpolate_sphere_bivariate_spline_residual, _F_interpolate_ndbspline_fit, _F_interpolate_ndbspline, _F_interpolate_ndbspline_derivative, _F_interpolate_ndbspline_design_matrix, _F_interpolate_ndppoly_fit, _F_interpolate_ndppoly, _F_interpolate_ndppoly_derivative, _F_interpolate_ndppoly_antiderivative, _F_interpolate_ndppoly_integrate, _F_interpolate_ndppoly_integrate_1d, _F_isotonic_isotonic_regression, _F_isotonic_check_increasing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_eigvalsh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_eigh_tridiagonal, _F_linalg_eigvalsh_tridiagonal, _F_linalg_lu_factor, _F_linalg_lu_solve, _F_linalg_solve, _F_linalg_lstsq, _F_linalg_solve_triangular, _F_linalg_cholesky, _F_linalg_cho_factor, _F_linalg_cho_solve, _F_linalg_pinv, _F_linalg_inv, _F_linalg_det, _F_linalg_slogdet, _F_linalg_norm, _F_linalg_cond, _F_linalg_polar, _F_linalg_orthogonal_procrustes, _F_linalg_eig, _F_linalg_eigvals, _F_linalg_schur, _F_linalg_hessenberg, _F_linalg_lu, _F_linalg_null_space, _F_linalg_orth, _F_linalg_matrix_balance, _F_linalg_sqrtm, _F_linalg_logm, _F_linalg_signm, _F_linalg_fractional_matrix_power, _F_linalg_cosm, _F_linalg_sinm, _F_linalg_tanm, _F_linalg_coshm, _F_linalg_sinhm, _F_linalg_tanhm, _F_linalg_funm, _F_linalg_expm_frechet, _F_linalg_expm_cond, _F_linalg_solve_sylvester, _F_linalg_solve_continuous_lyapunov, _F_linalg_solve_discrete_lyapunov, _F_linalg_solve_continuous_are, _F_linalg_solve_discrete_are, _F_linalg_qz, _F_linalg_ordqz, _F_linalg_rsf2csf, _F_linalg_qr_multiply, _F_linalg_rq, _F_linalg_pinvh, _F_linalg_subspace_angles, _F_linalg_cossin, _F_linalg_ldl, _F_linalg_clarkson_woodruff_transform, _F_linalg_eig_banded, _F_linalg_eigvals_banded, _F_linalg_matmul_toeplitz, _F_linalg_solve_circulant, _F_linalg_solve_banded, _F_linalg_solveh_banded, _F_linalg_cholesky_banded, _F_linalg_cho_solve_banded, _F_linalg_solve_toeplitz, _F_linalg_qr_update, _F_linalg_qr_insert, _F_linalg_qr_delete, _F_linalg_cdf2rdf, _F_linalg_diagsvd, _F_linalg_block_diag, _F_linalg_circulant, _F_linalg_companion, _F_linalg_convolution_matrix, _F_linalg_dft, _F_linalg_fiedler, _F_linalg_fiedler_companion, _F_linalg_hadamard, _F_linalg_hankel, _F_linalg_helmert, _F_linalg_hilbert, _F_linalg_invhilbert, _F_linalg_leslie, _F_linalg_pascal, _F_linalg_invpascal, _F_linalg_toeplitz, _F_linalg_tri, _F_linalg_bandwidth, _F_linalg_issymmetric, _F_linalg_ishermitian, _F_linalg_khatri_rao, _F_linear_model_ridge_regression, _F_linear_model_lars_path, _F_linear_model_lars_path_gram, _F_linear_model_lasso_path, _F_linear_model_enet_path, _F_linear_model_orthogonal_mp, _F_linear_model_orthogonal_mp_gram, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_metrics_check_scoring, _F_metrics_confusion_matrix_at_thresholds, _F_metrics_metric_at_thresholds, _F_metrics_consensus_score, _F_metrics_pairwise_distances, _F_metrics_euclidean_distances, _F_metrics_nan_euclidean_distances, _F_metrics_pairwise_distances_argmin, _F_metrics_pairwise_distances_argmin_min, _F_metrics_pairwise_distances_chunked, _F_metrics_pairwise_kernels, _F_metrics_pairwise_manhattan_distances, _F_metrics_pairwise_cosine_distances, _F_metrics_pairwise_haversine_distances, _F_metrics_pairwise_linear_kernel, _F_metrics_pairwise_polynomial_kernel, _F_metrics_pairwise_sigmoid_kernel, _F_metrics_pairwise_rbf_kernel, _F_metrics_pairwise_laplacian_kernel, _F_metrics_pairwise_cosine_similarity, _F_metrics_pairwise_additive_chi2_kernel, _F_metrics_pairwise_chi2_kernel, _F_metrics_pairwise_paired_distances, _F_metrics_pairwise_paired_euclidean_distances, _F_metrics_pairwise_paired_manhattan_distances, _F_metrics_pairwise_paired_cosine_distances, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_ndimage_zoom, _F_ndimage_map_coordinates, _F_ndimage_spline_filter, _F_ndimage_spline_filter1d, _F_ndimage_affine_transform, _F_ndimage_binary_fill_holes, _F_ndimage_binary_erosion, _F_ndimage_binary_dilation, _F_ndimage_binary_opening, _F_ndimage_binary_closing, _F_ndimage_label, _F_ndimage_binary_hit_or_miss, _F_ndimage_binary_propagation, _F_ndimage_generate_binary_structure, _F_ndimage_iterate_structure, _F_ndimage_generic_filter, _F_ndimage_generic_filter1d, _F_ndimage_vectorized_filter, _F_ndimage_generic_laplace, _F_ndimage_geometric_transform, _F_ndimage_labeled_comprehension, _F_ndimage_distance_transform_edt, _F_ndimage_distance_transform_cdt, _F_ndimage_distance_transform_bf, _F_ndimage_correlate1d, _F_ndimage_convolve1d, _F_ndimage_correlate, _F_ndimage_convolve, _F_ndimage_gaussian_filter1d, _F_ndimage_gaussian_filter, _F_ndimage_uniform_filter1d, _F_ndimage_uniform_filter, _F_ndimage_prewitt, _F_ndimage_sobel, _F_ndimage_laplace, _F_ndimage_gaussian_laplace, _F_ndimage_generic_gradient_magnitude, _F_ndimage_gaussian_gradient_magnitude, _F_ndimage_minimum_filter1d, _F_ndimage_maximum_filter1d, _F_ndimage_minimum_filter, _F_ndimage_maximum_filter, _F_ndimage_rank_filter, _F_ndimage_median_filter, _F_ndimage_percentile_filter, _F_ndimage_grey_erosion, _F_ndimage_grey_dilation, _F_ndimage_grey_opening, _F_ndimage_grey_closing, _F_ndimage_morphological_gradient, _F_ndimage_morphological_laplace, _F_ndimage_white_tophat, _F_ndimage_black_tophat, _F_ndimage_fourier_gaussian, _F_ndimage_fourier_uniform, _F_ndimage_fourier_ellipsoid, _F_ndimage_fourier_shift, _F_ndimage_shift, _F_ndimage_rotate, _F_ndimage_sum_labels, _F_ndimage_mean, _F_ndimage_variance, _F_ndimage_standard_deviation, _F_ndimage_minimum, _F_ndimage_maximum, _F_ndimage_extrema, _F_ndimage_minimum_position, _F_ndimage_maximum_position, _F_ndimage_median, _F_ndimage_center_of_mass, _F_ndimage_histogram, _F_ndimage_find_objects, _F_ndimage_value_indices, _F_ndimage_watershed_ift, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neighbors_sort_graph_by_row_values, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_nn_init_uniform_, _F_nn_init_normal_, _F_nn_init_trunc_normal_, _F_nn_init_constant_, _F_nn_init_ones_, _F_nn_init_zeros_, _F_nn_init_eye_, _F_nn_init_dirac_, _F_nn_init_xavier_uniform_, _F_nn_init_xavier_normal_, _F_nn_init_kaiming_uniform_, _F_nn_init_kaiming_normal_, _F_nn_init_orthogonal_, _F_nn_init_sparse_, _F_nn_init_calculate_gain, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_milp, _F_optimize_minimize, _F_optimize_isotonic_regression, _F_optimize_linear_sum_assignment, _F_optimize_differential_evolution, _F_optimize_dual_annealing, _F_optimize_basinhopping, _F_optimize_shgo, _F_optimize_direct, _F_optimize_brute, _F_optimize_curve_fit, _F_optimize_nnls, _F_optimize_broyden1, _F_optimize_broyden2, _F_optimize_anderson, _F_optimize_newton_krylov, _F_optimize_linearmixing, _F_optimize_diagbroyden, _F_optimize_excitingmixing, _F_optimize_brenth, _F_optimize_ridder, _F_optimize_toms748, _F_optimize_fmin, _F_optimize_fmin_powell, _F_optimize_fmin_bfgs, _F_optimize_fmin_cg, _F_optimize_fmin_ncg, _F_optimize_fmin_l_bfgs_b, _F_optimize_fmin_tnc, _F_optimize_fmin_slsqp, _F_optimize_fmin_cobyla, _F_optimize_fminbound, _F_optimize_brent, _F_optimize_golden, _F_optimize_bracket, _F_optimize_leastsq, _F_optimize_quasi_newton_start, _F_optimize_bfgs_update, _F_optimize_sr1_update, _F_optimize_quasi_newton_dot, _F_optimize_quasi_newton_matrix, _F_optimize_lbfgs_inverse_product, _F_optimize_lbfgs_inverse_dense, _F_optimize_root, _F_optimize_fsolve, _F_optimize_fixed_point, _F_optimize_minimize_scalar, _F_optimize_root_scalar, _F_optimize_brentq, _F_optimize_bisect, _F_optimize_newton, _F_optimize_lsq_linear, _F_optimize_line_search, _F_optimize_approx_fprime, _F_optimize_check_grad, _F_optimize_rosen, _F_optimize_rosen_der, _F_optimize_rosen_hess, _F_optimize_rosen_hess_prod, _F_optimize_quadratic_assignment, _F_optimize_Bounds, _F_optimize_LinearConstraint, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_detrend, _F_signal_convolve, _F_signal_correlate, _F_signal_zpk2tf, _F_signal_zpk2sos, _F_signal_sos2tf, _F_signal_decimate, _F_signal_coherence, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_iirnotch, _F_signal_iirpeak, _F_signal_iircomb, _F_signal_gammatone, _F_signal_findfreqs, _F_signal_band_stop_obj, _F_signal_abcd_normalize, _F_signal_choose_conv_method, _F_signal_czt_points, _F_signal_gauss_spline, _F_signal_vectorstrength, _F_signal_cspline1d, _F_signal_cspline1d_eval, _F_signal_qspline1d, _F_signal_qspline1d_eval, _F_signal_cspline2d, _F_signal_qspline2d, _F_signal_spline_filter, _F_signal_symiirorder1, _F_signal_symiirorder2, _F_signal_whittaker_henderson, _F_signal_firwin_2d, _F_signal_dfreqresp, _F_signal_dbode, _F_signal_place_poles, _F_signal_closest_STFT_dual_window, _F_signal_find_peaks_cwt, _F_signal_iirfilter, _F_signal_ellip, _F_signal_bessel, _F_signal_iirdesign, _F_signal_buttord, _F_signal_cheb1ord, _F_signal_cheb2ord, _F_signal_ellipord, _F_signal_buttap, _F_signal_cheb1ap, _F_signal_cheb2ap, _F_signal_ellipap, _F_signal_besselap, _F_signal_bilinear, _F_signal_lp2lp, _F_signal_lp2hp, _F_signal_lp2bp, _F_signal_lp2bs, _F_signal_bilinear_zpk, _F_signal_lp2lp_zpk, _F_signal_lp2hp_zpk, _F_signal_lp2bp_zpk, _F_signal_lp2bs_zpk, _F_signal_kaiserord, _F_signal_kaiser_beta, _F_signal_kaiser_atten, _F_signal_firwin2, _F_signal_firls, _F_signal_remez, _F_signal_tf2zpk, _F_signal_tf2sos, _F_signal_sos2zpk, _F_signal_tf2ss, _F_signal_ss2tf, _F_signal_zpk2ss, _F_signal_ss2zpk, _F_signal_normalize, _F_signal_residue, _F_signal_residuez, _F_signal_invres, _F_signal_invresz, _F_signal_unique_roots, _F_signal_lfiltic, _F_signal_fftconvolve, _F_signal_oaconvolve, _F_signal_deconvolve, _F_signal_sepfir2d, _F_signal_minimum_phase, _F_signal_check_COLA, _F_signal_check_NOLA, _F_signal_find_peaks, _F_signal_peak_prominences, _F_signal_peak_widths, _F_signal_argrelextrema, _F_signal_argrelmin, _F_signal_argrelmax, _F_signal_wiener, _F_signal_hilbert, _F_signal_hilbert2, _F_signal_envelope, _F_signal_resample, _F_signal_czt, _F_signal_zoom_fft, _F_signal_unit_impulse, _F_signal_max_len_seq, _F_signal_lsim, _F_signal_impulse, _F_signal_step, _F_signal_dlsim, _F_signal_dimpulse, _F_signal_dstep, _F_signal_freqresp, _F_signal_bode, _F_signal_cont2discrete, _F_signal_czt_apply, _F_signal_zoom_fft_apply, _F_signal_czt_apply_points, _F_signal_zoom_fft_apply_points, _F_signal_freqz, _F_signal_freqz_sos, _F_signal_sosfreqz, _F_signal_freqz_zpk, _F_signal_freqs, _F_signal_freqs_zpk, _F_signal_group_delay, _F_signal_convolve2d, _F_signal_correlate2d, _F_signal_correlation_lags, _F_signal_order_filter, _F_signal_medfilt, _F_signal_medfilt2d, _F_signal_savgol_coeffs, _F_signal_savgol_filter, _F_signal_chirp, _F_signal_gausspulse, _F_signal_sawtooth, _F_signal_square, _F_signal_sweep_poly, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_signal_system_states, _F_signal_system_discrete_states, _F_signal_system_tf, _F_signal_system_output, _F_signal_system_impulse, _F_signal_system_step, _F_signal_system_freqresp, _F_signal_system_bode, _F_signal_system_to_tf, _F_signal_system_to_zpk, _F_signal_system_to_ss, _F_signal_system_tf_to_discrete, _F_signal_system_zpk_to_discrete, _F_signal_system_ss_to_discrete, _F_signal_windows_boxcar, _F_signal_windows_triang, _F_signal_windows_parzen, _F_signal_windows_bohman, _F_signal_windows_blackman, _F_signal_windows_nuttall, _F_signal_windows_blackmanharris, _F_signal_windows_flattop, _F_signal_windows_bartlett, _F_signal_windows_hann, _F_signal_windows_barthann, _F_signal_windows_hamming, _F_signal_windows_cosine, _F_signal_windows_kaiser, _F_signal_windows_gaussian, _F_signal_windows_general_gaussian, _F_signal_windows_tukey, _F_signal_windows_exponential, _F_signal_windows_lanczos, _F_signal_windows_general_hamming, _F_signal_windows_general_cosine, _F_signal_windows_taylor, _F_signal_windows_chebwin, _F_signal_windows_kaiser_bessel_derived, _F_signal_windows_dpss, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_run, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_sparse_linalg_expm_multiply, _F_sparse_linalg_lobpcg, _F_sparse_linalg_funm_multiply_krylov, _F_sparse_linalg_spsolve, _F_sparse_linalg_splu, _F_sparse_linalg_spilu, _F_sparse_linalg_factorized, _F_sparse_linalg_splu_solve, _F_sparse_linalg_spsolve_triangular, _F_sparse_linalg_inv, _F_sparse_linalg_expm, _F_sparse_linalg_norm, _F_sparse_linalg_onenormest, _F_sparse_linalg_is_sptriangular, _F_sparse_linalg_spbandwidth, _F_sparse_linalg_matrix_power, _F_sparse_linalg_laplacian_nd_apply, _F_sparse_linalg_laplacian_nd_toarray, _F_sparse_linalg_laplacian_nd_tosparse, _F_sparse_linalg_laplacian_nd_eigenvalues, _F_sparse_linalg_laplacian_nd_eigenvectors, _F_sparse_linalg_cg, _F_sparse_linalg_bicgstab, _F_sparse_linalg_gmres, _F_sparse_linalg_minres, _F_sparse_linalg_lsqr, _F_sparse_linalg_lsmr, _F_sparse_linalg_bicg, _F_sparse_linalg_cgs, _F_sparse_linalg_tfqmr, _F_sparse_linalg_qmr, _F_sparse_linalg_lgmres, _F_sparse_linalg_gcrotmk, _F_sparse_linalg_eigsh, _F_sparse_linalg_eigs, _F_sparse_linalg_svds, _F_spatial_distance_cdist, _F_spatial_distance_pdist, _F_spatial_distance_squareform, _F_spatial_distance_directed_hausdorff, _F_spatial_distance_is_valid_dm, _F_spatial_distance_is_valid_y, _F_spatial_distance_num_obs_dm, _F_spatial_distance_num_obs_y, _F_spatial_distance_matrix, _F_spatial_procrustes, _F_spatial_ConvexHull, _F_spatial_Delaunay, _F_spatial_Voronoi, _F_spatial_SphericalVoronoi, _F_spatial_HalfspaceIntersection, _F_spatial_tsearch, _F_spatial_kdtree_query, _F_spatial_kdtree_query_ball_point, _F_spatial_kdtree_query_ball_tree, _F_spatial_kdtree_query_pairs, _F_spatial_kdtree_count_neighbors, _F_spatial_kdtree_sparse_distance_matrix, _F_spatial_minkowski_distance_p, _F_spatial_minkowski_distance, _F_spatial_geometric_slerp, _F_spatial_rectangle, _F_spatial_rectangle_volume, _F_spatial_rectangle_split, _F_spatial_rectangle_min_distance_point, _F_spatial_rectangle_max_distance_point, _F_spatial_rectangle_min_distance_rectangle, _F_spatial_rectangle_max_distance_rectangle, _F_spatial_distance_euclidean, _F_spatial_distance_sqeuclidean, _F_spatial_distance_cityblock, _F_spatial_distance_chebyshev, _F_spatial_distance_minkowski, _F_spatial_distance_cosine, _F_spatial_distance_correlation, _F_spatial_distance_canberra, _F_spatial_distance_braycurtis, _F_spatial_distance_jensenshannon, _F_spatial_distance_seuclidean, _F_spatial_distance_mahalanobis, _F_spatial_distance_hamming, _F_spatial_distance_jaccard, _F_spatial_distance_dice, _F_spatial_distance_rogerstanimoto, _F_spatial_distance_russellrao, _F_spatial_distance_sokalsneath, _F_spatial_distance_yule, _F_special_erf, _F_special_erfc, _F_special_ndtr, _F_special_ndtri, _F_special_gammaln, _F_special_digamma, _F_special_psi, _F_special_expit, _F_special_logit, _F_special_log_expit, _F_special_log1p, _F_special_expm1, _F_special_xlogy, _F_special_xlog1py, _F_special_entr, _F_special_rel_entr, _F_special_softplus, _F_special_i0, _F_special_zeta, _F_special_polygamma, _F_special_jvp, _F_special_yvp, _F_special_ivp, _F_special_kvp, _F_special_hankel1, _F_special_hankel1e, _F_special_hankel2, _F_special_hankel2e, _F_special_h1vp, _F_special_h2vp, _F_special_spherical_jn, _F_special_spherical_yn, _F_special_spherical_in, _F_special_spherical_kn, _F_special_airy, _F_special_airye, _F_special_struve, _F_special_modstruve, _F_special_jn_zeros, _F_special_jnp_zeros, _F_special_yn_zeros, _F_special_ynp_zeros, _F_special_jnyn_zeros, _F_special_y0_zeros, _F_special_y1_zeros, _F_special_y1p_zeros, _F_special_ai_zeros, _F_special_bi_zeros, _F_special_bdtr, _F_special_bdtrc, _F_special_bdtri, _F_special_nbdtr, _F_special_nbdtrc, _F_special_nbdtri, _F_special_pdtr, _F_special_pdtrc, _F_special_pdtri, _F_special_kolmogorov, _F_special_kolmogi, _F_special_smirnov, _F_special_smirnovi, _F_special_owens_t, _F_special_boxcox, _F_special_boxcox1p, _F_special_inv_boxcox, _F_special_inv_boxcox1p, _F_special_zetac, _F_special_wrightomega, _F_special_lambertw, _F_special_bernoulli, _F_special_euler, _F_special_gamma, _F_special_loggamma, _F_special_rgamma, _F_special_gammasgn, _F_special_beta, _F_special_betaln, _F_special_poch, _F_special_multigammaln, _F_special_binom, _F_special_comb, _F_special_perm, _F_special_factorial, _F_special_factorial2, _F_special_factorialk, _F_special_erfinv, _F_special_erfcinv, _F_special_erfcx, _F_special_erfi, _F_special_dawsn, _F_special_wofz, _F_special_voigt_profile, _F_special_fresnel, _F_special_kl_div, _F_special_huber, _F_special_pseudo_huber, _F_special_cbrt, _F_special_exp2, _F_special_exp10, _F_special_cosm1, _F_special_powm1, _F_special_sinc, _F_special_exprel, _F_special_sindg, _F_special_cosdg, _F_special_tandg, _F_special_cotdg, _F_special_radian, _F_special_agm, _F_special_expi, _F_special_exp1, _F_special_expn, _F_special_shichi, _F_special_sici, _F_special_spence, _F_special_jv, _F_special_jve, _F_special_jn, _F_special_yv, _F_special_yve, _F_special_yn, _F_special_iv, _F_special_ive, _F_special_kv, _F_special_kve, _F_special_kn, _F_special_j0, _F_special_j1, _F_special_y0, _F_special_y1, _F_special_i0e, _F_special_i1, _F_special_i1e, _F_special_k0, _F_special_k1, _F_special_k0e, _F_special_k1e, _F_special_ellipk, _F_special_ellipkm1, _F_special_ellipkinc, _F_special_ellipe, _F_special_ellipeinc, _F_special_ellipj, _F_special_elliprc, _F_special_elliprd, _F_special_elliprf, _F_special_elliprg, _F_special_elliprj, _F_special_hyp0f1, _F_special_hyp1f1, _F_special_hyp2f1, _F_special_hyperu, _F_special_lqn, _F_special_ber, _F_special_bei, _F_special_ker, _F_special_kei, _F_special_berp, _F_special_beip, _F_special_kerp, _F_special_keip, _F_special_kelvin, _F_special_itj0y0, _F_special_it2j0y0, _F_special_iti0k0, _F_special_it2i0k0, _F_special_itstruve0, _F_special_it2struve0, _F_special_itmodstruve0, _F_special_besselpoly, _F_special_jnjnp_zeros, _F_special_lpmv, _F_special_legendre_p, _F_special_legendre_p_all, _F_special_assoc_legendre_p, _F_special_assoc_legendre_p_all, _F_special_sph_legendre_p, _F_special_sph_legendre_p_all, _F_special_sph_harm_y, _F_special_sph_harm_y_all, _F_special_logsumexp, _F_special_softmax, _F_special_log_softmax, _F_special_log_ndtr, _F_special_mathieu_modcem1, _F_special_mathieu_modsem1, _F_special_mathieu_modcem2, _F_special_mathieu_modsem2, _F_special_pro_rad2, _F_special_obl_rad2, _F_special_pro_ang1_cv, _F_special_obl_ang1_cv, _F_special_pro_rad1_cv, _F_special_obl_rad1_cv, _F_special_pro_rad2_cv, _F_special_obl_rad2_cv, _F_special_pro_cv_seq, _F_special_obl_cv_seq, _F_special_mathieu_even_coef, _F_special_mathieu_odd_coef, _F_special_modfresnelp, _F_special_modfresnelm, _F_special_itairy, _F_special_ber_zeros, _F_special_bei_zeros, _F_special_ker_zeros, _F_special_kei_zeros, _F_special_berp_zeros, _F_special_beip_zeros, _F_special_kerp_zeros, _F_special_keip_zeros, _F_special_kelvin_zeros, _F_special_erf_zeros, _F_special_fresnelc_zeros, _F_special_fresnels_zeros, _F_special_fresnel_zeros, _F_special_roots_chebyc, _F_special_roots_chebys, _F_special_roots_sh_legendre, _F_special_roots_sh_chebyt, _F_special_roots_sh_chebyu, _F_special_roots_sh_jacobi, _F_special_assoc_laguerre, _F_special_diric, _F_special_tklmbda, _F_special_lmbda, _F_special_riccati_jn, _F_special_riccati_yn, _F_special_pbdv_seq, _F_special_pbvv_seq, _F_special_pbdn_seq, _F_special_lqmn, _F_special_ellip_harm, _F_special_ellip_harm_2, _F_special_ellip_normal, _F_special_bdtrik, _F_special_bdtrin, _F_special_btdtria, _F_special_btdtrib, _F_special_fdtridfd, _F_special_nbdtrik, _F_special_nbdtrin, _F_special_stdtridf, _F_special_gdtrib, _F_special_pdtrik, _F_special_chdtriv, _F_special_chndtr, _F_special_chndtrix, _F_special_chndtridf, _F_special_chndtrinc, _F_special_nctdtr, _F_special_nctdtrit, _F_special_nctdtridf, _F_special_nctdtrinc, _F_special_ncfdtr, _F_special_ncfdtri, _F_special_ncfdtridfn, _F_special_ncfdtridfd, _F_special_ncfdtrinc, _F_special_nrdtrimn, _F_special_nrdtrisd, _F_special_ndtri_exp, _F_special_gdtria, _F_special_gdtrix, _F_special_wright_bessel, _F_special_log_wright_bessel, _F_special_eval_legendre, _F_special_eval_sh_legendre, _F_special_eval_chebyt, _F_special_eval_chebyc, _F_special_eval_sh_chebyt, _F_special_eval_chebyu, _F_special_eval_chebys, _F_special_eval_sh_chebyu, _F_special_eval_jacobi, _F_special_eval_sh_jacobi, _F_special_eval_gegenbauer, _F_special_eval_laguerre, _F_special_eval_genlaguerre, _F_special_eval_hermite, _F_special_eval_hermitenorm, _F_special_roots_jacobi, _F_special_roots_gegenbauer, _F_special_roots_genlaguerre, _F_special_roots_laguerre, _F_special_roots_hermite, _F_special_roots_hermitenorm, _F_special_roots_chebyt, _F_special_roots_chebyu, _F_special_roots_legendre, _F_special_betainc, _F_special_betaincc, _F_special_betaincinv, _F_special_betainccinv, _F_special_gammainc, _F_special_gammaincc, _F_special_gammaincinv, _F_special_gammainccinv, _F_special_stdtr, _F_special_stdtrit, _F_special_chdtr, _F_special_chdtrc, _F_special_chdtri, _F_special_fdtr, _F_special_fdtrc, _F_special_fdtri, _F_special_gdtr, _F_special_gdtrc, _F_special_stirling2, _F_special_mathieu_a, _F_special_mathieu_b, _F_special_mathieu_cem, _F_special_mathieu_sem, _F_special_pro_cv, _F_special_obl_cv, _F_special_pro_ang1, _F_special_obl_ang1, _F_special_pro_rad1, _F_special_obl_rad1, _F_special_pbdv, _F_special_pbvv, _F_special_pbwa, _F_stats_mannwhitneyu, _F_stats_ranksums, _F_stats_wilcoxon, _F_stats_ttest_ind, _F_stats_ttest_rel, _F_stats_ttest_1samp, _F_stats_false_discovery_control, _F_stats_multipletests, _F_stats_ttest_confidence_interval, _F_stats_rankdata, _F_stats_ks_2samp, _F_stats_pearsonr, _F_stats_pearsonr_confidence_interval, _F_stats_spearmanr, _F_stats_kendalltau, _F_stats_f_oneway, _F_stats_chi2_contingency, _F_stats_describe, _F_stats_sem, _F_stats_iqr, _F_stats_zscore, _F_stats_alpha_pdf, _F_stats_alpha_logpdf, _F_stats_alpha_cdf, _F_stats_alpha_logcdf, _F_stats_alpha_sf, _F_stats_alpha_logsf, _F_stats_alpha_ppf, _F_stats_alpha_isf, _F_stats_alpha_mean, _F_stats_alpha_var, _F_stats_alpha_std, _F_stats_alpha_median, _F_stats_alpha_support, _F_stats_alpha_interval, _F_stats_alpha_stats, _F_stats_alpha_moment, _F_stats_alpha_entropy, _F_stats_alpha_expect, _F_stats_alpha_rvs, _F_stats_alpha_fit, _F_stats_alpha_nnlf, _F_stats_anglit_pdf, _F_stats_anglit_logpdf, _F_stats_anglit_cdf, _F_stats_anglit_logcdf, _F_stats_anglit_sf, _F_stats_anglit_logsf, _F_stats_anglit_ppf, _F_stats_anglit_isf, _F_stats_anglit_mean, _F_stats_anglit_var, _F_stats_anglit_std, _F_stats_anglit_median, _F_stats_anglit_support, _F_stats_anglit_interval, _F_stats_anglit_stats, _F_stats_anglit_moment, _F_stats_anglit_entropy, _F_stats_anglit_expect, _F_stats_anglit_rvs, _F_stats_anglit_fit, _F_stats_anglit_nnlf, _F_stats_arcsine_pdf, _F_stats_arcsine_logpdf, _F_stats_arcsine_cdf, _F_stats_arcsine_logcdf, _F_stats_arcsine_sf, _F_stats_arcsine_logsf, _F_stats_arcsine_ppf, _F_stats_arcsine_isf, _F_stats_arcsine_mean, _F_stats_arcsine_var, _F_stats_arcsine_std, _F_stats_arcsine_median, _F_stats_arcsine_support, _F_stats_arcsine_interval, _F_stats_arcsine_stats, _F_stats_arcsine_moment, _F_stats_arcsine_entropy, _F_stats_arcsine_expect, _F_stats_arcsine_rvs, _F_stats_arcsine_fit, _F_stats_arcsine_nnlf, _F_stats_argus_pdf, _F_stats_argus_logpdf, _F_stats_argus_cdf, _F_stats_argus_logcdf, _F_stats_argus_sf, _F_stats_argus_logsf, _F_stats_argus_ppf, _F_stats_argus_isf, _F_stats_argus_mean, _F_stats_argus_var, _F_stats_argus_std, _F_stats_argus_median, _F_stats_argus_support, _F_stats_argus_interval, _F_stats_argus_stats, _F_stats_argus_moment, _F_stats_argus_entropy, _F_stats_argus_expect, _F_stats_argus_rvs, _F_stats_argus_fit, _F_stats_argus_nnlf, _F_stats_bernoulli_pmf, _F_stats_bernoulli_logpmf, _F_stats_bernoulli_cdf, _F_stats_bernoulli_sf, _F_stats_bernoulli_ppf, _F_stats_bernoulli_mean, _F_stats_bernoulli_var, _F_stats_bernoulli_std, _F_stats_bernoulli_stats, _F_stats_beta_cdf, _F_stats_beta_sf, _F_stats_beta_logcdf, _F_stats_beta_logsf, _F_stats_beta_ppf, _F_stats_beta_isf, _F_stats_beta_pdf, _F_stats_beta_logpdf, _F_stats_beta_fit, _F_stats_beta_nnlf, _F_stats_beta_mean, _F_stats_beta_var, _F_stats_beta_std, _F_stats_beta_median, _F_stats_beta_support, _F_stats_beta_interval, _F_stats_beta_stats, _F_stats_beta_moment, _F_stats_beta_entropy, _F_stats_beta_expect, _F_stats_beta_rvs, _F_stats_betabinom_pmf, _F_stats_betabinom_logpmf, _F_stats_betabinom_cdf, _F_stats_betabinom_sf, _F_stats_betabinom_ppf, _F_stats_betabinom_mean, _F_stats_betabinom_var, _F_stats_betabinom_std, _F_stats_betabinom_stats, _F_stats_betanbinom_pmf, _F_stats_betanbinom_logpmf, _F_stats_betanbinom_cdf, _F_stats_betanbinom_sf, _F_stats_betanbinom_ppf, _F_stats_betanbinom_mean, _F_stats_betanbinom_var, _F_stats_betanbinom_std, _F_stats_betanbinom_stats, _F_stats_betaprime_pdf, _F_stats_betaprime_logpdf, _F_stats_betaprime_cdf, _F_stats_betaprime_logcdf, _F_stats_betaprime_sf, _F_stats_betaprime_logsf, _F_stats_betaprime_ppf, _F_stats_betaprime_isf, _F_stats_betaprime_mean, _F_stats_betaprime_var, _F_stats_betaprime_std, _F_stats_betaprime_median, _F_stats_betaprime_support, _F_stats_betaprime_interval, _F_stats_betaprime_stats, _F_stats_betaprime_moment, _F_stats_betaprime_entropy, _F_stats_betaprime_expect, _F_stats_betaprime_rvs, _F_stats_betaprime_fit, _F_stats_betaprime_nnlf, _F_stats_binom_pmf, _F_stats_binom_logpmf, _F_stats_binom_cdf, _F_stats_binom_sf, _F_stats_binom_ppf, _F_stats_binom_mean, _F_stats_binom_var, _F_stats_binom_std, _F_stats_binom_stats, _F_stats_scoreatpercentile, _F_stats_cumfreq, _F_stats_relfreq, _F_stats_ecdf, _F_stats_ecdf_evaluate, _F_stats_ecdf_confidence_interval, _F_stats_binned_statistic, _F_stats_binned_statistic_2d, _F_stats_binned_statistic_dd, _F_stats_boltzmann_pmf, _F_stats_boltzmann_logpmf, _F_stats_boltzmann_cdf, _F_stats_boltzmann_sf, _F_stats_boltzmann_ppf, _F_stats_boltzmann_mean, _F_stats_boltzmann_var, _F_stats_boltzmann_std, _F_stats_boltzmann_stats, _F_stats_bradford_pdf, _F_stats_bradford_logpdf, _F_stats_bradford_cdf, _F_stats_bradford_logcdf, _F_stats_bradford_sf, _F_stats_bradford_logsf, _F_stats_bradford_ppf, _F_stats_bradford_isf, _F_stats_bradford_mean, _F_stats_bradford_var, _F_stats_bradford_std, _F_stats_bradford_median, _F_stats_bradford_support, _F_stats_bradford_interval, _F_stats_bradford_stats, _F_stats_bradford_moment, _F_stats_bradford_entropy, _F_stats_bradford_expect, _F_stats_bradford_rvs, _F_stats_bradford_fit, _F_stats_bradford_nnlf, _F_stats_burr_pdf, _F_stats_burr_logpdf, _F_stats_burr_cdf, _F_stats_burr_logcdf, _F_stats_burr_sf, _F_stats_burr_logsf, _F_stats_burr_ppf, _F_stats_burr_isf, _F_stats_burr_mean, _F_stats_burr_var, _F_stats_burr_std, _F_stats_burr_median, _F_stats_burr_support, _F_stats_burr_interval, _F_stats_burr_stats, _F_stats_burr_moment, _F_stats_burr_entropy, _F_stats_burr_expect, _F_stats_burr_rvs, _F_stats_burr12_pdf, _F_stats_burr12_logpdf, _F_stats_burr12_cdf, _F_stats_burr12_logcdf, _F_stats_burr12_sf, _F_stats_burr12_logsf, _F_stats_burr12_ppf, _F_stats_burr12_isf, _F_stats_burr12_mean, _F_stats_burr12_var, _F_stats_burr12_std, _F_stats_burr12_median, _F_stats_burr12_support, _F_stats_burr12_interval, _F_stats_burr12_stats, _F_stats_burr12_moment, _F_stats_burr12_entropy, _F_stats_burr12_expect, _F_stats_burr12_rvs, _F_stats_burr12_fit, _F_stats_burr12_nnlf, _F_stats_burr_fit, _F_stats_burr_nnlf, _F_stats_cauchy_pdf, _F_stats_cauchy_logpdf, _F_stats_cauchy_cdf, _F_stats_cauchy_logcdf, _F_stats_cauchy_sf, _F_stats_cauchy_logsf, _F_stats_cauchy_ppf, _F_stats_cauchy_isf, _F_stats_cauchy_mean, _F_stats_cauchy_var, _F_stats_cauchy_std, _F_stats_cauchy_median, _F_stats_cauchy_support, _F_stats_cauchy_interval, _F_stats_cauchy_stats, _F_stats_cauchy_moment, _F_stats_cauchy_entropy, _F_stats_cauchy_expect, _F_stats_cauchy_rvs, _F_stats_cauchy_fit, _F_stats_cauchy_nnlf, _F_stats_chi_pdf, _F_stats_chi_logpdf, _F_stats_chi_cdf, _F_stats_chi_logcdf, _F_stats_chi_sf, _F_stats_chi_logsf, _F_stats_chi_ppf, _F_stats_chi_isf, _F_stats_chi_mean, _F_stats_chi_var, _F_stats_chi_std, _F_stats_chi_median, _F_stats_chi_support, _F_stats_chi_interval, _F_stats_chi_stats, _F_stats_chi_moment, _F_stats_chi_entropy, _F_stats_chi_expect, _F_stats_chi_rvs, _F_stats_chi2_cdf, _F_stats_chi2_sf, _F_stats_chi2_logcdf, _F_stats_chi2_logsf, _F_stats_chi2_ppf, _F_stats_chi2_isf, _F_stats_chi2_pdf, _F_stats_chi2_logpdf, _F_stats_chi2_fit, _F_stats_chi2_nnlf, _F_stats_chi2_mean, _F_stats_chi2_var, _F_stats_chi2_std, _F_stats_chi2_median, _F_stats_chi2_support, _F_stats_chi2_interval, _F_stats_chi2_stats, _F_stats_chi2_moment, _F_stats_chi2_entropy, _F_stats_chi2_expect, _F_stats_chi2_rvs, _F_stats_chi_fit, _F_stats_chi_nnlf, _F_stats_contingency_crosstab, _F_stats_contingency_margins, _F_stats_contingency_relative_risk, _F_stats_contingency_relative_risk_confidence_interval, _F_stats_contingency_odds_ratio, _F_stats_contingency_odds_ratio_confidence_interval, _F_stats_contingency_expected_freq, _F_stats_contingency_association, _F_stats_cosine_pdf, _F_stats_cosine_logpdf, _F_stats_cosine_cdf, _F_stats_cosine_logcdf, _F_stats_cosine_sf, _F_stats_cosine_logsf, _F_stats_cosine_ppf, _F_stats_cosine_isf, _F_stats_cosine_mean, _F_stats_cosine_var, _F_stats_cosine_std, _F_stats_cosine_median, _F_stats_cosine_support, _F_stats_cosine_interval, _F_stats_cosine_stats, _F_stats_cosine_moment, _F_stats_cosine_entropy, _F_stats_cosine_expect, _F_stats_cosine_rvs, _F_stats_cosine_fit, _F_stats_cosine_nnlf, _F_stats_covariance_from_diagonal, _F_stats_covariance_from_precision, _F_stats_covariance_from_cholesky, _F_stats_covariance_from_eigendecomposition, _F_stats_covariance_whiten, _F_stats_covariance_colorize, _F_stats_covariance_matrix, _F_stats_covariance_log_pdet, _F_stats_covariance_rank, _F_stats_covariance_shape, _F_stats_crystalball_pdf, _F_stats_crystalball_logpdf, _F_stats_crystalball_cdf, _F_stats_crystalball_logcdf, _F_stats_crystalball_sf, _F_stats_crystalball_logsf, _F_stats_crystalball_ppf, _F_stats_crystalball_isf, _F_stats_crystalball_mean, _F_stats_crystalball_var, _F_stats_crystalball_std, _F_stats_crystalball_median, _F_stats_crystalball_support, _F_stats_crystalball_interval, _F_stats_crystalball_stats, _F_stats_crystalball_moment, _F_stats_crystalball_entropy, _F_stats_crystalball_expect, _F_stats_crystalball_rvs, _F_stats_crystalball_fit, _F_stats_crystalball_nnlf, _F_stats_density_support, _F_stats_density_ends, _F_stats_density_pdf, _F_stats_density_logpdf, _F_stats_density_cdf, _F_stats_density_logcdf, _F_stats_density_sf, _F_stats_density_logsf, _F_stats_density_ppf, _F_stats_density_isf, _F_stats_density_moment, _F_stats_density_mean, _F_stats_density_var, _F_stats_density_std, _F_stats_density_stats, _F_stats_density_entropy, _F_stats_density_median, _F_stats_density_interval, _F_stats_density_expect, _F_stats_density_rvs, _F_stats_density_nnlf, _F_stats_density_fit, _F_stats_dgamma_pdf, _F_stats_dgamma_logpdf, _F_stats_dgamma_cdf, _F_stats_dgamma_logcdf, _F_stats_dgamma_sf, _F_stats_dgamma_logsf, _F_stats_dgamma_ppf, _F_stats_dgamma_isf, _F_stats_dgamma_mean, _F_stats_dgamma_var, _F_stats_dgamma_std, _F_stats_dgamma_median, _F_stats_dgamma_support, _F_stats_dgamma_interval, _F_stats_dgamma_stats, _F_stats_dgamma_moment, _F_stats_dgamma_entropy, _F_stats_dgamma_expect, _F_stats_dgamma_rvs, _F_stats_dgamma_fit, _F_stats_dgamma_nnlf, _F_stats_dirichlet_pdf, _F_stats_dirichlet_logpdf, _F_stats_dirichlet_rvs, _F_stats_dirichlet_entropy, _F_stats_dirichlet_mean, _F_stats_dirichlet_var, _F_stats_dirichlet_cov, _F_stats_dirichlet_multinomial_pmf, _F_stats_dirichlet_multinomial_logpmf, _F_stats_dirichlet_multinomial_mean, _F_stats_dirichlet_multinomial_var, _F_stats_dirichlet_multinomial_cov, _F_stats_dlaplace_pmf, _F_stats_dlaplace_logpmf, _F_stats_dlaplace_cdf, _F_stats_dlaplace_sf, _F_stats_dlaplace_ppf, _F_stats_dlaplace_mean, _F_stats_dlaplace_var, _F_stats_dlaplace_std, _F_stats_dlaplace_stats, _F_stats_dpareto_lognorm_pdf, _F_stats_dpareto_lognorm_logpdf, _F_stats_dpareto_lognorm_cdf, _F_stats_dpareto_lognorm_logcdf, _F_stats_dpareto_lognorm_sf, _F_stats_dpareto_lognorm_logsf, _F_stats_dpareto_lognorm_ppf, _F_stats_dpareto_lognorm_isf, _F_stats_dpareto_lognorm_mean, _F_stats_dpareto_lognorm_var, _F_stats_dpareto_lognorm_std, _F_stats_dpareto_lognorm_median, _F_stats_dpareto_lognorm_support, _F_stats_dpareto_lognorm_interval, _F_stats_dpareto_lognorm_stats, _F_stats_dpareto_lognorm_moment, _F_stats_dpareto_lognorm_entropy, _F_stats_dpareto_lognorm_expect, _F_stats_dpareto_lognorm_rvs, _F_stats_dpareto_lognorm_fit, _F_stats_dpareto_lognorm_nnlf, _F_stats_dweibull_pdf, _F_stats_dweibull_logpdf, _F_stats_dweibull_cdf, _F_stats_dweibull_logcdf, _F_stats_dweibull_sf, _F_stats_dweibull_logsf, _F_stats_dweibull_ppf, _F_stats_dweibull_isf, _F_stats_dweibull_mean, _F_stats_dweibull_var, _F_stats_dweibull_std, _F_stats_dweibull_median, _F_stats_dweibull_support, _F_stats_dweibull_interval, _F_stats_dweibull_stats, _F_stats_dweibull_moment, _F_stats_dweibull_entropy, _F_stats_dweibull_expect, _F_stats_dweibull_rvs, _F_stats_dweibull_fit, _F_stats_dweibull_nnlf, _F_stats_erlang_pdf, _F_stats_erlang_logpdf, _F_stats_erlang_cdf, _F_stats_erlang_logcdf, _F_stats_erlang_sf, _F_stats_erlang_logsf, _F_stats_erlang_ppf, _F_stats_erlang_isf, _F_stats_erlang_mean, _F_stats_erlang_var, _F_stats_erlang_std, _F_stats_erlang_median, _F_stats_erlang_support, _F_stats_erlang_interval, _F_stats_erlang_stats, _F_stats_erlang_moment, _F_stats_erlang_entropy, _F_stats_erlang_expect, _F_stats_erlang_rvs, _F_stats_erlang_fit, _F_stats_erlang_nnlf, _F_stats_expon_pdf, _F_stats_expon_logpdf, _F_stats_expon_cdf, _F_stats_expon_logcdf, _F_stats_expon_sf, _F_stats_expon_logsf, _F_stats_expon_ppf, _F_stats_expon_isf, _F_stats_expon_mean, _F_stats_expon_var, _F_stats_expon_std, _F_stats_expon_median, _F_stats_expon_support, _F_stats_expon_interval, _F_stats_expon_stats, _F_stats_expon_moment, _F_stats_expon_entropy, _F_stats_expon_expect, _F_stats_expon_rvs, _F_stats_expon_fit, _F_stats_expon_nnlf, _F_stats_exponnorm_pdf, _F_stats_exponnorm_logpdf, _F_stats_exponnorm_cdf, _F_stats_exponnorm_logcdf, _F_stats_exponnorm_sf, _F_stats_exponnorm_logsf, _F_stats_exponnorm_ppf, _F_stats_exponnorm_isf, _F_stats_exponnorm_mean, _F_stats_exponnorm_var, _F_stats_exponnorm_std, _F_stats_exponnorm_median, _F_stats_exponnorm_support, _F_stats_exponnorm_interval, _F_stats_exponnorm_stats, _F_stats_exponnorm_moment, _F_stats_exponnorm_entropy, _F_stats_exponnorm_expect, _F_stats_exponnorm_rvs, _F_stats_exponnorm_fit, _F_stats_exponnorm_nnlf, _F_stats_exponpow_pdf, _F_stats_exponpow_logpdf, _F_stats_exponpow_cdf, _F_stats_exponpow_logcdf, _F_stats_exponpow_sf, _F_stats_exponpow_logsf, _F_stats_exponpow_ppf, _F_stats_exponpow_isf, _F_stats_exponpow_mean, _F_stats_exponpow_var, _F_stats_exponpow_std, _F_stats_exponpow_median, _F_stats_exponpow_support, _F_stats_exponpow_interval, _F_stats_exponpow_stats, _F_stats_exponpow_moment, _F_stats_exponpow_entropy, _F_stats_exponpow_expect, _F_stats_exponpow_rvs, _F_stats_exponpow_fit, _F_stats_exponpow_nnlf, _F_stats_exponweib_pdf, _F_stats_exponweib_logpdf, _F_stats_exponweib_cdf, _F_stats_exponweib_logcdf, _F_stats_exponweib_sf, _F_stats_exponweib_logsf, _F_stats_exponweib_ppf, _F_stats_exponweib_isf, _F_stats_exponweib_mean, _F_stats_exponweib_var, _F_stats_exponweib_std, _F_stats_exponweib_median, _F_stats_exponweib_support, _F_stats_exponweib_interval, _F_stats_exponweib_stats, _F_stats_exponweib_moment, _F_stats_exponweib_entropy, _F_stats_exponweib_expect, _F_stats_exponweib_rvs, _F_stats_exponweib_fit, _F_stats_exponweib_nnlf, _F_stats_f_cdf, _F_stats_f_sf, _F_stats_f_logcdf, _F_stats_f_logsf, _F_stats_f_ppf, _F_stats_f_isf, _F_stats_f_pdf, _F_stats_f_logpdf, _F_stats_f_fit, _F_stats_f_nnlf, _F_stats_f_mean, _F_stats_f_var, _F_stats_f_std, _F_stats_f_median, _F_stats_f_support, _F_stats_f_interval, _F_stats_f_stats, _F_stats_f_moment, _F_stats_f_entropy, _F_stats_f_expect, _F_stats_f_rvs, _F_stats_fatiguelife_pdf, _F_stats_fatiguelife_logpdf, _F_stats_fatiguelife_cdf, _F_stats_fatiguelife_logcdf, _F_stats_fatiguelife_sf, _F_stats_fatiguelife_logsf, _F_stats_fatiguelife_ppf, _F_stats_fatiguelife_isf, _F_stats_fatiguelife_mean, _F_stats_fatiguelife_var, _F_stats_fatiguelife_std, _F_stats_fatiguelife_median, _F_stats_fatiguelife_support, _F_stats_fatiguelife_interval, _F_stats_fatiguelife_stats, _F_stats_fatiguelife_moment, _F_stats_fatiguelife_entropy, _F_stats_fatiguelife_expect, _F_stats_fatiguelife_rvs, _F_stats_fatiguelife_fit, _F_stats_fatiguelife_nnlf, _F_stats_fisk_pdf, _F_stats_fisk_logpdf, _F_stats_fisk_cdf, _F_stats_fisk_logcdf, _F_stats_fisk_sf, _F_stats_fisk_logsf, _F_stats_fisk_ppf, _F_stats_fisk_isf, _F_stats_fisk_mean, _F_stats_fisk_var, _F_stats_fisk_std, _F_stats_fisk_median, _F_stats_fisk_support, _F_stats_fisk_interval, _F_stats_fisk_stats, _F_stats_fisk_moment, _F_stats_fisk_entropy, _F_stats_fisk_expect, _F_stats_fisk_rvs, _F_stats_fisk_fit, _F_stats_fisk_nnlf, _F_stats_foldcauchy_pdf, _F_stats_foldcauchy_logpdf, _F_stats_foldcauchy_cdf, _F_stats_foldcauchy_logcdf, _F_stats_foldcauchy_sf, _F_stats_foldcauchy_logsf, _F_stats_foldcauchy_ppf, _F_stats_foldcauchy_isf, _F_stats_foldcauchy_mean, _F_stats_foldcauchy_var, _F_stats_foldcauchy_std, _F_stats_foldcauchy_median, _F_stats_foldcauchy_support, _F_stats_foldcauchy_interval, _F_stats_foldcauchy_stats, _F_stats_foldcauchy_moment, _F_stats_foldcauchy_entropy, _F_stats_foldcauchy_expect, _F_stats_foldcauchy_rvs, _F_stats_foldcauchy_fit, _F_stats_foldcauchy_nnlf, _F_stats_foldnorm_pdf, _F_stats_foldnorm_logpdf, _F_stats_foldnorm_cdf, _F_stats_foldnorm_logcdf, _F_stats_foldnorm_sf, _F_stats_foldnorm_logsf, _F_stats_foldnorm_ppf, _F_stats_foldnorm_isf, _F_stats_foldnorm_mean, _F_stats_foldnorm_var, _F_stats_foldnorm_std, _F_stats_foldnorm_median, _F_stats_foldnorm_support, _F_stats_foldnorm_interval, _F_stats_foldnorm_stats, _F_stats_foldnorm_moment, _F_stats_foldnorm_entropy, _F_stats_foldnorm_expect, _F_stats_foldnorm_rvs, _F_stats_foldnorm_fit, _F_stats_foldnorm_nnlf, _F_stats_gamma_cdf, _F_stats_gamma_sf, _F_stats_gamma_logcdf, _F_stats_gamma_logsf, _F_stats_gamma_ppf, _F_stats_gamma_isf, _F_stats_gamma_pdf, _F_stats_gamma_logpdf, _F_stats_gamma_fit, _F_stats_gamma_nnlf, _F_stats_gamma_mean, _F_stats_gamma_var, _F_stats_gamma_std, _F_stats_gamma_median, _F_stats_gamma_support, _F_stats_gamma_interval, _F_stats_gamma_stats, _F_stats_gamma_moment, _F_stats_gamma_entropy, _F_stats_gamma_expect, _F_stats_gamma_rvs, _F_stats_gausshyper_pdf, _F_stats_gausshyper_logpdf, _F_stats_gausshyper_cdf, _F_stats_gausshyper_logcdf, _F_stats_gausshyper_sf, _F_stats_gausshyper_logsf, _F_stats_gausshyper_ppf, _F_stats_gausshyper_isf, _F_stats_gausshyper_mean, _F_stats_gausshyper_var, _F_stats_gausshyper_std, _F_stats_gausshyper_median, _F_stats_gausshyper_support, _F_stats_gausshyper_interval, _F_stats_gausshyper_stats, _F_stats_gausshyper_moment, _F_stats_gausshyper_entropy, _F_stats_gausshyper_expect, _F_stats_gausshyper_rvs, _F_stats_gausshyper_fit, _F_stats_gausshyper_nnlf, _F_stats_genexpon_pdf, _F_stats_genexpon_logpdf, _F_stats_genexpon_cdf, _F_stats_genexpon_logcdf, _F_stats_genexpon_sf, _F_stats_genexpon_logsf, _F_stats_genexpon_ppf, _F_stats_genexpon_isf, _F_stats_genexpon_mean, _F_stats_genexpon_var, _F_stats_genexpon_std, _F_stats_genexpon_median, _F_stats_genexpon_support, _F_stats_genexpon_interval, _F_stats_genexpon_stats, _F_stats_genexpon_moment, _F_stats_genexpon_entropy, _F_stats_genexpon_expect, _F_stats_genexpon_rvs, _F_stats_genexpon_fit, _F_stats_genexpon_nnlf, _F_stats_genextreme_pdf, _F_stats_genextreme_logpdf, _F_stats_genextreme_cdf, _F_stats_genextreme_logcdf, _F_stats_genextreme_sf, _F_stats_genextreme_logsf, _F_stats_genextreme_ppf, _F_stats_genextreme_isf, _F_stats_genextreme_mean, _F_stats_genextreme_var, _F_stats_genextreme_std, _F_stats_genextreme_median, _F_stats_genextreme_support, _F_stats_genextreme_interval, _F_stats_genextreme_stats, _F_stats_genextreme_moment, _F_stats_genextreme_entropy, _F_stats_genextreme_expect, _F_stats_genextreme_rvs, _F_stats_genextreme_fit, _F_stats_genextreme_nnlf, _F_stats_gengamma_pdf, _F_stats_gengamma_logpdf, _F_stats_gengamma_cdf, _F_stats_gengamma_logcdf, _F_stats_gengamma_sf, _F_stats_gengamma_logsf, _F_stats_gengamma_ppf, _F_stats_gengamma_isf, _F_stats_gengamma_mean, _F_stats_gengamma_var, _F_stats_gengamma_std, _F_stats_gengamma_median, _F_stats_gengamma_support, _F_stats_gengamma_interval, _F_stats_gengamma_stats, _F_stats_gengamma_moment, _F_stats_gengamma_entropy, _F_stats_gengamma_expect, _F_stats_gengamma_rvs, _F_stats_gengamma_fit, _F_stats_gengamma_nnlf, _F_stats_genhalflogistic_pdf, _F_stats_genhalflogistic_logpdf, _F_stats_genhalflogistic_cdf, _F_stats_genhalflogistic_logcdf, _F_stats_genhalflogistic_sf, _F_stats_genhalflogistic_logsf, _F_stats_genhalflogistic_ppf, _F_stats_genhalflogistic_isf, _F_stats_genhalflogistic_mean, _F_stats_genhalflogistic_var, _F_stats_genhalflogistic_std, _F_stats_genhalflogistic_median, _F_stats_genhalflogistic_support, _F_stats_genhalflogistic_interval, _F_stats_genhalflogistic_stats, _F_stats_genhalflogistic_moment, _F_stats_genhalflogistic_entropy, _F_stats_genhalflogistic_expect, _F_stats_genhalflogistic_rvs, _F_stats_genhalflogistic_fit, _F_stats_genhalflogistic_nnlf, _F_stats_genhyperbolic_pdf, _F_stats_genhyperbolic_logpdf, _F_stats_genhyperbolic_cdf, _F_stats_genhyperbolic_logcdf, _F_stats_genhyperbolic_sf, _F_stats_genhyperbolic_logsf, _F_stats_genhyperbolic_ppf, _F_stats_genhyperbolic_isf, _F_stats_genhyperbolic_mean, _F_stats_genhyperbolic_var, _F_stats_genhyperbolic_std, _F_stats_genhyperbolic_median, _F_stats_genhyperbolic_support, _F_stats_genhyperbolic_interval, _F_stats_genhyperbolic_stats, _F_stats_genhyperbolic_moment, _F_stats_genhyperbolic_entropy, _F_stats_genhyperbolic_expect, _F_stats_genhyperbolic_rvs, _F_stats_genhyperbolic_fit, _F_stats_genhyperbolic_nnlf, _F_stats_geninvgauss_pdf, _F_stats_geninvgauss_logpdf, _F_stats_geninvgauss_cdf, _F_stats_geninvgauss_logcdf, _F_stats_geninvgauss_sf, _F_stats_geninvgauss_logsf, _F_stats_geninvgauss_ppf, _F_stats_geninvgauss_isf, _F_stats_geninvgauss_mean, _F_stats_geninvgauss_var, _F_stats_geninvgauss_std, _F_stats_geninvgauss_median, _F_stats_geninvgauss_support, _F_stats_geninvgauss_interval, _F_stats_geninvgauss_stats, _F_stats_geninvgauss_moment, _F_stats_geninvgauss_entropy, _F_stats_geninvgauss_expect, _F_stats_geninvgauss_rvs, _F_stats_geninvgauss_fit, _F_stats_geninvgauss_nnlf, _F_stats_genlogistic_pdf, _F_stats_genlogistic_logpdf, _F_stats_genlogistic_cdf, _F_stats_genlogistic_logcdf, _F_stats_genlogistic_sf, _F_stats_genlogistic_logsf, _F_stats_genlogistic_ppf, _F_stats_genlogistic_isf, _F_stats_genlogistic_mean, _F_stats_genlogistic_var, _F_stats_genlogistic_std, _F_stats_genlogistic_median, _F_stats_genlogistic_support, _F_stats_genlogistic_interval, _F_stats_genlogistic_stats, _F_stats_genlogistic_moment, _F_stats_genlogistic_entropy, _F_stats_genlogistic_expect, _F_stats_genlogistic_rvs, _F_stats_genlogistic_fit, _F_stats_genlogistic_nnlf, _F_stats_gennorm_pdf, _F_stats_gennorm_logpdf, _F_stats_gennorm_cdf, _F_stats_gennorm_logcdf, _F_stats_gennorm_sf, _F_stats_gennorm_logsf, _F_stats_gennorm_ppf, _F_stats_gennorm_isf, _F_stats_gennorm_mean, _F_stats_gennorm_var, _F_stats_gennorm_std, _F_stats_gennorm_median, _F_stats_gennorm_support, _F_stats_gennorm_interval, _F_stats_gennorm_stats, _F_stats_gennorm_moment, _F_stats_gennorm_entropy, _F_stats_gennorm_expect, _F_stats_gennorm_rvs, _F_stats_gennorm_fit, _F_stats_gennorm_nnlf, _F_stats_genpareto_pdf, _F_stats_genpareto_logpdf, _F_stats_genpareto_cdf, _F_stats_genpareto_logcdf, _F_stats_genpareto_sf, _F_stats_genpareto_logsf, _F_stats_genpareto_ppf, _F_stats_genpareto_isf, _F_stats_genpareto_mean, _F_stats_genpareto_var, _F_stats_genpareto_std, _F_stats_genpareto_median, _F_stats_genpareto_support, _F_stats_genpareto_interval, _F_stats_genpareto_stats, _F_stats_genpareto_moment, _F_stats_genpareto_entropy, _F_stats_genpareto_expect, _F_stats_genpareto_rvs, _F_stats_genpareto_fit, _F_stats_genpareto_nnlf, _F_stats_geom_pmf, _F_stats_geom_logpmf, _F_stats_geom_cdf, _F_stats_geom_sf, _F_stats_geom_ppf, _F_stats_geom_mean, _F_stats_geom_var, _F_stats_geom_std, _F_stats_geom_stats, _F_stats_gibrat_pdf, _F_stats_gibrat_logpdf, _F_stats_gibrat_cdf, _F_stats_gibrat_logcdf, _F_stats_gibrat_sf, _F_stats_gibrat_logsf, _F_stats_gibrat_ppf, _F_stats_gibrat_isf, _F_stats_gibrat_mean, _F_stats_gibrat_var, _F_stats_gibrat_std, _F_stats_gibrat_median, _F_stats_gibrat_support, _F_stats_gibrat_interval, _F_stats_gibrat_stats, _F_stats_gibrat_moment, _F_stats_gibrat_entropy, _F_stats_gibrat_expect, _F_stats_gibrat_rvs, _F_stats_gibrat_fit, _F_stats_gibrat_nnlf, _F_stats_gompertz_pdf, _F_stats_gompertz_logpdf, _F_stats_gompertz_cdf, _F_stats_gompertz_logcdf, _F_stats_gompertz_sf, _F_stats_gompertz_logsf, _F_stats_gompertz_ppf, _F_stats_gompertz_isf, _F_stats_gompertz_mean, _F_stats_gompertz_var, _F_stats_gompertz_std, _F_stats_gompertz_median, _F_stats_gompertz_support, _F_stats_gompertz_interval, _F_stats_gompertz_stats, _F_stats_gompertz_moment, _F_stats_gompertz_entropy, _F_stats_gompertz_expect, _F_stats_gompertz_rvs, _F_stats_gompertz_fit, _F_stats_gompertz_nnlf, _F_stats_cramervonmises, _F_stats_cramervonmises_2samp, _F_stats_anderson_ksamp, _F_stats_epps_singleton_2samp, _F_stats_goodness_of_fit, _F_stats_gumbel_l_pdf, _F_stats_gumbel_l_logpdf, _F_stats_gumbel_l_cdf, _F_stats_gumbel_l_logcdf, _F_stats_gumbel_l_sf, _F_stats_gumbel_l_logsf, _F_stats_gumbel_l_ppf, _F_stats_gumbel_l_isf, _F_stats_gumbel_l_mean, _F_stats_gumbel_l_var, _F_stats_gumbel_l_std, _F_stats_gumbel_l_median, _F_stats_gumbel_l_support, _F_stats_gumbel_l_interval, _F_stats_gumbel_l_stats, _F_stats_gumbel_l_moment, _F_stats_gumbel_l_entropy, _F_stats_gumbel_l_expect, _F_stats_gumbel_l_rvs, _F_stats_gumbel_l_fit, _F_stats_gumbel_l_nnlf, _F_stats_gumbel_r_pdf, _F_stats_gumbel_r_logpdf, _F_stats_gumbel_r_cdf, _F_stats_gumbel_r_logcdf, _F_stats_gumbel_r_sf, _F_stats_gumbel_r_logsf, _F_stats_gumbel_r_ppf, _F_stats_gumbel_r_isf, _F_stats_gumbel_r_mean, _F_stats_gumbel_r_var, _F_stats_gumbel_r_std, _F_stats_gumbel_r_median, _F_stats_gumbel_r_support, _F_stats_gumbel_r_interval, _F_stats_gumbel_r_stats, _F_stats_gumbel_r_moment, _F_stats_gumbel_r_entropy, _F_stats_gumbel_r_expect, _F_stats_gumbel_r_rvs, _F_stats_gumbel_r_fit, _F_stats_gumbel_r_nnlf, _F_stats_halfcauchy_pdf, _F_stats_halfcauchy_logpdf, _F_stats_halfcauchy_cdf, _F_stats_halfcauchy_logcdf, _F_stats_halfcauchy_sf, _F_stats_halfcauchy_logsf, _F_stats_halfcauchy_ppf, _F_stats_halfcauchy_isf, _F_stats_halfcauchy_mean, _F_stats_halfcauchy_var, _F_stats_halfcauchy_std, _F_stats_halfcauchy_median, _F_stats_halfcauchy_support, _F_stats_halfcauchy_interval, _F_stats_halfcauchy_stats, _F_stats_halfcauchy_moment, _F_stats_halfcauchy_entropy, _F_stats_halfcauchy_expect, _F_stats_halfcauchy_rvs, _F_stats_halfcauchy_fit, _F_stats_halfcauchy_nnlf, _F_stats_halfgennorm_pdf, _F_stats_halfgennorm_logpdf, _F_stats_halfgennorm_cdf, _F_stats_halfgennorm_logcdf, _F_stats_halfgennorm_sf, _F_stats_halfgennorm_logsf, _F_stats_halfgennorm_ppf, _F_stats_halfgennorm_isf, _F_stats_halfgennorm_mean, _F_stats_halfgennorm_var, _F_stats_halfgennorm_std, _F_stats_halfgennorm_median, _F_stats_halfgennorm_support, _F_stats_halfgennorm_interval, _F_stats_halfgennorm_stats, _F_stats_halfgennorm_moment, _F_stats_halfgennorm_entropy, _F_stats_halfgennorm_expect, _F_stats_halfgennorm_rvs, _F_stats_halfgennorm_fit, _F_stats_halfgennorm_nnlf, _F_stats_halflogistic_pdf, _F_stats_halflogistic_logpdf, _F_stats_halflogistic_cdf, _F_stats_halflogistic_logcdf, _F_stats_halflogistic_sf, _F_stats_halflogistic_logsf, _F_stats_halflogistic_ppf, _F_stats_halflogistic_isf, _F_stats_halflogistic_mean, _F_stats_halflogistic_var, _F_stats_halflogistic_std, _F_stats_halflogistic_median, _F_stats_halflogistic_support, _F_stats_halflogistic_interval, _F_stats_halflogistic_stats, _F_stats_halflogistic_moment, _F_stats_halflogistic_entropy, _F_stats_halflogistic_expect, _F_stats_halflogistic_rvs, _F_stats_halflogistic_fit, _F_stats_halflogistic_nnlf, _F_stats_halfnorm_pdf, _F_stats_halfnorm_logpdf, _F_stats_halfnorm_cdf, _F_stats_halfnorm_logcdf, _F_stats_halfnorm_sf, _F_stats_halfnorm_logsf, _F_stats_halfnorm_ppf, _F_stats_halfnorm_isf, _F_stats_halfnorm_mean, _F_stats_halfnorm_var, _F_stats_halfnorm_std, _F_stats_halfnorm_median, _F_stats_halfnorm_support, _F_stats_halfnorm_interval, _F_stats_halfnorm_stats, _F_stats_halfnorm_moment, _F_stats_halfnorm_entropy, _F_stats_halfnorm_expect, _F_stats_halfnorm_rvs, _F_stats_halfnorm_fit, _F_stats_halfnorm_nnlf, _F_stats_hypergeom_pmf, _F_stats_hypergeom_logpmf, _F_stats_hypergeom_cdf, _F_stats_hypergeom_sf, _F_stats_hypergeom_ppf, _F_stats_hypergeom_mean, _F_stats_hypergeom_var, _F_stats_hypergeom_std, _F_stats_hypergeom_stats, _F_stats_hypsecant_pdf, _F_stats_hypsecant_logpdf, _F_stats_hypsecant_cdf, _F_stats_hypsecant_logcdf, _F_stats_hypsecant_sf, _F_stats_hypsecant_logsf, _F_stats_hypsecant_ppf, _F_stats_hypsecant_isf, _F_stats_hypsecant_mean, _F_stats_hypsecant_var, _F_stats_hypsecant_std, _F_stats_hypsecant_median, _F_stats_hypsecant_support, _F_stats_hypsecant_interval, _F_stats_hypsecant_stats, _F_stats_hypsecant_moment, _F_stats_hypsecant_entropy, _F_stats_hypsecant_expect, _F_stats_hypsecant_rvs, _F_stats_hypsecant_fit, _F_stats_hypsecant_nnlf, _F_stats_invgamma_pdf, _F_stats_invgamma_logpdf, _F_stats_invgamma_cdf, _F_stats_invgamma_logcdf, _F_stats_invgamma_sf, _F_stats_invgamma_logsf, _F_stats_invgamma_ppf, _F_stats_invgamma_isf, _F_stats_invgamma_mean, _F_stats_invgamma_var, _F_stats_invgamma_std, _F_stats_invgamma_median, _F_stats_invgamma_support, _F_stats_invgamma_interval, _F_stats_invgamma_stats, _F_stats_invgamma_moment, _F_stats_invgamma_entropy, _F_stats_invgamma_expect, _F_stats_invgamma_rvs, _F_stats_invgamma_fit, _F_stats_invgamma_nnlf, _F_stats_invgauss_pdf, _F_stats_invgauss_logpdf, _F_stats_invgauss_cdf, _F_stats_invgauss_logcdf, _F_stats_invgauss_sf, _F_stats_invgauss_logsf, _F_stats_invgauss_ppf, _F_stats_invgauss_isf, _F_stats_invgauss_mean, _F_stats_invgauss_var, _F_stats_invgauss_std, _F_stats_invgauss_median, _F_stats_invgauss_support, _F_stats_invgauss_interval, _F_stats_invgauss_stats, _F_stats_invgauss_moment, _F_stats_invgauss_entropy, _F_stats_invgauss_expect, _F_stats_invgauss_rvs, _F_stats_invgauss_fit, _F_stats_invgauss_nnlf, _F_stats_invweibull_pdf, _F_stats_invweibull_logpdf, _F_stats_invweibull_cdf, _F_stats_invweibull_logcdf, _F_stats_invweibull_sf, _F_stats_invweibull_logsf, _F_stats_invweibull_ppf, _F_stats_invweibull_isf, _F_stats_invweibull_mean, _F_stats_invweibull_var, _F_stats_invweibull_std, _F_stats_invweibull_median, _F_stats_invweibull_support, _F_stats_invweibull_interval, _F_stats_invweibull_stats, _F_stats_invweibull_moment, _F_stats_invweibull_entropy, _F_stats_invweibull_expect, _F_stats_invweibull_rvs, _F_stats_invweibull_fit, _F_stats_invweibull_nnlf, _F_stats_invwishart_pdf, _F_stats_invwishart_logpdf, _F_stats_invwishart_mode, _F_stats_invwishart_rvs, _F_stats_invwishart_entropy, _F_stats_invwishart_mean, _F_stats_invwishart_var, _F_stats_irwinhall_pdf, _F_stats_irwinhall_logpdf, _F_stats_irwinhall_cdf, _F_stats_irwinhall_logcdf, _F_stats_irwinhall_sf, _F_stats_irwinhall_logsf, _F_stats_irwinhall_ppf, _F_stats_irwinhall_isf, _F_stats_irwinhall_mean, _F_stats_irwinhall_var, _F_stats_irwinhall_std, _F_stats_irwinhall_median, _F_stats_irwinhall_support, _F_stats_irwinhall_interval, _F_stats_irwinhall_stats, _F_stats_irwinhall_moment, _F_stats_irwinhall_entropy, _F_stats_irwinhall_expect, _F_stats_irwinhall_rvs, _F_stats_irwinhall_nnlf, _F_stats_jf_skew_t_pdf, _F_stats_jf_skew_t_logpdf, _F_stats_jf_skew_t_cdf, _F_stats_jf_skew_t_logcdf, _F_stats_jf_skew_t_sf, _F_stats_jf_skew_t_logsf, _F_stats_jf_skew_t_ppf, _F_stats_jf_skew_t_isf, _F_stats_jf_skew_t_mean, _F_stats_jf_skew_t_var, _F_stats_jf_skew_t_std, _F_stats_jf_skew_t_median, _F_stats_jf_skew_t_support, _F_stats_jf_skew_t_interval, _F_stats_jf_skew_t_stats, _F_stats_jf_skew_t_moment, _F_stats_jf_skew_t_entropy, _F_stats_jf_skew_t_expect, _F_stats_jf_skew_t_rvs, _F_stats_jf_skew_t_fit, _F_stats_jf_skew_t_nnlf, _F_stats_johnsonsb_pdf, _F_stats_johnsonsb_logpdf, _F_stats_johnsonsb_cdf, _F_stats_johnsonsb_logcdf, _F_stats_johnsonsb_sf, _F_stats_johnsonsb_logsf, _F_stats_johnsonsb_ppf, _F_stats_johnsonsb_isf, _F_stats_johnsonsb_mean, _F_stats_johnsonsb_var, _F_stats_johnsonsb_std, _F_stats_johnsonsb_median, _F_stats_johnsonsb_support, _F_stats_johnsonsb_interval, _F_stats_johnsonsb_stats, _F_stats_johnsonsb_moment, _F_stats_johnsonsb_entropy, _F_stats_johnsonsb_expect, _F_stats_johnsonsb_rvs, _F_stats_johnsonsb_fit, _F_stats_johnsonsb_nnlf, _F_stats_johnsonsu_pdf, _F_stats_johnsonsu_logpdf, _F_stats_johnsonsu_cdf, _F_stats_johnsonsu_logcdf, _F_stats_johnsonsu_sf, _F_stats_johnsonsu_logsf, _F_stats_johnsonsu_ppf, _F_stats_johnsonsu_isf, _F_stats_johnsonsu_mean, _F_stats_johnsonsu_var, _F_stats_johnsonsu_std, _F_stats_johnsonsu_median, _F_stats_johnsonsu_support, _F_stats_johnsonsu_interval, _F_stats_johnsonsu_stats, _F_stats_johnsonsu_moment, _F_stats_johnsonsu_entropy, _F_stats_johnsonsu_expect, _F_stats_johnsonsu_rvs, _F_stats_johnsonsu_fit, _F_stats_johnsonsu_nnlf, _F_stats_kappa3_pdf, _F_stats_kappa3_logpdf, _F_stats_kappa3_cdf, _F_stats_kappa3_logcdf, _F_stats_kappa3_sf, _F_stats_kappa3_logsf, _F_stats_kappa3_ppf, _F_stats_kappa3_isf, _F_stats_kappa3_mean, _F_stats_kappa3_var, _F_stats_kappa3_std, _F_stats_kappa3_median, _F_stats_kappa3_support, _F_stats_kappa3_interval, _F_stats_kappa3_stats, _F_stats_kappa3_moment, _F_stats_kappa3_entropy, _F_stats_kappa3_expect, _F_stats_kappa3_rvs, _F_stats_kappa3_fit, _F_stats_kappa3_nnlf, _F_stats_kappa4_pdf, _F_stats_kappa4_logpdf, _F_stats_kappa4_cdf, _F_stats_kappa4_logcdf, _F_stats_kappa4_sf, _F_stats_kappa4_logsf, _F_stats_kappa4_ppf, _F_stats_kappa4_isf, _F_stats_kappa4_mean, _F_stats_kappa4_var, _F_stats_kappa4_std, _F_stats_kappa4_median, _F_stats_kappa4_support, _F_stats_kappa4_interval, _F_stats_kappa4_stats, _F_stats_kappa4_moment, _F_stats_kappa4_entropy, _F_stats_kappa4_expect, _F_stats_kappa4_rvs, _F_stats_kappa4_fit, _F_stats_kappa4_nnlf, _F_stats_gaussian_kde_fit, _F_stats_gaussian_kde_set_bandwidth, _F_stats_gaussian_kde_marginal, _F_stats_gaussian_kde_evaluate, _F_stats_gaussian_kde_logpdf, _F_stats_gaussian_kde_integrate_box_1d, _F_stats_gaussian_kde_integrate_box, _F_stats_gaussian_kde_integrate_gaussian, _F_stats_gaussian_kde_integrate_kde, _F_stats_gaussian_kde_resample, _F_stats_gaussian_kde_covariance_factor, _F_stats_gaussian_kde_inv_cov, _F_stats_gaussian_kde_n, _F_stats_gaussian_kde_scotts_factor, _F_stats_gaussian_kde_silverman_factor, _F_stats_sobol_indices, _F_stats_ksone_pdf, _F_stats_ksone_logpdf, _F_stats_ksone_cdf, _F_stats_ksone_logcdf, _F_stats_ksone_sf, _F_stats_ksone_logsf, _F_stats_ksone_ppf, _F_stats_ksone_isf, _F_stats_ksone_mean, _F_stats_ksone_var, _F_stats_ksone_std, _F_stats_ksone_median, _F_stats_ksone_support, _F_stats_ksone_interval, _F_stats_ksone_stats, _F_stats_ksone_moment, _F_stats_ksone_entropy, _F_stats_ksone_expect, _F_stats_ksone_rvs, _F_stats_ksone_fit, _F_stats_ksone_nnlf, _F_stats_kstwo_pdf, _F_stats_kstwo_logpdf, _F_stats_kstwo_cdf, _F_stats_kstwo_logcdf, _F_stats_kstwo_sf, _F_stats_kstwo_logsf, _F_stats_kstwo_ppf, _F_stats_kstwo_isf, _F_stats_kstwo_mean, _F_stats_kstwo_var, _F_stats_kstwo_std, _F_stats_kstwo_median, _F_stats_kstwo_support, _F_stats_kstwo_interval, _F_stats_kstwo_stats, _F_stats_kstwo_moment, _F_stats_kstwo_entropy, _F_stats_kstwo_expect, _F_stats_kstwo_rvs, _F_stats_kstwo_fit, _F_stats_kstwo_nnlf, _F_stats_kstwobign_pdf, _F_stats_kstwobign_logpdf, _F_stats_kstwobign_cdf, _F_stats_kstwobign_logcdf, _F_stats_kstwobign_sf, _F_stats_kstwobign_logsf, _F_stats_kstwobign_ppf, _F_stats_kstwobign_isf, _F_stats_kstwobign_mean, _F_stats_kstwobign_var, _F_stats_kstwobign_std, _F_stats_kstwobign_median, _F_stats_kstwobign_support, _F_stats_kstwobign_interval, _F_stats_kstwobign_stats, _F_stats_kstwobign_moment, _F_stats_kstwobign_entropy, _F_stats_kstwobign_expect, _F_stats_kstwobign_rvs, _F_stats_kstwobign_fit, _F_stats_kstwobign_nnlf, _F_stats_landau_pdf, _F_stats_landau_logpdf, _F_stats_landau_cdf, _F_stats_landau_logcdf, _F_stats_landau_sf, _F_stats_landau_logsf, _F_stats_landau_ppf, _F_stats_landau_isf, _F_stats_landau_mean, _F_stats_landau_var, _F_stats_landau_std, _F_stats_landau_median, _F_stats_landau_support, _F_stats_landau_interval, _F_stats_landau_stats, _F_stats_landau_moment, _F_stats_landau_entropy, _F_stats_landau_expect, _F_stats_landau_rvs, _F_stats_landau_fit, _F_stats_landau_nnlf, _F_stats_laplace_pdf, _F_stats_laplace_logpdf, _F_stats_laplace_cdf, _F_stats_laplace_logcdf, _F_stats_laplace_sf, _F_stats_laplace_logsf, _F_stats_laplace_ppf, _F_stats_laplace_isf, _F_stats_laplace_mean, _F_stats_laplace_var, _F_stats_laplace_std, _F_stats_laplace_median, _F_stats_laplace_support, _F_stats_laplace_interval, _F_stats_laplace_stats, _F_stats_laplace_moment, _F_stats_laplace_entropy, _F_stats_laplace_expect, _F_stats_laplace_rvs, _F_stats_laplace_asymmetric_pdf, _F_stats_laplace_asymmetric_logpdf, _F_stats_laplace_asymmetric_cdf, _F_stats_laplace_asymmetric_logcdf, _F_stats_laplace_asymmetric_sf, _F_stats_laplace_asymmetric_logsf, _F_stats_laplace_asymmetric_ppf, _F_stats_laplace_asymmetric_isf, _F_stats_laplace_asymmetric_mean, _F_stats_laplace_asymmetric_var, _F_stats_laplace_asymmetric_std, _F_stats_laplace_asymmetric_median, _F_stats_laplace_asymmetric_support, _F_stats_laplace_asymmetric_interval, _F_stats_laplace_asymmetric_stats, _F_stats_laplace_asymmetric_moment, _F_stats_laplace_asymmetric_entropy, _F_stats_laplace_asymmetric_expect, _F_stats_laplace_asymmetric_rvs, _F_stats_laplace_asymmetric_fit, _F_stats_laplace_asymmetric_nnlf, _F_stats_laplace_fit, _F_stats_laplace_nnlf, _F_stats_levy_pdf, _F_stats_levy_logpdf, _F_stats_levy_cdf, _F_stats_levy_logcdf, _F_stats_levy_sf, _F_stats_levy_logsf, _F_stats_levy_ppf, _F_stats_levy_isf, _F_stats_levy_mean, _F_stats_levy_var, _F_stats_levy_std, _F_stats_levy_median, _F_stats_levy_support, _F_stats_levy_interval, _F_stats_levy_stats, _F_stats_levy_moment, _F_stats_levy_entropy, _F_stats_levy_expect, _F_stats_levy_rvs, _F_stats_levy_fit, _F_stats_levy_nnlf, _F_stats_levy_l_pdf, _F_stats_levy_l_logpdf, _F_stats_levy_l_cdf, _F_stats_levy_l_logcdf, _F_stats_levy_l_sf, _F_stats_levy_l_logsf, _F_stats_levy_l_ppf, _F_stats_levy_l_isf, _F_stats_levy_l_mean, _F_stats_levy_l_var, _F_stats_levy_l_std, _F_stats_levy_l_median, _F_stats_levy_l_support, _F_stats_levy_l_interval, _F_stats_levy_l_stats, _F_stats_levy_l_moment, _F_stats_levy_l_entropy, _F_stats_levy_l_expect, _F_stats_levy_l_rvs, _F_stats_levy_l_fit, _F_stats_levy_l_nnlf, _F_stats_levy_stable_pdf, _F_stats_levy_stable_logpdf, _F_stats_levy_stable_cdf, _F_stats_levy_stable_logcdf, _F_stats_levy_stable_sf, _F_stats_levy_stable_logsf, _F_stats_levy_stable_ppf, _F_stats_levy_stable_isf, _F_stats_levy_stable_mean, _F_stats_levy_stable_var, _F_stats_levy_stable_std, _F_stats_levy_stable_median, _F_stats_levy_stable_support, _F_stats_levy_stable_interval, _F_stats_levy_stable_stats, _F_stats_levy_stable_moment, _F_stats_levy_stable_entropy, _F_stats_levy_stable_expect, _F_stats_levy_stable_rvs, _F_stats_levy_stable_fit, _F_stats_levy_stable_nnlf, _F_stats_loggamma_pdf, _F_stats_loggamma_logpdf, _F_stats_loggamma_cdf, _F_stats_loggamma_logcdf, _F_stats_loggamma_sf, _F_stats_loggamma_logsf, _F_stats_loggamma_ppf, _F_stats_loggamma_isf, _F_stats_loggamma_mean, _F_stats_loggamma_var, _F_stats_loggamma_std, _F_stats_loggamma_median, _F_stats_loggamma_support, _F_stats_loggamma_interval, _F_stats_loggamma_stats, _F_stats_loggamma_moment, _F_stats_loggamma_entropy, _F_stats_loggamma_expect, _F_stats_loggamma_rvs, _F_stats_loggamma_fit, _F_stats_loggamma_nnlf, _F_stats_logistic_pdf, _F_stats_logistic_logpdf, _F_stats_logistic_cdf, _F_stats_logistic_logcdf, _F_stats_logistic_sf, _F_stats_logistic_logsf, _F_stats_logistic_ppf, _F_stats_logistic_isf, _F_stats_logistic_mean, _F_stats_logistic_var, _F_stats_logistic_std, _F_stats_logistic_median, _F_stats_logistic_support, _F_stats_logistic_interval, _F_stats_logistic_stats, _F_stats_logistic_moment, _F_stats_logistic_entropy, _F_stats_logistic_expect, _F_stats_logistic_rvs, _F_stats_logistic_fit, _F_stats_logistic_nnlf, _F_stats_loglaplace_pdf, _F_stats_loglaplace_logpdf, _F_stats_loglaplace_cdf, _F_stats_loglaplace_logcdf, _F_stats_loglaplace_sf, _F_stats_loglaplace_logsf, _F_stats_loglaplace_ppf, _F_stats_loglaplace_isf, _F_stats_loglaplace_mean, _F_stats_loglaplace_var, _F_stats_loglaplace_std, _F_stats_loglaplace_median, _F_stats_loglaplace_support, _F_stats_loglaplace_interval, _F_stats_loglaplace_stats, _F_stats_loglaplace_moment, _F_stats_loglaplace_entropy, _F_stats_loglaplace_expect, _F_stats_loglaplace_rvs, _F_stats_loglaplace_fit, _F_stats_loglaplace_nnlf, _F_stats_lognorm_pdf, _F_stats_lognorm_logpdf, _F_stats_lognorm_cdf, _F_stats_lognorm_logcdf, _F_stats_lognorm_sf, _F_stats_lognorm_logsf, _F_stats_lognorm_ppf, _F_stats_lognorm_isf, _F_stats_lognorm_mean, _F_stats_lognorm_var, _F_stats_lognorm_std, _F_stats_lognorm_median, _F_stats_lognorm_support, _F_stats_lognorm_interval, _F_stats_lognorm_stats, _F_stats_lognorm_moment, _F_stats_lognorm_entropy, _F_stats_lognorm_expect, _F_stats_lognorm_rvs, _F_stats_lognorm_fit, _F_stats_lognorm_nnlf, _F_stats_logser_pmf, _F_stats_logser_logpmf, _F_stats_logser_cdf, _F_stats_logser_sf, _F_stats_logser_ppf, _F_stats_logser_mean, _F_stats_logser_var, _F_stats_logser_std, _F_stats_logser_stats, _F_stats_loguniform_pdf, _F_stats_loguniform_logpdf, _F_stats_loguniform_cdf, _F_stats_loguniform_logcdf, _F_stats_loguniform_sf, _F_stats_loguniform_logsf, _F_stats_loguniform_ppf, _F_stats_loguniform_isf, _F_stats_loguniform_mean, _F_stats_loguniform_var, _F_stats_loguniform_std, _F_stats_loguniform_median, _F_stats_loguniform_support, _F_stats_loguniform_interval, _F_stats_loguniform_stats, _F_stats_loguniform_moment, _F_stats_loguniform_entropy, _F_stats_loguniform_expect, _F_stats_loguniform_rvs, _F_stats_loguniform_fit, _F_stats_loguniform_nnlf, _F_stats_lomax_pdf, _F_stats_lomax_logpdf, _F_stats_lomax_cdf, _F_stats_lomax_logcdf, _F_stats_lomax_sf, _F_stats_lomax_logsf, _F_stats_lomax_ppf, _F_stats_lomax_isf, _F_stats_lomax_mean, _F_stats_lomax_var, _F_stats_lomax_std, _F_stats_lomax_median, _F_stats_lomax_support, _F_stats_lomax_interval, _F_stats_lomax_stats, _F_stats_lomax_moment, _F_stats_lomax_entropy, _F_stats_lomax_expect, _F_stats_lomax_rvs, _F_stats_lomax_fit, _F_stats_lomax_nnlf, _F_stats_matrix_normal_pdf, _F_stats_matrix_normal_logpdf, _F_stats_matrix_normal_rvs, _F_stats_matrix_normal_entropy, _F_stats_matrix_t_pdf, _F_stats_matrix_t_logpdf, _F_stats_matrix_t_rvs, _F_stats_maxwell_pdf, _F_stats_maxwell_logpdf, _F_stats_maxwell_cdf, _F_stats_maxwell_logcdf, _F_stats_maxwell_sf, _F_stats_maxwell_logsf, _F_stats_maxwell_ppf, _F_stats_maxwell_isf, _F_stats_maxwell_mean, _F_stats_maxwell_var, _F_stats_maxwell_std, _F_stats_maxwell_median, _F_stats_maxwell_support, _F_stats_maxwell_interval, _F_stats_maxwell_stats, _F_stats_maxwell_moment, _F_stats_maxwell_entropy, _F_stats_maxwell_expect, _F_stats_maxwell_rvs, _F_stats_maxwell_fit, _F_stats_maxwell_nnlf, _F_stats_mielke_pdf, _F_stats_mielke_logpdf, _F_stats_mielke_cdf, _F_stats_mielke_logcdf, _F_stats_mielke_sf, _F_stats_mielke_logsf, _F_stats_mielke_ppf, _F_stats_mielke_isf, _F_stats_mielke_mean, _F_stats_mielke_var, _F_stats_mielke_std, _F_stats_mielke_median, _F_stats_mielke_support, _F_stats_mielke_interval, _F_stats_mielke_stats, _F_stats_mielke_moment, _F_stats_mielke_entropy, _F_stats_mielke_expect, _F_stats_mielke_rvs, _F_stats_mielke_fit, _F_stats_mielke_nnlf, _F_stats_moyal_pdf, _F_stats_moyal_logpdf, _F_stats_moyal_cdf, _F_stats_moyal_logcdf, _F_stats_moyal_sf, _F_stats_moyal_logsf, _F_stats_moyal_ppf, _F_stats_moyal_isf, _F_stats_moyal_mean, _F_stats_moyal_var, _F_stats_moyal_std, _F_stats_moyal_median, _F_stats_moyal_support, _F_stats_moyal_interval, _F_stats_moyal_stats, _F_stats_moyal_moment, _F_stats_moyal_entropy, _F_stats_moyal_expect, _F_stats_moyal_rvs, _F_stats_moyal_fit, _F_stats_moyal_nnlf, _F_stats_multinomial_pmf, _F_stats_multinomial_logpmf, _F_stats_multinomial_rvs, _F_stats_multinomial_entropy, _F_stats_multinomial_mean, _F_stats_multinomial_cov, _F_stats_tukey_hsd, _F_stats_dunnett, _F_stats_tukey_hsd_confidence_interval, _F_stats_dunnett_confidence_interval, _F_stats_multivariate_hypergeom_pmf, _F_stats_multivariate_hypergeom_logpmf, _F_stats_multivariate_hypergeom_rvs, _F_stats_multivariate_hypergeom_mean, _F_stats_multivariate_hypergeom_var, _F_stats_multivariate_hypergeom_cov, _F_stats_multivariate_normal_pdf, _F_stats_multivariate_normal_logpdf, _F_stats_multivariate_normal_cdf, _F_stats_multivariate_normal_rvs, _F_stats_multivariate_normal_entropy, _F_stats_multivariate_t_pdf, _F_stats_multivariate_t_logpdf, _F_stats_multivariate_t_cdf, _F_stats_multivariate_t_rvs, _F_stats_multivariate_t_entropy, _F_stats_nakagami_pdf, _F_stats_nakagami_logpdf, _F_stats_nakagami_cdf, _F_stats_nakagami_logcdf, _F_stats_nakagami_sf, _F_stats_nakagami_logsf, _F_stats_nakagami_ppf, _F_stats_nakagami_isf, _F_stats_nakagami_mean, _F_stats_nakagami_var, _F_stats_nakagami_std, _F_stats_nakagami_median, _F_stats_nakagami_support, _F_stats_nakagami_interval, _F_stats_nakagami_stats, _F_stats_nakagami_moment, _F_stats_nakagami_entropy, _F_stats_nakagami_expect, _F_stats_nakagami_rvs, _F_stats_nakagami_fit, _F_stats_nakagami_nnlf, _F_stats_nbinom_pmf, _F_stats_nbinom_logpmf, _F_stats_nbinom_cdf, _F_stats_nbinom_sf, _F_stats_nbinom_ppf, _F_stats_nbinom_mean, _F_stats_nbinom_var, _F_stats_nbinom_std, _F_stats_nbinom_stats, _F_stats_ncf_pdf, _F_stats_ncf_logpdf, _F_stats_ncf_cdf, _F_stats_ncf_logcdf, _F_stats_ncf_sf, _F_stats_ncf_logsf, _F_stats_ncf_ppf, _F_stats_ncf_isf, _F_stats_ncf_mean, _F_stats_ncf_var, _F_stats_ncf_std, _F_stats_ncf_median, _F_stats_ncf_support, _F_stats_ncf_interval, _F_stats_ncf_stats, _F_stats_ncf_moment, _F_stats_ncf_entropy, _F_stats_ncf_expect, _F_stats_ncf_rvs, _F_stats_ncf_fit, _F_stats_ncf_nnlf, _F_stats_nchypergeom_fisher_pmf, _F_stats_nchypergeom_fisher_logpmf, _F_stats_nchypergeom_fisher_cdf, _F_stats_nchypergeom_fisher_sf, _F_stats_nchypergeom_fisher_ppf, _F_stats_nchypergeom_fisher_mean, _F_stats_nchypergeom_fisher_var, _F_stats_nchypergeom_fisher_std, _F_stats_nchypergeom_fisher_stats, _F_stats_nchypergeom_wallenius_pmf, _F_stats_nchypergeom_wallenius_logpmf, _F_stats_nchypergeom_wallenius_cdf, _F_stats_nchypergeom_wallenius_sf, _F_stats_nchypergeom_wallenius_ppf, _F_stats_nchypergeom_wallenius_mean, _F_stats_nchypergeom_wallenius_var, _F_stats_nchypergeom_wallenius_std, _F_stats_nchypergeom_wallenius_stats, _F_stats_nct_pdf, _F_stats_nct_logpdf, _F_stats_nct_cdf, _F_stats_nct_logcdf, _F_stats_nct_sf, _F_stats_nct_logsf, _F_stats_nct_ppf, _F_stats_nct_isf, _F_stats_nct_mean, _F_stats_nct_var, _F_stats_nct_std, _F_stats_nct_median, _F_stats_nct_support, _F_stats_nct_interval, _F_stats_nct_stats, _F_stats_nct_moment, _F_stats_nct_entropy, _F_stats_nct_expect, _F_stats_nct_rvs, _F_stats_nct_fit, _F_stats_nct_nnlf, _F_stats_ncx2_pdf, _F_stats_ncx2_logpdf, _F_stats_ncx2_cdf, _F_stats_ncx2_logcdf, _F_stats_ncx2_sf, _F_stats_ncx2_logsf, _F_stats_ncx2_ppf, _F_stats_ncx2_isf, _F_stats_ncx2_mean, _F_stats_ncx2_var, _F_stats_ncx2_std, _F_stats_ncx2_median, _F_stats_ncx2_support, _F_stats_ncx2_interval, _F_stats_ncx2_stats, _F_stats_ncx2_moment, _F_stats_ncx2_entropy, _F_stats_ncx2_expect, _F_stats_ncx2_rvs, _F_stats_ncx2_fit, _F_stats_ncx2_nnlf, _F_stats_nhypergeom_pmf, _F_stats_nhypergeom_logpmf, _F_stats_nhypergeom_cdf, _F_stats_nhypergeom_sf, _F_stats_nhypergeom_ppf, _F_stats_nhypergeom_mean, _F_stats_nhypergeom_var, _F_stats_nhypergeom_std, _F_stats_nhypergeom_stats, _F_stats_norm_cdf, _F_stats_norm_sf, _F_stats_norm_logcdf, _F_stats_norm_logsf, _F_stats_norm_ppf, _F_stats_norm_isf, _F_stats_norm_pdf, _F_stats_norm_logpdf, _F_stats_norm_fit, _F_stats_norm_nnlf, _F_stats_norm_mean, _F_stats_norm_var, _F_stats_norm_std, _F_stats_norm_median, _F_stats_norm_support, _F_stats_norm_interval, _F_stats_norm_stats, _F_stats_norm_moment, _F_stats_norm_entropy, _F_stats_norm_expect, _F_stats_norm_rvs, _F_stats_normal_inverse_gamma_pdf, _F_stats_normal_inverse_gamma_logpdf, _F_stats_normal_inverse_gamma_mean, _F_stats_normal_inverse_gamma_var, _F_stats_normal_inverse_gamma_rvs, _F_stats_norminvgauss_pdf, _F_stats_norminvgauss_logpdf, _F_stats_norminvgauss_cdf, _F_stats_norminvgauss_logcdf, _F_stats_norminvgauss_sf, _F_stats_norminvgauss_logsf, _F_stats_norminvgauss_ppf, _F_stats_norminvgauss_isf, _F_stats_norminvgauss_mean, _F_stats_norminvgauss_var, _F_stats_norminvgauss_std, _F_stats_norminvgauss_median, _F_stats_norminvgauss_support, _F_stats_norminvgauss_interval, _F_stats_norminvgauss_stats, _F_stats_norminvgauss_moment, _F_stats_norminvgauss_entropy, _F_stats_norminvgauss_expect, _F_stats_norminvgauss_rvs, _F_stats_norminvgauss_fit, _F_stats_norminvgauss_nnlf, _F_stats_quantile, _F_stats_estimated_cdf, _F_stats_spearmanrho, _F_stats_bws_test, _F_stats_monte_carlo_test, _F_stats_multiscale_graphcorr, _F_stats_fit, _F_stats_fit_nllf, _F_stats_distribution_pdf, _F_stats_distribution_logpdf, _F_stats_distribution_pmf, _F_stats_distribution_logpmf, _F_stats_distribution_cdf, _F_stats_distribution_logcdf, _F_stats_distribution_ccdf, _F_stats_distribution_logccdf, _F_stats_distribution_icdf, _F_stats_distribution_ilogcdf, _F_stats_distribution_iccdf, _F_stats_distribution_ilogccdf, _F_stats_distribution_mode, _F_stats_distribution_median, _F_stats_distribution_mean, _F_stats_distribution_variance, _F_stats_distribution_standard_deviation, _F_stats_distribution_skewness, _F_stats_distribution_kurtosis, _F_stats_distribution_moment, _F_stats_distribution_entropy, _F_stats_distribution_logentropy, _F_stats_distribution_support, _F_stats_distribution_sample, _F_stats_distribution_stats, _F_stats_distribution_interval, _F_stats_distribution_expect, _F_stats_distribution_rvs, _F_stats_normal_distribution, _F_stats_uniform_distribution, _F_stats_logistic_distribution, _F_stats_binomial_distribution, _F_stats_make_distribution, _F_stats_mixture_distribution, _F_stats_histogram_distribution, _F_stats_discrete_distribution, _F_stats_censored_data, _F_stats_right_censored, _F_stats_left_censored, _F_stats_interval_censored, _F_stats_num_censored, _F_stats_truncate, _F_stats_order_statistic, _F_stats_abs, _F_stats_exp, _F_stats_log, _F_stats_distribution_add, _F_stats_distribution_subtract, _F_stats_distribution_subtract_from, _F_stats_distribution_multiply, _F_stats_distribution_divide, _F_stats_distribution_divide_into, _F_stats_distribution_negative, _F_stats_distribution_power, _F_stats_distribution_power_of, _F_stats_ortho_group_rvs, _F_stats_ttest_ind_from_stats, _F_stats_quantile_test, _F_stats_median_test, _F_stats_brunnermunzel, _F_stats_mood, _F_stats_ansari, _F_stats_linregress, _F_stats_pointbiserialr, _F_stats_theilslopes, _F_stats_siegelslopes, _F_stats_pareto_pdf, _F_stats_pareto_logpdf, _F_stats_pareto_cdf, _F_stats_pareto_logcdf, _F_stats_pareto_sf, _F_stats_pareto_logsf, _F_stats_pareto_ppf, _F_stats_pareto_isf, _F_stats_pareto_mean, _F_stats_pareto_var, _F_stats_pareto_std, _F_stats_pareto_median, _F_stats_pareto_support, _F_stats_pareto_interval, _F_stats_pareto_stats, _F_stats_pareto_moment, _F_stats_pareto_entropy, _F_stats_pareto_expect, _F_stats_pareto_rvs, _F_stats_pareto_fit, _F_stats_pareto_nnlf, _F_stats_pearson3_pdf, _F_stats_pearson3_logpdf, _F_stats_pearson3_cdf, _F_stats_pearson3_logcdf, _F_stats_pearson3_sf, _F_stats_pearson3_logsf, _F_stats_pearson3_ppf, _F_stats_pearson3_isf, _F_stats_pearson3_mean, _F_stats_pearson3_var, _F_stats_pearson3_std, _F_stats_pearson3_median, _F_stats_pearson3_support, _F_stats_pearson3_interval, _F_stats_pearson3_stats, _F_stats_pearson3_moment, _F_stats_pearson3_entropy, _F_stats_pearson3_expect, _F_stats_pearson3_rvs, _F_stats_pearson3_fit, _F_stats_pearson3_nnlf, _F_stats_planck_pmf, _F_stats_planck_logpmf, _F_stats_planck_cdf, _F_stats_planck_sf, _F_stats_planck_ppf, _F_stats_planck_mean, _F_stats_planck_var, _F_stats_planck_std, _F_stats_planck_stats, _F_stats_poisson_pmf, _F_stats_poisson_logpmf, _F_stats_poisson_cdf, _F_stats_poisson_sf, _F_stats_poisson_ppf, _F_stats_poisson_binom_pmf, _F_stats_poisson_binom_logpmf, _F_stats_poisson_binom_cdf, _F_stats_poisson_binom_sf, _F_stats_poisson_binom_ppf, _F_stats_poisson_binom_mean, _F_stats_poisson_binom_var, _F_stats_poisson_binom_std, _F_stats_poisson_binom_stats, _F_stats_poisson_mean, _F_stats_poisson_var, _F_stats_poisson_std, _F_stats_poisson_stats, _F_stats_powerlaw_pdf, _F_stats_powerlaw_logpdf, _F_stats_powerlaw_cdf, _F_stats_powerlaw_logcdf, _F_stats_powerlaw_sf, _F_stats_powerlaw_logsf, _F_stats_powerlaw_ppf, _F_stats_powerlaw_isf, _F_stats_powerlaw_mean, _F_stats_powerlaw_var, _F_stats_powerlaw_std, _F_stats_powerlaw_median, _F_stats_powerlaw_support, _F_stats_powerlaw_interval, _F_stats_powerlaw_stats, _F_stats_powerlaw_moment, _F_stats_powerlaw_entropy, _F_stats_powerlaw_expect, _F_stats_powerlaw_rvs, _F_stats_powerlaw_fit, _F_stats_powerlaw_nnlf, _F_stats_powerlognorm_pdf, _F_stats_powerlognorm_logpdf, _F_stats_powerlognorm_cdf, _F_stats_powerlognorm_logcdf, _F_stats_powerlognorm_sf, _F_stats_powerlognorm_logsf, _F_stats_powerlognorm_ppf, _F_stats_powerlognorm_isf, _F_stats_powerlognorm_mean, _F_stats_powerlognorm_var, _F_stats_powerlognorm_std, _F_stats_powerlognorm_median, _F_stats_powerlognorm_support, _F_stats_powerlognorm_interval, _F_stats_powerlognorm_stats, _F_stats_powerlognorm_moment, _F_stats_powerlognorm_entropy, _F_stats_powerlognorm_expect, _F_stats_powerlognorm_rvs, _F_stats_powerlognorm_fit, _F_stats_powerlognorm_nnlf, _F_stats_powernorm_pdf, _F_stats_powernorm_logpdf, _F_stats_powernorm_cdf, _F_stats_powernorm_logcdf, _F_stats_powernorm_sf, _F_stats_powernorm_logsf, _F_stats_powernorm_ppf, _F_stats_powernorm_isf, _F_stats_powernorm_mean, _F_stats_powernorm_var, _F_stats_powernorm_std, _F_stats_powernorm_median, _F_stats_powernorm_support, _F_stats_powernorm_interval, _F_stats_powernorm_stats, _F_stats_powernorm_moment, _F_stats_powernorm_entropy, _F_stats_powernorm_expect, _F_stats_powernorm_rvs, _F_stats_powernorm_fit, _F_stats_powernorm_nnlf, _F_stats_qmc_scale, _F_stats_qmc_discrepancy, _F_stats_qmc_update_discrepancy, _F_stats_qmc_geometric_discrepancy, _F_stats_randint_pmf, _F_stats_randint_logpmf, _F_stats_randint_cdf, _F_stats_randint_sf, _F_stats_randint_ppf, _F_stats_randint_mean, _F_stats_randint_var, _F_stats_randint_std, _F_stats_randint_stats, _F_stats_random_correlation_rvs, _F_stats_random_table_pmf, _F_stats_random_table_logpmf, _F_stats_random_table_mean, _F_stats_random_table_rvs, _F_stats_page_trend_test, _F_stats_weightedtau, _F_stats_chatterjeexi, _F_stats_somersd, _F_stats_quantile_test_confidence_interval, _F_stats_rayleigh_pdf, _F_stats_rayleigh_logpdf, _F_stats_rayleigh_cdf, _F_stats_rayleigh_logcdf, _F_stats_rayleigh_sf, _F_stats_rayleigh_logsf, _F_stats_rayleigh_ppf, _F_stats_rayleigh_isf, _F_stats_rayleigh_mean, _F_stats_rayleigh_var, _F_stats_rayleigh_std, _F_stats_rayleigh_median, _F_stats_rayleigh_support, _F_stats_rayleigh_interval, _F_stats_rayleigh_stats, _F_stats_rayleigh_moment, _F_stats_rayleigh_entropy, _F_stats_rayleigh_expect, _F_stats_rayleigh_rvs, _F_stats_rayleigh_fit, _F_stats_rayleigh_nnlf, _F_stats_rdist_pdf, _F_stats_rdist_logpdf, _F_stats_rdist_cdf, _F_stats_rdist_logcdf, _F_stats_rdist_sf, _F_stats_rdist_logsf, _F_stats_rdist_ppf, _F_stats_rdist_isf, _F_stats_rdist_mean, _F_stats_rdist_var, _F_stats_rdist_std, _F_stats_rdist_median, _F_stats_rdist_support, _F_stats_rdist_interval, _F_stats_rdist_stats, _F_stats_rdist_moment, _F_stats_rdist_entropy, _F_stats_rdist_expect, _F_stats_rdist_rvs, _F_stats_rdist_fit, _F_stats_rdist_nnlf, _F_stats_recipinvgauss_pdf, _F_stats_recipinvgauss_logpdf, _F_stats_recipinvgauss_cdf, _F_stats_recipinvgauss_logcdf, _F_stats_recipinvgauss_sf, _F_stats_recipinvgauss_logsf, _F_stats_recipinvgauss_ppf, _F_stats_recipinvgauss_isf, _F_stats_recipinvgauss_mean, _F_stats_recipinvgauss_var, _F_stats_recipinvgauss_std, _F_stats_recipinvgauss_median, _F_stats_recipinvgauss_support, _F_stats_recipinvgauss_interval, _F_stats_recipinvgauss_stats, _F_stats_recipinvgauss_moment, _F_stats_recipinvgauss_entropy, _F_stats_recipinvgauss_expect, _F_stats_recipinvgauss_rvs, _F_stats_recipinvgauss_fit, _F_stats_recipinvgauss_nnlf, _F_stats_rel_breitwigner_pdf, _F_stats_rel_breitwigner_logpdf, _F_stats_rel_breitwigner_cdf, _F_stats_rel_breitwigner_logcdf, _F_stats_rel_breitwigner_sf, _F_stats_rel_breitwigner_logsf, _F_stats_rel_breitwigner_ppf, _F_stats_rel_breitwigner_isf, _F_stats_rel_breitwigner_mean, _F_stats_rel_breitwigner_var, _F_stats_rel_breitwigner_std, _F_stats_rel_breitwigner_median, _F_stats_rel_breitwigner_support, _F_stats_rel_breitwigner_interval, _F_stats_rel_breitwigner_stats, _F_stats_rel_breitwigner_moment, _F_stats_rel_breitwigner_entropy, _F_stats_rel_breitwigner_expect, _F_stats_rel_breitwigner_rvs, _F_stats_rel_breitwigner_fit, _F_stats_rel_breitwigner_nnlf, _F_stats_bootstrap, _F_stats_permutation_test, _F_stats_rice_pdf, _F_stats_rice_logpdf, _F_stats_rice_cdf, _F_stats_rice_logcdf, _F_stats_rice_sf, _F_stats_rice_logsf, _F_stats_rice_ppf, _F_stats_rice_isf, _F_stats_rice_mean, _F_stats_rice_var, _F_stats_rice_std, _F_stats_rice_median, _F_stats_rice_support, _F_stats_rice_interval, _F_stats_rice_stats, _F_stats_rice_moment, _F_stats_rice_entropy, _F_stats_rice_expect, _F_stats_rice_rvs, _F_stats_rice_fit, _F_stats_rice_nnlf, _F_stats_semicircular_pdf, _F_stats_semicircular_logpdf, _F_stats_semicircular_cdf, _F_stats_semicircular_logcdf, _F_stats_semicircular_sf, _F_stats_semicircular_logsf, _F_stats_semicircular_ppf, _F_stats_semicircular_isf, _F_stats_semicircular_mean, _F_stats_semicircular_var, _F_stats_semicircular_std, _F_stats_semicircular_median, _F_stats_semicircular_support, _F_stats_semicircular_interval, _F_stats_semicircular_stats, _F_stats_semicircular_moment, _F_stats_semicircular_entropy, _F_stats_semicircular_expect, _F_stats_semicircular_rvs, _F_stats_semicircular_fit, _F_stats_semicircular_nnlf, _F_stats_chisquare, _F_stats_power_divergence, _F_stats_combine_pvalues, _F_stats_entropy, _F_stats_differential_entropy, _F_stats_wasserstein_distance, _F_stats_wasserstein_distance_nd, _F_stats_energy_distance, _F_stats_percentileofscore, _F_stats_tiecorrect, _F_stats_skellam_pmf, _F_stats_skellam_logpmf, _F_stats_skellam_cdf, _F_stats_skellam_sf, _F_stats_skellam_ppf, _F_stats_skellam_mean, _F_stats_skellam_var, _F_stats_skellam_std, _F_stats_skellam_stats, _F_stats_skewcauchy_pdf, _F_stats_skewcauchy_logpdf, _F_stats_skewcauchy_cdf, _F_stats_skewcauchy_logcdf, _F_stats_skewcauchy_sf, _F_stats_skewcauchy_logsf, _F_stats_skewcauchy_ppf, _F_stats_skewcauchy_isf, _F_stats_skewcauchy_mean, _F_stats_skewcauchy_var, _F_stats_skewcauchy_std, _F_stats_skewcauchy_median, _F_stats_skewcauchy_support, _F_stats_skewcauchy_interval, _F_stats_skewcauchy_stats, _F_stats_skewcauchy_moment, _F_stats_skewcauchy_entropy, _F_stats_skewcauchy_expect, _F_stats_skewcauchy_rvs, _F_stats_skewcauchy_fit, _F_stats_skewcauchy_nnlf, _F_stats_skewnorm_pdf, _F_stats_skewnorm_logpdf, _F_stats_skewnorm_cdf, _F_stats_skewnorm_logcdf, _F_stats_skewnorm_sf, _F_stats_skewnorm_logsf, _F_stats_skewnorm_ppf, _F_stats_skewnorm_isf, _F_stats_skewnorm_mean, _F_stats_skewnorm_var, _F_stats_skewnorm_std, _F_stats_skewnorm_median, _F_stats_skewnorm_support, _F_stats_skewnorm_interval, _F_stats_skewnorm_stats, _F_stats_skewnorm_moment, _F_stats_skewnorm_entropy, _F_stats_skewnorm_expect, _F_stats_skewnorm_rvs, _F_stats_skewnorm_fit, _F_stats_skewnorm_nnlf, _F_stats_special_ortho_group_rvs, _F_stats_studentized_range_pdf, _F_stats_studentized_range_logpdf, _F_stats_studentized_range_cdf, _F_stats_studentized_range_logcdf, _F_stats_studentized_range_sf, _F_stats_studentized_range_logsf, _F_stats_studentized_range_ppf, _F_stats_studentized_range_isf, _F_stats_studentized_range_mean, _F_stats_studentized_range_var, _F_stats_studentized_range_std, _F_stats_studentized_range_median, _F_stats_studentized_range_support, _F_stats_studentized_range_interval, _F_stats_studentized_range_stats, _F_stats_studentized_range_moment, _F_stats_studentized_range_entropy, _F_stats_studentized_range_expect, _F_stats_studentized_range_rvs, _F_stats_studentized_range_fit, _F_stats_studentized_range_nnlf, _F_stats_gmean, _F_stats_hmean, _F_stats_pmean, _F_stats_tmean, _F_stats_tvar, _F_stats_tstd, _F_stats_tsem, _F_stats_tmin, _F_stats_tmax, _F_stats_moment, _F_stats_skew, _F_stats_kurtosis, _F_stats_variation, _F_stats_gstd, _F_stats_kstat, _F_stats_kstatvar, _F_stats_circmean, _F_stats_circvar, _F_stats_circstd, _F_stats_gzscore, _F_stats_zmap, _F_stats_mode, _F_stats_trim_mean, _F_stats_trimboth, _F_stats_trim1, _F_stats_median_abs_deviation, _F_stats_directional_stats, _F_stats_t_cdf, _F_stats_t_sf, _F_stats_t_logcdf, _F_stats_t_logsf, _F_stats_t_ppf, _F_stats_t_isf, _F_stats_t_pdf, _F_stats_t_logpdf, _F_stats_t_fit, _F_stats_t_nnlf, _F_stats_t_mean, _F_stats_t_var, _F_stats_t_std, _F_stats_t_median, _F_stats_t_support, _F_stats_t_interval, _F_stats_t_stats, _F_stats_t_moment, _F_stats_t_entropy, _F_stats_t_expect, _F_stats_t_rvs, _F_stats_kruskal, _F_stats_friedmanchisquare, _F_stats_alexandergovern, _F_stats_levene, _F_stats_bartlett, _F_stats_fligner, _F_stats_ks_1samp, _F_stats_kstest, _F_stats_shapiro, _F_stats_normaltest, _F_stats_skewtest, _F_stats_kurtosistest, _F_stats_jarque_bera, _F_stats_anderson, _F_stats_fisher_exact, _F_stats_barnard_exact, _F_stats_boschloo_exact, _F_stats_binomtest, _F_stats_binomtest_proportion_ci, _F_stats_boxcox, _F_stats_boxcox_llf, _F_stats_boxcox_normmax, _F_stats_boxcox_normplot, _F_stats_yeojohnson, _F_stats_yeojohnson_llf, _F_stats_yeojohnson_normmax, _F_stats_yeojohnson_normplot, _F_stats_probplot, _F_stats_ppcc_max, _F_stats_ppcc_plot, _F_stats_lmoment, _F_stats_expectile, _F_stats_bayes_mvs, _F_stats_mvsdist, _F_stats_obrientransform, _F_stats_sigmaclip, _F_stats_poisson_means_test, _F_stats_logrank, _F_stats_trapezoid_pdf, _F_stats_trapezoid_logpdf, _F_stats_trapezoid_cdf, _F_stats_trapezoid_logcdf, _F_stats_trapezoid_sf, _F_stats_trapezoid_logsf, _F_stats_trapezoid_ppf, _F_stats_trapezoid_isf, _F_stats_trapezoid_mean, _F_stats_trapezoid_var, _F_stats_trapezoid_std, _F_stats_trapezoid_median, _F_stats_trapezoid_support, _F_stats_trapezoid_interval, _F_stats_trapezoid_stats, _F_stats_trapezoid_moment, _F_stats_trapezoid_entropy, _F_stats_trapezoid_expect, _F_stats_trapezoid_rvs, _F_stats_trapezoid_fit, _F_stats_trapezoid_nnlf, _F_stats_triang_pdf, _F_stats_triang_logpdf, _F_stats_triang_cdf, _F_stats_triang_logcdf, _F_stats_triang_sf, _F_stats_triang_logsf, _F_stats_triang_ppf, _F_stats_triang_isf, _F_stats_triang_mean, _F_stats_triang_var, _F_stats_triang_std, _F_stats_triang_median, _F_stats_triang_support, _F_stats_triang_interval, _F_stats_triang_stats, _F_stats_triang_moment, _F_stats_triang_entropy, _F_stats_triang_expect, _F_stats_triang_rvs, _F_stats_triang_fit, _F_stats_triang_nnlf, _F_stats_truncexpon_pdf, _F_stats_truncexpon_logpdf, _F_stats_truncexpon_cdf, _F_stats_truncexpon_logcdf, _F_stats_truncexpon_sf, _F_stats_truncexpon_logsf, _F_stats_truncexpon_ppf, _F_stats_truncexpon_isf, _F_stats_truncexpon_mean, _F_stats_truncexpon_var, _F_stats_truncexpon_std, _F_stats_truncexpon_median, _F_stats_truncexpon_support, _F_stats_truncexpon_interval, _F_stats_truncexpon_stats, _F_stats_truncexpon_moment, _F_stats_truncexpon_entropy, _F_stats_truncexpon_expect, _F_stats_truncexpon_rvs, _F_stats_truncexpon_fit, _F_stats_truncexpon_nnlf, _F_stats_truncnorm_pdf, _F_stats_truncnorm_logpdf, _F_stats_truncnorm_cdf, _F_stats_truncnorm_logcdf, _F_stats_truncnorm_sf, _F_stats_truncnorm_logsf, _F_stats_truncnorm_ppf, _F_stats_truncnorm_isf, _F_stats_truncnorm_mean, _F_stats_truncnorm_var, _F_stats_truncnorm_std, _F_stats_truncnorm_median, _F_stats_truncnorm_support, _F_stats_truncnorm_interval, _F_stats_truncnorm_stats, _F_stats_truncnorm_moment, _F_stats_truncnorm_entropy, _F_stats_truncnorm_expect, _F_stats_truncnorm_rvs, _F_stats_truncnorm_fit, _F_stats_truncnorm_nnlf, _F_stats_truncpareto_pdf, _F_stats_truncpareto_logpdf, _F_stats_truncpareto_cdf, _F_stats_truncpareto_logcdf, _F_stats_truncpareto_sf, _F_stats_truncpareto_logsf, _F_stats_truncpareto_ppf, _F_stats_truncpareto_isf, _F_stats_truncpareto_mean, _F_stats_truncpareto_var, _F_stats_truncpareto_std, _F_stats_truncpareto_median, _F_stats_truncpareto_support, _F_stats_truncpareto_interval, _F_stats_truncpareto_stats, _F_stats_truncpareto_moment, _F_stats_truncpareto_entropy, _F_stats_truncpareto_expect, _F_stats_truncpareto_rvs, _F_stats_truncpareto_fit, _F_stats_truncpareto_nnlf, _F_stats_truncweibull_min_pdf, _F_stats_truncweibull_min_logpdf, _F_stats_truncweibull_min_cdf, _F_stats_truncweibull_min_logcdf, _F_stats_truncweibull_min_sf, _F_stats_truncweibull_min_logsf, _F_stats_truncweibull_min_ppf, _F_stats_truncweibull_min_isf, _F_stats_truncweibull_min_mean, _F_stats_truncweibull_min_var, _F_stats_truncweibull_min_std, _F_stats_truncweibull_min_median, _F_stats_truncweibull_min_support, _F_stats_truncweibull_min_interval, _F_stats_truncweibull_min_stats, _F_stats_truncweibull_min_moment, _F_stats_truncweibull_min_entropy, _F_stats_truncweibull_min_expect, _F_stats_truncweibull_min_rvs, _F_stats_truncweibull_min_fit, _F_stats_truncweibull_min_nnlf, _F_stats_tukeylambda_pdf, _F_stats_tukeylambda_logpdf, _F_stats_tukeylambda_cdf, _F_stats_tukeylambda_logcdf, _F_stats_tukeylambda_sf, _F_stats_tukeylambda_logsf, _F_stats_tukeylambda_ppf, _F_stats_tukeylambda_isf, _F_stats_tukeylambda_mean, _F_stats_tukeylambda_var, _F_stats_tukeylambda_std, _F_stats_tukeylambda_median, _F_stats_tukeylambda_support, _F_stats_tukeylambda_interval, _F_stats_tukeylambda_stats, _F_stats_tukeylambda_moment, _F_stats_tukeylambda_entropy, _F_stats_tukeylambda_expect, _F_stats_tukeylambda_rvs, _F_stats_tukeylambda_fit, _F_stats_tukeylambda_nnlf, _F_stats_uniform_pdf, _F_stats_uniform_logpdf, _F_stats_uniform_cdf, _F_stats_uniform_logcdf, _F_stats_uniform_sf, _F_stats_uniform_logsf, _F_stats_uniform_ppf, _F_stats_uniform_isf, _F_stats_uniform_mean, _F_stats_uniform_var, _F_stats_uniform_std, _F_stats_uniform_median, _F_stats_uniform_support, _F_stats_uniform_interval, _F_stats_uniform_stats, _F_stats_uniform_moment, _F_stats_uniform_entropy, _F_stats_uniform_expect, _F_stats_uniform_rvs, _F_stats_uniform_direction_rvs, _F_stats_uniform_fit, _F_stats_uniform_nnlf, _F_stats_unitary_group_rvs, _F_stats_vonmises_pdf, _F_stats_vonmises_logpdf, _F_stats_vonmises_cdf, _F_stats_vonmises_logcdf, _F_stats_vonmises_sf, _F_stats_vonmises_logsf, _F_stats_vonmises_ppf, _F_stats_vonmises_isf, _F_stats_vonmises_mean, _F_stats_vonmises_var, _F_stats_vonmises_std, _F_stats_vonmises_median, _F_stats_vonmises_support, _F_stats_vonmises_interval, _F_stats_vonmises_stats, _F_stats_vonmises_moment, _F_stats_vonmises_entropy, _F_stats_vonmises_expect, _F_stats_vonmises_rvs, _F_stats_vonmises_fisher_pdf, _F_stats_vonmises_fisher_logpdf, _F_stats_vonmises_fisher_rvs, _F_stats_vonmises_fisher_entropy, _F_stats_vonmises_fisher_fit, _F_stats_vonmises_fit, _F_stats_vonmises_nnlf, _F_stats_vonmises_line_pdf, _F_stats_vonmises_line_logpdf, _F_stats_vonmises_line_cdf, _F_stats_vonmises_line_logcdf, _F_stats_vonmises_line_sf, _F_stats_vonmises_line_logsf, _F_stats_vonmises_line_ppf, _F_stats_vonmises_line_isf, _F_stats_vonmises_line_mean, _F_stats_vonmises_line_var, _F_stats_vonmises_line_std, _F_stats_vonmises_line_median, _F_stats_vonmises_line_support, _F_stats_vonmises_line_interval, _F_stats_vonmises_line_stats, _F_stats_vonmises_line_moment, _F_stats_vonmises_line_entropy, _F_stats_vonmises_line_expect, _F_stats_vonmises_line_rvs, _F_stats_vonmises_line_fit, _F_stats_vonmises_line_nnlf, _F_stats_wald_pdf, _F_stats_wald_logpdf, _F_stats_wald_cdf, _F_stats_wald_logcdf, _F_stats_wald_sf, _F_stats_wald_logsf, _F_stats_wald_ppf, _F_stats_wald_isf, _F_stats_wald_mean, _F_stats_wald_var, _F_stats_wald_std, _F_stats_wald_median, _F_stats_wald_support, _F_stats_wald_interval, _F_stats_wald_stats, _F_stats_wald_moment, _F_stats_wald_entropy, _F_stats_wald_expect, _F_stats_wald_rvs, _F_stats_wald_fit, _F_stats_wald_nnlf, _F_stats_weibull_max_pdf, _F_stats_weibull_max_logpdf, _F_stats_weibull_max_cdf, _F_stats_weibull_max_logcdf, _F_stats_weibull_max_sf, _F_stats_weibull_max_logsf, _F_stats_weibull_max_ppf, _F_stats_weibull_max_isf, _F_stats_weibull_max_mean, _F_stats_weibull_max_var, _F_stats_weibull_max_std, _F_stats_weibull_max_median, _F_stats_weibull_max_support, _F_stats_weibull_max_interval, _F_stats_weibull_max_stats, _F_stats_weibull_max_moment, _F_stats_weibull_max_entropy, _F_stats_weibull_max_expect, _F_stats_weibull_max_rvs, _F_stats_weibull_max_fit, _F_stats_weibull_max_nnlf, _F_stats_weibull_min_pdf, _F_stats_weibull_min_logpdf, _F_stats_weibull_min_cdf, _F_stats_weibull_min_logcdf, _F_stats_weibull_min_sf, _F_stats_weibull_min_logsf, _F_stats_weibull_min_ppf, _F_stats_weibull_min_isf, _F_stats_weibull_min_mean, _F_stats_weibull_min_var, _F_stats_weibull_min_std, _F_stats_weibull_min_median, _F_stats_weibull_min_support, _F_stats_weibull_min_interval, _F_stats_weibull_min_stats, _F_stats_weibull_min_moment, _F_stats_weibull_min_entropy, _F_stats_weibull_min_expect, _F_stats_weibull_min_rvs, _F_stats_weibull_min_fit, _F_stats_weibull_min_nnlf, _F_stats_wishart_pdf, _F_stats_wishart_logpdf, _F_stats_wishart_mode, _F_stats_wishart_rvs, _F_stats_wishart_entropy, _F_stats_wishart_mean, _F_stats_wishart_var, _F_stats_wrapcauchy_pdf, _F_stats_wrapcauchy_logpdf, _F_stats_wrapcauchy_cdf, _F_stats_wrapcauchy_logcdf, _F_stats_wrapcauchy_sf, _F_stats_wrapcauchy_logsf, _F_stats_wrapcauchy_ppf, _F_stats_wrapcauchy_isf, _F_stats_wrapcauchy_mean, _F_stats_wrapcauchy_var, _F_stats_wrapcauchy_std, _F_stats_wrapcauchy_median, _F_stats_wrapcauchy_support, _F_stats_wrapcauchy_interval, _F_stats_wrapcauchy_stats, _F_stats_wrapcauchy_moment, _F_stats_wrapcauchy_entropy, _F_stats_wrapcauchy_expect, _F_stats_wrapcauchy_rvs, _F_stats_wrapcauchy_fit, _F_stats_wrapcauchy_nnlf, _F_stats_yulesimon_pmf, _F_stats_yulesimon_logpmf, _F_stats_yulesimon_cdf, _F_stats_yulesimon_sf, _F_stats_yulesimon_ppf, _F_stats_yulesimon_mean, _F_stats_yulesimon_var, _F_stats_yulesimon_std, _F_stats_yulesimon_stats, _F_stats_zipf_pmf, _F_stats_zipf_logpmf, _F_stats_zipf_cdf, _F_stats_zipf_sf, _F_stats_zipf_ppf, _F_stats_zipf_mean, _F_stats_zipf_var, _F_stats_zipf_std, _F_stats_zipf_stats, _F_stats_zipfian_pmf, _F_stats_zipfian_logpmf, _F_stats_zipfian_cdf, _F_stats_zipfian_sf, _F_stats_zipfian_ppf, _F_stats_zipfian_mean, _F_stats_zipfian_var, _F_stats_zipfian_std, _F_stats_zipfian_stats, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_svm_l1_min_c, _F_kpss_test, _F_select_d, _F_utils_graph_single_source_shortest_path_length, _F_utils_murmurhash3_32, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths]
+const _FUNCTIONS = _Function[_F_refine, _F_knn_graph, _F_neighbors_graph, _F_quantile, _F_percentile, _F_median, _F_nanquantile, _F_nanpercentile, _F_nanmedian, _F_cumsum, _F_cumprod, _F_astro_quaternion_multiply, _F_astro_quaternion_rotate, _F_astro_quaternion_slerp, _F_astro_quaternion_to_matrix, _F_astro_matrix_to_quaternion, _F_astro_quaternion_to_euler, _F_astro_euler_to_quaternion, _F_astro_geodetic2ecef, _F_astro_ecef2geodetic, _F_astro_ecef2enu, _F_astro_ecef2ned, _F_astro_geodetic2enu, _F_astro_geodetic2ned, _F_astro_enu2ecef, _F_astro_ned2ecef, _F_astro_enu2geodetic, _F_astro_ned2geodetic, _F_astro_eci_to_ecef, _F_astro_ecef_to_eci, _F_astro_earth_rotation_angle, _F_astro_haversine_distance, _F_astro_vincenty_inverse, _F_astro_vincenty_direct, _F_astro_kepler_to_state, _F_astro_state_to_kepler, _F_astro_kepler_propagate, _F_astro_propagate_orbits, _F_astro_ballistic_trajectory, _F_base_clone, _F_bayes_rhat, _F_bayes_ess, _F_bayes_mcse, _F_bayes_summary, _F_ecg_pan_tompkins_detect, _F_ecg_correct_peaks, _F_ecg_compare_annotations, _F_ecg_calc_rr, _F_ecg_calc_mean_hr, _F_ecg_hrv_time_domain, _F_survival_to_long_format, _F_survival_add_covariate_to_timeline, _F_survival_schoenfeld_residuals, _F_survival_proportional_hazard_test, _F_survival_survival_along_path, _F_survival_concordance_index_time_varying, _F_survival_cox_elastic_net_path, _F_calibration_calibration_curve, _F_causal_compute_propensity_score, _F_causal_trim_propensity, _F_causal_overlap_diagnostics, _F_causal_uplift_curve, _F_causal_qini_curve, _F_causal_perfect_uplift_curve, _F_causal_perfect_qini_curve, _F_causal_uplift_auc_score, _F_causal_qini_auc_score, _F_check, _F_recipe, _F_verification_check_model, _F_chem_read_smiles, _F_chem_morgan_fingerprint, _F_chem_path_fingerprint, _F_chem_molecular_descriptors, _F_chem_butina_clustering, _F_chem_maxmin_pick, _F_cluster_k_means, _F_cluster_dbscan, _F_cluster_affinity_propagation, _F_cluster_mean_shift, _F_cluster_spectral_clustering, _F_cluster_compute_optics_graph, _F_cluster_ward_tree, _F_cluster_linkage_tree, _F_cluster_kmeans_plusplus, _F_cluster_estimate_bandwidth, _F_cluster_get_bin_seeds, _F_cluster_cluster_optics_dbscan, _F_cluster_cluster_optics_xi, _F_cluster_vq_whiten, _F_cluster_vq_vq, _F_cluster_vq_kmeans, _F_cluster_vq_kmeans2, _F_compose_column_selection, _F_get_config, _F_set_config, _F_conformal_split_conformal_interval, _F_conformal_split_conformal_set, _F_conformal_regression_coverage_score, _F_conformal_regression_mean_width_score, _F_conformal_classification_coverage_score, _F_conformal_classification_mean_width_score, _F_conformal_conformal_folds, _F_conformal_cross_conformal_interval, _F_conformal_conformalized_quantile_interval, _F_conformal_adaptive_conformal_interval, _F_conformance_export, _F_conformance_validate, _F_conformance_diff, _F_covariance_empirical_covariance, _F_covariance_shrunk_covariance, _F_covariance_ledoit_wolf, _F_covariance_ledoit_wolf_shrinkage, _F_covariance_oas, _F_covariance_log_likelihood, _F_covariance_graphical_lasso, _F_covariance_fast_mcd, _F_cross_vendor_ordered_fold, _F_cross_vendor_state_hash, _F_sparse_csgraph_connected_components, _F_sparse_csgraph_laplacian, _F_sparse_csgraph_shortest_path, _F_sparse_csgraph_dijkstra, _F_sparse_csgraph_minimum_spanning_tree, _F_sparse_csgraph_breadth_first_tree, _F_sparse_csgraph_depth_first_tree, _F_sparse_csgraph_reconstruct_path, _F_sparse_csgraph_construct_dist_matrix, _F_sparse_csgraph_csgraph_from_dense, _F_sparse_csgraph_csgraph_to_dense, _F_sparse_csgraph_csgraph_from_masked, _F_sparse_csgraph_csgraph_masked_from_dense, _F_sparse_csgraph_csgraph_to_masked, _F_sparse_csgraph_maximum_bipartite_matching, _F_sparse_csgraph_structural_rank, _F_sparse_csgraph_yen, _F_sparse_csgraph_bellman_ford, _F_sparse_csgraph_floyd_warshall, _F_sparse_csgraph_johnson, _F_sparse_csgraph_breadth_first_order, _F_sparse_csgraph_depth_first_order, _F_sparse_csgraph_reverse_cuthill_mckee, _F_sparse_csgraph_maximum_flow, _F_sparse_csgraph_min_weight_full_bipartite_matching, _F_datasets_make_blobs, _F_datasets_make_circles, _F_datasets_make_moons, _F_datasets_make_classification, _F_datasets_make_regression, _F_datasets_make_gaussian_quantiles, _F_datasets_make_hastie_10_2, _F_datasets_make_friedman1, _F_datasets_make_friedman2, _F_datasets_make_friedman3, _F_datasets_make_s_curve, _F_datasets_make_swiss_roll, _F_datasets_make_low_rank_matrix, _F_datasets_make_sparse_coded_signal, _F_datasets_make_sparse_uncorrelated, _F_datasets_make_spd_matrix, _F_datasets_make_sparse_spd_matrix, _F_datasets_make_multilabel_classification, _F_datasets_make_biclusters, _F_datasets_make_checkerboard, _F_datasets_load_svmlight_file, _F_datasets_load_svmlight_files, _F_datasets_dump_svmlight_file, _F_decomposition_randomized_svd, _F_decomposition_sparse_encode, _F_decomposition_dict_learning, _F_decomposition_dict_learning_online, _F_decomposition_non_negative_factorization, _F_decomposition_fastica, _F_diagnostics_activity_begin, _F_diagnostics_activity_end, _F_diagnostics_mode_policy_mask, _F_ensemble_catboost_auto_learning_rate, _F_feature_extraction_image_extract_patches_2d, _F_feature_extraction_image_reconstruct_from_patches_2d, _F_feature_extraction_image_img_to_graph, _F_feature_extraction_image_grid_to_graph, _F_feature_extraction_text_strip_accents_unicode, _F_feature_extraction_text_strip_accents_ascii, _F_feature_extraction_text_strip_tags, _F_feature_selection_f_classif, _F_feature_selection_chi2, _F_feature_selection_f_regression, _F_feature_selection_r_regression, _F_feature_selection_mutual_info_classif, _F_feature_selection_mutual_info_regression, _F_fft_fft, _F_fft_ifft, _F_fft_rfft, _F_fft_irfft, _F_fft_hfft, _F_fft_ihfft, _F_fft_fftn, _F_fft_ifftn, _F_fft_rfftn, _F_fft_irfftn, _F_fft_fft2, _F_fft_ifft2, _F_fft_rfft2, _F_fft_irfft2, _F_fft_fftfreq, _F_fft_rfftfreq, _F_fft_fftshift, _F_fft_ifftshift, _F_fft_hfftn, _F_fft_ihfftn, _F_fft_hfft2, _F_fft_ihfft2, _F_fft_dct, _F_fft_idct, _F_fft_dst, _F_fft_idst, _F_fft_dctn, _F_fft_idctn, _F_fft_dstn, _F_fft_idstn, _F_fft_fht, _F_fft_ifht, _F_fft_fhtoffset, _F_fft_next_fast_len, _F_fft_prev_fast_len, _F_vario_estimate, _F_standard_bins, _F_shared_neighbors_graph, _F_tanimoto_similarity, _F_minmax_similarity, _F_fingerprint_distances, _F_fingerprint_kneighbors, _F_fingerprint_radius_neighbors_graph, _F_spatial_neighbors, _F_spatial_autocorr, _F_ripley, _F_nhood_enrichment, _F_co_occurrence, _F_adapters_h5ad_read_h5ad, _F_adapters_h5ad_write_h5ad, _F_cluster_hierarchy_linkage, _F_cluster_hierarchy_fcluster, _F_cluster_hierarchy_cophenet, _F_cluster_hierarchy_leaves_list, _F_cluster_hierarchy_inconsistent, _F_cluster_hierarchy_optimal_leaf_ordering, _F_cluster_hierarchy_cut_tree, _F_cluster_hierarchy_single, _F_cluster_hierarchy_complete, _F_cluster_hierarchy_average, _F_cluster_hierarchy_weighted, _F_cluster_hierarchy_centroid, _F_cluster_hierarchy_median, _F_cluster_hierarchy_ward, _F_cluster_hierarchy_fclusterdata, _F_cluster_hierarchy_leaders, _F_cluster_hierarchy_maxdists, _F_cluster_hierarchy_maxinconsts, _F_cluster_hierarchy_maxRstat, _F_cluster_hierarchy_is_valid_linkage, _F_cluster_hierarchy_is_valid_im, _F_cluster_hierarchy_is_monotonic, _F_cluster_hierarchy_is_isomorphic, _F_cluster_hierarchy_correspond, _F_cluster_hierarchy_num_obs_linkage, _F_cluster_hierarchy_from_mlab_linkage, _F_cluster_hierarchy_to_mlab_linkage, _F_cluster_hierarchy_to_tree, _F_cluster_hierarchy_dendrogram, _F_image_resize, _F_image_rescale, _F_image_resample_to_spacing, _F_inspection_permutation_importance, _F_inspection_partial_dependence, _F_integrate_trapezoid, _F_integrate_cumulative_trapezoid, _F_integrate_cumulative_simpson, _F_integrate_romb, _F_integrate_simpson, _F_integrate_solve_ivp, _F_integrate_odeint, _F_integrate_ode_solution_evaluate, _F_integrate_ode_solution_ends, _F_integrate_ode_new, _F_integrate_ode_integrator, _F_integrate_ode_initial_value, _F_integrate_ode_f_params, _F_integrate_ode_jac_params, _F_integrate_ode_integrate, _F_integrate_ode_solout, _F_integrate_ode_successful, _F_integrate_ode_return_code, _F_integrate_quad, _F_integrate_dblquad, _F_integrate_tplquad, _F_integrate_nquad, _F_integrate_quad_vec, _F_integrate_cubature, _F_integrate_fixed_quad, _F_integrate_qmc_quad, _F_integrate_solve_bvp, _F_integrate_newton_cotes, _F_integrate_lebedev_rule, _F_integrate_rk45_start, _F_integrate_rk23_start, _F_integrate_dop853_start, _F_integrate_radau_start, _F_integrate_bdf_start, _F_integrate_lsoda_start, _F_integrate_ode_step, _F_integrate_ode_dense_output, _F_integrate_ode_dense_evaluate, _F_interpolate_ppoly, _F_interpolate_approximate_taylor_polynomial, _F_interpolate_aaa_fit, _F_interpolate_aaa_evaluate, _F_interpolate_aaa_poles, _F_interpolate_aaa_residues, _F_interpolate_aaa_roots, _F_interpolate_aaa_clean_up, _F_interpolate_generate_knots, _F_interpolate_make_splprep, _F_interpolate_splprep, _F_interpolate_barycentric_interpolate, _F_interpolate_krogh_interpolate, _F_interpolate_barycentric_weights, _F_interpolate_barycentric_derivatives, _F_interpolate_krogh_derivatives, _F_interpolate_lagrange, _F_interpolate_pade, _F_interpolate_interpn, _F_interpolate_griddata, _F_interpolate_nearest_nd_interpolator, _F_interpolate_rbf_interpolator, _F_interpolate_interp1d_values, _F_interpolate_interp, _F_interpolate_cubic_spline, _F_interpolate_pchip_interpolator, _F_interpolate_akima1d_interpolator, _F_interpolate_cubic_hermite_spline, _F_interpolate_pchip_interpolate, _F_interpolate_bpoly, _F_interpolate_ppoly_derivative, _F_interpolate_ppoly_antiderivative, _F_interpolate_ppoly_integrate, _F_interpolate_ppoly_roots, _F_interpolate_ppoly_from_bernstein_basis, _F_interpolate_bpoly_from_power_basis, _F_interpolate_bpoly_derivative, _F_interpolate_bpoly_antiderivative, _F_interpolate_bpoly_integrate, _F_interpolate_piece_coefficients, _F_interpolate_spline_coefficients, _F_interpolate_linear_nd_interpolator, _F_interpolate_clough_tocher_2d_interpolator, _F_interpolate_linear_nd_fit, _F_interpolate_clough_tocher_2d_fit, _F_interpolate_barycentric_add_xi, _F_interpolate_ppoly_extend, _F_interpolate_bpoly_extend, _F_interpolate_bpoly_from_derivatives, _F_interpolate_bspline_basis_element, _F_interpolate_bspline_from_power_basis, _F_interpolate_spline_knots, _F_interpolate_spline_coeffs, _F_interpolate_spline_residual, _F_interpolate_floater_hormann_weights, _F_interpolate_floater_hormann_interpolate, _F_interpolate_make_splrep, _F_interpolate_rbf, _F_interpolate_ppoly_from_spline, _F_interpolate_bspline, _F_interpolate_splev, _F_interpolate_splder, _F_interpolate_splantider, _F_interpolate_splint, _F_interpolate_sproot, _F_interpolate_spalde, _F_interpolate_insert, _F_interpolate_bspline_design_matrix, _F_interpolate_make_interp_spline, _F_interpolate_make_lsq_spline, _F_interpolate_make_smoothing_spline, _F_interpolate_splrep, _F_interpolate_univariate_spline_fit, _F_interpolate_interpolated_univariate_spline_fit, _F_interpolate_lsq_univariate_spline_fit, _F_interpolate_bisplrep, _F_interpolate_bisplev, _F_interpolate_smooth_bivariate_spline_fit, _F_interpolate_lsq_bivariate_spline_fit, _F_interpolate_rect_bivariate_spline_fit, _F_interpolate_bivariate_spline_evaluate, _F_interpolate_bivariate_spline_derivative, _F_interpolate_bivariate_spline_integral, _F_interpolate_bivariate_spline_residual, _F_interpolate_bivariate_spline_knots, _F_interpolate_bivariate_spline_coeffs, _F_interpolate_smooth_sphere_bivariate_spline_fit, _F_interpolate_lsq_sphere_bivariate_spline_fit, _F_interpolate_rect_sphere_bivariate_spline_fit, _F_interpolate_sphere_bivariate_spline_evaluate, _F_interpolate_sphere_bivariate_spline_residual, _F_interpolate_ndbspline_fit, _F_interpolate_ndbspline, _F_interpolate_ndbspline_derivative, _F_interpolate_ndbspline_design_matrix, _F_interpolate_ndppoly_fit, _F_interpolate_ndppoly, _F_interpolate_ndppoly_derivative, _F_interpolate_ndppoly_antiderivative, _F_interpolate_ndppoly_integrate, _F_interpolate_ndppoly_integrate_1d, _F_isotonic_isotonic_regression, _F_isotonic_check_increasing, _F_linalg_matmul, _F_linalg_profile, _F_linalg_require_identical, _F_linalg_to_bf16, _F_linalg_from_bf16, _F_linalg_quantize_int8, _F_linalg_dequantize_int8, _F_linalg_matmul_bf16, _F_linalg_matmul_int8, _F_linalg_quantize_int15, _F_linalg_dequantize_int15, _F_linalg_matmul_int15, _F_linalg_qr, _F_linalg_eigh, _F_linalg_eigvalsh, _F_linalg_svdvals, _F_linalg_svd, _F_linalg_expm, _F_linalg_eigh_tridiagonal, _F_linalg_eigvalsh_tridiagonal, _F_linalg_lu_factor, _F_linalg_lu_solve, _F_linalg_solve, _F_linalg_lstsq, _F_linalg_solve_triangular, _F_linalg_cholesky, _F_linalg_cho_factor, _F_linalg_cho_solve, _F_linalg_pinv, _F_linalg_inv, _F_linalg_det, _F_linalg_slogdet, _F_linalg_norm, _F_linalg_cond, _F_linalg_polar, _F_linalg_orthogonal_procrustes, _F_linalg_eig, _F_linalg_eigvals, _F_linalg_schur, _F_linalg_hessenberg, _F_linalg_lu, _F_linalg_null_space, _F_linalg_orth, _F_linalg_matrix_balance, _F_linalg_sqrtm, _F_linalg_logm, _F_linalg_signm, _F_linalg_fractional_matrix_power, _F_linalg_cosm, _F_linalg_sinm, _F_linalg_tanm, _F_linalg_coshm, _F_linalg_sinhm, _F_linalg_tanhm, _F_linalg_funm, _F_linalg_expm_frechet, _F_linalg_expm_cond, _F_linalg_solve_sylvester, _F_linalg_solve_continuous_lyapunov, _F_linalg_solve_discrete_lyapunov, _F_linalg_solve_continuous_are, _F_linalg_solve_discrete_are, _F_linalg_qz, _F_linalg_ordqz, _F_linalg_rsf2csf, _F_linalg_qr_multiply, _F_linalg_rq, _F_linalg_pinvh, _F_linalg_subspace_angles, _F_linalg_cossin, _F_linalg_ldl, _F_linalg_clarkson_woodruff_transform, _F_linalg_eig_banded, _F_linalg_eigvals_banded, _F_linalg_matmul_toeplitz, _F_linalg_solve_circulant, _F_linalg_solve_banded, _F_linalg_solveh_banded, _F_linalg_cholesky_banded, _F_linalg_cho_solve_banded, _F_linalg_solve_toeplitz, _F_linalg_qr_update, _F_linalg_qr_insert, _F_linalg_qr_delete, _F_linalg_cdf2rdf, _F_linalg_diagsvd, _F_linalg_block_diag, _F_linalg_circulant, _F_linalg_companion, _F_linalg_convolution_matrix, _F_linalg_dft, _F_linalg_fiedler, _F_linalg_fiedler_companion, _F_linalg_hadamard, _F_linalg_hankel, _F_linalg_helmert, _F_linalg_hilbert, _F_linalg_invhilbert, _F_linalg_leslie, _F_linalg_pascal, _F_linalg_invpascal, _F_linalg_toeplitz, _F_linalg_tri, _F_linalg_bandwidth, _F_linalg_issymmetric, _F_linalg_ishermitian, _F_linalg_khatri_rao, _F_linear_model_ridge_regression, _F_linear_model_lars_path, _F_linear_model_lars_path_gram, _F_linear_model_lasso_path, _F_linear_model_enet_path, _F_linear_model_orthogonal_mp, _F_linear_model_orthogonal_mp_gram, _F_LanguageModelTrainer_parameter_registry, _F_lm_corpus_prepare, _F_lm_corpus_require_vocabulary, _F_lm_corpus_tokenizer_for, _F_models_plan_for, _F_models_catalog, _F_models_verify_catalog_entry, _F_models_tokenizer_pattern_name, _F_models_tokenizer_pretokenize, _F_lowbit_pack, _F_lowbit_unpack, _F_lowbit_format_of, _F_lowbit_is_packed, _F_lowbit_pack_one, _F_lowbit_materialize_one, _F_lowbit_widen_bf16, _F_lowbit_BF16Weight, _F_lowbit_Int8Weight, _F_manifold_spectral_embedding, _F_manifold_diffusion_pseudotime, _F_manifold_trustworthiness, _F_manifold_locally_linear_embedding, _F_manifold_smacof, _F_mcrisk_black_scholes, _F_mcrisk_black_scholes_merton, _F_mcrisk_delta, _F_mcrisk_gamma, _F_mcrisk_vega, _F_mcrisk_theta, _F_mcrisk_rho, _F_mcrisk_implied_volatility, _F_mcrisk_simulate_gbm, _F_mcrisk_simulate_ou, _F_mcrisk_simulate_heston, _F_mcrisk_mc_european, _F_mcrisk_mc_asian, _F_mcrisk_mc_barrier, _F_mcrisk_mc_american, _F_mcrisk_var_es, _F_mcrisk_value_at_risk, _F_mcrisk_expected_shortfall, _F_mcrisk_monte_carlo_var, _F_mcrisk_stress_test, _F_adapters_medimage_read_image, _F_adapters_medimage_read_mask, _F_adapters_medimage_one_hot, _F_adapters_medimage_read_pairs, _F_adapters_medimage_write_nifti, _F_adapters_medimage_write_dicom, _F_adapters_medimage_write_mask, _F_medimg_compute_dice, _F_medimg_compute_iou, _F_medimg_get_confusion_matrix, _F_medimg_compute_confusion_matrix_metric, _F_medimg_compute_volume_similarity, _F_medimg_compute_hausdorff_distance, _F_medimg_compute_average_surface_distance, _F_medimg_label, _F_medimg_region_sizes, _F_medimg_get_largest_connected_component_mask, _F_medimg_register_rigid, _F_medimg_register_affine, _F_medimg_demons_registration, _F_medimg_warp, _F_medimg_compose_displacement_fields, _F_metrics_r2_score, _F_metrics_mean_squared_error, _F_metrics_mean_absolute_error, _F_metrics_root_mean_squared_error, _F_metrics_mean_squared_log_error, _F_metrics_root_mean_squared_log_error, _F_metrics_mean_absolute_percentage_error, _F_metrics_median_absolute_error, _F_metrics_explained_variance_score, _F_metrics_regression_report, _F_metrics_max_error, _F_metrics_mean_poisson_deviance, _F_metrics_mean_gamma_deviance, _F_metrics_d2_absolute_error_score, _F_metrics_mean_pinball_loss, _F_metrics_mean_tweedie_deviance, _F_metrics_d2_tweedie_score, _F_metrics_d2_pinball_score, _F_metrics_dcg_score, _F_metrics_ndcg_score, _F_metrics_coverage_error, _F_metrics_label_ranking_average_precision_score, _F_metrics_label_ranking_loss, _F_metrics_auc, _F_metrics_roc_curve, _F_metrics_det_curve, _F_metrics_ranking_report, _F_metrics_log_loss, _F_metrics_accuracy_score, _F_metrics_confusion_matrix, _F_metrics_precision_score, _F_metrics_recall_score, _F_metrics_f1_score, _F_metrics_roc_auc_score, _F_metrics_precision_recall_curve, _F_metrics_adjusted_rand_score, _F_metrics_completeness_score, _F_metrics_entropy, _F_metrics_fowlkes_mallows_score, _F_metrics_homogeneity_completeness_v_measure, _F_metrics_homogeneity_score, _F_metrics_kl_divergence, _F_metrics_mutual_info_score, _F_metrics_rand_score, _F_metrics_silhouette_samples, _F_metrics_silhouette_score, _F_metrics_v_measure_score, _F_metrics_balanced_accuracy_score, _F_metrics_class_likelihood_ratios, _F_metrics_classification_report, _F_metrics_cohen_kappa_score, _F_metrics_fbeta_score, _F_metrics_hamming_loss, _F_metrics_jaccard_score, _F_metrics_matthews_corrcoef, _F_metrics_multilabel_confusion_matrix, _F_metrics_precision_recall_fscore_support, _F_metrics_zero_one_loss, _F_metrics_average_precision_score, _F_metrics_top_k_accuracy_score, _F_metrics_brier_score_loss, _F_metrics_d2_brier_score, _F_metrics_d2_log_loss_score, _F_metrics_hinge_loss, _F_metrics_adjusted_mutual_info_score, _F_metrics_calinski_harabasz_score, _F_metrics_contingency_matrix, _F_metrics_davies_bouldin_score, _F_metrics_normalized_mutual_info_score, _F_metrics_pair_confusion_matrix, _F_metrics_get_scorer_names, _F_metrics_get_scorer, _F_metrics_check_scoring, _F_metrics_confusion_matrix_at_thresholds, _F_metrics_metric_at_thresholds, _F_metrics_consensus_score, _F_metrics_pairwise_distances, _F_metrics_euclidean_distances, _F_metrics_nan_euclidean_distances, _F_metrics_pairwise_distances_argmin, _F_metrics_pairwise_distances_argmin_min, _F_metrics_pairwise_distances_chunked, _F_metrics_pairwise_kernels, _F_metrics_pairwise_manhattan_distances, _F_metrics_pairwise_cosine_distances, _F_metrics_pairwise_haversine_distances, _F_metrics_pairwise_linear_kernel, _F_metrics_pairwise_polynomial_kernel, _F_metrics_pairwise_sigmoid_kernel, _F_metrics_pairwise_rbf_kernel, _F_metrics_pairwise_laplacian_kernel, _F_metrics_pairwise_cosine_similarity, _F_metrics_pairwise_additive_chi2_kernel, _F_metrics_pairwise_chi2_kernel, _F_metrics_pairwise_paired_distances, _F_metrics_pairwise_paired_euclidean_distances, _F_metrics_pairwise_paired_manhattan_distances, _F_metrics_pairwise_paired_cosine_distances, _F_metrics_dist_to_rdist, _F_metrics_rdist_to_dist, _F_model_selection_split_descriptor, _F_model_selection_default_folds, _F_model_selection_check_cv, _F_model_selection_train_test_split, _F_model_selection_scorer_call, _F_model_selection_cross_val_score, _F_model_selection_cross_validate, _F_model_selection_cross_val_predict, _F_model_selection_validation_curve, _F_model_selection_learning_curve, _F_model_selection_permutation_test_score, _F_verification_model, _F_ndimage_zoom, _F_ndimage_map_coordinates, _F_ndimage_spline_filter, _F_ndimage_spline_filter1d, _F_ndimage_affine_transform, _F_ndimage_binary_fill_holes, _F_ndimage_binary_erosion, _F_ndimage_binary_dilation, _F_ndimage_binary_opening, _F_ndimage_binary_closing, _F_ndimage_label, _F_ndimage_binary_hit_or_miss, _F_ndimage_binary_propagation, _F_ndimage_generate_binary_structure, _F_ndimage_iterate_structure, _F_ndimage_generic_filter, _F_ndimage_generic_filter1d, _F_ndimage_vectorized_filter, _F_ndimage_generic_laplace, _F_ndimage_geometric_transform, _F_ndimage_labeled_comprehension, _F_ndimage_distance_transform_edt, _F_ndimage_distance_transform_cdt, _F_ndimage_distance_transform_bf, _F_ndimage_correlate1d, _F_ndimage_convolve1d, _F_ndimage_correlate, _F_ndimage_convolve, _F_ndimage_gaussian_filter1d, _F_ndimage_gaussian_filter, _F_ndimage_uniform_filter1d, _F_ndimage_uniform_filter, _F_ndimage_prewitt, _F_ndimage_sobel, _F_ndimage_laplace, _F_ndimage_gaussian_laplace, _F_ndimage_generic_gradient_magnitude, _F_ndimage_gaussian_gradient_magnitude, _F_ndimage_minimum_filter1d, _F_ndimage_maximum_filter1d, _F_ndimage_minimum_filter, _F_ndimage_maximum_filter, _F_ndimage_rank_filter, _F_ndimage_median_filter, _F_ndimage_percentile_filter, _F_ndimage_grey_erosion, _F_ndimage_grey_dilation, _F_ndimage_grey_opening, _F_ndimage_grey_closing, _F_ndimage_morphological_gradient, _F_ndimage_morphological_laplace, _F_ndimage_white_tophat, _F_ndimage_black_tophat, _F_ndimage_fourier_gaussian, _F_ndimage_fourier_uniform, _F_ndimage_fourier_ellipsoid, _F_ndimage_fourier_shift, _F_ndimage_shift, _F_ndimage_rotate, _F_ndimage_sum_labels, _F_ndimage_mean, _F_ndimage_variance, _F_ndimage_standard_deviation, _F_ndimage_minimum, _F_ndimage_maximum, _F_ndimage_extrema, _F_ndimage_minimum_position, _F_ndimage_maximum_position, _F_ndimage_median, _F_ndimage_center_of_mass, _F_ndimage_histogram, _F_ndimage_find_objects, _F_ndimage_value_indices, _F_ndimage_watershed_ift, _F_neighbors_kneighbors_graph, _F_neighbors_radius_neighbors_graph, _F_neighbors_sort_graph_by_row_values, _F_neuralops_gcn_conv, _F_neuralops_gcn_conv_backward, _F_neuralops_sage_conv, _F_neuralops_sage_conv_backward, _F_neuralops_gat_conv, _F_neuralops_gat_conv_backward, _F_neuralops_gin_conv, _F_neuralops_gin_conv_backward, _F_neuralops_mpnn, _F_neuralops_mpnn_backward, _F_neuralops_spectral_conv1d, _F_neuralops_spectral_conv1d_backward, _F_neuralops_spectral_conv2d, _F_neuralops_spectral_conv2d_backward, _F_neuralops_deeponet, _F_neuralops_deeponet_backward, _F_exporters_onnx_write, _F_import_model, _F_importers_supported_ops, _F_importers_onnx_read, _F_nn_init_uniform_, _F_nn_init_normal_, _F_nn_init_trunc_normal_, _F_nn_init_constant_, _F_nn_init_ones_, _F_nn_init_zeros_, _F_nn_init_eye_, _F_nn_init_dirac_, _F_nn_init_xavier_uniform_, _F_nn_init_xavier_normal_, _F_nn_init_kaiming_uniform_, _F_nn_init_kaiming_normal_, _F_nn_init_orthogonal_, _F_nn_init_sparse_, _F_nn_init_calculate_gain, _F_ops_gradcheck, _F_ops_BatchSource_seal, _F_training_linear_forward, _F_training_linear_backward, _F_training_rms_norm_forward, _F_training_rms_norm_backward, _F_training_embedding_forward, _F_training_embedding_backward, _F_training_accumulation_is_aligned, _F_training_accumulate_grads, _F_training_chunked_lm_head_loss, _F_training_mlp_inference_sessions, _F_training_residual_dropout, _F_training_residual_dropout_backward, _F_clip_grad_norm_, _F_cross_entropy, _F_layer_norm_forward, _F_layer_norm_backward, _F_optimize_solve_qp, _F_optimize_linprog, _F_optimize_milp, _F_optimize_minimize, _F_optimize_isotonic_regression, _F_optimize_linear_sum_assignment, _F_optimize_differential_evolution, _F_optimize_dual_annealing, _F_optimize_basinhopping, _F_optimize_shgo, _F_optimize_direct, _F_optimize_brute, _F_optimize_curve_fit, _F_optimize_nnls, _F_optimize_broyden1, _F_optimize_broyden2, _F_optimize_anderson, _F_optimize_newton_krylov, _F_optimize_linearmixing, _F_optimize_diagbroyden, _F_optimize_excitingmixing, _F_optimize_brenth, _F_optimize_ridder, _F_optimize_toms748, _F_optimize_fmin, _F_optimize_fmin_powell, _F_optimize_fmin_bfgs, _F_optimize_fmin_cg, _F_optimize_fmin_ncg, _F_optimize_fmin_l_bfgs_b, _F_optimize_fmin_tnc, _F_optimize_fmin_slsqp, _F_optimize_fmin_cobyla, _F_optimize_fminbound, _F_optimize_brent, _F_optimize_golden, _F_optimize_bracket, _F_optimize_leastsq, _F_optimize_quasi_newton_start, _F_optimize_bfgs_new, _F_optimize_sr1_new, _F_optimize_bfgs_update, _F_optimize_sr1_update, _F_optimize_quasi_newton_dot, _F_optimize_quasi_newton_matrix, _F_optimize_lbfgs_inverse_product, _F_optimize_lbfgs_inverse_dense, _F_optimize_root, _F_optimize_fsolve, _F_optimize_fixed_point, _F_optimize_minimize_scalar, _F_optimize_root_scalar, _F_optimize_brentq, _F_optimize_bisect, _F_optimize_newton, _F_optimize_lsq_linear, _F_optimize_line_search, _F_optimize_approx_fprime, _F_optimize_check_grad, _F_optimize_rosen, _F_optimize_rosen_der, _F_optimize_rosen_hess, _F_optimize_rosen_hess_prod, _F_optimize_quadratic_assignment, _F_optimize_Bounds, _F_optimize_LinearConstraint, _F_parallel_training_ordered_sum_gradients, _F_pde_heat, _F_pde_advection, _F_pde_wave, _F_pde_shallow_water, _F_pde_spectral_poisson, _F_pde_spectral_heat, _F_pde_spectral_burgers, _F_pharmacometrics_simulate, _F_pharmacometrics_vpc, _F_pharmacometrics_npde, _F_pharmacometrics_read_nmtran, _F_pharmadev_nca, _F_pharmadev_bioequivalence, _F_pharmadev_drm, _F_pharmadev_pbpk_simulate, _F_portfolio_min_variance, _F_portfolio_mean_variance, _F_portfolio_max_sharpe, _F_portfolio_risk_parity, _F_portfolio_min_cvar, _F_portfolio_cvar_efficient_return, _F_portfolio_cvar_efficient_risk, _F_portfolio_cvar_efficient_frontier, _F_rank_genes_groups, _F_preprocessing_scale, _F_preprocessing_minmax_scale, _F_preprocessing_maxabs_scale, _F_preprocessing_robust_scale, _F_preprocessing_normalize, _F_preprocessing_binarize, _F_preprocessing_power_transform, _F_preprocessing_quantile_transform, _F_preprocessing_label_binarize, _F_preprocessing_add_dummy_feature, _F_random_projection_johnson_lindenstrauss_min_dim, _F_verification_recipe, _F_resample_monte_carlo_integrate, _F_resample_resample_indices, _F_resample_resample, _F_numeric_mode, _F_vendor, _F_gpu_arch, _F_gpu_arch_how, _F_runtime_report, _F_numeric_profile, _F_set_numeric_profile, _F_numeric_profiles, _F_numeric_profile_measured, _F_digest, _F_set_numeric_mode, _F_check_verdict, _F_cite, _F_resident_open, _F_resident_close, _F_resident_stats, _F_array_reduce, _F_array_astype, _F_device_plan_log, _F_models_safetensors_widen_f16, _F_woe_binning, _F_woe_transform, _F_select_features_by_iv, _F_scorecard_points, _F_scorecard_score, _F_population_stability_index, _F_characteristic_stability_index, _F_scorecard_ks, _F_logistic_inference, _F_logistic_conf_int, _F_signal_lfilter, _F_signal_sosfilt, _F_signal_filtfilt, _F_signal_sosfiltfilt, _F_signal_upfirdn, _F_signal_resample_poly, _F_signal_get_window, _F_signal_firwin, _F_signal_butter, _F_signal_cheby1, _F_signal_cheby2, _F_signal_lfilter_zi, _F_signal_sosfilt_zi, _F_signal_welch, _F_signal_periodogram, _F_signal_stft, _F_signal_istft, _F_signal_spectrogram, _F_signal_csd, _F_signal_dwt, _F_signal_idwt, _F_signal_wavedec, _F_signal_waverec, _F_signal_cwt, _F_signal_cusum, _F_signal_online_changepoint_detection, _F_signal_detrend, _F_signal_convolve, _F_signal_correlate, _F_signal_zpk2tf, _F_signal_zpk2sos, _F_signal_sos2tf, _F_signal_decimate, _F_signal_coherence, _F_signal_csd_array_multitaper, _F_signal_coherence_multitaper, _F_signal_tfr_array_multitaper, _F_signal_multitaper_jackknife, _F_signal_covariances, _F_signal_iirnotch, _F_signal_iirpeak, _F_signal_iircomb, _F_signal_gammatone, _F_signal_findfreqs, _F_signal_band_stop_obj, _F_signal_abcd_normalize, _F_signal_choose_conv_method, _F_signal_czt_points, _F_signal_gauss_spline, _F_signal_vectorstrength, _F_signal_cspline1d, _F_signal_cspline1d_eval, _F_signal_qspline1d, _F_signal_qspline1d_eval, _F_signal_cspline2d, _F_signal_qspline2d, _F_signal_spline_filter, _F_signal_symiirorder1, _F_signal_symiirorder2, _F_signal_whittaker_henderson, _F_signal_firwin_2d, _F_signal_dfreqresp, _F_signal_dbode, _F_signal_place_poles, _F_signal_closest_STFT_dual_window, _F_signal_find_peaks_cwt, _F_signal_iirfilter, _F_signal_ellip, _F_signal_bessel, _F_signal_iirdesign, _F_signal_buttord, _F_signal_cheb1ord, _F_signal_cheb2ord, _F_signal_ellipord, _F_signal_buttap, _F_signal_cheb1ap, _F_signal_cheb2ap, _F_signal_ellipap, _F_signal_besselap, _F_signal_bilinear, _F_signal_lp2lp, _F_signal_lp2hp, _F_signal_lp2bp, _F_signal_lp2bs, _F_signal_bilinear_zpk, _F_signal_lp2lp_zpk, _F_signal_lp2hp_zpk, _F_signal_lp2bp_zpk, _F_signal_lp2bs_zpk, _F_signal_kaiserord, _F_signal_kaiser_beta, _F_signal_kaiser_atten, _F_signal_firwin2, _F_signal_firls, _F_signal_remez, _F_signal_tf2zpk, _F_signal_tf2sos, _F_signal_sos2zpk, _F_signal_tf2ss, _F_signal_ss2tf, _F_signal_zpk2ss, _F_signal_ss2zpk, _F_signal_normalize, _F_signal_residue, _F_signal_residuez, _F_signal_invres, _F_signal_invresz, _F_signal_unique_roots, _F_signal_lfiltic, _F_signal_fftconvolve, _F_signal_oaconvolve, _F_signal_deconvolve, _F_signal_sepfir2d, _F_signal_minimum_phase, _F_signal_check_COLA, _F_signal_check_NOLA, _F_signal_find_peaks, _F_signal_peak_prominences, _F_signal_peak_widths, _F_signal_argrelextrema, _F_signal_argrelmin, _F_signal_argrelmax, _F_signal_wiener, _F_signal_hilbert, _F_signal_hilbert2, _F_signal_envelope, _F_signal_resample, _F_signal_czt, _F_signal_zoom_fft, _F_signal_unit_impulse, _F_signal_max_len_seq, _F_signal_lsim, _F_signal_impulse, _F_signal_step, _F_signal_dlsim, _F_signal_dimpulse, _F_signal_dstep, _F_signal_freqresp, _F_signal_bode, _F_signal_cont2discrete, _F_signal_czt_apply, _F_signal_zoom_fft_apply, _F_signal_czt_apply_points, _F_signal_zoom_fft_apply_points, _F_signal_freqz, _F_signal_freqz_sos, _F_signal_sosfreqz, _F_signal_freqz_zpk, _F_signal_freqs, _F_signal_freqs_zpk, _F_signal_group_delay, _F_signal_convolve2d, _F_signal_correlate2d, _F_signal_correlation_lags, _F_signal_order_filter, _F_signal_medfilt, _F_signal_medfilt2d, _F_signal_savgol_coeffs, _F_signal_savgol_filter, _F_signal_chirp, _F_signal_gausspulse, _F_signal_sawtooth, _F_signal_square, _F_signal_sweep_poly, _F_signal_short_time_fft, _F_signal_stft_from_dual, _F_signal_stft_from_window, _F_signal_stft_from_win_equals_dual, _F_signal_stft_scaled, _F_signal_short_time_stft, _F_signal_short_time_spectrogram, _F_signal_short_time_istft, _F_signal_stft_p_max, _F_signal_stft_k_max, _F_signal_stft_p_num, _F_signal_stft_upper_border_begin, _F_signal_stft_p_range, _F_signal_stft_t, _F_signal_stft_nearest_k_p, _F_signal_stft_extent, _F_signal_lombscargle, _F_signal_lombscargle_model, _F_signal_lombscargle_false_alarm_probability, _F_signal_psd_array_multitaper, _F_signal_multitaper_ftest, _F_signal_system_states, _F_signal_system_discrete_states, _F_signal_system_tf, _F_signal_system_output, _F_signal_system_impulse, _F_signal_system_step, _F_signal_system_freqresp, _F_signal_system_bode, _F_signal_system_to_tf, _F_signal_system_to_zpk, _F_signal_system_to_ss, _F_signal_system_tf_to_discrete, _F_signal_system_zpk_to_discrete, _F_signal_system_ss_to_discrete, _F_signal_system_series, _F_signal_system_parallel, _F_signal_system_difference, _F_signal_system_scaled, _F_signal_system_scaled_output, _F_signal_system_divided, _F_signal_system_offset, _F_signal_system_offset_less, _F_signal_system_offset_from, _F_signal_system_negated, _F_signal_windows_boxcar, _F_signal_windows_triang, _F_signal_windows_parzen, _F_signal_windows_bohman, _F_signal_windows_blackman, _F_signal_windows_nuttall, _F_signal_windows_blackmanharris, _F_signal_windows_flattop, _F_signal_windows_bartlett, _F_signal_windows_hann, _F_signal_windows_barthann, _F_signal_windows_hamming, _F_signal_windows_cosine, _F_signal_windows_kaiser, _F_signal_windows_gaussian, _F_signal_windows_general_gaussian, _F_signal_windows_tukey, _F_signal_windows_exponential, _F_signal_windows_lanczos, _F_signal_windows_general_hamming, _F_signal_windows_general_cosine, _F_signal_windows_taylor, _F_signal_windows_chebwin, _F_signal_windows_kaiser_bessel_derived, _F_signal_windows_dpss, _F_adapters_single_cell_single_cell_plan, _F_adapters_single_cell_run, _F_adapters_single_cell_name_positions, _F_adapters_single_cell_category_codes, _F_adapters_single_cell_intersect_names, _F_adapters_single_cell_long_frame, _F_sparse_linalg_expm_multiply, _F_sparse_linalg_lobpcg, _F_sparse_linalg_funm_multiply_krylov, _F_sparse_linalg_spsolve, _F_sparse_linalg_splu, _F_sparse_linalg_spilu, _F_sparse_linalg_factorized, _F_sparse_linalg_splu_solve, _F_sparse_linalg_spsolve_triangular, _F_sparse_linalg_inv, _F_sparse_linalg_expm, _F_sparse_linalg_norm, _F_sparse_linalg_onenormest, _F_sparse_linalg_is_sptriangular, _F_sparse_linalg_spbandwidth, _F_sparse_linalg_matrix_power, _F_sparse_linalg_laplacian_nd_apply, _F_sparse_linalg_laplacian_nd_toarray, _F_sparse_linalg_laplacian_nd_tosparse, _F_sparse_linalg_laplacian_nd_eigenvalues, _F_sparse_linalg_laplacian_nd_eigenvectors, _F_sparse_linalg_cg, _F_sparse_linalg_bicgstab, _F_sparse_linalg_gmres, _F_sparse_linalg_minres, _F_sparse_linalg_lsqr, _F_sparse_linalg_lsmr, _F_sparse_linalg_bicg, _F_sparse_linalg_cgs, _F_sparse_linalg_tfqmr, _F_sparse_linalg_qmr, _F_sparse_linalg_lgmres, _F_sparse_linalg_gcrotmk, _F_sparse_linalg_eigsh, _F_sparse_linalg_eigs, _F_sparse_linalg_svds, _F_spatial_distance_cdist, _F_spatial_distance_pdist, _F_spatial_distance_squareform, _F_spatial_distance_directed_hausdorff, _F_spatial_distance_is_valid_dm, _F_spatial_distance_is_valid_y, _F_spatial_distance_num_obs_dm, _F_spatial_distance_num_obs_y, _F_spatial_distance_matrix, _F_spatial_procrustes, _F_spatial_ConvexHull, _F_spatial_Delaunay, _F_spatial_Voronoi, _F_spatial_SphericalVoronoi, _F_spatial_HalfspaceIntersection, _F_spatial_tsearch, _F_spatial_kdtree_query, _F_spatial_kdtree_query_ball_point, _F_spatial_kdtree_query_ball_tree, _F_spatial_kdtree_query_pairs, _F_spatial_kdtree_count_neighbors, _F_spatial_kdtree_sparse_distance_matrix, _F_spatial_minkowski_distance_p, _F_spatial_minkowski_distance, _F_spatial_geometric_slerp, _F_spatial_rectangle, _F_spatial_rectangle_volume, _F_spatial_rectangle_split, _F_spatial_rectangle_min_distance_point, _F_spatial_rectangle_max_distance_point, _F_spatial_rectangle_min_distance_rectangle, _F_spatial_rectangle_max_distance_rectangle, _F_spatial_distance_euclidean, _F_spatial_distance_sqeuclidean, _F_spatial_distance_cityblock, _F_spatial_distance_chebyshev, _F_spatial_distance_minkowski, _F_spatial_distance_cosine, _F_spatial_distance_correlation, _F_spatial_distance_canberra, _F_spatial_distance_braycurtis, _F_spatial_distance_jensenshannon, _F_spatial_distance_seuclidean, _F_spatial_distance_mahalanobis, _F_spatial_distance_hamming, _F_spatial_distance_jaccard, _F_spatial_distance_dice, _F_spatial_distance_rogerstanimoto, _F_spatial_distance_russellrao, _F_spatial_distance_sokalsneath, _F_spatial_distance_yule, _F_special_erf, _F_special_erfc, _F_special_ndtr, _F_special_ndtri, _F_special_gammaln, _F_special_digamma, _F_special_psi, _F_special_expit, _F_special_logit, _F_special_log_expit, _F_special_log1p, _F_special_expm1, _F_special_xlogy, _F_special_xlog1py, _F_special_entr, _F_special_rel_entr, _F_special_softplus, _F_special_i0, _F_special_zeta, _F_special_polygamma, _F_special_jvp, _F_special_yvp, _F_special_ivp, _F_special_kvp, _F_special_hankel1, _F_special_hankel1e, _F_special_hankel2, _F_special_hankel2e, _F_special_h1vp, _F_special_h2vp, _F_special_spherical_jn, _F_special_spherical_yn, _F_special_spherical_in, _F_special_spherical_kn, _F_special_airy, _F_special_airye, _F_special_struve, _F_special_modstruve, _F_special_jn_zeros, _F_special_jnp_zeros, _F_special_yn_zeros, _F_special_ynp_zeros, _F_special_jnyn_zeros, _F_special_y0_zeros, _F_special_y1_zeros, _F_special_y1p_zeros, _F_special_ai_zeros, _F_special_bi_zeros, _F_special_bdtr, _F_special_bdtrc, _F_special_bdtri, _F_special_nbdtr, _F_special_nbdtrc, _F_special_nbdtri, _F_special_pdtr, _F_special_pdtrc, _F_special_pdtri, _F_special_kolmogorov, _F_special_kolmogi, _F_special_smirnov, _F_special_smirnovi, _F_special_owens_t, _F_special_boxcox, _F_special_boxcox1p, _F_special_inv_boxcox, _F_special_inv_boxcox1p, _F_special_zetac, _F_special_wrightomega, _F_special_lambertw, _F_special_bernoulli, _F_special_euler, _F_special_gamma, _F_special_loggamma, _F_special_rgamma, _F_special_gammasgn, _F_special_beta, _F_special_betaln, _F_special_poch, _F_special_multigammaln, _F_special_binom, _F_special_comb, _F_special_perm, _F_special_factorial, _F_special_factorial2, _F_special_factorialk, _F_special_erfinv, _F_special_erfcinv, _F_special_erfcx, _F_special_erfi, _F_special_dawsn, _F_special_wofz, _F_special_voigt_profile, _F_special_fresnel, _F_special_kl_div, _F_special_huber, _F_special_pseudo_huber, _F_special_cbrt, _F_special_exp2, _F_special_exp10, _F_special_cosm1, _F_special_powm1, _F_special_sinc, _F_special_exprel, _F_special_sindg, _F_special_cosdg, _F_special_tandg, _F_special_cotdg, _F_special_radian, _F_special_agm, _F_special_expi, _F_special_exp1, _F_special_expn, _F_special_shichi, _F_special_sici, _F_special_spence, _F_special_jv, _F_special_jve, _F_special_jn, _F_special_yv, _F_special_yve, _F_special_yn, _F_special_iv, _F_special_ive, _F_special_kv, _F_special_kve, _F_special_kn, _F_special_j0, _F_special_j1, _F_special_y0, _F_special_y1, _F_special_i0e, _F_special_i1, _F_special_i1e, _F_special_k0, _F_special_k1, _F_special_k0e, _F_special_k1e, _F_special_ellipk, _F_special_ellipkm1, _F_special_ellipkinc, _F_special_ellipe, _F_special_ellipeinc, _F_special_ellipj, _F_special_elliprc, _F_special_elliprd, _F_special_elliprf, _F_special_elliprg, _F_special_elliprj, _F_special_hyp0f1, _F_special_hyp1f1, _F_special_hyp2f1, _F_special_hyperu, _F_special_lqn, _F_special_ber, _F_special_bei, _F_special_ker, _F_special_kei, _F_special_berp, _F_special_beip, _F_special_kerp, _F_special_keip, _F_special_kelvin, _F_special_itj0y0, _F_special_it2j0y0, _F_special_iti0k0, _F_special_it2i0k0, _F_special_itstruve0, _F_special_it2struve0, _F_special_itmodstruve0, _F_special_besselpoly, _F_special_jnjnp_zeros, _F_special_lpmv, _F_special_legendre_p, _F_special_legendre_p_all, _F_special_assoc_legendre_p, _F_special_assoc_legendre_p_all, _F_special_sph_legendre_p, _F_special_sph_legendre_p_all, _F_special_sph_harm_y, _F_special_sph_harm_y_all, _F_special_logsumexp, _F_special_softmax, _F_special_log_softmax, _F_special_log_ndtr, _F_special_mathieu_modcem1, _F_special_mathieu_modsem1, _F_special_mathieu_modcem2, _F_special_mathieu_modsem2, _F_special_pro_rad2, _F_special_obl_rad2, _F_special_pro_ang1_cv, _F_special_obl_ang1_cv, _F_special_pro_rad1_cv, _F_special_obl_rad1_cv, _F_special_pro_rad2_cv, _F_special_obl_rad2_cv, _F_special_pro_cv_seq, _F_special_obl_cv_seq, _F_special_mathieu_even_coef, _F_special_mathieu_odd_coef, _F_special_modfresnelp, _F_special_modfresnelm, _F_special_itairy, _F_special_ber_zeros, _F_special_bei_zeros, _F_special_ker_zeros, _F_special_kei_zeros, _F_special_berp_zeros, _F_special_beip_zeros, _F_special_kerp_zeros, _F_special_keip_zeros, _F_special_kelvin_zeros, _F_special_erf_zeros, _F_special_fresnelc_zeros, _F_special_fresnels_zeros, _F_special_fresnel_zeros, _F_special_roots_chebyc, _F_special_roots_chebys, _F_special_roots_sh_legendre, _F_special_roots_sh_chebyt, _F_special_roots_sh_chebyu, _F_special_roots_sh_jacobi, _F_special_assoc_laguerre, _F_special_diric, _F_special_tklmbda, _F_special_lmbda, _F_special_riccati_jn, _F_special_riccati_yn, _F_special_pbdv_seq, _F_special_pbvv_seq, _F_special_pbdn_seq, _F_special_lqmn, _F_special_ellip_harm, _F_special_ellip_harm_2, _F_special_ellip_normal, _F_special_bdtrik, _F_special_bdtrin, _F_special_btdtria, _F_special_btdtrib, _F_special_fdtridfd, _F_special_nbdtrik, _F_special_nbdtrin, _F_special_stdtridf, _F_special_gdtrib, _F_special_pdtrik, _F_special_chdtriv, _F_special_chndtr, _F_special_chndtrix, _F_special_chndtridf, _F_special_chndtrinc, _F_special_nctdtr, _F_special_nctdtrit, _F_special_nctdtridf, _F_special_nctdtrinc, _F_special_ncfdtr, _F_special_ncfdtri, _F_special_ncfdtridfn, _F_special_ncfdtridfd, _F_special_ncfdtrinc, _F_special_nrdtrimn, _F_special_nrdtrisd, _F_special_ndtri_exp, _F_special_gdtria, _F_special_gdtrix, _F_special_wright_bessel, _F_special_log_wright_bessel, _F_special_eval_legendre, _F_special_eval_sh_legendre, _F_special_eval_chebyt, _F_special_eval_chebyc, _F_special_eval_sh_chebyt, _F_special_eval_chebyu, _F_special_eval_chebys, _F_special_eval_sh_chebyu, _F_special_eval_jacobi, _F_special_eval_sh_jacobi, _F_special_eval_gegenbauer, _F_special_eval_laguerre, _F_special_eval_genlaguerre, _F_special_eval_hermite, _F_special_eval_hermitenorm, _F_special_roots_jacobi, _F_special_roots_gegenbauer, _F_special_roots_genlaguerre, _F_special_roots_laguerre, _F_special_roots_hermite, _F_special_roots_hermitenorm, _F_special_roots_chebyt, _F_special_roots_chebyu, _F_special_roots_legendre, _F_special_betainc, _F_special_betaincc, _F_special_betaincinv, _F_special_betainccinv, _F_special_gammainc, _F_special_gammaincc, _F_special_gammaincinv, _F_special_gammainccinv, _F_special_stdtr, _F_special_stdtrit, _F_special_chdtr, _F_special_chdtrc, _F_special_chdtri, _F_special_fdtr, _F_special_fdtrc, _F_special_fdtri, _F_special_gdtr, _F_special_gdtrc, _F_special_stirling2, _F_special_mathieu_a, _F_special_mathieu_b, _F_special_mathieu_cem, _F_special_mathieu_sem, _F_special_pro_cv, _F_special_obl_cv, _F_special_pro_ang1, _F_special_obl_ang1, _F_special_pro_rad1, _F_special_obl_rad1, _F_special_pbdv, _F_special_pbvv, _F_special_pbwa, _F_stats_mannwhitneyu, _F_stats_ranksums, _F_stats_wilcoxon, _F_stats_ttest_ind, _F_stats_ttest_rel, _F_stats_ttest_1samp, _F_stats_false_discovery_control, _F_stats_multipletests, _F_stats_ttest_confidence_interval, _F_stats_rankdata, _F_stats_ks_2samp, _F_stats_pearsonr, _F_stats_pearsonr_confidence_interval, _F_stats_spearmanr, _F_stats_kendalltau, _F_stats_f_oneway, _F_stats_chi2_contingency, _F_stats_describe, _F_stats_sem, _F_stats_iqr, _F_stats_zscore, _F_stats_alpha_pdf, _F_stats_alpha_logpdf, _F_stats_alpha_cdf, _F_stats_alpha_logcdf, _F_stats_alpha_sf, _F_stats_alpha_logsf, _F_stats_alpha_ppf, _F_stats_alpha_isf, _F_stats_alpha_mean, _F_stats_alpha_var, _F_stats_alpha_std, _F_stats_alpha_median, _F_stats_alpha_support, _F_stats_alpha_interval, _F_stats_alpha_stats, _F_stats_alpha_moment, _F_stats_alpha_entropy, _F_stats_alpha_expect, _F_stats_alpha_rvs, _F_stats_alpha_fit, _F_stats_alpha_nnlf, _F_stats_anglit_pdf, _F_stats_anglit_logpdf, _F_stats_anglit_cdf, _F_stats_anglit_logcdf, _F_stats_anglit_sf, _F_stats_anglit_logsf, _F_stats_anglit_ppf, _F_stats_anglit_isf, _F_stats_anglit_mean, _F_stats_anglit_var, _F_stats_anglit_std, _F_stats_anglit_median, _F_stats_anglit_support, _F_stats_anglit_interval, _F_stats_anglit_stats, _F_stats_anglit_moment, _F_stats_anglit_entropy, _F_stats_anglit_expect, _F_stats_anglit_rvs, _F_stats_anglit_fit, _F_stats_anglit_nnlf, _F_stats_arcsine_pdf, _F_stats_arcsine_logpdf, _F_stats_arcsine_cdf, _F_stats_arcsine_logcdf, _F_stats_arcsine_sf, _F_stats_arcsine_logsf, _F_stats_arcsine_ppf, _F_stats_arcsine_isf, _F_stats_arcsine_mean, _F_stats_arcsine_var, _F_stats_arcsine_std, _F_stats_arcsine_median, _F_stats_arcsine_support, _F_stats_arcsine_interval, _F_stats_arcsine_stats, _F_stats_arcsine_moment, _F_stats_arcsine_entropy, _F_stats_arcsine_expect, _F_stats_arcsine_rvs, _F_stats_arcsine_fit, _F_stats_arcsine_nnlf, _F_stats_argus_pdf, _F_stats_argus_logpdf, _F_stats_argus_cdf, _F_stats_argus_logcdf, _F_stats_argus_sf, _F_stats_argus_logsf, _F_stats_argus_ppf, _F_stats_argus_isf, _F_stats_argus_mean, _F_stats_argus_var, _F_stats_argus_std, _F_stats_argus_median, _F_stats_argus_support, _F_stats_argus_interval, _F_stats_argus_stats, _F_stats_argus_moment, _F_stats_argus_entropy, _F_stats_argus_expect, _F_stats_argus_rvs, _F_stats_argus_fit, _F_stats_argus_nnlf, _F_stats_bernoulli_pmf, _F_stats_bernoulli_logpmf, _F_stats_bernoulli_cdf, _F_stats_bernoulli_sf, _F_stats_bernoulli_ppf, _F_stats_bernoulli_mean, _F_stats_bernoulli_var, _F_stats_bernoulli_std, _F_stats_bernoulli_stats, _F_stats_beta_cdf, _F_stats_beta_sf, _F_stats_beta_logcdf, _F_stats_beta_logsf, _F_stats_beta_ppf, _F_stats_beta_isf, _F_stats_beta_pdf, _F_stats_beta_logpdf, _F_stats_beta_fit, _F_stats_beta_nnlf, _F_stats_beta_mean, _F_stats_beta_var, _F_stats_beta_std, _F_stats_beta_median, _F_stats_beta_support, _F_stats_beta_interval, _F_stats_beta_stats, _F_stats_beta_moment, _F_stats_beta_entropy, _F_stats_beta_expect, _F_stats_beta_rvs, _F_stats_betabinom_pmf, _F_stats_betabinom_logpmf, _F_stats_betabinom_cdf, _F_stats_betabinom_sf, _F_stats_betabinom_ppf, _F_stats_betabinom_mean, _F_stats_betabinom_var, _F_stats_betabinom_std, _F_stats_betabinom_stats, _F_stats_betanbinom_pmf, _F_stats_betanbinom_logpmf, _F_stats_betanbinom_cdf, _F_stats_betanbinom_sf, _F_stats_betanbinom_ppf, _F_stats_betanbinom_mean, _F_stats_betanbinom_var, _F_stats_betanbinom_std, _F_stats_betanbinom_stats, _F_stats_betaprime_pdf, _F_stats_betaprime_logpdf, _F_stats_betaprime_cdf, _F_stats_betaprime_logcdf, _F_stats_betaprime_sf, _F_stats_betaprime_logsf, _F_stats_betaprime_ppf, _F_stats_betaprime_isf, _F_stats_betaprime_mean, _F_stats_betaprime_var, _F_stats_betaprime_std, _F_stats_betaprime_median, _F_stats_betaprime_support, _F_stats_betaprime_interval, _F_stats_betaprime_stats, _F_stats_betaprime_moment, _F_stats_betaprime_entropy, _F_stats_betaprime_expect, _F_stats_betaprime_rvs, _F_stats_betaprime_fit, _F_stats_betaprime_nnlf, _F_stats_binom_pmf, _F_stats_binom_logpmf, _F_stats_binom_cdf, _F_stats_binom_sf, _F_stats_binom_ppf, _F_stats_binom_mean, _F_stats_binom_var, _F_stats_binom_std, _F_stats_binom_stats, _F_stats_scoreatpercentile, _F_stats_cumfreq, _F_stats_relfreq, _F_stats_ecdf, _F_stats_ecdf_evaluate, _F_stats_ecdf_confidence_interval, _F_stats_binned_statistic, _F_stats_binned_statistic_2d, _F_stats_binned_statistic_dd, _F_stats_boltzmann_pmf, _F_stats_boltzmann_logpmf, _F_stats_boltzmann_cdf, _F_stats_boltzmann_sf, _F_stats_boltzmann_ppf, _F_stats_boltzmann_mean, _F_stats_boltzmann_var, _F_stats_boltzmann_std, _F_stats_boltzmann_stats, _F_stats_bradford_pdf, _F_stats_bradford_logpdf, _F_stats_bradford_cdf, _F_stats_bradford_logcdf, _F_stats_bradford_sf, _F_stats_bradford_logsf, _F_stats_bradford_ppf, _F_stats_bradford_isf, _F_stats_bradford_mean, _F_stats_bradford_var, _F_stats_bradford_std, _F_stats_bradford_median, _F_stats_bradford_support, _F_stats_bradford_interval, _F_stats_bradford_stats, _F_stats_bradford_moment, _F_stats_bradford_entropy, _F_stats_bradford_expect, _F_stats_bradford_rvs, _F_stats_bradford_fit, _F_stats_bradford_nnlf, _F_stats_burr_pdf, _F_stats_burr_logpdf, _F_stats_burr_cdf, _F_stats_burr_logcdf, _F_stats_burr_sf, _F_stats_burr_logsf, _F_stats_burr_ppf, _F_stats_burr_isf, _F_stats_burr_mean, _F_stats_burr_var, _F_stats_burr_std, _F_stats_burr_median, _F_stats_burr_support, _F_stats_burr_interval, _F_stats_burr_stats, _F_stats_burr_moment, _F_stats_burr_entropy, _F_stats_burr_expect, _F_stats_burr_rvs, _F_stats_burr12_pdf, _F_stats_burr12_logpdf, _F_stats_burr12_cdf, _F_stats_burr12_logcdf, _F_stats_burr12_sf, _F_stats_burr12_logsf, _F_stats_burr12_ppf, _F_stats_burr12_isf, _F_stats_burr12_mean, _F_stats_burr12_var, _F_stats_burr12_std, _F_stats_burr12_median, _F_stats_burr12_support, _F_stats_burr12_interval, _F_stats_burr12_stats, _F_stats_burr12_moment, _F_stats_burr12_entropy, _F_stats_burr12_expect, _F_stats_burr12_rvs, _F_stats_burr12_fit, _F_stats_burr12_nnlf, _F_stats_burr_fit, _F_stats_burr_nnlf, _F_stats_cauchy_pdf, _F_stats_cauchy_logpdf, _F_stats_cauchy_cdf, _F_stats_cauchy_logcdf, _F_stats_cauchy_sf, _F_stats_cauchy_logsf, _F_stats_cauchy_ppf, _F_stats_cauchy_isf, _F_stats_cauchy_mean, _F_stats_cauchy_var, _F_stats_cauchy_std, _F_stats_cauchy_median, _F_stats_cauchy_support, _F_stats_cauchy_interval, _F_stats_cauchy_stats, _F_stats_cauchy_moment, _F_stats_cauchy_entropy, _F_stats_cauchy_expect, _F_stats_cauchy_rvs, _F_stats_cauchy_fit, _F_stats_cauchy_nnlf, _F_stats_chi_pdf, _F_stats_chi_logpdf, _F_stats_chi_cdf, _F_stats_chi_logcdf, _F_stats_chi_sf, _F_stats_chi_logsf, _F_stats_chi_ppf, _F_stats_chi_isf, _F_stats_chi_mean, _F_stats_chi_var, _F_stats_chi_std, _F_stats_chi_median, _F_stats_chi_support, _F_stats_chi_interval, _F_stats_chi_stats, _F_stats_chi_moment, _F_stats_chi_entropy, _F_stats_chi_expect, _F_stats_chi_rvs, _F_stats_chi2_cdf, _F_stats_chi2_sf, _F_stats_chi2_logcdf, _F_stats_chi2_logsf, _F_stats_chi2_ppf, _F_stats_chi2_isf, _F_stats_chi2_pdf, _F_stats_chi2_logpdf, _F_stats_chi2_fit, _F_stats_chi2_nnlf, _F_stats_chi2_mean, _F_stats_chi2_var, _F_stats_chi2_std, _F_stats_chi2_median, _F_stats_chi2_support, _F_stats_chi2_interval, _F_stats_chi2_stats, _F_stats_chi2_moment, _F_stats_chi2_entropy, _F_stats_chi2_expect, _F_stats_chi2_rvs, _F_stats_chi_fit, _F_stats_chi_nnlf, _F_stats_contingency_crosstab, _F_stats_contingency_margins, _F_stats_contingency_relative_risk, _F_stats_contingency_relative_risk_confidence_interval, _F_stats_contingency_odds_ratio, _F_stats_contingency_odds_ratio_confidence_interval, _F_stats_contingency_expected_freq, _F_stats_contingency_association, _F_stats_cosine_pdf, _F_stats_cosine_logpdf, _F_stats_cosine_cdf, _F_stats_cosine_logcdf, _F_stats_cosine_sf, _F_stats_cosine_logsf, _F_stats_cosine_ppf, _F_stats_cosine_isf, _F_stats_cosine_mean, _F_stats_cosine_var, _F_stats_cosine_std, _F_stats_cosine_median, _F_stats_cosine_support, _F_stats_cosine_interval, _F_stats_cosine_stats, _F_stats_cosine_moment, _F_stats_cosine_entropy, _F_stats_cosine_expect, _F_stats_cosine_rvs, _F_stats_cosine_fit, _F_stats_cosine_nnlf, _F_stats_covariance_from_diagonal, _F_stats_covariance_from_precision, _F_stats_covariance_from_cholesky, _F_stats_covariance_from_eigendecomposition, _F_stats_covariance_whiten, _F_stats_covariance_colorize, _F_stats_covariance_matrix, _F_stats_covariance_log_pdet, _F_stats_covariance_rank, _F_stats_covariance_shape, _F_stats_crystalball_pdf, _F_stats_crystalball_logpdf, _F_stats_crystalball_cdf, _F_stats_crystalball_logcdf, _F_stats_crystalball_sf, _F_stats_crystalball_logsf, _F_stats_crystalball_ppf, _F_stats_crystalball_isf, _F_stats_crystalball_mean, _F_stats_crystalball_var, _F_stats_crystalball_std, _F_stats_crystalball_median, _F_stats_crystalball_support, _F_stats_crystalball_interval, _F_stats_crystalball_stats, _F_stats_crystalball_moment, _F_stats_crystalball_entropy, _F_stats_crystalball_expect, _F_stats_crystalball_rvs, _F_stats_crystalball_fit, _F_stats_crystalball_nnlf, _F_stats_density_support, _F_stats_density_ends, _F_stats_density_pdf, _F_stats_density_logpdf, _F_stats_density_cdf, _F_stats_density_logcdf, _F_stats_density_sf, _F_stats_density_logsf, _F_stats_density_ppf, _F_stats_density_isf, _F_stats_density_moment, _F_stats_density_mean, _F_stats_density_var, _F_stats_density_std, _F_stats_density_stats, _F_stats_density_entropy, _F_stats_density_median, _F_stats_density_interval, _F_stats_density_expect, _F_stats_density_rvs, _F_stats_density_nnlf, _F_stats_density_fit, _F_stats_dgamma_pdf, _F_stats_dgamma_logpdf, _F_stats_dgamma_cdf, _F_stats_dgamma_logcdf, _F_stats_dgamma_sf, _F_stats_dgamma_logsf, _F_stats_dgamma_ppf, _F_stats_dgamma_isf, _F_stats_dgamma_mean, _F_stats_dgamma_var, _F_stats_dgamma_std, _F_stats_dgamma_median, _F_stats_dgamma_support, _F_stats_dgamma_interval, _F_stats_dgamma_stats, _F_stats_dgamma_moment, _F_stats_dgamma_entropy, _F_stats_dgamma_expect, _F_stats_dgamma_rvs, _F_stats_dgamma_fit, _F_stats_dgamma_nnlf, _F_stats_dirichlet_pdf, _F_stats_dirichlet_logpdf, _F_stats_dirichlet_rvs, _F_stats_dirichlet_entropy, _F_stats_dirichlet_mean, _F_stats_dirichlet_var, _F_stats_dirichlet_cov, _F_stats_dirichlet_multinomial_pmf, _F_stats_dirichlet_multinomial_logpmf, _F_stats_dirichlet_multinomial_mean, _F_stats_dirichlet_multinomial_var, _F_stats_dirichlet_multinomial_cov, _F_stats_dlaplace_pmf, _F_stats_dlaplace_logpmf, _F_stats_dlaplace_cdf, _F_stats_dlaplace_sf, _F_stats_dlaplace_ppf, _F_stats_dlaplace_mean, _F_stats_dlaplace_var, _F_stats_dlaplace_std, _F_stats_dlaplace_stats, _F_stats_dpareto_lognorm_pdf, _F_stats_dpareto_lognorm_logpdf, _F_stats_dpareto_lognorm_cdf, _F_stats_dpareto_lognorm_logcdf, _F_stats_dpareto_lognorm_sf, _F_stats_dpareto_lognorm_logsf, _F_stats_dpareto_lognorm_ppf, _F_stats_dpareto_lognorm_isf, _F_stats_dpareto_lognorm_mean, _F_stats_dpareto_lognorm_var, _F_stats_dpareto_lognorm_std, _F_stats_dpareto_lognorm_median, _F_stats_dpareto_lognorm_support, _F_stats_dpareto_lognorm_interval, _F_stats_dpareto_lognorm_stats, _F_stats_dpareto_lognorm_moment, _F_stats_dpareto_lognorm_entropy, _F_stats_dpareto_lognorm_expect, _F_stats_dpareto_lognorm_rvs, _F_stats_dpareto_lognorm_fit, _F_stats_dpareto_lognorm_nnlf, _F_stats_dweibull_pdf, _F_stats_dweibull_logpdf, _F_stats_dweibull_cdf, _F_stats_dweibull_logcdf, _F_stats_dweibull_sf, _F_stats_dweibull_logsf, _F_stats_dweibull_ppf, _F_stats_dweibull_isf, _F_stats_dweibull_mean, _F_stats_dweibull_var, _F_stats_dweibull_std, _F_stats_dweibull_median, _F_stats_dweibull_support, _F_stats_dweibull_interval, _F_stats_dweibull_stats, _F_stats_dweibull_moment, _F_stats_dweibull_entropy, _F_stats_dweibull_expect, _F_stats_dweibull_rvs, _F_stats_dweibull_fit, _F_stats_dweibull_nnlf, _F_stats_erlang_pdf, _F_stats_erlang_logpdf, _F_stats_erlang_cdf, _F_stats_erlang_logcdf, _F_stats_erlang_sf, _F_stats_erlang_logsf, _F_stats_erlang_ppf, _F_stats_erlang_isf, _F_stats_erlang_mean, _F_stats_erlang_var, _F_stats_erlang_std, _F_stats_erlang_median, _F_stats_erlang_support, _F_stats_erlang_interval, _F_stats_erlang_stats, _F_stats_erlang_moment, _F_stats_erlang_entropy, _F_stats_erlang_expect, _F_stats_erlang_rvs, _F_stats_erlang_fit, _F_stats_erlang_nnlf, _F_stats_expon_pdf, _F_stats_expon_logpdf, _F_stats_expon_cdf, _F_stats_expon_logcdf, _F_stats_expon_sf, _F_stats_expon_logsf, _F_stats_expon_ppf, _F_stats_expon_isf, _F_stats_expon_mean, _F_stats_expon_var, _F_stats_expon_std, _F_stats_expon_median, _F_stats_expon_support, _F_stats_expon_interval, _F_stats_expon_stats, _F_stats_expon_moment, _F_stats_expon_entropy, _F_stats_expon_expect, _F_stats_expon_rvs, _F_stats_expon_fit, _F_stats_expon_nnlf, _F_stats_exponnorm_pdf, _F_stats_exponnorm_logpdf, _F_stats_exponnorm_cdf, _F_stats_exponnorm_logcdf, _F_stats_exponnorm_sf, _F_stats_exponnorm_logsf, _F_stats_exponnorm_ppf, _F_stats_exponnorm_isf, _F_stats_exponnorm_mean, _F_stats_exponnorm_var, _F_stats_exponnorm_std, _F_stats_exponnorm_median, _F_stats_exponnorm_support, _F_stats_exponnorm_interval, _F_stats_exponnorm_stats, _F_stats_exponnorm_moment, _F_stats_exponnorm_entropy, _F_stats_exponnorm_expect, _F_stats_exponnorm_rvs, _F_stats_exponnorm_fit, _F_stats_exponnorm_nnlf, _F_stats_exponpow_pdf, _F_stats_exponpow_logpdf, _F_stats_exponpow_cdf, _F_stats_exponpow_logcdf, _F_stats_exponpow_sf, _F_stats_exponpow_logsf, _F_stats_exponpow_ppf, _F_stats_exponpow_isf, _F_stats_exponpow_mean, _F_stats_exponpow_var, _F_stats_exponpow_std, _F_stats_exponpow_median, _F_stats_exponpow_support, _F_stats_exponpow_interval, _F_stats_exponpow_stats, _F_stats_exponpow_moment, _F_stats_exponpow_entropy, _F_stats_exponpow_expect, _F_stats_exponpow_rvs, _F_stats_exponpow_fit, _F_stats_exponpow_nnlf, _F_stats_exponweib_pdf, _F_stats_exponweib_logpdf, _F_stats_exponweib_cdf, _F_stats_exponweib_logcdf, _F_stats_exponweib_sf, _F_stats_exponweib_logsf, _F_stats_exponweib_ppf, _F_stats_exponweib_isf, _F_stats_exponweib_mean, _F_stats_exponweib_var, _F_stats_exponweib_std, _F_stats_exponweib_median, _F_stats_exponweib_support, _F_stats_exponweib_interval, _F_stats_exponweib_stats, _F_stats_exponweib_moment, _F_stats_exponweib_entropy, _F_stats_exponweib_expect, _F_stats_exponweib_rvs, _F_stats_exponweib_fit, _F_stats_exponweib_nnlf, _F_stats_f_cdf, _F_stats_f_sf, _F_stats_f_logcdf, _F_stats_f_logsf, _F_stats_f_ppf, _F_stats_f_isf, _F_stats_f_pdf, _F_stats_f_logpdf, _F_stats_f_fit, _F_stats_f_nnlf, _F_stats_f_mean, _F_stats_f_var, _F_stats_f_std, _F_stats_f_median, _F_stats_f_support, _F_stats_f_interval, _F_stats_f_stats, _F_stats_f_moment, _F_stats_f_entropy, _F_stats_f_expect, _F_stats_f_rvs, _F_stats_fatiguelife_pdf, _F_stats_fatiguelife_logpdf, _F_stats_fatiguelife_cdf, _F_stats_fatiguelife_logcdf, _F_stats_fatiguelife_sf, _F_stats_fatiguelife_logsf, _F_stats_fatiguelife_ppf, _F_stats_fatiguelife_isf, _F_stats_fatiguelife_mean, _F_stats_fatiguelife_var, _F_stats_fatiguelife_std, _F_stats_fatiguelife_median, _F_stats_fatiguelife_support, _F_stats_fatiguelife_interval, _F_stats_fatiguelife_stats, _F_stats_fatiguelife_moment, _F_stats_fatiguelife_entropy, _F_stats_fatiguelife_expect, _F_stats_fatiguelife_rvs, _F_stats_fatiguelife_fit, _F_stats_fatiguelife_nnlf, _F_stats_fisk_pdf, _F_stats_fisk_logpdf, _F_stats_fisk_cdf, _F_stats_fisk_logcdf, _F_stats_fisk_sf, _F_stats_fisk_logsf, _F_stats_fisk_ppf, _F_stats_fisk_isf, _F_stats_fisk_mean, _F_stats_fisk_var, _F_stats_fisk_std, _F_stats_fisk_median, _F_stats_fisk_support, _F_stats_fisk_interval, _F_stats_fisk_stats, _F_stats_fisk_moment, _F_stats_fisk_entropy, _F_stats_fisk_expect, _F_stats_fisk_rvs, _F_stats_fisk_fit, _F_stats_fisk_nnlf, _F_stats_foldcauchy_pdf, _F_stats_foldcauchy_logpdf, _F_stats_foldcauchy_cdf, _F_stats_foldcauchy_logcdf, _F_stats_foldcauchy_sf, _F_stats_foldcauchy_logsf, _F_stats_foldcauchy_ppf, _F_stats_foldcauchy_isf, _F_stats_foldcauchy_mean, _F_stats_foldcauchy_var, _F_stats_foldcauchy_std, _F_stats_foldcauchy_median, _F_stats_foldcauchy_support, _F_stats_foldcauchy_interval, _F_stats_foldcauchy_stats, _F_stats_foldcauchy_moment, _F_stats_foldcauchy_entropy, _F_stats_foldcauchy_expect, _F_stats_foldcauchy_rvs, _F_stats_foldcauchy_fit, _F_stats_foldcauchy_nnlf, _F_stats_foldnorm_pdf, _F_stats_foldnorm_logpdf, _F_stats_foldnorm_cdf, _F_stats_foldnorm_logcdf, _F_stats_foldnorm_sf, _F_stats_foldnorm_logsf, _F_stats_foldnorm_ppf, _F_stats_foldnorm_isf, _F_stats_foldnorm_mean, _F_stats_foldnorm_var, _F_stats_foldnorm_std, _F_stats_foldnorm_median, _F_stats_foldnorm_support, _F_stats_foldnorm_interval, _F_stats_foldnorm_stats, _F_stats_foldnorm_moment, _F_stats_foldnorm_entropy, _F_stats_foldnorm_expect, _F_stats_foldnorm_rvs, _F_stats_foldnorm_fit, _F_stats_foldnorm_nnlf, _F_stats_gamma_cdf, _F_stats_gamma_sf, _F_stats_gamma_logcdf, _F_stats_gamma_logsf, _F_stats_gamma_ppf, _F_stats_gamma_isf, _F_stats_gamma_pdf, _F_stats_gamma_logpdf, _F_stats_gamma_fit, _F_stats_gamma_nnlf, _F_stats_gamma_mean, _F_stats_gamma_var, _F_stats_gamma_std, _F_stats_gamma_median, _F_stats_gamma_support, _F_stats_gamma_interval, _F_stats_gamma_stats, _F_stats_gamma_moment, _F_stats_gamma_entropy, _F_stats_gamma_expect, _F_stats_gamma_rvs, _F_stats_gausshyper_pdf, _F_stats_gausshyper_logpdf, _F_stats_gausshyper_cdf, _F_stats_gausshyper_logcdf, _F_stats_gausshyper_sf, _F_stats_gausshyper_logsf, _F_stats_gausshyper_ppf, _F_stats_gausshyper_isf, _F_stats_gausshyper_mean, _F_stats_gausshyper_var, _F_stats_gausshyper_std, _F_stats_gausshyper_median, _F_stats_gausshyper_support, _F_stats_gausshyper_interval, _F_stats_gausshyper_stats, _F_stats_gausshyper_moment, _F_stats_gausshyper_entropy, _F_stats_gausshyper_expect, _F_stats_gausshyper_rvs, _F_stats_gausshyper_fit, _F_stats_gausshyper_nnlf, _F_stats_genexpon_pdf, _F_stats_genexpon_logpdf, _F_stats_genexpon_cdf, _F_stats_genexpon_logcdf, _F_stats_genexpon_sf, _F_stats_genexpon_logsf, _F_stats_genexpon_ppf, _F_stats_genexpon_isf, _F_stats_genexpon_mean, _F_stats_genexpon_var, _F_stats_genexpon_std, _F_stats_genexpon_median, _F_stats_genexpon_support, _F_stats_genexpon_interval, _F_stats_genexpon_stats, _F_stats_genexpon_moment, _F_stats_genexpon_entropy, _F_stats_genexpon_expect, _F_stats_genexpon_rvs, _F_stats_genexpon_fit, _F_stats_genexpon_nnlf, _F_stats_genextreme_pdf, _F_stats_genextreme_logpdf, _F_stats_genextreme_cdf, _F_stats_genextreme_logcdf, _F_stats_genextreme_sf, _F_stats_genextreme_logsf, _F_stats_genextreme_ppf, _F_stats_genextreme_isf, _F_stats_genextreme_mean, _F_stats_genextreme_var, _F_stats_genextreme_std, _F_stats_genextreme_median, _F_stats_genextreme_support, _F_stats_genextreme_interval, _F_stats_genextreme_stats, _F_stats_genextreme_moment, _F_stats_genextreme_entropy, _F_stats_genextreme_expect, _F_stats_genextreme_rvs, _F_stats_genextreme_fit, _F_stats_genextreme_nnlf, _F_stats_gengamma_pdf, _F_stats_gengamma_logpdf, _F_stats_gengamma_cdf, _F_stats_gengamma_logcdf, _F_stats_gengamma_sf, _F_stats_gengamma_logsf, _F_stats_gengamma_ppf, _F_stats_gengamma_isf, _F_stats_gengamma_mean, _F_stats_gengamma_var, _F_stats_gengamma_std, _F_stats_gengamma_median, _F_stats_gengamma_support, _F_stats_gengamma_interval, _F_stats_gengamma_stats, _F_stats_gengamma_moment, _F_stats_gengamma_entropy, _F_stats_gengamma_expect, _F_stats_gengamma_rvs, _F_stats_gengamma_fit, _F_stats_gengamma_nnlf, _F_stats_genhalflogistic_pdf, _F_stats_genhalflogistic_logpdf, _F_stats_genhalflogistic_cdf, _F_stats_genhalflogistic_logcdf, _F_stats_genhalflogistic_sf, _F_stats_genhalflogistic_logsf, _F_stats_genhalflogistic_ppf, _F_stats_genhalflogistic_isf, _F_stats_genhalflogistic_mean, _F_stats_genhalflogistic_var, _F_stats_genhalflogistic_std, _F_stats_genhalflogistic_median, _F_stats_genhalflogistic_support, _F_stats_genhalflogistic_interval, _F_stats_genhalflogistic_stats, _F_stats_genhalflogistic_moment, _F_stats_genhalflogistic_entropy, _F_stats_genhalflogistic_expect, _F_stats_genhalflogistic_rvs, _F_stats_genhalflogistic_fit, _F_stats_genhalflogistic_nnlf, _F_stats_genhyperbolic_pdf, _F_stats_genhyperbolic_logpdf, _F_stats_genhyperbolic_cdf, _F_stats_genhyperbolic_logcdf, _F_stats_genhyperbolic_sf, _F_stats_genhyperbolic_logsf, _F_stats_genhyperbolic_ppf, _F_stats_genhyperbolic_isf, _F_stats_genhyperbolic_mean, _F_stats_genhyperbolic_var, _F_stats_genhyperbolic_std, _F_stats_genhyperbolic_median, _F_stats_genhyperbolic_support, _F_stats_genhyperbolic_interval, _F_stats_genhyperbolic_stats, _F_stats_genhyperbolic_moment, _F_stats_genhyperbolic_entropy, _F_stats_genhyperbolic_expect, _F_stats_genhyperbolic_rvs, _F_stats_genhyperbolic_fit, _F_stats_genhyperbolic_nnlf, _F_stats_geninvgauss_pdf, _F_stats_geninvgauss_logpdf, _F_stats_geninvgauss_cdf, _F_stats_geninvgauss_logcdf, _F_stats_geninvgauss_sf, _F_stats_geninvgauss_logsf, _F_stats_geninvgauss_ppf, _F_stats_geninvgauss_isf, _F_stats_geninvgauss_mean, _F_stats_geninvgauss_var, _F_stats_geninvgauss_std, _F_stats_geninvgauss_median, _F_stats_geninvgauss_support, _F_stats_geninvgauss_interval, _F_stats_geninvgauss_stats, _F_stats_geninvgauss_moment, _F_stats_geninvgauss_entropy, _F_stats_geninvgauss_expect, _F_stats_geninvgauss_rvs, _F_stats_geninvgauss_fit, _F_stats_geninvgauss_nnlf, _F_stats_genlogistic_pdf, _F_stats_genlogistic_logpdf, _F_stats_genlogistic_cdf, _F_stats_genlogistic_logcdf, _F_stats_genlogistic_sf, _F_stats_genlogistic_logsf, _F_stats_genlogistic_ppf, _F_stats_genlogistic_isf, _F_stats_genlogistic_mean, _F_stats_genlogistic_var, _F_stats_genlogistic_std, _F_stats_genlogistic_median, _F_stats_genlogistic_support, _F_stats_genlogistic_interval, _F_stats_genlogistic_stats, _F_stats_genlogistic_moment, _F_stats_genlogistic_entropy, _F_stats_genlogistic_expect, _F_stats_genlogistic_rvs, _F_stats_genlogistic_fit, _F_stats_genlogistic_nnlf, _F_stats_gennorm_pdf, _F_stats_gennorm_logpdf, _F_stats_gennorm_cdf, _F_stats_gennorm_logcdf, _F_stats_gennorm_sf, _F_stats_gennorm_logsf, _F_stats_gennorm_ppf, _F_stats_gennorm_isf, _F_stats_gennorm_mean, _F_stats_gennorm_var, _F_stats_gennorm_std, _F_stats_gennorm_median, _F_stats_gennorm_support, _F_stats_gennorm_interval, _F_stats_gennorm_stats, _F_stats_gennorm_moment, _F_stats_gennorm_entropy, _F_stats_gennorm_expect, _F_stats_gennorm_rvs, _F_stats_gennorm_fit, _F_stats_gennorm_nnlf, _F_stats_genpareto_pdf, _F_stats_genpareto_logpdf, _F_stats_genpareto_cdf, _F_stats_genpareto_logcdf, _F_stats_genpareto_sf, _F_stats_genpareto_logsf, _F_stats_genpareto_ppf, _F_stats_genpareto_isf, _F_stats_genpareto_mean, _F_stats_genpareto_var, _F_stats_genpareto_std, _F_stats_genpareto_median, _F_stats_genpareto_support, _F_stats_genpareto_interval, _F_stats_genpareto_stats, _F_stats_genpareto_moment, _F_stats_genpareto_entropy, _F_stats_genpareto_expect, _F_stats_genpareto_rvs, _F_stats_genpareto_fit, _F_stats_genpareto_nnlf, _F_stats_geom_pmf, _F_stats_geom_logpmf, _F_stats_geom_cdf, _F_stats_geom_sf, _F_stats_geom_ppf, _F_stats_geom_mean, _F_stats_geom_var, _F_stats_geom_std, _F_stats_geom_stats, _F_stats_gibrat_pdf, _F_stats_gibrat_logpdf, _F_stats_gibrat_cdf, _F_stats_gibrat_logcdf, _F_stats_gibrat_sf, _F_stats_gibrat_logsf, _F_stats_gibrat_ppf, _F_stats_gibrat_isf, _F_stats_gibrat_mean, _F_stats_gibrat_var, _F_stats_gibrat_std, _F_stats_gibrat_median, _F_stats_gibrat_support, _F_stats_gibrat_interval, _F_stats_gibrat_stats, _F_stats_gibrat_moment, _F_stats_gibrat_entropy, _F_stats_gibrat_expect, _F_stats_gibrat_rvs, _F_stats_gibrat_fit, _F_stats_gibrat_nnlf, _F_stats_gompertz_pdf, _F_stats_gompertz_logpdf, _F_stats_gompertz_cdf, _F_stats_gompertz_logcdf, _F_stats_gompertz_sf, _F_stats_gompertz_logsf, _F_stats_gompertz_ppf, _F_stats_gompertz_isf, _F_stats_gompertz_mean, _F_stats_gompertz_var, _F_stats_gompertz_std, _F_stats_gompertz_median, _F_stats_gompertz_support, _F_stats_gompertz_interval, _F_stats_gompertz_stats, _F_stats_gompertz_moment, _F_stats_gompertz_entropy, _F_stats_gompertz_expect, _F_stats_gompertz_rvs, _F_stats_gompertz_fit, _F_stats_gompertz_nnlf, _F_stats_cramervonmises, _F_stats_cramervonmises_2samp, _F_stats_anderson_ksamp, _F_stats_epps_singleton_2samp, _F_stats_goodness_of_fit, _F_stats_gumbel_l_pdf, _F_stats_gumbel_l_logpdf, _F_stats_gumbel_l_cdf, _F_stats_gumbel_l_logcdf, _F_stats_gumbel_l_sf, _F_stats_gumbel_l_logsf, _F_stats_gumbel_l_ppf, _F_stats_gumbel_l_isf, _F_stats_gumbel_l_mean, _F_stats_gumbel_l_var, _F_stats_gumbel_l_std, _F_stats_gumbel_l_median, _F_stats_gumbel_l_support, _F_stats_gumbel_l_interval, _F_stats_gumbel_l_stats, _F_stats_gumbel_l_moment, _F_stats_gumbel_l_entropy, _F_stats_gumbel_l_expect, _F_stats_gumbel_l_rvs, _F_stats_gumbel_l_fit, _F_stats_gumbel_l_nnlf, _F_stats_gumbel_r_pdf, _F_stats_gumbel_r_logpdf, _F_stats_gumbel_r_cdf, _F_stats_gumbel_r_logcdf, _F_stats_gumbel_r_sf, _F_stats_gumbel_r_logsf, _F_stats_gumbel_r_ppf, _F_stats_gumbel_r_isf, _F_stats_gumbel_r_mean, _F_stats_gumbel_r_var, _F_stats_gumbel_r_std, _F_stats_gumbel_r_median, _F_stats_gumbel_r_support, _F_stats_gumbel_r_interval, _F_stats_gumbel_r_stats, _F_stats_gumbel_r_moment, _F_stats_gumbel_r_entropy, _F_stats_gumbel_r_expect, _F_stats_gumbel_r_rvs, _F_stats_gumbel_r_fit, _F_stats_gumbel_r_nnlf, _F_stats_halfcauchy_pdf, _F_stats_halfcauchy_logpdf, _F_stats_halfcauchy_cdf, _F_stats_halfcauchy_logcdf, _F_stats_halfcauchy_sf, _F_stats_halfcauchy_logsf, _F_stats_halfcauchy_ppf, _F_stats_halfcauchy_isf, _F_stats_halfcauchy_mean, _F_stats_halfcauchy_var, _F_stats_halfcauchy_std, _F_stats_halfcauchy_median, _F_stats_halfcauchy_support, _F_stats_halfcauchy_interval, _F_stats_halfcauchy_stats, _F_stats_halfcauchy_moment, _F_stats_halfcauchy_entropy, _F_stats_halfcauchy_expect, _F_stats_halfcauchy_rvs, _F_stats_halfcauchy_fit, _F_stats_halfcauchy_nnlf, _F_stats_halfgennorm_pdf, _F_stats_halfgennorm_logpdf, _F_stats_halfgennorm_cdf, _F_stats_halfgennorm_logcdf, _F_stats_halfgennorm_sf, _F_stats_halfgennorm_logsf, _F_stats_halfgennorm_ppf, _F_stats_halfgennorm_isf, _F_stats_halfgennorm_mean, _F_stats_halfgennorm_var, _F_stats_halfgennorm_std, _F_stats_halfgennorm_median, _F_stats_halfgennorm_support, _F_stats_halfgennorm_interval, _F_stats_halfgennorm_stats, _F_stats_halfgennorm_moment, _F_stats_halfgennorm_entropy, _F_stats_halfgennorm_expect, _F_stats_halfgennorm_rvs, _F_stats_halfgennorm_fit, _F_stats_halfgennorm_nnlf, _F_stats_halflogistic_pdf, _F_stats_halflogistic_logpdf, _F_stats_halflogistic_cdf, _F_stats_halflogistic_logcdf, _F_stats_halflogistic_sf, _F_stats_halflogistic_logsf, _F_stats_halflogistic_ppf, _F_stats_halflogistic_isf, _F_stats_halflogistic_mean, _F_stats_halflogistic_var, _F_stats_halflogistic_std, _F_stats_halflogistic_median, _F_stats_halflogistic_support, _F_stats_halflogistic_interval, _F_stats_halflogistic_stats, _F_stats_halflogistic_moment, _F_stats_halflogistic_entropy, _F_stats_halflogistic_expect, _F_stats_halflogistic_rvs, _F_stats_halflogistic_fit, _F_stats_halflogistic_nnlf, _F_stats_halfnorm_pdf, _F_stats_halfnorm_logpdf, _F_stats_halfnorm_cdf, _F_stats_halfnorm_logcdf, _F_stats_halfnorm_sf, _F_stats_halfnorm_logsf, _F_stats_halfnorm_ppf, _F_stats_halfnorm_isf, _F_stats_halfnorm_mean, _F_stats_halfnorm_var, _F_stats_halfnorm_std, _F_stats_halfnorm_median, _F_stats_halfnorm_support, _F_stats_halfnorm_interval, _F_stats_halfnorm_stats, _F_stats_halfnorm_moment, _F_stats_halfnorm_entropy, _F_stats_halfnorm_expect, _F_stats_halfnorm_rvs, _F_stats_halfnorm_fit, _F_stats_halfnorm_nnlf, _F_stats_hypergeom_pmf, _F_stats_hypergeom_logpmf, _F_stats_hypergeom_cdf, _F_stats_hypergeom_sf, _F_stats_hypergeom_ppf, _F_stats_hypergeom_mean, _F_stats_hypergeom_var, _F_stats_hypergeom_std, _F_stats_hypergeom_stats, _F_stats_hypsecant_pdf, _F_stats_hypsecant_logpdf, _F_stats_hypsecant_cdf, _F_stats_hypsecant_logcdf, _F_stats_hypsecant_sf, _F_stats_hypsecant_logsf, _F_stats_hypsecant_ppf, _F_stats_hypsecant_isf, _F_stats_hypsecant_mean, _F_stats_hypsecant_var, _F_stats_hypsecant_std, _F_stats_hypsecant_median, _F_stats_hypsecant_support, _F_stats_hypsecant_interval, _F_stats_hypsecant_stats, _F_stats_hypsecant_moment, _F_stats_hypsecant_entropy, _F_stats_hypsecant_expect, _F_stats_hypsecant_rvs, _F_stats_hypsecant_fit, _F_stats_hypsecant_nnlf, _F_stats_invgamma_pdf, _F_stats_invgamma_logpdf, _F_stats_invgamma_cdf, _F_stats_invgamma_logcdf, _F_stats_invgamma_sf, _F_stats_invgamma_logsf, _F_stats_invgamma_ppf, _F_stats_invgamma_isf, _F_stats_invgamma_mean, _F_stats_invgamma_var, _F_stats_invgamma_std, _F_stats_invgamma_median, _F_stats_invgamma_support, _F_stats_invgamma_interval, _F_stats_invgamma_stats, _F_stats_invgamma_moment, _F_stats_invgamma_entropy, _F_stats_invgamma_expect, _F_stats_invgamma_rvs, _F_stats_invgamma_fit, _F_stats_invgamma_nnlf, _F_stats_invgauss_pdf, _F_stats_invgauss_logpdf, _F_stats_invgauss_cdf, _F_stats_invgauss_logcdf, _F_stats_invgauss_sf, _F_stats_invgauss_logsf, _F_stats_invgauss_ppf, _F_stats_invgauss_isf, _F_stats_invgauss_mean, _F_stats_invgauss_var, _F_stats_invgauss_std, _F_stats_invgauss_median, _F_stats_invgauss_support, _F_stats_invgauss_interval, _F_stats_invgauss_stats, _F_stats_invgauss_moment, _F_stats_invgauss_entropy, _F_stats_invgauss_expect, _F_stats_invgauss_rvs, _F_stats_invgauss_fit, _F_stats_invgauss_nnlf, _F_stats_invweibull_pdf, _F_stats_invweibull_logpdf, _F_stats_invweibull_cdf, _F_stats_invweibull_logcdf, _F_stats_invweibull_sf, _F_stats_invweibull_logsf, _F_stats_invweibull_ppf, _F_stats_invweibull_isf, _F_stats_invweibull_mean, _F_stats_invweibull_var, _F_stats_invweibull_std, _F_stats_invweibull_median, _F_stats_invweibull_support, _F_stats_invweibull_interval, _F_stats_invweibull_stats, _F_stats_invweibull_moment, _F_stats_invweibull_entropy, _F_stats_invweibull_expect, _F_stats_invweibull_rvs, _F_stats_invweibull_fit, _F_stats_invweibull_nnlf, _F_stats_invwishart_pdf, _F_stats_invwishart_logpdf, _F_stats_invwishart_mode, _F_stats_invwishart_rvs, _F_stats_invwishart_entropy, _F_stats_invwishart_mean, _F_stats_invwishart_var, _F_stats_irwinhall_pdf, _F_stats_irwinhall_logpdf, _F_stats_irwinhall_cdf, _F_stats_irwinhall_logcdf, _F_stats_irwinhall_sf, _F_stats_irwinhall_logsf, _F_stats_irwinhall_ppf, _F_stats_irwinhall_isf, _F_stats_irwinhall_mean, _F_stats_irwinhall_var, _F_stats_irwinhall_std, _F_stats_irwinhall_median, _F_stats_irwinhall_support, _F_stats_irwinhall_interval, _F_stats_irwinhall_stats, _F_stats_irwinhall_moment, _F_stats_irwinhall_entropy, _F_stats_irwinhall_expect, _F_stats_irwinhall_rvs, _F_stats_irwinhall_nnlf, _F_stats_jf_skew_t_pdf, _F_stats_jf_skew_t_logpdf, _F_stats_jf_skew_t_cdf, _F_stats_jf_skew_t_logcdf, _F_stats_jf_skew_t_sf, _F_stats_jf_skew_t_logsf, _F_stats_jf_skew_t_ppf, _F_stats_jf_skew_t_isf, _F_stats_jf_skew_t_mean, _F_stats_jf_skew_t_var, _F_stats_jf_skew_t_std, _F_stats_jf_skew_t_median, _F_stats_jf_skew_t_support, _F_stats_jf_skew_t_interval, _F_stats_jf_skew_t_stats, _F_stats_jf_skew_t_moment, _F_stats_jf_skew_t_entropy, _F_stats_jf_skew_t_expect, _F_stats_jf_skew_t_rvs, _F_stats_jf_skew_t_fit, _F_stats_jf_skew_t_nnlf, _F_stats_johnsonsb_pdf, _F_stats_johnsonsb_logpdf, _F_stats_johnsonsb_cdf, _F_stats_johnsonsb_logcdf, _F_stats_johnsonsb_sf, _F_stats_johnsonsb_logsf, _F_stats_johnsonsb_ppf, _F_stats_johnsonsb_isf, _F_stats_johnsonsb_mean, _F_stats_johnsonsb_var, _F_stats_johnsonsb_std, _F_stats_johnsonsb_median, _F_stats_johnsonsb_support, _F_stats_johnsonsb_interval, _F_stats_johnsonsb_stats, _F_stats_johnsonsb_moment, _F_stats_johnsonsb_entropy, _F_stats_johnsonsb_expect, _F_stats_johnsonsb_rvs, _F_stats_johnsonsb_fit, _F_stats_johnsonsb_nnlf, _F_stats_johnsonsu_pdf, _F_stats_johnsonsu_logpdf, _F_stats_johnsonsu_cdf, _F_stats_johnsonsu_logcdf, _F_stats_johnsonsu_sf, _F_stats_johnsonsu_logsf, _F_stats_johnsonsu_ppf, _F_stats_johnsonsu_isf, _F_stats_johnsonsu_mean, _F_stats_johnsonsu_var, _F_stats_johnsonsu_std, _F_stats_johnsonsu_median, _F_stats_johnsonsu_support, _F_stats_johnsonsu_interval, _F_stats_johnsonsu_stats, _F_stats_johnsonsu_moment, _F_stats_johnsonsu_entropy, _F_stats_johnsonsu_expect, _F_stats_johnsonsu_rvs, _F_stats_johnsonsu_fit, _F_stats_johnsonsu_nnlf, _F_stats_kappa3_pdf, _F_stats_kappa3_logpdf, _F_stats_kappa3_cdf, _F_stats_kappa3_logcdf, _F_stats_kappa3_sf, _F_stats_kappa3_logsf, _F_stats_kappa3_ppf, _F_stats_kappa3_isf, _F_stats_kappa3_mean, _F_stats_kappa3_var, _F_stats_kappa3_std, _F_stats_kappa3_median, _F_stats_kappa3_support, _F_stats_kappa3_interval, _F_stats_kappa3_stats, _F_stats_kappa3_moment, _F_stats_kappa3_entropy, _F_stats_kappa3_expect, _F_stats_kappa3_rvs, _F_stats_kappa3_fit, _F_stats_kappa3_nnlf, _F_stats_kappa4_pdf, _F_stats_kappa4_logpdf, _F_stats_kappa4_cdf, _F_stats_kappa4_logcdf, _F_stats_kappa4_sf, _F_stats_kappa4_logsf, _F_stats_kappa4_ppf, _F_stats_kappa4_isf, _F_stats_kappa4_mean, _F_stats_kappa4_var, _F_stats_kappa4_std, _F_stats_kappa4_median, _F_stats_kappa4_support, _F_stats_kappa4_interval, _F_stats_kappa4_stats, _F_stats_kappa4_moment, _F_stats_kappa4_entropy, _F_stats_kappa4_expect, _F_stats_kappa4_rvs, _F_stats_kappa4_fit, _F_stats_kappa4_nnlf, _F_stats_gaussian_kde_fit, _F_stats_gaussian_kde_set_bandwidth, _F_stats_gaussian_kde_marginal, _F_stats_gaussian_kde_evaluate, _F_stats_gaussian_kde_logpdf, _F_stats_gaussian_kde_integrate_box_1d, _F_stats_gaussian_kde_integrate_box, _F_stats_gaussian_kde_integrate_gaussian, _F_stats_gaussian_kde_integrate_kde, _F_stats_gaussian_kde_resample, _F_stats_gaussian_kde_covariance_factor, _F_stats_gaussian_kde_inv_cov, _F_stats_gaussian_kde_n, _F_stats_gaussian_kde_scotts_factor, _F_stats_gaussian_kde_silverman_factor, _F_stats_sobol_indices, _F_stats_sobol_indices_bootstrap, _F_stats_ksone_pdf, _F_stats_ksone_logpdf, _F_stats_ksone_cdf, _F_stats_ksone_logcdf, _F_stats_ksone_sf, _F_stats_ksone_logsf, _F_stats_ksone_ppf, _F_stats_ksone_isf, _F_stats_ksone_mean, _F_stats_ksone_var, _F_stats_ksone_std, _F_stats_ksone_median, _F_stats_ksone_support, _F_stats_ksone_interval, _F_stats_ksone_stats, _F_stats_ksone_moment, _F_stats_ksone_entropy, _F_stats_ksone_expect, _F_stats_ksone_rvs, _F_stats_ksone_fit, _F_stats_ksone_nnlf, _F_stats_kstwo_pdf, _F_stats_kstwo_logpdf, _F_stats_kstwo_cdf, _F_stats_kstwo_logcdf, _F_stats_kstwo_sf, _F_stats_kstwo_logsf, _F_stats_kstwo_ppf, _F_stats_kstwo_isf, _F_stats_kstwo_mean, _F_stats_kstwo_var, _F_stats_kstwo_std, _F_stats_kstwo_median, _F_stats_kstwo_support, _F_stats_kstwo_interval, _F_stats_kstwo_stats, _F_stats_kstwo_moment, _F_stats_kstwo_entropy, _F_stats_kstwo_expect, _F_stats_kstwo_rvs, _F_stats_kstwo_fit, _F_stats_kstwo_nnlf, _F_stats_kstwobign_pdf, _F_stats_kstwobign_logpdf, _F_stats_kstwobign_cdf, _F_stats_kstwobign_logcdf, _F_stats_kstwobign_sf, _F_stats_kstwobign_logsf, _F_stats_kstwobign_ppf, _F_stats_kstwobign_isf, _F_stats_kstwobign_mean, _F_stats_kstwobign_var, _F_stats_kstwobign_std, _F_stats_kstwobign_median, _F_stats_kstwobign_support, _F_stats_kstwobign_interval, _F_stats_kstwobign_stats, _F_stats_kstwobign_moment, _F_stats_kstwobign_entropy, _F_stats_kstwobign_expect, _F_stats_kstwobign_rvs, _F_stats_kstwobign_fit, _F_stats_kstwobign_nnlf, _F_stats_landau_pdf, _F_stats_landau_logpdf, _F_stats_landau_cdf, _F_stats_landau_logcdf, _F_stats_landau_sf, _F_stats_landau_logsf, _F_stats_landau_ppf, _F_stats_landau_isf, _F_stats_landau_mean, _F_stats_landau_var, _F_stats_landau_std, _F_stats_landau_median, _F_stats_landau_support, _F_stats_landau_interval, _F_stats_landau_stats, _F_stats_landau_moment, _F_stats_landau_entropy, _F_stats_landau_expect, _F_stats_landau_rvs, _F_stats_landau_fit, _F_stats_landau_nnlf, _F_stats_laplace_pdf, _F_stats_laplace_logpdf, _F_stats_laplace_cdf, _F_stats_laplace_logcdf, _F_stats_laplace_sf, _F_stats_laplace_logsf, _F_stats_laplace_ppf, _F_stats_laplace_isf, _F_stats_laplace_mean, _F_stats_laplace_var, _F_stats_laplace_std, _F_stats_laplace_median, _F_stats_laplace_support, _F_stats_laplace_interval, _F_stats_laplace_stats, _F_stats_laplace_moment, _F_stats_laplace_entropy, _F_stats_laplace_expect, _F_stats_laplace_rvs, _F_stats_laplace_asymmetric_pdf, _F_stats_laplace_asymmetric_logpdf, _F_stats_laplace_asymmetric_cdf, _F_stats_laplace_asymmetric_logcdf, _F_stats_laplace_asymmetric_sf, _F_stats_laplace_asymmetric_logsf, _F_stats_laplace_asymmetric_ppf, _F_stats_laplace_asymmetric_isf, _F_stats_laplace_asymmetric_mean, _F_stats_laplace_asymmetric_var, _F_stats_laplace_asymmetric_std, _F_stats_laplace_asymmetric_median, _F_stats_laplace_asymmetric_support, _F_stats_laplace_asymmetric_interval, _F_stats_laplace_asymmetric_stats, _F_stats_laplace_asymmetric_moment, _F_stats_laplace_asymmetric_entropy, _F_stats_laplace_asymmetric_expect, _F_stats_laplace_asymmetric_rvs, _F_stats_laplace_asymmetric_fit, _F_stats_laplace_asymmetric_nnlf, _F_stats_laplace_fit, _F_stats_laplace_nnlf, _F_stats_levy_pdf, _F_stats_levy_logpdf, _F_stats_levy_cdf, _F_stats_levy_logcdf, _F_stats_levy_sf, _F_stats_levy_logsf, _F_stats_levy_ppf, _F_stats_levy_isf, _F_stats_levy_mean, _F_stats_levy_var, _F_stats_levy_std, _F_stats_levy_median, _F_stats_levy_support, _F_stats_levy_interval, _F_stats_levy_stats, _F_stats_levy_moment, _F_stats_levy_entropy, _F_stats_levy_expect, _F_stats_levy_rvs, _F_stats_levy_fit, _F_stats_levy_nnlf, _F_stats_levy_l_pdf, _F_stats_levy_l_logpdf, _F_stats_levy_l_cdf, _F_stats_levy_l_logcdf, _F_stats_levy_l_sf, _F_stats_levy_l_logsf, _F_stats_levy_l_ppf, _F_stats_levy_l_isf, _F_stats_levy_l_mean, _F_stats_levy_l_var, _F_stats_levy_l_std, _F_stats_levy_l_median, _F_stats_levy_l_support, _F_stats_levy_l_interval, _F_stats_levy_l_stats, _F_stats_levy_l_moment, _F_stats_levy_l_entropy, _F_stats_levy_l_expect, _F_stats_levy_l_rvs, _F_stats_levy_l_fit, _F_stats_levy_l_nnlf, _F_stats_levy_stable_pdf, _F_stats_levy_stable_logpdf, _F_stats_levy_stable_cdf, _F_stats_levy_stable_logcdf, _F_stats_levy_stable_sf, _F_stats_levy_stable_logsf, _F_stats_levy_stable_ppf, _F_stats_levy_stable_isf, _F_stats_levy_stable_mean, _F_stats_levy_stable_var, _F_stats_levy_stable_std, _F_stats_levy_stable_median, _F_stats_levy_stable_support, _F_stats_levy_stable_interval, _F_stats_levy_stable_stats, _F_stats_levy_stable_moment, _F_stats_levy_stable_entropy, _F_stats_levy_stable_expect, _F_stats_levy_stable_rvs, _F_stats_levy_stable_fit, _F_stats_levy_stable_nnlf, _F_stats_loggamma_pdf, _F_stats_loggamma_logpdf, _F_stats_loggamma_cdf, _F_stats_loggamma_logcdf, _F_stats_loggamma_sf, _F_stats_loggamma_logsf, _F_stats_loggamma_ppf, _F_stats_loggamma_isf, _F_stats_loggamma_mean, _F_stats_loggamma_var, _F_stats_loggamma_std, _F_stats_loggamma_median, _F_stats_loggamma_support, _F_stats_loggamma_interval, _F_stats_loggamma_stats, _F_stats_loggamma_moment, _F_stats_loggamma_entropy, _F_stats_loggamma_expect, _F_stats_loggamma_rvs, _F_stats_loggamma_fit, _F_stats_loggamma_nnlf, _F_stats_logistic_pdf, _F_stats_logistic_logpdf, _F_stats_logistic_cdf, _F_stats_logistic_logcdf, _F_stats_logistic_sf, _F_stats_logistic_logsf, _F_stats_logistic_ppf, _F_stats_logistic_isf, _F_stats_logistic_mean, _F_stats_logistic_var, _F_stats_logistic_std, _F_stats_logistic_median, _F_stats_logistic_support, _F_stats_logistic_interval, _F_stats_logistic_stats, _F_stats_logistic_moment, _F_stats_logistic_entropy, _F_stats_logistic_expect, _F_stats_logistic_rvs, _F_stats_logistic_fit, _F_stats_logistic_nnlf, _F_stats_loglaplace_pdf, _F_stats_loglaplace_logpdf, _F_stats_loglaplace_cdf, _F_stats_loglaplace_logcdf, _F_stats_loglaplace_sf, _F_stats_loglaplace_logsf, _F_stats_loglaplace_ppf, _F_stats_loglaplace_isf, _F_stats_loglaplace_mean, _F_stats_loglaplace_var, _F_stats_loglaplace_std, _F_stats_loglaplace_median, _F_stats_loglaplace_support, _F_stats_loglaplace_interval, _F_stats_loglaplace_stats, _F_stats_loglaplace_moment, _F_stats_loglaplace_entropy, _F_stats_loglaplace_expect, _F_stats_loglaplace_rvs, _F_stats_loglaplace_fit, _F_stats_loglaplace_nnlf, _F_stats_lognorm_pdf, _F_stats_lognorm_logpdf, _F_stats_lognorm_cdf, _F_stats_lognorm_logcdf, _F_stats_lognorm_sf, _F_stats_lognorm_logsf, _F_stats_lognorm_ppf, _F_stats_lognorm_isf, _F_stats_lognorm_mean, _F_stats_lognorm_var, _F_stats_lognorm_std, _F_stats_lognorm_median, _F_stats_lognorm_support, _F_stats_lognorm_interval, _F_stats_lognorm_stats, _F_stats_lognorm_moment, _F_stats_lognorm_entropy, _F_stats_lognorm_expect, _F_stats_lognorm_rvs, _F_stats_lognorm_fit, _F_stats_lognorm_nnlf, _F_stats_logser_pmf, _F_stats_logser_logpmf, _F_stats_logser_cdf, _F_stats_logser_sf, _F_stats_logser_ppf, _F_stats_logser_mean, _F_stats_logser_var, _F_stats_logser_std, _F_stats_logser_stats, _F_stats_loguniform_pdf, _F_stats_loguniform_logpdf, _F_stats_loguniform_cdf, _F_stats_loguniform_logcdf, _F_stats_loguniform_sf, _F_stats_loguniform_logsf, _F_stats_loguniform_ppf, _F_stats_loguniform_isf, _F_stats_loguniform_mean, _F_stats_loguniform_var, _F_stats_loguniform_std, _F_stats_loguniform_median, _F_stats_loguniform_support, _F_stats_loguniform_interval, _F_stats_loguniform_stats, _F_stats_loguniform_moment, _F_stats_loguniform_entropy, _F_stats_loguniform_expect, _F_stats_loguniform_rvs, _F_stats_loguniform_fit, _F_stats_loguniform_nnlf, _F_stats_lomax_pdf, _F_stats_lomax_logpdf, _F_stats_lomax_cdf, _F_stats_lomax_logcdf, _F_stats_lomax_sf, _F_stats_lomax_logsf, _F_stats_lomax_ppf, _F_stats_lomax_isf, _F_stats_lomax_mean, _F_stats_lomax_var, _F_stats_lomax_std, _F_stats_lomax_median, _F_stats_lomax_support, _F_stats_lomax_interval, _F_stats_lomax_stats, _F_stats_lomax_moment, _F_stats_lomax_entropy, _F_stats_lomax_expect, _F_stats_lomax_rvs, _F_stats_lomax_fit, _F_stats_lomax_nnlf, _F_stats_matrix_normal_pdf, _F_stats_matrix_normal_logpdf, _F_stats_matrix_normal_rvs, _F_stats_matrix_normal_entropy, _F_stats_matrix_t_pdf, _F_stats_matrix_t_logpdf, _F_stats_matrix_t_rvs, _F_stats_maxwell_pdf, _F_stats_maxwell_logpdf, _F_stats_maxwell_cdf, _F_stats_maxwell_logcdf, _F_stats_maxwell_sf, _F_stats_maxwell_logsf, _F_stats_maxwell_ppf, _F_stats_maxwell_isf, _F_stats_maxwell_mean, _F_stats_maxwell_var, _F_stats_maxwell_std, _F_stats_maxwell_median, _F_stats_maxwell_support, _F_stats_maxwell_interval, _F_stats_maxwell_stats, _F_stats_maxwell_moment, _F_stats_maxwell_entropy, _F_stats_maxwell_expect, _F_stats_maxwell_rvs, _F_stats_maxwell_fit, _F_stats_maxwell_nnlf, _F_stats_mielke_pdf, _F_stats_mielke_logpdf, _F_stats_mielke_cdf, _F_stats_mielke_logcdf, _F_stats_mielke_sf, _F_stats_mielke_logsf, _F_stats_mielke_ppf, _F_stats_mielke_isf, _F_stats_mielke_mean, _F_stats_mielke_var, _F_stats_mielke_std, _F_stats_mielke_median, _F_stats_mielke_support, _F_stats_mielke_interval, _F_stats_mielke_stats, _F_stats_mielke_moment, _F_stats_mielke_entropy, _F_stats_mielke_expect, _F_stats_mielke_rvs, _F_stats_mielke_fit, _F_stats_mielke_nnlf, _F_stats_moyal_pdf, _F_stats_moyal_logpdf, _F_stats_moyal_cdf, _F_stats_moyal_logcdf, _F_stats_moyal_sf, _F_stats_moyal_logsf, _F_stats_moyal_ppf, _F_stats_moyal_isf, _F_stats_moyal_mean, _F_stats_moyal_var, _F_stats_moyal_std, _F_stats_moyal_median, _F_stats_moyal_support, _F_stats_moyal_interval, _F_stats_moyal_stats, _F_stats_moyal_moment, _F_stats_moyal_entropy, _F_stats_moyal_expect, _F_stats_moyal_rvs, _F_stats_moyal_fit, _F_stats_moyal_nnlf, _F_stats_multinomial_pmf, _F_stats_multinomial_logpmf, _F_stats_multinomial_rvs, _F_stats_multinomial_entropy, _F_stats_multinomial_mean, _F_stats_multinomial_cov, _F_stats_tukey_hsd, _F_stats_dunnett, _F_stats_tukey_hsd_confidence_interval, _F_stats_dunnett_confidence_interval, _F_stats_multivariate_hypergeom_pmf, _F_stats_multivariate_hypergeom_logpmf, _F_stats_multivariate_hypergeom_rvs, _F_stats_multivariate_hypergeom_mean, _F_stats_multivariate_hypergeom_var, _F_stats_multivariate_hypergeom_cov, _F_stats_multivariate_normal_pdf, _F_stats_multivariate_normal_logpdf, _F_stats_multivariate_normal_cdf, _F_stats_multivariate_normal_rvs, _F_stats_multivariate_normal_entropy, _F_stats_multivariate_t_pdf, _F_stats_multivariate_t_logpdf, _F_stats_multivariate_t_cdf, _F_stats_multivariate_t_rvs, _F_stats_multivariate_t_entropy, _F_stats_nakagami_pdf, _F_stats_nakagami_logpdf, _F_stats_nakagami_cdf, _F_stats_nakagami_logcdf, _F_stats_nakagami_sf, _F_stats_nakagami_logsf, _F_stats_nakagami_ppf, _F_stats_nakagami_isf, _F_stats_nakagami_mean, _F_stats_nakagami_var, _F_stats_nakagami_std, _F_stats_nakagami_median, _F_stats_nakagami_support, _F_stats_nakagami_interval, _F_stats_nakagami_stats, _F_stats_nakagami_moment, _F_stats_nakagami_entropy, _F_stats_nakagami_expect, _F_stats_nakagami_rvs, _F_stats_nakagami_fit, _F_stats_nakagami_nnlf, _F_stats_nbinom_pmf, _F_stats_nbinom_logpmf, _F_stats_nbinom_cdf, _F_stats_nbinom_sf, _F_stats_nbinom_ppf, _F_stats_nbinom_mean, _F_stats_nbinom_var, _F_stats_nbinom_std, _F_stats_nbinom_stats, _F_stats_ncf_pdf, _F_stats_ncf_logpdf, _F_stats_ncf_cdf, _F_stats_ncf_logcdf, _F_stats_ncf_sf, _F_stats_ncf_logsf, _F_stats_ncf_ppf, _F_stats_ncf_isf, _F_stats_ncf_mean, _F_stats_ncf_var, _F_stats_ncf_std, _F_stats_ncf_median, _F_stats_ncf_support, _F_stats_ncf_interval, _F_stats_ncf_stats, _F_stats_ncf_moment, _F_stats_ncf_entropy, _F_stats_ncf_expect, _F_stats_ncf_rvs, _F_stats_ncf_fit, _F_stats_ncf_nnlf, _F_stats_nchypergeom_fisher_pmf, _F_stats_nchypergeom_fisher_logpmf, _F_stats_nchypergeom_fisher_cdf, _F_stats_nchypergeom_fisher_sf, _F_stats_nchypergeom_fisher_ppf, _F_stats_nchypergeom_fisher_mean, _F_stats_nchypergeom_fisher_var, _F_stats_nchypergeom_fisher_std, _F_stats_nchypergeom_fisher_stats, _F_stats_nchypergeom_wallenius_pmf, _F_stats_nchypergeom_wallenius_logpmf, _F_stats_nchypergeom_wallenius_cdf, _F_stats_nchypergeom_wallenius_sf, _F_stats_nchypergeom_wallenius_ppf, _F_stats_nchypergeom_wallenius_mean, _F_stats_nchypergeom_wallenius_var, _F_stats_nchypergeom_wallenius_std, _F_stats_nchypergeom_wallenius_stats, _F_stats_nct_pdf, _F_stats_nct_logpdf, _F_stats_nct_cdf, _F_stats_nct_logcdf, _F_stats_nct_sf, _F_stats_nct_logsf, _F_stats_nct_ppf, _F_stats_nct_isf, _F_stats_nct_mean, _F_stats_nct_var, _F_stats_nct_std, _F_stats_nct_median, _F_stats_nct_support, _F_stats_nct_interval, _F_stats_nct_stats, _F_stats_nct_moment, _F_stats_nct_entropy, _F_stats_nct_expect, _F_stats_nct_rvs, _F_stats_nct_fit, _F_stats_nct_nnlf, _F_stats_ncx2_pdf, _F_stats_ncx2_logpdf, _F_stats_ncx2_cdf, _F_stats_ncx2_logcdf, _F_stats_ncx2_sf, _F_stats_ncx2_logsf, _F_stats_ncx2_ppf, _F_stats_ncx2_isf, _F_stats_ncx2_mean, _F_stats_ncx2_var, _F_stats_ncx2_std, _F_stats_ncx2_median, _F_stats_ncx2_support, _F_stats_ncx2_interval, _F_stats_ncx2_stats, _F_stats_ncx2_moment, _F_stats_ncx2_entropy, _F_stats_ncx2_expect, _F_stats_ncx2_rvs, _F_stats_ncx2_fit, _F_stats_ncx2_nnlf, _F_stats_nhypergeom_pmf, _F_stats_nhypergeom_logpmf, _F_stats_nhypergeom_cdf, _F_stats_nhypergeom_sf, _F_stats_nhypergeom_ppf, _F_stats_nhypergeom_mean, _F_stats_nhypergeom_var, _F_stats_nhypergeom_std, _F_stats_nhypergeom_stats, _F_stats_norm_cdf, _F_stats_norm_sf, _F_stats_norm_logcdf, _F_stats_norm_logsf, _F_stats_norm_ppf, _F_stats_norm_isf, _F_stats_norm_pdf, _F_stats_norm_logpdf, _F_stats_norm_fit, _F_stats_norm_nnlf, _F_stats_norm_mean, _F_stats_norm_var, _F_stats_norm_std, _F_stats_norm_median, _F_stats_norm_support, _F_stats_norm_interval, _F_stats_norm_stats, _F_stats_norm_moment, _F_stats_norm_entropy, _F_stats_norm_expect, _F_stats_norm_rvs, _F_stats_normal_inverse_gamma_pdf, _F_stats_normal_inverse_gamma_logpdf, _F_stats_normal_inverse_gamma_mean, _F_stats_normal_inverse_gamma_var, _F_stats_normal_inverse_gamma_rvs, _F_stats_norminvgauss_pdf, _F_stats_norminvgauss_logpdf, _F_stats_norminvgauss_cdf, _F_stats_norminvgauss_logcdf, _F_stats_norminvgauss_sf, _F_stats_norminvgauss_logsf, _F_stats_norminvgauss_ppf, _F_stats_norminvgauss_isf, _F_stats_norminvgauss_mean, _F_stats_norminvgauss_var, _F_stats_norminvgauss_std, _F_stats_norminvgauss_median, _F_stats_norminvgauss_support, _F_stats_norminvgauss_interval, _F_stats_norminvgauss_stats, _F_stats_norminvgauss_moment, _F_stats_norminvgauss_entropy, _F_stats_norminvgauss_expect, _F_stats_norminvgauss_rvs, _F_stats_norminvgauss_fit, _F_stats_norminvgauss_nnlf, _F_stats_quantile, _F_stats_estimated_cdf, _F_stats_spearmanrho, _F_stats_bws_test, _F_stats_monte_carlo_test, _F_stats_multiscale_graphcorr, _F_stats_fit, _F_stats_fit_nllf, _F_stats_distribution_pdf, _F_stats_distribution_logpdf, _F_stats_distribution_pmf, _F_stats_distribution_logpmf, _F_stats_distribution_cdf, _F_stats_distribution_logcdf, _F_stats_distribution_ccdf, _F_stats_distribution_logccdf, _F_stats_distribution_icdf, _F_stats_distribution_ilogcdf, _F_stats_distribution_iccdf, _F_stats_distribution_ilogccdf, _F_stats_distribution_mode, _F_stats_distribution_median, _F_stats_distribution_mean, _F_stats_distribution_variance, _F_stats_distribution_standard_deviation, _F_stats_distribution_skewness, _F_stats_distribution_kurtosis, _F_stats_distribution_moment, _F_stats_distribution_entropy, _F_stats_distribution_logentropy, _F_stats_distribution_support, _F_stats_distribution_sample, _F_stats_distribution_stats, _F_stats_distribution_interval, _F_stats_distribution_expect, _F_stats_distribution_rvs, _F_stats_normal_distribution, _F_stats_uniform_distribution, _F_stats_logistic_distribution, _F_stats_binomial_distribution, _F_stats_make_distribution, _F_stats_mixture_distribution, _F_stats_histogram_distribution, _F_stats_discrete_distribution, _F_stats_censored_data, _F_stats_right_censored, _F_stats_left_censored, _F_stats_interval_censored, _F_stats_num_censored, _F_stats_truncate, _F_stats_order_statistic, _F_stats_abs, _F_stats_exp, _F_stats_log, _F_stats_distribution_add, _F_stats_distribution_subtract, _F_stats_distribution_subtract_from, _F_stats_distribution_multiply, _F_stats_distribution_divide, _F_stats_distribution_divide_into, _F_stats_distribution_negative, _F_stats_distribution_power, _F_stats_distribution_power_of, _F_stats_ortho_group_rvs, _F_stats_ttest_ind_from_stats, _F_stats_quantile_test, _F_stats_median_test, _F_stats_brunnermunzel, _F_stats_mood, _F_stats_ansari, _F_stats_linregress, _F_stats_pointbiserialr, _F_stats_theilslopes, _F_stats_siegelslopes, _F_stats_pareto_pdf, _F_stats_pareto_logpdf, _F_stats_pareto_cdf, _F_stats_pareto_logcdf, _F_stats_pareto_sf, _F_stats_pareto_logsf, _F_stats_pareto_ppf, _F_stats_pareto_isf, _F_stats_pareto_mean, _F_stats_pareto_var, _F_stats_pareto_std, _F_stats_pareto_median, _F_stats_pareto_support, _F_stats_pareto_interval, _F_stats_pareto_stats, _F_stats_pareto_moment, _F_stats_pareto_entropy, _F_stats_pareto_expect, _F_stats_pareto_rvs, _F_stats_pareto_fit, _F_stats_pareto_nnlf, _F_stats_pearson3_pdf, _F_stats_pearson3_logpdf, _F_stats_pearson3_cdf, _F_stats_pearson3_logcdf, _F_stats_pearson3_sf, _F_stats_pearson3_logsf, _F_stats_pearson3_ppf, _F_stats_pearson3_isf, _F_stats_pearson3_mean, _F_stats_pearson3_var, _F_stats_pearson3_std, _F_stats_pearson3_median, _F_stats_pearson3_support, _F_stats_pearson3_interval, _F_stats_pearson3_stats, _F_stats_pearson3_moment, _F_stats_pearson3_entropy, _F_stats_pearson3_expect, _F_stats_pearson3_rvs, _F_stats_pearson3_fit, _F_stats_pearson3_nnlf, _F_stats_planck_pmf, _F_stats_planck_logpmf, _F_stats_planck_cdf, _F_stats_planck_sf, _F_stats_planck_ppf, _F_stats_planck_mean, _F_stats_planck_var, _F_stats_planck_std, _F_stats_planck_stats, _F_stats_poisson_pmf, _F_stats_poisson_logpmf, _F_stats_poisson_cdf, _F_stats_poisson_sf, _F_stats_poisson_ppf, _F_stats_poisson_binom_pmf, _F_stats_poisson_binom_logpmf, _F_stats_poisson_binom_cdf, _F_stats_poisson_binom_sf, _F_stats_poisson_binom_ppf, _F_stats_poisson_binom_mean, _F_stats_poisson_binom_var, _F_stats_poisson_binom_std, _F_stats_poisson_binom_stats, _F_stats_poisson_mean, _F_stats_poisson_var, _F_stats_poisson_std, _F_stats_poisson_stats, _F_stats_powerlaw_pdf, _F_stats_powerlaw_logpdf, _F_stats_powerlaw_cdf, _F_stats_powerlaw_logcdf, _F_stats_powerlaw_sf, _F_stats_powerlaw_logsf, _F_stats_powerlaw_ppf, _F_stats_powerlaw_isf, _F_stats_powerlaw_mean, _F_stats_powerlaw_var, _F_stats_powerlaw_std, _F_stats_powerlaw_median, _F_stats_powerlaw_support, _F_stats_powerlaw_interval, _F_stats_powerlaw_stats, _F_stats_powerlaw_moment, _F_stats_powerlaw_entropy, _F_stats_powerlaw_expect, _F_stats_powerlaw_rvs, _F_stats_powerlaw_fit, _F_stats_powerlaw_nnlf, _F_stats_powerlognorm_pdf, _F_stats_powerlognorm_logpdf, _F_stats_powerlognorm_cdf, _F_stats_powerlognorm_logcdf, _F_stats_powerlognorm_sf, _F_stats_powerlognorm_logsf, _F_stats_powerlognorm_ppf, _F_stats_powerlognorm_isf, _F_stats_powerlognorm_mean, _F_stats_powerlognorm_var, _F_stats_powerlognorm_std, _F_stats_powerlognorm_median, _F_stats_powerlognorm_support, _F_stats_powerlognorm_interval, _F_stats_powerlognorm_stats, _F_stats_powerlognorm_moment, _F_stats_powerlognorm_entropy, _F_stats_powerlognorm_expect, _F_stats_powerlognorm_rvs, _F_stats_powerlognorm_fit, _F_stats_powerlognorm_nnlf, _F_stats_powernorm_pdf, _F_stats_powernorm_logpdf, _F_stats_powernorm_cdf, _F_stats_powernorm_logcdf, _F_stats_powernorm_sf, _F_stats_powernorm_logsf, _F_stats_powernorm_ppf, _F_stats_powernorm_isf, _F_stats_powernorm_mean, _F_stats_powernorm_var, _F_stats_powernorm_std, _F_stats_powernorm_median, _F_stats_powernorm_support, _F_stats_powernorm_interval, _F_stats_powernorm_stats, _F_stats_powernorm_moment, _F_stats_powernorm_entropy, _F_stats_powernorm_expect, _F_stats_powernorm_rvs, _F_stats_powernorm_fit, _F_stats_powernorm_nnlf, _F_stats_qmc_scale, _F_stats_qmc_discrepancy, _F_stats_qmc_update_discrepancy, _F_stats_qmc_geometric_discrepancy, _F_stats_randint_pmf, _F_stats_randint_logpmf, _F_stats_randint_cdf, _F_stats_randint_sf, _F_stats_randint_ppf, _F_stats_randint_mean, _F_stats_randint_var, _F_stats_randint_std, _F_stats_randint_stats, _F_stats_random_correlation_rvs, _F_stats_random_table_pmf, _F_stats_random_table_logpmf, _F_stats_random_table_mean, _F_stats_random_table_rvs, _F_stats_page_trend_test, _F_stats_weightedtau, _F_stats_chatterjeexi, _F_stats_somersd, _F_stats_quantile_test_confidence_interval, _F_stats_rayleigh_pdf, _F_stats_rayleigh_logpdf, _F_stats_rayleigh_cdf, _F_stats_rayleigh_logcdf, _F_stats_rayleigh_sf, _F_stats_rayleigh_logsf, _F_stats_rayleigh_ppf, _F_stats_rayleigh_isf, _F_stats_rayleigh_mean, _F_stats_rayleigh_var, _F_stats_rayleigh_std, _F_stats_rayleigh_median, _F_stats_rayleigh_support, _F_stats_rayleigh_interval, _F_stats_rayleigh_stats, _F_stats_rayleigh_moment, _F_stats_rayleigh_entropy, _F_stats_rayleigh_expect, _F_stats_rayleigh_rvs, _F_stats_rayleigh_fit, _F_stats_rayleigh_nnlf, _F_stats_rdist_pdf, _F_stats_rdist_logpdf, _F_stats_rdist_cdf, _F_stats_rdist_logcdf, _F_stats_rdist_sf, _F_stats_rdist_logsf, _F_stats_rdist_ppf, _F_stats_rdist_isf, _F_stats_rdist_mean, _F_stats_rdist_var, _F_stats_rdist_std, _F_stats_rdist_median, _F_stats_rdist_support, _F_stats_rdist_interval, _F_stats_rdist_stats, _F_stats_rdist_moment, _F_stats_rdist_entropy, _F_stats_rdist_expect, _F_stats_rdist_rvs, _F_stats_rdist_fit, _F_stats_rdist_nnlf, _F_stats_recipinvgauss_pdf, _F_stats_recipinvgauss_logpdf, _F_stats_recipinvgauss_cdf, _F_stats_recipinvgauss_logcdf, _F_stats_recipinvgauss_sf, _F_stats_recipinvgauss_logsf, _F_stats_recipinvgauss_ppf, _F_stats_recipinvgauss_isf, _F_stats_recipinvgauss_mean, _F_stats_recipinvgauss_var, _F_stats_recipinvgauss_std, _F_stats_recipinvgauss_median, _F_stats_recipinvgauss_support, _F_stats_recipinvgauss_interval, _F_stats_recipinvgauss_stats, _F_stats_recipinvgauss_moment, _F_stats_recipinvgauss_entropy, _F_stats_recipinvgauss_expect, _F_stats_recipinvgauss_rvs, _F_stats_recipinvgauss_fit, _F_stats_recipinvgauss_nnlf, _F_stats_rel_breitwigner_pdf, _F_stats_rel_breitwigner_logpdf, _F_stats_rel_breitwigner_cdf, _F_stats_rel_breitwigner_logcdf, _F_stats_rel_breitwigner_sf, _F_stats_rel_breitwigner_logsf, _F_stats_rel_breitwigner_ppf, _F_stats_rel_breitwigner_isf, _F_stats_rel_breitwigner_mean, _F_stats_rel_breitwigner_var, _F_stats_rel_breitwigner_std, _F_stats_rel_breitwigner_median, _F_stats_rel_breitwigner_support, _F_stats_rel_breitwigner_interval, _F_stats_rel_breitwigner_stats, _F_stats_rel_breitwigner_moment, _F_stats_rel_breitwigner_entropy, _F_stats_rel_breitwigner_expect, _F_stats_rel_breitwigner_rvs, _F_stats_rel_breitwigner_fit, _F_stats_rel_breitwigner_nnlf, _F_stats_bootstrap, _F_stats_permutation_test, _F_stats_rice_pdf, _F_stats_rice_logpdf, _F_stats_rice_cdf, _F_stats_rice_logcdf, _F_stats_rice_sf, _F_stats_rice_logsf, _F_stats_rice_ppf, _F_stats_rice_isf, _F_stats_rice_mean, _F_stats_rice_var, _F_stats_rice_std, _F_stats_rice_median, _F_stats_rice_support, _F_stats_rice_interval, _F_stats_rice_stats, _F_stats_rice_moment, _F_stats_rice_entropy, _F_stats_rice_expect, _F_stats_rice_rvs, _F_stats_rice_fit, _F_stats_rice_nnlf, _F_stats_semicircular_pdf, _F_stats_semicircular_logpdf, _F_stats_semicircular_cdf, _F_stats_semicircular_logcdf, _F_stats_semicircular_sf, _F_stats_semicircular_logsf, _F_stats_semicircular_ppf, _F_stats_semicircular_isf, _F_stats_semicircular_mean, _F_stats_semicircular_var, _F_stats_semicircular_std, _F_stats_semicircular_median, _F_stats_semicircular_support, _F_stats_semicircular_interval, _F_stats_semicircular_stats, _F_stats_semicircular_moment, _F_stats_semicircular_entropy, _F_stats_semicircular_expect, _F_stats_semicircular_rvs, _F_stats_semicircular_fit, _F_stats_semicircular_nnlf, _F_stats_chisquare, _F_stats_power_divergence, _F_stats_combine_pvalues, _F_stats_entropy, _F_stats_differential_entropy, _F_stats_wasserstein_distance, _F_stats_wasserstein_distance_nd, _F_stats_energy_distance, _F_stats_percentileofscore, _F_stats_tiecorrect, _F_stats_skellam_pmf, _F_stats_skellam_logpmf, _F_stats_skellam_cdf, _F_stats_skellam_sf, _F_stats_skellam_ppf, _F_stats_skellam_mean, _F_stats_skellam_var, _F_stats_skellam_std, _F_stats_skellam_stats, _F_stats_skewcauchy_pdf, _F_stats_skewcauchy_logpdf, _F_stats_skewcauchy_cdf, _F_stats_skewcauchy_logcdf, _F_stats_skewcauchy_sf, _F_stats_skewcauchy_logsf, _F_stats_skewcauchy_ppf, _F_stats_skewcauchy_isf, _F_stats_skewcauchy_mean, _F_stats_skewcauchy_var, _F_stats_skewcauchy_std, _F_stats_skewcauchy_median, _F_stats_skewcauchy_support, _F_stats_skewcauchy_interval, _F_stats_skewcauchy_stats, _F_stats_skewcauchy_moment, _F_stats_skewcauchy_entropy, _F_stats_skewcauchy_expect, _F_stats_skewcauchy_rvs, _F_stats_skewcauchy_fit, _F_stats_skewcauchy_nnlf, _F_stats_skewnorm_pdf, _F_stats_skewnorm_logpdf, _F_stats_skewnorm_cdf, _F_stats_skewnorm_logcdf, _F_stats_skewnorm_sf, _F_stats_skewnorm_logsf, _F_stats_skewnorm_ppf, _F_stats_skewnorm_isf, _F_stats_skewnorm_mean, _F_stats_skewnorm_var, _F_stats_skewnorm_std, _F_stats_skewnorm_median, _F_stats_skewnorm_support, _F_stats_skewnorm_interval, _F_stats_skewnorm_stats, _F_stats_skewnorm_moment, _F_stats_skewnorm_entropy, _F_stats_skewnorm_expect, _F_stats_skewnorm_rvs, _F_stats_skewnorm_fit, _F_stats_skewnorm_nnlf, _F_stats_special_ortho_group_rvs, _F_stats_studentized_range_pdf, _F_stats_studentized_range_logpdf, _F_stats_studentized_range_cdf, _F_stats_studentized_range_logcdf, _F_stats_studentized_range_sf, _F_stats_studentized_range_logsf, _F_stats_studentized_range_ppf, _F_stats_studentized_range_isf, _F_stats_studentized_range_mean, _F_stats_studentized_range_var, _F_stats_studentized_range_std, _F_stats_studentized_range_median, _F_stats_studentized_range_support, _F_stats_studentized_range_interval, _F_stats_studentized_range_stats, _F_stats_studentized_range_moment, _F_stats_studentized_range_entropy, _F_stats_studentized_range_expect, _F_stats_studentized_range_rvs, _F_stats_studentized_range_fit, _F_stats_studentized_range_nnlf, _F_stats_gmean, _F_stats_hmean, _F_stats_pmean, _F_stats_tmean, _F_stats_tvar, _F_stats_tstd, _F_stats_tsem, _F_stats_tmin, _F_stats_tmax, _F_stats_moment, _F_stats_skew, _F_stats_kurtosis, _F_stats_variation, _F_stats_gstd, _F_stats_kstat, _F_stats_kstatvar, _F_stats_circmean, _F_stats_circvar, _F_stats_circstd, _F_stats_gzscore, _F_stats_zmap, _F_stats_mode, _F_stats_trim_mean, _F_stats_trimboth, _F_stats_trim1, _F_stats_median_abs_deviation, _F_stats_directional_stats, _F_stats_t_cdf, _F_stats_t_sf, _F_stats_t_logcdf, _F_stats_t_logsf, _F_stats_t_ppf, _F_stats_t_isf, _F_stats_t_pdf, _F_stats_t_logpdf, _F_stats_t_fit, _F_stats_t_nnlf, _F_stats_t_mean, _F_stats_t_var, _F_stats_t_std, _F_stats_t_median, _F_stats_t_support, _F_stats_t_interval, _F_stats_t_stats, _F_stats_t_moment, _F_stats_t_entropy, _F_stats_t_expect, _F_stats_t_rvs, _F_stats_kruskal, _F_stats_friedmanchisquare, _F_stats_alexandergovern, _F_stats_levene, _F_stats_bartlett, _F_stats_fligner, _F_stats_ks_1samp, _F_stats_kstest, _F_stats_shapiro, _F_stats_normaltest, _F_stats_skewtest, _F_stats_kurtosistest, _F_stats_jarque_bera, _F_stats_anderson, _F_stats_fisher_exact, _F_stats_barnard_exact, _F_stats_boschloo_exact, _F_stats_binomtest, _F_stats_binomtest_proportion_ci, _F_stats_boxcox, _F_stats_boxcox_llf, _F_stats_boxcox_normmax, _F_stats_boxcox_normplot, _F_stats_yeojohnson, _F_stats_yeojohnson_llf, _F_stats_yeojohnson_normmax, _F_stats_yeojohnson_normplot, _F_stats_probplot, _F_stats_ppcc_max, _F_stats_ppcc_plot, _F_stats_lmoment, _F_stats_expectile, _F_stats_bayes_mvs, _F_stats_mvsdist, _F_stats_obrientransform, _F_stats_sigmaclip, _F_stats_poisson_means_test, _F_stats_logrank, _F_stats_trapezoid_pdf, _F_stats_trapezoid_logpdf, _F_stats_trapezoid_cdf, _F_stats_trapezoid_logcdf, _F_stats_trapezoid_sf, _F_stats_trapezoid_logsf, _F_stats_trapezoid_ppf, _F_stats_trapezoid_isf, _F_stats_trapezoid_mean, _F_stats_trapezoid_var, _F_stats_trapezoid_std, _F_stats_trapezoid_median, _F_stats_trapezoid_support, _F_stats_trapezoid_interval, _F_stats_trapezoid_stats, _F_stats_trapezoid_moment, _F_stats_trapezoid_entropy, _F_stats_trapezoid_expect, _F_stats_trapezoid_rvs, _F_stats_trapezoid_fit, _F_stats_trapezoid_nnlf, _F_stats_triang_pdf, _F_stats_triang_logpdf, _F_stats_triang_cdf, _F_stats_triang_logcdf, _F_stats_triang_sf, _F_stats_triang_logsf, _F_stats_triang_ppf, _F_stats_triang_isf, _F_stats_triang_mean, _F_stats_triang_var, _F_stats_triang_std, _F_stats_triang_median, _F_stats_triang_support, _F_stats_triang_interval, _F_stats_triang_stats, _F_stats_triang_moment, _F_stats_triang_entropy, _F_stats_triang_expect, _F_stats_triang_rvs, _F_stats_triang_fit, _F_stats_triang_nnlf, _F_stats_truncexpon_pdf, _F_stats_truncexpon_logpdf, _F_stats_truncexpon_cdf, _F_stats_truncexpon_logcdf, _F_stats_truncexpon_sf, _F_stats_truncexpon_logsf, _F_stats_truncexpon_ppf, _F_stats_truncexpon_isf, _F_stats_truncexpon_mean, _F_stats_truncexpon_var, _F_stats_truncexpon_std, _F_stats_truncexpon_median, _F_stats_truncexpon_support, _F_stats_truncexpon_interval, _F_stats_truncexpon_stats, _F_stats_truncexpon_moment, _F_stats_truncexpon_entropy, _F_stats_truncexpon_expect, _F_stats_truncexpon_rvs, _F_stats_truncexpon_fit, _F_stats_truncexpon_nnlf, _F_stats_truncnorm_pdf, _F_stats_truncnorm_logpdf, _F_stats_truncnorm_cdf, _F_stats_truncnorm_logcdf, _F_stats_truncnorm_sf, _F_stats_truncnorm_logsf, _F_stats_truncnorm_ppf, _F_stats_truncnorm_isf, _F_stats_truncnorm_mean, _F_stats_truncnorm_var, _F_stats_truncnorm_std, _F_stats_truncnorm_median, _F_stats_truncnorm_support, _F_stats_truncnorm_interval, _F_stats_truncnorm_stats, _F_stats_truncnorm_moment, _F_stats_truncnorm_entropy, _F_stats_truncnorm_expect, _F_stats_truncnorm_rvs, _F_stats_truncnorm_fit, _F_stats_truncnorm_nnlf, _F_stats_truncpareto_pdf, _F_stats_truncpareto_logpdf, _F_stats_truncpareto_cdf, _F_stats_truncpareto_logcdf, _F_stats_truncpareto_sf, _F_stats_truncpareto_logsf, _F_stats_truncpareto_ppf, _F_stats_truncpareto_isf, _F_stats_truncpareto_mean, _F_stats_truncpareto_var, _F_stats_truncpareto_std, _F_stats_truncpareto_median, _F_stats_truncpareto_support, _F_stats_truncpareto_interval, _F_stats_truncpareto_stats, _F_stats_truncpareto_moment, _F_stats_truncpareto_entropy, _F_stats_truncpareto_expect, _F_stats_truncpareto_rvs, _F_stats_truncpareto_fit, _F_stats_truncpareto_nnlf, _F_stats_truncweibull_min_pdf, _F_stats_truncweibull_min_logpdf, _F_stats_truncweibull_min_cdf, _F_stats_truncweibull_min_logcdf, _F_stats_truncweibull_min_sf, _F_stats_truncweibull_min_logsf, _F_stats_truncweibull_min_ppf, _F_stats_truncweibull_min_isf, _F_stats_truncweibull_min_mean, _F_stats_truncweibull_min_var, _F_stats_truncweibull_min_std, _F_stats_truncweibull_min_median, _F_stats_truncweibull_min_support, _F_stats_truncweibull_min_interval, _F_stats_truncweibull_min_stats, _F_stats_truncweibull_min_moment, _F_stats_truncweibull_min_entropy, _F_stats_truncweibull_min_expect, _F_stats_truncweibull_min_rvs, _F_stats_truncweibull_min_fit, _F_stats_truncweibull_min_nnlf, _F_stats_tukeylambda_pdf, _F_stats_tukeylambda_logpdf, _F_stats_tukeylambda_cdf, _F_stats_tukeylambda_logcdf, _F_stats_tukeylambda_sf, _F_stats_tukeylambda_logsf, _F_stats_tukeylambda_ppf, _F_stats_tukeylambda_isf, _F_stats_tukeylambda_mean, _F_stats_tukeylambda_var, _F_stats_tukeylambda_std, _F_stats_tukeylambda_median, _F_stats_tukeylambda_support, _F_stats_tukeylambda_interval, _F_stats_tukeylambda_stats, _F_stats_tukeylambda_moment, _F_stats_tukeylambda_entropy, _F_stats_tukeylambda_expect, _F_stats_tukeylambda_rvs, _F_stats_tukeylambda_fit, _F_stats_tukeylambda_nnlf, _F_stats_uniform_pdf, _F_stats_uniform_logpdf, _F_stats_uniform_cdf, _F_stats_uniform_logcdf, _F_stats_uniform_sf, _F_stats_uniform_logsf, _F_stats_uniform_ppf, _F_stats_uniform_isf, _F_stats_uniform_mean, _F_stats_uniform_var, _F_stats_uniform_std, _F_stats_uniform_median, _F_stats_uniform_support, _F_stats_uniform_interval, _F_stats_uniform_stats, _F_stats_uniform_moment, _F_stats_uniform_entropy, _F_stats_uniform_expect, _F_stats_uniform_rvs, _F_stats_uniform_direction_rvs, _F_stats_uniform_fit, _F_stats_uniform_nnlf, _F_stats_unitary_group_rvs, _F_stats_vonmises_pdf, _F_stats_vonmises_logpdf, _F_stats_vonmises_cdf, _F_stats_vonmises_logcdf, _F_stats_vonmises_sf, _F_stats_vonmises_logsf, _F_stats_vonmises_ppf, _F_stats_vonmises_isf, _F_stats_vonmises_mean, _F_stats_vonmises_var, _F_stats_vonmises_std, _F_stats_vonmises_median, _F_stats_vonmises_support, _F_stats_vonmises_interval, _F_stats_vonmises_stats, _F_stats_vonmises_moment, _F_stats_vonmises_entropy, _F_stats_vonmises_expect, _F_stats_vonmises_rvs, _F_stats_vonmises_fisher_pdf, _F_stats_vonmises_fisher_logpdf, _F_stats_vonmises_fisher_rvs, _F_stats_vonmises_fisher_entropy, _F_stats_vonmises_fisher_fit, _F_stats_vonmises_fit, _F_stats_vonmises_nnlf, _F_stats_vonmises_line_pdf, _F_stats_vonmises_line_logpdf, _F_stats_vonmises_line_cdf, _F_stats_vonmises_line_logcdf, _F_stats_vonmises_line_sf, _F_stats_vonmises_line_logsf, _F_stats_vonmises_line_ppf, _F_stats_vonmises_line_isf, _F_stats_vonmises_line_mean, _F_stats_vonmises_line_var, _F_stats_vonmises_line_std, _F_stats_vonmises_line_median, _F_stats_vonmises_line_support, _F_stats_vonmises_line_interval, _F_stats_vonmises_line_stats, _F_stats_vonmises_line_moment, _F_stats_vonmises_line_entropy, _F_stats_vonmises_line_expect, _F_stats_vonmises_line_rvs, _F_stats_vonmises_line_fit, _F_stats_vonmises_line_nnlf, _F_stats_wald_pdf, _F_stats_wald_logpdf, _F_stats_wald_cdf, _F_stats_wald_logcdf, _F_stats_wald_sf, _F_stats_wald_logsf, _F_stats_wald_ppf, _F_stats_wald_isf, _F_stats_wald_mean, _F_stats_wald_var, _F_stats_wald_std, _F_stats_wald_median, _F_stats_wald_support, _F_stats_wald_interval, _F_stats_wald_stats, _F_stats_wald_moment, _F_stats_wald_entropy, _F_stats_wald_expect, _F_stats_wald_rvs, _F_stats_wald_fit, _F_stats_wald_nnlf, _F_stats_weibull_max_pdf, _F_stats_weibull_max_logpdf, _F_stats_weibull_max_cdf, _F_stats_weibull_max_logcdf, _F_stats_weibull_max_sf, _F_stats_weibull_max_logsf, _F_stats_weibull_max_ppf, _F_stats_weibull_max_isf, _F_stats_weibull_max_mean, _F_stats_weibull_max_var, _F_stats_weibull_max_std, _F_stats_weibull_max_median, _F_stats_weibull_max_support, _F_stats_weibull_max_interval, _F_stats_weibull_max_stats, _F_stats_weibull_max_moment, _F_stats_weibull_max_entropy, _F_stats_weibull_max_expect, _F_stats_weibull_max_rvs, _F_stats_weibull_max_fit, _F_stats_weibull_max_nnlf, _F_stats_weibull_min_pdf, _F_stats_weibull_min_logpdf, _F_stats_weibull_min_cdf, _F_stats_weibull_min_logcdf, _F_stats_weibull_min_sf, _F_stats_weibull_min_logsf, _F_stats_weibull_min_ppf, _F_stats_weibull_min_isf, _F_stats_weibull_min_mean, _F_stats_weibull_min_var, _F_stats_weibull_min_std, _F_stats_weibull_min_median, _F_stats_weibull_min_support, _F_stats_weibull_min_interval, _F_stats_weibull_min_stats, _F_stats_weibull_min_moment, _F_stats_weibull_min_entropy, _F_stats_weibull_min_expect, _F_stats_weibull_min_rvs, _F_stats_weibull_min_fit, _F_stats_weibull_min_nnlf, _F_stats_wishart_pdf, _F_stats_wishart_logpdf, _F_stats_wishart_mode, _F_stats_wishart_rvs, _F_stats_wishart_entropy, _F_stats_wishart_mean, _F_stats_wishart_var, _F_stats_wrapcauchy_pdf, _F_stats_wrapcauchy_logpdf, _F_stats_wrapcauchy_cdf, _F_stats_wrapcauchy_logcdf, _F_stats_wrapcauchy_sf, _F_stats_wrapcauchy_logsf, _F_stats_wrapcauchy_ppf, _F_stats_wrapcauchy_isf, _F_stats_wrapcauchy_mean, _F_stats_wrapcauchy_var, _F_stats_wrapcauchy_std, _F_stats_wrapcauchy_median, _F_stats_wrapcauchy_support, _F_stats_wrapcauchy_interval, _F_stats_wrapcauchy_stats, _F_stats_wrapcauchy_moment, _F_stats_wrapcauchy_entropy, _F_stats_wrapcauchy_expect, _F_stats_wrapcauchy_rvs, _F_stats_wrapcauchy_fit, _F_stats_wrapcauchy_nnlf, _F_stats_yulesimon_pmf, _F_stats_yulesimon_logpmf, _F_stats_yulesimon_cdf, _F_stats_yulesimon_sf, _F_stats_yulesimon_ppf, _F_stats_yulesimon_mean, _F_stats_yulesimon_var, _F_stats_yulesimon_std, _F_stats_yulesimon_stats, _F_stats_zipf_pmf, _F_stats_zipf_logpmf, _F_stats_zipf_cdf, _F_stats_zipf_sf, _F_stats_zipf_ppf, _F_stats_zipf_mean, _F_stats_zipf_var, _F_stats_zipf_std, _F_stats_zipf_stats, _F_stats_zipfian_pmf, _F_stats_zipfian_logpmf, _F_stats_zipfian_cdf, _F_stats_zipfian_sf, _F_stats_zipfian_ppf, _F_stats_zipfian_mean, _F_stats_zipfian_var, _F_stats_zipfian_std, _F_stats_zipfian_stats, _F_logrank_test, _F_multivariate_logrank_test, _F_concordance_index, _F_concordance_index_censored, _F_concordance_index_ipcw, _F_cumulative_dynamic_auc, _F_brier_score, _F_integrated_brier_score, _F_svm_l1_min_c, _F_tree_export_text, _F_tree_export_graphviz, _F_kpss_test, _F_select_d, _F_utils_gen_batches, _F_utils_gen_even_slices, _F_utils_compute_class_weight, _F_utils_compute_sample_weight, _F_utils_safe_sqr, _F_utils_shuffle, _F_utils_extmath_row_norms, _F_utils_extmath_squared_norm, _F_utils_extmath_density, _F_utils_extmath_make_nonnegative, _F_utils_extmath_svd_flip, _F_utils_extmath_weighted_mode, _F_utils_extmath_cartesian, _F_utils_extmath_safe_sparse_dot, _F_utils_extmath_softmax, _F_utils_extmath_fast_logdet, _F_utils_extmath_randomized_range_finder, _F_utils_graph_single_source_shortest_path_length, _F_utils_murmurhash3_32, _F_utils_random_sample_without_replacement, _F_utils_sparsefuncs_mean_variance_axis, _F_utils_sparsefuncs_incr_mean_variance_axis, _F_utils_sparsefuncs_min_max_axis, _F_utils_sparsefuncs_count_nonzero, _F_utils_sparsefuncs_inplace_column_scale, _F_utils_sparsefuncs_inplace_row_scale, _F_utils_sparsefuncs_inplace_swap_row, _F_utils_sparsefuncs_inplace_swap_column, _F_utils_sparsefuncs_csc_median_axis_0, _F_verification_lanes, _F_verification_tamper_test, _F_verification_cross_check, _F_verification_compare, _F_verification_commitment, _F_verification_challenge, _F_verification_report, _F_verification_env, _F_verification_check_fixture, _F_verification_install_reference, _F_verification_identity, _F_verification_generation, _F_verification_causal_lm, _F_verification_graph, _F_verification_distributed_program, _F_verification_partitioned_program, _F_verification_show_paths]
 
 """
     refine(dataset, queries, candidates; k, metric, numeric_mode, device, kwargs...)
@@ -4712,6 +4790,40 @@ Returns its output, or a NamedTuple of its outputs by name (value).
 recipe(; model, X = nothing, y = nothing, data = Mojolearn._UNSET, fit_params = Mojolearn._UNSET, X_test = nothing, method = Mojolearn._UNSET, predict_on = Mojolearn._UNSET, score = Mojolearn._UNSET, digest = Mojolearn._UNSET, parameters = Mojolearn._UNSET, path = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_recipe, (X = X, y = y, X_test = X_test), (model = model, data = data, fit_params = fit_params, method = method, predict_on = predict_on, score = score, digest = digest, parameters = parameters, path = path), kwargs)
 
 export recipe
+
+"""
+    get_config(; kwargs...)
+
+The settings of scikit-learn's get_config that say something about this library, as a dict, with their fixed values: assume_finite False (inputs are always checked), working_memory 1024 (MiB; metrics.pairwise_distances_chunked's default), transform_output 'default' (transformers answer arrays), enable_metadata_routing False and skip_parameter_validation False.
+
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+get_config(; kwargs...) = Mojolearn._function_call(Mojolearn._F_get_config, NamedTuple(), NamedTuple(), kwargs)
+
+export get_config
+
+"""
+    set_config(; assume_finite, working_memory, print_changed_only, display, pairwise_dist_chunk_size, enable_cython_pairwise_dist, array_api_dispatch, transform_output, enable_metadata_routing, skip_parameter_validation, kwargs...)
+
+scikit-learn's set_config, for code that calls it: this library has no process-wide setting, so every setting given is refused with what to do instead, and a call that gives none returns None.
+
+- `assume_finite` (default `nothing`): Not settable: inputs are always checked.
+- `working_memory` (default `nothing`): Not settable: a parameter of metrics.pairwise_distances_chunked.
+- `print_changed_only` (default `nothing`): Not settable.
+- `display` (default `nothing`): Not settable.
+- `pairwise_dist_chunk_size` (default `nothing`): Not settable.
+- `enable_cython_pairwise_dist` (default `nothing`): Not settable.
+- `array_api_dispatch` (default `nothing`): Not settable: device= is a parameter of every call.
+- `transform_output` (default `nothing`): Not settable: transformers answer arrays.
+- `enable_metadata_routing` (default `nothing`): Not settable.
+- `skip_parameter_validation` (default `nothing`): Not settable: parameters are always checked.
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+set_config(; assume_finite = Mojolearn._UNSET, working_memory = Mojolearn._UNSET, print_changed_only = Mojolearn._UNSET, display = Mojolearn._UNSET, pairwise_dist_chunk_size = Mojolearn._UNSET, enable_cython_pairwise_dist = Mojolearn._UNSET, array_api_dispatch = Mojolearn._UNSET, transform_output = Mojolearn._UNSET, enable_metadata_routing = Mojolearn._UNSET, skip_parameter_validation = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_set_config, NamedTuple(), (assume_finite = assume_finite, working_memory = working_memory, print_changed_only = print_changed_only, display = display, pairwise_dist_chunk_size = pairwise_dist_chunk_size, enable_cython_pairwise_dist = enable_cython_pairwise_dist, array_api_dispatch = array_api_dispatch, transform_output = transform_output, enable_metadata_routing = enable_metadata_routing, skip_parameter_validation = skip_parameter_validation), kwargs)
+
+export set_config
 
 """
     conformance_export(; out, from_card, force, kwargs...)
@@ -5807,8 +5919,12 @@ export select_d
 
 # the objects that hold a fit (lane w779; src/runtime.jl _object_new, _object_call)
 const _OBJECTS = Dict{String,_ObjectRow}(
+    "compose.make_column_selector" => _ObjectRow("compose.make_column_selector", nothing, String[], String[], String[], String[], String["pattern", "dtype_include", "dtype_exclude"], _ObjectRule[], ""),
+    "integrate.OdeSolution" => _ObjectRow("integrate.OdeSolution", _F_integrate_ode_solution_ends, String["ts"], String["device"], String["t_min", "t_max"], String[], String["ts", "interpolants", "device"], _ObjectRule[], ""),
     "integrate.RK45" => _ObjectRow("integrate.RK45", _F_integrate_rk45_start, String["t0", "y0", "t_bound", "args"], String["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "numeric_mode", "device"], String["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"], String["status", "nfev", "njev", "nlu", "method"], String["fun", "t0", "t_bound", "max_step", "rtol", "atol", "first_step", "args", "numeric_mode", "device"], _ObjectRule[], ""),
+    "integrate.ode" => _ObjectRow("integrate.ode", _F_integrate_ode_new, String[], String["device"], String["settings", "y", "t", "f_params", "jac_params", "code", "words", "counts", "origin"], String["code"], String["f", "jac", "numeric_mode", "device"], _ObjectRule[], ""),
     "integrate.RK23" => _ObjectRow("integrate.RK45", _F_integrate_rk23_start, String["t0", "y0", "t_bound", "args"], String["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "numeric_mode", "device"], String["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"], String["status", "nfev", "njev", "nlu", "method"], String["fun", "t0", "t_bound", "max_step", "rtol", "atol", "first_step", "args", "numeric_mode", "device"], _ObjectRule[], ""),
+    "integrate.complex_ode" => _ObjectRow("integrate.complex_ode", _F_integrate_ode_new, String[], String["device"], String["settings", "y", "t", "f_params", "jac_params", "code", "words", "counts", "origin"], String["code"], String["f", "jac", "numeric_mode", "device"], _ObjectRule[_ObjectRule("complex", true, "", "")], ""),
     "integrate.DOP853" => _ObjectRow("integrate.RK45", _F_integrate_dop853_start, String["t0", "y0", "t_bound", "args"], String["fun", "max_step", "rtol", "atol", "vectorized", "first_step", "numeric_mode", "device"], String["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"], String["status", "nfev", "njev", "nlu", "method"], String["fun", "t0", "t_bound", "max_step", "rtol", "atol", "first_step", "args", "numeric_mode", "device"], _ObjectRule[], ""),
     "integrate.Radau" => _ObjectRow("integrate.Radau", _F_integrate_radau_start, String["t0", "y0", "t_bound", "args"], String["fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"], String["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"], String["status", "nfev", "njev", "nlu", "method"], String["fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "first_step", "args", "numeric_mode", "device"], _ObjectRule[], ""),
     "integrate.BDF" => _ObjectRow("integrate.Radau", _F_integrate_bdf_start, String["t0", "y0", "t_bound", "args"], String["fun", "max_step", "rtol", "atol", "jac", "jac_sparsity", "vectorized", "first_step", "numeric_mode", "device"], String["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"], String["status", "nfev", "njev", "nlu", "method"], String["fun", "t0", "t_bound", "max_step", "rtol", "atol", "jac", "first_step", "args", "numeric_mode", "device"], _ObjectRule[], ""),
@@ -5857,19 +5973,24 @@ const _OBJECTS = Dict{String,_ObjectRow}(
     "interpolate.UnivariateSpline" => _ObjectRow("interpolate.UnivariateSpline", _F_interpolate_univariate_spline_fit, String["x", "y", "w"], String["xb", "xe", "k", "s", "device"], String["t", "c", "k"], String["k"], String["x", "y", "w", "xb", "xe", "ext", "device"], _ObjectRule[_ObjectRule("task", 1, "", "")], ""),
     "interpolate.InterpolatedUnivariateSpline" => _ObjectRow("interpolate.UnivariateSpline", _F_interpolate_interpolated_univariate_spline_fit, String["x", "y", "w"], String["xb", "xe", "k", "device"], String["t", "c", "k"], String["k"], String["x", "y", "w", "xb", "xe", "ext", "device"], _ObjectRule[_ObjectRule("task", 1, "", "")], ""),
     "interpolate.LSQUnivariateSpline" => _ObjectRow("interpolate.UnivariateSpline", _F_interpolate_lsq_univariate_spline_fit, String["x", "y", "t", "w"], String["xb", "xe", "k", "device"], String["t", "c", "k"], String["k"], String["x", "y", "w", "xb", "xe", "ext", "device"], _ObjectRule[_ObjectRule("task", -1, "", "")], ""),
-    "optimize.BFGS" => _ObjectRow("optimize.BFGS", _F_optimize_quasi_newton_start, String[], String["device"], String["matrix", "first", "approx"], String["first", "approx"], String["exception_strategy", "min_curvature", "init_scale", "device"], _ObjectRule[], ""),
-    "optimize.SR1" => _ObjectRow("optimize.SR1", _F_optimize_quasi_newton_start, String[], String["device"], String["matrix", "first", "approx"], String["first", "approx"], String["min_denominator", "init_scale", "device"], _ObjectRule[], ""),
+    "metrics.DistanceMetric" => _ObjectRow("metrics.DistanceMetric", nothing, String[], String[], String[], String[], String["metric", "p", "w", "V", "VI", "device"], _ObjectRule[], ""),
+    "optimize.BFGS" => _ObjectRow("optimize.BFGS", _F_optimize_bfgs_new, String[], String["exception_strategy", "min_curvature", "init_scale", "device"], String["matrix", "first", "approx", "strategy"], String["first", "approx"], String["exception_strategy", "min_curvature", "init_scale", "device"], _ObjectRule[], ""),
+    "optimize.SR1" => _ObjectRow("optimize.SR1", _F_optimize_sr1_new, String[], String["min_denominator", "init_scale", "device"], String["matrix", "first", "approx", "strategy"], String["first", "approx"], String["min_denominator", "init_scale", "device"], _ObjectRule[], ""),
     "optimize.LbfgsInvHessProduct" => _ObjectRow("optimize.LbfgsInvHessProduct", nothing, String[], String[], String[], String[], String["sk", "yk", "device"], _ObjectRule[], ""),
     "signal.CZT" => _ObjectRow("signal.CZT", nothing, String[], String[], String[], String[], String["n", "m", "w", "a", "device"], _ObjectRule[], ""),
+    "signal.ShortTimeFFT" => _ObjectRow("signal.ShortTimeFFT", _F_signal_short_time_fft, String["win", "dual_win"], String["hop", "fs", "fft_mode", "mfft", "scale_to", "phase_shift", "device"], String["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"], String[], String["device"], _ObjectRule[], ""),
     "signal.StateSpace" => _ObjectRow("signal.StateSpace", _F_signal_abcd_normalize, String["A", "B", "C", "D"], String["device"], String["A", "B", "C", "D"], String[], String["dt", "device"], _ObjectRule[], ""),
     "signal.ZoomFFT" => _ObjectRow("signal.ZoomFFT", nothing, String[], String[], String[], String[], String["n", "fn", "m", "fs", "endpoint", "device"], _ObjectRule[], ""),
+    "signal.stft_from_dual" => _ObjectRow("signal.ShortTimeFFT", _F_signal_stft_from_dual, String["dual_win"], String["hop", "fs", "fft_mode", "mfft", "scale_to", "phase_shift", "device"], String["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"], String[], String["device"], _ObjectRule[], ""),
     "signal.TransferFunction" => _ObjectRow("signal.TransferFunction", _F_signal_system_tf, String["num", "den", "dt"], String["device"], String["num", "den"], String[], String["dt", "device"], _ObjectRule[], ""),
+    "signal.stft_from_window" => _ObjectRow("signal.ShortTimeFFT", _F_signal_stft_from_window, String[], String["win_param", "fs", "nperseg", "noverlap", "symmetric_win", "fft_mode", "mfft", "scale_to", "phase_shift", "device"], String["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"], String[], String["device"], _ObjectRule[], ""),
     "signal.ZerosPolesGain" => _ObjectRow("signal.ZerosPolesGain", nothing, String[], String[], String[], String[], String["zeros", "poles", "gain", "dt", "device"], _ObjectRule[], ""),
+    "signal.stft_from_win_equals_dual" => _ObjectRow("signal.ShortTimeFFT", _F_signal_stft_from_win_equals_dual, String["desired_win"], String["hop", "fs", "fft_mode", "mfft", "scale_to", "phase_shift", "device"], String["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"], String[], String["device"], _ObjectRule[], ""),
     "signal.lti" => _ObjectRow("signal.StateSpace", _F_signal_system_states, String["first", "second", "third", "fourth"], String["device"], String["A", "B", "C", "D", "dt"], String[], String["device"], _ObjectRule[], ""),
     "signal.dlti" => _ObjectRow("signal.StateSpace", _F_signal_system_discrete_states, String["first", "second", "third", "fourth", "dt"], String["device"], String["A", "B", "C", "D", "dt"], String[], String["device"], _ObjectRule[], ""),
     "sparse.linalg.LaplacianNd" => _ObjectRow("sparse.linalg.LaplacianNd", nothing, String[], String[], String[], String[], String["grid_shape", "boundary_conditions", "dtype", "device"], _ObjectRule[], ""),
     "spatial.cKDTree" => _ObjectRow("spatial.cKDTree", nothing, String[], String[], String[], String[], String["data", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"], _ObjectRule[], ""),
-    "spatial.Rectangle" => _ObjectRow("spatial.Rectangle", _F_spatial_rectangle, String["maxes", "mins"], String["device"], String["maxes", "mins"], String[], String["device"], _ObjectRule[], ""),
+    "spatial.Rectangle" => _ObjectRow("spatial.Rectangle", _F_spatial_rectangle, String["maxes", "mins"], String["device"], String["maxes", "mins", "bounds"], String[], String["device"], _ObjectRule[], ""),
     "spatial.KDTree" => _ObjectRow("spatial.cKDTree", nothing, String[], String[], String[], String[], String["data", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"], _ObjectRule[], ""),
     "stats.Covariance" => _ObjectRow("stats.Covariance", nothing, String[], String[], String[], String[], String["parts", "device"], _ObjectRule[], ""),
     "stats.rv_continuous" => _ObjectRow("stats.rv_continuous", _F_stats_density_ends, String[], String["density", "a", "b", "momtype", "name", "longname", "device"], String["ends"], String[], String["density", "a", "b", "xtol", "device"], _ObjectRule[], ""),
@@ -5898,9 +6019,35 @@ const _OBJECTS = Dict{String,_ObjectRow}(
     "stats.interval_censored" => _ObjectRow("stats.CensoredData", _F_stats_interval_censored, String["low", "high"], String["device"], String["interval"], String[], String["device"], _ObjectRule[], ""),
 )
 const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
+    "compose.make_column_selector" => Dict{String,_ObjectMethod}(
+        "__call__" => _ObjectMethod(_F_compose_column_selection, Pair{String,String}["columns" => "columns", "dtypes" => "dtypes"], String["columns"], String[], String[], String["columns", "dtypes", "pattern", "dtype_include", "dtype_exclude"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+    ),
+    "integrate.OdeSolution" => Dict{String,_ObjectMethod}(
+        "__call__" => _ObjectMethod(_F_integrate_ode_solution_evaluate, Pair{String,String}["t" => "at"], String["t"], String[], String["at", "ts", "interpolants"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+    ),
     "integrate.RK45" => Dict{String,_ObjectMethod}(
         "step" => _ObjectMethod(_F_integrate_ode_step, Pair{String,String}[], String[], String[], String["t0", "y", "t_bound", "words", "counts", "args"], String["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "numeric_mode", "device"], "integrate.RK45", _ObjectRule[], false, String["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"], String["status", "nfev", "njev", "nlu", "method"], String[], String[]),
         "dense_output" => _ObjectMethod(_F_integrate_ode_dense_output, Pair{String,String}[], String[], String[], String["t_old", "t"], String["device"], "integrate.DenseOutput", _ObjectRule[], false, String["t_old"], String[], String[], String[]),
+    ),
+    "integrate.ode" => Dict{String,_ObjectMethod}(
+        "set_integrator" => _ObjectMethod(_F_integrate_ode_integrator, Pair{String,String}["name" => "name", "rtol" => "rtol", "atol" => "atol", "nsteps" => "nsteps", "method" => "method", "order" => "order", "max_step" => "max_step", "min_step" => "min_step", "first_step" => "first_step", "lband" => "lband", "uband" => "uband", "with_jacobian" => "with_jacobian", "max_order_ns" => "max_order_ns", "max_order_s" => "max_order_s", "safety" => "safety", "ifactor" => "ifactor", "dfactor" => "dfactor", "beta" => "beta"], String[], String[], String[], String["name", "rtol", "atol", "nsteps", "method", "order", "max_step", "min_step", "first_step", "lband", "uband", "with_jacobian", "max_order_ns", "max_order_s", "safety", "ifactor", "dfactor", "beta", "device"], "integrate.ode", _ObjectRule[], false, String["settings", "words", "counts"], String[], String[], String[]),
+        "set_initial_value" => _ObjectMethod(_F_integrate_ode_initial_value, Pair{String,String}["y" => "y", "t" => "t0"], String["y"], String[], String["y", "t0"], String["device"], "integrate.ode", _ObjectRule[], false, String["y", "t", "code", "words", "counts"], String["code"], String["y"], String[]),
+        "set_f_params" => _ObjectMethod(_F_integrate_ode_f_params, Pair{String,String}["args" => "args"], String["args"], String[], String["args"], String["device"], "integrate.ode", _ObjectRule[], false, String["f_params"], String[], String[], String[]),
+        "set_jac_params" => _ObjectMethod(_F_integrate_ode_jac_params, Pair{String,String}["args" => "args"], String["args"], String[], String["args"], String["device"], "integrate.ode", _ObjectRule[], false, String["jac_params"], String[], String[], String[]),
+        "set_solout" => _ObjectMethod(_F_integrate_ode_solout, Pair{String,String}["solout" => "solout"], String[], String[], String["settings"], String["solout", "device"], "integrate.ode", _ObjectRule[], false, String["settings"], String[], String[], String[]),
+        "integrate" => _ObjectMethod(_F_integrate_ode_integrate, Pair{String,String}["t" => "t1", "step" => "step", "relax" => "relax"], String["t"], String[], String["t1", "y", "t", "settings", "f_params", "jac_params", "words", "counts", "origin"], String["step", "relax", "f", "jac", "numeric_mode", "device"], "integrate.ode", _ObjectRule[], false, String["y", "t", "code", "words", "counts", "origin"], String["code"], String[], String[]),
+        "successful" => _ObjectMethod(_F_integrate_ode_successful, Pair{String,String}[], String[], String[], String[], String["code", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "get_return_code" => _ObjectMethod(_F_integrate_ode_return_code, Pair{String,String}[], String[], String[], String[], String["code", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+    ),
+    "integrate.complex_ode" => Dict{String,_ObjectMethod}(
+        "set_integrator" => _ObjectMethod(_F_integrate_ode_integrator, Pair{String,String}["name" => "name", "rtol" => "rtol", "atol" => "atol", "nsteps" => "nsteps", "method" => "method", "order" => "order", "max_step" => "max_step", "min_step" => "min_step", "first_step" => "first_step", "lband" => "lband", "uband" => "uband", "with_jacobian" => "with_jacobian", "max_order_ns" => "max_order_ns", "max_order_s" => "max_order_s", "safety" => "safety", "ifactor" => "ifactor", "dfactor" => "dfactor", "beta" => "beta"], String[], String[], String[], String["name", "rtol", "atol", "nsteps", "method", "order", "max_step", "min_step", "first_step", "lband", "uband", "with_jacobian", "max_order_ns", "max_order_s", "safety", "ifactor", "dfactor", "beta", "device"], "integrate.complex_ode", _ObjectRule[], false, String["settings", "words", "counts"], String[], String[], String[]),
+        "set_initial_value" => _ObjectMethod(_F_integrate_ode_initial_value, Pair{String,String}["y" => "y", "t" => "t0"], String["y"], String[], String["y", "t0"], String["device"], "integrate.complex_ode", _ObjectRule[], false, String["y", "t", "code", "words", "counts"], String["code"], String["y"], String[]),
+        "set_f_params" => _ObjectMethod(_F_integrate_ode_f_params, Pair{String,String}["args" => "args"], String["args"], String[], String["args"], String["device"], "integrate.complex_ode", _ObjectRule[], false, String["f_params"], String[], String[], String[]),
+        "set_jac_params" => _ObjectMethod(_F_integrate_ode_jac_params, Pair{String,String}["args" => "args"], String["args"], String[], String["args"], String["device"], "integrate.complex_ode", _ObjectRule[], false, String["jac_params"], String[], String[], String[]),
+        "set_solout" => _ObjectMethod(_F_integrate_ode_solout, Pair{String,String}["solout" => "solout"], String[], String[], String["settings"], String["solout", "device"], "integrate.complex_ode", _ObjectRule[], false, String["settings"], String[], String[], String[]),
+        "integrate" => _ObjectMethod(_F_integrate_ode_integrate, Pair{String,String}["t" => "t1", "step" => "step", "relax" => "relax"], String["t"], String[], String["t1", "y", "t", "settings", "f_params", "jac_params", "words", "counts", "origin"], String["step", "relax", "f", "jac", "complex", "numeric_mode", "device"], "integrate.complex_ode", _ObjectRule[], false, String["y", "t", "code", "words", "counts", "origin"], String["code"], String[], String[]),
+        "successful" => _ObjectMethod(_F_integrate_ode_successful, Pair{String,String}[], String[], String[], String[], String["code", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "get_return_code" => _ObjectMethod(_F_integrate_ode_return_code, Pair{String,String}[], String[], String[], String[], String["code", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "integrate.Radau" => Dict{String,_ObjectMethod}(
         "step" => _ObjectMethod(_F_integrate_ode_step, Pair{String,String}[], String[], String[], String["t0", "y", "t_bound", "words", "counts", "args"], String["fun", "method", "status", "nfev", "njev", "nlu", "max_step", "rtol", "atol", "first_step", "jac", "numeric_mode", "device"], "integrate.Radau", _ObjectRule[], false, String["t", "y", "t_old", "status", "nfev", "njev", "nlu", "words", "counts", "method"], String["status", "nfev", "njev", "nlu", "method"], String[], String[]),
@@ -6025,6 +6172,11 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
         "derivatives" => _ObjectMethod(_F_interpolate_spalde, Pair{String,String}["x" => "x"], String["x"], String[], String["x", "t", "c"], String["k", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "roots" => _ObjectMethod(_F_interpolate_sproot, Pair{String,String}[], String[], String[], String["t", "c"], String["k", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
+    "metrics.DistanceMetric" => Dict{String,_ObjectMethod}(
+        "pairwise" => _ObjectMethod(_F_metrics_pairwise_distances, Pair{String,String}["X" => "X", "Y" => "Y"], String["X"], String[], String["X", "Y", "w", "V", "VI"], String["metric", "p", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "dist_to_rdist" => _ObjectMethod(_F_metrics_dist_to_rdist, Pair{String,String}["dist" => "dist"], String["dist"], String[], String["dist"], String["metric", "p", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "rdist_to_dist" => _ObjectMethod(_F_metrics_rdist_to_dist, Pair{String,String}["rdist" => "rdist"], String["rdist"], String[], String["rdist"], String["metric", "p", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+    ),
     "optimize.BFGS" => Dict{String,_ObjectMethod}(
         "initialize" => _ObjectMethod(_F_optimize_quasi_newton_start, Pair{String,String}["n" => "n", "approx_type" => "approx_type"], String["n", "approx_type"], String[], String[], String["n", "approx_type", "device"], "optimize.BFGS", _ObjectRule[], false, String["matrix", "first", "approx"], String["first", "approx"], String[], String[]),
         "update" => _ObjectMethod(_F_optimize_bfgs_update, Pair{String,String}["delta_x" => "delta_x", "delta_grad" => "delta_grad"], String["delta_x", "delta_grad"], String[], String["matrix", "delta_x", "delta_grad"], String["exception_strategy", "min_curvature", "init_scale", "first", "approx", "device"], "optimize.BFGS", _ObjectRule[], false, String["matrix", "first", "approx"], String["first", "approx"], String[], String[]),
@@ -6048,6 +6200,21 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
         "__call__" => _ObjectMethod(_F_signal_czt_apply, Pair{String,String}["x" => "x", "axis" => "axis"], String["x"], String[], String["x", "w", "a"], String["n", "m", "axis", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "points" => _ObjectMethod(_F_signal_czt_apply_points, Pair{String,String}[], String[], String[], String["w", "a"], String["n", "m", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
+    "signal.ShortTimeFFT" => Dict{String,_ObjectMethod}(
+        "stft" => _ObjectMethod(_F_signal_short_time_stft, Pair{String,String}["x" => "x", "p0" => "p0", "p1" => "p1", "k_offset" => "k_offset", "padding" => "padding", "axis" => "axis"], String["x"], String[], String["x", "win", "settings"], String["p0", "p1", "k_offset", "padding", "axis", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "stft_detrend" => _ObjectMethod(_F_signal_short_time_stft, Pair{String,String}["x" => "x", "detr" => "detr", "p0" => "p0", "p1" => "p1", "k_offset" => "k_offset", "padding" => "padding", "axis" => "axis"], String["x"], String[], String["x", "win", "settings"], String["detr", "p0", "p1", "k_offset", "padding", "axis", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "spectrogram" => _ObjectMethod(_F_signal_short_time_spectrogram, Pair{String,String}["x" => "x", "y" => "y", "detr" => "detr", "p0" => "p0", "p1" => "p1", "k_offset" => "k_offset", "padding" => "padding", "axis" => "axis"], String["x"], String[], String["x", "y", "win", "settings"], String["detr", "p0", "p1", "k_offset", "padding", "axis", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "istft" => _ObjectMethod(_F_signal_short_time_istft, Pair{String,String}["S" => "S", "k0" => "k0", "k1" => "k1", "f_axis" => "f_axis", "t_axis" => "t_axis"], String["S"], String[], String["S", "win", "dual_win", "settings"], String["k0", "k1", "f_axis", "t_axis", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "p_max" => _ObjectMethod(_F_signal_stft_p_max, Pair{String,String}["n" => "n"], String["n"], String[], String["win", "settings"], String["n", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "k_max" => _ObjectMethod(_F_signal_stft_k_max, Pair{String,String}["n" => "n"], String["n"], String[], String["win", "settings"], String["n", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "p_num" => _ObjectMethod(_F_signal_stft_p_num, Pair{String,String}["n" => "n"], String["n"], String[], String["win", "settings"], String["n", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "upper_border_begin" => _ObjectMethod(_F_signal_stft_upper_border_begin, Pair{String,String}["n" => "n"], String["n"], String[], String["win", "settings"], String["n", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "p_range" => _ObjectMethod(_F_signal_stft_p_range, Pair{String,String}["n" => "n", "p0" => "p0", "p1" => "p1"], String["n"], String[], String["win", "settings"], String["n", "p0", "p1", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "t" => _ObjectMethod(_F_signal_stft_t, Pair{String,String}["n" => "n", "p0" => "p0", "p1" => "p1", "k_offset" => "k_offset"], String["n"], String[], String["win", "settings"], String["n", "p0", "p1", "k_offset", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "nearest_k_p" => _ObjectMethod(_F_signal_stft_nearest_k_p, Pair{String,String}["k" => "k", "left" => "left"], String["k"], String[], String["settings"], String["k", "left", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "extent" => _ObjectMethod(_F_signal_stft_extent, Pair{String,String}["n" => "n", "axes_seq" => "axes_seq", "center_bins" => "center_bins"], String["n"], String[], String["win", "settings"], String["n", "axes_seq", "center_bins", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "scale_to" => _ObjectMethod(_F_signal_stft_scaled, Pair{String,String}["scaling" => "scaling"], String["scaling"], String[], String["win", "dual_win", "settings"], String["scaling", "device"], "signal.ShortTimeFFT", _ObjectRule[], false, String["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"], String[], String[], String[]),
+    ),
     "signal.StateSpace" => Dict{String,_ObjectMethod}(
         "output" => _ObjectMethod(_F_signal_system_output, Pair{String,String}["U" => "U", "T" => "T", "X0" => "X0"], String[], String[], String["U", "A", "B", "C", "D", "dt"], String["T", "X0", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "impulse" => _ObjectMethod(_F_signal_system_impulse, Pair{String,String}["X0" => "X0", "T" => "T", "N" => "N"], String[], String[], String["A", "B", "C", "D", "dt"], String["X0", "T", "N", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
@@ -6058,6 +6225,16 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
         "to_zpk" => _ObjectMethod(_F_signal_system_to_zpk, Pair{String,String}["input" => "input"], String[], String[], String["A", "B", "C", "D"], String["input", "device"], "signal.ZerosPolesGain", _ObjectRule[], false, String["zeros", "poles", "gain"], String[], String[], String[]),
         "to_ss" => _ObjectMethod(_F_signal_system_to_ss, Pair{String,String}[], String[], String[], String["A", "B", "C", "D"], String["device"], "signal.StateSpace", _ObjectRule[], false, String["A", "B", "C", "D"], String[], String[], String[]),
         "to_discrete" => _ObjectMethod(_F_signal_system_ss_to_discrete, Pair{String,String}["dt" => "new_dt", "method" => "method", "alpha" => "alpha"], String["dt"], String[], String["A", "B", "C", "D", "dt"], String["new_dt", "method", "alpha", "device"], "signal.StateSpace", _ObjectRule[], false, String["A", "B", "C", "D", "dt"], String[], String[], String[]),
+        "series" => _ObjectMethod(_F_signal_system_series, Pair{String,String}["other_A" => "other_A", "other_B" => "other_B", "other_C" => "other_C", "other_D" => "other_D", "other_dt" => "other_dt"], String["other_A", "other_B", "other_C", "other_D"], String[], String["other_A", "other_B", "other_C", "other_D", "other_dt", "A", "B", "C", "D", "dt"], String["device"], "signal.StateSpace", _ObjectRule[], false, String["A", "B", "C", "D"], String[], String[], String[]),
+        "parallel" => _ObjectMethod(_F_signal_system_parallel, Pair{String,String}["other_A" => "other_A", "other_B" => "other_B", "other_C" => "other_C", "other_D" => "other_D", "other_dt" => "other_dt"], String["other_A", "other_B", "other_C", "other_D"], String[], String["other_A", "other_B", "other_C", "other_D", "other_dt", "A", "B", "C", "D", "dt"], String["device"], "signal.StateSpace", _ObjectRule[], false, String["A", "B", "C", "D"], String[], String[], String[]),
+        "difference" => _ObjectMethod(_F_signal_system_difference, Pair{String,String}["other_A" => "other_A", "other_B" => "other_B", "other_C" => "other_C", "other_D" => "other_D", "other_dt" => "other_dt"], String["other_A", "other_B", "other_C", "other_D"], String[], String["other_A", "other_B", "other_C", "other_D", "other_dt", "A", "B", "C", "D", "dt"], String["device"], "signal.StateSpace", _ObjectRule[], false, String["A", "B", "C", "D"], String[], String[], String[]),
+        "scaled" => _ObjectMethod(_F_signal_system_scaled, Pair{String,String}["K" => "K"], String["K"], String[], String["K", "A", "B", "C", "D", "dt"], String["device"], "signal.StateSpace", _ObjectRule[], false, String["A", "B", "C", "D"], String[], String[], String[]),
+        "scaled_output" => _ObjectMethod(_F_signal_system_scaled_output, Pair{String,String}["K" => "K"], String["K"], String[], String["K", "A", "B", "C", "D", "dt"], String["device"], "signal.StateSpace", _ObjectRule[], false, String["A", "B", "C", "D"], String[], String[], String[]),
+        "divided" => _ObjectMethod(_F_signal_system_divided, Pair{String,String}["K" => "K"], String["K"], String[], String["K", "A", "B", "C", "D", "dt"], String["device"], "signal.StateSpace", _ObjectRule[], false, String["A", "B", "C", "D"], String[], String[], String[]),
+        "offset" => _ObjectMethod(_F_signal_system_offset, Pair{String,String}["K" => "K"], String["K"], String[], String["K", "A", "B", "C", "D", "dt"], String["device"], "signal.StateSpace", _ObjectRule[], false, String["A", "B", "C", "D"], String[], String[], String[]),
+        "offset_less" => _ObjectMethod(_F_signal_system_offset_less, Pair{String,String}["K" => "K"], String["K"], String[], String["K", "A", "B", "C", "D", "dt"], String["device"], "signal.StateSpace", _ObjectRule[], false, String["A", "B", "C", "D"], String[], String[], String[]),
+        "offset_from" => _ObjectMethod(_F_signal_system_offset_from, Pair{String,String}["K" => "K"], String["K"], String[], String["K", "A", "B", "C", "D", "dt"], String["device"], "signal.StateSpace", _ObjectRule[], false, String["A", "B", "C", "D"], String[], String[], String[]),
+        "negated" => _ObjectMethod(_F_signal_system_negated, Pair{String,String}[], String[], String[], String["A", "B", "C", "D", "dt"], String["device"], "signal.StateSpace", _ObjectRule[], false, String["A", "B", "C", "D"], String[], String[], String[]),
     ),
     "signal.ZoomFFT" => Dict{String,_ObjectMethod}(
         "__call__" => _ObjectMethod(_F_signal_zoom_fft_apply, Pair{String,String}["x" => "x", "axis" => "axis"], String["x"], String[], String["x"], String["n", "fn", "m", "fs", "endpoint", "axis", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
@@ -6100,7 +6277,7 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
         "query_ball_point" => _ObjectMethod(_F_spatial_kdtree_query_ball_point, Pair{String,String}["x" => "x", "r" => "r", "p" => "p", "eps" => "eps", "workers" => "workers", "return_sorted" => "return_sorted", "return_length" => "return_length"], String["x", "r"], String[], String["data", "x", "r"], String["p", "eps", "workers", "return_sorted", "return_length", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "query_ball_tree" => _ObjectMethod(_F_spatial_kdtree_query_ball_tree, Pair{String,String}["other" => "other", "r" => "r", "p" => "p", "eps" => "eps"], String["other", "r"], String[], String["data", "other", "r"], String["p", "eps", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "query_pairs" => _ObjectMethod(_F_spatial_kdtree_query_pairs, Pair{String,String}["r" => "r", "p" => "p", "eps" => "eps", "output_type" => "output_type"], String["r"], String[], String["data", "r"], String["p", "eps", "output_type", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
-        "count_neighbors" => _ObjectMethod(_F_spatial_kdtree_count_neighbors, Pair{String,String}["other" => "other", "r" => "r", "p" => "p", "weights" => "weights", "cumulative" => "cumulative"], String["other", "r"], String[], String["data", "other", "r"], String["p", "weights", "cumulative", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "count_neighbors" => _ObjectMethod(_F_spatial_kdtree_count_neighbors, Pair{String,String}["other" => "other", "r" => "r", "p" => "p", "weights" => "weights", "other_weights" => "other_weights", "cumulative" => "cumulative"], String["other", "r"], String[], String["data", "other", "r", "weights", "other_weights"], String["p", "cumulative", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "sparse_distance_matrix" => _ObjectMethod(_F_spatial_kdtree_sparse_distance_matrix, Pair{String,String}["other" => "other", "max_distance" => "max_distance", "p" => "p", "output_type" => "output_type"], String["other", "max_distance"], String[], String["data", "other"], String["max_distance", "p", "output_type", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "spatial.Rectangle" => Dict{String,_ObjectMethod}(
@@ -6108,8 +6285,8 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
         "split" => _ObjectMethod(_F_spatial_rectangle_split, Pair{String,String}["d" => "d", "split" => "split"], String["d", "split"], String[], String["maxes", "mins"], String["d", "split", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "min_distance_point" => _ObjectMethod(_F_spatial_rectangle_min_distance_point, Pair{String,String}["x" => "x", "p" => "p"], String["x"], String[], String["maxes", "mins", "x"], String["p", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
         "max_distance_point" => _ObjectMethod(_F_spatial_rectangle_max_distance_point, Pair{String,String}["x" => "x", "p" => "p"], String["x"], String[], String["maxes", "mins", "x"], String["p", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
-        "min_distance_rectangle" => _ObjectMethod(_F_spatial_rectangle_min_distance_rectangle, Pair{String,String}["other_maxes" => "other_maxes", "other_mins" => "other_mins", "p" => "p"], String["other_maxes", "other_mins"], String[], String["maxes", "mins", "other_maxes", "other_mins"], String["p", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
-        "max_distance_rectangle" => _ObjectMethod(_F_spatial_rectangle_max_distance_rectangle, Pair{String,String}["other_maxes" => "other_maxes", "other_mins" => "other_mins", "p" => "p"], String["other_maxes", "other_mins"], String[], String["maxes", "mins", "other_maxes", "other_mins"], String["p", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "min_distance_rectangle" => _ObjectMethod(_F_spatial_rectangle_min_distance_rectangle, Pair{String,String}["other" => "other", "p" => "p"], String["other"], String[], String["maxes", "mins", "other"], String["p", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
+        "max_distance_rectangle" => _ObjectMethod(_F_spatial_rectangle_max_distance_rectangle, Pair{String,String}["other" => "other", "p" => "p"], String["other"], String[], String["maxes", "mins", "other"], String["p", "device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
     "stats.Covariance" => Dict{String,_ObjectMethod}(
         "whiten" => _ObjectMethod(_F_stats_covariance_whiten, Pair{String,String}["x" => "x"], String["x"], String[], String["parts", "x"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
@@ -6244,6 +6421,29 @@ const _OBJECT_KINDS = Dict{String,Dict{String,_ObjectMethod}}(
     "stats.CensoredData" => Dict{String,_ObjectMethod}(
         "num_censored" => _ObjectMethod(_F_stats_num_censored, Pair{String,String}[], String[], String[], String["interval"], String["device"], "", _ObjectRule[], false, String[], String[], String[], String[]),
     ),
+)
+const _OBJECT_OPERATORS = Dict{Tuple{String,Symbol,Symbol},String}(
+    ("signal.StateSpace", Symbol("*"), :object) => "series",
+    ("signal.StateSpace", Symbol("*"), :reflected) => "scaled_output",
+    ("signal.StateSpace", Symbol("*"), :value) => "scaled",
+    ("signal.StateSpace", Symbol("+"), :object) => "parallel",
+    ("signal.StateSpace", Symbol("+"), :reflected) => "offset",
+    ("signal.StateSpace", Symbol("+"), :value) => "offset",
+    ("signal.StateSpace", Symbol("-"), :alone) => "negated",
+    ("signal.StateSpace", Symbol("-"), :object) => "difference",
+    ("signal.StateSpace", Symbol("-"), :reflected) => "offset_from",
+    ("signal.StateSpace", Symbol("-"), :value) => "offset_less",
+    ("signal.StateSpace", Symbol("/"), :value) => "divided",
+)
+const _OBJECT_OPERANDS = Dict{String,Vector{Pair{String,Symbol}}}(
+    "signal.StateSpace" => ["A" => Symbol("other_A"), "B" => Symbol("other_B"), "C" => Symbol("other_C"), "D" => Symbol("other_D"), "dt" => Symbol("other_dt")],
+)
+# the held array that is the object where a function takes one
+const _OBJECT_GIVEN = Dict{String,String}(
+    "optimize.BFGS" => "strategy",
+    "optimize.SR1" => "strategy",
+    "spatial.cKDTree" => "data",
+    "spatial.Rectangle" => "bounds",
 )
 
 @eval Astro begin
@@ -6765,6 +6965,22 @@ Returns its output, or a NamedTuple of its outputs by name (r, v).
 ballistic_trajectory(r0, v0, t_eval; method = Mojolearn._UNSET, t0 = Mojolearn._UNSET, dt = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, max_step = Mojolearn._UNSET, first_step = Mojolearn._UNSET, max_steps = Mojolearn._UNSET, g = Mojolearn._UNSET, ballistic_coefficient = Mojolearn._UNSET, rho0 = Mojolearn._UNSET, h0 = Mojolearn._UNSET, scale_height = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_astro_ballistic_trajectory, (r0 = r0, v0 = v0, t_eval = t_eval), (method = method, t0 = t0, dt = dt, rtol = rtol, atol = atol, max_step = max_step, first_step = first_step, max_steps = max_steps, g = g, ballistic_coefficient = ballistic_coefficient, rho0 = rho0, h0 = h0, scale_height = scale_height, numeric_mode = numeric_mode, device = device), kwargs)
 
 end # @eval Astro
+
+@eval BaseModule begin
+
+"""
+    clone(; estimator, safe, kwargs...)
+
+A new unfitted estimator with the same parameters, as sklearn.base.clone (sklearn.clone): nested estimators are cloned too, and nothing learned by a fit is carried. Example: model = clone(KMeans(n_clusters=3).fit(X)) is KMeans(n_clusters=3), not fitted.
+
+- `estimator` (required): The estimator, fitted or not; it is not changed. A list of estimators is cloned one by one.
+- `safe` (default `true`): True only: what is cloned is an estimator.
+
+Returns its output, or a NamedTuple of its outputs by name (estimator).
+"""
+clone(; estimator, safe = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_base_clone, NamedTuple(), (estimator = estimator, safe = safe), kwargs)
+
+end # @eval BaseModule
 
 @eval Bayes begin
 
@@ -7896,6 +8112,38 @@ kmeans2(data; k, iter = Mojolearn._UNSET, thresh = Mojolearn._UNSET, minit = Moj
 
 end # @eval ClusterVq
 
+@eval Compose begin
+
+"""
+    column_selection(; columns, dtypes, pattern, dtype_include, dtype_exclude, kwargs...)
+
+The names of the columns that a make_column_selector picks: those whose dtype is one of dtype_include's and none of dtype_exclude's, and in whose name the regular expression pattern is found. A dtype is named as pandas prints it ('float64', 'int64', 'object', 'category'), and in dtype_include and dtype_exclude also 'number', 'integer', 'floating' or 'datetime' for a family. Example: column_selection(['age', 'city'], ['int64', 'object'], dtype_include='number') is ['age'].
+
+- `columns` (required): The names of the frame's columns, in order.
+- `dtypes` (default `nothing`): The dtype of each column, by name; read only with dtype_include or dtype_exclude.
+- `pattern` (default `nothing`): A regular expression the name must hold a match of. None: every name.
+- `dtype_include` (default `nothing`): The dtypes picked. None: every dtype.
+- `dtype_exclude` (default `nothing`): The dtypes left out.
+
+Returns its output, or a NamedTuple of its outputs by name (columns).
+"""
+column_selection(; columns, dtypes = Mojolearn._UNSET, pattern = Mojolearn._UNSET, dtype_include = Mojolearn._UNSET, dtype_exclude = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_compose_column_selection, NamedTuple(), (columns = columns, dtypes = dtypes, pattern = pattern, dtype_include = dtype_include, dtype_exclude = dtype_exclude), kwargs)
+
+"""
+    make_column_selector(; pattern, dtype_include, dtype_exclude)
+
+A selector of a data frame's columns by dtype or name, for ColumnTransformer (scikit-learn's make_column_selector). It holds the rule and is called with a data frame, or with the columns' names and dtypes: numeric = make_column_selector(dtype_include='number'); ColumnTransformer([('scale', StandardScaler(), numeric(df))]).
+
+- `pattern`: A regular expression the name must hold a match of. None: every name.
+- `dtype_include`: The dtypes picked. None: every dtype.
+- `dtype_exclude`: The dtypes left out.
+
+Returns a `Mojolearn.FittedObject`: called with (columns, dtypes).
+"""
+make_column_selector(; pattern = Mojolearn._UNSET, dtype_include = Mojolearn._UNSET, dtype_exclude = Mojolearn._UNSET) = Mojolearn._object_new("compose.make_column_selector", (pattern = pattern, dtype_include = dtype_include, dtype_exclude = dtype_exclude))
+
+end # @eval Compose
+
 @eval Conformal begin
 
 """
@@ -8917,6 +9165,59 @@ A matrix of constant blocks in a checkerboard, rows and columns permuted, as skl
 Returns its output, or a NamedTuple of its outputs by name (X, rows, cols).
 """
 make_checkerboard(; shape, n_clusters, noise = Mojolearn._UNSET, minval = Mojolearn._UNSET, maxval = Mojolearn._UNSET, shuffle = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_datasets_make_checkerboard, NamedTuple(), (shape = shape, n_clusters = n_clusters, noise = noise, minval = minval, maxval = maxval, shuffle = shuffle, random_state = random_state, device = device), kwargs)
+
+"""
+    load_svmlight_file(; f, n_features, dtype, multilabel, zero_based, query_id, offset, length, kwargs...)
+
+Read a file in the svmlight / libsvm format (label index:value index:value ... # comment), as sklearn.datasets.load_svmlight_file. Returns (X, y), and with query_id=True the qids: X a CSR matrix, y the float64 labels, or with multilabel=True a list with the sorted labels of each sample. A gzip file is unpacked. Numbers are read exactly, on every core. Example: X, y = load_svmlight_file('train.svm').
+
+- `f` (required): The file's path.
+- `n_features` (default `nothing`): The number of columns of X; None takes the largest index found. Give it to load parts of one data set, whose last columns may be empty.
+- `dtype` (default `"float64"`): The dtype of X's values: 'float64' or 'float32'.
+- `multilabel` (default `false`): A sample may have several labels, joined by commas, or none.
+- `zero_based` (default `"auto"`): Whether the file's indices count from 0 (True) or from 1 (False). 'auto' takes 1 when no index is 0, and 0 when offset or length is given.
+- `query_id` (default `false`): Also return the qid of each sample.
+- `offset` (default `0`): Skip this many bytes, and the rest of the line they end in.
+- `length` (default `-1`): Stop after the line that passes offset + length bytes; 0 or less reads to the end.
+
+Returns its output, or a NamedTuple of its outputs by name (X, y, y_multilabel, query_id).
+"""
+load_svmlight_file(; f, n_features = Mojolearn._UNSET, dtype = Mojolearn._UNSET, multilabel = Mojolearn._UNSET, zero_based = Mojolearn._UNSET, query_id = Mojolearn._UNSET, offset = Mojolearn._UNSET, length = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_datasets_load_svmlight_file, NamedTuple(), (f = f, n_features = n_features, dtype = dtype, multilabel = multilabel, zero_based = zero_based, query_id = query_id, offset = offset, length = length), kwargs)
+
+"""
+    load_svmlight_files(; files, n_features, dtype, multilabel, zero_based, query_id, offset, length, kwargs...)
+
+Read several svmlight files with one number of features, as sklearn.datasets.load_svmlight_files. Returns the list [X1, y1, X2, y2, ...], and with query_id=True [X1, y1, q1, X2, y2, q2, ...]: of each file its CSR matrix, its labels and its qids; every matrix has the same number of columns. With multilabel=True a file's labels are a list with a tuple for each sample. Example: X_train, y_train, X_test, y_test = load_svmlight_files(['train.svm', 'test.svm']).
+
+- `files` (required): The files' paths.
+- `n_features` (default `nothing`): The number of columns of X; None takes the largest index found. Give it to load parts of one data set, whose last columns may be empty.
+- `dtype` (default `"float64"`): The dtype of X's values: 'float64' or 'float32'.
+- `multilabel` (default `false`): A sample may have several labels, joined by commas, or none.
+- `zero_based` (default `"auto"`): Whether the file's indices count from 0 (True) or from 1 (False). 'auto' takes 1 when no index is 0, and 0 when offset or length is given.
+- `query_id` (default `false`): Also return the qid of each sample.
+- `offset` (default `0`): Skip this many bytes, and the rest of the line they end in.
+- `length` (default `-1`): Stop after the line that passes offset + length bytes; 0 or less reads to the end.
+
+Returns its output, or a NamedTuple of its outputs by name (files).
+"""
+load_svmlight_files(; files, n_features = Mojolearn._UNSET, dtype = Mojolearn._UNSET, multilabel = Mojolearn._UNSET, zero_based = Mojolearn._UNSET, query_id = Mojolearn._UNSET, offset = Mojolearn._UNSET, length = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_datasets_load_svmlight_files, NamedTuple(), (files = files, n_features = n_features, dtype = dtype, multilabel = multilabel, zero_based = zero_based, query_id = query_id, offset = offset, length = length), kwargs)
+
+"""
+    dump_svmlight_file(X, y; f, zero_based, comment, query_id, multilabel, kwargs...)
+
+Write a data set in the svmlight / libsvm format, as sklearn.datasets.dump_svmlight_file: one line a sample, its label and its values that are not zero. Integers are written as they are, other numbers to 16 significant digits. Returns None. Example: dump_svmlight_file(X, y, 'train.svm').
+
+- `X`: an array (F32/F64/I32/I64).
+- `y`: an array (F32/F64/I32/I64).
+- `query_id`: an array (I64), optional.
+- `f` (required): The path of the file to write.
+- `zero_based` (default `true`): Count the columns from 0, else from 1.
+- `comment` (default `nothing`): A comment for the top of the file, after a line that says what wrote it and how the columns are counted.
+- `multilabel` (default `false`): y is a matrix of labels: a sample's line starts with the columns y holds a value in.
+
+Returns its output, or a NamedTuple of its outputs by name ().
+"""
+dump_svmlight_file(X, y; f, zero_based = Mojolearn._UNSET, comment = Mojolearn._UNSET, query_id = nothing, multilabel = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_datasets_dump_svmlight_file, (X = X, y = y, query_id = query_id), (f = f, zero_based = zero_based, comment = comment, multilabel = multilabel), kwargs)
 
 end # @eval Datasets
 
@@ -10622,7 +10923,7 @@ Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), 
 - `direction`: an array (F64), optional.
 - `fun` (default `nothing`): The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt.
 - `method` (default `"RK45"`): 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA'.
-- `dense_output` (default `false`): Must be False: t_eval gives the interpolant's values at any times.
+- `dense_output` (default `false`): Also answer ts, the times of the solver's own steps, and interpolants, its interpolant of each, for one initial state: OdeSolution(ts, interpolants) is then the solution as a function of the time, which Python's result holds as sol.
 - `events` (default `nothing`): The events: a UserObjective whose program takes what fun's takes and answers one value an event.
 - `vectorized` (default `false`): In SciPy, that fun may be called with many states at once, which speeds a finite-difference Jacobian: the value does not change the result (the program takes one state, and its Jacobian is exact). For many initial states give y0 of shape (B, n).
 - `first_step` (default `nothing`): The first step's size, positive and at most the length of t_span; None lets the solver choose.
@@ -10637,7 +10938,7 @@ Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), 
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
-Returns its output, or a NamedTuple of its outputs by name (t, y, t_events, y_events, nfev, njev, nlu, status, message, success).
+Returns its output, or a NamedTuple of its outputs by name (t, y, t_events, y_events, nfev, njev, nlu, status, message, success, ts, interpolants).
 """
 solve_ivp(t_span, y0; fun, method = Mojolearn._UNSET, t_eval = nothing, dense_output = Mojolearn._UNSET, events = Mojolearn._UNSET, vectorized = Mojolearn._UNSET, args = nothing, first_step = Mojolearn._UNSET, max_step = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, jac = Mojolearn._UNSET, jac_sparsity = Mojolearn._UNSET, lband = Mojolearn._UNSET, uband = Mojolearn._UNSET, min_step = Mojolearn._UNSET, terminal = nothing, direction = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_solve_ivp, (t_span = t_span, y0 = y0, t_eval = t_eval, args = args, terminal = terminal, direction = direction), (fun = fun, method = method, dense_output = dense_output, events = events, vectorized = vectorized, first_step = first_step, max_step = max_step, rtol = rtol, atol = atol, jac = jac, jac_sparsity = jac_sparsity, lband = lband, uband = uband, min_step = min_step, numeric_mode = numeric_mode, device = device), kwargs)
 
@@ -10674,6 +10975,172 @@ Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t 
 Returns its output, or a NamedTuple of its outputs by name (y, infodict).
 """
 odeint(y0, t; func, args = nothing, Dfun = Mojolearn._UNSET, col_deriv = Mojolearn._UNSET, full_output = Mojolearn._UNSET, ml = Mojolearn._UNSET, mu = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, tcrit = nothing, h0 = Mojolearn._UNSET, hmax = Mojolearn._UNSET, hmin = Mojolearn._UNSET, ixpr = Mojolearn._UNSET, mxstep = Mojolearn._UNSET, mxhnil = Mojolearn._UNSET, mxordn = Mojolearn._UNSET, mxords = Mojolearn._UNSET, printmessg = Mojolearn._UNSET, tfirst = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_odeint, (y0 = y0, t = t, args = args, tcrit = tcrit), (func = func, Dfun = Dfun, col_deriv = col_deriv, full_output = full_output, ml = ml, mu = mu, rtol = rtol, atol = atol, h0 = h0, hmax = hmax, hmin = hmin, ixpr = ixpr, mxstep = mxstep, mxhnil = mxhnil, mxordn = mxordn, mxords = mxords, printmessg = printmessg, tfirst = tfirst, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    ode_solution_evaluate(at, ts, interpolants; device, kwargs...)
+
+The solution of solve_ivp at any times, what SciPy's OdeSolution(t) computes: the interpolant of the solver's step that a time lies in, and that of the first or the last step beyond the two ends. at is one time or a 1-D array of them, in any order; ts and interpolants are solve_ivp's with dense_output=True. Nothing is integrated: a time is a search of ts and one polynomial, a device thread each. float32.
+
+- `at`: an array (F64).
+- `ts`: an array (F64).
+- `interpolants`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (y).
+"""
+ode_solution_evaluate(at, ts, interpolants; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_ode_solution_evaluate, (at = at, ts = ts, interpolants = interpolants), (device = device,), kwargs)
+
+"""
+    ode_solution_ends(ts; device, kwargs...)
+
+The two ends of a solution's times, t_min and t_max of SciPy's OdeSolution. Example: ode_solution_ends([1, 0.5, 0]) is (0, 1).
+
+- `ts`: an array (F64).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (t_min, t_max).
+"""
+ode_solution_ends(ts; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_ode_solution_ends, (ts = ts,), (device = device,), kwargs)
+
+"""
+    ode_new(; device, kwargs...)
+
+What an ode holds before anything is set: the settings of its default integrator, no state, no parameters, the time 0.
+
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (settings, y, t, f_params, jac_params, code, words, counts, origin).
+"""
+ode_new(; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_ode_new, NamedTuple(), (device = device,), kwargs)
+
+"""
+    ode_integrator(; name, rtol, atol, nsteps, method, order, max_step, min_step, first_step, lband, uband, with_jacobian, max_order_ns, max_order_s, safety, ifactor, dfactor, beta, device, kwargs...)
+
+The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5.
+
+- `name` (default `"vode"`): 'vode', 'zvode', 'lsoda', 'dopri5' or 'dop853'.
+- `rtol` (default `1e-06`): The relative tolerance, one number or one a component; at least 1.2e-5 is used.
+- `atol` (default `1e-12`): The absolute tolerance, likewise.
+- `nsteps` (default `nothing`): The most steps one integrate takes; None is 500.
+- `method` (default `nothing`): 'vode' and 'zvode': 'adams' (None) or 'bdf'.
+- `order` (default `nothing`): The highest order 'vode' and 'zvode' use; None is 12 for 'adams' and 5 for 'bdf'.
+- `max_step` (default `0.0`): The longest step; 0 is no limit.
+- `min_step` (default `0.0`): The shortest step of the multistep methods; 0 is no limit.
+- `first_step` (default `0.0`): The first step of every integrate; 0 lets the integrator choose.
+- `lband` (default `nothing`): The Jacobian's diagonals below the main one, as solve_ivp takes them.
+- `uband` (default `nothing`): Those above it.
+- `with_jacobian` (default `false`): 'vode' and 'zvode' without a jac: True solves each step by Newton's iteration with the exact Jacobian of f's program, False by functional iteration, as SciPy does. A jac, lband or uband means Newton's.
+- `max_order_ns` (default `12`): 'lsoda': the highest order of its Adams methods.
+- `max_order_s` (default `5`): 'lsoda': that of its BDF methods.
+- `safety` (default `nothing`): 'dopri5' and 'dop853': the factor below 1 on the step the error estimate allows; None is 0.9.
+- `ifactor` (default `nothing`): 'dopri5' and 'dop853': the most times longer the next step is made; None is 10 for 'dopri5' and 6 for 'dop853'.
+- `dfactor` (default `nothing`): 'dopri5' and 'dop853': the smallest part of a step the next one is made; None is 0.2 for 'dopri5' and 0.3 for 'dop853'.
+- `beta` (default `0.0`): 'dopri5' and 'dop853': the exponent, at most 0.2, by which the last step's error damps the next step's size; 0 is no damping.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (settings, words, counts).
+"""
+ode_integrator(; name = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, nsteps = Mojolearn._UNSET, method = Mojolearn._UNSET, order = Mojolearn._UNSET, max_step = Mojolearn._UNSET, min_step = Mojolearn._UNSET, first_step = Mojolearn._UNSET, lband = Mojolearn._UNSET, uband = Mojolearn._UNSET, with_jacobian = Mojolearn._UNSET, max_order_ns = Mojolearn._UNSET, max_order_s = Mojolearn._UNSET, safety = Mojolearn._UNSET, ifactor = Mojolearn._UNSET, dfactor = Mojolearn._UNSET, beta = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_ode_integrator, NamedTuple(), (name = name, rtol = rtol, atol = atol, nsteps = nsteps, method = method, order = order, max_step = max_step, min_step = min_step, first_step = first_step, lband = lband, uband = uband, with_jacobian = with_jacobian, max_order_ns = max_order_ns, max_order_s = max_order_s, safety = safety, ifactor = ifactor, dfactor = dfactor, beta = beta, device = device), kwargs)
+
+"""
+    ode_initial_value(y; t0, device, kwargs...)
+
+A state and its time as an ode holds them, what set_initial_value(y, t) sets. Example: ode_initial_value(2.0) is ([2], 0, 1).
+
+- `y`: an array (F64/C128).
+- `t0`: an array (F64), optional.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (y, t, code, words, counts).
+"""
+ode_initial_value(y; t0 = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_ode_initial_value, (y = y, t0 = t0), (device = device,), kwargs)
+
+"""
+    ode_f_params(args; device, kwargs...)
+
+The numbers of f's inputs after t and y, what set_f_params(...) sets.
+
+- `args`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (f_params).
+"""
+ode_f_params(args; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_ode_f_params, (args = args,), (device = device,), kwargs)
+
+"""
+    ode_jac_params(args; device, kwargs...)
+
+The numbers of jac's inputs after t and y, what set_jac_params(...) sets.
+
+- `args`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (jac_params).
+"""
+ode_jac_params(args; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_ode_jac_params, (args = args,), (device = device,), kwargs)
+
+"""
+    ode_integrate(t1, y, t; step, relax, f, jac, settings, f_params, jac_params, words, counts, origin, complex, numeric_mode, device, kwargs...)
+
+Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32.
+
+- `t1`: an array (F64).
+- `y`: an array (F64/C128).
+- `t`: an array (F64).
+- `settings`: an array (F64), optional.
+- `f_params`: an array (F32), optional.
+- `jac_params`: an array (F32), optional.
+- `words`: an array (F32), optional.
+- `counts`: an array (I64), optional.
+- `origin`: an array (F64), optional.
+- `step` (default `false`): Take one step alone ('vode', 'zvode' and 'lsoda'; the others go to t1).
+- `relax` (default `false`): Answer the end of the first step at or past t1 ('vode', 'zvode' and 'lsoda').
+- `f` (default `nothing`): The right-hand side: a UserObjective whose program takes t, y and the parameters and answers dy/dt; of a complex state, the 2 n real values re, im, re, im, ...
+- `jac` (default `nothing`): The Jacobian of f in y, as solve_ivp takes it; None is the exact one of f's program.
+- `complex` (default `false`): complex_ode: the state is complex, and the program takes and answers its parts re, im, re, im, ...
+- `numeric_mode` (default `nothing`): Numeric mode of the calls: None or this library's own.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (y, t, code, words, counts, origin).
+"""
+ode_integrate(t1, y, t; step = Mojolearn._UNSET, relax = Mojolearn._UNSET, f = Mojolearn._UNSET, jac = Mojolearn._UNSET, settings = nothing, f_params = nothing, jac_params = nothing, words = nothing, counts = nothing, origin = nothing, complex = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_ode_integrate, (t1 = t1, y = y, t = t, settings = settings, f_params = f_params, jac_params = jac_params, words = words, counts = counts, origin = origin), (step = step, relax = relax, f = f, jac = jac, complex = complex, numeric_mode = numeric_mode, device = device), kwargs)
+
+"""
+    ode_solout(; solout, settings, device, kwargs...)
+
+What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and 'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda' answers after each step.
+
+- `settings`: an array (F64), optional.
+- `solout` (default `nothing`): None only.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (settings).
+"""
+ode_solout(; solout = Mojolearn._UNSET, settings = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_ode_solout, (settings = settings,), (solout = solout, device = device), kwargs)
+
+"""
+    ode_successful(; code, device, kwargs...)
+
+Whether a return code says that the integration came to its end, successful() of SciPy's ode. Example: ode_successful(-1) is False.
+
+- `code` (default `1`): The return code of the last integration.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (success).
+"""
+ode_successful(; code = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_ode_successful, NamedTuple(), (code = code, device = device), kwargs)
+
+"""
+    ode_return_code(; code, device, kwargs...)
+
+The return code of the last integration, get_return_code() of SciPy's ode: 2 ('vode', 'zvode', 'lsoda') or 1 ('dopri5', 'dop853') where it came to its end; -1 and -2 more steps are needed than nsteps, -3 the step became too small, -5 repeated failures, -6 a component without an error scale.
+
+- `code` (default `1`): The return code of the last integration.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (return_code).
+"""
+ode_return_code(; code = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_ode_return_code, NamedTuple(), (code = code, device = device), kwargs)
 
 """
     quad(; func, a, b, args, full_output, epsabs, epsrel, limit, points, weight, wvar, wopts_momcom, wopts_chebmo, maxp1, limlst, complex_func, device, kwargs...)
@@ -11105,6 +11572,19 @@ Returns its output, or a NamedTuple of its outputs by name (y).
 ode_dense_evaluate(at, t0, y, t_bound, words, counts, t_old; fun, method, max_step = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, first_step = Mojolearn._UNSET, jac = Mojolearn._UNSET, lband = Mojolearn._UNSET, uband = Mojolearn._UNSET, min_step = Mojolearn._UNSET, args = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_integrate_ode_dense_evaluate, (at = at, t0 = t0, y = y, t_bound = t_bound, words = words, counts = counts, t_old = t_old, args = args), (fun = fun, method = method, max_step = max_step, rtol = rtol, atol = atol, first_step = first_step, jac = jac, lband = lband, uband = uband, min_step = min_step, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
+    OdeSolution(ts, interpolants; device)
+
+The solution of an integration as a function of the time, SciPy's OdeSolution, what solve_ivp(..., dense_output=True).sol is: called with a time or an array of times it answers the states there, by the interpolants the solver made of its steps; nothing is integrated again. ts holds the times of the solver's steps, t_min and t_max its two ends, beyond which the first and the last interpolant go on. interpolants is solve_ivp's array of them, a row a step, where SciPy has a list of DenseOutput objects.
+
+- `ts`: an array.
+- `interpolants`: an array.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: called with (t).
+"""
+OdeSolution(ts, interpolants; device = Mojolearn._UNSET) = Mojolearn._object_new("integrate.OdeSolution", (ts = ts, interpolants = interpolants, device = device))
+
+"""
     RK45(t0, y0, t_bound; fun, max_step, rtol, atol, vectorized, first_step, args, numeric_mode, device)
 
 An integration by Dormand and Prince's 5(4) pair a step at a time, SciPy's RK45(fun, t0, y0, t_bound, max_step, rtol, atol, vectorized, first_step): step() takes the next step, t and y are the time and the state reached, t_old the step's start (NaN before the first), status 0 while running, 1 at t_bound and -1 where a step could not be taken (SciPy says it in words), nfev the evaluations; dense_output() answers the last step's interpolant.
@@ -11127,6 +11607,20 @@ Returns a `Mojolearn.FittedObject`: `.step()`; `.dense_output()`.
 RK45(t0, y0, t_bound; fun = Mojolearn._UNSET, max_step = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, vectorized = Mojolearn._UNSET, first_step = Mojolearn._UNSET, args = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("integrate.RK45", (fun = fun, t0 = t0, y0 = y0, t_bound = t_bound, max_step = max_step, rtol = rtol, atol = atol, vectorized = vectorized, first_step = first_step, args = args, numeric_mode = numeric_mode, device = device))
 
 """
+    ode(; f, jac, numeric_mode, device)
+
+An initial value problem integrated from one time to the next, SciPy's ode(f, jac): set_integrator(name, ...) chooses 'vode', 'zvode', 'lsoda', 'dopri5' or 'dop853' and its options, set_initial_value(y, t) the start, set_f_params and set_jac_params the numbers of the two programs (one number, or an array of them), and integrate(t) goes on to t; y and t are the state reached, successful() and get_return_code() how the last call ended. In Python the set_ methods answer the object and integrate its y, as SciPy's. 'vode', 'zvode' and 'lsoda' go on from one integrate to the next with their step, order and history, until a new initial value or integrator; relax and step are SciPy's. Difference from SciPy: set_solout takes None only (a function of the caller's is never called).
+
+- `f`: The right-hand side: a UserObjective whose program takes t, y and the parameters and answers dy/dt; of a complex state, the 2 n real values re, im, re, im, ...
+- `jac`: The Jacobian of f in y, as solve_ivp takes it; None is the exact one of f's program.
+- `numeric_mode`: Numeric mode of the calls: None or this library's own.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.set_integrator(name, rtol, atol, nsteps, method, order, max_step, min_step, first_step, lband, uband, with_jacobian, max_order_ns, max_order_s, safety, ifactor, dfactor, beta)`; `.set_initial_value(y, t)`; `.set_f_params(args)`; `.set_jac_params(args)`; `.set_solout(solout)`; `.integrate(t, step, relax)`; `.successful()`; `.get_return_code()`.
+"""
+ode(; f = Mojolearn._UNSET, jac = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("integrate.ode", (f = f, jac = jac, numeric_mode = numeric_mode, device = device))
+
+"""
     RK23(t0, y0, t_bound; fun, max_step, rtol, atol, vectorized, first_step, args, numeric_mode, device)
 
 RK45's object for Bogacki and Shampine's 3(2) pair, SciPy's RK23.
@@ -11147,6 +11641,20 @@ RK45's object for Bogacki and Shampine's 3(2) pair, SciPy's RK23.
 Returns a `Mojolearn.FittedObject`: `.step()`; `.dense_output()`.
 """
 RK23(t0, y0, t_bound; fun = Mojolearn._UNSET, max_step = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, vectorized = Mojolearn._UNSET, first_step = Mojolearn._UNSET, args = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("integrate.RK23", (fun = fun, t0 = t0, y0 = y0, t_bound = t_bound, max_step = max_step, rtol = rtol, atol = atol, vectorized = vectorized, first_step = first_step, args = args, numeric_mode = numeric_mode, device = device))
+
+"""
+    complex_ode(; f, jac, numeric_mode, device)
+
+ode's object for a complex state by the real integrators, SciPy's complex_ode(f, jac): y is complex, and f's program takes and answers its 2 n real parts re, im, re, im, ... (SciPy hands its solvers the same). 'zvode' is ode's.
+
+- `f`: The right-hand side: a UserObjective whose program takes t, y and the parameters and answers dy/dt; of a complex state, the 2 n real values re, im, re, im, ...
+- `jac`: The Jacobian of f in y, as solve_ivp takes it; None is the exact one of f's program.
+- `numeric_mode`: Numeric mode of the calls: None or this library's own.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.set_integrator(name, rtol, atol, nsteps, method, order, max_step, min_step, first_step, lband, uband, with_jacobian, max_order_ns, max_order_s, safety, ifactor, dfactor, beta)`; `.set_initial_value(y, t)`; `.set_f_params(args)`; `.set_jac_params(args)`; `.set_solout(solout)`; `.integrate(t, step, relax)`; `.successful()`; `.get_return_code()`.
+"""
+complex_ode(; f = Mojolearn._UNSET, jac = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("integrate.complex_ode", (f = f, jac = jac, numeric_mode = numeric_mode, device = device))
 
 """
     DOP853(t0, y0, t_bound; fun, max_step, rtol, atol, vectorized, first_step, args, numeric_mode, device)
@@ -17780,6 +18288,50 @@ Returns its output, or a NamedTuple of its outputs by name (K).
 """
 pairwise_kernels(X; Y = nothing, metric = Mojolearn._UNSET, filter_params = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, gamma = Mojolearn._UNSET, degree = Mojolearn._UNSET, coef0 = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_pairwise_kernels, (X = X, Y = Y), (metric = metric, filter_params = filter_params, n_jobs = n_jobs, gamma = gamma, degree = degree, coef0 = coef0, device = device), kwargs)
 
+"""
+    dist_to_rdist(dist; metric, p, device, kwargs...)
+
+Distances as the metric's reduced distances, element by element (scikit-learn's DistanceMetric.dist_to_rdist): the square for 'euclidean', 'seuclidean' and 'mahalanobis', the p-th power for 'minkowski', sin(d / 2)^2 for 'haversine', the distance itself for the others. float32. Example: dist_to_rdist([0, 1.5, 2], 'euclidean') is [0, 2.25, 4].
+
+- `dist`: an array (F32).
+- `metric` (default `"euclidean"`): The metric's name, one of scikit-learn's DistanceMetric names.
+- `p` (default `nothing`): minkowski's p (> 0; None: 2).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (rdist).
+"""
+dist_to_rdist(dist; metric = Mojolearn._UNSET, p = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_dist_to_rdist, (dist = dist,), (metric = metric, p = p, device = device), kwargs)
+
+"""
+    rdist_to_dist(rdist; metric, p, device, kwargs...)
+
+Reduced distances as the metric's distances, element by element (scikit-learn's DistanceMetric.rdist_to_dist), the inverse of dist_to_rdist: the square root for 'euclidean', 'seuclidean' and 'mahalanobis', the p-th root for 'minkowski', 2 asin(sqrt(r)) for 'haversine', the value itself for the others. float32. Example: rdist_to_dist([0, 2.25, 4], 'euclidean') is [0, 1.5, 2].
+
+- `rdist`: an array (F32).
+- `metric` (default `"euclidean"`): The metric's name, one of scikit-learn's DistanceMetric names.
+- `p` (default `nothing`): minkowski's p (> 0; None: 2).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (dist).
+"""
+rdist_to_dist(rdist; metric = Mojolearn._UNSET, p = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_metrics_rdist_to_dist, (rdist = rdist,), (metric = metric, p = p, device = device), kwargs)
+
+"""
+    DistanceMetric(; metric, p, w, V, VI, device)
+
+A distance by name with its parameters held (scikit-learn's DistanceMetric): DistanceMetric.get_metric('minkowski', p=3).pairwise(X, Y). p and w are minkowski's, V seuclidean's variances, VI mahalanobis' inverse covariance. pairwise answers float32 distances.
+
+- `metric`: The metric to use, by scikit-learn's name.
+- `p`: minkowski's p (> 0; None: 2).
+- `w`: an array.
+- `V`: an array.
+- `VI`: an array.
+- `device`: Where the computation runs: None uses this library's column.
+
+Returns a `Mojolearn.FittedObject`: `.pairwise(X, Y)`; `.dist_to_rdist(dist)`; `.rdist_to_dist(rdist)`.
+"""
+DistanceMetric(; metric = Mojolearn._UNSET, p = Mojolearn._UNSET, w = Mojolearn._UNSET, V = Mojolearn._UNSET, VI = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("metrics.DistanceMetric", (metric = metric, p = p, w = w, V = V, VI = VI, device = device))
+
 end # @eval Metrics
 
 @eval MetricsPairwise begin
@@ -20426,12 +20978,14 @@ Returns its output, or a NamedTuple of its outputs by name (x, fun, status, mess
 milp(c; integrality = Mojolearn._UNSET, bounds_lower = nothing, bounds_upper = nothing, constraints_A = nothing, constraints_lb = nothing, constraints_ub = nothing, options = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_milp, (c = c, constraints_A = constraints_A, constraints_lb = constraints_lb, constraints_ub = constraints_ub, bounds_lower = bounds_lower, bounds_upper = bounds_upper), (integrality = integrality, options = options, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
-    minimize(x0; fun, args_0, args_1, args_2, method, jac, hess, hessp, bounds, constraints, tol, callback, options, hess_inv0, direc, scale, offset, initial_simplex, eq_constraint, ineq_constraint, user_objective, user_objective_int_words, user_objective_float_words, user_objective_parameters, numeric_mode, device, kwargs...)
+    minimize(x0; fun, args_0, args_1, args_2, method, jac, hess, hessp, bounds, constraints, tol, callback, options, hess_inv0, direc, scale, offset, initial_simplex, eq_constraint, ineq_constraint, hess_exception_strategy, hess_min_curvature, hess_min_denominator, hess_init_scale, hess_init_matrix, hess_strategy, user_objective, user_objective_int_words, user_objective_float_words, user_objective_parameters, numeric_mode, device, kwargs...)
 
-Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs (eq_constraint, ineq_constraint) for SLSQP, COBYLA and COBYQA. The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr keeps scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
 
 - `x0`: an array (F32).
 - `hess_inv0`: an array (F32), optional.
+- `hess_strategy`: an array (F64), optional.
+- `hess_init_matrix`: an array (F32), optional.
 - `direc`: an array (F32), optional.
 - `scale`: an array (F32), optional.
 - `offset`: an array (F32), optional.
@@ -20447,20 +21001,24 @@ Minimize a built-in objective or a user objective (a saved mojolearn.ops program
 - `args_2` (default `nothing`): The third of args: logistic's alpha.
 - `method` (default `nothing`): 'BFGS', 'L-BFGS-B', 'CG', 'Newton-CG', 'TNC', 'Powell', 'Nelder-Mead', 'SLSQP', 'trust-constr', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact', 'COBYLA', 'COBYQA' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else 'BFGS'.
 - `jac` (default `nothing`): None or True (the analytic gradient).
-- `hess` (default `nothing`): SciPy's Hessian of the objective: the trust-region methods form it from the objective itself, exactly, so only None is taken.
+- `hess` (default `nothing`): SciPy's Hessian of the objective. None: the objective's own, exact; '2-point', '3-point' and 'cs' (how SciPy would difference it) are that too. 'BFGS' or 'SR1', with 'trust-constr' alone: the matrix is kept by that formula from the gradients instead, SciPy's hess=BFGS(...) and hess=SR1(...), whose settings are the hess_ arguments; the object itself is hess_strategy's (in Python, hess's).
 - `hessp` (default `nothing`): SciPy's Hessian-vector product: the methods form it from the objective itself, so only None is taken.
 - `tol` (default `nothing`): Sets the method's tolerances as scipy does, nonnegative: gtol (BFGS, CG, dogleg, trust-ncg, trust-krylov, trust-exact), xtol, gtol and barrier_tol (trust-constr), ftol and gtol (L-BFGS-B), xtol (Newton-CG), xtol and ftol (Powell), xtol, ftol and gtol (TNC), ftol (SLSQP), xatol and fatol (Nelder-Mead), the last radius (COBYLA's tol, COBYQA's final_tr_radius). An option of the same name wins.
 - `callback` (default `nothing`): SciPy's per-iteration callback: the solve never calls back, so only None is taken.
 - `options` (default `nothing`): scipy's options for the method, listed by method in the function's description (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, return_all, disp; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp); another key is scipy's OptimizeWarning.
-- `eq_constraint` (default `nothing`): Constraints that are not linear (SciPy's {'type': 'eq', 'fun': ...}): a UserObjective of the variables, whose program's every value must be 0. For 'SLSQP' (the method None then takes), with the objective a UserObjective too, which uses its exact derivatives, and for 'COBYLA' and 'COBYQA', which evaluate it.
-- `ineq_constraint` (default `nothing`): The same for inequalities ({'type': 'ineq', 'fun': ...}): every value must be at least 0.
+- `eq_constraint` (default `nothing`): Constraints that are not linear (SciPy's {'type': 'eq', 'fun': ...}): a UserObjective of the variables, whose program's every value must be 0. For 'SLSQP' (the method None then takes), with the objective a UserObjective too, and for 'trust-constr', which use its exact derivatives, and for 'COBYLA' and 'COBYQA', which evaluate it.
+- `ineq_constraint` (default `nothing`): The same for inequalities ({'type': 'ineq', 'fun': ...}): every value must be at least 0. Or a mojolearn.optimize.NonlinearConstraint(fun, lb, ub), lb <= fun(x) <= ub, whose values with lb = ub are equalities.
+- `hess_exception_strategy` (default `"skip_update"`): BFGS's exception_strategy, for hess='BFGS': what to do with a step of too little curvature.
+- `hess_min_curvature` (default `nothing`): BFGS's min_curvature, for hess='BFGS'; None is 1e-8, or 0.2 with 'damp_update'.
+- `hess_min_denominator` (default `1e-08`): SR1's min_denominator, for hess='SR1'.
+- `hess_init_scale` (default `"auto"`): init_scale of BFGS and SR1: 'auto' (a multiple of the identity from the first step) or that multiple; a matrix is hess_init_matrix.
 - `user_objective` (default `nothing`): A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it, or give the UserObjective as fun itself.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (x, jac, grad, fun, status, success, message, nit, nfev, njev, hess_inv, direc, nhev, hess, cg_niter, optimality, constr_violation, maxcv, tr_radius, constr_penalty, barrier_parameter, digest_, training_digest_).
 """
-minimize(x0; fun, args_0 = nothing, args_1 = nothing, args_2 = Mojolearn._UNSET, method = Mojolearn._UNSET, jac = Mojolearn._UNSET, hess = Mojolearn._UNSET, hessp = Mojolearn._UNSET, bounds = nothing, constraints = nothing, tol = Mojolearn._UNSET, callback = Mojolearn._UNSET, options = Mojolearn._UNSET, hess_inv0 = nothing, direc = nothing, scale = nothing, offset = nothing, initial_simplex = nothing, eq_constraint = Mojolearn._UNSET, ineq_constraint = Mojolearn._UNSET, user_objective = Mojolearn._UNSET, user_objective_int_words = nothing, user_objective_float_words = nothing, user_objective_parameters = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_minimize, (x0 = x0, hess_inv0 = hess_inv0, direc = direc, scale = scale, offset = offset, initial_simplex = initial_simplex, args_0 = args_0, args_1 = args_1, constraints = constraints, bounds = bounds, user_objective_int_words = user_objective_int_words, user_objective_float_words = user_objective_float_words, user_objective_parameters = user_objective_parameters), (fun = fun, args_2 = args_2, method = method, jac = jac, hess = hess, hessp = hessp, tol = tol, callback = callback, options = options, eq_constraint = eq_constraint, ineq_constraint = ineq_constraint, user_objective = user_objective, numeric_mode = numeric_mode, device = device), kwargs)
+minimize(x0; fun, args_0 = nothing, args_1 = nothing, args_2 = Mojolearn._UNSET, method = Mojolearn._UNSET, jac = Mojolearn._UNSET, hess = Mojolearn._UNSET, hessp = Mojolearn._UNSET, bounds = nothing, constraints = nothing, tol = Mojolearn._UNSET, callback = Mojolearn._UNSET, options = Mojolearn._UNSET, hess_inv0 = nothing, direc = nothing, scale = nothing, offset = nothing, initial_simplex = nothing, eq_constraint = Mojolearn._UNSET, ineq_constraint = Mojolearn._UNSET, hess_exception_strategy = Mojolearn._UNSET, hess_min_curvature = Mojolearn._UNSET, hess_min_denominator = Mojolearn._UNSET, hess_init_scale = Mojolearn._UNSET, hess_init_matrix = nothing, hess_strategy = nothing, user_objective = Mojolearn._UNSET, user_objective_int_words = nothing, user_objective_float_words = nothing, user_objective_parameters = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_minimize, (x0 = x0, hess_inv0 = hess_inv0, hess_strategy = hess_strategy, hess_init_matrix = hess_init_matrix, direc = direc, scale = scale, offset = offset, initial_simplex = initial_simplex, args_0 = args_0, args_1 = args_1, constraints = constraints, bounds = bounds, user_objective_int_words = user_objective_int_words, user_objective_float_words = user_objective_float_words, user_objective_parameters = user_objective_parameters), (fun = fun, args_2 = args_2, method = method, jac = jac, hess = hess, hessp = hessp, tol = tol, callback = callback, options = options, eq_constraint = eq_constraint, ineq_constraint = ineq_constraint, hess_exception_strategy = hess_exception_strategy, hess_min_curvature = hess_min_curvature, hess_min_denominator = hess_min_denominator, hess_init_scale = hess_init_scale, user_objective = user_objective, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     isotonic_regression(y; weights, increasing, device, kwargs...)
@@ -20795,7 +21353,7 @@ Find a root of n functions of n variables by Newton steps that a Krylov solver f
 - `rdiff` (default `nothing`): Must be None: nothing is differenced.
 - `method` (default `"lgmres"`): 'lgmres', 'gmres', 'bicgstab', 'cgs', 'minres' (for a symmetric Jacobian) or 'tfqmr'.
 - `inner_maxiter` (default `20`): The most steps of the inner solver; for 'lgmres' the length of its cycle.
-- `inner_M` (default `nothing`): Must be None: no preconditioner.
+- `inner_M` (default `nothing`): The preconditioner of the inner solves, as root's: InverseJacobian(BroydenFirst(...)) and its like, or None.
 - `outer_k` (default `10`): The earlier steps 'lgmres' keeps in its space.
 - `verbose` (default `false`): Must be False: nothing is printed.
 - `maxiter` (default `nothing`): The most iterations; None is 100 (n + 1). Reaching it is an error.
@@ -21308,6 +21866,33 @@ Returns its output, or a NamedTuple of its outputs by name (matrix, first, appro
 quasi_newton_start(; n = Mojolearn._UNSET, approx_type = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_quasi_newton_start, NamedTuple(), (n = n, approx_type = approx_type, device = device), kwargs)
 
 """
+    bfgs_new(; exception_strategy, min_curvature, init_scale, device, kwargs...)
+
+What a BFGS object holds before initialize: no matrix, and its settings as numbers, which minimize's hess_strategy takes.
+
+- `exception_strategy` (default `"skip_update"`): What to do with a step of too little curvature.
+- `min_curvature` (default `nothing`): The least curvature, scaled; None is 1e-8, or 0.2 with 'damp_update'.
+- `init_scale` (default `"auto"`): The first matrix: 'auto' chooses a multiple of the identity from the first step, a number is that multiple, an array the matrix itself.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (matrix, first, approx, strategy).
+"""
+bfgs_new(; exception_strategy = Mojolearn._UNSET, min_curvature = Mojolearn._UNSET, init_scale = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_bfgs_new, NamedTuple(), (exception_strategy = exception_strategy, min_curvature = min_curvature, init_scale = init_scale, device = device), kwargs)
+
+"""
+    sr1_new(; min_denominator, init_scale, device, kwargs...)
+
+bfgs_new for an SR1 object.
+
+- `min_denominator` (default `1e-08`): The least denominator, scaled.
+- `init_scale` (default `"auto"`): The first matrix: 'auto' chooses a multiple of the identity from the first step, a number is that multiple, an array the matrix itself.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (matrix, first, approx, strategy).
+"""
+sr1_new(; min_denominator = Mojolearn._UNSET, init_scale = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_optimize_sr1_new, NamedTuple(), (min_denominator = min_denominator, init_scale = init_scale, device = device), kwargs)
+
+"""
     bfgs_update(matrix, delta_x, delta_grad; exception_strategy, min_curvature, init_scale, first, approx, device, kwargs...)
 
 Update an approximation of a Hessian or of its inverse by Broyden, Fletcher, Goldfarb and Shanno's formula, what update(delta_x, delta_grad) of SciPy's BFGS does. A step without curvature is left out, or damped with exception_strategy='damp_update'. float64. Example: from the identity with init_scale=1 the step (1, 0) with the change (2, 0) gives [[2, 0], [0, 1]].
@@ -21406,13 +21991,13 @@ Find a root of n functions of n variables (SciPy's root), float32. fun is a mojo
 - `fun` (default `nothing`): The functions: a UserObjective whose program takes n values and answers n (or, with 'lm', at least n).
 - `args` (default `nothing`): SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
 - `method` (default `"hybr"`): 'hybr', 'lm', 'broyden1', 'broyden2', 'anderson', 'krylov', 'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'.
-- `jac` (default `nothing`): None or True: the program's own Jacobian, exact, either way ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it).
+- `jac` (default `nothing`): None or True: the program's own Jacobian, exact, either way ('hybr', 'lm'; another method warns, as SciPy's, that it does not use it). Or an approximation given as an object with its parameters, for its own method: BroydenFirst ('broyden1'), BroydenSecond ('broyden2'), Anderson, DiagBroyden, LinearMixing, ExcitingMixing or KrylovJacobian ('krylov').
 - `tol` (default `nothing`): SciPy's one tolerance: xtol for 'hybr', 'lm' and the Jacobian approximations, ftol for 'df-sane'. An option of the same name wins.
 - `callback` (default `nothing`): SciPy's per-iteration callback: only None is taken.
 - `options` (default `nothing`): The method's numbers, listed in the function's description; another key is SciPy's OptimizeWarning.
 - `line_search` (default `nothing`): SciPy's option of that name (a word, so an argument of its own): 'armijo' (the default), 'wolfe' (More and Thuente's search) or 'none' for the Jacobian approximations; 'cruz' (the default) or 'cheng' for 'df-sane'.
 - `inner_method` (default `nothing`): The solver of 'krylov''s Newton steps (SciPy: jac_options={'method': ...}): 'lgmres' (the default), 'gmres', 'bicgstab', 'cgs', 'minres' (for a symmetric Jacobian) or 'tfqmr'.
-- `inner_M` (default `nothing`): SciPy's preconditioner of the inner solves: only None is taken.
+- `inner_M` (default `nothing`): The preconditioner of 'krylov''s inner solves: InverseJacobian(BroydenFirst(...)), or of a BroydenSecond, DiagBroyden, LinearMixing or ExcitingMixing, which follows the iteration as SciPy's does; None: none. It multiplies from the right, so the inner solves end at the same residual with it as without.
 - `reduction_method` (default `nothing`): How 'broyden1' and 'broyden2' keep at most options['max_rank'] updates (SciPy's option of that name): 'restart' (the default) drops them all, 'simple' the oldest, 'svd' all but the to_retain largest singular parts.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -21760,7 +22345,7 @@ LinearConstraint(A; lb = nothing, ub = nothing, keep_feasible = Mojolearn._UNSET
 """
     BFGS(; exception_strategy, min_curvature, init_scale, device)
 
-The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own: minimize's methods keep theirs.
+The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own; minimize's 'trust-constr' keeps such a matrix itself, by these settings, when it is given this object as hess_strategy (in Python as hess), or hess='BFGS' and the hess_ arguments.
 
 - `exception_strategy`: What to do with a step of too little curvature.
 - `min_curvature`: The least curvature, scaled; None is 1e-8, or 0.2 with 'damp_update'.
@@ -25202,6 +25787,219 @@ Returns its output, or a NamedTuple of its outputs by name (y).
 sweep_poly(t; poly, phi = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_sweep_poly, (t = t,), (poly = poly, phi = phi, device = device), kwargs)
 
 """
+    short_time_fft(win; hop, fs, fft_mode, mfft, dual_win, scale_to, phase_shift, device, kwargs...)
+
+What a ShortTimeFFT holds: the window and its dual as they are used, the settings, and the properties of the slices. Example: short_time_fft([1, 1, 1, 1], 2, 4.0) has delta_t 0.5, the frequencies 0, 1 and 2, and p_min 0.
+
+- `win`: an array (F64/C128).
+- `dual_win`: an array (F64/C128), optional.
+- `hop` (required): The samples from one slice to the next.
+- `fs` (required): The sampling frequency.
+- `fft_mode` (default `"onesided"`): 'twosided' (the FFT's order), 'centered' (the frequency 0 in the middle), 'onesided' (no negative ones) or 'onesided2X' (those doubled for the ones left out: by 2, or by the square root of 2 under 'psd').
+- `mfft` (default `nothing`): The transform's length, at least the window's, which None is.
+- `scale_to` (default `nothing`): Scale the window so that the transform is a 'magnitude' or a 'psd' (power spectral density) spectrum; None leaves it.
+- `phase_shift` (default `0`): Where the phase is 0 in a slice, in samples from the window's middle; None is the slice's first sample.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (win, dual_win, settings, hop, fs, mfft, T, delta_t, delta_f, f, f_pts, m_num, m_num_mid, k_min, p_min, lower_border_end, fac_magnitude, fac_psd, onesided_fft, invertible).
+"""
+short_time_fft(win; hop, fs, fft_mode = Mojolearn._UNSET, mfft = Mojolearn._UNSET, dual_win = nothing, scale_to = Mojolearn._UNSET, phase_shift = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_short_time_fft, (win = win, dual_win = dual_win), (hop = hop, fs = fs, fft_mode = fft_mode, mfft = mfft, scale_to = scale_to, phase_shift = phase_shift, device = device), kwargs)
+
+"""
+    stft_scaled(win, settings; scaling, dual_win, device, kwargs...)
+
+short_time_fft's fields with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's scale_to.
+
+- `win`: an array (F64/C128).
+- `dual_win`: an array (F64/C128), optional.
+- `settings`: an array (F64).
+- `scaling` (required): 'magnitude' or 'psd'.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (win, dual_win, settings, hop, fs, mfft, T, delta_t, delta_f, f, f_pts, m_num, m_num_mid, k_min, p_min, lower_border_end, fac_magnitude, fac_psd, onesided_fft, invertible).
+"""
+stft_scaled(win, settings; scaling, dual_win = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_stft_scaled, (win = win, dual_win = dual_win, settings = settings), (scaling = scaling, device = device), kwargs)
+
+"""
+    short_time_stft(x, win, settings; detr, p0, p1, k_offset, padding, axis, device, kwargs...)
+
+The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices last.
+
+- `x`: an array (F32/C64/F64/C128).
+- `win`: an array (F64/C128).
+- `settings`: an array (F64).
+- `detr` (default `nothing`): What each slice loses: 'constant' its mean, 'linear' its least squares line, None nothing.
+- `p0` (default `nothing`): The first slice; None is p_min.
+- `p1` (default `nothing`): The one after the last; None is p_max(n).
+- `k_offset` (default `0`): The sample that stands for the time 0.
+- `padding` (default `"zeros"`): What lies before and after the signal: 'zeros', its first and last value ('edge'), or its reflection ('even', and 'odd' about those values).
+- `axis` (default `-1`): The axis of the time.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (S).
+"""
+short_time_stft(x, win, settings; detr = Mojolearn._UNSET, p0 = Mojolearn._UNSET, p1 = Mojolearn._UNSET, k_offset = Mojolearn._UNSET, padding = Mojolearn._UNSET, axis = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_short_time_stft, (x = x, win = win, settings = settings), (detr = detr, p0 = p0, p1 = p1, k_offset = k_offset, padding = padding, axis = axis, device = device), kwargs)
+
+"""
+    short_time_spectrogram(x, win, settings; y, detr, p0, p1, k_offset, padding, axis, device, kwargs...)
+
+The squared magnitude of short_time_stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way.
+
+- `x`: an array (F32/C64/F64/C128).
+- `y`: an array (F32/C64/F64/C128), optional.
+- `win`: an array (F64/C128).
+- `settings`: an array (F64).
+- `detr` (default `nothing`): What each slice loses: 'constant' its mean, 'linear' its least squares line, None nothing.
+- `p0` (default `nothing`): The first slice; None is p_min.
+- `p1` (default `nothing`): The one after the last; None is p_max(n).
+- `k_offset` (default `0`): The sample that stands for the time 0.
+- `padding` (default `"zeros"`): What lies before and after the signal: 'zeros', its first and last value ('edge'), or its reflection ('even', and 'odd' about those values).
+- `axis` (default `-1`): The axis of the time.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (S).
+"""
+short_time_spectrogram(x, win, settings; y = nothing, detr = Mojolearn._UNSET, p0 = Mojolearn._UNSET, p1 = Mojolearn._UNSET, k_offset = Mojolearn._UNSET, padding = Mojolearn._UNSET, axis = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_short_time_spectrogram, (x = x, y = y, win = win, settings = settings), (detr = detr, p0 = p0, p1 = p1, k_offset = k_offset, padding = padding, axis = axis, device = device), kwargs)
+
+"""
+    short_time_istft(S, win, settings; k0, k1, f_axis, t_axis, dual_win, device, kwargs...)
+
+The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for the one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32 either way. Difference from SciPy: from a negative k0 every slice of S over the samples is summed, so that a sample does not depend on k0. SciPy's answer is wrong there: it leaves out the slices before k0 // hop, and where that lies before the first slice of S it adds slices from the end of S.
+
+- `S`: an array (C64/C128).
+- `win`: an array (F64/C128).
+- `dual_win`: an array (F64/C128), optional.
+- `settings`: an array (F64).
+- `k0` (default `0`): The first sample.
+- `k1` (default `nothing`): The one after the last; None is as far as the slices go.
+- `f_axis` (default `-2`): S's axis of the frequencies.
+- `t_axis` (default `-1`): S's axis of the slices.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (x).
+"""
+short_time_istft(S, win, settings; k0 = Mojolearn._UNSET, k1 = Mojolearn._UNSET, f_axis = Mojolearn._UNSET, t_axis = Mojolearn._UNSET, dual_win = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_short_time_istft, (S = S, win = win, dual_win = dual_win, settings = settings), (k0 = k0, k1 = k1, f_axis = f_axis, t_axis = t_axis, device = device), kwargs)
+
+"""
+    stft_p_max(win, settings; n, device, kwargs...)
+
+The slice after the last one that touches a signal of n samples, SciPy's p_max(n).
+
+- `win`: an array (F64/C128).
+- `settings`: an array (F64).
+- `n` (required): The signal's samples, at least half the window's.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (p_max).
+"""
+stft_p_max(win, settings; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_stft_p_max, (win = win, settings = settings), (n = n, device = device), kwargs)
+
+"""
+    stft_k_max(win, settings; n, device, kwargs...)
+
+The sample after the last one that a slice of a signal of n samples holds, SciPy's k_max(n).
+
+- `win`: an array (F64/C128).
+- `settings`: an array (F64).
+- `n` (required): The signal's samples, at least half the window's.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (k_max).
+"""
+stft_k_max(win, settings; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_stft_k_max, (win = win, settings = settings), (n = n, device = device), kwargs)
+
+"""
+    stft_p_num(win, settings; n, device, kwargs...)
+
+The number of slices of a signal of n samples, SciPy's p_num(n).
+
+- `win`: an array (F64/C128).
+- `settings`: an array (F64).
+- `n` (required): The signal's samples, at least half the window's.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (p_num).
+"""
+stft_p_num(win, settings; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_stft_p_num, (win = win, settings = settings), (n = n, device = device), kwargs)
+
+"""
+    stft_upper_border_begin(win, settings; n, device, kwargs...)
+
+The first sample and the first slice that the padding after a signal of n samples touches, SciPy's upper_border_begin(n).
+
+- `win`: an array (F64/C128).
+- `settings`: an array (F64).
+- `n` (required): The signal's samples, at least half the window's.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (upper).
+"""
+stft_upper_border_begin(win, settings; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_stft_upper_border_begin, (win = win, settings = settings), (n = n, device = device), kwargs)
+
+"""
+    stft_p_range(win, settings; n, p0, p1, device, kwargs...)
+
+The first slice and the one after the last for a signal of n samples, checked, SciPy's p_range(n, p0, p1).
+
+- `win`: an array (F64/C128).
+- `settings`: an array (F64).
+- `n` (required): The signal's samples, at least half the window's.
+- `p0` (default `nothing`): The first slice; None is p_min.
+- `p1` (default `nothing`): The one after the last; None is p_max(n).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (p).
+"""
+stft_p_range(win, settings; n, p0 = Mojolearn._UNSET, p1 = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_stft_p_range, (win = win, settings = settings), (n = n, p0 = p0, p1 = p1, device = device), kwargs)
+
+"""
+    stft_t(win, settings; n, p0, p1, k_offset, device, kwargs...)
+
+The times of the slices of a signal of n samples, SciPy's t(n, p0, p1, k_offset).
+
+- `win`: an array (F64/C128).
+- `settings`: an array (F64).
+- `n` (required): The signal's samples, at least half the window's.
+- `p0` (default `nothing`): The first slice; None is p_min.
+- `p1` (default `nothing`): The one after the last; None is p_max(n).
+- `k_offset` (default `0`): The sample that stands for the time 0.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (t).
+"""
+stft_t(win, settings; n, p0 = Mojolearn._UNSET, p1 = Mojolearn._UNSET, k_offset = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_stft_t, (win = win, settings = settings), (n = n, p0 = p0, p1 = p1, k_offset = k_offset, device = device), kwargs)
+
+"""
+    stft_nearest_k_p(settings; k, left, device, kwargs...)
+
+The sample nearest to k that a slice is centred on, SciPy's nearest_k_p(k, left).
+
+- `settings`: an array (F64).
+- `k` (required): A sample.
+- `left` (default `true`): The one before it, not the one after.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (k_p).
+"""
+stft_nearest_k_p(settings; k, left = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_stft_nearest_k_p, (settings = settings,), (k = k, left = left, device = device), kwargs)
+
+"""
+    stft_extent(win, settings; n, axes_seq, center_bins, device, kwargs...)
+
+The limits of the times and frequencies of the transform of a signal of n samples, for a picture of it, SciPy's extent(n, axes_seq, center_bins).
+
+- `win`: an array (F64/C128).
+- `settings`: an array (F64).
+- `n` (required): The signal's samples, at least half the window's.
+- `axes_seq` (default `"tf"`): The times first ('tf') or the frequencies ('ft').
+- `center_bins` (default `false`): Half a bin lower, so that each value is in its bin's middle.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (extent).
+"""
+stft_extent(win, settings; n, axes_seq = Mojolearn._UNSET, center_bins = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_stft_extent, (win = win, settings = settings), (n = n, axes_seq = axes_seq, center_bins = center_bins, device = device), kwargs)
+
+"""
     lombscargle(x, y, freqs; precenter, normalize, weights, floating_mean, frequency_unit, device, kwargs...)
 
 The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
@@ -25580,6 +26378,187 @@ Returns its output, or a NamedTuple of its outputs by name (A, B, C, D, dt).
 system_ss_to_discrete(; new_dt, method = Mojolearn._UNSET, alpha = Mojolearn._UNSET, A = nothing, B = nothing, C = nothing, D = nothing, dt = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_system_ss_to_discrete, (A = A, B = B, C = C, D = D, dt = dt), (new_dt = new_dt, method = method, alpha = alpha, device = device), kwargs)
 
 """
+    system_series(other_A, other_B, other_C, other_D; other_dt, A, B, C, D, dt, device, kwargs...)
+
+Two state-space systems one after the other, first the other and then this one, SciPy's product of two StateSpace: the transfer functions multiply. Example: 1/(s+1) after 1/(s+2) is A [[-1, 1], [0, -2]], B [[0], [1]], C [[1, 0]], D [[0]].
+
+- `other_A`: an array (F64).
+- `other_B`: an array (F64).
+- `other_C`: an array (F64).
+- `other_D`: an array (F64).
+- `other_dt`: an array (F64), optional.
+- `A`: an array (F64), optional.
+- `B`: an array (F64), optional.
+- `C`: an array (F64), optional.
+- `D`: an array (F64), optional.
+- `dt`: an array (F64), optional.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (A, B, C, D).
+"""
+system_series(other_A, other_B, other_C, other_D; other_dt = nothing, A = nothing, B = nothing, C = nothing, D = nothing, dt = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_system_series, (other_A = other_A, other_B = other_B, other_C = other_C, other_D = other_D, other_dt = other_dt, A = A, B = B, C = C, D = D, dt = dt), (device = device,), kwargs)
+
+"""
+    system_parallel(other_A, other_B, other_C, other_D; other_dt, A, B, C, D, dt, device, kwargs...)
+
+Two state-space systems of the same input side by side, their outputs added, SciPy's sum of two StateSpace: the transfer functions add.
+
+- `other_A`: an array (F64).
+- `other_B`: an array (F64).
+- `other_C`: an array (F64).
+- `other_D`: an array (F64).
+- `other_dt`: an array (F64), optional.
+- `A`: an array (F64), optional.
+- `B`: an array (F64), optional.
+- `C`: an array (F64), optional.
+- `D`: an array (F64), optional.
+- `dt`: an array (F64), optional.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (A, B, C, D).
+"""
+system_parallel(other_A, other_B, other_C, other_D; other_dt = nothing, A = nothing, B = nothing, C = nothing, D = nothing, dt = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_system_parallel, (other_A = other_A, other_B = other_B, other_C = other_C, other_D = other_D, other_dt = other_dt, A = A, B = B, C = C, D = D, dt = dt), (device = device,), kwargs)
+
+"""
+    system_difference(other_A, other_B, other_C, other_D; other_dt, A, B, C, D, dt, device, kwargs...)
+
+system_parallel with the other system's output taken away, SciPy's difference of two StateSpace.
+
+- `other_A`: an array (F64).
+- `other_B`: an array (F64).
+- `other_C`: an array (F64).
+- `other_D`: an array (F64).
+- `other_dt`: an array (F64), optional.
+- `A`: an array (F64), optional.
+- `B`: an array (F64), optional.
+- `C`: an array (F64), optional.
+- `D`: an array (F64), optional.
+- `dt`: an array (F64), optional.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (A, B, C, D).
+"""
+system_difference(other_A, other_B, other_C, other_D; other_dt = nothing, A = nothing, B = nothing, C = nothing, D = nothing, dt = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_system_difference, (other_A = other_A, other_B = other_B, other_C = other_C, other_D = other_D, other_dt = other_dt, A = A, B = B, C = C, D = D, dt = dt), (device = device,), kwargs)
+
+"""
+    system_scaled(K; A, B, C, D, dt, device, kwargs...)
+
+A state-space system with its input scaled, SciPy's sys * K: B K and D K, K a number or a matrix (p, r).
+
+- `K`: an array (F64).
+- `A`: an array (F64), optional.
+- `B`: an array (F64), optional.
+- `C`: an array (F64), optional.
+- `D`: an array (F64), optional.
+- `dt`: an array (F64), optional.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (A, B, C, D).
+"""
+system_scaled(K; A = nothing, B = nothing, C = nothing, D = nothing, dt = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_system_scaled, (K = K, A = A, B = B, C = C, D = D, dt = dt), (device = device,), kwargs)
+
+"""
+    system_scaled_output(K; A, B, C, D, dt, device, kwargs...)
+
+A state-space system with its output scaled, SciPy's K * sys: K C and K D, K a number or a matrix (r, q).
+
+- `K`: an array (F64).
+- `A`: an array (F64), optional.
+- `B`: an array (F64), optional.
+- `C`: an array (F64), optional.
+- `D`: an array (F64), optional.
+- `dt`: an array (F64), optional.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (A, B, C, D).
+"""
+system_scaled_output(K; A = nothing, B = nothing, C = nothing, D = nothing, dt = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_system_scaled_output, (K = K, A = A, B = B, C = C, D = D, dt = dt), (device = device,), kwargs)
+
+"""
+    system_divided(K; A, B, C, D, dt, device, kwargs...)
+
+A state-space system over a number, SciPy's sys / k: its input scaled by 1 / k.
+
+- `K`: an array (F64).
+- `A`: an array (F64), optional.
+- `B`: an array (F64), optional.
+- `C`: an array (F64), optional.
+- `D`: an array (F64), optional.
+- `dt`: an array (F64), optional.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (A, B, C, D).
+"""
+system_divided(K; A = nothing, B = nothing, C = nothing, D = nothing, dt = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_system_divided, (K = K, A = A, B = B, C = C, D = D, dt = dt), (device = device,), kwargs)
+
+"""
+    system_offset(K; A, B, C, D, dt, device, kwargs...)
+
+A state-space system and a gain side by side, SciPy's sys + K: D + K, K of D's shape (a number for one input and one output).
+
+- `K`: an array (F64).
+- `A`: an array (F64), optional.
+- `B`: an array (F64), optional.
+- `C`: an array (F64), optional.
+- `D`: an array (F64), optional.
+- `dt`: an array (F64), optional.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (A, B, C, D).
+"""
+system_offset(K; A = nothing, B = nothing, C = nothing, D = nothing, dt = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_system_offset, (K = K, A = A, B = B, C = C, D = D, dt = dt), (device = device,), kwargs)
+
+"""
+    system_offset_less(K; A, B, C, D, dt, device, kwargs...)
+
+A state-space system less a gain, SciPy's sys - K: D - K.
+
+- `K`: an array (F64).
+- `A`: an array (F64), optional.
+- `B`: an array (F64), optional.
+- `C`: an array (F64), optional.
+- `D`: an array (F64), optional.
+- `dt`: an array (F64), optional.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (A, B, C, D).
+"""
+system_offset_less(K; A = nothing, B = nothing, C = nothing, D = nothing, dt = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_system_offset_less, (K = K, A = A, B = B, C = C, D = D, dt = dt), (device = device,), kwargs)
+
+"""
+    system_offset_from(K; A, B, C, D, dt, device, kwargs...)
+
+A gain less a state-space system, SciPy's K - sys: -C and K - D.
+
+- `K`: an array (F64).
+- `A`: an array (F64), optional.
+- `B`: an array (F64), optional.
+- `C`: an array (F64), optional.
+- `D`: an array (F64), optional.
+- `dt`: an array (F64), optional.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (A, B, C, D).
+"""
+system_offset_from(K; A = nothing, B = nothing, C = nothing, D = nothing, dt = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_system_offset_from, (K = K, A = A, B = B, C = C, D = D, dt = dt), (device = device,), kwargs)
+
+"""
+    system_negated(; A, B, C, D, dt, device, kwargs...)
+
+A state-space system with its output's sign changed, SciPy's -sys: -C and -D.
+
+- `A`: an array (F64), optional.
+- `B`: an array (F64), optional.
+- `C`: an array (F64), optional.
+- `D`: an array (F64), optional.
+- `dt`: an array (F64), optional.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (A, B, C, D).
+"""
+system_negated(; A = nothing, B = nothing, C = nothing, D = nothing, dt = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_system_negated, (A = A, B = B, C = C, D = D, dt = dt), (device = device,), kwargs)
+
+"""
     CZT(n; m, w, a, device)
 
 The chirp z-transform of signals of length n, SciPy's CZT(n, m, w, a), called with a signal and axis=; points() gives the points it samples at.
@@ -25595,6 +26574,25 @@ Returns a `Mojolearn.FittedObject`: called with (x, axis); `.points()`.
 CZT(n; m = Mojolearn._UNSET, w = Mojolearn._UNSET, a = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("signal.CZT", (n = n, m = m, w = w, a = a, device = device))
 
 """
+    ShortTimeFFT(win, hop, fs; fft_mode, mfft, dual_win, scale_to, phase_shift, device)
+
+A short-time Fourier transform by its window, SciPy's ShortTimeFFT(win, hop, fs, ...): stft and istft undo each other wherever invertible says so, and the slices' numbers and times are its attributes and methods. Differences from SciPy: the arithmetic of the transforms is float32 (a float64 input has its answer in float64); a function as detr is not taken; and the properties are not set afterwards (make another object, or call scale_to).
+
+- `win`: an array.
+- `hop`: The samples from one slice to the next.
+- `fs`: The sampling frequency.
+- `fft_mode`: 'twosided' (the FFT's order), 'centered' (the frequency 0 in the middle), 'onesided' (no negative ones) or 'onesided2X' (those doubled for the ones left out: by 2, or by the square root of 2 under 'psd').
+- `mfft`: The transform's length, at least the window's, which None is.
+- `dual_win`: an array.
+- `scale_to`: Scale the window so that the transform is a 'magnitude' or a 'psd' (power spectral density) spectrum; None leaves it.
+- `phase_shift`: Where the phase is 0 in a slice, in samples from the window's middle; None is the slice's first sample.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.stft(x, p0, p1, k_offset, padding, axis)`; `.stft_detrend(x, detr, p0, p1, k_offset, padding, axis)`; `.spectrogram(x, y, detr, p0, p1, k_offset, padding, axis)`; `.istft(S, k0, k1, f_axis, t_axis)`; `.p_max(n)`; `.k_max(n)`; `.p_num(n)`; `.upper_border_begin(n)`; `.p_range(n, p0, p1)`; `.t(n, p0, p1, k_offset)`; `.nearest_k_p(k, left)`; `.extent(n, axes_seq, center_bins)`; `.scale_to(scaling)`.
+"""
+ShortTimeFFT(win, hop, fs; fft_mode = Mojolearn._UNSET, mfft = Mojolearn._UNSET, dual_win = Mojolearn._UNSET, scale_to = Mojolearn._UNSET, phase_shift = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("signal.ShortTimeFFT", (win = win, hop = hop, fs = fs, fft_mode = fft_mode, mfft = mfft, dual_win = dual_win, scale_to = scale_to, phase_shift = phase_shift, device = device))
+
+"""
     StateSpace(; A, B, C, D, dt, device)
 
 A linear system x' = A x + B u, y = C x + D u, SciPy's StateSpace(A, B, C, D, dt=): continuous without a dt, discrete with one. Its responses take SciPy's arguments in SciPy's order (a discrete system's x0, t, n are X0, T, N here).
@@ -25606,7 +26604,7 @@ A linear system x' = A x + B u, y = C x + D u, SciPy's StateSpace(A, B, C, D, dt
 - `dt`: an array.
 - `device`: Where the computation runs: None uses this library's device.
 
-Returns a `Mojolearn.FittedObject`: `.output(U, T, X0)`; `.impulse(X0, T, N)`; `.step(X0, T, N)`; `.freqresp(w, n, whole)`; `.bode(w, n)`; `.to_tf(input)`; `.to_zpk(input)`; `.to_ss()`; `.to_discrete(dt, method, alpha)`.
+Returns a `Mojolearn.FittedObject`: `.output(U, T, X0)`; `.impulse(X0, T, N)`; `.step(X0, T, N)`; `.freqresp(w, n, whole)`; `.bode(w, n)`; `.to_tf(input)`; `.to_zpk(input)`; `.to_ss()`; `.to_discrete(dt, method, alpha)`; `.series(other_A, other_B, other_C, other_D, other_dt)`; `.parallel(other_A, other_B, other_C, other_D, other_dt)`; `.difference(other_A, other_B, other_C, other_D, other_dt)`; `.scaled(K)`; `.scaled_output(K)`; `.divided(K)`; `.offset(K)`; `.offset_less(K)`; `.offset_from(K)`; `.negated()`.
 """
 StateSpace(; A = Mojolearn._UNSET, B = Mojolearn._UNSET, C = Mojolearn._UNSET, D = Mojolearn._UNSET, dt = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("signal.StateSpace", (A = A, B = B, C = C, D = D, dt = dt, device = device))
 
@@ -25627,6 +26625,24 @@ Returns a `Mojolearn.FittedObject`: called with (x, axis); `.points()`.
 ZoomFFT(n, fn; m = Mojolearn._UNSET, fs = Mojolearn._UNSET, endpoint = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("signal.ZoomFFT", (n = n, fn = fn, m = m, fs = fs, endpoint = endpoint, device = device))
 
 """
+    stft_from_dual(dual_win, hop, fs; fft_mode, mfft, scale_to, phase_shift, device)
+
+The ShortTimeFFT whose inverse is taken with a given window, SciPy's ShortTimeFFT.from_dual.
+
+- `dual_win`: an array.
+- `hop`: The samples from one slice to the next.
+- `fs`: The sampling frequency.
+- `fft_mode`: 'twosided' (the FFT's order), 'centered' (the frequency 0 in the middle), 'onesided' (no negative ones) or 'onesided2X' (those doubled for the ones left out: by 2, or by the square root of 2 under 'psd').
+- `mfft`: The transform's length, at least the window's, which None is.
+- `scale_to`: Scale the window so that the transform is a 'magnitude' or a 'psd' (power spectral density) spectrum; None leaves it.
+- `phase_shift`: Where the phase is 0 in a slice, in samples from the window's middle; None is the slice's first sample.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.stft(x, p0, p1, k_offset, padding, axis)`; `.stft_detrend(x, detr, p0, p1, k_offset, padding, axis)`; `.spectrogram(x, y, detr, p0, p1, k_offset, padding, axis)`; `.istft(S, k0, k1, f_axis, t_axis)`; `.p_max(n)`; `.k_max(n)`; `.p_num(n)`; `.upper_border_begin(n)`; `.p_range(n, p0, p1)`; `.t(n, p0, p1, k_offset)`; `.nearest_k_p(k, left)`; `.extent(n, axes_seq, center_bins)`; `.scale_to(scaling)`.
+"""
+stft_from_dual(dual_win, hop, fs; fft_mode = Mojolearn._UNSET, mfft = Mojolearn._UNSET, scale_to = Mojolearn._UNSET, phase_shift = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("signal.stft_from_dual", (dual_win = dual_win, hop = hop, fs = fs, fft_mode = fft_mode, mfft = mfft, scale_to = scale_to, phase_shift = phase_shift, device = device))
+
+"""
     TransferFunction(num, den; dt, device)
 
 A linear system by its transfer function num / den, SciPy's TransferFunction(num, den, dt=): in s without a dt, in z with one. The methods are StateSpace's.
@@ -25639,6 +26655,26 @@ A linear system by its transfer function num / den, SciPy's TransferFunction(num
 Returns a `Mojolearn.FittedObject`: `.output(U, T, X0)`; `.impulse(X0, T, N)`; `.step(X0, T, N)`; `.freqresp(w, n, whole)`; `.bode(w, n)`; `.to_tf()`; `.to_zpk()`; `.to_ss()`; `.to_discrete(dt, method, alpha)`.
 """
 TransferFunction(num, den; dt = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("signal.TransferFunction", (num = num, den = den, dt = dt, device = device))
+
+"""
+    stft_from_window(win_param, fs, nperseg, noverlap; symmetric_win, fft_mode, mfft, scale_to, phase_shift, device)
+
+The ShortTimeFFT of a window by its name, SciPy's ShortTimeFFT.from_window.
+
+- `win_param`: The window as get_window takes it: a name, a name with its parameters, or a Kaiser window's beta.
+- `fs`: The sampling frequency.
+- `nperseg`: The window's samples.
+- `noverlap`: Those shared with the next slice: the step is nperseg - noverlap.
+- `symmetric_win`: The window's symmetric form, not the periodic one.
+- `fft_mode`: 'twosided' (the FFT's order), 'centered' (the frequency 0 in the middle), 'onesided' (no negative ones) or 'onesided2X' (those doubled for the ones left out: by 2, or by the square root of 2 under 'psd').
+- `mfft`: The transform's length, at least the window's, which None is.
+- `scale_to`: Scale the window so that the transform is a 'magnitude' or a 'psd' (power spectral density) spectrum; None leaves it.
+- `phase_shift`: Where the phase is 0 in a slice, in samples from the window's middle; None is the slice's first sample.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.stft(x, p0, p1, k_offset, padding, axis)`; `.stft_detrend(x, detr, p0, p1, k_offset, padding, axis)`; `.spectrogram(x, y, detr, p0, p1, k_offset, padding, axis)`; `.istft(S, k0, k1, f_axis, t_axis)`; `.p_max(n)`; `.k_max(n)`; `.p_num(n)`; `.upper_border_begin(n)`; `.p_range(n, p0, p1)`; `.t(n, p0, p1, k_offset)`; `.nearest_k_p(k, left)`; `.extent(n, axes_seq, center_bins)`; `.scale_to(scaling)`.
+"""
+stft_from_window(win_param, fs, nperseg, noverlap; symmetric_win = Mojolearn._UNSET, fft_mode = Mojolearn._UNSET, mfft = Mojolearn._UNSET, scale_to = Mojolearn._UNSET, phase_shift = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("signal.stft_from_window", (win_param = win_param, fs = fs, nperseg = nperseg, noverlap = noverlap, symmetric_win = symmetric_win, fft_mode = fft_mode, mfft = mfft, scale_to = scale_to, phase_shift = phase_shift, device = device))
 
 """
     ZerosPolesGain(; zeros, poles, gain, dt, device)
@@ -25656,6 +26692,24 @@ Returns a `Mojolearn.FittedObject`: `.output(U, T, X0)`; `.impulse(X0, T, N)`; `
 ZerosPolesGain(; zeros = Mojolearn._UNSET, poles = Mojolearn._UNSET, gain = Mojolearn._UNSET, dt = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("signal.ZerosPolesGain", (zeros = zeros, poles = poles, gain = gain, dt = dt, device = device))
 
 """
+    stft_from_win_equals_dual(desired_win, hop, fs; fft_mode, mfft, scale_to, phase_shift, device)
+
+The ShortTimeFFT whose window is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual.
+
+- `desired_win`: an array.
+- `hop`: The samples from one slice to the next.
+- `fs`: The sampling frequency.
+- `fft_mode`: 'twosided' (the FFT's order), 'centered' (the frequency 0 in the middle), 'onesided' (no negative ones) or 'onesided2X' (those doubled for the ones left out: by 2, or by the square root of 2 under 'psd').
+- `mfft`: The transform's length, at least the window's, which None is.
+- `scale_to`: short_time_fft's, or 'unitary'.
+- `phase_shift`: Where the phase is 0 in a slice, in samples from the window's middle; None is the slice's first sample.
+- `device`: Where the computation runs: None uses this library's device.
+
+Returns a `Mojolearn.FittedObject`: `.stft(x, p0, p1, k_offset, padding, axis)`; `.stft_detrend(x, detr, p0, p1, k_offset, padding, axis)`; `.spectrogram(x, y, detr, p0, p1, k_offset, padding, axis)`; `.istft(S, k0, k1, f_axis, t_axis)`; `.p_max(n)`; `.k_max(n)`; `.p_num(n)`; `.upper_border_begin(n)`; `.p_range(n, p0, p1)`; `.t(n, p0, p1, k_offset)`; `.nearest_k_p(k, left)`; `.extent(n, axes_seq, center_bins)`; `.scale_to(scaling)`.
+"""
+stft_from_win_equals_dual(desired_win, hop, fs; fft_mode = Mojolearn._UNSET, mfft = Mojolearn._UNSET, scale_to = Mojolearn._UNSET, phase_shift = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("signal.stft_from_win_equals_dual", (desired_win = desired_win, hop = hop, fs = fs, fft_mode = fft_mode, mfft = mfft, scale_to = scale_to, phase_shift = phase_shift, device = device))
+
+"""
     lti(first, second; third, fourth, device)
 
 A continuous linear system by its items, SciPy's lti(*system): lti(num, den), lti(zeros, poles, gain) or lti(A, B, C, D). It holds the state-space form of any of them (SciPy the form given); to_tf() and to_zpk() answer the others.
@@ -25666,7 +26720,7 @@ A continuous linear system by its items, SciPy's lti(*system): lti(num, den), lt
 - `fourth`: an array.
 - `device`: Where the computation runs: None uses this library's device.
 
-Returns a `Mojolearn.FittedObject`: `.output(U, T, X0)`; `.impulse(X0, T, N)`; `.step(X0, T, N)`; `.freqresp(w, n, whole)`; `.bode(w, n)`; `.to_tf(input)`; `.to_zpk(input)`; `.to_ss()`; `.to_discrete(dt, method, alpha)`.
+Returns a `Mojolearn.FittedObject`: `.output(U, T, X0)`; `.impulse(X0, T, N)`; `.step(X0, T, N)`; `.freqresp(w, n, whole)`; `.bode(w, n)`; `.to_tf(input)`; `.to_zpk(input)`; `.to_ss()`; `.to_discrete(dt, method, alpha)`; `.series(other_A, other_B, other_C, other_D, other_dt)`; `.parallel(other_A, other_B, other_C, other_D, other_dt)`; `.difference(other_A, other_B, other_C, other_D, other_dt)`; `.scaled(K)`; `.scaled_output(K)`; `.divided(K)`; `.offset(K)`; `.offset_less(K)`; `.offset_from(K)`; `.negated()`.
 """
 lti(first, second; third = Mojolearn._UNSET, fourth = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("signal.lti", (first = first, second = second, third = third, fourth = fourth, device = device))
 
@@ -25682,7 +26736,7 @@ A discrete linear system by its items, SciPy's dlti(*system, dt=): as lti, with 
 - `dt`: an array.
 - `device`: Where the computation runs: None uses this library's device.
 
-Returns a `Mojolearn.FittedObject`: `.output(U, T, X0)`; `.impulse(X0, T, N)`; `.step(X0, T, N)`; `.freqresp(w, n, whole)`; `.bode(w, n)`; `.to_tf(input)`; `.to_zpk(input)`; `.to_ss()`; `.to_discrete(dt, method, alpha)`.
+Returns a `Mojolearn.FittedObject`: `.output(U, T, X0)`; `.impulse(X0, T, N)`; `.step(X0, T, N)`; `.freqresp(w, n, whole)`; `.bode(w, n)`; `.to_tf(input)`; `.to_zpk(input)`; `.to_ss()`; `.to_discrete(dt, method, alpha)`; `.series(other_A, other_B, other_C, other_D, other_dt)`; `.parallel(other_A, other_B, other_C, other_D, other_dt)`; `.difference(other_A, other_B, other_C, other_D, other_dt)`; `.scaled(K)`; `.scaled_output(K)`; `.divided(K)`; `.offset(K)`; `.offset_less(K)`; `.offset_from(K)`; `.negated()`.
 """
 dlti(first, second; third = Mojolearn._UNSET, fourth = Mojolearn._UNSET, dt = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("signal.dlti", (first = first, second = second, third = third, fourth = fourth, dt = dt, device = device))
 
@@ -27303,11 +28357,11 @@ tsearch(tri, xi; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_cal
 """
     kdtree_query(data, x; k, eps, p, distance_upper_bound, workers, leafsize, compact_nodes, copy_data, balanced_tree, boxsize, device, kwargs...)
 
-The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k, eps, p, distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A neighbour that does not exist (k above the number of points) or is not nearer than distance_upper_bound has the distance inf and the row n, as SciPy's. For one point x the answers have no axis of points, and for k = 1 no axis of neighbours. The tree is built and searched on the library's device, in float32. Example: kdtree_query([[0, 0], [1, 0], [3, 0]], [[0.75, 0]], k=2) is d [[0.25, 0.75]] and i [[1, 0]].
+The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k, eps, p, distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A neighbour that does not exist (k above the number of points) or is not nearer than distance_upper_bound has the distance inf and the row n, as SciPy's. For one point x the answers have no axis of points, and for k = 1 no axis of neighbours (a list k keeps it: one column for each of its ranks). The tree is built and searched on the library's device, in float32: the distances are float32 numbers, given as float64, where SciPy's are float64, so two neighbours whose distances differ by less than float32 holds may stand in the other order. Example: kdtree_query([[0, 0], [1, 0], [3, 0]], [[0.75, 0]], k=2) is d [[0.25, 0.75]] and i [[1, 0]].
 
 - `data`: an array (F32).
 - `x`: an array (F32).
-- `k` (default `1`): How many neighbours, at least 1. (SciPy also takes a list of ranks; ask for the largest and take its columns.)
+- `k` (default `1`): How many neighbours, at least 1; or a list of which ones, 1 the nearest: k=[2] is the second nearest alone, k=[1, 3] the first and the third.
 - `eps` (default `0.0`): How approximate SciPy's search may be, 0 or more. The search here is exact, which every eps allows.
 - `p` (default `2.0`): Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference; at least 1.
 - `distance_upper_bound` (default `Inf`): Only neighbours nearer than this are returned; 0 or more.
@@ -27350,7 +28404,7 @@ kdtree_query_ball_point(data, x, r; p = Mojolearn._UNSET, eps = Mojolearn._UNSET
 """
     kdtree_query_ball_tree(data, other, r; p, eps, leafsize, compact_nodes, copy_data, balanced_tree, boxsize, device, kwargs...)
 
-For each point of a k-d tree, the points of another tree within the distance r (scipy.spatial.cKDTree(data).query_ball_tree(other, r, p, eps), the other tree given by its points): the rows of other for point k of data are results[results_indptr[k]:results_indptr[k + 1]], ascending. A point at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_query_ball_tree([[0, 0], [2, 0]], [[0.5, 0], [1.5, 0], [9, 9]], 1) is results [0, 1] with results_indptr [0, 1, 2].
+For each point of a k-d tree, the points of another tree within the distance r (scipy.spatial.cKDTree(data).query_ball_tree(other, r, p, eps); other is the other tree, or its points): the rows of other for point k of data are results[results_indptr[k]:results_indptr[k + 1]], ascending. A point at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_query_ball_tree([[0, 0], [2, 0]], [[0.5, 0], [1.5, 0], [9, 9]], 1) is results [0, 1] with results_indptr [0, 1, 2].
 
 - `data`: an array (F32).
 - `other`: an array (F32).
@@ -27390,15 +28444,16 @@ Returns its output, or a NamedTuple of its outputs by name (pairs).
 kdtree_query_pairs(data, r; p = Mojolearn._UNSET, eps = Mojolearn._UNSET, output_type = Mojolearn._UNSET, leafsize = Mojolearn._UNSET, compact_nodes = Mojolearn._UNSET, copy_data = Mojolearn._UNSET, balanced_tree = Mojolearn._UNSET, boxsize = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_spatial_kdtree_query_pairs, (data = data, r = r), (p = p, eps = eps, output_type = output_type, leafsize = leafsize, compact_nodes = compact_nodes, copy_data = copy_data, balanced_tree = balanced_tree, boxsize = boxsize, device = device), kwargs)
 
 """
-    kdtree_count_neighbors(data, other, r; p, weights, cumulative, leafsize, compact_nodes, copy_data, balanced_tree, boxsize, device, kwargs...)
+    kdtree_count_neighbors(data, other, r; p, weights, other_weights, cumulative, leafsize, compact_nodes, copy_data, balanced_tree, boxsize, device, kwargs...)
 
-The number of pairs of a point of a k-d tree and a point of another within the distance r (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative), the other tree given by its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within r[k]. A pair at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_count_neighbors([[0, 0], [1, 0]], [[0, 0], [5, 0]], [0.5, 1.5, 4.5]) is [1, 2, 3].
+The number of pairs of a point of a k-d tree and a point of another within the distance r (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative); other is the other tree, or its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within r[k]. A pair at exactly r is within it. With weights a pair counts as the product of its two points' weights and the answer is float64: Python's weights is the pair (weights, other_weights), either of them None for 1 each, or one array for both trees, which are then the same one; other languages give weights and other_weights. A weighted count lists the pairs within the greatest radius first, and on a GPU library adds up their products on the CPU, which a warning says. Built and searched on the library's device, in float32: a pair whose distance is a radius but for float32's rounding may be counted on its other side. Example: kdtree_count_neighbors([[0, 0], [1, 0]], [[0, 0], [5, 0]], [0.5, 1.5, 4.5]) is [1, 2, 3].
 
 - `data`: an array (F32).
 - `other`: an array (F32).
 - `r`: an array (F64).
+- `weights`: an array (F64), optional.
+- `other_weights`: an array (F64), optional.
 - `p` (default `2.0`): Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference; at least 1.
-- `weights` (default `nothing`): None only: every pair counts once.
 - `cumulative` (default `true`): Whether a count holds every pair within its radius, or only those beyond the radius before it.
 - `leafsize` (default `10`): Points a leaf, at least 1. It changes speed and memory, never an answer.
 - `compact_nodes` (default `true`): Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
@@ -27409,18 +28464,18 @@ The number of pairs of a point of a k-d tree and a point of another within the d
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-kdtree_count_neighbors(data, other, r; p = Mojolearn._UNSET, weights = Mojolearn._UNSET, cumulative = Mojolearn._UNSET, leafsize = Mojolearn._UNSET, compact_nodes = Mojolearn._UNSET, copy_data = Mojolearn._UNSET, balanced_tree = Mojolearn._UNSET, boxsize = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_spatial_kdtree_count_neighbors, (data = data, other = other, r = r), (p = p, weights = weights, cumulative = cumulative, leafsize = leafsize, compact_nodes = compact_nodes, copy_data = copy_data, balanced_tree = balanced_tree, boxsize = boxsize, device = device), kwargs)
+kdtree_count_neighbors(data, other, r; p = Mojolearn._UNSET, weights = nothing, other_weights = nothing, cumulative = Mojolearn._UNSET, leafsize = Mojolearn._UNSET, compact_nodes = Mojolearn._UNSET, copy_data = Mojolearn._UNSET, balanced_tree = Mojolearn._UNSET, boxsize = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_spatial_kdtree_count_neighbors, (data = data, other = other, r = r, weights = weights, other_weights = other_weights), (p = p, cumulative = cumulative, leafsize = leafsize, compact_nodes = compact_nodes, copy_data = copy_data, balanced_tree = balanced_tree, boxsize = boxsize, device = device), kwargs)
 
 """
     kdtree_sparse_distance_matrix(data, other; max_distance, p, output_type, leafsize, compact_nodes, copy_data, balanced_tree, boxsize, device, kwargs...)
 
-The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type), the other tree given by its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in float32. Example: kdtree_sparse_distance_matrix([[0, 0], [2, 0]], [[0.5, 0], [9, 9]], 1) holds the one entry 0.5 at (0, 0).
+The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type); other is the other tree, or its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in float32. Example: kdtree_sparse_distance_matrix([[0, 0], [2, 0]], [[0.5, 0], [9, 9]], 1) holds the one entry 0.5 at (0, 0).
 
 - `data`: an array (F32).
 - `other`: an array (F32).
 - `max_distance` (required): The greatest distance kept.
 - `p` (default `2.0`): Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference; at least 1.
-- `output_type` (default `"dok_matrix"`): One of SciPy's four words: the same matrix either way.
+- `output_type` (default `"dok_matrix"`): One of SciPy's six words: the same matrix either way.
 - `leafsize` (default `10`): Points a leaf, at least 1. It changes speed and memory, never an answer.
 - `compact_nodes` (default `true`): Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
 - `copy_data` (default `false`): Accepted for SciPy's signature: the tree reads the points at each call and changes none.
@@ -27484,7 +28539,7 @@ The bounds of a hyperrectangle as scipy.spatial.Rectangle(maxes, mins) holds the
 - `mins`: an array (F64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
-Returns its output, or a NamedTuple of its outputs by name (maxes, mins).
+Returns its output, or a NamedTuple of its outputs by name (maxes, mins, bounds).
 """
 rectangle(maxes, mins; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_spatial_rectangle, (maxes = maxes, mins = mins), (device = device,), kwargs)
 
@@ -27547,41 +28602,39 @@ Returns its output, or a NamedTuple of its outputs by name (distance).
 rectangle_max_distance_point(maxes, mins, x; p = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_spatial_rectangle_max_distance_point, (maxes = maxes, mins = mins, x = x), (p = p, device = device), kwargs)
 
 """
-    rectangle_min_distance_rectangle(maxes, mins, other_maxes, other_mins; p, device, kwargs...)
+    rectangle_min_distance_rectangle(maxes, mins, other; p, device, kwargs...)
 
-The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle, the other rectangle given by its bounds): the norm of the gaps between them along the axes, 0 where they overlap. float64. Example: rectangle_min_distance_rectangle([1, 1], [0, 0], [5, 5], [4, 3]) is 3.605551275463989, the length of (3, 2).
+The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the gaps between them along the axes, 0 where they overlap. float64. Example: rectangle_min_distance_rectangle([1, 1], [0, 0], [[5, 5], [4, 3]]) is 3.605551275463989, the length of (3, 2).
 
 - `maxes`: an array (F64).
 - `mins`: an array (F64).
-- `other_maxes`: an array (F64).
-- `other_mins`: an array (F64).
+- `other`: an array (F64).
 - `p` (default `2.0`): The order of the norm, positive; inf is the greatest difference.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (distance).
 """
-rectangle_min_distance_rectangle(maxes, mins, other_maxes, other_mins; p = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_spatial_rectangle_min_distance_rectangle, (maxes = maxes, mins = mins, other_maxes = other_maxes, other_mins = other_mins), (p = p, device = device), kwargs)
+rectangle_min_distance_rectangle(maxes, mins, other; p = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_spatial_rectangle_min_distance_rectangle, (maxes = maxes, mins = mins, other = other), (p = p, device = device), kwargs)
 
 """
-    rectangle_max_distance_rectangle(maxes, mins, other_maxes, other_mins; p, device, kwargs...)
+    rectangle_max_distance_rectangle(maxes, mins, other; p, device, kwargs...)
 
-The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle, the other rectangle given by its bounds): the norm of the widest reach along each axis. float64. Example: rectangle_max_distance_rectangle([1, 1], [0, 0], [5, 5], [4, 3]) is 7.0710678118654755, the length of (5, 5).
+The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the widest reach along each axis. float64. Example: rectangle_max_distance_rectangle([1, 1], [0, 0], [[5, 5], [4, 3]]) is 7.0710678118654755, the length of (5, 5).
 
 - `maxes`: an array (F64).
 - `mins`: an array (F64).
-- `other_maxes`: an array (F64).
-- `other_mins`: an array (F64).
+- `other`: an array (F64).
 - `p` (default `2.0`): The order of the norm, positive; inf is the greatest difference.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (distance).
 """
-rectangle_max_distance_rectangle(maxes, mins, other_maxes, other_mins; p = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_spatial_rectangle_max_distance_rectangle, (maxes = maxes, mins = mins, other_maxes = other_maxes, other_mins = other_mins), (p = p, device = device), kwargs)
+rectangle_max_distance_rectangle(maxes, mins, other; p = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_spatial_rectangle_max_distance_rectangle, (maxes = maxes, mins = mins, other = other), (p = p, device = device), kwargs)
 
 """
     cKDTree(data; leafsize, compact_nodes, copy_data, balanced_tree, boxsize, device)
 
-A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32.
+A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize)), with SciPy's methods. It holds its points; the tree is the library's own, built and searched on the library's device at each call, in float32: distances that are equal as float32 numbers are ties, given in the order of the rows. A method that takes another tree takes a tree or its points.
 
 - `data`: an array.
 - `leafsize`: Points a leaf, at least 1. It changes speed and memory, never an answer.
@@ -27591,7 +28644,7 @@ A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafs
 - `boxsize`: None only: the space is not periodic.
 - `device`: Which library answers: None uses this one.
 
-Returns a `Mojolearn.FittedObject`: `.query(x, k, eps, p, distance_upper_bound, workers)`; `.query_ball_point(x, r, p, eps, workers, return_sorted, return_length)`; `.query_ball_tree(other, r, p, eps)`; `.query_pairs(r, p, eps, output_type)`; `.count_neighbors(other, r, p, weights, cumulative)`; `.sparse_distance_matrix(other, max_distance, p, output_type)`.
+Returns a `Mojolearn.FittedObject`: `.query(x, k, eps, p, distance_upper_bound, workers)`; `.query_ball_point(x, r, p, eps, workers, return_sorted, return_length)`; `.query_ball_tree(other, r, p, eps)`; `.query_pairs(r, p, eps, output_type)`; `.count_neighbors(other, r, p, weights, other_weights, cumulative)`; `.sparse_distance_matrix(other, max_distance, p, output_type)`.
 """
 cKDTree(data; leafsize = Mojolearn._UNSET, compact_nodes = Mojolearn._UNSET, copy_data = Mojolearn._UNSET, balanced_tree = Mojolearn._UNSET, boxsize = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("spatial.cKDTree", (data = data, leafsize = leafsize, compact_nodes = compact_nodes, copy_data = copy_data, balanced_tree = balanced_tree, boxsize = boxsize, device = device))
 
@@ -27604,7 +28657,7 @@ A hyperrectangle, the product of intervals (scipy.spatial.Rectangle(maxes, mins)
 - `mins`: an array.
 - `device`: Where the computation runs: None uses this library's device.
 
-Returns a `Mojolearn.FittedObject`: `.volume()`; `.split(d, split)`; `.min_distance_point(x, p)`; `.max_distance_point(x, p)`; `.min_distance_rectangle(other_maxes, other_mins, p)`; `.max_distance_rectangle(other_maxes, other_mins, p)`.
+Returns a `Mojolearn.FittedObject`: `.volume()`; `.split(d, split)`; `.min_distance_point(x, p)`; `.max_distance_point(x, p)`; `.min_distance_rectangle(other, p)`; `.max_distance_rectangle(other, p)`.
 """
 Rectangle(maxes, mins; device = Mojolearn._UNSET) = Mojolearn._object_new("spatial.Rectangle", (maxes = maxes, mins = mins, device = device))
 
@@ -27621,7 +28674,7 @@ A k-d tree for quick nearest-neighbour lookup (scipy.spatial.KDTree, in SciPy a 
 - `boxsize`: None only: the space is not periodic.
 - `device`: Which library answers: None uses this one.
 
-Returns a `Mojolearn.FittedObject`: `.query(x, k, eps, p, distance_upper_bound, workers)`; `.query_ball_point(x, r, p, eps, workers, return_sorted, return_length)`; `.query_ball_tree(other, r, p, eps)`; `.query_pairs(r, p, eps, output_type)`; `.count_neighbors(other, r, p, weights, cumulative)`; `.sparse_distance_matrix(other, max_distance, p, output_type)`.
+Returns a `Mojolearn.FittedObject`: `.query(x, k, eps, p, distance_upper_bound, workers)`; `.query_ball_point(x, r, p, eps, workers, return_sorted, return_length)`; `.query_ball_tree(other, r, p, eps)`; `.query_pairs(r, p, eps, output_type)`; `.count_neighbors(other, r, p, weights, other_weights, cumulative)`; `.sparse_distance_matrix(other, max_distance, p, output_type)`.
 """
 KDTree(data; leafsize = Mojolearn._UNSET, compact_nodes = Mojolearn._UNSET, copy_data = Mojolearn._UNSET, balanced_tree = Mojolearn._UNSET, boxsize = Mojolearn._UNSET, device = Mojolearn._UNSET) = Mojolearn._object_new("spatial.KDTree", (data = data, leafsize = leafsize, compact_nodes = compact_nodes, copy_data = copy_data, balanced_tree = balanced_tree, boxsize = boxsize, device = device))
 
@@ -32774,7 +33827,7 @@ ks_2samp(data1, data2; alternative = Mojolearn._UNSET, method = Mojolearn._UNSET
 """
     pearsonr(x, y; alternative, method, axis, device, kwargs...)
 
-Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95) is the Fisher-transformation interval. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
+Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95, method=None) is the Fisher-transformation interval, or with a BootstrapMethod the bootstrap interval of the pairs. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
 
 - `x`: an array (F32).
 - `y`: an array (F32).
@@ -32788,19 +33841,22 @@ Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue, n
 pearsonr(x, y; alternative = Mojolearn._UNSET, method = Mojolearn._UNSET, axis = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_pearsonr, (x = x, y = y), (alternative = alternative, method = method, axis = axis, device = device), kwargs)
 
 """
-    pearsonr_confidence_interval(statistic, n; confidence_level, method, alternative, kwargs...)
+    pearsonr_confidence_interval(statistic, n; confidence_level, method, alternative, data, axis, device, kwargs...)
 
-Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1). Computed in float64.
+Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1). Computed in float64. With method=BootstrapMethod(...) it is the bootstrap interval instead: the pairs of data are drawn with replacement, r is formed in float32 for each draw as stats.bootstrap([x, y], 'pearson', paired=True) forms it, and the interval's ends, by 'BCa', 'percentile' or 'basic', are held to [-1, 1]; a degenerate distribution gives NaN with a DegenerateDataWarning. Every test of several takes the same draws. Example: pearsonr(x, y).confidence_interval(0.9, method=BootstrapMethod(n_resamples=999, rng=0)).
 
 - `statistic`: an array (F64).
 - `n`: an array (F64).
+- `data`: a list of arrays (F32), optional.
 - `confidence_level` (default `0.95`): The confidence level of the interval.
-- `method` (default `nothing`): Only None: the Fisher-transformation interval.
+- `method` (default `nothing`): None (the Fisher-transformation interval) or a BootstrapMethod: the bootstrap interval of the resampled pairs of data, its ends held to [-1, 1].
 - `alternative` (default `"two-sided"`): The test's alternative (the result keeps it): 'two-sided', 'less' or 'greater'.
+- `axis` (default `0`): The axis of data along which the observations run, as pearsonr was given it; read with a BootstrapMethod.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (low, high).
 """
-pearsonr_confidence_interval(statistic, n; confidence_level = Mojolearn._UNSET, method = Mojolearn._UNSET, alternative = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_pearsonr_confidence_interval, (statistic = statistic, n = n), (confidence_level = confidence_level, method = method, alternative = alternative), kwargs)
+pearsonr_confidence_interval(statistic, n; confidence_level = Mojolearn._UNSET, method = Mojolearn._UNSET, alternative = Mojolearn._UNSET, data = nothing, axis = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_pearsonr_confidence_interval, (statistic = statistic, n = n, data = data), (confidence_level = confidence_level, method = method, alternative = alternative, axis = axis, device = device), kwargs)
 
 """
     spearmanr(a; b, axis, nan_policy, alternative, device, kwargs...)
@@ -33851,23 +34907,42 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 gaussian_kde_silverman_factor(neff; d, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_gaussian_kde_silverman_factor, (neff = neff,), (d = d, device = device), kwargs)
 
 """
-    sobol_indices(f_A, f_B, f_AB; n, func, dists, method, rng, device, kwargs...)
+    sobol_indices(; func, n, dists, method, rng, f_A, f_B, f_AB, device, kwargs...)
 
-Sobol' indices of a function's variables (scipy.stats.sobol_indices): the share of the output's variance that each variable explains alone (first order) and with all its interactions (total order), by Saltelli's estimators of 2010. The function's values are given, as SciPy's func={'f_A': ..., 'f_B': ..., 'f_AB': ...}: at n points A, at n independent points B, and at A with one variable's column taken from B; stats.qmc.Sobol(2 * d) and the distributions' ppf make the points. A function is not called back. Example: with f_A=[0, 2], f_B=[2, 0], f_AB=[[2, 0], [0, 2]] and n=2 the function depends on its first variable alone, and the second one's indices are 0.
+Sobol' indices of a function's variables (scipy.stats.sobol_indices): the share of the output's variance that each variable explains alone (first order) and with all its interactions (total order), by Saltelli's estimators of 2010. func is a mojolearn.optimize.UserObjective, whose saved program takes the variables and answers one value or several, or a test function by name: 'ishigami', sin(x1) + 7 sin(x2)^2 + 0.1 x3^4 sin(x1), or 'sobol_g', the product of (|4 x_i - 2| + a_i) / (1 + a_i) with a = 0, 1, 4.5, 9 and then 99. dists holds a distribution for each variable. The function is evaluated at n points A, n points B and, for each variable, at A with that variable taken from B, (d + 2) n in all: the first n points of a scrambled Sobol' sequence of 2 d variables, those of stats.qmc.Sobol(2 * d, rng=rng, bits=64), through each distribution's quantile function. A Python function is not called back: give its values at such points as f_A, f_B and f_AB (SciPy's dictionary form) in func's place. The result's bootstrap(confidence_level=0.95, n_resamples=999) gives confidence intervals. The answer is the same on every device. Example: sobol_indices(func='ishigami', n=1024, dists=[stats.uniform(-math.pi, 2 * math.pi)] * 3) has first_order near [0.31, 0.44, 0].
+
+- `dists`: a list of arrays (F64), optional.
+- `f_A`: an array (F64), optional.
+- `f_B`: an array (F64), optional.
+- `f_AB`: an array (F64), optional.
+- `func` (default `nothing`): The function: a mojolearn.optimize.UserObjective, 'ishigami' (three variables) or 'sobol_g' (any number); None where its values are given as f_A, f_B and f_AB.
+- `n` (required): The number of points, a power of 2.
+- `method` (default `"saltelli_2010"`): The estimators: 'saltelli_2010'.
+- `rng` (default `nothing`): The seed of the points' scrambling; None is a fixed seed, so a call always answers the same (SciPy's None scrambles anew each time). Left out where the values are given. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (first_order, total_order, f_A, f_B, f_AB).
+"""
+sobol_indices(; func = Mojolearn._UNSET, n, dists = nothing, method = Mojolearn._UNSET, rng = Mojolearn._UNSET, f_A = nothing, f_B = nothing, f_AB = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_sobol_indices, (dists = dists, f_A = f_A, f_B = f_B, f_AB = f_AB), (func = func, n = n, method = method, rng = rng, device = device), kwargs)
+
+"""
+    sobol_indices_bootstrap(f_A, f_B, f_AB; confidence_level, n_resamples, first_order_drawn, total_order_drawn, rng, device, kwargs...)
+
+Bootstrap confidence intervals of Sobol' indices (the bootstrap method of sobol_indices' result): the n points are drawn with replacement n_resamples times, the indices formed for each draw from the function's values there, and each index's interval is the bias-corrected and accelerated one (BCa), with the draws' standard deviation beside it. An index whose jackknife does not vary has the interval NaN and gives a DegenerateDataWarning. A second call of the method adds its draws to those of the calls before, as SciPy's result does: the intervals, the deviations and the distributions are of all of them, and bootstrap(n_resamples=20) followed by bootstrap(n_resamples=30) ends where bootstrap(n_resamples=50) does. The draws come from a counter-based stream of a fixed seed, so the same calls always answer the same, on every device; rng is another seed. Example: sobol_indices(func='ishigami', n=1024, dists=dists).bootstrap().first_order.confidence_interval.low.
 
 - `f_A`: an array (F64).
 - `f_B`: an array (F64).
 - `f_AB`: an array (F64).
-- `n` (required): The number of points, a power of 2.
-- `func` (default `nothing`): Only None: SciPy's function or dictionary is f_A, f_B and f_AB here.
-- `dists` (default `nothing`): Only None: the variables' distributions, which SciPy needs to make the points for a function.
-- `method` (default `"saltelli_2010"`): The estimators: 'saltelli_2010'.
-- `rng` (default `nothing`): Only None: nothing is drawn here.
+- `first_order_drawn`: an array (F64), optional.
+- `total_order_drawn`: an array (F64), optional.
+- `confidence_level` (default `0.95`): The confidence level of the intervals.
+- `n_resamples` (default `999`): The number of resamples to draw; 0 forms the intervals from the earlier draws alone.
+- `rng` (default `nothing`): The seed of the counter-based stream; None is a fixed seed, so a call always answers the same. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
-Returns its output, or a NamedTuple of its outputs by name (first_order, total_order).
+Returns its output, or a NamedTuple of its outputs by name (first_order_low, first_order_high, first_order_distribution, first_order_error, total_order_low, total_order_high, total_order_distribution, total_order_error).
 """
-sobol_indices(f_A, f_B, f_AB; n, func = Mojolearn._UNSET, dists = Mojolearn._UNSET, method = Mojolearn._UNSET, rng = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_sobol_indices, (f_A = f_A, f_B = f_B, f_AB = f_AB), (n = n, func = func, dists = dists, method = method, rng = rng, device = device), kwargs)
+sobol_indices_bootstrap(f_A, f_B, f_AB; confidence_level = Mojolearn._UNSET, n_resamples = Mojolearn._UNSET, first_order_drawn = nothing, total_order_drawn = nothing, rng = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_sobol_indices_bootstrap, (f_A = f_A, f_B = f_B, f_AB = f_AB, first_order_drawn = first_order_drawn, total_order_drawn = total_order_drawn), (confidence_level = confidence_level, n_resamples = n_resamples, rng = rng, device = device), kwargs)
 
 """
     tukey_hsd(samples; equal_var, device, kwargs...)
@@ -34080,7 +35155,7 @@ Probability density of a distribution made here (scipy.stats' X.pdf(x)), float64
 - `x`: an array (F64).
 - `loc`: an array (F64), optional.
 - `scale`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: the logarithm by its formula, the density as the exponential of it. 'formula': the quantity's own formula (the density's only for a base distribution, at most shifted and scaled). 'logexp': the density as the exponential of its logarithm, or the logarithm of the density, which is minus infinity where the density is too small for a float64 number.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34096,7 +35171,7 @@ Logarithm of the density of a distribution made here (scipy.stats' X.logpdf(x)),
 - `x`: an array (F64).
 - `loc`: an array (F64), optional.
 - `scale`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: the logarithm by its formula, the density as the exponential of it. 'formula': the quantity's own formula (the density's only for a base distribution, at most shifted and scaled). 'logexp': the density as the exponential of its logarithm, or the logarithm of the density, which is minus infinity where the density is too small for a float64 number.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34111,7 +35186,7 @@ Probability of each point under a discrete distribution made here (scipy.stats' 
 - `law`: an array (F64).
 - `x`: an array (F64).
 - `loc`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: the logarithm by its formula, the density as the exponential of it. 'formula': the quantity's own formula (the density's only for a base distribution, at most shifted and scaled). 'logexp': the density as the exponential of its logarithm, or the logarithm of the density, which is minus infinity where the density is too small for a float64 number.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34126,7 +35201,7 @@ Logarithm of the probability of each point under a discrete distribution made he
 - `law`: an array (F64).
 - `x`: an array (F64).
 - `loc`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: the logarithm by its formula, the density as the exponential of it. 'formula': the quantity's own formula (the density's only for a base distribution, at most shifted and scaled). 'logexp': the density as the exponential of its logarithm, or the logarithm of the density, which is minus infinity where the density is too small for a float64 number.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34143,7 +35218,7 @@ Cumulative distribution function of a distribution made here (scipy.stats' X.cdf
 - `y`: an array (F64), optional.
 - `loc`: an array (F64), optional.
 - `scale`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: by the formula, between two arguments by subtraction. 'formula': the quantity's own formula. 'logexp': the exponential of its logarithm, or the logarithm of the probability. 'complement': 1 less the upper tail, which loses a small lower tail. 'subtraction' (of two arguments only): the difference of the tails at each, from the smaller ones.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34160,7 +35235,7 @@ Logarithm of distribution_cdf (scipy.stats' X.logcdf(x, y=None)), float64, right
 - `y`: an array (F64), optional.
 - `loc`: an array (F64), optional.
 - `scale`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: by the formula, between two arguments by subtraction. 'formula': the quantity's own formula. 'logexp': the exponential of its logarithm, or the logarithm of the probability. 'complement': 1 less the upper tail, which loses a small lower tail. 'subtraction' (of two arguments only): the difference of the tails at each, from the smaller ones.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34170,14 +35245,14 @@ distribution_logcdf(law, x; y = nothing, loc = nothing, scale = nothing, method 
 """
     distribution_ccdf(law, x; y, loc, scale, method, device, kwargs...)
 
-Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, never formed as 1 less the other. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.75.
+Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.75.
 
 - `law`: an array (F64).
 - `x`: an array (F64).
 - `y`: an array (F64), optional.
 - `loc`: an array (F64), optional.
 - `scale`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: by the formula, with two arguments by addition. 'formula': the quantity's own formula. 'logexp': the exponential of its logarithm, or the logarithm of the probability. 'complement': 1 less the lower tail, which loses a small upper tail. 'addition' (of two arguments only): the lower tail at the first and the upper tail at the second.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34194,7 +35269,7 @@ Logarithm of distribution_ccdf (scipy.stats' X.logccdf(x, y=None)), float64, rig
 - `y`: an array (F64), optional.
 - `loc`: an array (F64), optional.
 - `scale`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: by the formula, with two arguments by addition. 'formula': the quantity's own formula. 'logexp': the exponential of its logarithm, or the logarithm of the probability. 'complement': 1 less the lower tail, which loses a small upper tail. 'addition' (of two arguments only): the lower tail at the first and the upper tail at the second.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34210,7 +35285,7 @@ Inverse of the cumulative distribution function (scipy.stats' X.icdf(p)), float6
 - `p`: an array (F64).
 - `loc`: an array (F64), optional.
 - `scale`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: in closed form where there is one, else by the search. 'formula': the closed form (refused where there is none). 'complement': the other tail's inverse of 1 less the probability, which loses a small probability. 'inversion': the search for the value whose probability is reached.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34224,7 +35299,7 @@ Inverse of the logarithm of the cumulative distribution function (scipy.stats' X
 
 - `law`: an array (F64).
 - `logp`: an array (F64).
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed: None or 'inversion', the search for the value whose probability is reached; 'complement', the other tail's inverse of the logarithm of 1 less the probability, which loses a small probability.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34240,7 +35315,7 @@ Inverse of the complementary cumulative distribution function (scipy.stats' X.ic
 - `p`: an array (F64).
 - `loc`: an array (F64), optional.
 - `scale`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: in closed form where there is one, else by the search. 'formula': the closed form (refused where there is none). 'complement': the other tail's inverse of 1 less the probability, which loses a small probability. 'inversion': the search for the value whose probability is reached.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34254,7 +35329,7 @@ Inverse of the logarithm of the complementary cumulative distribution function (
 
 - `law`: an array (F64).
 - `logp`: an array (F64).
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed: None or 'inversion', the search for the value whose probability is reached; 'complement', the other tail's inverse of the logarithm of 1 less the probability, which loses a small probability.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34267,7 +35342,7 @@ distribution_ilogccdf(law, logp; method = Mojolearn._UNSET, device = Mojolearn._
 The value at which the density (a discrete distribution's probability) is largest (scipy.stats' X.mode()), float64. Known for the common base distributions, shifted and scaled; else the densest of 129 quantiles, refined 22 times between its neighbours, to about the square root of the float64 precision, as a maximum allows. Example: of the law of normal_distribution(2, 1) it is 2.
 
 - `law`: an array (F64).
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: the known mode where there is one, else the search. 'formula': the known mode (refused where there is none). 'optimization': the search among the quantiles.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34282,7 +35357,7 @@ The median of a distribution made here (scipy.stats' X.median()), float64: distr
 - `law`: an array (F64).
 - `loc`: an array (F64), optional.
 - `scale`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed: None or 'icdf', the inverse of the distribution function at 1/2.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34297,7 +35372,7 @@ The mean of a distribution made here (scipy.stats' X.mean()), float64: in closed
 - `law`: an array (F64).
 - `loc`: an array (F64), optional.
 - `scale`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: in closed form where there is one, else by quadrature. 'formula': the closed form of a base distribution (refused where there is none). 'quadrature': the integral of the values over their probabilities, for a discrete distribution the sum over its numbers.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34312,7 +35387,7 @@ The variance of a distribution made here (scipy.stats' X.variance()), float64, c
 - `law`: an array (F64).
 - `loc`: an array (F64), optional.
 - `scale`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: in closed form where there is one, else by quadrature. 'formula': the closed form of a base distribution (refused where there is none). 'quadrature': the integral of the squared distance from the mean over the probabilities, for a discrete distribution the sum over its numbers.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34327,7 +35402,7 @@ The standard deviation of a distribution made here (scipy.stats' X.standard_devi
 - `law`: an array (F64).
 - `loc`: an array (F64), optional.
 - `scale`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: in closed form where there is one, else by quadrature. 'formula': the closed form of a base distribution (refused where there is none). 'quadrature': the integral of the squared distance from the mean over the probabilities, for a discrete distribution the sum over its numbers.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34340,7 +35415,7 @@ distribution_standard_deviation(law; loc = nothing, scale = nothing, method = Mo
 The skewness of a distribution made here (scipy.stats' X.skewness()), float64: its third standardized moment. Example: of any normal law it is 0.
 
 - `law`: an array (F64).
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None or 'normalize': the central moment over the standard deviation to its order. 'formula': the closed form of a base distribution, at most shifted and scaled (refused for any other).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34353,7 +35428,7 @@ distribution_skewness(law; method = Mojolearn._UNSET, device = Mojolearn._UNSET,
 The kurtosis of a distribution made here (scipy.stats' X.kurtosis(convention='non-excess')), float64: its fourth standardized moment, or with 'excess' that less 3. Example: of any normal law it is 3.
 
 - `law`: an array (F64).
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None or 'normalize': the central moment over the standard deviation to its order. 'formula': the closed form of a base distribution, at most shifted and scaled (refused for any other).
 - `convention` (default `"non-excess"`): 'non-excess', where a normal distribution has 3, or 'excess', where it has 0.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -34371,7 +35446,7 @@ A moment of a distribution made here (scipy.stats' X.moment(order=1, kind='raw')
 - `scale`: an array (F64), optional.
 - `order` (default `1`): The order of the moment, a whole number from 0.
 - `kind` (default `"raw"`): 'raw', 'central' or 'standardized'.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: in closed form where there is one, else by quadrature; a standardized moment by 'normalize'. 'formula': the closed form of a base distribution (refused where there is none). 'general': the moments every distribution shares, of order 0, the central one of order 1, the standardized ones of order 1 and 2. 'normalize': a standardized moment as the central one over the standard deviation to its order. 'quadrature': a raw or central moment as the integral over the probabilities, for a discrete distribution the sum over its numbers.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34386,7 +35461,7 @@ The differential entropy of a distribution made here, or a discrete one's entrop
 - `law`: an array (F64).
 - `loc`: an array (F64), optional.
 - `scale`: an array (F64), optional.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed. None: in closed form where there is one, else by quadrature. 'formula': the closed form of one base distribution (refused where there is none). 'quadrature': the integral of minus the density's logarithm over the probabilities, for a discrete distribution the sum over its numbers.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34399,7 +35474,7 @@ distribution_entropy(law; loc = nothing, scale = nothing, method = Mojolearn._UN
 The logarithm of distribution_entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm SciPy answers as a complex number. Example: of the law of logistic_distribution() it is log 2.
 
 - `law`: an array (F64).
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How it is computed: None or 'logexp', the logarithm of the entropy.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -34427,7 +35502,7 @@ Random draws from a distribution made here (scipy.stats' X.sample(shape=(), rng=
 
 - `law`: an array (F64).
 - `shape` (default `nothing`): The shape of the draws; None is one draw for each of the distribution's parameters.
-- `method` (default `nothing`): Only None: every method has one way to be computed, the same on every device.
+- `method` (default `nothing`): How a draw is made: None or 'inverse_transform', a uniform number through the inverse of the distribution function.
 - `rng` (default `nothing`): The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new seed at every call). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -36231,18 +37306,19 @@ Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue).
 poisson_means_test(; k1, n1, k2, n2, diff = Mojolearn._UNSET, alternative = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_poisson_means_test, NamedTuple(), (k1 = k1, n1 = n1, k2 = k2, n2 = n2, diff = diff, alternative = alternative, device = device), kwargs)
 
 """
-    logrank(x, y; alternative, device, kwargs...)
+    logrank(x, y; alternative, censored, device, kwargs...)
 
-Log-rank test of two samples of survival times without censored ones (scipy.stats.logrank): the deaths in x less those expected if both samples had one survival function, over the root of their variance, against the normal distribution. For right-censored times use logrank_test, which takes durations with their event flags. Example: logrank([1, 2], [3, 4]) has statistic 7 / sqrt(17) = 1.6977.
+Log-rank test of two samples of survival times (scipy.stats.logrank): the deaths in x less those expected if both samples had one survival function, over the root of their variance, against the normal distribution. x and y are times, or each a CensoredData with right-censored times: a subject lost at a time is at risk up to it and at it. logrank_test takes durations with event flags, weights and groups. Example: logrank([1, 2], [3, 4]) has statistic 7 / sqrt(17) = 1.6977.
 
 - `x`: an array (F64).
 - `y`: an array (F64).
 - `alternative` (default `"two-sided"`): The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+- `censored` (default `false`): Whether a sample of two axes is the rows (low, high) of a CensoredData (its `interval`): equal ends are a known time, an infinite upper end a right-censored one. In Python a CensoredData given as x or y says so itself.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (statistic, pvalue).
 """
-logrank(x, y; alternative = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_logrank, (x = x, y = y), (alternative = alternative, device = device), kwargs)
+logrank(x, y; alternative = Mojolearn._UNSET, censored = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_logrank, (x = x, y = y), (alternative = alternative, censored = censored, device = device), kwargs)
 
 """
     Covariance(parts; device)
@@ -42929,74 +44005,74 @@ end # @eval StatsDirichlet
 @eval StatsDirichletMultinomial begin
 
 """
-    pmf(x, alpha; n, device, kwargs...)
+    pmf(x, alpha, n; device, kwargs...)
 
 Probability mass of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.pmf), float64; 0 for counts that do not add up to n. The same bits come out on the CPU and on every GPU. Example: stats.dirichlet_multinomial.pmf([1, 1], [1, 1], 2) is 1/3.
 
 - `x`: an array (F64).
 - `alpha`: an array (F64).
-- `n` (required): The number of trials, a non-negative whole number.
+- `n`: an array (F64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-pmf(x, alpha; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_dirichlet_multinomial_pmf, (x = x, alpha = alpha), (n = n, device = device), kwargs)
+pmf(x, alpha, n; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_dirichlet_multinomial_pmf, (x = x, alpha = alpha, n = n), (device = device,), kwargs)
 
 """
-    logpmf(x, alpha; n, device, kwargs...)
+    logpmf(x, alpha, n; device, kwargs...)
 
 Logarithm of the probability mass of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.logpmf), float64. The same bits come out on the CPU and on every GPU. Example: stats.dirichlet_multinomial.logpmf([1, 1], [1, 1], 2) is -log(3).
 
 - `x`: an array (F64).
 - `alpha`: an array (F64).
-- `n` (required): The number of trials, a non-negative whole number.
+- `n`: an array (F64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-logpmf(x, alpha; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_dirichlet_multinomial_logpmf, (x = x, alpha = alpha), (n = n, device = device), kwargs)
+logpmf(x, alpha, n; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_dirichlet_multinomial_logpmf, (x = x, alpha = alpha, n = n), (device = device,), kwargs)
 
 """
-    mean(alpha; n, device, kwargs...)
+    mean(alpha, n; device, kwargs...)
 
 Mean of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.mean), float64. Example: stats.dirichlet_multinomial.mean([1, 1], 2) is [1, 1].
 
 - `alpha`: an array (F64).
-- `n` (required): The number of trials, a non-negative whole number.
+- `n`: an array (F64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-mean(alpha; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_dirichlet_multinomial_mean, (alpha = alpha,), (n = n, device = device), kwargs)
+mean(alpha, n; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_dirichlet_multinomial_mean, (alpha = alpha, n = n), (device = device,), kwargs)
 
 """
-    var(alpha; n, device, kwargs...)
+    var(alpha, n; device, kwargs...)
 
 Variance of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.var), float64. Example: stats.dirichlet_multinomial.var([1, 1], 2) is [2/3, 2/3].
 
 - `alpha`: an array (F64).
-- `n` (required): The number of trials, a non-negative whole number.
+- `n`: an array (F64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-var(alpha; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_dirichlet_multinomial_var, (alpha = alpha,), (n = n, device = device), kwargs)
+var(alpha, n; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_dirichlet_multinomial_var, (alpha = alpha, n = n), (device = device,), kwargs)
 
 """
-    cov(alpha; n, device, kwargs...)
+    cov(alpha, n; device, kwargs...)
 
 Covariance matrix of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.cov), float64. Example: stats.dirichlet_multinomial.cov([1, 1], 2) is [[2/3, -2/3], [-2/3, 2/3]].
 
 - `alpha`: an array (F64).
-- `n` (required): The number of trials, a non-negative whole number.
+- `n`: an array (F64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-cov(alpha; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_dirichlet_multinomial_cov, (alpha = alpha,), (n = n, device = device), kwargs)
+cov(alpha, n; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_dirichlet_multinomial_cov, (alpha = alpha, n = n), (device = device,), kwargs)
 
 """
-    Frozen(alpha; n, device)
+    Frozen(alpha, n; device)
 
 The frozen form of `stats.dirichlet_multinomial` (scipy.stats' frozen distribution): it holds the arguments and each method of this module that takes a `d::Frozen` first is the function of that name called with them (the same call, so the same answer, bit for bit). Methods: pmf(d, x), logpmf(d, x), mean(d), var(d), cov(d).
 """
@@ -43005,7 +44081,7 @@ struct Frozen
     kwargs::NamedTuple
     Frozen(::Val{:held}, args::Tuple, kwargs::NamedTuple) = new(args, kwargs)
 end
-Frozen(alpha; n, device = Mojolearn._UNSET) = Frozen(Val(:held), (alpha,), (n = n, device = device))
+Frozen(alpha, n; device = Mojolearn._UNSET) = Frozen(Val(:held), (alpha, n), (device = device,))
 
 pmf(d::Frozen, x) = pmf(x, d.args...; d.kwargs...)
 logpmf(d::Frozen, x) = logpmf(x, d.args...; d.kwargs...)
@@ -43525,7 +44601,7 @@ Estimate of the parameters of the double Pareto lognormal distribution from data
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
 - `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
 - `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, at most five of the six parameters, matched by the search on their squared relative errors (refused where one is not finite, as at the start a = 1: give a larger starting guess).
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as parameters are free, up to all six, matched by the search on their squared relative errors (refused where one is not finite, as at the start a = 1: give a larger starting guess).
 - `censored` (default `false`): Whether the data are the rows (low, high) of a CensoredData (its `interval`): equal ends are a known value, an infinite end one known only to lie on that side, two finite ends one known to lie between. In Python a CensoredData given as data says so itself.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -48198,7 +49274,7 @@ Estimate of the parameters of the Gauss hypergeometric distribution from data, a
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
 - `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
 - `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, at most five of the six parameters, matched by the search on their squared relative errors.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as parameters are free, up to all six, matched by the search on their squared relative errors.
 - `censored` (default `false`): Whether the data are the rows (low, high) of a CensoredData (its `interval`): equal ends are a known value, an infinite end one known only to lie on that side, two finite ends one known to lie between. In Python a CensoredData given as data says so itself.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -64835,89 +65911,89 @@ end # @eval StatsMoyal
 @eval StatsMultinomial begin
 
 """
-    pmf(x, p; n, device, kwargs...)
+    pmf(x, n, p; device, kwargs...)
 
 Probability mass of the multinomial distribution (scipy.stats.multinomial.pmf), float64; 0 for counts that do not add up to n. The same bits come out on the CPU and on every GPU. Example: stats.multinomial.pmf([1, 1], 2, [0.25, 0.75]) is 0.375.
 
 - `x`: an array (F64).
+- `n`: an array (F64).
 - `p`: an array (F64).
-- `n` (required): The number of trials; a negative one makes the answers NaN.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-pmf(x, p; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multinomial_pmf, (x = x, p = p), (n = n, device = device), kwargs)
+pmf(x, n, p; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multinomial_pmf, (x = x, n = n, p = p), (device = device,), kwargs)
 
 """
-    logpmf(x, p; n, device, kwargs...)
+    logpmf(x, n, p; device, kwargs...)
 
 Logarithm of the probability mass of the multinomial distribution (scipy.stats.multinomial.logpmf), float64. The same bits come out on the CPU and on every GPU. Example: stats.multinomial.logpmf([1, 1], 2, [0.25, 0.75]) is log(0.375).
 
 - `x`: an array (F64).
+- `n`: an array (F64).
 - `p`: an array (F64).
-- `n` (required): The number of trials; a negative one makes the answers NaN.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-logpmf(x, p; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multinomial_logpmf, (x = x, p = p), (n = n, device = device), kwargs)
+logpmf(x, n, p; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multinomial_logpmf, (x = x, n = n, p = p), (device = device,), kwargs)
 
 """
-    rvs(p; n, size, random_state, device, kwargs...)
+    rvs(n, p; size, random_state, device, kwargs...)
 
 Random draws from the multinomial distribution (scipy.stats.multinomial.rvs): each outcome's count is the binomial quantile, given the counts before it, of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.multinomial.rvs(10, [0.5, 0.5], random_state=0) gives two counts that add up to 10.
 
+- `n`: an array (F64).
 - `p`: an array (F64).
-- `n` (required): The number of trials; a negative one makes the answers NaN.
 - `size` (default `nothing`): The number of draws, or their shape; None is one draw without an axis of its own.
 - `random_state` (default `nothing`): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-rvs(p; n, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multinomial_rvs, (p = p,), (n = n, size = size, random_state = random_state, device = device), kwargs)
+rvs(n, p; size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multinomial_rvs, (n = n, p = p), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    entropy(p; n, device, kwargs...)
+    entropy(n, p; device, kwargs...)
 
 Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).
 
+- `n`: an array (F64).
 - `p`: an array (F64).
-- `n` (required): The number of trials; a negative one makes the answers NaN.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-entropy(p; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multinomial_entropy, (p = p,), (n = n, device = device), kwargs)
+entropy(n, p; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multinomial_entropy, (n = n, p = p), (device = device,), kwargs)
 
 """
-    mean(p; n, device, kwargs...)
+    mean(n, p; device, kwargs...)
 
 Mean of the multinomial distribution (scipy.stats.multinomial.mean): n p, float64. Example: stats.multinomial.mean(2, [0.25, 0.75]) is [0.5, 1.5].
 
+- `n`: an array (F64).
 - `p`: an array (F64).
-- `n` (required): The number of trials; a negative one makes the answers NaN.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-mean(p; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multinomial_mean, (p = p,), (n = n, device = device), kwargs)
+mean(n, p; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multinomial_mean, (n = n, p = p), (device = device,), kwargs)
 
 """
-    cov(p; n, device, kwargs...)
+    cov(n, p; device, kwargs...)
 
 Covariance matrix of the multinomial distribution (scipy.stats.multinomial.cov), float64. Example: stats.multinomial.cov(2, [0.25, 0.75]) is [[0.375, -0.375], [-0.375, 0.375]].
 
+- `n`: an array (F64).
 - `p`: an array (F64).
-- `n` (required): The number of trials; a negative one makes the answers NaN.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-cov(p; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multinomial_cov, (p = p,), (n = n, device = device), kwargs)
+cov(n, p; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multinomial_cov, (n = n, p = p), (device = device,), kwargs)
 
 """
-    Frozen(p; n, device)
+    Frozen(n, p; device)
 
 The frozen form of `stats.multinomial` (scipy.stats' frozen distribution): it holds the arguments and each method of this module that takes a `d::Frozen` first is the function of that name called with them (the same call, so the same answer, bit for bit). Methods: pmf(d, x), logpmf(d, x), rvs(d; ...), entropy(d), mean(d), cov(d).
 """
@@ -64926,7 +66002,7 @@ struct Frozen
     kwargs::NamedTuple
     Frozen(::Val{:held}, args::Tuple, kwargs::NamedTuple) = new(args, kwargs)
 end
-Frozen(p; n, device = Mojolearn._UNSET) = Frozen(Val(:held), (p,), (n = n, device = device))
+Frozen(n, p; device = Mojolearn._UNSET) = Frozen(Val(:held), (n, p), (device = device,))
 
 pmf(d::Frozen, x) = pmf(x, d.args...; d.kwargs...)
 logpmf(d::Frozen, x) = logpmf(x, d.args...; d.kwargs...)
@@ -64940,89 +66016,89 @@ end # @eval StatsMultinomial
 @eval StatsMultivariateHypergeom begin
 
 """
-    pmf(x, m; n, device, kwargs...)
+    pmf(x, m, n; device, kwargs...)
 
 Probability mass of the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.pmf), float64; 0 for numbers that do not add up to n. The same bits come out on the CPU and on every GPU. Example: stats.multivariate_hypergeom.pmf([1, 1], [2, 2], 2) is 2/3.
 
 - `x`: an array (F64).
 - `m`: an array (F64).
-- `n` (required): The number of objects drawn; a negative one, or more than there are, makes the answers NaN.
+- `n`: an array (F64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-pmf(x, m; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multivariate_hypergeom_pmf, (x = x, m = m), (n = n, device = device), kwargs)
+pmf(x, m, n; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multivariate_hypergeom_pmf, (x = x, m = m, n = n), (device = device,), kwargs)
 
 """
-    logpmf(x, m; n, device, kwargs...)
+    logpmf(x, m, n; device, kwargs...)
 
 Logarithm of the probability mass of the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.logpmf), float64. The same bits come out on the CPU and on every GPU. Example: stats.multivariate_hypergeom.logpmf([1, 1], [2, 2], 2) is log(2/3).
 
 - `x`: an array (F64).
 - `m`: an array (F64).
-- `n` (required): The number of objects drawn; a negative one, or more than there are, makes the answers NaN.
+- `n`: an array (F64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-logpmf(x, m; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multivariate_hypergeom_logpmf, (x = x, m = m), (n = n, device = device), kwargs)
+logpmf(x, m, n; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multivariate_hypergeom_logpmf, (x = x, m = m, n = n), (device = device,), kwargs)
 
 """
-    rvs(m; n, size, random_state, device, kwargs...)
+    rvs(m, n; size, random_state, device, kwargs...)
 
 Random draws from the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.rvs): each kind's number is the hypergeometric quantile, given the numbers before it, of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.multivariate_hypergeom.rvs([3, 5], 4, random_state=0) gives two numbers that add up to 4.
 
 - `m`: an array (F64).
-- `n` (required): The number of objects drawn; a negative one, or more than there are, makes the answers NaN.
+- `n`: an array (F64).
 - `size` (default `nothing`): The number of draws, or their shape; None is one draw without an axis of its own.
 - `random_state` (default `nothing`): The seed of the draws; None is a fixed seed, the same draws on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-rvs(m; n, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multivariate_hypergeom_rvs, (m = m,), (n = n, size = size, random_state = random_state, device = device), kwargs)
+rvs(m, n; size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multivariate_hypergeom_rvs, (m = m, n = n), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    mean(m; n, device, kwargs...)
+    mean(m, n; device, kwargs...)
 
 Mean of the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.mean), float64. Example: stats.multivariate_hypergeom.mean([2, 2], 2) is [1, 1].
 
 - `m`: an array (F64).
-- `n` (required): The number of objects drawn; a negative one, or more than there are, makes the answers NaN.
+- `n`: an array (F64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-mean(m; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multivariate_hypergeom_mean, (m = m,), (n = n, device = device), kwargs)
+mean(m, n; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multivariate_hypergeom_mean, (m = m, n = n), (device = device,), kwargs)
 
 """
-    var(m; n, device, kwargs...)
+    var(m, n; device, kwargs...)
 
 Variance of the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.var), float64. Example: stats.multivariate_hypergeom.var([2, 2], 2) is [1/3, 1/3].
 
 - `m`: an array (F64).
-- `n` (required): The number of objects drawn; a negative one, or more than there are, makes the answers NaN.
+- `n`: an array (F64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-var(m; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multivariate_hypergeom_var, (m = m,), (n = n, device = device), kwargs)
+var(m, n; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multivariate_hypergeom_var, (m = m, n = n), (device = device,), kwargs)
 
 """
-    cov(m; n, device, kwargs...)
+    cov(m, n; device, kwargs...)
 
 Covariance matrix of the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.cov), float64. Example: stats.multivariate_hypergeom.cov([2, 2], 2) is [[1/3, -1/3], [-1/3, 1/3]].
 
 - `m`: an array (F64).
-- `n` (required): The number of objects drawn; a negative one, or more than there are, makes the answers NaN.
+- `n`: an array (F64).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-cov(m; n, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multivariate_hypergeom_cov, (m = m,), (n = n, device = device), kwargs)
+cov(m, n; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_multivariate_hypergeom_cov, (m = m, n = n), (device = device,), kwargs)
 
 """
-    Frozen(m; n, device)
+    Frozen(m, n; device)
 
 The frozen form of `stats.multivariate_hypergeom` (scipy.stats' frozen distribution): it holds the arguments and each method of this module that takes a `d::Frozen` first is the function of that name called with them (the same call, so the same answer, bit for bit). Methods: pmf(d, x), logpmf(d, x), rvs(d; ...), mean(d), var(d), cov(d).
 """
@@ -65031,7 +66107,7 @@ struct Frozen
     kwargs::NamedTuple
     Frozen(::Val{:held}, args::Tuple, kwargs::NamedTuple) = new(args, kwargs)
 end
-Frozen(m; n, device = Mojolearn._UNSET) = Frozen(Val(:held), (m,), (n = n, device = device))
+Frozen(m, n; device = Mojolearn._UNSET) = Frozen(Val(:held), (m, n), (device = device,))
 
 pmf(d::Frozen, x) = pmf(x, d.args...; d.kwargs...)
 logpmf(d::Frozen, x) = logpmf(x, d.args...; d.kwargs...)
@@ -80286,6 +81362,304 @@ l1_min_c(X, y; loss = Mojolearn._UNSET, fit_intercept = Mojolearn._UNSET, interc
 
 end # @eval Svm
 
+@eval Tree begin
+
+"""
+    export_text(; decision_tree, feature_names, class_names, max_depth, spacing, decimals, show_weights, kwargs...)
+
+The rules of a fitted decision tree as indented text, as sklearn.tree.export_text. Example: export_text(DecisionTreeClassifier(max_depth=1).fit(X, y), feature_names=['petal width']) starts '|--- petal width <= 0.80'.
+
+- `decision_tree` (required): A fitted DecisionTreeClassifier, DecisionTreeRegressor, ExtraTreeClassifier or ExtraTreeRegressor.
+- `feature_names` (default `nothing`): The name of each feature, n_features of them; None numbers them.
+- `class_names` (default `nothing`): The names of the classes, in classes_' order; None writes classes_. A regressor's are not read.
+- `max_depth` (default `10`): The levels written; a deeper branch is one line that says its depth.
+- `spacing` (default `3`): The characters between two levels.
+- `decimals` (default `2`): The decimals of every number.
+- `show_weights` (default `false`): Also write each leaf's class weights.
+
+Returns its output, or a NamedTuple of its outputs by name (report).
+"""
+export_text(; decision_tree, feature_names = Mojolearn._UNSET, class_names = Mojolearn._UNSET, max_depth = Mojolearn._UNSET, spacing = Mojolearn._UNSET, decimals = Mojolearn._UNSET, show_weights = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_tree_export_text, NamedTuple(), (decision_tree = decision_tree, feature_names = feature_names, class_names = class_names, max_depth = max_depth, spacing = spacing, decimals = decimals, show_weights = show_weights), kwargs)
+
+"""
+    export_graphviz(; decision_tree, out_file, max_depth, feature_names, class_names, label, filled, leaves_parallel, impurity, node_ids, proportion, rotate, rounded, special_characters, precision, fontname, kwargs...)
+
+A fitted decision tree in Graphviz's DOT language, as sklearn.tree.export_graphviz. Returns the text, or writes it to out_file and returns None. Draw it with Graphviz: dot -Tpng tree.dot -o tree.png.
+
+- `decision_tree` (required): A fitted DecisionTreeClassifier, DecisionTreeRegressor, ExtraTreeClassifier or ExtraTreeRegressor.
+- `out_file` (default `nothing`): The file to write; None returns the text.
+- `max_depth` (default `nothing`): The levels drawn; None draws the whole tree.
+- `feature_names` (default `nothing`): The name of each feature, n_features of them; None numbers them.
+- `class_names` (default `nothing`): The names of the classes, in classes_' order; True writes y[0], y[1] ..; None writes none.
+- `label` (default `"all"`): Which nodes say what their numbers are: 'all', 'root' or 'none'.
+- `filled` (default `false`): Colour the nodes by their class, or a regressor's value.
+- `leaves_parallel` (default `false`): Draw every leaf at the bottom.
+- `impurity` (default `true`): Write each node's impurity.
+- `node_ids` (default `false`): Write each node's number.
+- `proportion` (default `false`): Write shares in place of counts.
+- `rotate` (default `false`): Draw from left to right.
+- `rounded` (default `false`): Draw boxes with round corners.
+- `special_characters` (default `false`): Write subscripts and the sign for at most, for output that is not PostScript.
+- `precision` (default `3`): The decimals of every number.
+- `fontname` (default `"helvetica"`): The font of the text.
+
+Returns its output, or a NamedTuple of its outputs by name (dot_data).
+"""
+export_graphviz(; decision_tree, out_file = Mojolearn._UNSET, max_depth = Mojolearn._UNSET, feature_names = Mojolearn._UNSET, class_names = Mojolearn._UNSET, label = Mojolearn._UNSET, filled = Mojolearn._UNSET, leaves_parallel = Mojolearn._UNSET, impurity = Mojolearn._UNSET, node_ids = Mojolearn._UNSET, proportion = Mojolearn._UNSET, rotate = Mojolearn._UNSET, rounded = Mojolearn._UNSET, special_characters = Mojolearn._UNSET, precision = Mojolearn._UNSET, fontname = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_tree_export_graphviz, NamedTuple(), (decision_tree = decision_tree, out_file = out_file, max_depth = max_depth, feature_names = feature_names, class_names = class_names, label = label, filled = filled, leaves_parallel = leaves_parallel, impurity = impurity, node_ids = node_ids, proportion = proportion, rotate = rotate, rounded = rounded, special_characters = special_characters, precision = precision, fontname = fontname), kwargs)
+
+end # @eval Tree
+
+@eval Utils begin
+
+"""
+    gen_batches(; n, batch_size, min_batch_size, device, kwargs...)
+
+Cut the numbers 0 to n - 1 into consecutive batches of batch_size, as sklearn.utils.gen_batches. Returns an int64 array of one row [start, stop) a batch, counted from 0 (scikit-learn generates slice objects). The last batch may be smaller; with min_batch_size a rest below it joins the batch before it. Example: gen_batches(7, 3) is [[0, 3], [3, 6], [6, 7]]; gen_batches(7, 3, min_batch_size=2) is [[0, 3], [3, 7]].
+
+- `n` (required): The size of the sequence to cut.
+- `batch_size` (required): The size of a batch, at least 1.
+- `min_batch_size` (default `0`): The least size of the last batch.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (slices).
+"""
+gen_batches(; n, batch_size, min_batch_size = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_gen_batches, NamedTuple(), (n = n, batch_size = batch_size, min_batch_size = min_batch_size, device = device), kwargs)
+
+"""
+    gen_even_slices(; n, n_packs, n_samples, device, kwargs...)
+
+Cut the numbers 0 to n - 1 into n_packs consecutive slices whose sizes differ by at most one, the larger first, as sklearn.utils.gen_even_slices. Returns an int64 array of one row [start, stop) a slice, counted from 0 (scikit-learn generates slice objects); an empty slice is left out. Example: gen_even_slices(10, 3) is [[0, 4], [4, 7], [7, 10]].
+
+- `n` (required): The size of the sequence to cut.
+- `n_packs` (required): The number of slices.
+- `n_samples` (default `nothing`): The largest stop: a slice that would pass it ends there.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (slices).
+"""
+gen_even_slices(; n, n_packs, n_samples = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_gen_even_slices, NamedTuple(), (n = n, n_packs = n_packs, n_samples = n_samples, device = device), kwargs)
+
+"""
+    compute_class_weight(classes, y; class_weight, sample_weight, device, kwargs...)
+
+The weight of each class, as sklearn.utils.compute_class_weight (and sklearn.utils.class_weight's): with 'balanced' n_samples / (n_classes * count), or with sample_weight the total weight over n_classes times the class's weight; with a dict its values. The classifiers' own class_weight uses the same rule. Returns float64, one weight per entry of classes. Labels are numbers or text. Example: compute_class_weight('balanced', classes=[0, 1], y=[1, 1, 1, 1, 0, 0]) is [1.5, 0.75]. Raises ValueError, in scikit-learn's words, when y holds a class that classes does not, or a dict names a class that is not there while another has no weight.
+
+- `classes`: an array (labels/text).
+- `y`: an array (labels/text).
+- `sample_weight`: an array (F32), optional.
+- `class_weight` (required): 'balanced': n_samples / (n_classes * the class's count); a dict {class: weight}, 1 for a class it does not name; None: every class weighs 1.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (weight).
+"""
+compute_class_weight(classes, y; class_weight, sample_weight = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_compute_class_weight, (classes = classes, y = y, sample_weight = sample_weight), (class_weight = class_weight, device = device), kwargs)
+
+"""
+    compute_sample_weight(y; class_weight, indices, device, kwargs...)
+
+The weight of each sample from its class, as sklearn.utils.compute_sample_weight: compute_class_weight's weight of the sample's class; with several outputs (a matrix y of numbers, class_weight 'balanced') the product over the outputs. With indices the balanced weights are those of the subsample y[indices], repeated samples counted each time, and a class the subsample does not hold weighs 0. Returns float32 (scikit-learn: float64). A list of dicts, one per output, is not taken: multiply the answers of one call per column. Example: compute_sample_weight('balanced', [1, 1, 1, 1, 0, 0]) is [0.75, 0.75, 0.75, 0.75, 1.5, 1.5].
+
+- `y`: an array (labels/text).
+- `indices`: an array (I64), optional.
+- `class_weight` (required): 'balanced': n_samples / (n_classes * the class's count); a dict {class: weight}, 1 for a class it does not name; None: every class weighs 1.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (sample_weight).
+"""
+compute_sample_weight(y; class_weight, indices = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_compute_sample_weight, (y = y, indices = indices), (class_weight = class_weight, device = device), kwargs)
+
+"""
+    safe_sqr(X; copy, device, kwargs...)
+
+The square of every element, as sklearn.utils.safe_sqr: an array of X's shape, or for a sparse matrix the CSR matrix of the squared stored values. float32 (scikit-learn: X's dtype); X is not changed. Example: safe_sqr([1, 2, 3]) is [1, 4, 9].
+
+- `X`: an array (F32).
+- `copy` (default `true`): True only: X is never changed.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (X).
+"""
+safe_sqr(X; copy = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_safe_sqr, (X = X,), (copy = copy, device = device), kwargs)
+
+"""
+    shuffle(; arrays, random_state, n_samples, device, kwargs...)
+
+Shuffle the rows of one or several arrays in the same order, as sklearn.utils.shuffle: resample without replacement. Each array keeps its dtype. The order comes from Mojolearn's own random stream, so it is not the one scikit-learn draws for the same seed, and an unseeded call gives the same order every time. Example: X, y = shuffle(X, y, random_state=0).
+
+- `arrays`: a list of arrays (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/DATETIME/text), optional.
+- `random_state` (default `nothing`): Seed of the order. None is the fixed seed 0; scikit-learn draws a fresh one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `n_samples` (default `nothing`): The number of rows kept, at most the arrays' own; None keeps them all.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (shuffled).
+"""
+shuffle(; arrays = nothing, random_state = Mojolearn._UNSET, n_samples = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_shuffle, (arrays = arrays,), (random_state = random_state, n_samples = n_samples, device = device), kwargs)
+
+"""
+    murmurhash3_32(; key, seed, positive, kwargs...)
+
+The 32-bit MurmurHash3 (x86) of `key` with `seed`: an int is hashed as its four little-endian int32 bytes, a str by its UTF-8 bytes (bytes as given). Returns a signed int32 value, or with positive=True the same bits as an unsigned value in [0, 2**32).
+
+- `key` (required): The key: an int32 (hashed as its four bytes) or a str / bytes (hashed as its UTF-8 bytes).
+- `seed` (default `0`): The hash's seed, an unsigned 32-bit int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `positive` (default `false`): Answer the hash as an unsigned int (else signed).
+
+Returns its output, or a NamedTuple of its outputs by name (value).
+"""
+murmurhash3_32(; key, seed = Mojolearn._UNSET, positive = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_murmurhash3_32, NamedTuple(), (key = key, seed = seed, positive = positive), kwargs)
+
+end # @eval Utils
+
+@eval UtilsExtmath begin
+
+"""
+    row_norms(X; squared, device, kwargs...)
+
+The Euclidean norm of each row of X, or its square, as sklearn.utils.extmath.row_norms. X may be sparse. Example: row_norms([[3, 4], [0, 2]]) is [5, 2]; with squared=True [25, 4].
+
+- `X`: an array (F32).
+- `squared` (default `false`): Return the squares.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (norms).
+"""
+row_norms(X; squared = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_extmath_row_norms, (X = X,), (squared = squared, device = device), kwargs)
+
+"""
+    squared_norm(x; device, kwargs...)
+
+The square of the Euclidean norm of an array taken as one vector (the Frobenius norm of a matrix), as sklearn.utils.extmath.squared_norm. Example: squared_norm([[1, 2], [3, 4]]) is 30.
+
+- `x`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (norm).
+"""
+squared_norm(x; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_extmath_squared_norm, (x = x,), (device = device,), kwargs)
+
+"""
+    density(w; device, kwargs...)
+
+The share of the entries of w that are not zero, as sklearn.utils.extmath.density: a number between 0 and 1. For a sparse matrix, its stored entries over its size. Example: density([[1, 0], [0, 0]]) is 0.25.
+
+- `w`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (density).
+"""
+density(w; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_extmath_density, (w = w,), (device = device,), kwargs)
+
+"""
+    make_nonnegative(X; min_value, device, kwargs...)
+
+Shift an array so that its least value is min_value, as sklearn.utils.extmath.make_nonnegative; an array whose least value is min_value or more is returned as it is. Example: make_nonnegative([-1, 0, 2]) is [0, 1, 3].
+
+- `X`: an array (F32).
+- `min_value` (default `0`): The least value wanted.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (X).
+"""
+make_nonnegative(X; min_value = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_extmath_make_nonnegative, (X = X,), (min_value = min_value, device = device), kwargs)
+
+"""
+    svd_flip(; u, v, u_based_decision, device, kwargs...)
+
+Settle the signs of a singular value decomposition, as sklearn.utils.extmath.svd_flip: each column of u and the row of v beside it are multiplied by the sign of the entry of largest absolute value in u's column (or, with u_based_decision=False, in v's row), so that entry is positive. The first of equal entries decides. Returns new arrays (u, v), None for one not given. Example: svd_flip([[-1, 0], [0, 1]], [[2, 3], [4, 5]]) is ([[1, 0], [0, 1]], [[-2, -3], [4, 5]]).
+
+- `u`: an array (F32), optional.
+- `v`: an array (F32), optional.
+- `u_based_decision` (default `true`): Let u's columns decide the signs, else v's rows.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (u_adjusted, v_adjusted).
+"""
+svd_flip(; u = nothing, v = nothing, u_based_decision = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_extmath_svd_flip, (u = u, v = v), (u_based_decision = u_based_decision, device = device), kwargs)
+
+"""
+    weighted_mode(a, w; axis, device, kwargs...)
+
+The value whose weights add to the most along an axis, as sklearn.utils.extmath.weighted_mode; the smallest of equals. Returns (vals, score), the axis kept with length one. Values are compared as float32; a NaN is no value. Example: weighted_mode([4, 1, 4, 2, 4, 2], [1, 3, 0.5, 1.5, 1, 2]) is ([2], [3.5]).
+
+- `a`: an array (F32).
+- `w`: an array (F32).
+- `axis` (default `0`): The axis reduced; None takes both arrays as one line.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (vals, score).
+"""
+weighted_mode(a, w; axis = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_extmath_weighted_mode, (a = a, w = w), (axis = axis, device = device), kwargs)
+
+"""
+    cartesian(arrays; out, device, kwargs...)
+
+Every choice of one element from each of several vectors, as sklearn.utils.extmath.cartesian: one row a choice, the last vector's elements running fastest. The elements keep their dtype; vectors of several dtypes give int64 (integers alone) or float64. Example: cartesian(([1, 2, 3], [4, 5], [6, 7])) starts [[1, 4, 6], [1, 4, 7], [1, 5, 6], ...] and has 12 rows.
+
+- `arrays`: a list of arrays (F32/F64/I32/I64).
+- `out` (default `nothing`): Not taken: the answer is a new array.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (product).
+"""
+cartesian(arrays; out = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_extmath_cartesian, (arrays = arrays,), (out = out, device = device), kwargs)
+
+"""
+    safe_sparse_dot(a, b; dense_output, device, kwargs...)
+
+The matrix product a @ b of operands that may be dense or sparse, as sklearn.utils.extmath.safe_sparse_dot. A vector a is a row and a vector b a column, and their axis is left out of the answer. The product of two sparse matrices is a sparse CSR matrix, unless dense_output=True; every other answer is a dense array. float32. For two dense matrices linalg.matmul is the tuned product. Example: safe_sparse_dot([[1, 2], [3, 4]], [1, 1]) is [3, 7].
+
+- `a`: an array (F32).
+- `b`: an array (F32).
+- `dense_output` (default `false`): Answer the product of two sparse matrices as a dense array too.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (dot_product).
+"""
+safe_sparse_dot(a, b; dense_output = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_extmath_safe_sparse_dot, (a = a, b = b), (dense_output = dense_output, device = device), kwargs)
+
+"""
+    softmax(X; copy, device, kwargs...)
+
+The softmax of each row of X, as sklearn.utils.extmath.softmax: exp(X) / sum(exp(X)) along axis 1, the row's maximum subtracted first so large values do not overflow. float32. Example: softmax([[0, 0], [0, 1000]]) is [[0.5, 0.5], [0, 1]].
+
+- `X`: an array (F32).
+- `copy` (default `true`): True only: X is never changed.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (s).
+"""
+softmax(X; copy = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_extmath_softmax, (X = X,), (copy = copy, device = device), kwargs)
+
+"""
+    fast_logdet(A; device, kwargs...)
+
+The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.
+
+- `A`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (logdet).
+"""
+fast_logdet(A; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_extmath_fast_logdet, (A = A,), (device = device,), kwargs)
+
+"""
+    randomized_range_finder(A; size, n_iter, power_iteration_normalizer, random_state, device, kwargs...)
+
+An orthonormal matrix whose range approximates the range of A, as sklearn.utils.extmath.randomized_range_finder (Halko et al., algorithm 4.3): a random matrix of `size` columns, n_iter power iterations, and the orthonormal basis of the product. Returns Q, (n_samples, min(size, n_samples)), float32; the columns past A's rank are zero. The random matrix comes from Mojolearn's own stream. Differences from scikit-learn: 'auto' normalizes every power iteration by QR (scikit-learn: not at all up to 2 iterations, by LU after), which is more accurate, and 'LU' is refused.
+
+- `A`: an array (F32).
+- `size` (required): The columns of the answer.
+- `n_iter` (required): The power iterations.
+- `power_iteration_normalizer` (default `"auto"`): 'auto' and 'QR' orthonormalize each power iteration; 'none' leaves the products as they are.
+- `random_state` (default `nothing`): Seed of the random matrix (its low 32 bits); None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (Q).
+"""
+randomized_range_finder(A; size, n_iter, power_iteration_normalizer = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_extmath_randomized_range_finder, (A = A,), (size = size, n_iter = n_iter, power_iteration_normalizer = power_iteration_normalizer, random_state = random_state, device = device), kwargs)
+
+end # @eval UtilsExtmath
+
 @eval UtilsGraph begin
 
 """
@@ -80305,22 +81679,151 @@ single_source_shortest_path_length(graph; source, cutoff = Mojolearn._UNSET, num
 
 end # @eval UtilsGraph
 
-@eval Utils begin
+@eval UtilsRandom begin
 
 """
-    murmurhash3_32(; key, seed, positive, kwargs...)
+    sample_without_replacement(; n_population, n_samples, method, random_state, device, kwargs...)
 
-The 32-bit MurmurHash3 (x86) of `key` with `seed`: an int is hashed as its four little-endian int32 bytes, a str by its UTF-8 bytes (bytes as given). Returns a signed int32 value, or with positive=True the same bits as an unsigned value in [0, 2**32).
+Draw n_samples different integers of 0 .. n_population - 1, as sklearn.utils.random.sample_without_replacement. The draw comes from Mojolearn's own random stream, so it is not the one scikit-learn makes for the same seed, and an unseeded call gives the same integers every time. Returns int32, in random order. Example: sample_without_replacement(10, 5, random_state=42).
 
-- `key` (required): The key: an int32 (hashed as its four bytes) or a str / bytes (hashed as its UTF-8 bytes).
-- `seed` (default `0`): The hash's seed, an unsigned 32-bit int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `positive` (default `false`): Answer the hash as an unsigned int (else signed).
+- `n_population` (required): The size of the set drawn from.
+- `n_samples` (required): How many are drawn, at most n_population.
+- `method` (default `"auto"`): 'auto' only: scikit-learn's other words name serial algorithms this library does not run.
+- `random_state` (default `nothing`): Seed; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
-Returns its output, or a NamedTuple of its outputs by name (value).
+Returns its output, or a NamedTuple of its outputs by name (out).
 """
-murmurhash3_32(; key, seed = Mojolearn._UNSET, positive = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_murmurhash3_32, NamedTuple(), (key = key, seed = seed, positive = positive), kwargs)
+sample_without_replacement(; n_population, n_samples, method = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_random_sample_without_replacement, NamedTuple(), (n_population = n_population, n_samples = n_samples, method = method, random_state = random_state, device = device), kwargs)
 
-end # @eval Utils
+end # @eval UtilsRandom
+
+@eval UtilsSparsefuncs begin
+
+"""
+    mean_variance_axis(X; axis, weights, return_sum_weights, device, kwargs...)
+
+The mean and the (population) variance of each column (axis 0) or row (axis 1), as sklearn.utils.sparsefuncs.mean_variance_axis; a NaN is left out. Returns (means, variances), and with return_sum_weights=True the total weight of each. float32. Example: for [[8, 1, 2], [0, 0, 5], [0, 0, 0], [0, 0, 0]] and axis 0: ([2, 0.25, 1.75], [12, 0.1875, 4.1875]).
+
+- `X`: an array (F32).
+- `weights`: an array (F32), optional.
+- `axis` (required): 0: one answer a column, over the rows; 1: one a row, over the columns.
+- `return_sum_weights` (default `false`): Also return the weight of the values each answer was made of.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (means, variances, sum_weights).
+"""
+mean_variance_axis(X; axis, weights = nothing, return_sum_weights = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_sparsefuncs_mean_variance_axis, (X = X, weights = weights), (axis = axis, return_sum_weights = return_sum_weights, device = device), kwargs)
+
+"""
+    incr_mean_variance_axis(X, last_mean, last_var, last_n; axis, weights, device, kwargs...)
+
+The mean and variance of each column (axis 0) or row (axis 1) of the data seen before and of X together, as sklearn.utils.sparsefuncs.incr_mean_variance_axis; a NaN is left out. Returns (means, variances, n). float32. Example: for [[8, 1, 2], [0, 0, 5], [0, 0, 0], [0, 0, 0]], axis 0, last_mean and last_var zeros and last_n 2: means [1.3333, 0.1667, 1.1667], n [6, 6, 6].
+
+- `X`: an array (F32).
+- `last_mean`: an array (F32).
+- `last_var`: an array (F32).
+- `last_n`: an array (F32).
+- `weights`: an array (F32), optional.
+- `axis` (required): 0: one answer a column, over the rows; 1: one a row, over the columns.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (means, variances, n).
+"""
+incr_mean_variance_axis(X, last_mean, last_var, last_n; axis, weights = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_sparsefuncs_incr_mean_variance_axis, (X = X, last_mean = last_mean, last_var = last_var, last_n = last_n, weights = weights), (axis = axis, device = device), kwargs)
+
+"""
+    min_max_axis(X; axis, ignore_nan, device, kwargs...)
+
+The least and the largest value of each column (axis 0) or row (axis 1), a sparse matrix's zeros among them, as sklearn.utils.sparsefuncs.min_max_axis. Returns (mins, maxs), float32. Example: for [[8, 1, 2], [0, 0, 5]] and axis 0: ([0, 0, 2], [8, 1, 5]).
+
+- `X`: an array (F32).
+- `axis` (required): 0: one answer a column, over the rows; 1: one a row, over the columns.
+- `ignore_nan` (default `false`): Leave NaN out; otherwise a line that holds one answers NaN.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (mins, maxs).
+"""
+min_max_axis(X; axis, ignore_nan = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_sparsefuncs_min_max_axis, (X = X,), (axis = axis, ignore_nan = ignore_nan, device = device), kwargs)
+
+"""
+    count_nonzero(X; axis, sample_weight, device, kwargs...)
+
+The number of values that are not zero in the matrix, in each row (axis 1) or in each column (axis 0), as sklearn.utils.sparsefuncs.count_nonzero; with sample_weight each row's values weigh its weight. int64 counts, float32 with weights. A zero stored in a sparse matrix is not counted. Example: for [[8, 0], [0, 0], [1, 2]]: 3; axis 1: [1, 0, 2]; axis 0: [2, 1].
+
+- `X`: an array (F32).
+- `sample_weight`: an array (F32), optional.
+- `axis` (default `nothing`): 0 (or -2): one count a column; 1 (or -1): one a row; None: the whole matrix.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (nnz).
+"""
+count_nonzero(X; axis = Mojolearn._UNSET, sample_weight = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_sparsefuncs_count_nonzero, (X = X, sample_weight = sample_weight), (axis = axis, device = device), kwargs)
+
+"""
+    inplace_column_scale(X, scale; device, kwargs...)
+
+Multiply each column of X by its scale, as sklearn.utils.sparsefuncs.inplace_column_scale; inplace_csr_column_scale is this for a CSR matrix. In Python X, a SciPy CSR or CSC matrix or a NumPy array, is changed in place and nothing is returned; every other language lends X read-only and returns the scaled matrix, CSR for a sparse X. The products are float32. Example: [[1, 2], [3, 4]] with scale [10, 100] becomes [[10, 200], [30, 400]].
+
+- `X`: an array (F32).
+- `scale`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (X).
+"""
+inplace_column_scale(X, scale; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_sparsefuncs_inplace_column_scale, (X = X, scale = scale), (device = device,), kwargs)
+
+"""
+    inplace_row_scale(X, scale; device, kwargs...)
+
+Multiply each row of X by its scale, as sklearn.utils.sparsefuncs.inplace_row_scale; inplace_csr_row_scale is this for a CSR matrix. In Python X, a SciPy CSR or CSC matrix or a NumPy array, is changed in place and nothing is returned; every other language lends X read-only and returns the scaled matrix, CSR for a sparse X. The products are float32. Example: [[1, 2], [3, 4]] with scale [10, 100] becomes [[10, 20], [300, 400]].
+
+- `X`: an array (F32).
+- `scale`: an array (F32).
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (X).
+"""
+inplace_row_scale(X, scale; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_sparsefuncs_inplace_row_scale, (X = X, scale = scale), (device = device,), kwargs)
+
+"""
+    inplace_swap_row(X; m, n, kwargs...)
+
+Exchange rows m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_row (and inplace_swap_row_csr, inplace_swap_row_csc for one storage order). A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 2], [1, 0].
+
+- `X`: an array (F32/F64/I32/I64).
+- `m` (required): The first row.
+- `n` (required): The second row.
+
+Returns its output, or a NamedTuple of its outputs by name (X).
+"""
+inplace_swap_row(X; m, n, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_sparsefuncs_inplace_swap_row, (X = X,), (m = m, n = n), kwargs)
+
+"""
+    inplace_swap_column(X; m, n, kwargs...)
+
+Exchange columns m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_column. A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype; a row's entries keep their order, so its columns may no longer ascend. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 1], [2, 0].
+
+- `X`: an array (F32/F64/I32/I64).
+- `m` (required): The first column.
+- `n` (required): The second column.
+
+Returns its output, or a NamedTuple of its outputs by name (X).
+"""
+inplace_swap_column(X; m, n, kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_sparsefuncs_inplace_swap_column, (X = X,), (m = m, n = n), kwargs)
+
+"""
+    csc_median_axis_0(X; kwargs...)
+
+The median of each column, the entries a sparse matrix does not store among them as zeros, as sklearn.utils.sparsefuncs.csc_median_axis_0; for a dense array it is median(X, axis=0). float32. Example: the columns 1, 3, 5 and 0, 0, 2 have the medians 3 and 0.
+
+- `X`: an array (F32).
+
+Returns its output, or a NamedTuple of its outputs by name (result).
+"""
+csc_median_axis_0(X; kwargs...) = Mojolearn._function_call(Mojolearn._F_utils_sparsefuncs_csc_median_axis_0, (X = X,), NamedTuple(), kwargs)
+
+end # @eval UtilsSparsefuncs
 
 # ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; src/runtime.jl _verify_columns)
 

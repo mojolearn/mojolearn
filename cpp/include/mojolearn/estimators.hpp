@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 433088897667061109LL;
+inline constexpr std::int64_t schema_hash = 541061364024460837LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -23473,6 +23473,186 @@ public:
     Outputs reset(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< Go back to the state before the first call. Returns the engine. Outputs: - num_generated: 0: no points drawn (Python returns the object). reset(): answers, every output by name, in the outputs' order (Outputs: num_generated I64).
     Outputs fast_forward(const Value &n = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"n", &n}}); }  ///< Draw `n` points and leave them out: the next call draws what it would after random(n). Returns the engine. Outputs: - num_generated: The points drawn so far (Python returns the object). fast_forward(n): answers, every output by name, in the outputs' order (Outputs: num_generated I64). Keywords (by name): n (int, required): Points to skip..
     std::int64_t num_generated() { return integer_attribute("num_generated"); }  ///< num_generated: The number of points drawn so far.
+};
+
+/// A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class NonlinearConstraint : public Model {
+public:
+    struct Params {
+        std::optional<Value> fun;  ///< estimator, required: The constrained values, a function of the variables.
+        std::optional<Value> lb;  ///< float or array or list of numbers or None, default None: The lower side, one number or one a value of fun; -inf (or None) is no lower side.
+        std::optional<Value> ub;  ///< float or array or list of numbers or None, default None: The upper side, likewise; inf (or None) is no upper side.
+        std::optional<Value> jac;  ///< str or None, default '2-point': How SciPy would difference fun: the program's own Jacobian, exact, is used whatever it says.
+        std::optional<Value> hess;  ///< str or None, default None: The same of the second derivatives, which 'trust-constr' reads: the program's own, exact. SciPy's default keeps an approximation by BFGS.
+        std::optional<Value> keep_feasible;  ///< bool or array or list of numbers or None, default None: True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's. None is SciPy's False.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"fun", &Params::fun}, {"lb", &Params::lb}, {"ub", &Params::ub}, {"jac", &Params::jac}, {"hess", &Params::hess}, {"keep_feasible", &Params::keep_feasible}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit NonlinearConstraint(const Params &params) : Model("NonlinearConstraint", params.pack()) {}  ///< A new unfitted model (its required parameters must be set).
+    static constexpr const char *python_class = "NonlinearConstraint"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit NonlinearConstraint(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+};
+
+/// Broyden's first Jacobian approximation with its parameters (a specification), SciPy's BroydenFirst(alpha, reduction_method, max_rank): root's jac with method='broyden1', and inside InverseJacobian the preconditioner of 'krylov'.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class BroydenFirst : public Model {
+public:
+    struct Params {
+        std::optional<Value> alpha;  ///< float or None, default None: The first Jacobian is -1 / alpha at every variable; None: guessed from the start.
+        std::optional<Value> reduction_method;  ///< str, default 'restart': How at most max_rank updates are kept: 'restart' drops them all, 'simple' the oldest, 'svd' all but the largest singular parts.
+        std::optional<Value> max_rank;  ///< int or None, default None: The most updates kept; None keeps every one.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"alpha", &Params::alpha}, {"reduction_method", &Params::reduction_method}, {"max_rank", &Params::max_rank}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit BroydenFirst(const Params &params = Params()) : Model("BroydenFirst", params.pack()) {}
+    static constexpr const char *python_class = "BroydenFirst"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit BroydenFirst(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+};
+
+/// Broyden's second Jacobian approximation with its parameters (a specification), as BroydenFirst: root's jac with method='broyden2'.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class BroydenSecond : public Model {
+public:
+    struct Params {
+        std::optional<Value> alpha;  ///< float or None, default None: The first Jacobian is -1 / alpha at every variable; None: guessed from the start.
+        std::optional<Value> reduction_method;  ///< str, default 'restart': How at most max_rank updates are kept: 'restart' drops them all, 'simple' the oldest, 'svd' all but the largest singular parts.
+        std::optional<Value> max_rank;  ///< int or None, default None: The most updates kept; None keeps every one.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"alpha", &Params::alpha}, {"reduction_method", &Params::reduction_method}, {"max_rank", &Params::max_rank}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit BroydenSecond(const Params &params = Params()) : Model("BroydenSecond", params.pack()) {}
+    static constexpr const char *python_class = "BroydenSecond"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit BroydenSecond(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+};
+
+/// Anderson mixing's Jacobian approximation with its parameters (a specification), SciPy's Anderson(alpha, w0, M): root's jac with method='anderson'.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class Anderson : public Model {
+public:
+    struct Params {
+        std::optional<Value> alpha;  ///< float or None, default None: The first Jacobian is -1 / alpha at every variable; None: guessed from the start.
+        std::optional<Value> w0;  ///< float, default 0.01: The regularization of the small least squares, against the diagonal's size.
+        std::optional<Value> M;  ///< int, default 5: The steps remembered.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"alpha", &Params::alpha}, {"w0", &Params::w0}, {"M", &Params::M}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit Anderson(const Params &params = Params()) : Model("Anderson", params.pack()) {}
+    static constexpr const char *python_class = "Anderson"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit Anderson(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+};
+
+/// The diagonal Broyden approximation with its parameter (a specification), SciPy's DiagBroyden(alpha): root's jac with method='diagbroyden', or inside InverseJacobian.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class DiagBroyden : public Model {
+public:
+    struct Params {
+        std::optional<Value> alpha;  ///< float or None, default None: The first Jacobian is -1 / alpha at every variable; None: guessed from the start.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"alpha", &Params::alpha}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit DiagBroyden(const Params &params = Params()) : Model("DiagBroyden", params.pack()) {}
+    static constexpr const char *python_class = "DiagBroyden"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit DiagBroyden(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+};
+
+/// The scalar Jacobian approximation -1 / alpha (a specification), SciPy's LinearMixing(alpha): root's jac with method='linearmixing', or inside InverseJacobian.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class LinearMixing : public Model {
+public:
+    struct Params {
+        std::optional<Value> alpha;  ///< float or None, default None: The Jacobian is -1 / alpha at every variable; None: guessed from the start.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"alpha", &Params::alpha}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit LinearMixing(const Params &params = Params()) : Model("LinearMixing", params.pack()) {}
+    static constexpr const char *python_class = "LinearMixing"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit LinearMixing(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+};
+
+/// The tuned diagonal Jacobian approximation with its parameters (a specification), SciPy's ExcitingMixing(alpha, alphamax): root's jac with method='excitingmixing', or inside InverseJacobian.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class ExcitingMixing : public Model {
+public:
+    struct Params {
+        std::optional<Value> alpha;  ///< float or None, default None: The first Jacobian is -1 / alpha at every variable; None: guessed from the start.
+        std::optional<Value> alphamax;  ///< float, default 1.0: The diagonal's entries are kept in [alpha, alphamax].
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"alpha", &Params::alpha}, {"alphamax", &Params::alphamax}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit ExcitingMixing(const Params &params = Params()) : Model("ExcitingMixing", params.pack()) {}
+    static constexpr const char *python_class = "ExcitingMixing"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit ExcitingMixing(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+};
+
+/// The Newton-Krylov method's Jacobian with its parameters (a specification), SciPy's KrylovJacobian(rdiff, method, inner_maxiter, inner_M, outer_k): root's jac with method='krylov'. Its products are the program's own, exact.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class KrylovJacobian : public Model {
+public:
+    struct Params {
+        std::optional<Value> rdiff;  ///< float or None, default None: SciPy's step of the differences: the products are exact here, so it changes nothing.
+        std::optional<Value> method;  ///< str, default 'lgmres': The solver of the Newton steps.
+        std::optional<Value> inner_maxiter;  ///< int, default 20: The most iterations of one inner solve.
+        std::optional<Value> inner_M;  ///< estimator or None, default None: The preconditioner of the inner solves: InverseJacobian(BroydenFirst(...)) and its like.
+        std::optional<Value> outer_k;  ///< int, default 10: 'lgmres': the corrections carried from one Newton step to the next.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"rdiff", &Params::rdiff}, {"method", &Params::method}, {"inner_maxiter", &Params::inner_maxiter}, {"inner_M", &Params::inner_M}, {"outer_k", &Params::outer_k}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit KrylovJacobian(const Params &params = Params()) : Model("KrylovJacobian", params.pack()) {}
+    static constexpr const char *python_class = "KrylovJacobian"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit KrylovJacobian(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+};
+
+/// The inverse of a Jacobian approximation (a specification), SciPy's InverseJacobian(jacobian): the preconditioner inner_M of newton_krylov, of root's 'krylov' and of KrylovJacobian. jacobian is any of the approximations, updated after every step of the iteration: BroydenFirst, BroydenSecond, Anderson, DiagBroyden, LinearMixing, ExcitingMixing, or a KrylovJacobian without an inner_M of its own, whose inverse is an inner solve.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class InverseJacobian : public Model {
+public:
+    struct Params {
+        std::optional<Value> jacobian;  ///< estimator, required: The approximation to invert.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"jacobian", &Params::jacobian}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit InverseJacobian(const Params &params) : Model("InverseJacobian", params.pack()) {}  ///< A new unfitted model (its required parameters must be set).
+    static constexpr const char *python_class = "InverseJacobian"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit InverseJacobian(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+};
+
+/// Configuration of a bootstrap confidence interval, given as method= to the confidence_interval of pearsonr's result.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class BootstrapMethod : public Model {
+public:
+    struct Params {
+        std::optional<Value> n_resamples;  ///< int, default 9999: The number of resamples drawn.
+        std::optional<Value> batch;  ///< int or None, default None: The number of resamples held in memory at once; it does not change the answer. None: all of them.
+        std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the resamples (the legacy name of rng). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+        std::optional<Value> method;  ///< str, default 'BCa': The interval: 'BCa' (bias-corrected and accelerated), 'percentile' or 'basic'.
+        std::optional<Value> rng;  ///< int or None or estimator, default None: Seed of the resamples. None uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"n_resamples", &Params::n_resamples}, {"batch", &Params::batch}, {"random_state", &Params::random_state}, {"method", &Params::method}, {"rng", &Params::rng}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit BootstrapMethod(const Params &params = Params()) : Model("BootstrapMethod", params.pack()) {}
+    static constexpr const char *python_class = "BootstrapMethod"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit BootstrapMethod(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 };
 
 /// A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.

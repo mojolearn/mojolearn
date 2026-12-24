@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 433088897667061109
+const SCHEMA_HASH = 541061364024460837
 const _ABI_VERSION = 17
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18, text_column = 19,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072,)
@@ -45,6 +45,13 @@ const OMEGA_EARTH = 7.292115e-05
 
 end # module Astro
 export Astro
+
+"""The public module `BaseModule` of the Mojolearn core (Python's `mojolearn.base`): its functions and constants."""
+module BaseModule
+import ..Mojolearn
+
+end # module BaseModule
+export BaseModule
 
 """The public module `Bayes` of the Mojolearn core (Python's `mojolearn.bayes`): its functions and constants."""
 module Bayes
@@ -111,6 +118,13 @@ import ..Mojolearn
 
 end # module ClusterVq
 export ClusterVq
+
+"""The public module `Compose` of the Mojolearn core (Python's `mojolearn.compose`): its functions and constants."""
+module Compose
+import ..Mojolearn
+
+end # module Compose
+export Compose
 
 """The public module `Conformal` of the Mojolearn core (Python's `mojolearn.conformal`): its functions and constants."""
 module Conformal
@@ -247,6 +261,9 @@ export FeatureExtractionImage
 """The public module `FeatureExtractionText` of the Mojolearn core (Python's `mojolearn.feature_extraction.text`): its functions and constants."""
 module FeatureExtractionText
 import ..Mojolearn
+
+"""The 318 English stop words that stop_words='english' leaves out of CountVectorizer's and TfidfVectorizer's vocabulary (scikit-learn's ENGLISH_STOP_WORDS), sorted. Pass this list with words added or removed as stop_words."""
+const ENGLISH_STOP_WORDS = ["a", "about", "above", "across", "after", "afterwards", "again", "against", "all", "almost", "alone", "along", "already", "also", "although", "always", "am", "among", "amongst", "amoungst", "amount", "an", "and", "another", "any", "anyhow", "anyone", "anything", "anyway", "anywhere", "are", "around", "as", "at", "back", "be", "became", "because", "become", "becomes", "becoming", "been", "before", "beforehand", "behind", "being", "below", "beside", "besides", "between", "beyond", "bill", "both", "bottom", "but", "by", "call", "can", "cannot", "cant", "co", "con", "could", "couldnt", "cry", "de", "describe", "detail", "do", "done", "down", "due", "during", "each", "eg", "eight", "either", "eleven", "else", "elsewhere", "empty", "enough", "etc", "even", "ever", "every", "everyone", "everything", "everywhere", "except", "few", "fifteen", "fifty", "fill", "find", "fire", "first", "five", "for", "former", "formerly", "forty", "found", "four", "from", "front", "full", "further", "get", "give", "go", "had", "has", "hasnt", "have", "he", "hence", "her", "here", "hereafter", "hereby", "herein", "hereupon", "hers", "herself", "him", "himself", "his", "how", "however", "hundred", "i", "ie", "if", "in", "inc", "indeed", "interest", "into", "is", "it", "its", "itself", "keep", "last", "latter", "latterly", "least", "less", "ltd", "made", "many", "may", "me", "meanwhile", "might", "mill", "mine", "more", "moreover", "most", "mostly", "move", "much", "must", "my", "myself", "name", "namely", "neither", "never", "nevertheless", "next", "nine", "no", "nobody", "none", "noone", "nor", "not", "nothing", "now", "nowhere", "of", "off", "often", "on", "once", "one", "only", "onto", "or", "other", "others", "otherwise", "our", "ours", "ourselves", "out", "over", "own", "part", "per", "perhaps", "please", "put", "rather", "re", "same", "see", "seem", "seemed", "seeming", "seems", "serious", "several", "she", "should", "show", "side", "since", "sincere", "six", "sixty", "so", "some", "somehow", "someone", "something", "sometime", "sometimes", "somewhere", "still", "such", "system", "take", "ten", "than", "that", "the", "their", "them", "themselves", "then", "thence", "there", "thereafter", "thereby", "therefore", "therein", "thereupon", "these", "they", "thick", "thin", "third", "this", "those", "though", "three", "through", "throughout", "thru", "thus", "to", "together", "too", "top", "toward", "towards", "twelve", "twenty", "two", "un", "under", "until", "up", "upon", "us", "very", "via", "was", "we", "well", "were", "what", "whatever", "when", "whence", "whenever", "where", "whereafter", "whereas", "whereby", "wherein", "whereupon", "wherever", "whether", "which", "while", "whither", "who", "whoever", "whole", "whom", "whose", "why", "will", "with", "within", "without", "would", "yet", "you", "your", "yours", "yourself", "yourselves"]
 
 end # module FeatureExtractionText
 export FeatureExtractionText
@@ -451,6 +468,12 @@ export Ndimage
 """The public module `Neighbors` of the Mojolearn core (Python's `mojolearn.neighbors`): its functions and constants."""
 module Neighbors
 import ..Mojolearn
+
+"""The metric names a neighbour search takes, by its algorithm: 'ball_tree', 'kd_tree' and 'brute' (scikit-learn's VALID_METRICS, with this library's names). 'cityblock', 'l1', 'taxicab' and 'manhattan' are one metric, as are 'l2' and 'euclidean', 'linf' and 'chebyshev', 'lp' and 'minkowski'."""
+const VALID_METRICS = Dict("ball_tree" => ["braycurtis", "canberra", "chebyshev", "cityblock", "euclidean", "l1", "l2", "linf", "lp", "manhattan", "minkowski", "taxicab"], "kd_tree" => ["chebyshev", "cityblock", "euclidean", "l1", "l2", "linf", "lp", "manhattan", "minkowski", "taxicab"], "brute" => ["braycurtis", "canberra", "chebyshev", "cityblock", "correlation", "cosine", "euclidean", "inner_product", "jaccard", "jensenshannon", "l1", "l2", "linf", "lp", "mahalanobis", "manhattan", "minkowski", "minmax", "seuclidean", "sqeuclidean", "tanimoto", "taxicab"])
+
+"""The metric names a neighbour search takes for a sparse X, by its algorithm (scikit-learn's VALID_METRICS_SPARSE). A sparse X is laid out as a dense one once, so they are VALID_METRICS' own."""
+const VALID_METRICS_SPARSE = Dict("ball_tree" => ["braycurtis", "canberra", "chebyshev", "cityblock", "euclidean", "l1", "l2", "linf", "lp", "manhattan", "minkowski", "taxicab"], "kd_tree" => ["chebyshev", "cityblock", "euclidean", "l1", "l2", "linf", "lp", "manhattan", "minkowski", "taxicab"], "brute" => ["braycurtis", "canberra", "chebyshev", "cityblock", "correlation", "cosine", "euclidean", "inner_product", "jaccard", "jensenshannon", "l1", "l2", "linf", "lp", "mahalanobis", "manhattan", "minkowski", "minmax", "seuclidean", "sqeuclidean", "tanimoto", "taxicab"])
 
 end # module Neighbors
 export Neighbors
@@ -1708,12 +1731,12 @@ import ..Mojolearn
 end # module Svm
 export Svm
 
-"""The public module `UtilsGraph` of the Mojolearn core (Python's `mojolearn.utils.graph`): its functions and constants."""
-module UtilsGraph
+"""The public module `Tree` of the Mojolearn core (Python's `mojolearn.tree`): its functions and constants."""
+module Tree
 import ..Mojolearn
 
-end # module UtilsGraph
-export UtilsGraph
+end # module Tree
+export Tree
 
 """The public module `Utils` of the Mojolearn core (Python's `mojolearn.utils`): its functions and constants."""
 module Utils
@@ -1721,6 +1744,34 @@ import ..Mojolearn
 
 end # module Utils
 export Utils
+
+"""The public module `UtilsExtmath` of the Mojolearn core (Python's `mojolearn.utils.extmath`): its functions and constants."""
+module UtilsExtmath
+import ..Mojolearn
+
+end # module UtilsExtmath
+export UtilsExtmath
+
+"""The public module `UtilsGraph` of the Mojolearn core (Python's `mojolearn.utils.graph`): its functions and constants."""
+module UtilsGraph
+import ..Mojolearn
+
+end # module UtilsGraph
+export UtilsGraph
+
+"""The public module `UtilsRandom` of the Mojolearn core (Python's `mojolearn.utils.random`): its functions and constants."""
+module UtilsRandom
+import ..Mojolearn
+
+end # module UtilsRandom
+export UtilsRandom
+
+"""The public module `UtilsSparsefuncs` of the Mojolearn core (Python's `mojolearn.utils.sparsefuncs`): its functions and constants."""
+module UtilsSparsefuncs
+import ..Mojolearn
+
+end # module UtilsSparsefuncs
+export UtilsSparsefuncs
 
 """The public module `ModelsConfig` of the Mojolearn core (Python's `mojolearn.models.config`): its functions and constants."""
 module ModelsConfig

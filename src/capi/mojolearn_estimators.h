@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 591
+#define MOJOLEARN_ESTIMATOR_COUNT 601
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 433088897667061109LL
+#define MOJOLEARN_SCHEMA_HASH 541061364024460837LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -16297,6 +16297,146 @@
  *   fast_forward       MOJOLEARN_OP_TRANSFORM query 3 (, *, n=null) -> (num_generated I64)
  * PoissonDisk attributes:
  *   num_generated          MOJOLEARN_BLOCK_SCALARS scalar F64
+ */
+
+#define MOJOLEARN_EST_NONLINEARCONSTRAINT "NonlinearConstraint"
+#define MOJOLEARN_EST_NONLINEARCONSTRAINT_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_NONLINEARCONSTRAINT_KIND 5
+#define MOJOLEARN_EST_NONLINEARCONSTRAINT_PARAMS 6
+#define MOJOLEARN_EST_NONLINEARCONSTRAINT_DEVICES 3
+#define MOJOLEARN_EST_NONLINEARCONSTRAINT_MODES 3
+/* NonlinearConstraint parameters:
+ *   fun                        estimator              construct default null
+ *   lb                         number_list            construct default null
+ *   ub                         number_list            construct default null
+ *   jac                        enum                   construct default "2-point"
+ *   hess                       enum                   construct default null
+ *   keep_feasible              number_list            construct default null
+ * NonlinearConstraint methods:
+ * NonlinearConstraint attributes:
+ */
+
+#define MOJOLEARN_EST_BROYDENFIRST "BroydenFirst"
+#define MOJOLEARN_EST_BROYDENFIRST_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_BROYDENFIRST_KIND 5
+#define MOJOLEARN_EST_BROYDENFIRST_PARAMS 3
+#define MOJOLEARN_EST_BROYDENFIRST_DEVICES 3
+#define MOJOLEARN_EST_BROYDENFIRST_MODES 3
+/* BroydenFirst parameters:
+ *   alpha                      number                 construct default null
+ *   reduction_method           enum                   construct default "restart"
+ *   max_rank                   number                 construct default null
+ * BroydenFirst methods:
+ * BroydenFirst attributes:
+ */
+
+#define MOJOLEARN_EST_BROYDENSECOND "BroydenSecond"
+#define MOJOLEARN_EST_BROYDENSECOND_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_BROYDENSECOND_KIND 5
+#define MOJOLEARN_EST_BROYDENSECOND_PARAMS 3
+#define MOJOLEARN_EST_BROYDENSECOND_DEVICES 3
+#define MOJOLEARN_EST_BROYDENSECOND_MODES 3
+/* BroydenSecond parameters:
+ *   alpha                      number                 construct default null
+ *   reduction_method           enum                   construct default "restart"
+ *   max_rank                   number                 construct default null
+ * BroydenSecond methods:
+ * BroydenSecond attributes:
+ */
+
+#define MOJOLEARN_EST_ANDERSON "Anderson"
+#define MOJOLEARN_EST_ANDERSON_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_ANDERSON_KIND 5
+#define MOJOLEARN_EST_ANDERSON_PARAMS 3
+#define MOJOLEARN_EST_ANDERSON_DEVICES 3
+#define MOJOLEARN_EST_ANDERSON_MODES 3
+/* Anderson parameters:
+ *   alpha                      number                 construct default null
+ *   w0                         number                 construct default 0.01
+ *   M                          number                 construct default 5
+ * Anderson methods:
+ * Anderson attributes:
+ */
+
+#define MOJOLEARN_EST_DIAGBROYDEN "DiagBroyden"
+#define MOJOLEARN_EST_DIAGBROYDEN_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_DIAGBROYDEN_KIND 5
+#define MOJOLEARN_EST_DIAGBROYDEN_PARAMS 1
+#define MOJOLEARN_EST_DIAGBROYDEN_DEVICES 3
+#define MOJOLEARN_EST_DIAGBROYDEN_MODES 3
+/* DiagBroyden parameters:
+ *   alpha                      number                 construct default null
+ * DiagBroyden methods:
+ * DiagBroyden attributes:
+ */
+
+#define MOJOLEARN_EST_LINEARMIXING "LinearMixing"
+#define MOJOLEARN_EST_LINEARMIXING_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_LINEARMIXING_KIND 5
+#define MOJOLEARN_EST_LINEARMIXING_PARAMS 1
+#define MOJOLEARN_EST_LINEARMIXING_DEVICES 3
+#define MOJOLEARN_EST_LINEARMIXING_MODES 3
+/* LinearMixing parameters:
+ *   alpha                      number                 construct default null
+ * LinearMixing methods:
+ * LinearMixing attributes:
+ */
+
+#define MOJOLEARN_EST_EXCITINGMIXING "ExcitingMixing"
+#define MOJOLEARN_EST_EXCITINGMIXING_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_EXCITINGMIXING_KIND 5
+#define MOJOLEARN_EST_EXCITINGMIXING_PARAMS 2
+#define MOJOLEARN_EST_EXCITINGMIXING_DEVICES 3
+#define MOJOLEARN_EST_EXCITINGMIXING_MODES 3
+/* ExcitingMixing parameters:
+ *   alpha                      number                 construct default null
+ *   alphamax                   number                 construct default 1.0
+ * ExcitingMixing methods:
+ * ExcitingMixing attributes:
+ */
+
+#define MOJOLEARN_EST_KRYLOVJACOBIAN "KrylovJacobian"
+#define MOJOLEARN_EST_KRYLOVJACOBIAN_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_KRYLOVJACOBIAN_KIND 5
+#define MOJOLEARN_EST_KRYLOVJACOBIAN_PARAMS 5
+#define MOJOLEARN_EST_KRYLOVJACOBIAN_DEVICES 3
+#define MOJOLEARN_EST_KRYLOVJACOBIAN_MODES 3
+/* KrylovJacobian parameters:
+ *   rdiff                      number                 construct default null
+ *   method                     enum                   construct default "lgmres"
+ *   inner_maxiter              number                 construct default 20
+ *   inner_M                    estimator              construct default null
+ *   outer_k                    number                 construct default 10
+ * KrylovJacobian methods:
+ * KrylovJacobian attributes:
+ */
+
+#define MOJOLEARN_EST_INVERSEJACOBIAN "InverseJacobian"
+#define MOJOLEARN_EST_INVERSEJACOBIAN_FAMILY MOJOLEARN_FAMILY_BAYES
+#define MOJOLEARN_EST_INVERSEJACOBIAN_KIND 5
+#define MOJOLEARN_EST_INVERSEJACOBIAN_PARAMS 1
+#define MOJOLEARN_EST_INVERSEJACOBIAN_DEVICES 3
+#define MOJOLEARN_EST_INVERSEJACOBIAN_MODES 3
+/* InverseJacobian parameters:
+ *   jacobian                   estimator              construct default null
+ * InverseJacobian methods:
+ * InverseJacobian attributes:
+ */
+
+#define MOJOLEARN_EST_BOOTSTRAPMETHOD "BootstrapMethod"
+#define MOJOLEARN_EST_BOOTSTRAPMETHOD_FAMILY MOJOLEARN_FAMILY_SPLIT
+#define MOJOLEARN_EST_BOOTSTRAPMETHOD_KIND 25
+#define MOJOLEARN_EST_BOOTSTRAPMETHOD_PARAMS 5
+#define MOJOLEARN_EST_BOOTSTRAPMETHOD_DEVICES 3
+#define MOJOLEARN_EST_BOOTSTRAPMETHOD_MODES 3
+/* BootstrapMethod parameters:
+ *   n_resamples                ignored                construct default 9999
+ *   batch                      ignored                construct default null
+ *   random_state               ignored                construct default null
+ *   method                     ignored                construct default "BCa"
+ *   rng                        ignored                construct default null
+ * BootstrapMethod methods:
+ * BootstrapMethod attributes:
  */
 
 #define MOJOLEARN_EST_LINEAR "Linear"

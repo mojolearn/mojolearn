@@ -1,11 +1,11 @@
-MOJOLEARN-VERIFY-DATA 2 table series 433088897667061109 7d5e173656c723bf26c215d9fbec09accfa954e7a3ad9265be1e53ef5d1f4c02
+MOJOLEARN-VERIFY-DATA 2 table series 541061364024460837 96f59ab8bfd2e847be23453e94694d3b31368906181a0e8d0a9785549285bc19
 unit 6
 series
 layout 10
 4282355162
 lanes 3
-606
-reach 12669
+607
+reach 12691
 AutoARIMA
 BearingsOnly
 CSP
@@ -806,6 +806,7 @@ tukey
 u
 up
 upper
+utils.extmath.softmax
 valid
 value
 variance
@@ -1741,6 +1742,9 @@ i4282355162;s9:kpss_testi1;s0:i0;i0;i0;i7;t18374;i8;i2;i1;i11;s1:yi0;i1;i24;i1;i
 row 200
 0
 i4282355162;s8:select_di1;s0:i0;i0;i0;i11;s1:yi0;i2;i24;i2;i1;i1;t18616;i44;s1:di45;i1;i46;i2;i43;d0;i43;d0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s1:di45;i48;i46;i0;i47;d0;i48;s0:i49;i2;i50;i1;i51;i-1;.
+row 274
+0
+i4282355162;s21:utils.extmath.softmaxi1;s0:i0;i0;i0;i11;s1:Xi0;i2;i1;i2;i1;i0;h8:00000000549f8c3fi44;s1:si45;i49;i46;i2;i43;x3fd0000000000000i43;x3fe8000000000000i47;x3eb0c6f7a0b5ed8di48;s0:i49;i0;i50;i2;i51;i1;i51;i2;i44;s1:si45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 345
 0
 i4282355162;s22:identity.kpss.seasonali1;s0:i0;i0;i0;i58;t19005;i7;s1:di8;i0;i1;i7;s1:Di8;i0;i1;i7;s1:si8;i0;i4;i7;t18374;i8;i2;i1;i11;s1:yi0;i1;i24;i1;i1;t19017;i44;t18590;i45;i48;i46;i0;i47;d0;i48;s0:i49;i4;i50;i1;i51;i-1;i44;t18604;i45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i1;i51;i-1;i44;t18604;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.

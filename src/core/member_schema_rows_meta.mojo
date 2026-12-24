@@ -139,6 +139,8 @@ comptime _R383: StaticString = "i3254603273;s16:ParameterSampleri57;i21;i18;i24;
 comptime _R384: StaticString = "i3254603273;s17:PermutationMethodi57;i22;i18;i24;i6;i18;i3;i19;i3;i5;i0;i6;d22;i20;i0;i21;i0;i12;s11:n_resamplesi0;i0;i0;i2;i0;i0;d9999;s0:i176;t10702;.i12;s5:batchi0;i0;i0;i2;i0;i4;d0;s0:i176;t628;i169;i1;.i12;s12:random_statei0;i0;i0;i2;i0;i4;d0;s0:i176;t628;i169;i1;.i12;s3:rngi0;i0;i0;i2;i0;i4;d0;s0:i176;t628;i169;i1;.."
 # MonteCarloMethod
 comptime _R385: StaticString = "i3254603273;s16:MonteCarloMethodi57;i23;i18;i24;i6;i18;i3;i19;i3;i5;i0;i6;d23;i20;i0;i21;i0;i12;s11:n_resamplesi0;i0;i0;i2;i0;i0;d9999;s0:i176;t10198;i169;i1;.i12;s5:batchi0;i0;i0;i2;i0;i4;d0;s0:i176;t628;i169;i1;.i12;s3:rvsi0;i0;i0;i2;i0;i4;d0;s0:i176;t3531;i169;i0;.i12;s3:rngi0;i0;i0;i2;i0;i4;d0;s0:i176;t628;i169;i1;.."
+# BootstrapMethod
+comptime _R518: StaticString = "i3254603273;s15:BootstrapMethodi57;i25;i18;i24;i6;i18;i3;i19;i3;i5;i0;i6;d25;i20;i0;i21;i0;i12;s11:n_resamplesi0;i0;i0;i2;i0;i0;d9999;s0:i176;t10198;i169;i1;.i12;s5:batchi0;i0;i0;i2;i0;i4;d0;s0:i176;t628;i169;i1;.i12;s12:random_statei0;i0;i0;i2;i0;i4;d0;s0:i176;t628;i169;i1;.i12;s6:methodi0;i0;i0;i2;i0;i3;d0;s3:BCai176;t11539;i169;i0;i170;i64;.i12;s3:rngi0;i0;i0;i2;i0;i4;d0;s0:i176;t628;i169;i1;.."
 
 
 def schema_rows_meta(index: Int) raises -> PackedText:
@@ -274,4 +276,6 @@ def schema_rows_meta(index: Int) raises -> PackedText:
         return packed_text(_R384, _P0)
     if index == 385:
         return packed_text(_R385, _P0)
+    if index == 518:
+        return packed_text(_R518, _P0)
     raise Error("RuntimeError: mojolearn core: estimator " + String(index) + " has no schema row in the meta rows (an internal error: the tables of this build disagree; please report it)")

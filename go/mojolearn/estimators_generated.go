@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 433088897667061109
+const schemaHash int64 = 541061364024460837
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -73465,6 +73465,230 @@ func (e *PoissonDisk) NumGenerated() (int64, error) {
 
 var poissonDiskInfo = &estimatorInfo{name: "PoissonDisk", params: paramsOf[PoissonDiskParams], wrap: wrapAs[PoissonDisk], fit: nil, methods: []*methodInfo{poissonDiskRandomMethod, poissonDiskFillSpaceMethod, poissonDiskResetMethod, poissonDiskFastForwardMethod}, attributes: []string{"num_generated"}}
 
+// NonlinearConstraint is A constraint lb <= fun(x) <= ub on the variables (a specification), SciPy's NonlinearConstraint(fun, lb, ub, jac, hess, keep_feasible): fun is a UserObjective over a saved mojolearn.ops program that takes the variables and answers any number of values. Give it to minimize with method 'SLSQP', 'trust-constr', 'COBYLA' or 'COBYQA' (as ineq_constraint; in Python as constraints too), and to shgo and differential_evolution (as constraints_fun; in Python as constraints). A value whose lb equals its ub is an equality.
+//
+// Make it with NewNonlinearConstraint; its parameters are the fields of NonlinearConstraintParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreNonlinearConstraint makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve NonlinearConstraint (no LoadNonlinearConstraint): its MarshalBinary and WriteFile are refused in the core's words.
+type NonlinearConstraint struct {
+	*Model
+	cloner[NonlinearConstraint]
+}
+type NonlinearConstraintParams struct {
+	Lb           Opt[Value]  `ml:"lb"`            // The lower side, one number or one a value of fun; -inf (or None) is no lower side. Default: None.
+	Ub           Opt[Value]  `ml:"ub"`            // The upper side, likewise; inf (or None) is no upper side. Default: None.
+	Jac          Opt[string] `ml:"jac"`           // How SciPy would difference fun: the program's own Jacobian, exact, is used whatever it says. One of '2-point', '3-point', 'cs'. Default: '2-point'.
+	Hess         Opt[string] `ml:"hess"`          // The same of the second derivatives, which 'trust-constr' reads: the program's own, exact. SciPy's default keeps an approximation by BFGS. One of '2-point', '3-point', 'cs'. Default: None.
+	KeepFeasible Opt[Value]  `ml:"keep_feasible"` // True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's. None is SciPy's False. Default: None.
+}
+
+func (e *NonlinearConstraint) bind(m *Model) {
+	*e = NonlinearConstraint{m, cloner[NonlinearConstraint]{m}}
+}
+
+// NewNonlinearConstraint makes a NonlinearConstraint from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewNonlinearConstraint(fun Estimator, p NonlinearConstraintParams, more ...Option) (*NonlinearConstraint, error) {
+	return newFrom[NonlinearConstraint](nonlinearConstraintInfo, []Option{With("fun", Nested(fun))}, p, more)
+}
+
+var RestoreNonlinearConstraint = restoreOf[NonlinearConstraint](nonlinearConstraintInfo)
+
+var nonlinearConstraintInfo = &estimatorInfo{name: "NonlinearConstraint", params: paramsOf[NonlinearConstraintParams], wrap: wrapAs[NonlinearConstraint], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// BroydenFirst is Broyden's first Jacobian approximation with its parameters (a specification), SciPy's BroydenFirst(alpha, reduction_method, max_rank): root's jac with method='broyden1', and inside InverseJacobian the preconditioner of 'krylov'.
+//
+// Make it with NewBroydenFirst; its parameters are the fields of BroydenFirstParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBroydenFirst checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBroydenFirst makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve BroydenFirst (no LoadBroydenFirst): its MarshalBinary and WriteFile are refused in the core's words.
+type BroydenFirst struct {
+	*Model
+	cloner[BroydenFirst]
+}
+type BroydenFirstParams struct {
+	Alpha           Opt[float64] `ml:"alpha"`            // The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Default: None.
+	ReductionMethod Opt[string]  `ml:"reduction_method"` // How at most max_rank updates are kept: 'restart' drops them all, 'simple' the oldest, 'svd' all but the largest singular parts. One of 'restart', 'simple', 'svd'. Default: 'restart'.
+	MaxRank         Opt[int]     `ml:"max_rank"`         // The most updates kept; None keeps every one. Default: None.
+}
+
+func (e *BroydenFirst) bind(m *Model) {
+	*e = BroydenFirst{m, cloner[BroydenFirst]{m}}
+}
+
+var NewBroydenFirst = newOf[BroydenFirst, BroydenFirstParams](broydenFirstInfo)
+var RestoreBroydenFirst = restoreOf[BroydenFirst](broydenFirstInfo)
+
+var broydenFirstInfo = &estimatorInfo{name: "BroydenFirst", params: paramsOf[BroydenFirstParams], wrap: wrapAs[BroydenFirst], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// BroydenSecond is Broyden's second Jacobian approximation with its parameters (a specification), as BroydenFirst: root's jac with method='broyden2'.
+//
+// Make it with NewBroydenSecond; its parameters are the fields of BroydenSecondParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBroydenSecond checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBroydenSecond makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve BroydenSecond (no LoadBroydenSecond): its MarshalBinary and WriteFile are refused in the core's words.
+type BroydenSecond struct {
+	*Model
+	cloner[BroydenSecond]
+}
+type BroydenSecondParams struct {
+	Alpha           Opt[float64] `ml:"alpha"`            // The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Default: None.
+	ReductionMethod Opt[string]  `ml:"reduction_method"` // How at most max_rank updates are kept: 'restart' drops them all, 'simple' the oldest, 'svd' all but the largest singular parts. One of 'restart', 'simple', 'svd'. Default: 'restart'.
+	MaxRank         Opt[int]     `ml:"max_rank"`         // The most updates kept; None keeps every one. Default: None.
+}
+
+func (e *BroydenSecond) bind(m *Model) {
+	*e = BroydenSecond{m, cloner[BroydenSecond]{m}}
+}
+
+var NewBroydenSecond = newOf[BroydenSecond, BroydenSecondParams](broydenSecondInfo)
+var RestoreBroydenSecond = restoreOf[BroydenSecond](broydenSecondInfo)
+
+var broydenSecondInfo = &estimatorInfo{name: "BroydenSecond", params: paramsOf[BroydenSecondParams], wrap: wrapAs[BroydenSecond], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// Anderson is Anderson mixing's Jacobian approximation with its parameters (a specification), SciPy's Anderson(alpha, w0, M): root's jac with method='anderson'.
+//
+// Make it with NewAnderson; its parameters are the fields of AndersonParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAnderson checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAnderson makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Anderson (no LoadAnderson): its MarshalBinary and WriteFile are refused in the core's words.
+type Anderson struct {
+	*Model
+	cloner[Anderson]
+}
+type AndersonParams struct {
+	Alpha Opt[float64] `ml:"alpha"` // The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Default: None.
+	W0    Opt[float64] `ml:"w0"`    // The regularization of the small least squares, against the diagonal's size. Default: 0.01.
+	M     Opt[int]     `ml:"M"`     // The steps remembered. Default: 5.
+}
+
+func (e *Anderson) bind(m *Model) {
+	*e = Anderson{m, cloner[Anderson]{m}}
+}
+
+var NewAnderson = newOf[Anderson, AndersonParams](andersonInfo)
+var RestoreAnderson = restoreOf[Anderson](andersonInfo)
+
+var andersonInfo = &estimatorInfo{name: "Anderson", params: paramsOf[AndersonParams], wrap: wrapAs[Anderson], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// DiagBroyden is The diagonal Broyden approximation with its parameter (a specification), SciPy's DiagBroyden(alpha): root's jac with method='diagbroyden', or inside InverseJacobian.
+//
+// Make it with NewDiagBroyden; its parameters are the fields of DiagBroydenParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDiagBroyden checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDiagBroyden makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DiagBroyden (no LoadDiagBroyden): its MarshalBinary and WriteFile are refused in the core's words.
+type DiagBroyden struct {
+	*Model
+	cloner[DiagBroyden]
+}
+type DiagBroydenParams struct {
+	Alpha Opt[float64] `ml:"alpha"` // The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Default: None.
+}
+
+func (e *DiagBroyden) bind(m *Model) {
+	*e = DiagBroyden{m, cloner[DiagBroyden]{m}}
+}
+
+var NewDiagBroyden = newOf[DiagBroyden, DiagBroydenParams](diagBroydenInfo)
+var RestoreDiagBroyden = restoreOf[DiagBroyden](diagBroydenInfo)
+
+var diagBroydenInfo = &estimatorInfo{name: "DiagBroyden", params: paramsOf[DiagBroydenParams], wrap: wrapAs[DiagBroyden], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// LinearMixing is The scalar Jacobian approximation -1 / alpha (a specification), SciPy's LinearMixing(alpha): root's jac with method='linearmixing', or inside InverseJacobian.
+//
+// Make it with NewLinearMixing; its parameters are the fields of LinearMixingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLinearMixing checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLinearMixing makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LinearMixing (no LoadLinearMixing): its MarshalBinary and WriteFile are refused in the core's words.
+type LinearMixing struct {
+	*Model
+	cloner[LinearMixing]
+}
+type LinearMixingParams struct {
+	Alpha Opt[float64] `ml:"alpha"` // The Jacobian is -1 / alpha at every variable; None: guessed from the start. Default: None.
+}
+
+func (e *LinearMixing) bind(m *Model) {
+	*e = LinearMixing{m, cloner[LinearMixing]{m}}
+}
+
+var NewLinearMixing = newOf[LinearMixing, LinearMixingParams](linearMixingInfo)
+var RestoreLinearMixing = restoreOf[LinearMixing](linearMixingInfo)
+
+var linearMixingInfo = &estimatorInfo{name: "LinearMixing", params: paramsOf[LinearMixingParams], wrap: wrapAs[LinearMixing], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// ExcitingMixing is The tuned diagonal Jacobian approximation with its parameters (a specification), SciPy's ExcitingMixing(alpha, alphamax): root's jac with method='excitingmixing', or inside InverseJacobian.
+//
+// Make it with NewExcitingMixing; its parameters are the fields of ExcitingMixingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExcitingMixing checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExcitingMixing makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ExcitingMixing (no LoadExcitingMixing): its MarshalBinary and WriteFile are refused in the core's words.
+type ExcitingMixing struct {
+	*Model
+	cloner[ExcitingMixing]
+}
+type ExcitingMixingParams struct {
+	Alpha    Opt[float64] `ml:"alpha"`    // The first Jacobian is -1 / alpha at every variable; None: guessed from the start. Default: None.
+	Alphamax Opt[float64] `ml:"alphamax"` // The diagonal's entries are kept in [alpha, alphamax]. Default: 1.0.
+}
+
+func (e *ExcitingMixing) bind(m *Model) {
+	*e = ExcitingMixing{m, cloner[ExcitingMixing]{m}}
+}
+
+var NewExcitingMixing = newOf[ExcitingMixing, ExcitingMixingParams](excitingMixingInfo)
+var RestoreExcitingMixing = restoreOf[ExcitingMixing](excitingMixingInfo)
+
+var excitingMixingInfo = &estimatorInfo{name: "ExcitingMixing", params: paramsOf[ExcitingMixingParams], wrap: wrapAs[ExcitingMixing], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// KrylovJacobian is The Newton-Krylov method's Jacobian with its parameters (a specification), SciPy's KrylovJacobian(rdiff, method, inner_maxiter, inner_M, outer_k): root's jac with method='krylov'. Its products are the program's own, exact.
+//
+// Make it with NewKrylovJacobian; its parameters are the fields of KrylovJacobianParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKrylovJacobian checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKrylovJacobian makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve KrylovJacobian (no LoadKrylovJacobian): its MarshalBinary and WriteFile are refused in the core's words.
+type KrylovJacobian struct {
+	*Model
+	cloner[KrylovJacobian]
+}
+type KrylovJacobianParams struct {
+	Rdiff        Opt[float64]   `ml:"rdiff"`         // SciPy's step of the differences: the products are exact here, so it changes nothing. Default: None.
+	Method       Opt[string]    `ml:"method"`        // The solver of the Newton steps. One of 'lgmres', 'gmres', 'bicgstab', 'cgs', 'minres', 'tfqmr'. Default: 'lgmres'.
+	InnerMaxiter Opt[int]       `ml:"inner_maxiter"` // The most iterations of one inner solve. Default: 20.
+	InnerM       Opt[Estimator] `ml:"inner_M"`       // The preconditioner of the inner solves: InverseJacobian(BroydenFirst(...)) and its like. Default: None.
+	OuterK       Opt[int]       `ml:"outer_k"`       // 'lgmres': the corrections carried from one Newton step to the next. Default: 10.
+}
+
+func (e *KrylovJacobian) bind(m *Model) {
+	*e = KrylovJacobian{m, cloner[KrylovJacobian]{m}}
+}
+
+var NewKrylovJacobian = newOf[KrylovJacobian, KrylovJacobianParams](krylovJacobianInfo)
+var RestoreKrylovJacobian = restoreOf[KrylovJacobian](krylovJacobianInfo)
+
+var krylovJacobianInfo = &estimatorInfo{name: "KrylovJacobian", params: paramsOf[KrylovJacobianParams], wrap: wrapAs[KrylovJacobian], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// InverseJacobian is The inverse of a Jacobian approximation (a specification), SciPy's InverseJacobian(jacobian): the preconditioner inner_M of newton_krylov, of root's 'krylov' and of KrylovJacobian. jacobian is any of the approximations, updated after every step of the iteration: BroydenFirst, BroydenSecond, Anderson, DiagBroyden, LinearMixing, ExcitingMixing, or a KrylovJacobian without an inner_M of its own, whose inverse is an inner solve.
+//
+// Make it with NewInverseJacobian; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreInverseJacobian makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve InverseJacobian (no LoadInverseJacobian): its MarshalBinary and WriteFile are refused in the core's words.
+type InverseJacobian struct {
+	*Model
+	cloner[InverseJacobian]
+}
+
+func (e *InverseJacobian) bind(m *Model) {
+	*e = InverseJacobian{m, cloner[InverseJacobian]{m}}
+}
+
+// NewInverseJacobian makes a InverseJacobian from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewInverseJacobian(jacobian Estimator, more ...Option) (*InverseJacobian, error) {
+	return newPlain[InverseJacobian](inverseJacobianInfo, []Option{With("jacobian", Nested(jacobian))}, more)
+}
+
+var RestoreInverseJacobian = restoreOf[InverseJacobian](inverseJacobianInfo)
+
+var inverseJacobianInfo = &estimatorInfo{name: "InverseJacobian", wrap: wrapAs[InverseJacobian], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
+// BootstrapMethod is Configuration of a bootstrap confidence interval, given as method= to the confidence_interval of pearsonr's result.
+//
+// Make it with NewBootstrapMethod; its parameters are the fields of BootstrapMethodParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBootstrapMethod checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBootstrapMethod makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve BootstrapMethod (no LoadBootstrapMethod): its MarshalBinary and WriteFile are refused in the core's words.
+type BootstrapMethod struct {
+	*Model
+	cloner[BootstrapMethod]
+}
+type BootstrapMethodParams struct {
+	NResamples  Opt[int]    `ml:"n_resamples"`  // The number of resamples drawn. Default: 9999.
+	Batch       Opt[int]    `ml:"batch"`        // The number of resamples held in memory at once; it does not change the answer. None: all of them. Default: None.
+	RandomState Opt[Value]  `ml:"random_state"` // Seed of the resamples (the legacy name of rng). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+	Method      Opt[string] `ml:"method"`       // The interval: 'BCa' (bias-corrected and accelerated), 'percentile' or 'basic'. Default: 'BCa'.
+	Rng         Opt[Value]  `ml:"rng"`          // Seed of the resamples. None uses seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+}
+
+func (e *BootstrapMethod) bind(m *Model) {
+	*e = BootstrapMethod{m, cloner[BootstrapMethod]{m}}
+}
+
+var NewBootstrapMethod = newOf[BootstrapMethod, BootstrapMethodParams](bootstrapMethodInfo)
+var RestoreBootstrapMethod = restoreOf[BootstrapMethod](bootstrapMethodInfo)
+
+var bootstrapMethodInfo = &estimatorInfo{name: "BootstrapMethod", params: paramsOf[BootstrapMethodParams], wrap: wrapAs[BootstrapMethod], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
+
 // Linear is A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
 //
 // Make it with NewLinear; its parameters are the fields of LinearParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreLinear makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Linear (no LoadLinear): its MarshalBinary and WriteFile are refused in the core's words.
@@ -76374,6 +76598,16 @@ var estimatorInfos = []*estimatorInfo{
 	multivariateNormalQMCInfo,
 	multinomialQMCInfo,
 	poissonDiskInfo,
+	nonlinearConstraintInfo,
+	broydenFirstInfo,
+	broydenSecondInfo,
+	andersonInfo,
+	diagBroydenInfo,
+	linearMixingInfo,
+	excitingMixingInfo,
+	krylovJacobianInfo,
+	inverseJacobianInfo,
+	bootstrapMethodInfo,
 	linearInfo,
 	lazyLinearInfo,
 	reLUInfo,

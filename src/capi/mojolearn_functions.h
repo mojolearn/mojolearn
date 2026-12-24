@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 4412
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 433088897667061109LL
+#define MOJOLEARN_FUNCTION_COUNT 4490
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 541061364024460837LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -593,6 +593,15 @@
  *   value  device               device                 construct default null
  *   output r                    data   F32 [...]
  *   output v                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_BASE_CLONE "base.clone"
+/* base.clone: A new unfitted estimator with the same parameters, as sklearn.base.clone (sklearn.clone): nested estimators are cloned too, and nothing learned by a fit is carried. Example: model = clone(KMeans(n_clusters=3).fit(X)) is KMeans(n_clusters=3), not fitted.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   value  estimator            estimator              construct default null
+ *   value  safe                 refuse_unless_default  construct default true
+ *   output estimator            data   I64 [...]
+ *   output estimator_family     data   I64 [...]
  */
 
 #define MOJOLEARN_FN_BAYES_RHAT "bayes.rhat"
@@ -1372,6 +1381,39 @@
  *   value  rng                  number                 fit_data  default null
  *   output centroid             data   F32 [...]
  *   output label                data   I32 
+ */
+
+#define MOJOLEARN_FN_COMPOSE_COLUMN_SELECTION "compose.column_selection"
+/* compose.column_selection: The names of the columns that a make_column_selector picks: those whose dtype is one of dtype_include's and none of dtype_exclude's, and in whose name the regular expression pattern is found. A dtype is named as pandas prints it ('float64', 'int64', 'object', 'category'), and in dtype_include and dtype_exclude also 'number', 'integer', 'floating' or 'datetime' for a family. Example: column_selection(['age', 'city'], ['int64', 'object'], dtype_include='number') is ['age'].
+ *   devices cpu, gpu, modes identical, fast
+ *   value  columns              ignored                construct default null
+ *   value  dtypes               ignored                construct default null
+ *   value  pattern              ignored                construct default null
+ *   value  dtype_include        ignored                construct default null
+ *   value  dtype_exclude        ignored                construct default null
+ *   output columns              data   TEXT [...]
+ */
+
+#define MOJOLEARN_FN_GET_CONFIG "get_config"
+/* get_config: The settings of scikit-learn's get_config that say something about this library, as a dict, with their fixed values: assume_finite False (inputs are always checked), working_memory 1024 (MiB; metrics.pairwise_distances_chunked's default), transform_output 'default' (transformers answer arrays), enable_metadata_routing False and skip_parameter_validation False.
+ *   devices cpu, gpu, modes identical, fast
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_SET_CONFIG "set_config"
+/* set_config: scikit-learn's set_config, for code that calls it: this library has no process-wide setting, so every setting given is refused with what to do instead, and a call that gives none returns None.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  assume_finite        refuse_unless_default  construct default null
+ *   value  working_memory       refuse_unless_default  construct default null
+ *   value  print_changed_only   refuse_unless_default  construct default null
+ *   value  display              refuse_unless_default  construct default null
+ *   value  pairwise_dist_chunk_size refuse_unless_default  construct default null
+ *   value  enable_cython_pairwise_dist refuse_unless_default  construct default null
+ *   value  array_api_dispatch   refuse_unless_default  construct default null
+ *   value  transform_output     refuse_unless_default  construct default null
+ *   value  enable_metadata_routing refuse_unless_default  construct default null
+ *   value  skip_parameter_validation refuse_unless_default  construct default null
+ *   output value                data   U8 [m]
  */
 
 #define MOJOLEARN_FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL "conformal.split_conformal_interval"
@@ -2192,6 +2234,50 @@
  *   output X                    data   F32 [...]
  *   output rows                 data   U8 [...]
  *   output cols                 data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_DATASETS_LOAD_SVMLIGHT_FILE "datasets.load_svmlight_file"
+/* datasets.load_svmlight_file: Read a file in the svmlight / libsvm format (label index:value index:value ... # comment), as sklearn.datasets.load_svmlight_file. Returns (X, y), and with query_id=True the qids: X a CSR matrix, y the float64 labels, or with multilabel=True a list with the sorted labels of each sample. A gzip file is unpacked. Numbers are read exactly, on every core. Example: X, y = load_svmlight_file('train.svm').
+ *   devices cpu, gpu, modes identical, fast
+ *   value  f                    ignored                construct default null
+ *   value  n_features           number                 construct default null
+ *   value  dtype                enum                   construct default "float64"
+ *   value  multilabel           truthy                 construct default false
+ *   value  zero_based           union                  construct default "auto"
+ *   value  query_id             truthy                 construct default false
+ *   value  offset               number                 construct default 0
+ *   value  length               number                 construct default -1
+ *   output X                    data   entry [...]
+ *   output y                    data   F64 [...]
+ *   output y_multilabel         data   F64 [...]
+ *   output y_ends               data   I64 [...]
+ *   output query_id             data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_DATASETS_LOAD_SVMLIGHT_FILES "datasets.load_svmlight_files"
+/* datasets.load_svmlight_files: Read several svmlight files with one number of features, as sklearn.datasets.load_svmlight_files. Returns the list [X1, y1, X2, y2, ...], and with query_id=True [X1, y1, q1, X2, y2, q2, ...]: of each file its CSR matrix, its labels and its qids; every matrix has the same number of columns. With multilabel=True a file's labels are a list with a tuple for each sample. Example: X_train, y_train, X_test, y_test = load_svmlight_files(['train.svm', 'test.svm']).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  files                ignored                construct default null
+ *   value  n_features           number                 construct default null
+ *   value  dtype                enum                   construct default "float64"
+ *   value  multilabel           truthy                 construct default false
+ *   value  zero_based           union                  construct default "auto"
+ *   value  query_id             truthy                 construct default false
+ *   value  offset               number                 construct default 0
+ *   value  length               number                 construct default -1
+ *   output files                data   entry [...]
+ */
+
+#define MOJOLEARN_FN_DATASETS_DUMP_SVMLIGHT_FILE "datasets.dump_svmlight_file"
+/* datasets.dump_svmlight_file: Write a data set in the svmlight / libsvm format, as sklearn.datasets.dump_svmlight_file: one line a sample, its label and its values that are not zero. Integers are written as they are, other numbers to 16 significant digits. Returns None. Example: dump_svmlight_file(X, y, 'train.svm').
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    x          F32/F64/I32/I64 [n,d]
+ *   array  y                    y          F32/F64/I32/I64 [m] or [m,l]
+ *   array  query_id             groups     I64 [k] (optional)
+ *   value  f                    ignored                construct default null
+ *   value  zero_based           truthy                 construct default true
+ *   value  comment              ignored                construct default null
+ *   value  multilabel           truthy                 construct default false
  */
 
 #define MOJOLEARN_FN_DECOMPOSITION_RANDOMIZED_SVD "decomposition.randomized_svd"
@@ -3715,7 +3801,7 @@
  *   array  direction            events     F64 [...] (optional)
  *   value  fun                  union                  construct default null
  *   value  method               enum                   construct default "RK45"
- *   value  dense_output         refuse_unless_default  construct default false
+ *   value  dense_output         truthy                 construct default false
  *   value  events               union                  construct default null
  *   value  vectorized           ignored                construct default false
  *   value  first_step           union                  construct default null
@@ -3739,6 +3825,8 @@
  *   output status               data   I32 [...]
  *   output message              data   TEXT [...]
  *   output success              data   U8 [...]
+ *   output ts                   data   F64 [...]
+ *   output interpolants         data   F32 [...]
  */
 
 #define MOJOLEARN_FN_INTEGRATE_ODEINT "integrate.odeint"
@@ -3770,6 +3858,148 @@
  *   value  device               device                 construct default null
  *   output y                    data   F32 [...]
  *   output infodict             data   I32 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_ODE_SOLUTION_EVALUATE "integrate.ode_solution_evaluate"
+/* integrate.ode_solution_evaluate: The solution of solve_ivp at any times, what SciPy's OdeSolution(t) computes: the interpolant of the solver's step that a time lies in, and that of the first or the last step beyond the two ends. at is one time or a 1-D array of them, in any order; ts and interpolants are solve_ivp's with dense_output=True. Nothing is integrated: a time is a search of ts and one polynomial, a device thread each. float32.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  at                   data       F64 [...]
+ *   array  ts                   data       F64 [...]
+ *   array  interpolants         data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output y                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_ODE_SOLUTION_ENDS "integrate.ode_solution_ends"
+/* integrate.ode_solution_ends: The two ends of a solution's times, t_min and t_max of SciPy's OdeSolution. Example: ode_solution_ends([1, 0.5, 0]) is (0, 1).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  ts                   data       F64 [s]
+ *   value  device               device                 construct default null
+ *   output t_min                data   F64 [...]
+ *   output t_max                data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_ODE_NEW "integrate.ode_new"
+/* integrate.ode_new: What an ode holds before anything is set: the settings of its default integrator, no state, no parameters, the time 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  device               device                 construct default null
+ *   output settings             data   F64 [...]
+ *   output y                    data   F64 [...]
+ *   output t                    data   F64 [...]
+ *   output f_params             data   F64 [...]
+ *   output jac_params           data   F64 [...]
+ *   output code                 data   I64 [...]
+ *   output words                data   F32 [...]
+ *   output counts               data   I64 [...]
+ *   output origin               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_ODE_INTEGRATOR "integrate.ode_integrator"
+/* integrate.ode_integrator: The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  name                 enum                   construct default "vode"
+ *   value  rtol                 union                  construct default 1e-06
+ *   value  atol                 union                  construct default 1e-12
+ *   value  nsteps               number                 construct default null
+ *   value  method               union                  construct default null
+ *   value  order                number                 construct default null
+ *   value  max_step             number                 construct default 0.0
+ *   value  min_step             number                 construct default 0.0
+ *   value  first_step           number                 construct default 0.0
+ *   value  lband                union                  construct default null
+ *   value  uband                union                  construct default null
+ *   value  with_jacobian        truthy                 construct default false
+ *   value  max_order_ns         number                 construct default 12
+ *   value  max_order_s          number                 construct default 5
+ *   value  safety               number                 construct default null
+ *   value  ifactor              number                 construct default null
+ *   value  dfactor              number                 construct default null
+ *   value  beta                 number                 construct default 0.0
+ *   value  device               device                 construct default null
+ *   output settings             data   F64 [...]
+ *   output words                data   F32 [...]
+ *   output counts               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_ODE_INITIAL_VALUE "integrate.ode_initial_value"
+/* integrate.ode_initial_value: A state and its time as an ode holds them, what set_initial_value(y, t) sets. Example: ode_initial_value(2.0) is ([2], 0, 1).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    data       F64/C128 [...]
+ *   array  t0                   data       F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output y                    data   F64 [...]
+ *   output t                    data   F64 [...]
+ *   output code                 data   I64 [...]
+ *   output words                data   F32 [...]
+ *   output counts               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_ODE_F_PARAMS "integrate.ode_f_params"
+/* integrate.ode_f_params: The numbers of f's inputs after t and y, what set_f_params(...) sets.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  args                 data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output f_params             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_ODE_JAC_PARAMS "integrate.ode_jac_params"
+/* integrate.ode_jac_params: The numbers of jac's inputs after t and y, what set_jac_params(...) sets.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  args                 data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output jac_params           data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_ODE_INTEGRATE "integrate.ode_integrate"
+/* integrate.ode_integrate: Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  t1                   data       F64 [...]
+ *   array  y                    data       F64/C128 [...]
+ *   array  t                    data       F64 [...]
+ *   array  settings             data       F64 [...] (optional)
+ *   array  f_params             data       F32 [...] (optional)
+ *   array  jac_params           data       F32 [...] (optional)
+ *   array  words                data       F32 [...] (optional)
+ *   array  counts               data       I64 [...] (optional)
+ *   array  origin               data       F64 [o] (optional)
+ *   value  step                 truthy                 construct default false
+ *   value  relax                truthy                 construct default false
+ *   value  f                    union                  construct default null
+ *   value  jac                  union                  construct default null
+ *   value  complex              truthy                 construct default false
+ *   value  numeric_mode         mode                   fit_data  default null
+ *   value  device               device                 construct default null
+ *   output y                    data   F64 [...]
+ *   output t                    data   F64 [...]
+ *   output code                 data   I64 [...]
+ *   output words                data   F32 [...]
+ *   output counts               data   I64 [...]
+ *   output origin               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_ODE_SOLOUT "integrate.ode_solout"
+/* integrate.ode_solout: What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and 'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda' answers after each step.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  settings             data       F64 [...] (optional)
+ *   value  solout               refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output settings             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_ODE_SUCCESSFUL "integrate.ode_successful"
+/* integrate.ode_successful: Whether a return code says that the integration came to its end, successful() of SciPy's ode. Example: ode_successful(-1) is False.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  code                 number                 construct default 1
+ *   value  device               device                 construct default null
+ *   output success              data   U8 [...]
+ */
+
+#define MOJOLEARN_FN_INTEGRATE_ODE_RETURN_CODE "integrate.ode_return_code"
+/* integrate.ode_return_code: The return code of the last integration, get_return_code() of SciPy's ode: 2 ('vode', 'zvode', 'lsoda') or 1 ('dopri5', 'dop853') where it came to its end; -1 and -2 more steps are needed than nsteps, -3 the step became too small, -5 repeated failures, -6 a component without an error scale.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  code                 number                 construct default 1
+ *   value  device               device                 construct default null
+ *   output return_code          data   I64 [...]
  */
 
 #define MOJOLEARN_FN_INTEGRATE_QUAD "integrate.quad"
@@ -9128,6 +9358,26 @@
  *   output distances            data   F32 [...]
  */
 
+#define MOJOLEARN_FN_METRICS_DIST_TO_RDIST "metrics.dist_to_rdist"
+/* metrics.dist_to_rdist: Distances as the metric's reduced distances, element by element (scikit-learn's DistanceMetric.dist_to_rdist): the square for 'euclidean', 'seuclidean' and 'mahalanobis', the p-th power for 'minkowski', sin(d / 2)^2 for 'haversine', the distance itself for the others. float32. Example: dist_to_rdist([0, 1.5, 2], 'euclidean') is [0, 2.25, 4].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dist                 data       F32 [...]
+ *   value  metric               enum                   construct default "euclidean"
+ *   value  p                    number                 construct default null
+ *   value  device               device                 construct default null
+ *   output rdist                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_METRICS_RDIST_TO_DIST "metrics.rdist_to_dist"
+/* metrics.rdist_to_dist: Reduced distances as the metric's distances, element by element (scikit-learn's DistanceMetric.rdist_to_dist), the inverse of dist_to_rdist: the square root for 'euclidean', 'seuclidean' and 'mahalanobis', the p-th root for 'minkowski', 2 asin(sqrt(r)) for 'haversine', the value itself for the others. float32. Example: rdist_to_dist([0, 2.25, 4], 'euclidean') is [0, 1.5, 2].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  rdist                data       F32 [...]
+ *   value  metric               enum                   construct default "euclidean"
+ *   value  p                    number                 construct default null
+ *   value  device               device                 construct default null
+ *   output dist                 data   F32 [...]
+ */
+
 #define MOJOLEARN_FN_MODEL_SELECTION_SPLIT_DESCRIPTOR "model_selection.split_descriptor"
 /* model_selection.split_descriptor: Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
@@ -11148,10 +11398,12 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_MINIMIZE "optimize.minimize"
-/* optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs (eq_constraint, ineq_constraint) for SLSQP, COBYLA and COBYQA. The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
+/* optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr keeps scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  x0                   data       F32 [...]
  *   array  hess_inv0            start      F32 [h,h] (optional)
+ *   array  hess_strategy        start      F64 [d] (optional)
+ *   array  hess_init_matrix     start      F32 [h,h] (optional)
  *   array  direc                start      F32 [d,d] (optional)
  *   array  scale                start      F32 [s] (optional)
  *   array  offset               start      F32 [o] (optional)
@@ -11169,7 +11421,11 @@
  *   value  method               union                  construct default null
  *   value  eq_constraint        union                  construct default null
  *   value  ineq_constraint      union                  construct default null
- *   value  hess                 refuse_unless_default  construct default null
+ *   value  hess                 union                  construct default null
+ *   value  hess_exception_strategy union                  construct default "skip_update"
+ *   value  hess_min_curvature   union                  construct default null
+ *   value  hess_min_denominator number                 construct default 1e-08
+ *   value  hess_init_scale      union                  construct default "auto"
  *   value  hessp                refuse_unless_default  construct default null
  *   value  callback             refuse_unless_default  construct default null
  *   value  jac                  union                  construct default null
@@ -11569,7 +11825,7 @@
  *   value  rdiff                refuse_unless_default  construct default null
  *   value  method               enum                   construct default "lgmres"
  *   value  inner_maxiter        number                 construct default 20
- *   value  inner_M              refuse_unless_default  construct default null
+ *   value  inner_M              union                  construct default null
  *   value  outer_k              number                 construct default 10
  *   value  verbose              refuse_unless_default  construct default false
  *   value  maxiter              union                  construct default null
@@ -12067,6 +12323,31 @@
  *   output approx               data   I64 [...]
  */
 
+#define MOJOLEARN_FN_OPTIMIZE_BFGS_NEW "optimize.bfgs_new"
+/* optimize.bfgs_new: What a BFGS object holds before initialize: no matrix, and its settings as numbers, which minimize's hess_strategy takes.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  exception_strategy   enum                   construct default "skip_update"
+ *   value  min_curvature        union                  construct default null
+ *   value  init_scale           union                  construct default "auto"
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
+ *   output first                data   I64 [...]
+ *   output approx               data   I64 [...]
+ *   output strategy             data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_OPTIMIZE_SR1_NEW "optimize.sr1_new"
+/* optimize.sr1_new: bfgs_new for an SR1 object.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  min_denominator      number                 construct default 1e-08
+ *   value  init_scale           union                  construct default "auto"
+ *   value  device               device                 construct default null
+ *   output matrix               data   F64 [...]
+ *   output first                data   I64 [...]
+ *   output approx               data   I64 [...]
+ *   output strategy             data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_OPTIMIZE_BFGS_UPDATE "optimize.bfgs_update"
 /* optimize.bfgs_update: Update an approximation of a Hessian or of its inverse by Broyden, Fletcher, Goldfarb and Shanno's formula, what update(delta_x, delta_grad) of SciPy's BFGS does. A step without curvature is left out, or damped with exception_strategy='damp_update'. float64. Example: from the identity with init_scale=1 the step (1, 0) with the change (2, 0) gives [[2, 0], [0, 1]].
  *   devices cpu, gpu, modes identical, fast
@@ -12150,7 +12431,7 @@
  *   value  options              dict                   construct default null
  *   value  line_search          union                  construct default null
  *   value  inner_method         union                  construct default null
- *   value  inner_M              refuse_unless_default  construct default null
+ *   value  inner_M              union                  construct default null
  *   value  reduction_method     union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -15753,6 +16034,306 @@
  *   output y                    data   F64 [...]
  */
 
+#define MOJOLEARN_FN_SIGNAL_SHORT_TIME_FFT "signal.short_time_fft"
+/* signal.short_time_fft: What a ShortTimeFFT holds: the window and its dual as they are used, the settings, and the properties of the slices. Example: short_time_fft([1, 1, 1, 1], 2, 4.0) has delta_t 0.5, the frequencies 0, 1 and 2, and p_min 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  win                  coefficients F64/C128 [...]
+ *   array  dual_win             coefficients F64/C128 [...] (optional)
+ *   value  hop                  number                 construct default null
+ *   value  fs                   number                 construct default null
+ *   value  fft_mode             enum                   construct default "onesided"
+ *   value  mfft                 union                  construct default null
+ *   value  scale_to             union                  construct default null
+ *   value  phase_shift          union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output win                  data   entry [...]
+ *   output dual_win             data   entry [...]
+ *   output settings             data   F64 [...]
+ *   output hop                  data   I64 [...]
+ *   output fs                   data   F64 [...]
+ *   output mfft                 data   I64 [...]
+ *   output T                    data   F64 [...]
+ *   output delta_t              data   F64 [...]
+ *   output delta_f              data   F64 [...]
+ *   output f                    data   F64 [...]
+ *   output f_pts                data   I64 [...]
+ *   output m_num                data   I64 [...]
+ *   output m_num_mid            data   I64 [...]
+ *   output k_min                data   I64 [...]
+ *   output p_min                data   I64 [...]
+ *   output lower_border_end     data   I64 [...]
+ *   output fac_magnitude        data   F64 [...]
+ *   output fac_psd              data   F64 [...]
+ *   output onesided_fft         data   I64 [...]
+ *   output invertible           data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_STFT_FROM_DUAL "signal.stft_from_dual"
+/* signal.stft_from_dual: short_time_fft of the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  dual_win             coefficients F64/C128 [...]
+ *   value  hop                  number                 construct default null
+ *   value  fs                   number                 construct default null
+ *   value  fft_mode             enum                   construct default "onesided"
+ *   value  mfft                 union                  construct default null
+ *   value  scale_to             union                  construct default null
+ *   value  phase_shift          union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output win                  data   entry [...]
+ *   output dual_win             data   entry [...]
+ *   output settings             data   F64 [...]
+ *   output hop                  data   I64 [...]
+ *   output fs                   data   F64 [...]
+ *   output mfft                 data   I64 [...]
+ *   output T                    data   F64 [...]
+ *   output delta_t              data   F64 [...]
+ *   output delta_f              data   F64 [...]
+ *   output f                    data   F64 [...]
+ *   output f_pts                data   I64 [...]
+ *   output m_num                data   I64 [...]
+ *   output m_num_mid            data   I64 [...]
+ *   output k_min                data   I64 [...]
+ *   output p_min                data   I64 [...]
+ *   output lower_border_end     data   I64 [...]
+ *   output fac_magnitude        data   F64 [...]
+ *   output fac_psd              data   F64 [...]
+ *   output onesided_fft         data   I64 [...]
+ *   output invertible           data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_STFT_FROM_WINDOW "signal.stft_from_window"
+/* signal.stft_from_window: short_time_fft of a window by its name, of nperseg samples, noverlap of them shared by neighbours, SciPy's ShortTimeFFT.from_window.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  win_param            union                  construct default null
+ *   value  fs                   number                 construct default null
+ *   value  nperseg              number                 construct default null
+ *   value  noverlap             number                 construct default null
+ *   value  symmetric_win        truthy                 construct default false
+ *   value  fft_mode             enum                   construct default "onesided"
+ *   value  mfft                 union                  construct default null
+ *   value  scale_to             union                  construct default null
+ *   value  phase_shift          union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output win                  data   entry [...]
+ *   output dual_win             data   entry [...]
+ *   output settings             data   F64 [...]
+ *   output hop                  data   I64 [...]
+ *   output fs                   data   F64 [...]
+ *   output mfft                 data   I64 [...]
+ *   output T                    data   F64 [...]
+ *   output delta_t              data   F64 [...]
+ *   output delta_f              data   F64 [...]
+ *   output f                    data   F64 [...]
+ *   output f_pts                data   I64 [...]
+ *   output m_num                data   I64 [...]
+ *   output m_num_mid            data   I64 [...]
+ *   output k_min                data   I64 [...]
+ *   output p_min                data   I64 [...]
+ *   output lower_border_end     data   I64 [...]
+ *   output fac_magnitude        data   F64 [...]
+ *   output fac_psd              data   F64 [...]
+ *   output onesided_fft         data   I64 [...]
+ *   output invertible           data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_STFT_FROM_WIN_EQUALS_DUAL "signal.stft_from_win_equals_dual"
+/* signal.stft_from_win_equals_dual: short_time_fft of the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  desired_win          coefficients F64/C128 [...]
+ *   value  hop                  number                 construct default null
+ *   value  fs                   number                 construct default null
+ *   value  fft_mode             enum                   construct default "onesided"
+ *   value  mfft                 union                  construct default null
+ *   value  scale_to             union                  construct default null
+ *   value  phase_shift          union                  construct default 0
+ *   value  device               device                 construct default null
+ *   output win                  data   entry [...]
+ *   output dual_win             data   entry [...]
+ *   output settings             data   F64 [...]
+ *   output hop                  data   I64 [...]
+ *   output fs                   data   F64 [...]
+ *   output mfft                 data   I64 [...]
+ *   output T                    data   F64 [...]
+ *   output delta_t              data   F64 [...]
+ *   output delta_f              data   F64 [...]
+ *   output f                    data   F64 [...]
+ *   output f_pts                data   I64 [...]
+ *   output m_num                data   I64 [...]
+ *   output m_num_mid            data   I64 [...]
+ *   output k_min                data   I64 [...]
+ *   output p_min                data   I64 [...]
+ *   output lower_border_end     data   I64 [...]
+ *   output fac_magnitude        data   F64 [...]
+ *   output fac_psd              data   F64 [...]
+ *   output onesided_fft         data   I64 [...]
+ *   output invertible           data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_STFT_SCALED "signal.stft_scaled"
+/* signal.stft_scaled: short_time_fft's fields with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's scale_to.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  win                  coefficients F64/C128 [...]
+ *   array  dual_win             coefficients F64/C128 [...] (optional)
+ *   array  settings             coefficients F64 [...]
+ *   value  scaling              enum                   construct default null
+ *   value  device               device                 construct default null
+ *   output win                  data   entry [...]
+ *   output dual_win             data   entry [...]
+ *   output settings             data   F64 [...]
+ *   output hop                  data   I64 [...]
+ *   output fs                   data   F64 [...]
+ *   output mfft                 data   I64 [...]
+ *   output T                    data   F64 [...]
+ *   output delta_t              data   F64 [...]
+ *   output delta_f              data   F64 [...]
+ *   output f                    data   F64 [...]
+ *   output f_pts                data   I64 [...]
+ *   output m_num                data   I64 [...]
+ *   output m_num_mid            data   I64 [...]
+ *   output k_min                data   I64 [...]
+ *   output p_min                data   I64 [...]
+ *   output lower_border_end     data   I64 [...]
+ *   output fac_magnitude        data   F64 [...]
+ *   output fac_psd              data   F64 [...]
+ *   output onesided_fft         data   I64 [...]
+ *   output invertible           data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SHORT_TIME_STFT "signal.short_time_stft"
+/* signal.short_time_stft: The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices last.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/C64/F64/C128 [...]
+ *   array  win                  coefficients F64/C128 [...]
+ *   array  settings             coefficients F64 [...]
+ *   value  detr                 union                  construct default null
+ *   value  p0                   union                  construct default null
+ *   value  p1                   union                  construct default null
+ *   value  k_offset             number                 construct default 0
+ *   value  padding              enum                   construct default "zeros"
+ *   value  axis                 number                 construct default -1
+ *   value  device               device                 construct default null
+ *   output S                    data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SHORT_TIME_SPECTROGRAM "signal.short_time_spectrogram"
+/* signal.short_time_spectrogram: The squared magnitude of short_time_stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/C64/F64/C128 [...]
+ *   array  y                    data       F32/C64/F64/C128 [...] (optional)
+ *   array  win                  coefficients F64/C128 [...]
+ *   array  settings             coefficients F64 [...]
+ *   value  detr                 union                  construct default null
+ *   value  p0                   union                  construct default null
+ *   value  p1                   union                  construct default null
+ *   value  k_offset             number                 construct default 0
+ *   value  padding              enum                   construct default "zeros"
+ *   value  axis                 number                 construct default -1
+ *   value  device               device                 construct default null
+ *   output S                    data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SHORT_TIME_ISTFT "signal.short_time_istft"
+/* signal.short_time_istft: The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for the one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32 either way. Difference from SciPy: from a negative k0 every slice of S over the samples is summed, so that a sample does not depend on k0. SciPy's answer is wrong there: it leaves out the slices before k0 // hop, and where that lies before the first slice of S it adds slices from the end of S.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  S                    data       C64/C128 [...]
+ *   array  win                  coefficients F64/C128 [...]
+ *   array  dual_win             coefficients F64/C128 [...] (optional)
+ *   array  settings             coefficients F64 [...]
+ *   value  k0                   number                 construct default 0
+ *   value  k1                   union                  construct default null
+ *   value  f_axis               number                 construct default -2
+ *   value  t_axis               number                 construct default -1
+ *   value  device               device                 construct default null
+ *   output x                    data   entry [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_STFT_P_MAX "signal.stft_p_max"
+/* signal.stft_p_max: The slice after the last one that touches a signal of n samples, SciPy's p_max(n).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  win                  coefficients F64/C128 [...]
+ *   array  settings             coefficients F64 [...]
+ *   value  n                    number                 construct default null
+ *   value  device               device                 construct default null
+ *   output p_max                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_STFT_K_MAX "signal.stft_k_max"
+/* signal.stft_k_max: The sample after the last one that a slice of a signal of n samples holds, SciPy's k_max(n).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  win                  coefficients F64/C128 [...]
+ *   array  settings             coefficients F64 [...]
+ *   value  n                    number                 construct default null
+ *   value  device               device                 construct default null
+ *   output k_max                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_STFT_P_NUM "signal.stft_p_num"
+/* signal.stft_p_num: The number of slices of a signal of n samples, SciPy's p_num(n).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  win                  coefficients F64/C128 [...]
+ *   array  settings             coefficients F64 [...]
+ *   value  n                    number                 construct default null
+ *   value  device               device                 construct default null
+ *   output p_num                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_STFT_UPPER_BORDER_BEGIN "signal.stft_upper_border_begin"
+/* signal.stft_upper_border_begin: The first sample and the first slice that the padding after a signal of n samples touches, SciPy's upper_border_begin(n).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  win                  coefficients F64/C128 [...]
+ *   array  settings             coefficients F64 [...]
+ *   value  n                    number                 construct default null
+ *   value  device               device                 construct default null
+ *   output upper                data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_STFT_P_RANGE "signal.stft_p_range"
+/* signal.stft_p_range: The first slice and the one after the last for a signal of n samples, checked, SciPy's p_range(n, p0, p1).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  win                  coefficients F64/C128 [...]
+ *   array  settings             coefficients F64 [...]
+ *   value  n                    number                 construct default null
+ *   value  p0                   union                  construct default null
+ *   value  p1                   union                  construct default null
+ *   value  device               device                 construct default null
+ *   output p                    data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_STFT_T "signal.stft_t"
+/* signal.stft_t: The times of the slices of a signal of n samples, SciPy's t(n, p0, p1, k_offset).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  win                  coefficients F64/C128 [...]
+ *   array  settings             coefficients F64 [...]
+ *   value  n                    number                 construct default null
+ *   value  p0                   union                  construct default null
+ *   value  p1                   union                  construct default null
+ *   value  k_offset             number                 construct default 0
+ *   value  device               device                 construct default null
+ *   output t                    data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_STFT_NEAREST_K_P "signal.stft_nearest_k_p"
+/* signal.stft_nearest_k_p: The sample nearest to k that a slice is centred on, SciPy's nearest_k_p(k, left).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  settings             coefficients F64 [...]
+ *   value  k                    number                 construct default null
+ *   value  left                 truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output k_p                  data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_STFT_EXTENT "signal.stft_extent"
+/* signal.stft_extent: The limits of the times and frequencies of the transform of a signal of n samples, for a picture of it, SciPy's extent(n, axes_seq, center_bins).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  win                  coefficients F64/C128 [...]
+ *   array  settings             coefficients F64 [...]
+ *   value  n                    number                 construct default null
+ *   value  axes_seq             enum                   construct default "tf"
+ *   value  center_bins          truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output extent               data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_SIGNAL_LOMBSCARGLE "signal.lombscargle"
 /* signal.lombscargle: The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
  *   devices cpu, gpu, modes identical, fast
@@ -16091,6 +16672,177 @@
  *   output C                    data   F64 [...]
  *   output D                    data   F64 [...]
  *   output dt                   data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SYSTEM_SERIES "signal.system_series"
+/* signal.system_series: Two state-space systems one after the other, first the other and then this one, SciPy's product of two StateSpace: the transfer functions multiply. Example: 1/(s+1) after 1/(s+2) is A [[-1, 1], [0, -2]], B [[0], [1]], C [[1, 0]], D [[0]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  other_A              coefficients F64 [...]
+ *   array  other_B              coefficients F64 [...]
+ *   array  other_C              coefficients F64 [...]
+ *   array  other_D              coefficients F64 [...]
+ *   array  other_dt             coefficients F64 [...] (optional)
+ *   array  A                    coefficients F64 [...] (optional)
+ *   array  B                    coefficients F64 [...] (optional)
+ *   array  C                    coefficients F64 [...] (optional)
+ *   array  D                    coefficients F64 [...] (optional)
+ *   array  dt                   coefficients F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output A                    data   F64 [...]
+ *   output B                    data   F64 [...]
+ *   output C                    data   F64 [...]
+ *   output D                    data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SYSTEM_PARALLEL "signal.system_parallel"
+/* signal.system_parallel: Two state-space systems of the same input side by side, their outputs added, SciPy's sum of two StateSpace: the transfer functions add.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  other_A              coefficients F64 [...]
+ *   array  other_B              coefficients F64 [...]
+ *   array  other_C              coefficients F64 [...]
+ *   array  other_D              coefficients F64 [...]
+ *   array  other_dt             coefficients F64 [...] (optional)
+ *   array  A                    coefficients F64 [...] (optional)
+ *   array  B                    coefficients F64 [...] (optional)
+ *   array  C                    coefficients F64 [...] (optional)
+ *   array  D                    coefficients F64 [...] (optional)
+ *   array  dt                   coefficients F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output A                    data   F64 [...]
+ *   output B                    data   F64 [...]
+ *   output C                    data   F64 [...]
+ *   output D                    data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SYSTEM_DIFFERENCE "signal.system_difference"
+/* signal.system_difference: system_parallel with the other system's output taken away, SciPy's difference of two StateSpace.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  other_A              coefficients F64 [...]
+ *   array  other_B              coefficients F64 [...]
+ *   array  other_C              coefficients F64 [...]
+ *   array  other_D              coefficients F64 [...]
+ *   array  other_dt             coefficients F64 [...] (optional)
+ *   array  A                    coefficients F64 [...] (optional)
+ *   array  B                    coefficients F64 [...] (optional)
+ *   array  C                    coefficients F64 [...] (optional)
+ *   array  D                    coefficients F64 [...] (optional)
+ *   array  dt                   coefficients F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output A                    data   F64 [...]
+ *   output B                    data   F64 [...]
+ *   output C                    data   F64 [...]
+ *   output D                    data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SYSTEM_SCALED "signal.system_scaled"
+/* signal.system_scaled: A state-space system with its input scaled, SciPy's sys * K: B K and D K, K a number or a matrix (p, r).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  K                    coefficients F64 [...]
+ *   array  A                    coefficients F64 [...] (optional)
+ *   array  B                    coefficients F64 [...] (optional)
+ *   array  C                    coefficients F64 [...] (optional)
+ *   array  D                    coefficients F64 [...] (optional)
+ *   array  dt                   coefficients F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output A                    data   F64 [...]
+ *   output B                    data   F64 [...]
+ *   output C                    data   F64 [...]
+ *   output D                    data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SYSTEM_SCALED_OUTPUT "signal.system_scaled_output"
+/* signal.system_scaled_output: A state-space system with its output scaled, SciPy's K * sys: K C and K D, K a number or a matrix (r, q).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  K                    coefficients F64 [...]
+ *   array  A                    coefficients F64 [...] (optional)
+ *   array  B                    coefficients F64 [...] (optional)
+ *   array  C                    coefficients F64 [...] (optional)
+ *   array  D                    coefficients F64 [...] (optional)
+ *   array  dt                   coefficients F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output A                    data   F64 [...]
+ *   output B                    data   F64 [...]
+ *   output C                    data   F64 [...]
+ *   output D                    data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SYSTEM_DIVIDED "signal.system_divided"
+/* signal.system_divided: A state-space system over a number, SciPy's sys / k: its input scaled by 1 / k.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  K                    coefficients F64 [...]
+ *   array  A                    coefficients F64 [...] (optional)
+ *   array  B                    coefficients F64 [...] (optional)
+ *   array  C                    coefficients F64 [...] (optional)
+ *   array  D                    coefficients F64 [...] (optional)
+ *   array  dt                   coefficients F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output A                    data   F64 [...]
+ *   output B                    data   F64 [...]
+ *   output C                    data   F64 [...]
+ *   output D                    data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SYSTEM_OFFSET "signal.system_offset"
+/* signal.system_offset: A state-space system and a gain side by side, SciPy's sys + K: D + K, K of D's shape (a number for one input and one output).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  K                    coefficients F64 [...]
+ *   array  A                    coefficients F64 [...] (optional)
+ *   array  B                    coefficients F64 [...] (optional)
+ *   array  C                    coefficients F64 [...] (optional)
+ *   array  D                    coefficients F64 [...] (optional)
+ *   array  dt                   coefficients F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output A                    data   F64 [...]
+ *   output B                    data   F64 [...]
+ *   output C                    data   F64 [...]
+ *   output D                    data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SYSTEM_OFFSET_LESS "signal.system_offset_less"
+/* signal.system_offset_less: A state-space system less a gain, SciPy's sys - K: D - K.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  K                    coefficients F64 [...]
+ *   array  A                    coefficients F64 [...] (optional)
+ *   array  B                    coefficients F64 [...] (optional)
+ *   array  C                    coefficients F64 [...] (optional)
+ *   array  D                    coefficients F64 [...] (optional)
+ *   array  dt                   coefficients F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output A                    data   F64 [...]
+ *   output B                    data   F64 [...]
+ *   output C                    data   F64 [...]
+ *   output D                    data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SYSTEM_OFFSET_FROM "signal.system_offset_from"
+/* signal.system_offset_from: A gain less a state-space system, SciPy's K - sys: -C and K - D.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  K                    coefficients F64 [...]
+ *   array  A                    coefficients F64 [...] (optional)
+ *   array  B                    coefficients F64 [...] (optional)
+ *   array  C                    coefficients F64 [...] (optional)
+ *   array  D                    coefficients F64 [...] (optional)
+ *   array  dt                   coefficients F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output A                    data   F64 [...]
+ *   output B                    data   F64 [...]
+ *   output C                    data   F64 [...]
+ *   output D                    data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_SIGNAL_SYSTEM_NEGATED "signal.system_negated"
+/* signal.system_negated: A state-space system with its output's sign changed, SciPy's -sys: -C and -D.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    coefficients F64 [...] (optional)
+ *   array  B                    coefficients F64 [...] (optional)
+ *   array  C                    coefficients F64 [...] (optional)
+ *   array  D                    coefficients F64 [...] (optional)
+ *   array  dt                   coefficients F64 [...] (optional)
+ *   value  device               device                 construct default null
+ *   output A                    data   F64 [...]
+ *   output B                    data   F64 [...]
+ *   output C                    data   F64 [...]
+ *   output D                    data   F64 [...]
  */
 
 #define MOJOLEARN_FN_SIGNAL_WINDOWS_BOXCAR "signal.windows.boxcar"
@@ -17165,11 +17917,11 @@
  */
 
 #define MOJOLEARN_FN_SPATIAL_KDTREE_QUERY "spatial.kdtree_query"
-/* spatial.kdtree_query: The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k, eps, p, distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A neighbour that does not exist (k above the number of points) or is not nearer than distance_upper_bound has the distance inf and the row n, as SciPy's. For one point x the answers have no axis of points, and for k = 1 no axis of neighbours. The tree is built and searched on the library's device, in float32. Example: kdtree_query([[0, 0], [1, 0], [3, 0]], [[0.75, 0]], k=2) is d [[0.25, 0.75]] and i [[1, 0]].
+/* spatial.kdtree_query: The k nearest points of a k-d tree's points to each query point (scipy.spatial.cKDTree(data).query(x, k, eps, p, distance_upper_bound)): their distances d and their rows i, nearest first, ties to the lower row. A neighbour that does not exist (k above the number of points) or is not nearer than distance_upper_bound has the distance inf and the row n, as SciPy's. For one point x the answers have no axis of points, and for k = 1 no axis of neighbours (a list k keeps it: one column for each of its ranks). The tree is built and searched on the library's device, in float32: the distances are float32 numbers, given as float64, where SciPy's are float64, so two neighbours whose distances differ by less than float32 holds may stand in the other order. Example: kdtree_query([[0, 0], [1, 0], [3, 0]], [[0.75, 0]], k=2) is d [[0.25, 0.75]] and i [[1, 0]].
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [n,d]
  *   array  x                    y          F32 [...]
- *   value  k                    number                 construct default 1
+ *   value  k                    union                  construct default 1
  *   value  eps                  number                 construct default 0.0
  *   value  p                    number                 construct default 2.0
  *   value  distance_upper_bound number                 construct default "inf"
@@ -17206,7 +17958,7 @@
  */
 
 #define MOJOLEARN_FN_SPATIAL_KDTREE_QUERY_BALL_TREE "spatial.kdtree_query_ball_tree"
-/* spatial.kdtree_query_ball_tree: For each point of a k-d tree, the points of another tree within the distance r (scipy.spatial.cKDTree(data).query_ball_tree(other, r, p, eps), the other tree given by its points): the rows of other for point k of data are results[results_indptr[k]:results_indptr[k + 1]], ascending. A point at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_query_ball_tree([[0, 0], [2, 0]], [[0.5, 0], [1.5, 0], [9, 9]], 1) is results [0, 1] with results_indptr [0, 1, 2].
+/* spatial.kdtree_query_ball_tree: For each point of a k-d tree, the points of another tree within the distance r (scipy.spatial.cKDTree(data).query_ball_tree(other, r, p, eps); other is the other tree, or its points): the rows of other for point k of data are results[results_indptr[k]:results_indptr[k + 1]], ascending. A point at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_query_ball_tree([[0, 0], [2, 0]], [[0.5, 0], [1.5, 0], [9, 9]], 1) is results [0, 1] with results_indptr [0, 1, 2].
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [n,d]
  *   array  other                y          F32 [...]
@@ -17241,13 +17993,14 @@
  */
 
 #define MOJOLEARN_FN_SPATIAL_KDTREE_COUNT_NEIGHBORS "spatial.kdtree_count_neighbors"
-/* spatial.kdtree_count_neighbors: The number of pairs of a point of a k-d tree and a point of another within the distance r (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative), the other tree given by its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within r[k]. A pair at exactly r is within it. Built and searched on the library's device, in float32. Example: kdtree_count_neighbors([[0, 0], [1, 0]], [[0, 0], [5, 0]], [0.5, 1.5, 4.5]) is [1, 2, 3].
+/* spatial.kdtree_count_neighbors: The number of pairs of a point of a k-d tree and a point of another within the distance r (scipy.spatial.cKDTree(data).count_neighbors(other, r, p, weights, cumulative); other is the other tree, or its points). r is one number or a one-dimensional array of them, one count each. With cumulative=False the radii are the ends of bins and must not decrease: count k is the pairs farther than r[k - 1] and within r[k]. A pair at exactly r is within it. With weights a pair counts as the product of its two points' weights and the answer is float64: Python's weights is the pair (weights, other_weights), either of them None for 1 each, or one array for both trees, which are then the same one; other languages give weights and other_weights. A weighted count lists the pairs within the greatest radius first, and on a GPU library adds up their products on the CPU, which a warning says. Built and searched on the library's device, in float32: a pair whose distance is a radius but for float32's rounding may be counted on its other side. Example: kdtree_count_neighbors([[0, 0], [1, 0]], [[0, 0], [5, 0]], [0.5, 1.5, 4.5]) is [1, 2, 3].
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [n,d]
- *   array  other                y          F32 [...]
+ *   array  other                y          F32 [o,e]
  *   array  r                    data       F64 [...]
+ *   array  weights              weights    F64 [n] (optional)
+ *   array  other_weights        weights    F64 [o] (optional)
  *   value  p                    number                 construct default 2.0
- *   value  weights              refuse_unless_default  construct default null
  *   value  cumulative           truthy                 construct default true
  *   value  leafsize             number                 construct default 10
  *   value  compact_nodes        ignored                construct default true
@@ -17255,11 +18008,11 @@
  *   value  balanced_tree        ignored                construct default true
  *   value  boxsize              refuse_unless_default  construct default null
  *   value  device               device                 construct default null
- *   output result               data   I64 [...]
+ *   output result               data   entry [...]
  */
 
 #define MOJOLEARN_FN_SPATIAL_KDTREE_SPARSE_DISTANCE_MATRIX "spatial.kdtree_sparse_distance_matrix"
-/* spatial.kdtree_sparse_distance_matrix: The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type), the other tree given by its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in float32. Example: kdtree_sparse_distance_matrix([[0, 0], [2, 0]], [[0.5, 0], [9, 9]], 1) holds the one entry 0.5 at (0, 0).
+/* spatial.kdtree_sparse_distance_matrix: The distances between the points of a k-d tree and those of another that are at most max_distance apart, as a sparse matrix (scipy.spatial.cKDTree(data).sparse_distance_matrix(other, max_distance, p, output_type); other is the other tree, or its points): row i and column j hold the distance of point i of data and point j of other, the columns of a row ascending. Every output type gives the matrix in this library's sparse form (CSR), with the pairs at the distance 0 kept as entries. Built and searched on the library's device, in float32. Example: kdtree_sparse_distance_matrix([[0, 0], [2, 0]], [[0.5, 0], [9, 9]], 1) holds the one entry 0.5 at (0, 0).
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 x          F32 [n,d]
  *   array  other                y          F32 [o,e]
@@ -17314,6 +18067,7 @@
  *   value  device               device                 construct default null
  *   output maxes                data   F64 [...]
  *   output mins                 data   F64 [...]
+ *   output bounds               data   F64 [...]
  */
 
 #define MOJOLEARN_FN_SPATIAL_RECTANGLE_VOLUME "spatial.rectangle_volume"
@@ -17362,24 +18116,22 @@
  */
 
 #define MOJOLEARN_FN_SPATIAL_RECTANGLE_MIN_DISTANCE_RECTANGLE "spatial.rectangle_min_distance_rectangle"
-/* spatial.rectangle_min_distance_rectangle: The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle, the other rectangle given by its bounds): the norm of the gaps between them along the axes, 0 where they overlap. float64. Example: rectangle_min_distance_rectangle([1, 1], [0, 0], [5, 5], [4, 3]) is 3.605551275463989, the length of (3, 2).
+/* spatial.rectangle_min_distance_rectangle: The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the gaps between them along the axes, 0 where they overlap. float64. Example: rectangle_min_distance_rectangle([1, 1], [0, 0], [[5, 5], [4, 3]]) is 3.605551275463989, the length of (3, 2).
  *   devices cpu, gpu, modes identical, fast
  *   array  maxes                data       F64 [...]
  *   array  mins                 data       F64 [...]
- *   array  other_maxes          data       F64 [...]
- *   array  other_mins           data       F64 [...]
+ *   array  other                data       F64 [...]
  *   value  p                    number                 construct default 2.0
  *   value  device               device                 construct default null
  *   output distance             data   F64 
  */
 
 #define MOJOLEARN_FN_SPATIAL_RECTANGLE_MAX_DISTANCE_RECTANGLE "spatial.rectangle_max_distance_rectangle"
-/* spatial.rectangle_max_distance_rectangle: The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle, the other rectangle given by its bounds): the norm of the widest reach along each axis. float64. Example: rectangle_max_distance_rectangle([1, 1], [0, 0], [5, 5], [4, 3]) is 7.0710678118654755, the length of (5, 5).
+/* spatial.rectangle_max_distance_rectangle: The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the widest reach along each axis. float64. Example: rectangle_max_distance_rectangle([1, 1], [0, 0], [[5, 5], [4, 3]]) is 7.0710678118654755, the length of (5, 5).
  *   devices cpu, gpu, modes identical, fast
  *   array  maxes                data       F64 [...]
  *   array  mins                 data       F64 [...]
- *   array  other_maxes          data       F64 [...]
- *   array  other_mins           data       F64 [...]
+ *   array  other                data       F64 [...]
  *   value  p                    number                 construct default 2.0
  *   value  device               device                 construct default null
  *   output distance             data   F64 
@@ -21521,7 +22273,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_PEARSONR "stats.pearsonr"
-/* stats.pearsonr: Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95) is the Fisher-transformation interval. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
+/* stats.pearsonr: Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95, method=None) is the Fisher-transformation interval, or with a BootstrapMethod the bootstrap interval of the pairs. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  x                    x          F32 [...]
  *   array  y                    y          F32 [...]
@@ -21535,12 +22287,15 @@
  */
 
 #define MOJOLEARN_FN_STATS_PEARSONR_CONFIDENCE_INTERVAL "stats.pearsonr_confidence_interval"
-/* stats.pearsonr_confidence_interval: Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1). Computed in float64.
+/* stats.pearsonr_confidence_interval: Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1). Computed in float64. With method=BootstrapMethod(...) it is the bootstrap interval instead: the pairs of data are drawn with replacement, r is formed in float32 for each draw as stats.bootstrap([x, y], 'pearson', paired=True) forms it, and the interval's ends, by 'BCa', 'percentile' or 'basic', are held to [-1, 1]; a degenerate distribution gives NaN with a DegenerateDataWarning. Every test of several takes the same draws. Example: pearsonr(x, y).confidence_interval(0.9, method=BootstrapMethod(n_resamples=999, rng=0)).
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  statistic            data       F64 [...]
  *   array  n                    data       F64 [...]
+ *   array  data                 data       F32 [...] (optional)
  *   value  confidence_level     number                 fit       default 0.95
- *   value  method               refuse_unless_default  construct default null
+ *   value  method               cv                     fit       default null
+ *   value  axis                 union                  fit       default 0
+ *   value  device               device                 construct default null
  *   value  alternative          enum                   fit       default "two-sided"
  *   output low                  data   F64 [...]
  *   output high                 data   F64 [...]
@@ -26449,7 +27204,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  alpha                data       F64 [...]
- *   value  n                    number                 fit       default null
+ *   array  n                    data       F64 [...]
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -26459,7 +27214,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  alpha                data       F64 [...]
- *   value  n                    number                 fit       default null
+ *   array  n                    data       F64 [...]
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -26468,7 +27223,7 @@
 /* stats.dirichlet_multinomial.mean: Mean of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.mean), float64. Example: stats.dirichlet_multinomial.mean([1, 1], 2) is [1, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  alpha                data       F64 [...]
- *   value  n                    number                 fit       default null
+ *   array  n                    data       F64 [...]
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -26477,7 +27232,7 @@
 /* stats.dirichlet_multinomial.var: Variance of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.var), float64. Example: stats.dirichlet_multinomial.var([1, 1], 2) is [2/3, 2/3].
  *   devices cpu, gpu, modes identical, fast
  *   array  alpha                data       F64 [...]
- *   value  n                    number                 fit       default null
+ *   array  n                    data       F64 [...]
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -26486,7 +27241,7 @@
 /* stats.dirichlet_multinomial.cov: Covariance matrix of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.cov), float64. Example: stats.dirichlet_multinomial.cov([1, 1], 2) is [[2/3, -2/3], [-2/3, 2/3]].
  *   devices cpu, gpu, modes identical, fast
  *   array  alpha                data       F64 [...]
- *   value  n                    number                 fit       default null
+ *   array  n                    data       F64 [...]
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -37099,19 +37854,44 @@
  */
 
 #define MOJOLEARN_FN_STATS_SOBOL_INDICES "stats.sobol_indices"
-/* stats.sobol_indices: Sobol' indices of a function's variables (scipy.stats.sobol_indices): the share of the output's variance that each variable explains alone (first order) and with all its interactions (total order), by Saltelli's estimators of 2010. The function's values are given, as SciPy's func={'f_A': ..., 'f_B': ..., 'f_AB': ...}: at n points A, at n independent points B, and at A with one variable's column taken from B; stats.qmc.Sobol(2 * d) and the distributions' ppf make the points. A function is not called back. Example: with f_A=[0, 2], f_B=[2, 0], f_AB=[[2, 0], [0, 2]] and n=2 the function depends on its first variable alone, and the second one's indices are 0.
+/* stats.sobol_indices: Sobol' indices of a function's variables (scipy.stats.sobol_indices): the share of the output's variance that each variable explains alone (first order) and with all its interactions (total order), by Saltelli's estimators of 2010. func is a mojolearn.optimize.UserObjective, whose saved program takes the variables and answers one value or several, or a test function by name: 'ishigami', sin(x1) + 7 sin(x2)^2 + 0.1 x3^4 sin(x1), or 'sobol_g', the product of (|4 x_i - 2| + a_i) / (1 + a_i) with a = 0, 1, 4.5, 9 and then 99. dists holds a distribution for each variable. The function is evaluated at n points A, n points B and, for each variable, at A with that variable taken from B, (d + 2) n in all: the first n points of a scrambled Sobol' sequence of 2 d variables, those of stats.qmc.Sobol(2 * d, rng=rng, bits=64), through each distribution's quantile function. A Python function is not called back: give its values at such points as f_A, f_B and f_AB (SciPy's dictionary form) in func's place. The result's bootstrap(confidence_level=0.95, n_resamples=999) gives confidence intervals. The answer is the same on every device. Example: sobol_indices(func='ishigami', n=1024, dists=[stats.uniform(-math.pi, 2 * math.pi)] * 3) has first_order near [0.31, 0.44, 0].
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
+ *   array  dists                data       F64 [...] (optional)
+ *   array  f_A                  x          F64 [...] (optional)
+ *   array  f_B                  y          F64 [...] (optional)
+ *   array  f_AB                 data       F64 [...] (optional)
+ *   value  n                    number                 fit       default null
+ *   value  func                 union                  construct default null
+ *   value  method               enum                   fit       default "saltelli_2010"
+ *   value  rng                  number                 fit       default null
+ *   value  device               device                 construct default null
+ *   output first_order          data   F64 [...]
+ *   output total_order          data   F64 [...]
+ *   output f_A                  data   F64 [...]
+ *   output f_B                  data   F64 [...]
+ *   output f_AB                 data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_SOBOL_INDICES_BOOTSTRAP "stats.sobol_indices_bootstrap"
+/* stats.sobol_indices_bootstrap: Bootstrap confidence intervals of Sobol' indices (the bootstrap method of sobol_indices' result): the n points are drawn with replacement n_resamples times, the indices formed for each draw from the function's values there, and each index's interval is the bias-corrected and accelerated one (BCa), with the draws' standard deviation beside it. An index whose jackknife does not vary has the interval NaN and gives a DegenerateDataWarning. A second call of the method adds its draws to those of the calls before, as SciPy's result does: the intervals, the deviations and the distributions are of all of them, and bootstrap(n_resamples=20) followed by bootstrap(n_resamples=30) ends where bootstrap(n_resamples=50) does. The draws come from a counter-based stream of a fixed seed, so the same calls always answer the same, on every device; rng is another seed. Example: sobol_indices(func='ishigami', n=1024, dists=dists).bootstrap().first_order.confidence_interval.low.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  f_A                  x          F64 [...]
  *   array  f_B                  y          F64 [...]
  *   array  f_AB                 data       F64 [...]
- *   value  n                    number                 fit       default null
- *   value  func                 refuse_unless_default  construct default null
- *   value  dists                refuse_unless_default  construct default null
- *   value  method               enum                   fit       default "saltelli_2010"
- *   value  rng                  refuse_unless_default  construct default null
+ *   array  first_order_drawn    data       F64 [...] (optional)
+ *   array  total_order_drawn    data       F64 [...] (optional)
+ *   value  confidence_level     number                 fit       default 0.95
+ *   value  n_resamples          number                 fit       default 999
+ *   value  rng                  number                 fit       default null
  *   value  device               device                 construct default null
- *   output first_order          data   F64 [...]
- *   output total_order          data   F64 [...]
+ *   output first_order_low      data   F64 [...]
+ *   output first_order_high     data   F64 [...]
+ *   output first_order_distribution data   F64 [...]
+ *   output first_order_error    data   F64 [...]
+ *   output total_order_low      data   F64 [...]
+ *   output total_order_high     data   F64 [...]
+ *   output total_order_distribution data   F64 [...]
+ *   output total_order_error    data   F64 [...]
  */
 
 #define MOJOLEARN_FN_STATS_KSONE_PDF "stats.ksone.pdf"
@@ -41499,8 +42279,8 @@
 /* stats.multinomial.pmf: Probability mass of the multinomial distribution (scipy.stats.multinomial.pmf), float64; 0 for counts that do not add up to n. The same bits come out on the CPU and on every GPU. Example: stats.multinomial.pmf([1, 1], 2, [0.25, 0.75]) is 0.375.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
+ *   array  n                    data       F64 [...]
  *   array  p                    data       F64 [...]
- *   value  n                    number                 fit       default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -41509,8 +42289,8 @@
 /* stats.multinomial.logpmf: Logarithm of the probability mass of the multinomial distribution (scipy.stats.multinomial.logpmf), float64. The same bits come out on the CPU and on every GPU. Example: stats.multinomial.logpmf([1, 1], 2, [0.25, 0.75]) is log(0.375).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
+ *   array  n                    data       F64 [...]
  *   array  p                    data       F64 [...]
- *   value  n                    number                 fit       default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -41518,8 +42298,8 @@
 #define MOJOLEARN_FN_STATS_MULTINOMIAL_RVS "stats.multinomial.rvs"
 /* stats.multinomial.rvs: Random draws from the multinomial distribution (scipy.stats.multinomial.rvs): each outcome's count is the binomial quantile, given the counts before it, of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.multinomial.rvs(10, [0.5, 0.5], random_state=0) gives two counts that add up to 10.
  *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F64 [...]
  *   array  p                    data       F64 [...]
- *   value  n                    number                 fit       default null
  *   value  size                 int_list               construct default null
  *   value  random_state         number                 fit       default null
  *   value  device               device                 construct default null
@@ -41529,8 +42309,8 @@
 #define MOJOLEARN_FN_STATS_MULTINOMIAL_ENTROPY "stats.multinomial.entropy"
 /* stats.multinomial.entropy: Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).
  *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F64 [...]
  *   array  p                    data       F64 [...]
- *   value  n                    number                 fit       default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -41538,8 +42318,8 @@
 #define MOJOLEARN_FN_STATS_MULTINOMIAL_MEAN "stats.multinomial.mean"
 /* stats.multinomial.mean: Mean of the multinomial distribution (scipy.stats.multinomial.mean): n p, float64. Example: stats.multinomial.mean(2, [0.25, 0.75]) is [0.5, 1.5].
  *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F64 [...]
  *   array  p                    data       F64 [...]
- *   value  n                    number                 fit       default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -41547,8 +42327,8 @@
 #define MOJOLEARN_FN_STATS_MULTINOMIAL_COV "stats.multinomial.cov"
 /* stats.multinomial.cov: Covariance matrix of the multinomial distribution (scipy.stats.multinomial.cov), float64. Example: stats.multinomial.cov(2, [0.25, 0.75]) is [[0.375, -0.375], [-0.375, 0.375]].
  *   devices cpu, gpu, modes identical, fast
+ *   array  n                    data       F64 [...]
  *   array  p                    data       F64 [...]
- *   value  n                    number                 fit       default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -41614,7 +42394,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  m                    data       F64 [...]
- *   value  n                    number                 fit       default null
+ *   array  n                    data       F64 [...]
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -41624,7 +42404,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  m                    data       F64 [...]
- *   value  n                    number                 fit       default null
+ *   array  n                    data       F64 [...]
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -41633,7 +42413,7 @@
 /* stats.multivariate_hypergeom.rvs: Random draws from the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.rvs): each kind's number is the hypergeometric quantile, given the numbers before it, of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.multivariate_hypergeom.rvs([3, 5], 4, random_state=0) gives two numbers that add up to 4.
  *   devices cpu, gpu, modes identical, fast
  *   array  m                    data       F64 [...]
- *   value  n                    number                 fit       default null
+ *   array  n                    data       F64 [...]
  *   value  size                 int_list               construct default null
  *   value  random_state         number                 fit       default null
  *   value  device               device                 construct default null
@@ -41644,7 +42424,7 @@
 /* stats.multivariate_hypergeom.mean: Mean of the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.mean), float64. Example: stats.multivariate_hypergeom.mean([2, 2], 2) is [1, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  m                    data       F64 [...]
- *   value  n                    number                 fit       default null
+ *   array  n                    data       F64 [...]
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -41653,7 +42433,7 @@
 /* stats.multivariate_hypergeom.var: Variance of the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.var), float64. Example: stats.multivariate_hypergeom.var([2, 2], 2) is [1/3, 1/3].
  *   devices cpu, gpu, modes identical, fast
  *   array  m                    data       F64 [...]
- *   value  n                    number                 fit       default null
+ *   array  n                    data       F64 [...]
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -41662,7 +42442,7 @@
 /* stats.multivariate_hypergeom.cov: Covariance matrix of the multivariate hypergeometric distribution (scipy.stats.multivariate_hypergeom.cov), float64. Example: stats.multivariate_hypergeom.cov([2, 2], 2) is [[1/3, -1/3], [-1/3, 1/3]].
  *   devices cpu, gpu, modes identical, fast
  *   array  m                    data       F64 [...]
- *   value  n                    number                 fit       default null
+ *   array  n                    data       F64 [...]
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -43959,7 +44739,7 @@
  *   array  x                    data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
  *   array  scale                data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -43971,7 +44751,7 @@
  *   array  x                    data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
  *   array  scale                data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -43982,7 +44762,7 @@
  *   array  law                  data       F64 [...]
  *   array  x                    data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -43993,7 +44773,7 @@
  *   array  law                  data       F64 [...]
  *   array  x                    data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44006,7 +44786,7 @@
  *   array  y                    data       F64 [...] (optional)
  *   array  loc                  data       F64 [...] (optional)
  *   array  scale                data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44019,20 +44799,20 @@
  *   array  y                    data       F64 [...] (optional)
  *   array  loc                  data       F64 [...] (optional)
  *   array  scale                data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
 
 #define MOJOLEARN_FN_STATS_DISTRIBUTION_CCDF "stats.distribution_ccdf"
-/* stats.distribution_ccdf: Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, never formed as 1 less the other. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.75.
+/* stats.distribution_ccdf: Complementary cumulative distribution function of a distribution made here (scipy.stats' X.ccdf(x, y=None)), float64: the probability of a value above x, or with y of one outside the range from x to y, formed as 1 less the other only when `method` asks for it. Example: of the law of uniform_distribution(0, 2) at 0.5 it is 0.75.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  x                    data       F64 [...]
  *   array  y                    data       F64 [...] (optional)
  *   array  loc                  data       F64 [...] (optional)
  *   array  scale                data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44045,7 +44825,7 @@
  *   array  y                    data       F64 [...] (optional)
  *   array  loc                  data       F64 [...] (optional)
  *   array  scale                data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44057,7 +44837,7 @@
  *   array  p                    data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
  *   array  scale                data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44067,7 +44847,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  logp                 data       F64 [...]
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44079,7 +44859,7 @@
  *   array  p                    data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
  *   array  scale                data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44089,7 +44869,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   array  logp                 data       F64 [...]
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44098,7 +44878,7 @@
 /* stats.distribution_mode: The value at which the density (a discrete distribution's probability) is largest (scipy.stats' X.mode()), float64. Known for the common base distributions, shifted and scaled; else the densest of 129 quantiles, refined 22 times between its neighbours, to about the square root of the float64 precision, as a maximum allows. Example: of the law of normal_distribution(2, 1) it is 2.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44109,7 +44889,7 @@
  *   array  law                  data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
  *   array  scale                data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44120,7 +44900,7 @@
  *   array  law                  data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
  *   array  scale                data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44131,7 +44911,7 @@
  *   array  law                  data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
  *   array  scale                data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44142,7 +44922,7 @@
  *   array  law                  data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
  *   array  scale                data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44151,7 +44931,7 @@
 /* stats.distribution_skewness: The skewness of a distribution made here (scipy.stats' X.skewness()), float64: its third standardized moment. Example: of any normal law it is 0.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44160,7 +44940,7 @@
 /* stats.distribution_kurtosis: The kurtosis of a distribution made here (scipy.stats' X.kurtosis(convention='non-excess')), float64: its fourth standardized moment, or with 'excess' that less 3. Example: of any normal law it is 3.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  convention           enum                   construct default "non-excess"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -44174,7 +44954,7 @@
  *   array  scale                data       F64 [...] (optional)
  *   value  order                number                 construct default 1
  *   value  kind                 enum                   construct default "raw"
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44185,7 +44965,7 @@
  *   array  law                  data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
  *   array  scale                data       F64 [...] (optional)
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44194,7 +44974,7 @@
 /* stats.distribution_logentropy: The logarithm of distribution_entropy (scipy.stats' X.logentropy()), float64; NaN of a negative entropy, whose logarithm SciPy answers as a complex number. Example: of the law of logistic_distribution() it is log 2.
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
  */
@@ -44215,7 +44995,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  law                  data       F64 [...]
  *   value  shape                int_list               construct default null
- *   value  method               ignored                construct default null
+ *   value  method               enum                   construct default null
  *   value  rng                  number                 construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -49904,11 +50684,12 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGRANK "stats.logrank"
-/* stats.logrank: Log-rank test of two samples of survival times without censored ones (scipy.stats.logrank): the deaths in x less those expected if both samples had one survival function, over the root of their variance, against the normal distribution. For right-censored times use logrank_test, which takes durations with their event flags. Example: logrank([1, 2], [3, 4]) has statistic 7 / sqrt(17) = 1.6977.
+/* stats.logrank: Log-rank test of two samples of survival times (scipy.stats.logrank): the deaths in x less those expected if both samples had one survival function, over the root of their variance, against the normal distribution. x and y are times, or each a CensoredData with right-censored times: a subject lost at a time is at risk up to it and at it. logrank_test takes durations with event flags, weights and groups. Example: logrank([1, 2], [3, 4]) has statistic 7 / sqrt(17) = 1.6977.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    x          F64 [...]
  *   array  y                    y          F64 [...]
  *   value  alternative          enum                   fit       default "two-sided"
+ *   value  censored             truthy                 fit       default false
  *   value  device               device                 construct default null
  *   output statistic            data   F64 [...]
  *   output pvalue               data   F64 [...]
@@ -53880,6 +54661,41 @@
  *   output l1_min_c             data   F64 
  */
 
+#define MOJOLEARN_FN_TREE_EXPORT_TEXT "tree.export_text"
+/* tree.export_text: The rules of a fitted decision tree as indented text, as sklearn.tree.export_text. Example: export_text(DecisionTreeClassifier(max_depth=1).fit(X, y), feature_names=['petal width']) starts '|--- petal width <= 0.80'.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   value  decision_tree        estimator              construct default null
+ *   value  feature_names        ignored                construct default null
+ *   value  class_names          union                  construct default null
+ *   value  max_depth            number                 construct default 10
+ *   value  spacing              number                 construct default 3
+ *   value  decimals             number                 construct default 2
+ *   value  show_weights         truthy                 construct default false
+ *   output report               data   TEXT [...]
+ */
+
+#define MOJOLEARN_FN_TREE_EXPORT_GRAPHVIZ "tree.export_graphviz"
+/* tree.export_graphviz: A fitted decision tree in Graphviz's DOT language, as sklearn.tree.export_graphviz. Returns the text, or writes it to out_file and returns None. Draw it with Graphviz: dot -Tpng tree.dot -o tree.png.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   value  decision_tree        estimator              construct default null
+ *   value  out_file             ignored                construct default null
+ *   value  max_depth            number                 construct default null
+ *   value  feature_names        ignored                construct default null
+ *   value  class_names          union                  construct default null
+ *   value  label                enum                   construct default "all"
+ *   value  filled               truthy                 construct default false
+ *   value  leaves_parallel      truthy                 construct default false
+ *   value  impurity             truthy                 construct default true
+ *   value  node_ids             truthy                 construct default false
+ *   value  proportion           truthy                 construct default false
+ *   value  rotate               truthy                 construct default false
+ *   value  rounded              truthy                 construct default false
+ *   value  special_characters   truthy                 construct default false
+ *   value  precision            number                 construct default 3
+ *   value  fontname             ignored                construct default "helvetica"
+ *   output dot_data             data   TEXT [...]
+ */
+
 #define MOJOLEARN_FN_KPSS_TEST "kpss_test"
 /* kpss_test: KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics.
  *   devices cpu, gpu, modes identical, fast
@@ -53906,6 +54722,170 @@
  *   output d                    array  I32 [k]
  */
 
+#define MOJOLEARN_FN_UTILS_GEN_BATCHES "utils.gen_batches"
+/* utils.gen_batches: Cut the numbers 0 to n - 1 into consecutive batches of batch_size, as sklearn.utils.gen_batches. Returns an int64 array of one row [start, stop) a batch, counted from 0 (scikit-learn generates slice objects). The last batch may be smaller; with min_batch_size a rest below it joins the batch before it. Example: gen_batches(7, 3) is [[0, 3], [3, 6], [6, 7]]; gen_batches(7, 3, min_batch_size=2) is [[0, 3], [3, 7]].
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n                    number                 construct default null
+ *   value  batch_size           number                 construct default null
+ *   value  min_batch_size       number                 construct default 0
+ *   value  device               device                 construct default null
+ *   output slices               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_GEN_EVEN_SLICES "utils.gen_even_slices"
+/* utils.gen_even_slices: Cut the numbers 0 to n - 1 into n_packs consecutive slices whose sizes differ by at most one, the larger first, as sklearn.utils.gen_even_slices. Returns an int64 array of one row [start, stop) a slice, counted from 0 (scikit-learn generates slice objects); an empty slice is left out. Example: gen_even_slices(10, 3) is [[0, 4], [4, 7], [7, 10]].
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n                    number                 construct default null
+ *   value  n_packs              number                 construct default null
+ *   value  n_samples            number                 construct default null
+ *   value  device               device                 construct default null
+ *   output slices               data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_COMPUTE_CLASS_WEIGHT "utils.compute_class_weight"
+/* utils.compute_class_weight: The weight of each class, as sklearn.utils.compute_class_weight (and sklearn.utils.class_weight's): with 'balanced' n_samples / (n_classes * count), or with sample_weight the total weight over n_classes times the class's weight; with a dict its values. The classifiers' own class_weight uses the same rule. Returns float64, one weight per entry of classes. Labels are numbers or text. Example: compute_class_weight('balanced', classes=[0, 1], y=[1, 1, 1, 1, 0, 0]) is [1.5, 0.75]. Raises ValueError, in scikit-learn's words, when y holds a class that classes does not, or a dict names a class that is not there while another has no weight.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  classes              labels     labels/text [u] or [u,v]
+ *   array  y                    labels     labels/text [m] or [m,t]
+ *   array  sample_weight        weights    F32 [w] (optional)
+ *   value  class_weight         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output weight               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_COMPUTE_SAMPLE_WEIGHT "utils.compute_sample_weight"
+/* utils.compute_sample_weight: The weight of each sample from its class, as sklearn.utils.compute_sample_weight: compute_class_weight's weight of the sample's class; with several outputs (a matrix y of numbers, class_weight 'balanced') the product over the outputs. With indices the balanced weights are those of the subsample y[indices], repeated samples counted each time, and a class the subsample does not hold weighs 0. Returns float32 (scikit-learn: float64). A list of dicts, one per output, is not taken: multiply the answers of one call per column. Example: compute_sample_weight('balanced', [1, 1, 1, 1, 0, 0]) is [0.75, 0.75, 0.75, 0.75, 1.5, 1.5].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  y                    labels     labels/text [m] or [m,t]
+ *   array  indices              indices    I64 [k] (optional)
+ *   value  class_weight         union                  construct default null
+ *   value  device               device                 construct default null
+ *   output sample_weight        data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_SAFE_SQR "utils.safe_sqr"
+/* utils.safe_sqr: The square of every element, as sklearn.utils.safe_sqr: an array of X's shape, or for a sparse matrix the CSR matrix of the squared stored values. float32 (scikit-learn: X's dtype); X is not changed. Example: safe_sqr([1, 2, 3]) is [1, 4, 9].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   value  copy                 refuse_unless_default  construct default true
+ *   value  device               device                 construct default null
+ *   output X                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_SHUFFLE "utils.shuffle"
+/* utils.shuffle: Shuffle the rows of one or several arrays in the same order, as sklearn.utils.shuffle: resample without replacement. Each array keeps its dtype. The order comes from Mojolearn's own random stream, so it is not the one scikit-learn draws for the same seed, and an unseeded call gives the same order every time. Example: X, y = shuffle(X, y, random_state=0).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  arrays               data       F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/DATETIME/text [n,...] (optional)
+ *   value  random_state         number                 fit_data  default null
+ *   value  n_samples            number                 fit_data  default null
+ *   value  device               device                 construct default null
+ *   output shuffled             data   as_item 
+ */
+
+#define MOJOLEARN_FN_UTILS_EXTMATH_ROW_NORMS "utils.extmath.row_norms"
+/* utils.extmath.row_norms: The Euclidean norm of each row of X, or its square, as sklearn.utils.extmath.row_norms. X may be sparse. Example: row_norms([[3, 4], [0, 2]]) is [5, 2]; with squared=True [25, 4].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [n,d]
+ *   value  squared              truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output norms                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_EXTMATH_SQUARED_NORM "utils.extmath.squared_norm"
+/* utils.extmath.squared_norm: The square of the Euclidean norm of an array taken as one vector (the Frobenius norm of a matrix), as sklearn.utils.extmath.squared_norm. Example: squared_norm([[1, 2], [3, 4]]) is 30.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output norm                 data   F32 []
+ */
+
+#define MOJOLEARN_FN_UTILS_EXTMATH_DENSITY "utils.extmath.density"
+/* utils.extmath.density: The share of the entries of w that are not zero, as sklearn.utils.extmath.density: a number between 0 and 1. For a sparse matrix, its stored entries over its size. Example: density([[1, 0], [0, 0]]) is 0.25.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  w                    data       F32 [...]
+ *   value  device               device                 construct default null
+ *   output density              data   F64 []
+ */
+
+#define MOJOLEARN_FN_UTILS_EXTMATH_MAKE_NONNEGATIVE "utils.extmath.make_nonnegative"
+/* utils.extmath.make_nonnegative: Shift an array so that its least value is min_value, as sklearn.utils.extmath.make_nonnegative; an array whose least value is min_value or more is returned as it is. Example: make_nonnegative([-1, 0, 2]) is [0, 1, 3].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   value  min_value            number                 construct default 0
+ *   value  device               device                 construct default null
+ *   output X                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_EXTMATH_SVD_FLIP "utils.extmath.svd_flip"
+/* utils.extmath.svd_flip: Settle the signs of a singular value decomposition, as sklearn.utils.extmath.svd_flip: each column of u and the row of v beside it are multiplied by the sign of the entry of largest absolute value in u's column (or, with u_based_decision=False, in v's row), so that entry is positive. The first of equal entries decides. Returns new arrays (u, v), None for one not given. Example: svd_flip([[-1, 0], [0, 1]], [[2, 3], [4, 5]]) is ([[1, 0], [0, 1]], [[-2, -3], [4, 5]]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  u                    data       F32 [m,k] (optional)
+ *   array  v                    data       F32 [l,n] (optional)
+ *   value  u_based_decision     truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output u_adjusted           data   F32 [...]
+ *   output v_adjusted           data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_EXTMATH_WEIGHTED_MODE "utils.extmath.weighted_mode"
+/* utils.extmath.weighted_mode: The value whose weights add to the most along an axis, as sklearn.utils.extmath.weighted_mode; the smallest of equals. Returns (vals, score), the axis kept with length one. Values are compared as float32; a NaN is no value. Example: weighted_mode([4, 1, 4, 2, 4, 2], [1, 3, 0.5, 1.5, 1, 2]) is ([2], [3.5]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   array  w                    weights    F32 [...]
+ *   value  axis                 number                 construct default 0
+ *   value  device               device                 construct default null
+ *   output vals                 data   F32 [...]
+ *   output score                data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_EXTMATH_CARTESIAN "utils.extmath.cartesian"
+/* utils.extmath.cartesian: Every choice of one element from each of several vectors, as sklearn.utils.extmath.cartesian: one row a choice, the last vector's elements running fastest. The elements keep their dtype; vectors of several dtypes give int64 (integers alone) or float64. Example: cartesian(([1, 2, 3], [4, 5], [6, 7])) starts [[1, 4, 6], [1, 4, 7], [1, 5, 6], ...] and has 12 rows.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  arrays               data       F32/F64/I32/I64 [...]
+ *   value  out                  refuse_unless_default  construct default null
+ *   value  device               device                 construct default null
+ *   output product              data   entry [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_EXTMATH_SAFE_SPARSE_DOT "utils.extmath.safe_sparse_dot"
+/* utils.extmath.safe_sparse_dot: The matrix product a @ b of operands that may be dense or sparse, as sklearn.utils.extmath.safe_sparse_dot. A vector a is a row and a vector b a column, and their axis is left out of the answer. The product of two sparse matrices is a sparse CSR matrix, unless dense_output=True; every other answer is a dense array. float32. For two dense matrices linalg.matmul is the tuned product. Example: safe_sparse_dot([[1, 2], [3, 4]], [1, 1]) is [3, 7].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   array  b                    data       F32 [...]
+ *   value  dense_output         truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output dot_product          data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_EXTMATH_SOFTMAX "utils.extmath.softmax"
+/* utils.extmath.softmax: The softmax of each row of X, as sklearn.utils.extmath.softmax: exp(X) / sum(exp(X)) along axis 1, the row's maximum subtracted first so large values do not overflow. float32. Example: softmax([[0, 0], [0, 1000]]) is [[0.5, 0.5], [0, 1]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [...]
+ *   value  copy                 refuse_unless_default  construct default true
+ *   value  device               device                 construct default null
+ *   output s                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_EXTMATH_FAST_LOGDET "utils.extmath.fast_logdet"
+/* utils.extmath.fast_logdet: The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    data       F32 [n]
+ *   value  device               device                 construct default null
+ *   output logdet               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_EXTMATH_RANDOMIZED_RANGE_FINDER "utils.extmath.randomized_range_finder"
+/* utils.extmath.randomized_range_finder: An orthonormal matrix whose range approximates the range of A, as sklearn.utils.extmath.randomized_range_finder (Halko et al., algorithm 4.3): a random matrix of `size` columns, n_iter power iterations, and the orthonormal basis of the product. Returns Q, (n_samples, min(size, n_samples)), float32; the columns past A's rank are zero. The random matrix comes from Mojolearn's own stream. Differences from scikit-learn: 'auto' normalizes every power iteration by QR (scikit-learn: not at all up to 2 iterations, by LU after), which is more accurate, and 'LU' is refused.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    x          F32 [m,n]
+ *   value  size                 number                 construct default null
+ *   value  n_iter               number                 construct default null
+ *   value  power_iteration_normalizer enum                   construct default "auto"
+ *   value  random_state         number                 construct default null
+ *   value  device               device                 construct default null
+ *   output Q                    data   F32 [...]
+ */
+
 #define MOJOLEARN_FN_UTILS_GRAPH_SINGLE_SOURCE_SHORTEST_PATH_LENGTH "utils.graph.single_source_shortest_path_length"
 /* utils.graph.single_source_shortest_path_length: The length (number of edges) of the shortest path from source to every node, as sklearn.utils.graph.single_source_shortest_path_length: graph[i, j] nonzero (or stored) is an edge from i to j; cutoff stops at that depth. Returned as an int64 array of length N with -1 for a node not reached (scikit-learn returns the reached nodes as a dict).
  *   devices cpu, gpu, modes identical, fast
@@ -53924,6 +54904,109 @@
  *   value  seed                 number                 construct default 0
  *   value  positive             truthy                 construct default false
  *   output value                scalar I64 
+ */
+
+#define MOJOLEARN_FN_UTILS_RANDOM_SAMPLE_WITHOUT_REPLACEMENT "utils.random.sample_without_replacement"
+/* utils.random.sample_without_replacement: Draw n_samples different integers of 0 .. n_population - 1, as sklearn.utils.random.sample_without_replacement. The draw comes from Mojolearn's own random stream, so it is not the one scikit-learn makes for the same seed, and an unseeded call gives the same integers every time. Returns int32, in random order. Example: sample_without_replacement(10, 5, random_state=42).
+ *   devices cpu, gpu, modes identical, fast
+ *   value  n_population         number                 fit       default null
+ *   value  n_samples            number                 fit       default null
+ *   value  method               enum                   fit       default "auto"
+ *   value  random_state         number                 fit       default null
+ *   value  device               device                 construct default null
+ *   output out                  array  I32 [m]
+ */
+
+#define MOJOLEARN_FN_UTILS_SPARSEFUNCS_MEAN_VARIANCE_AXIS "utils.sparsefuncs.mean_variance_axis"
+/* utils.sparsefuncs.mean_variance_axis: The mean and the (population) variance of each column (axis 0) or row (axis 1), as sklearn.utils.sparsefuncs.mean_variance_axis; a NaN is left out. Returns (means, variances), and with return_sum_weights=True the total weight of each. float32. Example: for [[8, 1, 2], [0, 0, 5], [0, 0, 0], [0, 0, 0]] and axis 0: ([2, 0.25, 1.75], [12, 0.1875, 4.1875]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [n,d]
+ *   array  weights              weights    F32 [w] (optional)
+ *   value  axis                 number                 construct default null
+ *   value  return_sum_weights   truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output means                data   F32 [...]
+ *   output variances            data   F32 [...]
+ *   output sum_weights          data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_SPARSEFUNCS_INCR_MEAN_VARIANCE_AXIS "utils.sparsefuncs.incr_mean_variance_axis"
+/* utils.sparsefuncs.incr_mean_variance_axis: The mean and variance of each column (axis 0) or row (axis 1) of the data seen before and of X together, as sklearn.utils.sparsefuncs.incr_mean_variance_axis; a NaN is left out. Returns (means, variances, n). float32. Example: for [[8, 1, 2], [0, 0, 5], [0, 0, 0], [0, 0, 0]], axis 0, last_mean and last_var zeros and last_n 2: means [1.3333, 0.1667, 1.1667], n [6, 6, 6].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [n,d]
+ *   array  last_mean            data       F32 [p]
+ *   array  last_var             data       F32 [r]
+ *   array  last_n               data       F32 [...]
+ *   array  weights              weights    F32 [w] (optional)
+ *   value  axis                 number                 construct default null
+ *   value  device               device                 construct default null
+ *   output means                data   F32 [...]
+ *   output variances            data   F32 [...]
+ *   output n                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_SPARSEFUNCS_MIN_MAX_AXIS "utils.sparsefuncs.min_max_axis"
+/* utils.sparsefuncs.min_max_axis: The least and the largest value of each column (axis 0) or row (axis 1), a sparse matrix's zeros among them, as sklearn.utils.sparsefuncs.min_max_axis. Returns (mins, maxs), float32. Example: for [[8, 1, 2], [0, 0, 5]] and axis 0: ([0, 0, 2], [8, 1, 5]).
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [n,d]
+ *   value  axis                 number                 construct default null
+ *   value  ignore_nan           truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output mins                 data   F32 [...]
+ *   output maxs                 data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_SPARSEFUNCS_COUNT_NONZERO "utils.sparsefuncs.count_nonzero"
+/* utils.sparsefuncs.count_nonzero: The number of values that are not zero in the matrix, in each row (axis 1) or in each column (axis 0), as sklearn.utils.sparsefuncs.count_nonzero; with sample_weight each row's values weigh its weight. int64 counts, float32 with weights. A zero stored in a sparse matrix is not counted. Example: for [[8, 0], [0, 0], [1, 2]]: 3; axis 1: [1, 0, 2]; axis 0: [2, 1].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [n,d]
+ *   array  sample_weight        weights    F32 [w] (optional)
+ *   value  axis                 number                 construct default null
+ *   value  device               device                 construct default null
+ *   output nnz                  data   entry [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_SPARSEFUNCS_INPLACE_COLUMN_SCALE "utils.sparsefuncs.inplace_column_scale"
+/* utils.sparsefuncs.inplace_column_scale: Multiply each column of X by its scale, as sklearn.utils.sparsefuncs.inplace_column_scale; inplace_csr_column_scale is this for a CSR matrix. In Python X, a SciPy CSR or CSC matrix or a NumPy array, is changed in place and nothing is returned; every other language lends X read-only and returns the scaled matrix, CSR for a sparse X. The products are float32. Example: [[1, 2], [3, 4]] with scale [10, 100] becomes [[10, 200], [30, 400]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [n,d]
+ *   array  scale                weights    F32 [w]
+ *   value  device               device                 construct default null
+ *   output X                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_SPARSEFUNCS_INPLACE_ROW_SCALE "utils.sparsefuncs.inplace_row_scale"
+/* utils.sparsefuncs.inplace_row_scale: Multiply each row of X by its scale, as sklearn.utils.sparsefuncs.inplace_row_scale; inplace_csr_row_scale is this for a CSR matrix. In Python X, a SciPy CSR or CSC matrix or a NumPy array, is changed in place and nothing is returned; every other language lends X read-only and returns the scaled matrix, CSR for a sparse X. The products are float32. Example: [[1, 2], [3, 4]] with scale [10, 100] becomes [[10, 20], [300, 400]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [n,d]
+ *   array  scale                weights    F32 [w]
+ *   value  device               device                 construct default null
+ *   output X                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_SPARSEFUNCS_INPLACE_SWAP_ROW "utils.sparsefuncs.inplace_swap_row"
+/* utils.sparsefuncs.inplace_swap_row: Exchange rows m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_row (and inplace_swap_row_csr, inplace_swap_row_csc for one storage order). A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 2], [1, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32/F64/I32/I64 [rows,cols]
+ *   value  m                    number                 construct default null
+ *   value  n                    number                 construct default null
+ *   output X                    data   entry [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_SPARSEFUNCS_INPLACE_SWAP_COLUMN "utils.sparsefuncs.inplace_swap_column"
+/* utils.sparsefuncs.inplace_swap_column: Exchange columns m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_column. A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype; a row's entries keep their order, so its columns may no longer ascend. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 1], [2, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32/F64/I32/I64 [rows,cols]
+ *   value  m                    number                 construct default null
+ *   value  n                    number                 construct default null
+ *   output X                    data   entry [...]
+ */
+
+#define MOJOLEARN_FN_UTILS_SPARSEFUNCS_CSC_MEDIAN_AXIS_0 "utils.sparsefuncs.csc_median_axis_0"
+/* utils.sparsefuncs.csc_median_axis_0: The median of each column, the entries a sparse matrix does not store among them as zeros, as sklearn.utils.sparsefuncs.csc_median_axis_0; for a dense array it is median(X, axis=0). float32. Example: the columns 1, 3, 5 and 0, 0, 2 have the medians 3 and 0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  X                    data       F32 [n,d]
+ *   output result               data   F32 [...]
  */
 
 #define MOJOLEARN_FN_VERIFICATION_LANES "verification.lanes"

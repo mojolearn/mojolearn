@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 433088897667061109,
+ "schema_hash": 541061364024460837,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -15496,6 +15496,355 @@
    ]
   },
   {
+   "path": "integrate.ode_solution_evaluate",
+   "arrays": [
+    {
+     "name": "at",
+     "optional": false
+    },
+    {
+     "name": "ts",
+     "optional": false
+    },
+    {
+     "name": "interpolants",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "y",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "integrate.ode_solution_ends",
+   "arrays": [
+    {
+     "name": "ts",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "t_min",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "t_max",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "integrate.ode_new",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "settings",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "y",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "t",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "f_params",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "jac_params",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "code",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "words",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "counts",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "origin",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "integrate.ode_integrator",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "settings",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "words",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "counts",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "integrate.ode_initial_value",
+   "arrays": [
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "t0",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "y",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "t",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "code",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "words",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "counts",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "integrate.ode_f_params",
+   "arrays": [
+    {
+     "name": "args",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "f_params",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "integrate.ode_jac_params",
+   "arrays": [
+    {
+     "name": "args",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "jac_params",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "integrate.ode_integrate",
+   "arrays": [
+    {
+     "name": "t1",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": false
+    },
+    {
+     "name": "t",
+     "optional": false
+    },
+    {
+     "name": "settings",
+     "optional": true
+    },
+    {
+     "name": "f_params",
+     "optional": true
+    },
+    {
+     "name": "jac_params",
+     "optional": true
+    },
+    {
+     "name": "words",
+     "optional": true
+    },
+    {
+     "name": "counts",
+     "optional": true
+    },
+    {
+     "name": "origin",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "y",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "t",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "code",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "words",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "counts",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "origin",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "integrate.ode_solout",
+   "arrays": [
+    {
+     "name": "settings",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "settings",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "integrate.ode_return_code",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "return_code",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "integrate.quad",
    "arrays": [
     {
@@ -26091,6 +26440,42 @@
    ]
   },
   {
+   "path": "metrics.dist_to_rdist",
+   "arrays": [
+    {
+     "name": "dist",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "rdist",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "metrics.rdist_to_dist",
+   "arrays": [
+    {
+     "name": "rdist",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "dist",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "model_selection.split_descriptor",
    "arrays": [
     {
@@ -29840,6 +30225,74 @@
      "name": "approx",
      "kind": "data",
      "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "optimize.bfgs_new",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "matrix",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "first",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "approx",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "strategy",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "optimize.sr1_new",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "matrix",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "first",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "approx",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "strategy",
+     "kind": "data",
+     "dtype": "F64",
      "rank": 1,
      "sparse": false
     }
@@ -35974,6 +36427,880 @@
    ]
   },
   {
+   "path": "signal.short_time_fft",
+   "arrays": [
+    {
+     "name": "win",
+     "optional": false
+    },
+    {
+     "name": "dual_win",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "win",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dual_win",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "settings",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "hop",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "fs",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "mfft",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "T",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "delta_t",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "delta_f",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "f",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "f_pts",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "m_num",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "m_num_mid",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "k_min",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "p_min",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "lower_border_end",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "fac_magnitude",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "fac_psd",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "onesided_fft",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "invertible",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.stft_from_dual",
+   "arrays": [
+    {
+     "name": "dual_win",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "win",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dual_win",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "settings",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "hop",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "fs",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "mfft",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "T",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "delta_t",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "delta_f",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "f",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "f_pts",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "m_num",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "m_num_mid",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "k_min",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "p_min",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "lower_border_end",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "fac_magnitude",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "fac_psd",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "onesided_fft",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "invertible",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.stft_from_win_equals_dual",
+   "arrays": [
+    {
+     "name": "desired_win",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "win",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dual_win",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "settings",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "hop",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "fs",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "mfft",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "T",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "delta_t",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "delta_f",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "f",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "f_pts",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "m_num",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "m_num_mid",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "k_min",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "p_min",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "lower_border_end",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "fac_magnitude",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "fac_psd",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "onesided_fft",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "invertible",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.stft_scaled",
+   "arrays": [
+    {
+     "name": "win",
+     "optional": false
+    },
+    {
+     "name": "dual_win",
+     "optional": true
+    },
+    {
+     "name": "settings",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "win",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "dual_win",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "settings",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "hop",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "fs",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "mfft",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "T",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "delta_t",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "delta_f",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "f",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "f_pts",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "m_num",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "m_num_mid",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "k_min",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "p_min",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "lower_border_end",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "fac_magnitude",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "fac_psd",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "onesided_fft",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "invertible",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.short_time_stft",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "win",
+     "optional": false
+    },
+    {
+     "name": "settings",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "S",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.short_time_spectrogram",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "y",
+     "optional": true
+    },
+    {
+     "name": "win",
+     "optional": false
+    },
+    {
+     "name": "settings",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "S",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.short_time_istft",
+   "arrays": [
+    {
+     "name": "S",
+     "optional": false
+    },
+    {
+     "name": "win",
+     "optional": false
+    },
+    {
+     "name": "dual_win",
+     "optional": true
+    },
+    {
+     "name": "settings",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "x",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.stft_p_max",
+   "arrays": [
+    {
+     "name": "win",
+     "optional": false
+    },
+    {
+     "name": "settings",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "p_max",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.stft_k_max",
+   "arrays": [
+    {
+     "name": "win",
+     "optional": false
+    },
+    {
+     "name": "settings",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "k_max",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.stft_p_num",
+   "arrays": [
+    {
+     "name": "win",
+     "optional": false
+    },
+    {
+     "name": "settings",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "p_num",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.stft_upper_border_begin",
+   "arrays": [
+    {
+     "name": "win",
+     "optional": false
+    },
+    {
+     "name": "settings",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "upper",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.stft_p_range",
+   "arrays": [
+    {
+     "name": "win",
+     "optional": false
+    },
+    {
+     "name": "settings",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "p",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.stft_t",
+   "arrays": [
+    {
+     "name": "win",
+     "optional": false
+    },
+    {
+     "name": "settings",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "t",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.stft_nearest_k_p",
+   "arrays": [
+    {
+     "name": "settings",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "k_p",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.stft_extent",
+   "arrays": [
+    {
+     "name": "win",
+     "optional": false
+    },
+    {
+     "name": "settings",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "extent",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "signal.lombscargle",
    "arrays": [
     {
@@ -36958,6 +38285,640 @@
     },
     {
      "name": "dt",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.system_series",
+   "arrays": [
+    {
+     "name": "other_A",
+     "optional": false
+    },
+    {
+     "name": "other_B",
+     "optional": false
+    },
+    {
+     "name": "other_C",
+     "optional": false
+    },
+    {
+     "name": "other_D",
+     "optional": false
+    },
+    {
+     "name": "other_dt",
+     "optional": true
+    },
+    {
+     "name": "A",
+     "optional": true
+    },
+    {
+     "name": "B",
+     "optional": true
+    },
+    {
+     "name": "C",
+     "optional": true
+    },
+    {
+     "name": "D",
+     "optional": true
+    },
+    {
+     "name": "dt",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "A",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "B",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "C",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "D",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.system_parallel",
+   "arrays": [
+    {
+     "name": "other_A",
+     "optional": false
+    },
+    {
+     "name": "other_B",
+     "optional": false
+    },
+    {
+     "name": "other_C",
+     "optional": false
+    },
+    {
+     "name": "other_D",
+     "optional": false
+    },
+    {
+     "name": "other_dt",
+     "optional": true
+    },
+    {
+     "name": "A",
+     "optional": true
+    },
+    {
+     "name": "B",
+     "optional": true
+    },
+    {
+     "name": "C",
+     "optional": true
+    },
+    {
+     "name": "D",
+     "optional": true
+    },
+    {
+     "name": "dt",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "A",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "B",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "C",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "D",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.system_difference",
+   "arrays": [
+    {
+     "name": "other_A",
+     "optional": false
+    },
+    {
+     "name": "other_B",
+     "optional": false
+    },
+    {
+     "name": "other_C",
+     "optional": false
+    },
+    {
+     "name": "other_D",
+     "optional": false
+    },
+    {
+     "name": "other_dt",
+     "optional": true
+    },
+    {
+     "name": "A",
+     "optional": true
+    },
+    {
+     "name": "B",
+     "optional": true
+    },
+    {
+     "name": "C",
+     "optional": true
+    },
+    {
+     "name": "D",
+     "optional": true
+    },
+    {
+     "name": "dt",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "A",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "B",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "C",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "D",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.system_scaled",
+   "arrays": [
+    {
+     "name": "K",
+     "optional": false
+    },
+    {
+     "name": "A",
+     "optional": true
+    },
+    {
+     "name": "B",
+     "optional": true
+    },
+    {
+     "name": "C",
+     "optional": true
+    },
+    {
+     "name": "D",
+     "optional": true
+    },
+    {
+     "name": "dt",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "A",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "B",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "C",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "D",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.system_scaled_output",
+   "arrays": [
+    {
+     "name": "K",
+     "optional": false
+    },
+    {
+     "name": "A",
+     "optional": true
+    },
+    {
+     "name": "B",
+     "optional": true
+    },
+    {
+     "name": "C",
+     "optional": true
+    },
+    {
+     "name": "D",
+     "optional": true
+    },
+    {
+     "name": "dt",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "A",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "B",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "C",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "D",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.system_divided",
+   "arrays": [
+    {
+     "name": "K",
+     "optional": false
+    },
+    {
+     "name": "A",
+     "optional": true
+    },
+    {
+     "name": "B",
+     "optional": true
+    },
+    {
+     "name": "C",
+     "optional": true
+    },
+    {
+     "name": "D",
+     "optional": true
+    },
+    {
+     "name": "dt",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "A",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "B",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "C",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "D",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.system_offset",
+   "arrays": [
+    {
+     "name": "K",
+     "optional": false
+    },
+    {
+     "name": "A",
+     "optional": true
+    },
+    {
+     "name": "B",
+     "optional": true
+    },
+    {
+     "name": "C",
+     "optional": true
+    },
+    {
+     "name": "D",
+     "optional": true
+    },
+    {
+     "name": "dt",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "A",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "B",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "C",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "D",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.system_offset_less",
+   "arrays": [
+    {
+     "name": "K",
+     "optional": false
+    },
+    {
+     "name": "A",
+     "optional": true
+    },
+    {
+     "name": "B",
+     "optional": true
+    },
+    {
+     "name": "C",
+     "optional": true
+    },
+    {
+     "name": "D",
+     "optional": true
+    },
+    {
+     "name": "dt",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "A",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "B",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "C",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "D",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.system_offset_from",
+   "arrays": [
+    {
+     "name": "K",
+     "optional": false
+    },
+    {
+     "name": "A",
+     "optional": true
+    },
+    {
+     "name": "B",
+     "optional": true
+    },
+    {
+     "name": "C",
+     "optional": true
+    },
+    {
+     "name": "D",
+     "optional": true
+    },
+    {
+     "name": "dt",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "A",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "B",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "C",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "D",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "signal.system_negated",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": true
+    },
+    {
+     "name": "B",
+     "optional": true
+    },
+    {
+     "name": "C",
+     "optional": true
+    },
+    {
+     "name": "D",
+     "optional": true
+    },
+    {
+     "name": "dt",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "A",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "B",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "C",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "D",
      "kind": "data",
      "dtype": "F64",
      "rank": 1,
@@ -39062,13 +41023,21 @@
     {
      "name": "r",
      "optional": false
+    },
+    {
+     "name": "weights",
+     "optional": true
+    },
+    {
+     "name": "other_weights",
+     "optional": true
     }
    ],
    "outputs": [
     {
      "name": "result",
      "kind": "data",
-     "dtype": "I64",
+     "dtype": "F64",
      "rank": 1,
      "sparse": false
     }
@@ -39188,6 +41157,13 @@
     },
     {
      "name": "mins",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "bounds",
      "kind": "data",
      "dtype": "F64",
      "rank": 1,
@@ -39324,11 +41300,7 @@
      "optional": false
     },
     {
-     "name": "other_maxes",
-     "optional": false
-    },
-    {
-     "name": "other_mins",
+     "name": "other",
      "optional": false
     }
    ],
@@ -39354,11 +41326,7 @@
      "optional": false
     },
     {
-     "name": "other_maxes",
-     "optional": false
-    },
-    {
-     "name": "other_mins",
+     "name": "other",
      "optional": false
     }
    ],
@@ -49002,6 +50970,10 @@
     {
      "name": "n",
      "optional": false
+    },
+    {
+     "name": "data",
+     "optional": true
     }
    ],
    "outputs": [
@@ -61636,6 +63608,10 @@
     {
      "name": "alpha",
      "optional": false
+    },
+    {
+     "name": "n",
+     "optional": false
     }
    ],
    "outputs": [
@@ -61658,6 +63634,10 @@
     {
      "name": "alpha",
      "optional": false
+    },
+    {
+     "name": "n",
+     "optional": false
     }
    ],
    "outputs": [
@@ -61675,6 +63655,10 @@
    "arrays": [
     {
      "name": "alpha",
+     "optional": false
+    },
+    {
+     "name": "n",
      "optional": false
     }
    ],
@@ -61694,6 +63678,10 @@
     {
      "name": "alpha",
      "optional": false
+    },
+    {
+     "name": "n",
+     "optional": false
     }
    ],
    "outputs": [
@@ -61711,6 +63699,10 @@
    "arrays": [
     {
      "name": "alpha",
+     "optional": false
+    },
+    {
+     "name": "n",
      "optional": false
     }
    ],
@@ -89905,16 +91897,20 @@
    "path": "stats.sobol_indices",
    "arrays": [
     {
+     "name": "dists",
+     "optional": true
+    },
+    {
      "name": "f_A",
-     "optional": false
+     "optional": true
     },
     {
      "name": "f_B",
-     "optional": false
+     "optional": true
     },
     {
      "name": "f_AB",
-     "optional": false
+     "optional": true
     }
    ],
    "outputs": [
@@ -89927,6 +91923,110 @@
     },
     {
      "name": "total_order",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "f_A",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "f_B",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "f_AB",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.sobol_indices_bootstrap",
+   "arrays": [
+    {
+     "name": "f_A",
+     "optional": false
+    },
+    {
+     "name": "f_B",
+     "optional": false
+    },
+    {
+     "name": "f_AB",
+     "optional": false
+    },
+    {
+     "name": "first_order_drawn",
+     "optional": true
+    },
+    {
+     "name": "total_order_drawn",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "first_order_low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "first_order_high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "first_order_distribution",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "first_order_error",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "total_order_low",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "total_order_high",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "total_order_distribution",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "total_order_error",
      "kind": "data",
      "dtype": "F64",
      "rank": 1,
@@ -101318,6 +103418,10 @@
      "optional": false
     },
     {
+     "name": "n",
+     "optional": false
+    },
+    {
      "name": "p",
      "optional": false
     }
@@ -101340,6 +103444,10 @@
      "optional": false
     },
     {
+     "name": "n",
+     "optional": false
+    },
+    {
      "name": "p",
      "optional": false
     }
@@ -101357,6 +103465,10 @@
   {
    "path": "stats.multinomial.rvs",
    "arrays": [
+    {
+     "name": "n",
+     "optional": false
+    },
     {
      "name": "p",
      "optional": false
@@ -101376,6 +103488,10 @@
    "path": "stats.multinomial.entropy",
    "arrays": [
     {
+     "name": "n",
+     "optional": false
+    },
+    {
      "name": "p",
      "optional": false
     }
@@ -101394,6 +103510,10 @@
    "path": "stats.multinomial.mean",
    "arrays": [
     {
+     "name": "n",
+     "optional": false
+    },
+    {
      "name": "p",
      "optional": false
     }
@@ -101411,6 +103531,10 @@
   {
    "path": "stats.multinomial.cov",
    "arrays": [
+    {
+     "name": "n",
+     "optional": false
+    },
     {
      "name": "p",
      "optional": false
@@ -101510,6 +103634,10 @@
     {
      "name": "m",
      "optional": false
+    },
+    {
+     "name": "n",
+     "optional": false
     }
    ],
    "outputs": [
@@ -101532,6 +103660,10 @@
     {
      "name": "m",
      "optional": false
+    },
+    {
+     "name": "n",
+     "optional": false
     }
    ],
    "outputs": [
@@ -101549,6 +103681,10 @@
    "arrays": [
     {
      "name": "m",
+     "optional": false
+    },
+    {
+     "name": "n",
      "optional": false
     }
    ],
@@ -101568,6 +103704,10 @@
     {
      "name": "m",
      "optional": false
+    },
+    {
+     "name": "n",
+     "optional": false
     }
    ],
    "outputs": [
@@ -101586,6 +103726,10 @@
     {
      "name": "m",
      "optional": false
+    },
+    {
+     "name": "n",
+     "optional": false
     }
    ],
    "outputs": [
@@ -101603,6 +103747,10 @@
    "arrays": [
     {
      "name": "m",
+     "optional": false
+    },
+    {
+     "name": "n",
      "optional": false
     }
    ],
@@ -132517,6 +134665,32 @@
    ]
   },
   {
+   "path": "tree.export_text",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "report",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "tree.export_graphviz",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "dot_data",
+     "kind": "data",
+     "dtype": "TEXT",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "kpss_test",
    "arrays": [
     {
@@ -132560,6 +134734,256 @@
    ]
   },
   {
+   "path": "utils.gen_batches",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "slices",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.gen_even_slices",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "slices",
+     "kind": "data",
+     "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.safe_sqr",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "X",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": true
+    }
+   ]
+  },
+  {
+   "path": "utils.extmath.row_norms",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "norms",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.extmath.squared_norm",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "norm",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.extmath.density",
+   "arrays": [
+    {
+     "name": "w",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "density",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.extmath.make_nonnegative",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "X",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.extmath.svd_flip",
+   "arrays": [
+    {
+     "name": "u",
+     "optional": true
+    },
+    {
+     "name": "v",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "u_adjusted",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "v_adjusted",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.extmath.weighted_mode",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "w",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "vals",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "score",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.extmath.safe_sparse_dot",
+   "arrays": [
+    {
+     "name": "a",
+     "optional": false
+    },
+    {
+     "name": "b",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "dot_product",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": true
+    }
+   ]
+  },
+  {
+   "path": "utils.extmath.softmax",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "s",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.extmath.fast_logdet",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "logdet",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.extmath.randomized_range_finder",
+   "arrays": [
+    {
+     "name": "A",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "Q",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "utils.graph.single_source_shortest_path_length",
    "arrays": [
     {
@@ -132572,6 +134996,199 @@
      "name": "paths",
      "kind": "data",
      "dtype": "I64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.sparsefuncs.mean_variance_axis",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "weights",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "means",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "variances",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "sum_weights",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.sparsefuncs.incr_mean_variance_axis",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "last_mean",
+     "optional": false
+    },
+    {
+     "name": "last_var",
+     "optional": false
+    },
+    {
+     "name": "last_n",
+     "optional": false
+    },
+    {
+     "name": "weights",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "means",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "variances",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "n",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.sparsefuncs.min_max_axis",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mins",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "maxs",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.sparsefuncs.count_nonzero",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "sample_weight",
+     "optional": true
+    }
+   ],
+   "outputs": [
+    {
+     "name": "nnz",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "utils.sparsefuncs.inplace_column_scale",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "scale",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "X",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": true
+    }
+   ]
+  },
+  {
+   "path": "utils.sparsefuncs.inplace_row_scale",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    },
+    {
+     "name": "scale",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "X",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": true
+    }
+   ]
+  },
+  {
+   "path": "utils.sparsefuncs.csc_median_axis_0",
+   "arrays": [
+    {
+     "name": "X",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
      "rank": 1,
      "sparse": false
     }

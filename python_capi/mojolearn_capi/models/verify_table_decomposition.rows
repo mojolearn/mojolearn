@@ -1,11 +1,11 @@
-MOJOLEARN-VERIFY-DATA 2 table decomposition 433088897667061109 d2e1994753c072a7ca9feee495ef8d5fa8e2a913dddef2527433d4316796af98
+MOJOLEARN-VERIFY-DATA 2 table decomposition 541061364024460837 8dff2d077c31b973f2a18438e376b46a7d6dddfe9ed3690db339101b8687f6fe
 unit 13
 decomposition
 layout 10
 4282355162
 lanes 3
-504
-reach 96301
+506
+reach 96377
 A
 AlternatingLeastSquares
 B
@@ -387,6 +387,7 @@ local_connectivity
 location
 location_
 logabsdet
+logdet
 loglike_
 lowbit.BF16Weight
 lowbit.Int8Weight
@@ -567,6 +568,7 @@ sims_stat
 singular
 singular_values_
 sink
+size
 solve
 solver
 sort
@@ -637,6 +639,8 @@ user_factors
 user_factors_
 user_items
 userid
+utils.extmath.fast_logdet
+utils.extmath.randomized_range_finder
 utils.graph.single_source_shortest_path_length
 v
 value
@@ -1602,6 +1606,12 @@ i4282355162;s27:sparse.linalg.expm_multiplyi1;s0:i0;i0;i0;i11;s1:Ai0;i2;i2;i2;i1
 row 629
 1
 i4282355162;s18:spatial.procrustesi1;s0:i0;i0;i0;i11;s5:data1i0;i2;i3;i2;i1;i0;h24:000080bf0000000000000000000000000000803f00000000i11;s5:data2i0;i2;i3;i2;i1;i0;h24:00000000000000000000803f000000000000a04000000000i44;s4:mtx2i45;i1;i46;i6;i43;xbfe02995b6c7381fi43;d0;i43;xbfd02995b6c7381fi43;d0;i43;x3fe83e60922ad42ei43;d0;i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;i44;t161625;i45;i1;i46;i1;i43;x3fbb6db6dad0a425i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;i44;s4:mtx1i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s4:mtx2i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t161625;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 270
+1
+i4282355162;s25:utils.extmath.fast_logdeti1;s0:i0;i0;i0;i11;s1:Ai0;i2;i2;i2;i1;i0;h16:0000a0400000803f0000004000000041i44;s6:logdeti45;i17;i46;i1;i43;x400d19c6c5c341a8i47;x3eb0c6f7a0b5ed8di48;s0:i49;i0;i50;i-1;i44;s6:logdeti45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 335
+1
+i4282355162;s37:utils.extmath.randomized_range_finderi1;s0:i0;i0;i0;i7;s4:sizei8;i0;i1;i7;s6:n_iteri8;i0;i2;i7;t12;i8;i0;i0;i11;s1:Ai0;i2;i2;i2;i1;i0;h16:00004040000000000000804000000000i44;s1:Qi45;i49;i46;i2;i43;d0;i43;d0;i47;x3fe9999bb2788db0i48;s0:i49;i0;i50;i2;i51;i2;i51;i1;i44;s1:Qi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 540
 1
 i4282355162;s46:utils.graph.single_source_shortest_path_lengthi1;s0:i0;i0;i0;i7;s6:sourcei8;i0;i0;i11;s5:graphi3;i2;i4;i4;i1;i0;h128:0000000000000000010000000000000000000000000000000000000000000000010000000000000000000000000000000100000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000i44;s5:pathsi45;i1;i46;i4;i43;d0;i43;d1;i43;d2;i43;d-1;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s5:pathsi45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i4;.
