@@ -192,7 +192,13 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane owed-py (manifest only): {"param": <a value param>, "arrays": [arrays]}: a plain Python tuple or
                  # list given as that param is its items as those arrays, the param then None (lu_solve((lu, piv), b):
                  # scipy's plain pair, no refinement)
-                 "python_unpack"}
+                 "python_unpack",
+                 # lane w813 (manifest only): {argument: {"state": param} | {"objects": {class: {held: param | [param,
+                 # array]}}}}: SciPy's value object given where Python takes it: a specification given as `argument` (or one
+                 # among the items of a list) goes as `param` (minimize's constraints=NonlinearConstraint(...)); an object of
+                 # the module's "objects" goes as its class's name, what it holds as those params, an array as the second
+                 # (minimize's hess=BFGS(...)). The other languages name the params themselves
+                 "python_given"}
 #: lane parity-wiring: a function's "python_result" forms
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
@@ -1170,6 +1176,17 @@ def check_function(gen, f):
                 or not isinstance(pu["arrays"], list) or len(pu["arrays"]) < 2
                 or not all(x in arrays for x in pu["arrays"])):
             gen.problem(where, "python_unpack is {\"param\": <a param>, \"arrays\": [two or more arrays]}")
+    if "python_given" in f:
+        # lane w813: SciPy's value objects as the C params (FUNCTION_KEYS' note)
+        names = {x.get("name") for x in list(f["arrays"]) + list(f["params"]) if isinstance(x, dict)}
+        for argument, how in (f["python_given"].items() if isinstance(f["python_given"], dict) else [("", None)]):
+            targets = [how.get("state")] if isinstance(how, dict) and set(how) == {"state"} else [
+                n for held in how["objects"].values() for to in held.values()
+                for n in (to if isinstance(to, list) else [to])] if (
+                isinstance(how, dict) and set(how) == {"objects"} and isinstance(how["objects"], dict)) else [None]
+            if argument not in names or not targets or not set(targets) <= names:
+                gen.problem(where, "python_given is {<argument>: {\"state\": <param>} or {\"objects\": {<class>: {<held "
+                                   "name>: <param> or [<param>, <array>]}}}}, of this function's names")
     if "python_pair" in f:
         # lack-b2 W7 (lane wire-gen2): {python name: [lower, upper]}, two arrays of the function each
         arrays = [a.get("name") for a in f["arrays"] if isinstance(a, dict)]
@@ -2719,7 +2736,7 @@ def manifest_function(gen, f):
         out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
     for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns",
                 "python_dict_data", "python_bunch", "python_class", "python_record_class",
-                "python_kept", "python_unpack"):  # (lane owed-py: the last two)
+                "python_kept", "python_unpack", "python_given"):  # (lanes owed-py, w813: the last three)
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
     if f.get("unknown_text"):

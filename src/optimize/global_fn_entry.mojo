@@ -58,6 +58,7 @@ from optimize.search_request import (
     S_FULL, S_FUN, S_FUN2, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, block_put, plan_slots, plan_values,
 )
 from optimize.search_run import SearchRun
+from optimize.value_objects import search_constraint
 from optimize.words import (
     MIN_COBYLA, MIN_DOGLEG, MIN_LBFGS, MIN_NELDER_MEAD, MIN_SLSQP, XF_C1, XF_C2, XF_GTOL, XF_NORM,
 )
@@ -161,10 +162,13 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     var rule_limits = List[Float32]()
     var rule_count = 0
     if call.q[S_FUN2] != 0:
-        rules = call.program(S_FUN2, "the constraint's function")
+        var constraint = search_constraint(call, "the constraint's function")  # (lane w813: a NonlinearConstraint too)
+        swap(rules, constraint.plan)
+        swap(rule_limits, constraint.limits)
         call.variables(rules, "the constraint", n)
         rule_count = plan_values(rules)
-        rule_limits = _two_sides(call, 5, 6, rule_count)
+        if len(rule_limits) == 0:
+            rule_limits = _two_sides(call, 5, 6, rule_count)
     elif call.given(5) or call.given(6):
         raise call.refuse("a constraint is the triple (fun, lb, ub): its function is missing")
     var init = call.q[S_OWN + 4]

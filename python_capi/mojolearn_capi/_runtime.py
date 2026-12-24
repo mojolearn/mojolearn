@@ -9891,8 +9891,43 @@ def _item(value, k, default=None):
     computing. (lane py-thin: `_item_or` merged into this.)"""
     if value is None:
         return default
+    if isinstance(value, _Estimator):  # (a value object stands for the whole tuple: shgo's constraints=NonlinearConstraint)
+        return value if k == 0 else default
     items = tuple(value)
     return items[k] if k < len(items) else default
+
+
+def _state_given(value, other):
+    """(the argument, the C param that takes a specification) of an argument given as a value object (lane w813:
+    optimize.minimize's constraints=NonlinearConstraint(...)), or as a list that holds one beside an array (the rows of a
+    LinearConstraint). Selection, never computing: the core refuses what it does not take."""
+    if isinstance(value, _Estimator):
+        return None, value
+    if type(value) in (list, tuple):
+        states = [v for v in value if isinstance(v, _Estimator)]
+        rest = [v for v in value if not isinstance(v, _Estimator)]
+        if len(states) == 1 and len(rest) <= 1:
+            return (rest[0] if rest else None), states[0]
+    return value, other
+
+
+def _object_given(value, objects, params):
+    """(the argument, then each C param of `params`, (name, value) pairs) of an argument given as an object of the module's
+    (lane w813: optimize.minimize's hess=BFGS(...)): its class's name, and what it holds under `objects`' names; an array goes
+    to the second of two names. Any other value leaves them as they were given. Selection, never computing."""
+    held = None
+    if isinstance(value, _FittedObject):
+        held = objects.get(type(value).__name__.rsplit("_", 1)[-1])
+    if held is None:
+        return (value,) + tuple(v for _, v in params)
+    given = dict(params)
+    for name, to in held.items():  # small-loop(what the object holds: three names)
+        v = getattr(value, name)
+        if type(to) is list:
+            to = to[1] if hasattr(type(v), "__len__") and not isinstance(v, str) else to[0]
+        if v is not None:
+            given[to] = v
+    return (type(value).__name__.rsplit("_", 1)[-1],) + tuple(given[n] for n, _ in params)
 
 
 def _tuple_of(value):

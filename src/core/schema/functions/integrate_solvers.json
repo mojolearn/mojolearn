@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.optimize.functions.v1", "host": "optimize/optimize_fn_entry.mojo optimize_fn_entry_v1", "layout": "descriptor", "addresses": 16, "ints": 86, "floats": 8},
+      "entry": {"table": "mojolearn.optimize.functions.v1", "host": "optimize/optimize_fn_entry.mojo optimize_fn_entry_v1", "layout": "descriptor", "addresses": 17, "ints": 86, "floats": 16},
       "takes_estimator": true,
       "entry_result": true,
       "python_required": ["fun"],

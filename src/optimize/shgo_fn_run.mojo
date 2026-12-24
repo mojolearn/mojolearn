@@ -41,6 +41,7 @@ from optimize.search_request import (
     plan_values,
 )
 from optimize.search_run import SearchRun
+from optimize.value_objects import search_constraint
 from optimize.simplicial_body import SIMPLICIAL_LEN, SIMPLICIAL_MOST, simplicial_count, simplicial_scratch
 from optimize.simplicial_complex import COMPLEX_MOST, SimplicialComplex
 from optimize.words import MIN_LBFGS, OPT_WS_WORDS
@@ -457,9 +458,12 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     var rules = List[Float32]()
     var sides = List[Float32]()
     if call.q[S_FUN2] != 0:
-        rules = call.program(S_FUN2, "the constraint's function")
+        var constraint = search_constraint(call, "the constraint's function")  # (lane w813: a NonlinearConstraint too)
+        swap(rules, constraint.plan)
+        swap(sides, constraint.limits)
         call.variables(rules, "the constraint", n)
-        sides = _two_sides(call, 5, 6, plan_values(rules))
+        if len(sides) == 0:
+            sides = _two_sides(call, 5, 6, plan_values(rules))
     elif call.given(5) or call.given(6):
         raise call.refuse("a constraint is the triple (fun, lb, ub): its function is missing")
     var notes = SearchNotes()

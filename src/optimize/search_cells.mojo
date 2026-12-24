@@ -33,6 +33,7 @@ from optimize.tools_body import (
     bounded_unit, difference_base_unit, difference_unit, rosen_unit, search_line_unit, slope_unit,
 )
 from optimize.trf_linear_body import trf_linear_unit
+from optimize.trust_rules_body import trust_rules_unit
 
 #: root_unit's method m is code SU_ROOT + m (optimize/roots_body.mojo ROOT_*, at most 15)
 comptime SU_ROOT = 0
@@ -109,6 +110,12 @@ comptime SU_ANNEAL_COBYQA = 85
 #: shgo's constraints at the sampled points, and the pool of a complex given by its edges (lane w795), a point a unit
 comptime SU_POOL_RULES = 78
 comptime SU_COMPLEX_POOL = 79
+#: trust-constr with constraints that are programs, and with a kept Hessian (lane w813), a problem a unit
+comptime SU_TRUST_RULES = 86
+comptime SU_TRUST_QUASI = 87
+#: root's krylov under a preconditioner, SU_KRYLOV_HELD + RK_* (lane w813; no minres: root_fn_entry.mojo refuses it)
+comptime SU_KRYLOV_HELD = 88
+comptime SU_KRYLOV_HELD_LAST = 93
 
 
 @always_inline
@@ -244,5 +251,11 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         pool_rules_unit(t, a, q, s, ws)
     elif OP == SU_COMPLEX_POOL:
         complex_pool_unit(t, a, q, s, ws)
+    elif OP == SU_TRUST_RULES:
+        trust_rules_unit[False](t, a, q, s, ws)
+    elif OP == SU_TRUST_QUASI:
+        trust_rules_unit[True](t, a, q, s, ws)
+    elif OP >= SU_KRYLOV_HELD and OP <= SU_KRYLOV_HELD_LAST:
+        root_unit[ROOT_KRYLOV, OP - SU_KRYLOV_HELD, True](t, a, q, s, ws)
     else:
         rules_unit(t, a, q, s, ws)

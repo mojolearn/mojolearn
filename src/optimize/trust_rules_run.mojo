@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""minimize(method='trust-constr') with constraints that are programs, or with hess='BFGS' or 'SR1', on the call's own
+column (lane w813, 2026-12-24): the request of optimize/trust_rules_body.mojo's unit. The objective and its data are
+minimize's own (optimize/optimize_fn_entry.mojo admits them), the options and the RESULT those of every trust-constr call
+(optimize/minimize_methods_entry.mojo). Python-free, no state; once per call."""
+from optimize.search_cells import SU_TRUST_QUASI, SU_TRUST_RULES
+from optimize.search_request import block_put, plan_slots, plan_values
+from optimize.search_run import SearchRun
+from optimize.trust_constr_body import QF_LEN
+from optimize.trust_rules_body import (
+    TQ_A, TQ_B, TQ_BLOCK, TQ_COUNT, TQ_EQ, TQ_EQ_COUNT, TQ_IQ, TQ_IQ_COUNT, TQ_KIND, TQ_LEN, TQ_M, TQ_MAXITER, TQ_MEQ,
+    TQ_MINEQ, TQ_N, TQ_QUASI, TQ_RULE_WORDS, TQ_SA, TQ_SB, TQ_SX0, TQ_X0, trust_rules_scratch,
+)
+from optimize.usermodel_objective import OBJ_USER
+from optimize.words import OBJ_QUADRATIC, OBJ_ROSENBROCK, XI_LEN
+
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+
+
+struct TrustRules(Movable):
+    """What makes a trust-constr call this file's: the programs' plans (empty: none), the settings of a kept Hessian
+    (trust_constr_body.mojo QF_*, init_scale's matrix after them; empty: the objective's own)."""
+
+    var eq: List[Float32]
+    var iq: List[Float32]
+    var quasi: List[Float32]
+    var plan_words: Int  # the objective's own plan, where it is a program
+
+    def __init__(out self):
+        self.plan_words = 0
+        self.eq = List[Float32]()
+        self.iq = List[Float32]()
+        self.quasi = List[Float32]()
+
+    def given(self) -> Bool:
+        return len(self.eq) + len(self.iq) + len(self.quasi) > 0
+
+
+struct TrustData(Copyable, Movable):
+    """The admitted problems: `count` of n variables, the objective's kind and data (their address, one problem's words, the
+    words from one problem to the next)."""
+
+    var n: Int
+    var m: Int
+    var kind: Int
+    var count: Int
+    var x0: Int
+    var x0_stride: Int
+    var a: Int
+    var a_stride: Int
+    var b: Int
+    var b_stride: Int
+
+    def __init__(out self, n: Int, m: Int, kind: Int, count: Int):
+        self.n = n
+        self.m = m
+        self.kind = kind
+        self.count = count
+        self.x0 = 0
+        self.x0_stride = 0
+        self.a = 0
+        self.a_stride = 0
+        self.b = 0
+        self.b_stride = 0
+
+
+def _lent(mut block: List[Float32], address: Int, one: Int, stride: Int, count: Int) -> Int:
+    """The caller's words of every problem behind the block's; where they start."""
+    var at = len(block)
+    var words = one if stride == 0 else count * stride
+    if words > 0:
+        block.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=address), length=words))
+    return at
+
+
+def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[Float64], limits: List[Float32], meq: Int,
+                                    mineq: Int, rules: TrustRules) raises -> List[Float32]:
+    """The answers' words (trust_rules_body.mojo). `limits`: minimize's block of linear rows and bounds."""
+    var n = p.n
+    var a = List[Float32](capacity=len(settings))
+    for k in range(len(settings)):  # small-loop(the method's floats)
+        a.append(Float32(settings[k]))
+    var a_words = rules.plan_words
+    var b_words = 0
+    if p.kind != OBJ_USER and p.kind != OBJ_ROSENBROCK:
+        a_words = n * n if p.kind == OBJ_QUADRATIC else p.m * n
+        b_words = n if p.kind == OBJ_QUADRATIC else p.m
+    var q = List[Int32](length=TQ_LEN, fill=Int32(0))
+    q[TQ_N] = Int32(n)
+    q[TQ_KIND] = Int32(p.kind)
+    q[TQ_M] = Int32(p.m)
+    q[TQ_COUNT] = Int32(p.count)
+    q[TQ_X0] = Int32(_lent(a, p.x0, n, p.x0_stride, p.count))
+    q[TQ_SX0] = Int32(p.x0_stride)
+    q[TQ_A] = Int32(_lent(a, p.a, a_words, p.a_stride, p.count))
+    q[TQ_SA] = Int32(p.a_stride)
+    q[TQ_B] = Int32(_lent(a, p.b, b_words, p.b_stride, p.count))
+    q[TQ_SB] = Int32(p.b_stride)
+    q[TQ_BLOCK] = Int32(block_put(a, limits))
+    q[TQ_MEQ] = Int32(meq)
+    q[TQ_MINEQ] = Int32(mineq)
+    q[TQ_MAXITER] = Int32(maxiter)
+    var neq = plan_values(rules.eq) if len(rules.eq) > 0 else 0
+    var niq = plan_values(rules.iq) if len(rules.iq) > 0 else 0
+    var slots = 0
+    if neq > 0:
+        slots = plan_slots(rules.eq)
+    if niq > 0:
+        slots = max(slots, plan_slots(rules.iq))
+    q[TQ_EQ] = Int32(block_put(a, rules.eq))
+    q[TQ_EQ_COUNT] = Int32(neq)
+    q[TQ_IQ] = Int32(block_put(a, rules.iq))
+    q[TQ_IQ_COUNT] = Int32(niq)
+    q[TQ_RULE_WORDS] = Int32(2 * slots)
+    q[TQ_QUASI] = Int32(block_put(a, rules.quasi))
+    var total = p.count * (2 * n + XI_LEN)
+    var rows = meq + mineq + 2 * n + neq + niq
+    var work = min(maxiter, 100) * (n * (a_words + len(rules.eq) + len(rules.iq) + n) + rows * rows * (rows + n))
+    var r = SearchRun[DEVICE](a^, q^, total, trust_rules_scratch(n, p.m, meq, mineq, neq, niq, 2 * slots), p.count, work)
+    if len(rules.quasi) >= QF_LEN:
+        r.run[SU_TRUST_QUASI](p.count)
+    else:
+        r.run[SU_TRUST_RULES](p.count)
+    return r.words(0, total)

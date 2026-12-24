@@ -637,6 +637,9 @@ PYTHON_ONLY_KEYS = {
                    "lu_solve by name",
     "python_unpack": "Python's plain (lu, piv) tuple given as lu_solve's lu_and_piv; other languages pass the arrays "
                      "lu and piv by name",
+    # lane w813
+    "python_given": "SciPy's value object given as an argument (minimize's constraints=NonlinearConstraint(...), "
+                    "hess=BFGS(...)) laid out as the params that say the same; other languages pass those by name",
     "core_unknown": "Python's **kwargs sent for the core to refuse in its words; a typed language has no unknown "
                     "keyword to send",
     # function output keys

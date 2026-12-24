@@ -3457,6 +3457,17 @@ def function_lines(f, def_name=None):
         # pair: its RESULT handle, runtime `_function_call`). Layout only
         pre.append("    if type(%s) is tuple or type(%s) is list:" % (pu["param"], pu["param"]))
         pre.append("        (%s), %s = %s, None" % (", ".join(pu["arrays"]), pu["param"], pu["param"]))
+    for argument, how in (f.get("python_given") or {}).items():
+        # lane w813 (the manifest's "python_given"): SciPy's value object given as this argument is the C params that say
+        # the same (minimize(constraints=NonlinearConstraint(...), hess=BFGS(...))). Layout only, once per call
+        if "state" in how:
+            pre.append("    %s, %s = _state_given(%s, %s)" % ((argument, how["state"]) * 2))
+            continue
+        targets = list(dict.fromkeys(n for held in how["objects"].values() for to in held.values()
+                                     for n in (to if isinstance(to, list) else [to])))
+        pre.append("    %s, %s = _object_given(%s, %s, (%s,))" % (
+            argument, ", ".join(targets), argument, py_value(how["objects"]),
+            ", ".join("(%r, %s)" % (n, n) for n in targets)))
     tf = f.get("tree_filled")
     if tf:
         source, structure, items = tf
@@ -3550,6 +3561,8 @@ def functions_py(plans):
             "from ._runtime import _pair_item, _tuple_of  # noqa: F401",
             # lane w747b: a python_tuple whose items are ARRAY LISTs (milp's constraints)
             "from ._runtime import _items_of_tuples  # noqa: F401",
+            # lane w813 (python_given): SciPy's value objects as the C params
+            "from ._runtime import _object_given, _state_given  # noqa: F401",
             "from ._runtime import _digest_tree  # noqa: F401",
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
             "from ._runtime import _class_for  # noqa: F401",
