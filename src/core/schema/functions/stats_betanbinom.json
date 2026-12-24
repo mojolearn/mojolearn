@@ -1,0 +1,6 @@
+{
+  "module": "stats.betanbinom", "template": "stats_discrete",
+  "row": {"name": "betanbinom", "title": "beta-negative-binomial", "code": 1, "shapes": [{"name": "n", "doc": "Number of successes, an integer n >= 0 (array_like)."}, {"name": "a", "doc": "Shape parameter a > 0 of the success probability's beta law (array_like)."}, {"name": "b", "doc": "Shape parameter b > 0 of the success probability's beta law (array_like)."}],
+    "mass": "binom(n + k - 1, k) beta(a + n, b + k) / beta(a, b), k >= 0", "law": "the sum of the mass up to k", "upper": "", "domain": "n is no integer >= 0 or a or b is not positive"},
+  "functions": [{"name": "pmf", "example": "stats.betanbinom.pmf(0, 1, 1.0, 1.0) is 0.5."}, {"name": "logpmf"}, {"name": "cdf"}, {"name": "sf"}, {"name": "ppf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "stats"}]
+}

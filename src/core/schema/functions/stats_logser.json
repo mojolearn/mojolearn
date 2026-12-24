@@ -1,0 +1,6 @@
+{
+  "module": "stats.logser", "template": "stats_discrete",
+  "row": {"name": "logser", "title": "logarithmic series", "code": 4, "shapes": [{"name": "p", "doc": "Shape parameter, 0 < p < 1 (array_like)."}],
+    "mass": "-p^k / (k log(1 - p)), k >= 1", "law": "the sum of the mass up to k", "upper": ", summed on its own side, so a small upper tail keeps its digits", "domain": "p is outside (0, 1)"},
+  "functions": [{"name": "pmf", "example": "stats.logser.pmf(1, 0.5) is 0.5 / log(2) = 0.7213475204444817."}, {"name": "logpmf"}, {"name": "cdf"}, {"name": "sf"}, {"name": "ppf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "stats"}]
+}

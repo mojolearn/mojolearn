@@ -1,0 +1,6 @@
+{
+  "module": "stats.yulesimon", "template": "stats_discrete",
+  "row": {"name": "yulesimon", "title": "Yule-Simon", "code": 8, "shapes": [{"name": "alpha", "doc": "Shape parameter alpha > 0 (array_like)."}],
+    "mass": "alpha beta(k, alpha + 1), k >= 1", "law": "1 - k beta(k, alpha + 1)", "upper": ", computed directly, so a small upper tail keeps its digits", "domain": "alpha is not positive"},
+  "functions": [{"name": "pmf", "example": "stats.yulesimon.pmf(1, 1.0) is 0.5."}, {"name": "logpmf"}, {"name": "cdf"}, {"name": "sf"}, {"name": "ppf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "stats"}]
+}

@@ -1,0 +1,6 @@
+{
+  "module": "stats.nhypergeom", "template": "stats_discrete",
+  "row": {"name": "nhypergeom", "title": "negative hypergeometric", "code": 5, "shapes": [{"name": "M", "doc": "Number of objects, an integer M >= 0 (array_like)."}, {"name": "n", "doc": "Number of successes among them, an integer 0 <= n <= M (array_like)."}, {"name": "r", "doc": "Number of failures at which the draws stop, an integer 0 <= r <= M - n (array_like)."}],
+    "mass": "binom(k + r - 1, k) binom(M - r - k, n - k) / binom(M, n), 0 <= k <= n", "law": "the sum of the mass up to k", "upper": ", summed on its own side, so a small upper tail keeps its digits", "domain": "M, n and r are not integers with 0 <= n <= M and 0 <= r <= M - n"},
+  "functions": [{"name": "pmf", "example": "stats.nhypergeom.pmf(0, 4, 2, 1) is 0.5."}, {"name": "logpmf"}, {"name": "cdf"}, {"name": "sf"}, {"name": "ppf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "stats"}]
+}

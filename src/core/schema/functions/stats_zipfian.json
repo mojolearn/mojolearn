@@ -1,0 +1,6 @@
+{
+  "module": "stats.zipfian", "template": "stats_discrete",
+  "row": {"name": "zipfian", "title": "Zipfian", "code": 10, "shapes": [{"name": "a", "doc": "The power, a >= 0 (array_like)."}, {"name": "n", "doc": "Number of values, an integer n > 0 (array_like)."}],
+    "mass": "1 / (H k^a), H the sum of j^-a for j = 1 .. n, 1 <= k <= n", "law": "the sum of j^-a for j = 1 .. k over H", "upper": ", summed on its own side, so a small upper tail keeps its digits", "domain": "a is negative or n is no integer > 0"},
+  "functions": [{"name": "pmf", "example": "stats.zipfian.pmf(1, 1.0, 2) is 2 / 3."}, {"name": "logpmf"}, {"name": "cdf"}, {"name": "sf"}, {"name": "ppf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "stats"}]
+}
