@@ -118,7 +118,8 @@ from core.member_store import MemberStore
 from core.host_finite_scan import host_all_finite_f32
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
-from core.member_abi import MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE
+from core.member_abi import MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import MemberHanded, member_handoff_route
 from core.member_abi import MEMBER_GIL_FREE
 from core.host_parallel import host_widen_index_i64
 # lane vdf-scope-cluster (2026-11-24): the scope's per-family store (lane vdf-scope-run,
@@ -597,6 +598,10 @@ def _capabilities(call: _Call) -> Int:
         # SCOPE (lane vdf-scope-cluster): on the fold image a pinned host X under a host row index is kept
         # resident in the caller's scope (the fold store kind) and every fold is taken on the device.
         mask |= MEMBER_CAN_DEVICE_VIEWS | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+    if member_handoff_route(call[].route):
+        # predict and score upload X with `fold_x_fill` (lane w833; cluster/resident_centers.mojo, cluster/estimator.mojo)
+        # and test it there: a hand-off slot too (`MemberHanded` in the ABI entry)
+        mask |= MEMBER_DEVICE_X_PREDICT
     return mask
 
 
@@ -813,7 +818,13 @@ def kmeans_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of KMeans (schema `MEMBER_ABI`)."""
     try:
-        var word = _kmeans_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "KMeans", True)
+        var word = 0
+        try:
+            word = _kmeans_member(operation, address)
+        finally:
+            handed.close(_Call(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

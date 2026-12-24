@@ -97,6 +97,8 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import MemberHanded
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w707a: the warm start's UserWarning
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
@@ -381,7 +383,9 @@ def _route_slot_x(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
 
 def _fold_caps(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Int:
     if _route_slot_x(call):
-        return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+        # a hand-off X too (lane w833): every query, a saved forest's too, goes up through `_upload_rowmajor_query_device`,
+        # which reads the slot's word and tests its words (`MemberHanded` in the ABI entry)
+        return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
     return 0
 
 
@@ -1364,7 +1368,14 @@ def isolation_forest_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: In
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of IsolationForest (schema `MEMBER_ABI`)."""
     try:
-        var word = _isolation_forest_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)
+        var handed = MemberHanded(call, operation, _NAME, True)
+        var word = 0
+        try:
+            word = _isolation_forest_member(operation, address)
+        finally:
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

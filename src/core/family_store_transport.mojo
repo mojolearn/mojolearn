@@ -24,7 +24,11 @@ from core.device_store import DeviceStore
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, xp_validate_call
+from core.fold_x_device import fold_x_fill
+from core.fold_x_word import fold_x_word
+from core.transport_abi import (
+    XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_ADOPT, xp_validate_call,
+)
 
 
 def family_store_op(mut store: DeviceStore, ctx: DeviceContext, family: String, op: Int, a: List[Int],
@@ -48,6 +52,14 @@ def family_store_op(mut store: DeviceStore, ctx: DeviceContext, family: String, 
             raise Error(family + " store: invalid read buffer")
         store.read(ctx, p[0], a[0], p[1])
         return 0
+    if op == XP_DEV_ADOPT:
+        # A hand-off X (lane w833): the x_prep store's slot `p[0]` (`p[1]` words) into a fresh slot of this store, device
+        # to device; its launches read it in this queue's order.
+        var made = store.create(ctx, p[1])
+        var into = store._held(made, p[1])
+        fold_x_fill(ctx, into, fold_x_word(p[0]), p[1])
+        _ = into^  # the slot holds the buffer past the queued copy
+        return made
     raise Error(family + " store: transport operation " + String(op) + " is not a store operation")
 
 

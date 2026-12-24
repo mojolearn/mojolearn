@@ -22,6 +22,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.fold_x_device import fold_x_fill
 from core.neural_context import process_ctx
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
@@ -105,6 +106,10 @@ def _rsf_ctx() raises -> DeviceContext:
 
 
 def _up_f32(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    if addr < 0:  # a prediction's X in a hand-off slot (lane w833): one copy, device to device, in stream order
+        var held = ctx.enqueue_create_buffer[DType.float32](max(count, 1))
+        fold_x_fill(ctx, held, addr, count)
+        return held^
     return transfer_upload_ptr[DType.float32](ctx, f32_ptr(addr), count, count)
 
 

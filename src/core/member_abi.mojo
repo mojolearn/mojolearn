@@ -356,6 +356,10 @@ comptime MEMBER_DEVICE_DST_PREDICT = 8796093022208     # 2^43: PREDICT / PREDICT
 #: so a nested member's call skips the member's widening pass and the vote's narrowing pass (same values: widening a
 #: float32 and narrowing it back is exact). A kind without the bit is asked in its OUTPUTS dtype, as before.
 comptime MEMBER_PROBA_F32_EXACT = 17592186044416       # 2^44
+#: THE DEVICE HAND-OFF of a predicting method served as a FAMILY QUERY (lane w833; with MEMBER_DEVICE_X_PREDICT): the
+#: schema's `predict` of the causal learners, the conformal wrappers and the mixed models is a PREDICT query, whose X may
+#: be a hand-off view too. A kind without the bit is handed one at its plain operations only.
+comptime MEMBER_DEVICE_X_QUERY = 35184372088832        # 2^45
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1

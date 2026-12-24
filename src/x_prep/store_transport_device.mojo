@@ -29,14 +29,15 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.shared_slot import SharedSlot
 from core.store_entry_publish import STORE_TRANSPORT_ABI, store_table_publish  # lane w73-providers: not the reader
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
-from core.input_device import device_buffer_all_finite
+from core.input_device import device_buffer_all_finite, device_buffer_any_negative
 from std.memory import bitcast
 from core.transport_abi import (
     XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, XP_DEV_WRITE,
     XP_DEV_FINITE, XP_DEV_COLUMNS, XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK,
-    XP_DEV_SORTED, XP_DEV_READ_PART, xp_validate_call,
+    XP_DEV_SORTED, XP_DEV_READ_PART, XP_DEV_CATEGORY_CODES, XP_DEV_NEGATIVE, xp_validate_call,
     xp_vendor_word,
 )
+from x_prep.category_codes_device import category_codes_device
 from x_prep.inspection_device import (
     averages_device, read_part_device, replaced_device, shuffles_device, sorted_column_device, tree_walk_device,
 )
@@ -80,6 +81,16 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         var finite = device_buffer_all_finite(x_prep_ctx(), held, p[1])
         _ = held^  # the slot's buffer stays referenced past the scan (it synchronized)
         return 1 if finite else 0
+    if op == XP_DEV_NEGATIVE:
+        # a nonnegative kernel's test of a hand-off X (lane w833)
+        if p[1] < 1:
+            return 0
+        var asked = X_PREP_STORE.get_or_create_ptr()[]._held(p[0], p[1])
+        var below = device_buffer_any_negative(x_prep_ctx(), asked, p[1])
+        _ = asked^  # as the finite scan's
+        return 1 if below else 0
+    if op == XP_DEV_CATEGORY_CODES:
+        return category_codes_device(p[0], p[1], p[2], p[3], a[0])
     if op == XP_DEV_COLUMNS:
         # a union's column gather / placement on the device (lane w29-device-io)
         var weight = bitcast[DType.float32](UInt32(p[8]))

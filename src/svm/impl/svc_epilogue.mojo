@@ -44,6 +44,7 @@ from max.gpu.sync import barrier
 
 from core.soft_f64 import SF64_ZERO, sf64_add, sf64_log
 from core.shuffle_iterator import FeistelBijection
+from core.fold_x_device import fold_x_fill
 from svm.estimator import _family_ctx
 from svm.impl.svc_rows import (
     EPI_BINARY_CODES,
@@ -420,7 +421,11 @@ def device_gather(
     if total == 0:
         return
     var ctx = _family_ctx()
-    var d_src = _up_u32(ctx, src_addr, n_src_rows * n_src_cols)
+    # a negative word: a hand-off slot's float32 rows (THE FOLD X WORD; lane w833: a precomputed kernel's query)
+    var words = n_src_rows * n_src_cols
+    var d_src = _up_u32(ctx, src_addr if src_addr > 0 else 0, words)
+    if src_addr < 0:
+        fold_x_fill(ctx, d_src.create_sub_buffer[DType.float32](0, words), src_addr, words)
     var d_rows = _up_i32(ctx, rows_addr, n_out_rows if rows_addr != 0 else 0)
     var d_cols = _up_i32(ctx, cols_addr, n_out_cols if cols_addr != 0 else 0)
     var d_out = ctx.enqueue_create_buffer[DType.uint32](total)

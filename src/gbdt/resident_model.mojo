@@ -142,9 +142,19 @@ from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_BIN
 from gbdt.train import TrainedModel, model_input_features
 from gbdt.models.kernel.resident_link import (
     LINK_BLOCK,
+    LINK_CODES_PINNED,
+    LINK_EXP,
+    LINK_LOG_PAIR,
+    LINK_LOG_SOFTMAX,
+    LINK_RAW_PINNED,
     STAGE_BLOCK,
     STAGE_NO_BAD,
     STAGE_SKIP,
+    exp_link_kernel,
+    log_pair_link_kernel,
+    log_softmax_link_kernel,
+    pinned_codes_link_kernel,
+    raw_pinned_link_kernel,
     resident_link_kernel,
     resident_stage_kernel,
 )
@@ -701,6 +711,17 @@ struct ResidentGbdtModel(Movable):
                     " model has dim " + String(dim)
                 )
             width = 2
+        elif mode == LINK_EXP:
+            width = dim
+        elif mode == LINK_LOG_SOFTMAX or mode == LINK_RAW_PINNED:
+            width = dim + 1
+        elif mode == LINK_CODES_PINNED:
+            width = 1
+        elif mode == LINK_LOG_PAIR:
+            if dim != 1:
+                raise Error("gbdt_resident_predict: the binary log pair needs a one-dimensional model; this one has dim "
+                            + String(dim))
+            width = 2
         else:
             if dim < 2:
                 raise Error(
@@ -762,16 +783,44 @@ struct ResidentGbdtModel(Movable):
                 )
             self._apply(n_rows)
             var link_blocks = min((n_rows + LINK_BLOCK - 1) // LINK_BLOCK, 65535)
-            ctx.enqueue_function[resident_link_kernel](
-                self.d_cursor.value().unsafe_ptr(),
-                self.d_out_f32.value().unsafe_ptr(),
-                self.d_out_u64.value().unsafe_ptr(),
-                self.d_out_i64.value().unsafe_ptr(),
-                Int32(n_rows), Int32(dim), Int32(mode),
-                Int32(1 if RESIDENT_SABOTAGE else 0),
-                Int32(1 if PAIR_SABOTAGE else 0),
-                grid_dim=link_blocks, block_dim=LINK_BLOCK,
-            )
+            # the scikit-learn classes' links (lane w833: they ran only behind the per-call parse of the model text,
+            # which transposed the caller's rows on the host and could not read a slot), each its own kernel
+            var cursor = self.d_cursor.value().unsafe_ptr()
+            var linked = self.d_out_f32.value().unsafe_ptr()
+            if mode == LINK_EXP:
+                ctx.enqueue_function[exp_link_kernel](
+                    cursor, linked, Int32(n_rows), Int32(dim), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
+            elif mode == LINK_LOG_SOFTMAX:
+                ctx.enqueue_function[log_softmax_link_kernel](
+                    cursor, linked, Int32(n_rows), Int32(dim), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
+            elif mode == LINK_RAW_PINNED:
+                ctx.enqueue_function[raw_pinned_link_kernel](
+                    cursor, linked, Int32(n_rows), Int32(dim), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
+            elif mode == LINK_CODES_PINNED:
+                # int32 codes in the float32 buffer's 4-byte words (the caller's int32 answer), as
+                # gbdt/train.mojo `predict_capture_linked_into`
+                ctx.enqueue_function[pinned_codes_link_kernel](
+                    cursor, linked.bitcast[Int32](), Int32(n_rows), Int32(dim),
+                    grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
+            elif mode == LINK_LOG_PAIR:
+                ctx.enqueue_function[log_pair_link_kernel](
+                    cursor, linked, Int32(n_rows), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
+            else:
+                ctx.enqueue_function[resident_link_kernel](
+                    cursor,
+                    linked,
+                    self.d_out_u64.value().unsafe_ptr(),
+                    self.d_out_i64.value().unsafe_ptr(),
+                    Int32(n_rows), Int32(dim), Int32(mode),
+                    Int32(1 if RESIDENT_SABOTAGE else 0),
+                    Int32(1 if PAIR_SABOTAGE else 0),
+                    grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
             ctx.enqueue_copy(
                 dst_buf=self.h_bad.value(), src_buf=self.d_bad.value()
             )
@@ -841,10 +890,6 @@ struct ResidentGbdtModel(Movable):
             return self._predict_device(
                 x, n_rows, row_major, out_f32, out_f64, out_i64, mode
             )
-        if Int(x) < 0:
-            # the CTR expansion reads host rows; a member hands a fold slot
-            # (core/fold_x_device.mojo) only to a model without CTRs
-            raise Error("gbdt_resident_predict: a model with CTR columns reads host rows, not a fold slot")
         # their CalcCtrs ahead of the quantizer, ON THE DEVICE (lane
         # gbdt-host-loops-12, `gbdt/models/kernel/resident_ctr.mojo`): the raw
         # input goes up as handed over (row- or column-major: no host

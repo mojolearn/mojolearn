@@ -84,8 +84,9 @@ from core.member_abi import (
     MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, member_publish,
-    member_call_from_spans, member_unsupported, member_outputs_in_result,
+    member_call_from_spans, member_unsupported, member_outputs_in_result, MEMBER_DEVICE_X_PREDICT,
 )
+from core.member_device_io import MemberHanded, member_handoff_route
 from core.member_families import MEMBER_FAMILY_SURVX
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -1501,6 +1502,9 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
                     return _CAPABILITIES | SURV_AS_GIVEN
             except:
                 pass
+        if member_handoff_route(call[].route):
+            # RandomSurvivalForest's predict reads X from a hand-off slot (lane w833; ensemble/rsf_device.mojo `_up_f32`)
+            return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -1578,7 +1582,13 @@ def survx_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of family 45 SURVX (schema `MEMBER_ABI`)."""
     try:
-        var word = _survx_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "SURVX")
+        var word = 0
+        try:
+            word = _survx_member(operation, address)
+        finally:
+            handed.close(_CallPtr(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

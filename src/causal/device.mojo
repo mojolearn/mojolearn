@@ -19,6 +19,7 @@ Module state: the binding's DeviceContext slot (`_CAUSAL_DEVCTX_SLOT`, one per t
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
+from core.fold_x_device import fold_x_fill
 from core.transfer import transfer_upload_ptr
 from core.device_sort64 import device_sort_ids64
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -76,6 +77,10 @@ def up64(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uin
 
 
 def up32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
+    if addr < 0:  # a prediction's X in a hand-off slot (lane w833): one copy, device to device, in stream order
+        var held = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
+        fold_x_fill(ctx, held, addr, n)
+        return held^
     return transfer_upload_ptr[DType.float32](
         ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr), n, max(n, 1),
     )

@@ -32,6 +32,7 @@ model, `import_device_lease`) outside every lock. The two registry locks are nev
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill
 from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
 from std.memory import ArcPointer
@@ -449,7 +450,7 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     # under SHAP_IMP_RULE_CB_SPLIT the projection uploads the rows itself (no second copy of X)
     var dx = ctx.enqueue_create_buffer[DType.float32](1 if split else n * d)
     if not split:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=F32P(unsafe_from_address=x))
+        fold_x_fill(ctx, dx, x, n * d)  # host rows, or a hand-off slot (lane w833)
     var batch = Optional[CatBoostProjectedBatch]()
     var walk = F32P(unsafe_from_address=Int(dx.unsafe_ptr()))
     if split:

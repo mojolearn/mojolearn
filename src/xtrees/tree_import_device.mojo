@@ -28,6 +28,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.registry_lock import RegistryLock, RegistryHold
 from std.memory import ArcPointer, bitcast
 from xtrees.catboost_predict import U64P, catboost_margin_unit, catboost_leaf_unit
+from core.fold_x_device import fold_x_fill
 from xtrees.catboost_features_device import CatBoostDeviceFeatures
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
 from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_IDENTITY, IMP_OBJ_ARGMAX, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_CATBOOST
@@ -484,13 +485,13 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
             _ = batch^
         else:
             var raw = ctx.enqueue_create_buffer[DType.float32](n * d)
-            ctx.enqueue_copy(dst_buf=raw, src_ptr=F32P(unsafe_from_address=x_addr))
+            fold_x_fill(ctx, raw, x_addr, n * d)  # host rows, or a hand-off slot (lane w833)
             _catboost_copy_out(ctx, _catboost_enqueue_scores(
                 ctx, fo, raw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n, d, kind, t0, t1), dst_addr)
             _ = raw^
         return
     var dx = ctx.enqueue_create_buffer[DType.float32](n * d)
-    ctx.enqueue_copy(dst_buf=dx, src_ptr=F32P(unsafe_from_address=x_addr))
+    fold_x_fill(ctx, dx, x_addr, n * d)  # host rows, or a hand-off slot (lane w833)
     var ms = Int32(1) if missing_set else Int32(0)
     if kind == IMP_KIND_LEAF:
         var nt = t1 - t0

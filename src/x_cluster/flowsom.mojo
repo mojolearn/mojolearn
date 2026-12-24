@@ -342,11 +342,12 @@ def flowsom_fit[O: ClusterOps](
 
 def flowsom_map[O: ClusterOps](
     mut ops: O, x: List[Float32], codes: List[Float32], imp: List[Float32], meta: List[Int32], n: Int, d: Int,
-    m: Int, distf: Int, has_imp: Bool, has_meta: Bool,
+    m: Int, distf: Int, has_imp: Bool, has_meta: Bool, x_slot: Int = -1,
 ) raises -> FlowsomResult:
     """predict: each row's nearest code and distance (on the importance-weighted columns, as fitted) and, with
-    `has_meta`, its metacluster."""
-    var xs = ops.put(x)
+    `has_meta`, its metacluster. `x_slot`: the float slot of `ops` that holds X (the GPU column put it there from the
+    caller's rows or a hand-off slot, lane w833; `x` is then empty), -1 the words of `x`."""
+    var xs = x_slot if x_slot >= 0 else ops.put(x)
     var cs = ops.put(codes)
     if has_imp:
         var ws = ops.put(imp)

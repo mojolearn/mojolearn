@@ -3,6 +3,7 @@
 """The GPU binding's GaussianMixture descriptor (`mixture_native_api_v1` of
 `_mojolearn_mixture`): the fit and scoring bodies (mixture/gmm_entries.mojo)
 the deleted Python `gmm_*` entries ran, reached with typed words."""
+from core.fold_x_device import fold_x_fill
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
@@ -138,7 +139,12 @@ def _gmm_store_op(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     var model = GaussianMixtureModel(k, d, read_f32(_w(aa, 0), max(0, k)), read_f32(_w(aa, 1), max(0, k * d)),
                                      List[Float32](), read_f32(_w(aa, 3), max(0, k * d * d)),
                                      read_f32(_w(aa, 4), max(0, k)), _w(pp, 2), _w(pp, 3) != 0, Float32(_f(ff, 0)))
-    var dx = mixture_store_buffer(_w(aa, 5), rows * d)
+    var source = _w(aa, 5)
+    # a negative word (lane w833) is a hand-off slot of the x_prep store: its rows copied device to device
+    var dx = (mixture_store_buffer(source, rows * d) if source >= 0
+              else ctx.enqueue_create_buffer[DType.float32](max(rows * d, 1)))
+    if source < 0:
+        fold_x_fill(ctx, dx, source, rows * d)
     _gmm_score_device_run(which - MIXTURE_NATIVE_SCORE_SAMPLES, model, ctx, dx, rows, _w(aa, 6))
     _ = dx^
     _ = model^

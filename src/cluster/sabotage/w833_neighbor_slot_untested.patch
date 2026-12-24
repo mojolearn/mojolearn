@@ -1,0 +1,12 @@
+--- a/cluster/xneighbors_member.mojo
++++ b/cluster/xneighbors_member.mojo
+@@ -1897,8 +1897,7 @@
+     """A query's rows in a hand-off slot (lane w833: `MemberHanded` in the ABI entry left the slot's word in `x.data`),
+     tested finite on the device and refused in the host scan's words. For the kinds whose operations upload X without
+     testing it: the tree route's queries and OneClassSVM's. Once per call."""
+-    if not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols)):
+-        admitted_finite_refuse(1, estimator)
++    return  # SABOTAGE w833-neighbor-slot-untested
+
+
+ def _lof_opt(call: _CallPtr, at: Int, default: Float64) -> Float64:

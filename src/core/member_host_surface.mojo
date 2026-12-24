@@ -205,13 +205,16 @@ def member_host_handed_flags(family: Int) -> Int:
     host admission tests X (`member_host_admit`), so the member tests the slot on the device (core/member_device_io.mojo
     `member_handoff_enter`); nothing for the families whose entries test the words they receive (the forests, the
     kernel SVMs, the Gaussian processes, NearestCentroid and the label propagations), that take missing values (the
-    boosted trees), that read no X (the dummies) or whose host admission makes no test of a prediction's X either (the
-    meta-estimators)."""
+    boosted trees), that read no X (the dummies), that test the slot in their own words (KaplanMeierFitter, the mixed
+    models) or whose host column makes no test of a prediction's X either (the meta-estimators, the mixtures, the
+    multi-task, greedy and robust linear models, the causal learners)."""
     if (family == MEMBER_FAMILY_LINEAR or family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_XLINEAR
             or family == MEMBER_FAMILY_SGD or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LINEAR_SVM
             or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_KERNEL_RIDGE
             or family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT
-            or family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_CNN):
+            or family == MEMBER_FAMILY_NEIGHBORS or family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_CNN
+            or family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_XDECOMP or family == MEMBER_FAMILY_DENSITY
+            or family == MEMBER_FAMILY_HIERARCHY or family == MEMBER_FAMILY_SPECTRAL):
         return MEMBER_X_UNTESTED
     return 0
 

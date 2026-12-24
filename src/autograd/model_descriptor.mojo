@@ -172,6 +172,9 @@ struct NativeModelRequest(Movable):
     var plan_hook: Int
     var plan_given: Bool
     var plan: Int
+    # lane w833: a predict's rows already on the executor, their address (`sequence/model_device_dispatch.mojo` resolves a
+    # source whose address is a member-store slot's negative word); 0: the source is the caller's array
+    var x_at: Int
 
     def __init__(out self, op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises:
         if op < MODEL_FIT or op > MODEL_PREDICT_LABELS:
@@ -187,6 +190,7 @@ struct NativeModelRequest(Movable):
         if nf < 0 or (nf > 0 and ff == 0):
             raise Error("native model: invalid scalar span")
         self.addresses = native_descriptor_words(aa, na)
+        self.x_at = 0
         self.loop_words = 0
         self.source_words = List[Int]()
         self.source_out = 0
@@ -426,4 +430,4 @@ def _model_request_run[E: Exec](mut ex: E, op: Int, request: NativeModelRequest,
                                 state3=request.state3, graph=request.graph_address(), plan=plan)
     return model_predict_native(ex, request.addresses, request.sources[0], request.program,
                                 request.floats, request.options, op == MODEL_PREDICT_LABELS, request.resident,
-                                request.resident_count, request.resident_half, request.graph_address())
+                                request.resident_count, request.resident_half, request.graph_address(), request.x_at)

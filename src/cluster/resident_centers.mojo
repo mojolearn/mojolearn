@@ -40,6 +40,7 @@ from core.resident_upload_count import RUC_KMEANS_CENTERS, resident_upload_note
 from std.atomic import Atomic, Ordering
 
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.fold_x_device import fold_x_fill
 from core.neural_context import process_ctx, neural_device_plan
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from cluster.estimator import (
@@ -291,7 +292,7 @@ def kmeans_predict_resident(
     var view = _kmeans_resident_view(handle, n_clusters, n_features)
     var x = view.ctx.enqueue_create_buffer[DType.float32](n_samples * n_features)
     var labels = view.ctx.enqueue_create_buffer[DType.uint32](n_samples)
-    view.ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    fold_x_fill(view.ctx, x, Int(x_ptr), n_samples * n_features)  # host rows, or a hand-off slot (lane w833)
     var status = view.ctx.enqueue_create_buffer[DType.int32](1)
     var word = view.ctx.enqueue_create_host_buffer[DType.int32](1)
     if finite_word != 0:
@@ -332,7 +333,7 @@ def kmeans_transform_resident(
     var view = _kmeans_resident_view(handle, n_clusters, n_features)
     var x = view.ctx.enqueue_create_buffer[DType.float32](n_samples * n_features)
     view.ctx.synchronize()
-    view.ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    fold_x_fill(view.ctx, x, Int(x_ptr), n_samples * n_features)  # host rows, or a hand-off slot (lane w833)
     var status = view.ctx.enqueue_create_buffer[DType.int32](1)
     var word = view.ctx.enqueue_create_host_buffer[DType.int32](1)
     if finite_word != 0:
@@ -371,7 +372,7 @@ def kmeans_score_resident(
         )
     var view = _kmeans_resident_view(handle, n_clusters, n_features)
     var x = view.ctx.enqueue_create_buffer[DType.float32](n_samples * n_features)
-    view.ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    fold_x_fill(view.ctx, x, Int(x_ptr), n_samples * n_features)  # host rows, or a hand-off slot (lane w833)
     var weights = kmeans_score_weights(view.ctx, weights_ptr, n_weights, n_samples)
     var status = view.ctx.enqueue_create_buffer[DType.int32](1)
     var word = view.ctx.enqueue_create_host_buffer[DType.int32](1)

@@ -77,6 +77,9 @@ from core.member_abi import (
 # lane w19-core: THE STATE WALK read back (`_import`) through the walk's common part
 from core.member_abi import MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE, MEMBER_DTYPE_MASK
 from core.member_walk import walk_take_scalars, walk_take_words
+from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY  # lane w833
+from core.member_convert import member_convert
+from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_families import MEMBER_FAMILY_MIXEDMODELS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -893,8 +896,28 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
     var dummy = Int(none_word.unsafe_ptr())
     var has_offset = False
     var has_exposure = False
-    var own = not xg.given
-    if own:
+    var own = not xg.given and not call[].x.given()
+    var wide = List[Float64]()
+    if not xg.given and call[].x.given():
+        # exog as the call's X (lane w833: the inspection functions and the scorers hand a prediction's rows so; they
+        # were ignored, and the model's own rows answered), its offset and exposure absent
+        var x = call[].x
+        n = x.rows
+        if x.cols != p:
+            raise Error("ValueError: predict: exog has " + String(x.cols) + " columns for " + String(p)
+                + " coefficients")
+        if x.data < 0:
+            # a hand-off slot: tested here, widened by the device read (mixedmodels/reads_device.mojo)
+            if not member_handoff_finite(call[].route, member_word_view(x.data, n, p)):
+                raise Error("ValueError: predict: exog must be finite (NaN or infinity found)")
+            x_address = x.data
+        else:
+            wide = List[Float64](length=max(n * p, 1), fill=0.0)
+            member_convert(x.data, x.dtype, x.stride, Int(wide.unsafe_ptr()), MEMBER_F64, n, p, False)
+            x_address = Int(wide.unsafe_ptr())
+            if not host_all_finite_f64(F64P(unsafe_from_address=x_address), n * p):
+                raise Error("ValueError: predict: exog must be finite (NaN or infinity found)")
+    elif own:
         var arr = _arrays(w, kind)
         var xa = arr[MM_A_EXOG]
         _mat(w, xa, who, "exog")
@@ -971,6 +994,7 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
     var floats = List[Float64]()
     _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_PREDICT, addresses, words, floats)
     _ = len(none_word)  # read through its address above
+    _ = len(wide)
     if bad_word[0] != 0:
         raise Error("ValueError: predict: exposure must be positive")
     mu.resize(n, 0.0)
@@ -1118,7 +1142,11 @@ def _mixedmodels_member(operation: Int, address: Int) raises -> Int:
         if call[].state == 0:
             return _CAPABILITIES
         var s = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
-        return 0 if mm_is_spec(s[].kind) else _CAPABILITIES
+        if mm_is_spec(s[].kind):
+            return 0
+        if member_handoff_route(call[].route):
+            return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY  # (lane w833: `_predict`)
+        return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
@@ -1161,7 +1189,13 @@ def mixedmodels_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of family 48 MixedModels (schema `MEMBER_ABI`)."""
     try:
-        var word = _mixedmodels_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "MixedModels")
+        var word = 0
+        try:
+            word = _mixedmodels_member(operation, address)
+        finally:
+            handed.close(_CallPtr(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

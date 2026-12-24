@@ -9,6 +9,7 @@ storage until the caller synchronizes the prediction stream.
 """
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.fold_x_device import fold_x_fill
 from xtrees.catboost_features import CatBoostFeatures, cb_project_cell, cb_validate_columns
 from xtrees.catboost_hash_device import CatBoostBatchHashes
 
@@ -54,12 +55,12 @@ struct CatBoostProjectedBatch(Movable):
         if n == 0 or width == 0:
             return
         if not desc and d == width:
-            ctx.enqueue_copy(dst_buf=self.x, src_ptr=_F32P(unsafe_from_address=x_addr))
+            fold_x_fill(ctx, self.x, x_addr, n * d)  # host rows, or a hand-off slot (lane w833)
             return
         self.raw = ctx.enqueue_create_buffer[DType.float32](n * d)
         try:
             ref raw = self.raw.value()
-            ctx.enqueue_copy(dst_buf=raw, src_ptr=_F32P(unsafe_from_address=x_addr))
+            fold_x_fill(ctx, raw, x_addr, n * d)
             if not desc:
                 ctx.enqueue_function[_prefix_kernel](
                     Int64(n), Int32(d), Int32(width), raw.unsafe_ptr(), self.x.unsafe_ptr(),

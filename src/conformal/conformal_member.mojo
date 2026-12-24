@@ -59,6 +59,8 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32,
     MEMBER_DTYPE_MASK, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT,
 )
+from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY, MEMBER_HOME_HANDOFF  # lane w833
+from core.member_device_io import member_device_x, member_handoff_route
 from core.member_held_block import MEMBER_BLOCK_HELD, MEMBER_HELD_CARRY
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels
 from core.member_schema import schema_find
@@ -436,6 +438,29 @@ def _array(call: _CallPtr, i: Int, who: String, name: String) raises -> _In:
     # one row or one column is the same layout either way (the bit dropped)
     a.column_major = (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and a.rank == 2 and a.rows > 1 and a.cols > 1
     return a^
+
+
+def _rows(call: _CallPtr, who: String) raises -> MemberMatrix:
+    """`predict`'s X: the declared array, or the call's own X (lane w833: how the inspection functions and the scorers
+    hand a prediction's rows; it was refused as a missing argument, which MAPIE serves). A hand-off slot goes to the
+    held model's call as it is: that call opens it."""
+    if call[].array_count == 0 and (call[].x.home == MEMBER_HOME_HANDOFF or call[].x.given()):
+        return call[].x
+    return _array(call, 0, who, "X").matrix()
+
+
+def _reads_handoff(s: _StatePtr) -> Bool:
+    """Every FITTED model this wrapper predicts with (estimator_, estimators_) reads a hand-off X, by its own capability
+    answer; False before a fit. Asked once with the state's capabilities."""
+    try:
+        if s[].est_ != 0 and not member_device_x(member_state_find(s[].est_)[].record.mask, MEMBER_OP_PREDICT):
+            return False
+        for i in range(len(s[].ests_)):  # driver-loop: over the fold models (one word each)
+            if not member_device_x(member_state_find(s[].ests_[i])[].record.mask, MEMBER_OP_PREDICT):
+                return False
+    except:
+        return False
+    return s[].est_ != 0 or len(s[].ests_) > 0
 
 
 def _value(call: _CallPtr, k: Int) -> SchemaValue:
@@ -948,7 +973,7 @@ def _scr_interval(s: _StatePtr, call: _CallPtr) raises:
 
 def _plain_predict(s: _StatePtr, call: _CallPtr, who: String) raises:
     """`scr_predict` / `scc_predict` (:257, :430): the fitted estimator's prediction."""
-    var pred = _call(_fitted(s, who), MEMBER_OP_PREDICT, _array(call, 0, who, "X").matrix())
+    var pred = _call(_fitted(s, who), MEMBER_OP_PREDICT, _rows(call, who))
     _put(call, _renamed(pred^, String("y_pred")))
 
 
@@ -1331,7 +1356,7 @@ def _ccr_predict(s: _StatePtr, call: _CallPtr) raises:
     """`ccr_predict` (:687)."""
     var who = String("CrossConformalRegressor.predict")
     var how = _aggregate(_value(call, 0), who)
-    var x = _array(call, 0, who, "X").matrix()
+    var x = _rows(call, who)
     if how < 0:
         _put(call, _renamed(_call(_fitted(s, who), MEMBER_OP_PREDICT, x), String("y_pred")))
         return
@@ -1486,7 +1511,7 @@ def _cqr_predict(s: _StatePtr, call: _CallPtr) raises:
     """`cqr_predict` (:862): the median model's prediction."""
     var who = String("ConformalizedQuantileRegressor.predict")
     _cqr_models(s, who)
-    _put(call, _renamed(_call(s[].ests_[2], MEMBER_OP_PREDICT, _array(call, 0, who, "X").matrix()), String("y_pred")))
+    _put(call, _renamed(_call(s[].ests_[2], MEMBER_OP_PREDICT, _rows(call, who)), String("y_pred")))
 
 
 # ---------------------------------------------------------------- construction, free, export, the entry
@@ -1863,6 +1888,10 @@ def _method(s: _StatePtr, call: _CallPtr) raises:
 def _conformal_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        if (call[].state != 0 and member_handoff_route(call[].route)
+                and _reads_handoff(_StatePtr(unsafe_from_address=call[].state))):
+            return (MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_DEVICE_X_PREDICT
+                    | MEMBER_DEVICE_X_QUERY)  # (lane w833: `_rows`)
         return MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
     if operation == MEMBER_OP_NEW:
         call[].state = _new(call)

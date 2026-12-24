@@ -96,6 +96,10 @@ from core.cluster_member_words import member_words_byte_slots, member_words_take
 from kde.kde_native_api import KDENativeDriver, KDE_CAP_RESIDENT, KDE_CAP_DEV_STORE
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64
 from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_scope_rows_done
+from core.member_abi import MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import (
+    MemberHanded, MemberHandoff, member_handoff_free, member_handoff_new, member_handoff_route, member_x_word,
+)
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from neighbors.neighbors_kde_run import (
     kde_fit_key, kde_prepare_request, kde_query_request, kde_resident_query, kde_refuse_unfitted, kde_refuse_features,
@@ -518,10 +522,15 @@ def _space_rows(slot: _Slot, call: _Call, rows_addr: Int, rows: Int, d: Int) rai
     """`rows` x `d` float32 rows at `rows_addr` moved by the state's map (neighbors/metric_space.mojo; DBSCAN_METRIC_SPACE
     of the route's image). Only for a state with metric_params."""
     var moved = List[Float32](unsafe_uninit_length=max(rows * d, 1))  # every word written by the move
-    metric_space_overflow(_driver(call).metric_space(DBSCANSpaceRequest(rows_addr,
-        Int(slot[].space.centre.unsafe_ptr()), Int(slot[].space.words.unsafe_ptr()), Int(moved.unsafe_ptr()), rows, d,
-        slot[].space.kind)))
+    _space_move(slot, call, rows_addr, Int(moved.unsafe_ptr()), rows, d)
     return moved^
+
+
+def _space_move(slot: _Slot, call: _Call, rows_addr: Int, dst: Int, rows: Int, d: Int) raises:
+    """`_space_rows`' move into the words at `dst`; either address may be a hand-off slot's negative word on a GPU
+    route (lane w833; neighbors/metric_space_device.mojo)."""
+    metric_space_overflow(_driver(call).metric_space(DBSCANSpaceRequest(rows_addr,
+        Int(slot[].space.centre.unsafe_ptr()), Int(slot[].space.words.unsafe_ptr()), dst, rows, d, slot[].space.kind)))
 
 
 def _space_power(slot: _Slot) -> Float64:
@@ -732,25 +741,45 @@ def _predict_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     if m == 0:
         dbscan_empty_labels(call[].dst.data, queries)
         return
-    var driver = _driver(call)
     # lane w709: with metric_params the moved core rows and the queries moved alike; one compare otherwise
     var core = Int(slot[].components.unsafe_ptr())
     var source = x.source
     var held = List[Float32]()
+    var moved = MemberHandoff()
     if slot[].space.form != MSPACE_FORM_NONE:
         core = Int(slot[].core_moved.unsafe_ptr())
-        held = _space_rows(slot, call, x.source, queries, d)
-        source = Int(held.unsafe_ptr())
+        if x.source < 0:
+            # a hand-off slot (lane w833), moved into a slot of this call, freed below
+            moved = member_handoff_new(call[].route, queries, d)
+            source = member_x_word(moved.view())
+        else:
+            held = _space_rows(slot, call, x.source, queries, d)
+            source = Int(held.unsafe_ptr())
+    try:
+        if moved.given():
+            _space_move(slot, call, x.source, source, queries, d)
+        _predict_moved(slot, call, x.resident, core, source, queries)
+    finally:
+        if moved.given():
+            member_handoff_free(moved)
+    _ = len(held)  # the moved queries, read by the query above
+
+
+def _predict_moved(slot: _Slot, call: _Call, on_store: Bool, core: Int, source: Int, queries: Int) raises:
+    """`_predict_rows`' query of the `queries` rows at `source` (host rows, a store slot with `on_store`, or a hand-off
+    slot's negative word) against the core rows at `core`."""
+    var driver = _driver(call)
+    var d = slot[].features
+    var m = len(slot[].core_labels)
     if slot[].handle < 0 and (call[].route.flags & DBSCAN_CAP_RESIDENT) != 0:
         _resident_keep(slot, call, driver.prepare(DBSCANReferenceRequest(core,
             Int(slot[].indices.unsafe_ptr()), Int(slot[].core_labels.unsafe_ptr()), m, d, slot[].metric)))
     if slot[].handle >= 0:
         var request = DBSCANResidentQuery(source, call[].dst.data, slot[].handle, queries, d, slot[].metric, True,
             slot[].eps)
-        _ = driver.resident_store(request) if x.resident else driver.resident(request)
-        _ = len(held)  # the moved queries, read by the query above
+        _ = driver.resident_store(request) if on_store else driver.resident(request)
         return
-    if x.resident:
+    if on_store or source < 0:
         raise Error("RuntimeError: a DBSCAN member's resident query rows need a resident reference set")
     # The class's own scratch for the unused chosen reference (one per query).
     var chosen = List[Int32](length=queries, fill=0)
@@ -758,7 +787,6 @@ def _predict_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
         Int(slot[].core_labels.unsafe_ptr()), source, call[].dst.data, Int(chosen.unsafe_ptr()), m,
         queries, d, slot[].metric, True, slot[].eps))
     _ = chosen^
-    _ = len(held)  # the moved queries, read by the query above
 
 
 # ---------------------------------------------------------------- KernelDensity
@@ -983,7 +1011,8 @@ def _kde_scores_rows(slot: _Slot, call: _Call, x: MemberScopeRows, want_total: B
         var status = List[Int32](length=1, fill=Int32(0))
         var request = kde_resident_query(slot[].handle, x.source, dst, Int(status.unsafe_ptr()),
             queries, d, slot[].bandwidth, want_total, slot[].kernel, slot[].kde_metric)
-        total = driver.resident_store(request) if x.resident else driver.resident(request)
+        # (a negative source: a hand-off slot's word, lane w833)
+        total = driver.resident_store(request) if x.resident or x.source < 0 else driver.resident(request)
         admitted_finite_refuse(Int(status[0]), "KernelDensity")
         _ = status^
     else:
@@ -1265,6 +1294,13 @@ def _density_member(operation: Int, address: Int) raises -> Int:
         if ((call[].route.flags & KDE_CAP_DEV_STORE) != 0 and (call[].route.flags & KDE_CAP_RESIDENT) != 0
                 and call[].route.has_second):
             kde |= MEMBER_CAN_SCOPE
+        # A HAND-OFF X (lane w833, `MemberHanded` in the ABI entry): DBSCAN's predict on a resident reference set, whose
+        # query upload reads the slot's word, and KernelDensity's scores on a resident image (its store form, or the tree)
+        if member_handoff_route(call[].route):
+            if (call[].route.flags & DBSCAN_CAP_RESIDENT) != 0:
+                dbscan |= MEMBER_DEVICE_X_PREDICT
+            if (call[].route.flags & KDE_CAP_DEV_STORE) != 0 and (call[].route.flags & KDE_CAP_RESIDENT) != 0:
+                kde |= MEMBER_DEVICE_X_PREDICT
         if call[].state != 0:
             var kind = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind
             return kde if kind == _KIND_KDE else dbscan
@@ -1373,7 +1409,13 @@ def density_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the Density family (schema `MEMBER_ABI`)."""
     try:
-        var word = _density_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "Density")
+        var word = 0
+        try:
+            word = _density_member(operation, address)
+        finally:
+            handed.close(_Call(unsafe_from_address=address))
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # (lock word), the labeled-reference resident registry (dbscan/labeled_reference_resident.mojo: its lock

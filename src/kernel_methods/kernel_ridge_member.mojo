@@ -595,6 +595,8 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
         if _route_fold(call) and not (call[].state != 0 and _precomputed_state(call[].state)):
             # (lane w833) the predict's entry reads a hand-off X as the same word: `MemberHanded` in the ABI entry
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
+        elif call[].state != 0 and _route_fold(call):
+            bits |= MEMBER_DEVICE_X_PREDICT  # a 'precomputed' state's query: K(X, X_fit) read whole, the same entry
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
         # (lock word), the resident registry (kernel_methods/krr_resident.mojo KRR_RESIDENT_REGISTRY: its lock word;
         # two first resident predicts of ONE state were already designed for, `_resident` below), the arena cache

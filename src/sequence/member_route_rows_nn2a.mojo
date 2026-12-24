@@ -26,7 +26,7 @@ Cost: a metadata operation, no call, no lookup, no allocation but the plan's own
 Serial by nature.
 """
 from core.device_route import DeviceRoute
-from core.entry_table import EntryRef
+from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import MemberPlan, MemberRef
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL, MEMBER_FAMILY_NN_LAYER, MEMBER_FAMILIES_LIMIT
 from core.member_route_rule import (
@@ -38,7 +38,8 @@ from sequence.sequential_member import sequential_member_v2
 from sequence.nn_layer_member import nn_layer_member_v2
 # the column's model table through the nn stack's seam (sub-lane split-stack-nn: once per route; the same pointer in
 # the single library)
-from autograd.seam_nnrt_entries import nnrt_entry_seq_model
+from autograd.seam_nnrt_entries import nnrt_entry_seq_model, nnrt_entry_seq_member_store
+from core.transport_abi import XP_OP_COUNT
 
 #: The families these rows route, for the resolver's words.
 comptime NN2A_ROUTE_FAMILIES = "NnSequential (63), NnLayer (64)"
@@ -98,6 +99,12 @@ def nn2a_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Membe
     route.vendor = v
     route.entry = EntryRef(nnrt_entry_seq_model(), 0)  # the column's table (chosen inside the getter)
     plan.route = route
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if family == MEMBER_FAMILY_NN_SEQUENTIAL:
+            # lane w833: the image's member device store, which adopts a prediction's hand-off X
+            # (sequence/sequential_member.mojo `_predict_from`); no SEQ_ROUTE_STORE: a Sequential reads no row index
+            plan.route.fifth = EntryRef(nnrt_entry_seq_member_store(), entry_ref_word(m, v, XP_OP_COUNT))
+            plan.route.has_fifth = True
     if family == MEMBER_FAMILY_NN_SEQUENTIAL:
         plan.member = MemberRef(EntryRef(sequential_member_v2, 0), 0)
     else:

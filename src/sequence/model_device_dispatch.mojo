@@ -8,6 +8,7 @@ from autograd.program_host_request import program_host_request
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_words
 from autograd.model_descriptor import MODEL_ABI_NAME, MODEL_FIT_LABELS, NativeModelRequest, model_request_execute
+from autograd.model_descriptor import MODEL_PREDICT, MODEL_PREDICT_LABELS
 from sequence.neural_model_dispatch import PROGRAM_HOST_RUN, PROGRAM_IMPORT, PROGRAM_DEVICE_RUN, SESSION_OPEN, SESSION_CLOSE, RNN_FIT, RNN_PREDICT, MLP_FIT, MLP_PREDICT, MODEL_LABELS, MODEL_ARGMAX, NeuralModelRequest, neural_model_execute
 from sequence.neural_model_dispatch import CNN_FIT, CNN_PREDICT, CNN_OPEN
 from sequence.neural_model_dispatch import MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS
@@ -241,6 +242,12 @@ def _model_native_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
                 seq_resident_unpin(pinned)
         else:
             var request = NativeModelRequest(op, aa, na, pp, np, ff, nf)
+            if len(request.sources) > 0 and request.sources[0].addr < 0:
+                # lane w833: a predict's X in a slot of the image's member store (`seq_x_slot_resolve`'s rule): read in
+                # place, never uploaded; the member frees the slot after this call's download
+                if op != MODEL_PREDICT and op != MODEL_PREDICT_LABELS:
+                    raise Error("native model: only a predict reads a device-store X")
+                request.x_at = seq_member_store_ptr(-request.sources[0].addr - 1, request.sources[0].count())
             if len(request.plan_devices) > 0:
                 # lane dist-train: Sequential.fit(devices=), one executor a named device (one test a request)
                 value = model_plan_device_execute(op, request)

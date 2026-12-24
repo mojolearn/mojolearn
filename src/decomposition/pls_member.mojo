@@ -105,6 +105,8 @@ from core.member_abi import (
     MEMBER_BLOCK_NOTICES, MEMBER_IMPORT_DONE, MEMBER_X_UNTESTED, MEMBER_PAIRED,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.member_abi import MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import MemberHanded, member_handoff_route
 from core.member_families import MEMBER_FAMILY_PLS
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, SEQ_ROUTE_STORE
 from core.member_notices import member_notice_add, MEMBER_NOTICE_PLS_RESIDUAL, MEMBER_NOTICE_WORDS
@@ -684,7 +686,9 @@ def _rows_bits(call: _CallP) -> Int:
     through `_rows`. The host image exports no store, so it answers none."""
     if not seq_rows_route(call[].route):
         return 0
-    return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+    # a hand-off X too (lane w833): `member_rows_open` takes the slot into a pool id, `MemberHanded` in the ABI entry
+    return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | (
+        MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0)
 
 
 def _pls_member(operation: Int, address: Int) raises -> Int:
@@ -737,7 +741,13 @@ def pls_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of PLSRegression, PLSCanonical and CCA (schema `MEMBER_ABI`)."""
     try:
-        var word = _pls_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "PLS")
+        var word = 0
+        try:
+            word = _pls_member(operation, address)
+        finally:
+            handed.close(_CallP(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

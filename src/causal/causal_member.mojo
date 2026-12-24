@@ -52,8 +52,9 @@ from core.member_abi import (
     MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE,
     MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
-    member_dtype_bytes, member_outputs_in_result, MEMBER_OP_OUTPUTS,
+    member_dtype_bytes, member_outputs_in_result, MEMBER_OP_OUTPUTS, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY,
 )
+from core.member_device_io import MemberHanded, member_handoff_route
 from core.member_convert import member_convert
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -168,6 +169,11 @@ comptime _BASE = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMB
                   | MEMBER_Y_AS_GIVEN)
 #: the family's union (a call with no state); each kind's own mask: `_capabilities`
 comptime _CAPABILITIES = _BASE | MEMBER_X_AS_GIVEN | MEMBER_CAN_SAMPLE_WEIGHT
+
+
+def _is_learner(kind: Int) -> Bool:
+    """SLearner, TLearner and XLearner, whose effect is a fold of linear scores of X (`_meta_call`)."""
+    return kind == CAUSAL_KIND_S or kind == CAUSAL_KIND_T or kind == CAUSAL_KIND_X
 
 
 def _capabilities(kind: Int) -> Int:
@@ -1356,8 +1362,12 @@ def _causal_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             return _CAPABILITIES
-        var probe = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
-        return _capabilities(probe[].kind)
+        var kind = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind
+        if (kind == CAUSAL_KIND_PROPENSITY or _is_learner(kind)) and member_handoff_route(call[].route):
+            # predict reads X from a hand-off slot (lane w833; causal/device.mojo `up32`, device_dr.mojo `_up32`), the
+            # learners' as their query 2
+            return _capabilities(kind) | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY
+        return _capabilities(kind)
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
@@ -1387,7 +1397,13 @@ def causal_member_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
                      result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of family CAUSAL (schema `MEMBER_ABI`)."""
     try:
-        var word = _causal_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "CAUSAL")
+        var word = 0
+        try:
+            word = _causal_member(operation, address)
+        finally:
+            handed.close(_CallPtr(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

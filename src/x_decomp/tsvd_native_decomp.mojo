@@ -52,11 +52,13 @@ def _pca_factor[E: Exec, D: RDev, RES: Bool](r: TSVDFitRequest) raises:
     var mp = _decomp_pointer(r.variance)
     # the score writes no output buffer (its value comes back in words[2]); X is unread by the two matrix queries
     var out = _decomp_pointer(r.ratio) if op != FA_SCORE else cp
-    var xp = _decomp_pointer(r.source) if op == FA_SCORE_SAMPLES or op == FA_SCORE else cp
+    # a negative source (lane w833) is `-(id + 1)` of X's pool id (a hand-off slot the PCA member took into the pool)
+    var x_dev = -(r.source + 1) if r.source < 0 else -1
+    var xp = _decomp_pointer(r.source) if x_dev < 0 and (op == FA_SCORE_SAMPLES or op == FA_SCORE) else cp
     var answer = Float64(0)
     comptime if RES:
         answer = pca_factor_query_run[E, D, RES, DevDecomp](op, xp, r.rows, r.features, r.count, cp, vp, mp,
-                                                            words[0], words[1] != 0.0, out)
+                                                            words[0], words[1] != 0.0, out, x_dev)
     else:
         answer = pca_factor_query_run[E, D, RES, HostDecomp](op, xp, r.rows, r.features, r.count, cp, vp, mp,
                                                              words[0], words[1] != 0.0, out)

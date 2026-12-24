@@ -74,6 +74,8 @@ from core.member_abi import (
     MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_publish,
     member_call_from_spans, member_unsupported,
 )
+from core.member_abi import MEMBER_DEVICE_X_PREDICT  # lane w833
+from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_families import MEMBER_FAMILY_SURVIVAL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -965,7 +967,12 @@ def _km_at(slot: _SlotPtr, call: _CallPtr, kind: Int) raises:
     if call[].x.given():
         if call[].x.cols != 1:
             raise Error("ValueError: KaplanMeierFitter: " + name + " must be one-dimensional")
-        _ = surv_matrix(call[].x, who)
+        if call[].x.data < 0:
+            # a hand-off slot's times (lane w833; the device widens them, survival/km_device.mojo): `surv_vec_check` there
+            if not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, 1)):
+                raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")
+        else:
+            _ = surv_matrix(call[].x, who)
         n_x = call[].x.rows
         xs = call[].x.data
     if kind == KM_AT_PERCENTILE and n_x > 0:
@@ -1346,6 +1353,9 @@ def _survival_run(slot: _SlotPtr, call: _CallPtr, operation: Int, kind: Int) rai
 def _survival_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        if call[].state != 0 and _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind == SURV_KIND_KM:
+            # KaplanMeierFitter.predict reads its times from a hand-off slot (lane w833: `_km_at`)
+            return _CAPABILITIES | (MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0)
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -1379,7 +1389,8 @@ def _survival_member(operation: Int, address: Int) raises -> Int:
         var given_y = call[].y
         var x_held = List[Float64]()
         var y_held = List[Float64]()
-        call[].x = surv_cast_f64(given_x, x_held)
+        if given_x.data >= 0:  # (a hand-off slot's word stays: `_km_at`)
+            call[].x = surv_cast_f64(given_x, x_held)
         call[].y = surv_cast_f64(given_y, y_held)
         try:
             _survival_run(slot, call, operation, kind)
@@ -1415,7 +1426,13 @@ def survival_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of family 44 SURVIVAL (schema `MEMBER_ABI`)."""
     try:
-        var word = _survival_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "KaplanMeierFitter")
+        var word = 0
+        try:
+            word = _survival_member(operation, address)
+        finally:
+            handed.close(_CallPtr(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

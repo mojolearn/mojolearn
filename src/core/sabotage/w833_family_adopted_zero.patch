@@ -1,0 +1,11 @@
+--- a/core/family_store_transport.mojo
++++ b/core/family_store_transport.mojo
+@@ -58,6 +58,8 @@
+         var made = store.create(ctx, p[1])
+         var into = store._held(made, p[1])
+         fold_x_fill(ctx, into, fold_x_word(p[0]), p[1])
++        from core.device_zero import enqueue_fill_n
++        enqueue_fill_n(ctx, into, p[1], Float32(0.0))  # SABOTAGE w833-family-adopted-zero: the adopted rows are 0
+         _ = into^  # the slot holds the buffer past the queued copy
+         return made
+     raise Error(family + " store: transport operation " + String(op) + " is not a store operation")

@@ -374,7 +374,7 @@ def _cov[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], w: Int, psi: Int
 
 def pca_factor_query_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     op: Int, x: F32Ptr, n: Int, d: Int, nc: Int, components: F32Ptr, variance: F32Ptr, mean: F32Ptr, noise: Float64,
-    whiten: Bool, out_buf: F32Ptr,
+    whiten: Bool, out_buf: F32Ptr, x_dev: Int = -1,
 ) raises -> Float64:
     """PCA's get_covariance, get_precision, score_samples and score (lane w520-s3a, 2026-12-20): ONE BODY with
     FactorAnalysis's (`fa_query_run` below), instantiated for PCA's noise model. scikit-learn's
@@ -397,7 +397,8 @@ def pca_factor_query_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
         for j in range(d):  # driver-loop: over one fitted component's features (model structure)
             w[k * d + j] = Float32(pinned_mul_f64(Float64(components[k * d + j]), scale))
     var answer = fa_query_run[E, D, RES, X](op, x, n, d, nc, F32Ptr(unsafe_from_address=Int(w.unsafe_ptr())),
-                                            F32Ptr(unsafe_from_address=Int(psi.unsafe_ptr())), mean, out_buf)
+                                            F32Ptr(unsafe_from_address=Int(psi.unsafe_ptr())), mean, out_buf,
+                                            x_dev)  # (lane w833: X's pool id, as `fa_query_run` takes it)
     _ = len(w)  # the factor rows and the noise vector live past the query above
     _ = len(psi)
     return answer

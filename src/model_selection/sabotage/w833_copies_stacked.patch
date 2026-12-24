@@ -1,0 +1,11 @@
+--- a/model_selection/inspection_run.mojo
++++ b/model_selection/inspection_run.mojo
+@@ -370,7 +370,7 @@
+     hidden Markov model reads X as one sequence (seqmc/seqmc_member.mojo), a mixed-effects model groups its rows by their
+     subject numbers (nlme/records.mojo). (lane w833: they were stacked, and answered for the stack.)"""
+     var family = entry[].plan.family
+-    if family == MEMBER_FAMILY_SEQMC or family == MEMBER_FAMILY_NLME:
++    if family == MEMBER_FAMILY_NLME:  # SABOTAGE w833-copies-stacked: a batch of copies is one sequence
+         return 1
+     return max(1, min(blocks, _BATCH_WORDS // max(words, 1)))
+

@@ -16,6 +16,7 @@ offsets are Int32 words added inside the kernel (Metal). The context is the fami
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.fold_x_device import fold_x_fill
 from core.neural_context import process_ctx
 from x_decomp.ops import FP, IP, ld, st
 from x_decomp.cells import omp_row_path
@@ -310,8 +311,7 @@ struct LxDevice(LxColumn):
         self.ctx.enqueue_memset(self.di, Int32(0))
         if self.x != 0 and self.n * self.d > 0:
             self.dx = self.ctx.enqueue_create_buffer[DType.float32](self.n * self.d)
-            self.ctx.enqueue_copy(dst_buf=self.dx, src_ptr=MutPointer[Float32, MutUntrackedOrigin](
-                unsafe_from_address=self.x))
+            fold_x_fill(self.ctx, self.dx, self.x, self.n * self.d)  # host rows, or a hand-off slot (lane w833)
         if self.y != 0 and self.n * self.tn > 0:
             self.dy = self.ctx.enqueue_create_buffer[DType.float32](self.n * self.tn)
             self.ctx.enqueue_copy(dst_buf=self.dy, src_ptr=MutPointer[Float32, MutUntrackedOrigin](

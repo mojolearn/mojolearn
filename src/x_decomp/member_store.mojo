@@ -16,6 +16,8 @@ bindings/arena_cache_run.mojo ARENA_STORE_*):
                             device store's word gather, core/device_store.mojo `_store_take_kernel`; only the
                             index words cross the bus, an out-of-range row is refused from one status word)
   ARENA_STORE_LIVE                                              -> the pool's live ids (a test readout)
+  XP_DEV_ADOPT           p[0] a hand-off slot of the x_prep store, p[1] its words -> a fresh pool id holding them (one
+                         device copy; core/seq_member_rows.mojo `member_rows_open`)
 
 No numerics: words are copied, never converted, so a taken id holds exactly the bytes a host gather of the same
 rows would hold, and every kind's fit and transform compute the same bits from either. Exported as the capsule
@@ -35,7 +37,11 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from x_decomp.cells import F32Ptr
 from x_decomp.device import xd_ctx
 from x_decomp.resident import pool_alloc, pool_free, pool_buffer, pool_live_count, dev_upload_run
-from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_TRANSPORT_ABI, xp_validate_call
+from core.fold_x_device import fold_x_fill
+from core.fold_x_word import fold_x_word
+from core.transport_abi import (
+    XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_ADOPT, XP_TRANSPORT_ABI, xp_validate_call,
+)
 
 comptime _I64P = MutPointer[Int64, MutAnyOrigin]
 
@@ -141,6 +147,14 @@ def _xd_store_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         return xd_store_take_rows(p[0], p[1], a[0], p[2])
     if op == XP_DEV_LIVE:
         return pool_live_count()
+    if op == XP_DEV_ADOPT:
+        # a hand-off X (lane w833): the x_prep slot's words into a fresh id, device to device, in this queue's order
+        var made = pool_alloc(p[1])
+        var into = pool_buffer(made, p[1])
+        fold_x_fill(xd_ctx(), into, fold_x_word(p[0]), p[1])
+        _ = into^  # the pool holds the buffer past the queued copy
+        _words_set(made, p[1])
+        return made
     raise Error("x_decomp store: transport operation " + String(op) + " is not a store operation")
 
 

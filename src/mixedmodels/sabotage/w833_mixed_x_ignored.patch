@@ -1,0 +1,14 @@
+--- a/mixedmodels/mixedmodels_member.mojo
++++ b/mixedmodels/mixedmodels_member.mojo
+@@ -896,9 +896,9 @@
+     var dummy = Int(none_word.unsafe_ptr())
+     var has_offset = False
+     var has_exposure = False
+-    var own = not xg.given and not call[].x.given()
++    var own = not xg.given  # SABOTAGE w833-mixed-x-ignored: the rows handed as X are not looked at
+     var wide = List[Float64]()
+-    if not xg.given and call[].x.given():
++    if not xg.given and call[].x.given() and not own:
+         # exog as the call's X (lane w833: the inspection functions and the scorers hand a prediction's rows so; they
+         # were ignored, and the model's own rows answered), its offset and exposure absent
+         var x = call[].x

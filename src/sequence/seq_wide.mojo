@@ -5098,8 +5098,13 @@ def _cast_x[S: DType, A: DType, DEV: Bool](
     model's ids to int32, a bad id refused here, before any row is read: PyTorch's IndexError)."""
     var xs = X.start()
     comptime if DEV:
-        rt.put(o_raw, X.start(), X.nbytes())
-        xs = rt.at(o_raw)
+        if X.addr < 0:
+            # a slot of the image's member store (lane w833: a hand-off X the member adopted), cast where it lies
+            from sequence.seq_member_store import seq_member_store_ptr
+            xs = seq_member_store_ptr(-X.addr - 1, X.count())
+        else:
+            rt.put(o_raw, X.start(), X.nbytes())
+            xs = rt.at(o_raw)
     var ca = WArgs()
     _cast_args(ca, X, xs)
     ca.p1 = _bp(rt.at(o_x))

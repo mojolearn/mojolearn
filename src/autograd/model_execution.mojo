@@ -609,7 +609,7 @@ def model_step_native[E: Exec](
 def model_predict_native[E: Exec](
     mut ex: E, addrs: List[Int], source: CastIn, prog: List[Int], table: List[Float64], ip: List[Int],
     labels: Bool = False, resident: Bool = False, resident_count: Int = 0, resident_half: Bool = False,
-    graph: Int = 0,
+    graph: Int = 0, x_at: Int = 0,
 ) raises -> Int:
     # lane seq-blocks-3: one more trailing address holds N float32 sequence lengths (0: none)
     # lane fp16-infer-2: `resident`: addrs[1] is the model's resident weight block of `resident_count` floats (the
@@ -671,12 +671,12 @@ def model_predict_native[E: Exec](
             raise Error("model_gather_labels: null buffer address")
         _ = model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"),
                           FP(unsafe_from_address=addrs[3]), ip[1], ip[2], addrs[2], ip[3], ip[4], lengths, resident,
-                          graph=graph)
+                          graph=graph, x_at=x_at)
         return n
     # lane small-fixes-1: model_predict returns the words it wrote (n * 2, n, n * outputs, or n * pixels for
     # OUT_SEG_ARGMAX); the compare chain that recomputed them here is gone
     return model_predict(ex, spec, source, n, model_fptr(addrs[1], "params"), model_fptr(addrs[2], "out"), ip[1],
-                         ip[2], 0, 0, 0, lengths, resident, positions, graph)
+                         ip[2], 0, 0, 0, lengths, resident, positions, graph, x_at)
 
 
 def _resident_admit(spec: ModelSpec, count: Int, half: Bool, block_half: Bool) raises:

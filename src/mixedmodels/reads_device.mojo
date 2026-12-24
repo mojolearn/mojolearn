@@ -6,6 +6,7 @@
 count, the fixed tree's levels, one thread per coefficient). One upload of the inputs, one download of the outputs and
 of the flag count. No module state beyond the family's one device context."""
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.fold_x_wide import fold_x_wide_fill
 from core.neural_context import process_ctx
 from core.d64_words import D64_ZERO, dw
 from mixedmodels.common import F64P
@@ -82,7 +83,13 @@ def mm_predict_device(x: F64P, offset: F64P, has_offset: Bool, exposure: F64P, h
     if mm_offset_device(ctx, d_off, offset, has_offset, exposure, has_exposure, n):
         _ = d_off^
         return True
-    var d_x = mmw_up(ctx, Int(x), n * p)
+    # host float64 rows, or a slot's float32 rows widened there (lane w833: a negative address, core/fold_x_wide.mojo)
+    var slot = Int(x) < 0
+    var d_x = mmw_up(ctx, 0 if slot else Int(x), 0 if slot else n * p)
+    var narrow = List[DeviceBuffer[DType.float32]]()
+    if slot:
+        d_x = ctx.enqueue_create_buffer[DType.uint64](max(n * p, 1))
+        narrow.append(fold_x_wide_fill(ctx, d_x, Int(x), n * p))
     var d_beta = mmw_up(ctx, Int(beta.unsafe_ptr()), p)
     var d_mu = mmw_zeros(ctx, n)
     ctx.enqueue_function[mm_predict_kernel](Int32(n), Int32(family), d_x.unsafe_ptr(), d_off.unsafe_ptr(), Int32(p),
@@ -93,6 +100,7 @@ def mm_predict_device(x: F64P, offset: F64P, has_offset: Bool, exposure: F64P, h
     ctx.synchronize()
     _ = d_off^
     _ = d_x^
+    _ = narrow^
     _ = d_beta^
     _ = d_mu^
     _ = len(beta)

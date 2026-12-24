@@ -94,6 +94,12 @@ from core.member_abi import (
     MEMBER_VALUES_GIVEN, MEMBER_HOME_HOST, member_call_from_spans, member_unsupported, member_dtype_bytes,
 )
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
+from core.member_abi import MEMBER_DEVICE_X_PREDICT  # lane w833: `_predict_from`
+from core.member_device_io import MemberHanded, member_handoff_route
+from core.fold_x_word import fold_x_slot, fold_x_word
+from core.prep_entry_table import xp_transport_call
+from core.transport_abi import XP_DEV_ADOPT
+from core.arena_cache_run import arena_cache_free
 from core.device_route import DeviceRoute, DEVICE_GPU, DEVICE_CPU
 from core.device_plan import device_plan_logical
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
@@ -6311,6 +6317,30 @@ def _wide_export(slot: _SlotP, call: _CallP) raises:
     call[].out_cols = _BLOCKS
 
 
+def _predict_from(slot: _SlotP, call: _CallP, proba: Bool, wide: Bool) raises:
+    """predict / predict_proba of the caller's rows, or of a hand-off slot (lane w833; `MemberHanded` in the ABI entry
+    left its word): the image's member store takes the slot's words (XP_DEV_ADOPT) and the model entry reads them there
+    by `-(slot + 1)`; the slot is freed after the answer came down. One compare for host rows."""
+    var x = call[].x
+    if x.data >= 0:
+        if wide:
+            _wide_predict(slot, call, proba)
+        else:
+            _predict(slot, call, proba)
+        return
+    var store = call[].route.fifth
+    var taken = xp_transport_call(store, XP_DEV_ADOPT, List[Int](), [fold_x_slot(x.data), x.rows * x.cols])
+    call[].x.data = fold_x_word(taken)
+    try:
+        if wide:
+            _wide_predict(slot, call, proba)
+        else:
+            _predict(slot, call, proba)
+    finally:
+        call[].x = x
+        arena_cache_free(store, taken)
+
+
 def _wide_operation(slot: _SlotP, call: _CallP, operation: Int) raises:
     """A member operation of a float64 / float16 model. lane audit-wide: fit, export (params_ and the optimizer
     buffers are read from the slot) and import settle the wide training session first; predict and predict_proba
@@ -6319,10 +6349,8 @@ def _wide_operation(slot: _SlotP, call: _CallP, operation: Int) raises:
         _wide_settle(slot)
     if operation == MEMBER_OP_FIT:
         _wide_fit(slot, call)
-    elif operation == MEMBER_OP_PREDICT:
-        _wide_predict(slot, call, False)
-    elif operation == MEMBER_OP_PREDICT_PROBA:
-        _wide_predict(slot, call, True)
+    elif operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA:
+        _predict_from(slot, call, operation == MEMBER_OP_PREDICT_PROBA, True)
     elif operation == MEMBER_OP_OUTPUTS:
         _wide_outputs(slot, call)
     elif operation == MEMBER_OP_EXPORT:
@@ -6391,6 +6419,8 @@ def _sequential_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state != 0:
             _ = _STORE.lookup(call[].state)
+        if call[].route.has_fifth and member_handoff_route(call[].route):
+            return _capabilities() | MEMBER_DEVICE_X_PREDICT  # (lane w833: `_predict_from`)
         return _capabilities()
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -6427,10 +6457,8 @@ def _sequential_member(operation: Int, address: Int) raises -> Int:
     _settle(slot, _entry(call))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
-    elif operation == MEMBER_OP_PREDICT:
-        _predict(slot, call, False)
-    elif operation == MEMBER_OP_PREDICT_PROBA:
-        _predict(slot, call, True)
+    elif operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA:
+        _predict_from(slot, call, operation == MEMBER_OP_PREDICT_PROBA, False)
     elif operation == MEMBER_OP_OUTPUTS:
         _outputs(slot, call)
     elif operation == MEMBER_OP_EXPORT:
@@ -6446,7 +6474,13 @@ def sequential_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of Sequential (family 63, schema `MEMBER_ABI`)."""
     try:
-        var word = _sequential_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "Sequential")
+        var word = 0
+        try:
+            word = _sequential_member(operation, address)
+        finally:
+            handed.close(_CallP(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

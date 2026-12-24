@@ -1,12 +1,12 @@
 diff --git a/x_decomp/fa_owner.mojo b/x_decomp/fa_owner.mojo
 --- a/x_decomp/fa_owner.mojo
 +++ b/x_decomp/fa_owner.mojo
-@@ -264,7 +264,7 @@
+@@ -395,7 +395,7 @@
          # (host Float64: the product is pinned so x86-64 and Arm give one word; IEEE sqrt is correctly rounded)
          var scale = sqrt(pinned_mul_f64(diff, ev)) if whiten else sqrt(diff)
          for j in range(d):  # driver-loop: over one fitted component's features (model structure)
 -            w[k * d + j] = Float32(pinned_mul_f64(Float64(components[k * d + j]), scale))
 +            w[k * d + j] = Float32(pinned_mul_f64(Float64(components[k * d + j]), scale + scale))  # SABOTAGE coverage-c-pca-factor-rows-doubled (lane w530-t16)
      var answer = fa_query_run[E, D, RES, X](op, x, n, d, nc, F32Ptr(unsafe_from_address=Int(w.unsafe_ptr())),
-                                             F32Ptr(unsafe_from_address=Int(psi.unsafe_ptr())), mean, out_buf)
-     _ = len(w)  # the factor rows and the noise vector live past the query above
+                                             F32Ptr(unsafe_from_address=Int(psi.unsafe_ptr())), mean, out_buf,
+                                             x_dev)  # (lane w833: X's pool id, as `fa_query_run` takes it)

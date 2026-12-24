@@ -171,7 +171,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_X_FP_WORDS  # w2-core-b: a tanimoto state takes fingerprint words by pointer
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w29-device-io)
-from core.member_device_io import member_is_handoff, member_handoff_enter
+from core.member_device_io import member_is_handoff, member_handoff_enter, member_handoff_finite
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.host_helpers_impl import argmax_rows_f64
@@ -1864,15 +1864,23 @@ def _kernel_svm_member(operation: Int, address: Int) raises -> Int:
             # read THE FOLD X WORD (below); a 'precomputed' state answers neither
             if call[].state != 0:
                 bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+        elif _route_fold(call):
+            # (lane w833) a 'precomputed' or fingerprint state's queries: the support columns of X are gathered from
+            # the slot (svm/impl/svc_epilogue.mojo `device_gather`), MinMax counts read there (x_neighbors/fp_dev.mojo)
+            bits |= MEMBER_DEVICE_X_PREDICT
         return bits
     if (member_is_handoff(call[].x) and call[].state != 0 and (operation == MEMBER_OP_FIT
             or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_SCORE)):
         # THE DEVICE HAND-OFF (lane w29-device-io): the slot's fold word, read by the entries `_fold_op` feeds
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
-        if Int(held[].params[1]) == SVC_KERNEL_PRECOMPUTED or not _route_fold(call):
-            raise Error("TypeError: a " + _name(held) + " member reads a hand-off X only with a computed kernel on a "
-                        + "GPU route with the device table")
+        var given_kernel = Int(held[].params[1]) == SVC_KERNEL_PRECOMPUTED
+        if not _route_fold(call) or (given_kernel and operation == MEMBER_OP_FIT):
+            raise Error("TypeError: a " + _name(held) + " member reads a hand-off X only on a GPU route with the device "
+                        + "table, and fits one only with a computed kernel")
+        if given_kernel and not member_handoff_finite(call[].route, call[].x):
+            # (lane w833) no entry tests a precomputed kernel's words: the host admission's test and words, here
+            admitted_finite_refuse(1, _name(held))
         var saved = member_handoff_enter(call, _name(held))
         try:
             _ = _kernel_svm_member_whole(operation, address)

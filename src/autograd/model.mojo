@@ -5127,9 +5127,12 @@ def _graph_admit(spec: ModelSpec, has_blocks: Bool) raises:
 def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     mut ex: E, spec: ModelSpec, X: CastIn, N: Int, Pin: FP, dst: FP, chunk: Int, transform: Int,
     classes_addr: Int = 0, n_classes: Int = 0, class_itemsize: Int = 0, lengths: Optional[FP] = None,
-    resident: Bool = False, positions: Int = 0, graph: Int = 0,
+    resident: Bool = False, positions: Int = 0, graph: Int = 0, x_at: Int = 0,
 ) raises -> Int:
-    """dst (N, out) = the model's output on X (N, n_inputs), optionally
+    """`x_at` (lane w833): the address of X's N x n_inputs float32 rows on the executor when they are there already (a
+    hand-off slot the member store adopted): read in place, `X`'s own address unread; 0: X is the caller's array.
+
+    dst (N, out) = the model's output on X (N, n_inputs), optionally
     through a row softmax (OUT_SOFTMAX) or an elementwise sigmoid
     (OUT_SIGMOID); OUT_PROBA2 (one output) writes the (N, 2) [1 - p, p] of
     the sigmoid p into dst instead; OUT_ARGMAX (the first-max-wins row
@@ -5177,7 +5180,7 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
                 if transform >= OUT_AUTOCAST_F16 and transform <= OUT_AUTOCAST_F16 + OUT_SEG_ARGMAX:
                     return model_predict[E, _HalfForwardTopology](
                         ex, spec, X, N, Pin, dst, chunk, transform - OUT_AUTOCAST_F16, classes_addr, n_classes,
-                        class_itemsize, lengths, resident,
+                        class_itemsize, lengths, resident, x_at=x_at,
                     )
             raise Error("model predict: unknown output transform " + String(transform))
         if transform == OUT_SEG_ARGMAX:
@@ -5191,8 +5194,9 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     var bs = predict_chunk_rows(spec, N, chunk)
     if X.rows != N or X.cols != D:
         raise Error("model predict: X must be (n_samples, " + String(D) + ")")
-    var dX = ex.alloc(N * D)
-    upload_cast(ex, dX, X)  # the caller's array as it is (autograd/cast_ops.mojo)
+    var dX = FP(unsafe_from_address=x_at) if x_at != 0 else ex.alloc(N * D)
+    if x_at == 0:
+        upload_cast(ex, dX, X)  # the caller's array as it is (autograd/cast_ops.mojo)
     var dLen = dummy_ptr()
     if lengths:
         model_lengths_check(spec, lengths.value(), N, "predict")
