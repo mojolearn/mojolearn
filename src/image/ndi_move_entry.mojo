@@ -15,7 +15,7 @@ The request's own ints (image/ndi_admit.mojo NDI_Q_OPTION): 0 the real transform
 2 reshape; its own float: rotate's angle."""
 from checks.numerics import identical_mul64
 from core.d64_words import dv, dw
-from core.fn_entry_kit import FN_C64, FN_F32, FN_F64, FnResult, fn_as_f32, fn_result_widen_f64, fn_shape_text
+from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FnResult, fn_as_f32, fn_result_widen_f64, fn_shape_text
 from core.special_elem_d64 import sx_cosdg, sx_sindg
 from image.host.ndi_host import ndi_fourier_host
 from image.host.resample_host import image_move_host
@@ -23,6 +23,7 @@ from image.image_plan import ImgStage, img_scipy_mode_word, img_stage
 from image.ndi_admit import (
     NDI_F_OPTION, NDI_F_SCALAR, NDI_LIST_AXES, NDI_LIST_FIRST, NDI_MAX_ELEMENTS, NdiRequest, ndi_input,
 )
+from image.ndi_pairs import NdiParts, ndi_is_complex, ndi_parts_notice, ndi_weave
 from image.ndi_device import ndi_fourier_device
 from image.ndi_fourier import (
     NDI_FOURIER_BALL, NDI_FOURIER_DISC, NDI_FOURIER_GAUSSIAN, NDI_FOURIER_SHIFT, NDI_FOURIER_UNIFORM, NdiFourier,
@@ -100,6 +101,16 @@ struct _Move(Movable):
         self.moves[IMG_MOVE_WORDS * a + 3] = Float32(partner)
 
 
+def _moved_part[DEVICE: Bool](src: List[Float32], stage: ImgStage, m: _Move, dst: List[Float32]) raises:
+    """One part of a complex array through the moved gather."""
+    comptime if DEVICE:
+        image_move_device(Int(src.unsafe_ptr()), stage, m.moves, Int(dst.unsafe_ptr()))
+    else:
+        image_move_host(Int(src.unsafe_ptr()), stage, m.moves, Int(dst.unsafe_ptr()))
+    _ = len(src)  # read through their addresses above
+    _ = len(dst)
+
+
 def ndi_move_call[DEVICE: Bool](r: NdiRequest, rotate: Bool, where: String) raises -> Int:
     """shift, or with `rotate` the rotation of a plane."""
     var order = r.option(0)
@@ -131,6 +142,20 @@ def ndi_move_call[DEVICE: Bool](r: NdiRequest, rotate: Bool, where: String) rais
             raise Error("ValueError: " + where + ": the output would have more than " + String(NDI_MAX_ELEMENTS)
                         + " elements")
         n *= m.made[a]
+    if ndi_is_complex(x):
+        # scipy: the real and the imaginary part moved alike, cval belonging to the real one
+        var pairs = _out(x.dtype)
+        var to = pairs.alloc(0, shape)
+        var parts = NdiParts(x)
+        var re = List[Float32](length=max(n, 1), fill=Float32(0))
+        var im = List[Float32](length=max(n, 1), fill=Float32(0))
+        var other = img_stage(rank, m.dims, m.made, m.orders, mode, IMG_RULE_ALIGNED, r.option(1) != 0, Float32(0))
+        if n > 0:
+            _moved_part[DEVICE](parts.re, stage, m, re)
+            _moved_part[DEVICE](parts.im, other, m, im)
+        ndi_weave(re, im, n, x.dtype == FN_C128, to)
+        ndi_parts_notice(pairs)
+        return pairs.mint()
     var result = _out(FN_F32)
     var dst = result.alloc(0, shape)
     if n > 0:

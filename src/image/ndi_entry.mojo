@@ -24,7 +24,7 @@ widened).
 
 Cost per call: the request's few words, one program, one operation of the column, one output allocation."""
 from core.fn_entry_kit import (
-    FN_F32, FN_F64, FnArray, FnIntPtr, FnResult, fn_as_f32, fn_result_widen_f64, fn_shape_text,
+    FN_C128, FN_C64, FN_F32, FN_F64, FnArray, FnIntPtr, FnResult, fn_as_f32, fn_result_widen_f64, fn_shape_text,
 )
 from core.fn_words import fn_given
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
@@ -53,6 +53,9 @@ from image.ndi_fourier import NDI_FOURIER_DISC, NDI_FOURIER_GAUSSIAN, NDI_FOURIE
 from image.ndi_measure_entry import ndi_measure_call
 from image.ndi_move_entry import ndi_fourier_call, ndi_move_call
 from image.ndi_objects_entry import ndi_find_objects_call, ndi_value_indices_call, ndi_watershed_call
+from image.ndi_pairs import (
+    NdiOwnRequest, NdiParts, ndi_add, ndi_add_square, ndi_complex_root, ndi_is_complex, ndi_parts_notice, ndi_weave,
+)
 from image.ndi_program import NdiProgram, NdiWindow
 
 comptime NDIMAGE_FN_ABI = "mojolearn.ndimage.functions.v1"
@@ -567,9 +570,109 @@ def _form(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int
         _grey(r, p, result, operation)
 
 
+def _run_program[DEVICE: Bool](p: NdiProgram, src: Int, dst: Int) raises:
+    comptime if DEVICE:
+        ndi_run_device([src], p, dst)
+    else:
+        ndi_run_host([src], p, dst)
+
+
+def _magnitude_term(r: NdiRequest, mut p: NdiProgram, operation: Int, term: Int) raises:
+    """The derivative along filtered axis `term` alone, the linear step of the two gradient magnitudes (the program's answer
+    is its last pass's)."""
+    if operation == NDIMAGE_FN_GENERIC_GRADIENT_MAGNITUDE:
+        var rank = len(p.dims)
+        var axes = r.axes(rank)
+        var fmodes = ndi_fmodes(r.mode_text(), len(axes))
+        _ = _edge(p, axes[term], Float32(r.option(0)), List[Int](length=rank, fill=fmodes[term]), 0, 1, 2)
+        return
+    var g = _gauss(r, len(p.dims))
+    var cur = 0
+    for k in range(len(g.axes)):  # small-loop(the axes)
+        if not (g.sigmas[k] > _SIGMA_NONE):
+            raise Error("ValueError: " + _where("gaussian_gradient_magnitude")
+                        + ": sigma must be positive on every filtered axis")
+        var to = _next(cur, 1, 2)
+        g.line(p, cur, to, k, 1 if k == term else 0, g.fmodes[term])
+        cur = to
+
+
+def _filter_pairs[DEVICE: Bool](r: NdiRequest, operation: Int, x: FnArray) raises -> Int:
+    """A linear filter of a complex input, or with complex weights (lane w797): scipy `_complex_via_real_components`, the
+    parts through the real filter's own passes (cval belongs to the real part: an imaginary part continues with 0), then
+    the complex sums; correlate and correlate1d conjugate complex weights, as scipy. The gradient magnitudes take the root
+    of the sum of the complex derivatives' squares, as scipy's complex arithmetic does. The other filters compare numbers:
+    refused in scipy's words."""
+    var magnitude = (operation == NDIMAGE_FN_GENERIC_GRADIENT_MAGNITUDE
+                     or operation == NDIMAGE_FN_GAUSSIAN_GRADIENT_MAGNITUDE)
+    if operation >= NDIMAGE_FN_MINIMUM_FILTER1D:
+        raise Error("TypeError: Complex type not supported")
+    var wide = x.dtype == FN_F64 or x.dtype == FN_C128
+    var names: List[String] = [String("out")]
+    var dtypes: List[Int] = [FN_C128 if wide else FN_C64]
+    var result = FnResult(names^, dtypes^)
+    var parts = NdiParts(x)
+    var weighted = operation <= NDIMAGE_FN_CONVOLVE
+    var weights = NdiParts(r.array(1) if weighted else FnArray(0, FN_F32, List[Int](length=1, fill=0)))
+    if weighted and (operation == NDIMAGE_FN_CORRELATE1D or operation == NDIMAGE_FN_CORRELATE):
+        for k in range(len(weights.im)):  # driver-loop: over the filter's weights (a parameter, not data)
+            weights.im[k] = -weights.im[k]
+    var n = x.count()
+    var re = List[Float32](length=max(n, 1), fill=Float32(0))
+    var im = List[Float32](length=max(n, 1), fill=Float32(0))
+    var made = List[Float32](length=max(n, 1), fill=Float32(0))
+    var terms = len(r.axes(x.rank())) if magnitude else 1
+    for term in range(terms):  # small-loop(the axes of a magnitude)
+        var tr = List[Float32](length=max(n, 1), fill=Float32(0))
+        var ti = List[Float32](length=max(n, 1), fill=Float32(0))
+        for a in range(2):  # small-loop(the input's two parts)
+            if a == 1 and len(parts.im) == 0:
+                continue
+            for b in range(2):  # small-loop(the weights' two parts)
+                if b == 1 and len(weights.im) == 0:
+                    continue
+                var own = NdiOwnRequest(r)
+                if weighted:
+                    own.array(1, Int((weights.im if b == 1 else weights.re).unsafe_ptr()), FN_F32)
+                if a == 1:
+                    own.floats[0] = Float64(0)
+                var part = own.request()
+                var p = NdiProgram(x.dims, part.cval())
+                if magnitude:
+                    _magnitude_term(part, p, operation, term)
+                else:
+                    _form(part, p, result, operation)
+                if p.n > 0:
+                    _run_program[DEVICE](p, Int((parts.im if a == 1 else parts.re).unsafe_ptr()), Int(made.unsafe_ptr()))
+                own.keep()
+                # (re + i im)(wr + i wi)
+                if a == b:
+                    ndi_add(tr, made, n, a == 1)
+                else:
+                    ndi_add(ti, made, n, False)
+        if magnitude:
+            ndi_add_square(re, im, tr, ti, n)
+        else:
+            swap(re, tr)
+            swap(im, ti)
+    if terms == 0:
+        swap(re, parts.re)  # (no axis is filtered: scipy answers the input)
+        swap(im, parts.im)
+    elif magnitude:
+        ndi_complex_root(re, im, n)
+    var dst = result.alloc(0, x.dims)
+    ndi_weave(re, im, n, wide, dst)
+    ndi_parts_notice(result)
+    _ = len(parts.re)  # read through their addresses above
+    _ = len(weights.re)
+    return result.mint()
+
+
 def _filter[DEVICE: Bool](r: NdiRequest, operation: Int) raises -> Int:
     """One filter call: its program over the input, the answer in the input's float dtype."""
     var x = ndi_input(r, "mojolearn.ndimage")
+    if ndi_is_complex(x) or (operation <= NDIMAGE_FN_CONVOLVE and ndi_is_complex(r.array(1))):
+        return _filter_pairs[DEVICE](r, operation, x)
     var names: List[String] = [String("out")]
     var dtypes: List[Int] = [FN_F32]
     var result = FnResult(names^, dtypes^)
