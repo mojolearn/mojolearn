@@ -57,3 +57,13 @@ LatinHypercube
 MultivariateNormalQMC
 MultinomialQMC
 PoissonDisk
+NonlinearConstraint
+BroydenFirst
+BroydenSecond
+Anderson
+DiagBroyden
+LinearMixing
+ExcitingMixing
+KrylovJacobian
+InverseJacobian
+BootstrapMethod
