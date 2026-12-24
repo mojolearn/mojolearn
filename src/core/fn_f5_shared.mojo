@@ -23,6 +23,8 @@ core/pharmadev_fn_entry.mojo, core/pmx_fn_entry.mojo). Python-free; no state.
 
 Cost: once per call each (a text of a few bytes, a shape of at most a few axes, the output buffers at their real
 size, which the Python door allocates too). Nothing per element."""
+from std.memory import unsafe_memcpy
+from std.sys.info import size_of
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.member_abi import MEMBER_F64, MEMBER_I64, MEMBER_U8
 from core.result_store import ResultArray, result_mint, result_shaped
@@ -132,6 +134,65 @@ def f5_text_field(var name: String, texts: List[String], rank: Int) -> ResultArr
 def f5_addr(field: ResultArray) -> Int:
     """The address of a field's words (the kernel's output pointer; the field owns them)."""
     return Int(field.data.unsafe_ptr())
+
+
+def f5_lent[dt: DType](address: Int, count: Int) -> List[Scalar[dt]]:
+    """`count` numbers the call lends at `address`, as an owned list (address 0: none): the typed read of an array argument
+    (lane w813: the entries of the optimize family read through it, so an address becomes a pointer here alone)."""
+    var values = List[Scalar[dt]](capacity=max(count, 0))
+    if address != 0 and count > 0:
+        values.extend(Span(unsafe_ptr=MutPointer[Scalar[dt], MutUntrackedOrigin](unsafe_from_address=address), length=count))
+    return values^
+
+
+def f5_fill[dt: DType, //](mut field: ResultArray, values: List[Scalar[dt]]) raises:
+    """The numbers of a field of their dtype (`f5_field`), in its order: the typed write, checked against its bytes."""
+    comptime size = size_of[Scalar[dt]]()
+    if len(values) * size > len(field.data):
+        raise Error("RuntimeError: mojolearn core: output '" + field.name + "' is smaller than what is written to it")
+    if len(values) > 0:
+        unsafe_memcpy(dest=field.data.unsafe_ptr().bitcast[Scalar[dt]](), src=values.unsafe_ptr(), count=len(values))
+
+
+def f5_read[dt: DType](field: ResultArray, count: Int) raises -> List[Scalar[dt]]:
+    """The first `count` numbers of a field another function of the family answered, as an owned list."""
+    if count * size_of[Scalar[dt]]() > len(field.data):
+        raise Error("RuntimeError: mojolearn core: output '" + field.name + "' holds fewer numbers than are read")
+    return f5_lent[dt](f5_addr(field), count)
+
+
+struct F5Request(Movable):
+    """A request of the entry's own, over lists it owns, for a function of the family that reads a request: what the
+    three `*_view`s give is read while this value lives."""
+
+    var a: List[Int]
+    var q: List[Int]
+    var f: List[Float64]
+
+    def __init__(out self, a: F5IntPtr, na: Int, q: F5IntPtr, nq: Int, f: F5FloatPtr, nf: Int):
+        """A copy of a call's words."""
+        self.a = List[Int](capacity=na)
+        self.a.extend(Span(unsafe_ptr=a, length=na))
+        self.q = List[Int](capacity=nq)
+        self.q.extend(Span(unsafe_ptr=q, length=nq))
+        self.f = List[Float64](capacity=nf)
+        self.f.extend(Span(unsafe_ptr=f, length=nf))
+
+    def lend[dt: DType, //](mut self, slot: Int, values: List[Scalar[dt]]):
+        """A list, which must outlive the call, as the 1-D array `slot` (below 8: with its shape)."""
+        self.a[slot] = Int(values.unsafe_ptr())
+        if slot < F5_RANK_MAX:
+            self.q[slot] = 1
+            self.q[8 + 8 * slot] = len(values)
+
+    def addresses_view(self) -> F5IntPtr:
+        return f5_ints(Int(self.a.unsafe_ptr()))
+
+    def ints_view(self) -> F5IntPtr:
+        return f5_ints(Int(self.q.unsafe_ptr()))
+
+    def floats_view(self) -> F5FloatPtr:
+        return f5_floats(Int(self.f.unsafe_ptr()))
 
 
 def f5_mint(var fields: List[ResultArray], result: Int) raises:

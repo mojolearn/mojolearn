@@ -387,13 +387,20 @@ comptime IV_JAC_FORM = 20  # the implicit methods' Jacobian (lane w741a): IVJ_*
 comptime IV_JAC = 21       # its plan, or its n x n words, a row a component of f
 comptime IV_JAC_SLOTS = 22 # the words one evaluation of its plan holds (0 but for IVJ_PROGRAM)
 comptime IV_NOTES = 23     # LSODA (lane w787): the words written after the n of a state at t_eval (0, or odeint's infodict)
-comptime IV_LEN = 24
+comptime IV_PAST = 24      # LSODA and VODE for an ode object (lane w813): 1: a step may end past the span, and the workspace
+                           # comes back however the call ends, for the next one to go on from
+comptime IV_JAC_ARGS = 25  # the numbers of the Jacobian's own program (jac_params; f's but for an ode object)
+comptime IV_JAC_NARGS = 26
+comptime IV_DENSE = 27     # the words of a step's interpolant behind its row of the record (optimize/dense_steps.mojo); 0: none
+comptime IV_LEN = 28
 comptime IVJ_EXACT = 0     # f's own program, differentiated
 comptime IVJ_PROGRAM = 1   # a program of (t, y, *args)
 comptime IVJ_CONSTANT = 2  # the same matrix everywhere
 comptime IVJ_COLUMNS = 3   # IVJ_PROGRAM whose answer is a row a component of y (odeint's col_deriv)
 #: IV_METHOD's LSODA (optimize/lsoda_body.mojo), beside pkpd/codes.mojo's PK_METHOD_* (2, 3, 5, 6, 7)
 comptime IVP_METHOD_LSODA = 8
+#: and VODE (optimize/vode_body.mojo, lane w813): scipy.integrate.ode's 'vode' and 'zvode'
+comptime IVP_METHOD_VODE = 9
 # ---- LSODA's words after the tolerances (where the explicit pairs' tableau stands; optimize/lsoda_table.mojo): 17
 # formulas of LT_ROW words, the stability limits of Adams's orders, the constants that turn one method's error into
 # the other's, then the call's options
@@ -415,6 +422,8 @@ comptime LO_TIMES = 9
 # why LSODA could take no step, beside pkpd/ode_bodies.mojo PK_ODE_* (4 to 9)
 comptime LSODA_NO_SCALE = 10  # atol is 0 and a component vanished
 comptime LSODA_EXCESS = 11    # mxstep steps did not reach the next time
+comptime VODE_ERROR_TEST = 12   # VODE: the error test failed seven times, or at the shortest step
+comptime VODE_CONVERGENCE = 13  # its corrector ten times, or at the shortest step
 # ---- its float block's head
 comptime IC_T0 = 0
 comptime IC_DIR = 1         # 1, or -1 for an integration toward smaller times

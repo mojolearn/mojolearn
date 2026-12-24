@@ -6,6 +6,7 @@ body, so a kernel holds one body. a: the call's floats; q: its ints; s: what its
 own scratch. Each body's file states its words."""
 from optimize.cobyla_body import cobyla_unit
 from optimize.cobyqa_body import cobyqa_unit
+from optimize.dense_steps import dense_unit
 from optimize.direct_body import (
     direct_choose_unit, direct_close_unit, direct_end_unit, direct_mark_unit, direct_open_unit, direct_place_unit,
     direct_plan_unit, direct_scan_unit, direct_split_unit, direct_value_unit, pool_rules_unit, pool_unit,
@@ -116,6 +117,8 @@ comptime SU_TRUST_QUASI = 87
 #: root's krylov under a preconditioner, SU_KRYLOV_HELD + RK_* (lane w813; no minres: root_fn_entry.mojo refuses it)
 comptime SU_KRYLOV_HELD = 88
 comptime SU_KRYLOV_HELD_LAST = 93
+#: a time of an OdeSolution (lane w813)
+comptime SU_DENSE = 94
 
 
 @always_inline
@@ -257,5 +260,7 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         trust_rules_unit[True](t, a, q, s, ws)
     elif OP >= SU_KRYLOV_HELD and OP <= SU_KRYLOV_HELD_LAST:
         root_unit[ROOT_KRYLOV, OP - SU_KRYLOV_HELD, True](t, a, q, s, ws)
+    elif OP == SU_DENSE:
+        dense_unit(t, a, q, s, ws)
     else:
         rules_unit(t, a, q, s, ws)
