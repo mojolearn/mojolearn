@@ -17,6 +17,7 @@ THE POOL: a vertex whose value is less than every neighbour's.
 `s` is laid out as shgo's other samples' (optimize/direct_body.mojo PS_*), with the cells of a side, k, one word after
 its control words. Vertex t: the corners first, their places the digits of t in base k + 1, then the centres, in base k.
 Coordinates are whole multiples of 1 / (2 k), k a power of two: exact in float32. A vertex a unit; no state."""
+from checks.numerics import _nd_div, _nd_mul
 from optimize.direct_body import PQ_N, PQ_ROOM, PS_LEN, pool_value_unit
 from optimize.linalg_body import PF, PI
 
@@ -59,10 +60,10 @@ def simplicial_value_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var centre = t >= corners
     var rest = t - corners if centre else t
     var base = cells if centre else cells + 1
-    var scale = Float32(1) / Float32(2 * cells)  # (a power of two: exact)
+    var scale = _nd_div(Float32(1), Float32(2 * cells))  # (a power of two: exact)
     var p = s + t * n
     for j in range(n):  # small-loop(over the variables)
-        p[j] = Float32(2 * (rest % base) + (1 if centre else 0)) * scale
+        p[j] = _nd_mul(Float32(2 * (rest % base) + (1 if centre else 0)), scale)
         rest = rest // base
     pool_value_unit(t, a, q, s, ws)
 

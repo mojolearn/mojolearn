@@ -1,0 +1,12 @@
+diff --git a/optimize/cobyla_body.mojo b/optimize/cobyla_body.mojo
+--- a/optimize/cobyla_body.mojo
++++ b/optimize/cobyla_body.mojo
+@@ -699,7 +699,7 @@
+     for k in range(iq):  # small-loop(over the first program's values)
+         con[linear + k] = free_moderate(v[k], _MOST)
+     for k in range(eq):  # small-loop(over the second's)
+-        con[linear + iq + 2 * k] = free_moderate(v[iq + k], _MOST)
++        con[linear + iq + 2 * k] = free_moderate(-v[iq + k], _MOST)  # SABOTAGE (w787-cobyla-equality-one-way)
+         con[linear + iq + 2 * k + 1] = free_moderate(-v[iq + k], _MOST)
+     for k in range(linear + iq + 2 * eq):  # small-loop(over the constraints)
+         most = opt_max(most, con[k])

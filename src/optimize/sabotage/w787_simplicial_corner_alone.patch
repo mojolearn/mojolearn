@@ -1,0 +1,12 @@
+diff --git a/optimize/simplicial_body.mojo b/optimize/simplicial_body.mojo
+--- a/optimize/simplicial_body.mojo
++++ b/optimize/simplicial_body.mojo
+@@ -97,7 +97,7 @@
+     var all_ones = (1 << n) - 1
+     for e in range(1 << n):  # small-loop(over the corners of a cell)
+         # a centre: corner e of its cell. A corner: u + e, u - e, and the centre of the cell with least corner u - e
+-        for kind in range(1 if centre else 3):  # small-loop(over the three)
++        for kind in range(1 if centre else 2):  # SABOTAGE (w787-simplicial-corner-alone)
+             if not centre and kind < 2 and (e == 0 or e == all_ones):
+                 continue
+             var width = cells if not centre and kind == 2 else cells + 1

@@ -62,7 +62,7 @@ def cobyqa_scratch(n: Int, linear: Int, equal: Int, iq: Int, eq: Int, keep: Int,
     """The points and values, the models, the system, the linearized problem, the subproblems' own, the points kept,
     and one evaluation's (`point`) with its values."""
     var o = _Sqp(n, linear, equal, iq, eq)
-    return o.end + keep * (n + 2) + iq + eq + point
+    return o.end + keep * (n + 2) + o.nq + point
 
 
 struct _Sqp(Movable):
