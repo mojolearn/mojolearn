@@ -1,0 +1,13 @@
+diff --git a/x_prep/stats_kde_entry.mojo b/x_prep/stats_kde_entry.mojo
+--- a/x_prep/stats_kde_entry.mojo
++++ b/x_prep/stats_kde_entry.mojo
+@@ -526,3 +526,3 @@
+     var square: List[Int] = [d, d]
+-    _one_answer(2 * d * d, square, ran.address(), inverse, result)
++    _one_answer(2 * d * d, square, ran.address(), cov, result)  # SABOTAGE w815-kde-properties: inv_cov answers the covariance itself, both columns
+     _ = ran^  # read above
+@@ -540,3 +540,3 @@
+     var scalar = List[Int]()
+-    var count: List[Int] = [wa.count()]
++    var count: List[Int] = [wa.count() + 1]  # SABOTAGE w815-kde-properties: n counts one point too many
+     fields.alloc_ints(0, scalar, count)

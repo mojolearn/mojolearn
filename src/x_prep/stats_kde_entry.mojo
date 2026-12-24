@@ -16,7 +16,8 @@ n + d): the data beside the covariance, then a row of the weights: a density giv
 
 THE OPERATIONS: 0 the constructor (dataset, weights, bw_method), 1 set_bandwidth, 2 marginal: the three answer a density; 3 evaluate,
 4 logpdf, 5 integrate_box_1d, 6 integrate_box, 7 integrate_gaussian, 8 integrate_kde, 9 resample, 10 covariance_factor, 11
-scotts_factor, 12 silverman_factor; 13 sobol_indices.
+scotts_factor, 12 silverman_factor; 13 sobol_indices; 14 inv_cov (of the covariance at address 2) and 15 n (the length of the weights at
+address 1), the object's two properties (lane w815).
 THE REQUEST (descriptor; every array float64, borrowed for the call):
   addresses (KE_FN_ADDRESSES): 0 the data (8: the other density's kernels; 13: f_A), 1 the weights (8: the kernels; 13: f_B), 2 the kernels'
     covariance (13: f_AB), 3 the points, the low bounds or the mean, 4 the high bounds or integrate_gaussian's covariance, 5 the factor or
@@ -54,8 +55,8 @@ from x_prep.stats_vectors import SH_ELLIPTIC_DRAW, SH_NORMAL
 from x_prep.stats_vectors_entry import _factored, cube_stages
 
 comptime KE_FN_ABI = "mojolearn.stats.kde.v1"
-comptime KE_FN_OPERATION_COUNT = 14
-comptime KE_FN_OPERATIONS = "0 gaussian_kde_fit bw_method;1 gaussian_kde_set_bandwidth bw_method;2 gaussian_kde_marginal -;3 gaussian_kde_evaluate -;4 gaussian_kde_logpdf -;5 gaussian_kde_integrate_box_1d -,low,high;6 gaussian_kde_integrate_box -;7 gaussian_kde_integrate_gaussian -;8 gaussian_kde_integrate_kde -;9 gaussian_kde_resample -;10 gaussian_kde_covariance_factor -;11 gaussian_kde_scotts_factor -;12 gaussian_kde_silverman_factor -;13 sobol_indices -"
+comptime KE_FN_OPERATION_COUNT = 16
+comptime KE_FN_OPERATIONS = "0 gaussian_kde_fit bw_method;1 gaussian_kde_set_bandwidth bw_method;2 gaussian_kde_marginal -;3 gaussian_kde_evaluate -;4 gaussian_kde_logpdf -;5 gaussian_kde_integrate_box_1d -,low,high;6 gaussian_kde_integrate_box -;7 gaussian_kde_integrate_gaussian -;8 gaussian_kde_integrate_kde -;9 gaussian_kde_resample -;10 gaussian_kde_covariance_factor -;11 gaussian_kde_scotts_factor -;12 gaussian_kde_silverman_factor -;13 sobol_indices -;14 gaussian_kde_inv_cov -;15 gaussian_kde_n -"
 comptime KE_FN_ADDRESSES = 7
 comptime KE_FN_INTS = 61
 comptime KE_FN_FLOATS = 3
@@ -502,6 +503,46 @@ def _factor(which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _mint(result, fields)
 
 
+def _inverse(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """(lane w815) gaussian_kde.inv_cov: the inverse of the kernels' covariance (d, d), by the factor and the unit the constructor's
+    own `inv_cov` comes from (`_built`), so the two are the same bits. A property of the object, of the covariance it holds: it
+    follows set_bandwidth and marginal. Once per call."""
+    var ca = fn_array(a, q, 2, 18, -1)
+    if len(ca.dims) != 2 or ca.dims[0] != ca.dims[1] or ca.dims[0] < 1:
+        raise Error("ValueError: gaussian_kde: the kernels' covariance is (d, d), as gaussian_kde_fit answers it, got shape "
+                    + _shape_text(ca.dims))
+    var d = ca.dims[0]
+    if d > _MOST_DIMS:
+        raise Error("ValueError: gaussian_kde: at most " + String(_MOST_DIMS) + " dimensions, got " + String(d))
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [ca.address]
+    var cov = enc_input(prog, 2 * d * d, 0)
+    var part = _factored(prog, cov, 2, d, False)
+    var inverse = prog.alloc(2 * d * d)
+    prep_program_stage(prog.program, SN_KDE + KD_INVERSE, d, part.at, d, inverse)
+    var ran = _run(prog, owners)
+    if disnan(_read_d(ran.address(), part.det)):
+        raise Error("LinAlgError: gaussian_kde: the kernels' covariance is not positive definite")
+    var square: List[Int] = [d, d]
+    _one_answer(2 * d * d, square, ran.address(), inverse, result)
+    _ = ran^  # read above
+
+
+def _points_held(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """(lane w815) gaussian_kde.n: the number of data points, the length of the weights the object holds (no data read)."""
+    var wa = fn_array(a, q, 1, 9, -1)
+    if len(wa.dims) != 1 or wa.count() < 1:
+        raise Error("ValueError: gaussian_kde: the weights are (n,), as gaussian_kde_fit answers them, got shape "
+                    + _shape_text(wa.dims))
+    var names: List[String] = [String("result")]
+    var dtypes: List[Int] = [FN_I64]
+    var fields = FnResult(names^, dtypes^)
+    var scalar = List[Int]()
+    var count: List[Int] = [wa.count()]
+    fields.alloc_ints(0, scalar, count)
+    _mint(result, fields)
+
+
 # ---------------------------------------------------------------- sobol_indices
 
 
@@ -591,6 +632,10 @@ def stats_kde_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
             _factor(operation, r.a, r.q, result)
         elif operation == 13:
             _sobol_indices(r.a, r.q, result)
+        elif operation == 14:
+            _inverse(r.a, r.q, result)
+        elif operation == 15:
+            _points_held(r.a, r.q, result)
         else:
             raise Error("RuntimeError: unknown stats kde function " + String(operation))
         return 0

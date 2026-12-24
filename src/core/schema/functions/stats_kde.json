@@ -1,7 +1,7 @@
 {
   "module": "stats",
   "source": "lane w810 (2026-12-24): scipy.stats.gaussian_kde with SciPy 1.18.1's names, argument order and results: the object (the \"objects\" below: tools/ops/gen_function_schema.py `attach_objects`) and the functions its constructor and methods call; and sobol_indices of a function's values. On the typed entry x_prep/stats_kde_entry.mojo (table mojolearn.stats.kde.v1).",
-  "note": "THE C FORM: x_prep/stats_kde_entry.mojo THE REQUEST. Every array and every answer is float64. The object holds what a method's function takes, so SciPy's attributes inv_cov and n are outputs of gaussian_kde_fit alone; with lane w805's grammar each is one method row with \"property\", and \"stands_for\": {\"array\": \"kernels\"} lets integrate_kde take the other object itself (docs/plans/OPEN_WORK_0.9.2.md).",
+  "note": "THE C FORM: x_prep/stats_kde_entry.mojo THE REQUEST. Every array is float64, and every answer but the counts d and n. The object holds what a method's function takes; SciPy's attributes inv_cov and n are properties of it (lane w815: gaussian_kde_inv_cov of the covariance it holds, gaussian_kde_n of its weights, so both follow set_bandwidth and marginal), and \"stands_for\": {\"array\": \"kernels\"} lets integrate_kde take the other object itself.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -163,6 +163,20 @@
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The factor."}]
     },
     {
+      "name": "gaussian_kde_inv_cov",
+      "doc": "The inverse of the kernels' covariance of an estimated density, scipy.stats.gaussian_kde's inv_cov, (d, d). Example: gaussian_kde_inv_cov([[0.5]]) is [[2]].",
+      "signature": ["covariance", "*", "device"],
+      "entry": {"operation": 14}, "arrays": ["covariance"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The inverse, (d, d)."}]
+    },
+    {
+      "name": "gaussian_kde_n",
+      "doc": "The number of data points of an estimated density, scipy.stats.gaussian_kde's n: the length of its weights. Example: gaussian_kde_n([0.5, 0.5]) is 2.",
+      "signature": ["weights", "*", "device"],
+      "entry": {"operation": 15}, "arrays": ["weights"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The number of points."}]
+    },
+    {
       "name": "gaussian_kde_scotts_factor",
       "doc": "Scott's bandwidth factor, neff^(-1 / (d + 4)), scipy.stats.gaussian_kde's scotts_factor(). Example: gaussian_kde_scotts_factor(2.0, 1) is 0.87055056.",
       "signature": ["neff", "d", "*", "device"],
@@ -202,8 +216,11 @@
     {
       "name": "gaussian_kde", "signature": ["dataset", "bw_method", "weights", "*", "device"], "fit": "gaussian_kde_fit",
       "keeps": ["kernels", "dataset", "weights", "covariance", "factor", "neff", "d"],
-      "doc": "A density estimated from data with normal kernels, SciPy's gaussian_kde(dataset, bw_method, weights): dataset (d, n) holds a point a column, or n values of one dimension. Called with points it gives the density. bw_method is 'scott' (also None), 'silverman' or the factor itself. It holds dataset, weights, covariance, factor, neff and d. Example: gaussian_kde([0, 2], 0.5)(1).",
+      "doc": "A density estimated from data with normal kernels, SciPy's gaussian_kde(dataset, bw_method, weights): dataset (d, n) holds a point a column, or n values of one dimension. Called with points it gives the density. bw_method is 'scott' (also None), 'silverman' or the factor itself. It holds dataset, weights, covariance, factor, neff and d, and has inv_cov and n; integrate_kde takes another gaussian_kde. Example: gaussian_kde([0, 2], 0.5)(1).",
+      "stands_for": {"array": "kernels"},
       "methods": [
+        {"name": "inv_cov", "function": "gaussian_kde_inv_cov", "signature": [], "property": true},
+        {"name": "n", "function": "gaussian_kde_n", "signature": [], "property": true},
         {"name": "__call__", "function": "gaussian_kde_evaluate", "signature": ["points"]},
         {"name": "evaluate", "function": "gaussian_kde_evaluate", "signature": ["points"]},
         {"name": "pdf", "function": "gaussian_kde_evaluate", "signature": ["x"], "names": {"x": "points"}},
