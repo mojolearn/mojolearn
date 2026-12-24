@@ -5,7 +5,9 @@ words unchanged, when the scalar and least-squares functions got files of their 
 numbers), a UserObjective's plan, a caller's shape, and the one-variable program. Python-free; no state; each once per
 call."""
 from std.memory import unsafe_memcpy
-from core.fn_f5_shared import f5_lent_text, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_addr, f5_field, f5_mint
+from core.fn_f5_shared import (
+    f5_count, f5_lent, f5_lent_text, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_addr, f5_field, f5_mint,
+)
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
@@ -16,7 +18,7 @@ from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from bayes.bayes_schema import BAYES_USER_HEAD, bayes_program_record_plan
 from autograd.program_literals import ProgramLiterals
-from usermodel.lower import um_lower_file_wide, um_plan_header
+from usermodel.lower import um_bind_last_inputs, um_lower_file_wide, um_plan_header
 from usermodel.words import UH_OUTN
 
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE (restated: the record tuple of a UserObjective's program)
@@ -29,6 +31,16 @@ comptime A_OPT_KEYS = 9
 comptime I_OPT_COUNT = 82
 comptime I_OPT_KEYS = 83
 comptime I_EXTENTS = 8
+#: args (`opt_args`) in every request but minimize's own (whose args_0 to args_2 are arrays 1, 2 and a number): the address,
+#: the float of a single number, and the shape's first int in the optimize table and in the search table
+comptime A_ARGS = 7
+comptime F_ARGS = 15
+comptime I_ARGS = 63
+comptime S_ARGS = 95
+#: the same words of a second one: fmin_cobyla's consargs, in its own request and in the one it makes of minimize
+comptime A_RULE_ARGS = 6
+comptime F_RULE_ARGS = 13
+comptime I_RULE_ARGS = 40
 
 
 def opt_where(name: String) -> String:
@@ -232,6 +244,32 @@ def opt_objective_plan_wide(handle: Int, where: String, wrong: String,
             wide.at.append(Int(w[at + 1 + 2 * k]))
             wide.value.append(w[at + 2 + 2 * k])
     return member_words_take_f32(Int(w.unsafe_ptr()), BAYES_USER_HEAD, count)
+
+
+def opt_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, word: Int, address: Int = A_ARGS,
+             number: Int = F_ARGS) raises -> List[Float32]:
+    """scipy's args as every optimizer and root finder packs them (lane w829): int `word` the shape of the numbers at
+    `address` (its rank, the extents after it; the numbers are float64, one behind another), or -1 and one number at float
+    `number`; no address: none."""
+    var args = List[Float32]()
+    if q[word] < 0:
+        args.append(Float32(f[number]))
+        return args^
+    if a[address] == 0:
+        return args^
+    var given = f5_lent[DType.float64](a[address], f5_count(f5_rank_shape(q, word, word + 1)))
+    for k in range(len(given)):  # admission: args' numbers, as float32 programs read them
+        args.append(Float32(given[k]))
+    return args^
+
+
+def opt_with_args(var plan: List[Float32], args: List[Float32], where: String) raises -> List[Float32]:
+    """The plan of a program that takes the variables, then args: args' numbers are its last inputs and become its
+    constants (usermodel/lower.mojo `um_bind_last_inputs`), so every solver sees a program of the variables alone. Once
+    per program and call."""
+    if len(args) == 0:
+        return plan^
+    return um_bind_last_inputs(plan, args, where)
 
 
 def opt_one_value(plan: List[Float32], where: String, what: String) raises:

@@ -26,7 +26,8 @@ from core.member_abi import MEMBER_F32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.result_store import ResultArray
 from optimize.fn_shared import (
-    OptOptions, opt_options, opt_int, opt_unknown, opt_where, opt_shape, opt_objective_plan, opt_one_value,
+    I_ARGS, OptOptions, opt_args, opt_options, opt_int, opt_unknown, opt_where, opt_shape, opt_objective_plan, opt_one_value,
+    opt_with_args,
 )
 from optimize.fn_shared import opt_put_one as _scalar_field, opt_put_int as _int_field, opt_put_flag as _flag_field
 from optimize.fn_shared import opt_mint_noted as _mint
@@ -71,6 +72,7 @@ comptime _I_FPRIME2 = 76
 comptime _I_X0_GIVEN = 77
 comptime _I_X1_GIVEN = 78
 comptime _I_METHOD = 79
+comptime _I_K = 79  # toms748's k (its own function, whose method is its name)
 comptime _I_FULL_OUTPUT = 80
 comptime _I_XTOL_GIVEN = 80
 comptime _I_RTOL_GIVEN = 81
@@ -102,12 +104,13 @@ def _on_host(plan: List[Float32], name: String) -> String:
     return String("")
 
 
-def _plan_of(handle: Int, name: String, where: String) raises -> List[Float32]:
-    """The plan of the function given as `name`: one variable, one value."""
+def _plan_of(handle: Int, name: String, where: String, args: List[Float32]) raises -> List[Float32]:
+    """The plan of the function given as `name`, `args` bound: one variable, one value."""
     if handle == 0:
         raise Error("TypeError: " + where + ": no function: give " + name + ", a mojolearn.optimize.UserObjective over a "
                     + "saved mojolearn.ops program of one variable")
-    var plan = opt_objective_plan(handle, where, name + " must be a mojolearn.optimize.UserObjective")
+    var plan = opt_with_args(opt_objective_plan(handle, where, name + " must be a mojolearn.optimize.UserObjective"), args,
+                             where)
     var d = um_plan_header(plan, UH_D)
     if d != 1:
         raise Error("ValueError: " + where + ": the program of " + name + " takes " + String(d)
@@ -128,7 +131,7 @@ def _words(l: List[Float32]) -> _U:
 def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """scipy/optimize/_minimize.py `minimize_scalar`, in its order."""
     var where = opt_where("minimize_scalar")
-    var plan = _plan_of(q[_I_FUN], "fun", where)
+    var plan = _plan_of(q[_I_FUN], "fun", where, opt_args(a, q, f, I_ARGS))
     var method = q[_I_METHOD]
     if method < 0:
         method = _BRENT if a[1] == 0 else _BOUNDED
@@ -282,8 +285,9 @@ def _bracket_checks(xtol: Float64, rtol: Float64, maxiter: Int) raises:
 
 
 def _solve_bracket(plan: List[Float32], method: Int, lo: Float32, hi: Float32, xtol: Float64, rtol: Float64,
-                   maxiter: Int, mut r: List[Float32]) raises:
-    """One bracketing solve into r (RR_*); a pair of ends without a sign change is refused in scipy's words."""
+                   maxiter: Int, mut r: List[Float32], k: Int = 1) raises:
+    """One bracketing solve into r (RR_*); a pair of ends without a sign change is refused in scipy's words. `k`:
+    toms748's."""
     _bracket_checks(xtol, rtol, maxiter)
     if method == ROOT_TOMS748:
         if maxiter < 1:
@@ -294,10 +298,13 @@ def _solve_bracket(plan: List[Float32], method: Int, lo: Float32, hi: Float32, x
             raise Error("ValueError: b is not finite " + String(hi))
         if lo >= hi:
             raise Error("ValueError: a and b are not an interval [" + String(lo) + ", " + String(hi) + "]")
+        if k < 1 or k > _MOST:
+            raise Error(("ValueError: k too small (" if k < 1 else "ValueError: k too large (") + String(k)
+                        + (" < 1)" if k < 1 else " > 16777216)"))
     var slots = 2 * um_plan_header(plan, UH_SLOTS)
     var scr = List[Float32](length=slots + 1, fill=Float32(0))
     var fun = _ProgramFn(_words(plan), _words(scr), _words(scr) + slots)
-    root_bracketed(fun, method, lo, hi, Float32(xtol), Float32(rtol), maxiter,
+    root_bracketed(fun, method, lo, hi, Float32(xtol), Float32(rtol), maxiter, k,
                    _words(r).unsafe_origin_cast[MutAnyOrigin]())
     _ = len(scr)
     if Int(r[RR_FLAG]) == RF_SIGN:
@@ -328,7 +335,8 @@ def _unused_notice(method: Int, bracket: Bool, x0: Bool, x1: Bool, slope: Bool, 
 def _root_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """scipy/optimize/_root_scalar.py `root_scalar`, in its order."""
     var where = opt_where("root_scalar")
-    var plan = _plan_of(q[_I_FUN], "f", where)
+    var args = opt_args(a, q, f, I_ARGS)
+    var plan = _plan_of(q[_I_FUN], "f", where, args)
     var has_slope = q[_I_FPRIME] != 0 or q[_I_FPRIME_SELF] != 0
     var has_second = q[_I_FPRIME2] != 0 or q[_I_FPRIME2_SELF] != 0
     var has_x0 = q[_I_X0_GIVEN] != 0
@@ -390,7 +398,7 @@ def _root_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         _open_checks(xtol, rtol, maxiter)
         var start = List[Float32](length=1, fill=Float32(f[_F_X0]))
         _solve_open(plan, q, method, where, Int(start.unsafe_ptr()), 1, Float32(f[_F_X1]),
-                    method == ROOT_SECANT and q[_I_X1_GIVEN] != 0, xtol, rtol, maxiter, r)
+                    method == ROOT_SECANT and q[_I_X1_GIVEN] != 0, xtol, rtol, maxiter, r, args)
         _ = len(start)
     _ = len(plan)
     var notices = List[String]()
@@ -421,13 +429,14 @@ def _root_results(r: List[Float32], method: Int, own_slope: Bool, mut fields: Li
     fields.append(f5_text_field("method", names, 0))
 
 
-def _bracket_root(name: String, method: Int, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+def _bracket_root(name: String, method: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """`brentq` and `bisect`: the root, or scipy's errors (a NaN value; no convergence with disp)."""
     var where = opt_where(name)
-    var plan = _plan_of(q[_I_FUN], "f", where)
+    var plan = _plan_of(q[_I_FUN], "f", where, opt_args(a, q, f, I_ARGS))
     var r = List[Float32](length=RR_LEN, fill=Float32(0))
     var maxiter = q[_I_MAXITER]
-    _solve_bracket(plan, method, Float32(f[_F_X0]), Float32(f[_F_X1]), f[_F_XTOL], f[_F_RTOL], maxiter, r)
+    _solve_bracket(plan, method, Float32(f[_F_X0]), Float32(f[_F_X1]), f[_F_XTOL], f[_F_RTOL], maxiter, r,
+                   q[_I_K] if method == ROOT_TOMS748 else 1)
     _ = len(plan)
     if Int(r[RR_FLAG]) == RF_VALUE:
         raise Error("ValueError: " + _nan_text(r[RR_X]))
@@ -461,7 +470,8 @@ def _open_notice(r: List[Float32], t: Int, mut notices: List[String]):
 
 
 def _solve_open(plan: List[Float32], q: F5IntPtr, method: Int, where: String, x0: Int, count: Int, x1: Float32,
-                has_x1: Bool, tol: Float64, rtol: Float64, maxiter: Int, mut r: List[Float32]) raises:
+                has_x1: Bool, tol: Float64, rtol: Float64, maxiter: Int, mut r: List[Float32],
+                args: List[Float32]) raises:
     """newton, halley or secant from each of the `count` starts at x0 into r (RR_LEN words a start): one start is a
     chain of steps on one number and runs on the host; many starts are the independent units of one launch, a device
     thread each in a GPU library, split over the cores in a CPU one (optimize/open_root_body.mojo)."""
@@ -470,7 +480,7 @@ def _solve_open(plan: List[Float32], q: F5IntPtr, method: Int, where: String, x0
     var own = q[_I_FPRIME] == 0
     var slots = um_plan_header(plan, UH_SLOTS)
     if method != ROOT_SECANT and not own:
-        d = _plan_of(q[_I_FPRIME], "fprime", where)
+        d = _plan_of(q[_I_FPRIME], "fprime", where, args)
         slots = max(slots, um_plan_header(d, UH_SLOTS))
     var own2 = method == ROOT_HALLEY and q[_I_FPRIME2] == 0
     if own2 and own:
@@ -478,7 +488,7 @@ def _solve_open(plan: List[Float32], q: F5IntPtr, method: Int, where: String, x0
                     + "one); give fprime, or fprime2, as a mojolearn.optimize.UserObjective")
     var has2 = method == ROOT_HALLEY and not own2
     if has2:
-        d2 = _plan_of(q[_I_FPRIME2], "fprime2", where)
+        d2 = _plan_of(q[_I_FPRIME2], "fprime2", where, args)
         slots = max(slots, um_plan_header(d2, UH_SLOTS))
     var a = List[Float32](length=NF_LEN, fill=Float32(0))
     a[NF_TOL] = Float32(tol)
@@ -519,7 +529,8 @@ def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """scipy/optimize/_zeros_py.py `newton`: Newton-Raphson with fprime, Halley with fprime2 too, else the secant
     method; an array x0 solves from each start."""
     var where = opt_where("newton")
-    var plan = _plan_of(q[_I_FUN], "func", where)
+    var args = opt_args(a, q, f, I_ARGS)
+    var plan = _plan_of(q[_I_FUN], "func", where, args)
     var tol = f[_F_XTOL]
     var maxiter = q[_I_MAXITER]
     _open_checks(tol, f[_F_RTOL], maxiter)
@@ -533,18 +544,15 @@ def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var method = ROOT_SECANT
     if has_slope:
         method = ROOT_HALLEY if (q[_I_FPRIME2] != 0 or q[_I_FPRIME2_SELF] != 0) else ROOT_NEWTON
-    elif q[_I_FPRIME2] != 0 or q[_I_FPRIME2_SELF] != 0:
-        raise Error("ValueError: " + where + ": fprime2 needs fprime (Halley's method uses both)")
+    # (as scipy: fprime2 without fprime, and x1 with it, are arguments of the methods that do not run, and are not read)
     var x1 = Float32(f[_F_X1])
-    var has_x1 = q[_I_X1_GIVEN] != 0
-    if has_x1 and method != ROOT_SECANT:
-        raise Error("ValueError: " + where + ": x1 is the secant method's second start; leave it out with fprime")
+    var has_x1 = q[_I_X1_GIVEN] != 0 and method == ROOT_SECANT
     if has_x1 and count > 1:
         raise Error("ValueError: " + where + ": x1 is one second start; give it with one x0")
     if has_x1 and _U(unsafe_from_address=a[0])[0] == x1:
         raise Error("ValueError: x1 and x0 must be different")
     var r = List[Float32](length=count * RR_LEN, fill=Float32(0))
-    _solve_open(plan, q, method, where, a[0], count, x1, has_x1, tol, f[_F_RTOL], maxiter, r)
+    _solve_open(plan, q, method, where, a[0], count, x1, has_x1, tol, f[_F_RTOL], maxiter, r, args)
     _ = len(plan)
     var root = f5_field("root", MEMBER_F32, shape, False)
     var dst = _U(unsafe_from_address=f5_addr(root))
@@ -600,14 +608,14 @@ def scalar_fn_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, resul
     elif operation == OPTIMIZE_FN_ROOT_SCALAR:
         _root_scalar(a, q, f, result)
     elif operation == OPTIMIZE_FN_BRENTQ:
-        _bracket_root("brentq", ROOT_BRENTQ, q, f, result)
+        _bracket_root("brentq", ROOT_BRENTQ, a, q, f, result)
     elif operation == OPTIMIZE_FN_BISECT:
-        _bracket_root("bisect", ROOT_BISECT, q, f, result)
+        _bracket_root("bisect", ROOT_BISECT, a, q, f, result)
     elif operation == OPTIMIZE_FN_BRENTH:
-        _bracket_root("brenth", ROOT_BRENTH, q, f, result)
+        _bracket_root("brenth", ROOT_BRENTH, a, q, f, result)
     elif operation == OPTIMIZE_FN_RIDDER:
-        _bracket_root("ridder", ROOT_RIDDER, q, f, result)
+        _bracket_root("ridder", ROOT_RIDDER, a, q, f, result)
     elif operation == OPTIMIZE_FN_TOMS748:
-        _bracket_root("toms748", ROOT_TOMS748, q, f, result)
+        _bracket_root("toms748", ROOT_TOMS748, a, q, f, result)
     else:
         _newton(a, q, f, result)

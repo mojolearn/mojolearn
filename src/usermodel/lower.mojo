@@ -604,10 +604,7 @@ def um_widen_plan(plan: List[Float32], wide: ProgramLiterals) -> List[UInt64]:
 
 def um_bind_first_input(plan: List[Float32], values: List[Float32], what: String) raises -> List[Float32]:
     """The plan with its FIRST input bound to `values` (lane w730: scipy.optimize.curve_fit's f(xdata, *params), whose
-    data is the first input and whose unknowns are the others): the input's words become constants, so an evaluation
-    loads and differentiates the remaining inputs only. The first input is the first value the lowering allocated
-    (scratch words 0 .. size - 1: `um_lower_record`), so every reference inside it becomes a constant reference and
-    every later scratch reference moves down by its size. Once per call: one copy of the plan and of the values."""
+    data is the first input and whose unknowns are the others): `_bind_inputs` of it. Once per call."""
     var n_in = um_plan_header(plan, UH_NIN)
     if n_in < 2:
         raise Error("ValueError: " + what + ": the program has one input; it needs the data as its first input and the "
@@ -616,6 +613,30 @@ def um_bind_first_input(plan: List[Float32], values: List[Float32], what: String
     if len(values) != size:
         raise Error("ValueError: " + what + ": the program's first input holds " + String(size) + " values, the data "
                     + String(len(values)))
+    return _bind_inputs(plan, 0, 1, size, values)
+
+
+def um_bind_last_inputs(plan: List[Float32], values: List[Float32], what: String) raises -> List[Float32]:
+    """The plan with its LAST inputs bound to `values` (lane w829: the args of scipy.optimize's f(x, *args), whose
+    variables come first), as many of them as hold that many values. Once per call."""
+    var first = um_plan_header(plan, UH_NIN)
+    var size = 0
+    while size < len(values) and first > 1:  # small-loop(the program's inputs, the last first)
+        first -= 1
+        size += um_plan_header(plan, uh_in_size(first))
+    if size != len(values):
+        raise Error("TypeError: " + what + ": args holds " + String(len(values)) + " numbers; they fill the program's "
+                    + "last inputs, whole, and leave the first one to the variables")
+    return _bind_inputs(plan, first, um_plan_header(plan, UH_NIN) - first, size, values)
+
+
+def _bind_inputs(plan: List[Float32], first: Int, inputs: Int, size: Int, values: List[Float32]) -> List[Float32]:
+    """The plan whose inputs first .. first + inputs - 1, `size` words in all, are constants: an evaluation loads and
+    differentiates the others only. The inputs are the first values the lowering allocated, in their order
+    (`um_lower_record`), so these are the scratch words low .. low + size - 1: a reference inside them becomes a constant
+    reference and every later scratch reference moves down by `size`. One copy of the plan and of the values."""
+    var n_in = um_plan_header(plan, UH_NIN)
+    var low = um_plan_header(plan, uh_in_slot(first))
     var n_const = um_plan_header(plan, UH_NCONST)
     var n_inst = um_plan_header(plan, UH_NINST)
     var at = um_plan_header(plan, UH_INST)
@@ -623,29 +644,29 @@ def um_bind_first_input(plan: List[Float32], values: List[Float32], what: String
     for s in range(n_inst):  # the program's instructions (lowering, once per call)
         var w = at + s * UI_WORDS
         bound[w + UI_DST] = int_word(word_int(plan[w + UI_DST]) - size)  # an instruction never writes an input
-        bound[w + UI_A] = int_word(_bound_ref(word_int(plan[w + UI_A]), size, n_const))
+        bound[w + UI_A] = int_word(_bound_ref(word_int(plan[w + UI_A]), low, size, n_const))
         if um_is_binary(word_int(plan[w + UI_OP])) or word_int(plan[w + UI_OP]) == UO_MATMUL:
-            bound[w + UI_B] = int_word(_bound_ref(word_int(plan[w + UI_B]), size, n_const))
+            bound[w + UI_B] = int_word(_bound_ref(word_int(plan[w + UI_B]), low, size, n_const))
     bound[UH_SLOTS] = int_word(max(um_plan_header(plan, UH_SLOTS) - size, 1))
     bound[UH_D] = int_word(um_plan_header(plan, UH_D) - size)
-    bound[UH_NIN] = int_word(n_in - 1)
-    for k in range(n_in - 1):  # the inputs that stay (the table's last pair is then unread: UH_INST does not move)
-        bound[uh_in_size(k)] = plan[uh_in_size(k + 1)]
-        bound[uh_in_slot(k)] = int_word(um_plan_header(plan, uh_in_slot(k + 1)) - size)
-    bound[UH_OUT] = int_word(_bound_ref(um_plan_header(plan, UH_OUT), size, n_const))
+    bound[UH_NIN] = int_word(n_in - inputs)
+    for k in range(first, n_in - inputs):  # the inputs after them (the table's last pairs are then unread: UH_INST does not move)
+        bound[uh_in_size(k)] = plan[uh_in_size(k + inputs)]
+        bound[uh_in_slot(k)] = int_word(um_plan_header(plan, uh_in_slot(k + inputs)) - size)
+    bound[UH_OUT] = int_word(_bound_ref(um_plan_header(plan, UH_OUT), low, size, n_const))
     bound[UH_NCONST] = int_word(n_const + size)
     for e in range(size):  # admission: the data's words, once per call
         bound.append(values[e])
     return bound^
 
 
-def _bound_ref(r: Int, size: Int, n_const: Int) -> Int:
-    """Reference r of a plan after its first `size` scratch words became the constants n_const .. n_const + size - 1
-    (a value's reference is always its first word: usermodel/words.mojo)."""
-    if r < 0:
+def _bound_ref(r: Int, low: Int, size: Int, n_const: Int) -> Int:
+    """Reference r of a plan after its scratch words low .. low + size - 1 became the constants n_const .. n_const + size
+    - 1 (a value's reference is always its first word: usermodel/words.mojo)."""
+    if r < low:
         return r
-    if r < size:
-        return -(n_const + r + 1)
+    if r < low + size:
+        return -(n_const + r - low + 1)
     return r - size
 
 

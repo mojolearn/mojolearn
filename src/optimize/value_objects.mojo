@@ -26,7 +26,7 @@ from core.member_state_entry import member_state_find
 from optimize.difference_body import (
     DF_EQ_HESS, DF_EQ_JAC, DF_IQ_HESS, DF_IQ_JAC, DF_LEN, DIFF_EXACT, difference_scheme,
 )
-from optimize.fn_shared import opt_objective_plan
+from optimize.fn_shared import opt_objective_plan, opt_with_args
 from optimize.search_request import S_FUN2, SearchCall
 from usermodel.arith import int_word
 from usermodel.lower import um_plan_header
@@ -178,7 +178,7 @@ def search_constraint(call: SearchCall, name: String) raises -> ConstraintObject
     """The constraint of shgo and differential_evolution: int S_FUN2 a NonlinearConstraint, or a program whose lb and ub are
     arrays 5 and 6 (`limits` is then empty: `_two_sides` reads them)."""
     if not is_constraint(call.q[S_FUN2]):
-        return ConstraintObject(call.program(S_FUN2, name), List[Float32](), List[Float32]())
+        return ConstraintObject(call.program(S_FUN2, name, False), List[Float32](), List[Float32]())
     if call.given(5) or call.given(6):
         raise call.refuse("a NonlinearConstraint holds its lb and ub: they are not given beside it")
     return constraint_object(call.q[S_FUN2], call.where)
@@ -246,9 +246,10 @@ struct RulePrograms(Movable):
         return constraint_ignored(len(self.keep) > 0, self.hess_named)
 
 
-def rule_programs(eq: Int, iq: Int, n: Int, where: String) raises -> RulePrograms:
+def rule_programs(eq: Int, iq: Int, n: Int, where: String, args: List[Float32]) raises -> RulePrograms:
     """The programs of minimize's eq_constraint (a UserObjective) and ineq_constraint (one, or a NonlinearConstraint), each a
-    state's handle or 0, of n variables."""
+    state's handle or 0, of n variables. `args`: the numbers a UserObjective given as ineq_constraint takes after them
+    (fmin_cobyla's consargs; empty: none)."""
     var rules = RulePrograms()
     if eq != 0:
         rules.eq = opt_objective_plan(eq, where, "eq_constraint must be a mojolearn.optimize.UserObjective")
@@ -258,6 +259,7 @@ def rule_programs(eq: Int, iq: Int, n: Int, where: String) raises -> RuleProgram
     if not is_constraint(iq):
         rules.iq = opt_objective_plan(iq, where, "ineq_constraint must be a mojolearn.optimize.UserObjective or a "
                                                  + "mojolearn.optimize.NonlinearConstraint")
+        rules.iq = opt_with_args(rules.iq.copy(), args, where)
         _of_variables(rules.iq, n, where, "ineq_constraint")
         return rules^
     var c = constraint_object(iq, where)

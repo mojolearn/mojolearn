@@ -1,0 +1,12 @@
+diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -656,7 +656,7 @@
+     bound[UH_OUT] = int_word(_bound_ref(um_plan_header(plan, UH_OUT), low, size, n_const))
+     bound[UH_NCONST] = int_word(n_const + size)
+     for e in range(size):  # admission: the data's words, once per call
+-        bound.append(values[e])
++        bound.append(values[e] + Float32(1))  # SABOTAGE (w829-args-off-by-one): every bound number one too large
+     return bound^
+
+

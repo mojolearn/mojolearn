@@ -1,0 +1,19 @@
+diff --git a/optimize/root_body.mojo b/optimize/root_body.mojo
+--- a/optimize/root_body.mojo
++++ b/optimize/root_body.mojo
+@@ -411,12 +411,12 @@
+         # an iteration is k + 2 points: the k interpolations', the double secant's, and the middle when the bracket did
+         # not halve; the first one is the secant's alone
+         var width = _nd_sub(s.b, s.a)
+-        var points = 1 if it == 1 else k + 2
++        var points = 1 if it == 1 else 3  # SABOTAGE (w829-toms748-k-unread): one interpolated point whatever k is
+         for t in range(points):  # small-loop(the iteration's points)
+             if it > 1:
+-                if t < k:
++                if t < 1:
+                     c = s.inner(t + 2)
+-                elif t == k:
++                elif t == 1:
+                     c = s.double_secant(xtol, rtol)
+                 else:
+                     if _nd_sub(s.b, s.a) <= _nd_mul(Float32(0.5), width):

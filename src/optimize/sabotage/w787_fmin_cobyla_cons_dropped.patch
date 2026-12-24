@@ -7,6 +7,6 @@ diff --git a/optimize/legacy_fn_entry.mojo b/optimize/legacy_fn_entry.mojo
      var o = _Older(call)
 -    o.solve.q[78] = call.q[S_FUN3]  # minimize's ineq_constraint
 +    # SABOTAGE (w787-fmin-cobyla-cons-dropped): minimize gets no ineq_constraint
+     o.solve.rule_args(call)
      o.solve.option("rhobeg", call.f[0])
      o.solve.option("tol", call.f[1])
-     o.solve.option("catol", call.f[2])

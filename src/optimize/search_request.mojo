@@ -5,9 +5,9 @@ optimize/search_fn_entry.mojo). Python-free, no state; every helper runs once pe
 
 THE REQUEST (descriptor; borrowed for the call), the layout of the optimize table's functions (optimize/fn_shared.mojo
 reads both):
-  addresses (SEARCH_FN_ADDRESSES): 0 .. 7 the arrays in the function's order; 8, 9 the options dict's numbers and keys;
-    11 the column's family table (the route row's companion: optimize/words.mojo), through which minimize's own
-    operations run
+  addresses (SEARCH_FN_ADDRESSES): 0 .. 6 the arrays in the function's order; 7 args (fn_shared.mojo `opt_args`);
+    8, 9 the options dict's numbers and keys; 11 the column's family table (the route row's companion:
+    optimize/words.mojo), through which minimize's own operations run
   ints (SEARCH_FN_INTS): k the rank of array k, 8 + 8 k .. 15 + 8 k its extents; 72, 73, 74 programs (UserObjective
     handles, 0: none); 75, 76 the seed and whether it was given; 77 the method; 78 full_output; 82, 83 the options'
     count and keys' bytes; 84 .. the function's own
@@ -17,7 +17,10 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_
 from core.result_array import result_notices_append
 from core.result_store import ResultArray, result_notice_at
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
-from optimize.fn_shared import OptOptions, opt_int, opt_objective_plan, opt_one_value, opt_options, opt_shape, opt_unknown
+from optimize.fn_shared import (
+    OptOptions, S_ARGS, opt_args, opt_int, opt_objective_plan, opt_one_value, opt_options, opt_shape, opt_unknown,
+    opt_with_args,
+)
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D, UH_NCONST, UH_NINST, UH_OUTN, UH_SLOTS
 
@@ -70,12 +73,18 @@ struct SearchCall(Movable):
     def refuse(self, text: String) -> Error:
         return Error("ValueError: " + self.where + ": " + text)
 
-    def program(self, slot: Int, name: String) raises -> List[Float32]:
-        """The plan of the UserObjective in int `slot`."""
+    def args(self) raises -> List[Float32]:
+        """scipy's args, the numbers every program of the call takes after its variables (empty: none)."""
+        return opt_args(self.a, self.q, self.f, S_ARGS)
+
+    def program(self, slot: Int, name: String, takes_args: Bool = True) raises -> List[Float32]:
+        """The plan of the UserObjective in int `slot`, args bound (`takes_args` False: a program that scipy does not hand
+        them to)."""
         if self.q[slot] == 0:
             raise Error("TypeError: " + self.where + ": no function: give " + name
                         + ", a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")
-        return opt_objective_plan(self.q[slot], self.where, name + " must be a mojolearn.optimize.UserObjective")
+        var plan = opt_objective_plan(self.q[slot], self.where, name + " must be a mojolearn.optimize.UserObjective")
+        return opt_with_args(plan^, self.args(), self.where) if takes_args else plan^
 
     def needs(self, name: String) raises:
         """A function that another entry will read is given: the refusal names this function and its parameter."""

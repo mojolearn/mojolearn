@@ -48,7 +48,9 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text  # lane w749: where the solve ran, said on a GPU library
-from optimize.fn_shared import opt_int, opt_objective_plan, opt_options, opt_shape, opt_where
+from optimize.fn_shared import (
+    I_ARGS, opt_args, opt_int, opt_objective_plan, opt_options, opt_shape, opt_where, opt_with_args,
+)
 from optimize.linalg_body import opt_cholesky, opt_dot, opt_sqrt
 from optimize.lsq_body import (
     LsqProblem, LsqAnswer, LsqSettings, lsq_lm, lsq_covariance, lsq_pseudo_covariance, lsq_active,
@@ -299,7 +301,8 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if q[_I_FUN] == 0:
         raise Error("TypeError: " + where + ": no function: give fun, a mojolearn.optimize.UserObjective over a saved "
                     + "mojolearn.ops program that answers the residual vector")
-    var plan = opt_objective_plan(q[_I_FUN], where, "fun must be a mojolearn.optimize.UserObjective")
+    var plan = opt_with_args(opt_objective_plan(q[_I_FUN], where, "fun must be a mojolearn.optimize.UserObjective"),
+                             opt_args(a, q, f, I_ARGS), where)
     var lm = q[_I_METHOD] == _LM
     if lm and q[_I_LOSS] != LOSS_LINEAR:
         raise Error("ValueError: method='lm' supports only 'linear' loss function.")

@@ -206,10 +206,10 @@
                               {"key": "user_objective_int_words", "dtype": "I64", "rows": 36, "cols": 0, "data": [1, 1, 1, 2, 1, 1, 2, 4, 3, 2, 0, -1, 0, 0, 4, 2, 1, 1, 0, 0, 15, 1, 2, 1, -1, 0, 12, 1, 3, 0, 1, 1, 4, 2, 1, 1]},
                               {"key": "user_objective_float_words", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.5]}, {"key": "user_objective_parameters", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, -2.0]}],
      "expect": [], "refusal": "ValueError: mojolearn.optimize.minimize: x0 holds 3 variables; the objective's program takes 2 (the words of its inputs)"},
-    {"function": "optimize.minimize", "fixture": "old test_optimize_usermodel test_refusals 'data arrays' (a UserObjective takes no args): optimize/optimize_fn_entry.mojo:1001-1007",
+    {"function": "optimize.minimize", "fixture": "lane w829 (was 'data arrays': a program took no args): args fill the program's last inputs, and this one has a single input, which is the variables'",
      "values": [], "arrays": [{"key": "x0", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 0.0]}, {"key": "args_0", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 0.0]},
                               {"key": "user_objective_int_words", "dtype": "I64", "rows": 36, "cols": 0, "data": [1, 1, 1, 2, 1, 1, 2, 4, 3, 2, 0, -1, 0, 0, 4, 2, 1, 1, 0, 0, 15, 1, 2, 1, -1, 0, 12, 1, 3, 0, 1, 1, 4, 2, 1, 1]},
                               {"key": "user_objective_float_words", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.5]}, {"key": "user_objective_parameters", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, -2.0]}],
-     "expect": [], "refusal": "ValueError: mojolearn.optimize.minimize: the objective takes 0 data arrays in args, got 1"}
+     "expect": [], "refusal": "TypeError: mojolearn.optimize.minimize: args holds 2 numbers; they fill the program's last inputs, whole, and leave the first one to the variables"}
   ]
 }

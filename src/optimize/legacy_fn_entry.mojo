@@ -241,12 +241,13 @@ def fmin_tnc_run(call: SearchCall) raises:
 
 def fmin_cobyla_run(call: SearchCall) raises:
     """scipy/optimize/_cobyla_py.py `fmin_cobyla` (lane w787): int 74 cons, whose every value must be at least 0, 85
-    maxfun; floats rhobeg, rhoend, catol. It answers x alone."""
+    maxfun; floats rhobeg, rhoend, catol; consargs (fn_shared.mojo A_RULE_ARGS). It answers x alone."""
     if call.q[S_FUN3] == 0:
         raise Error("TypeError: " + call.where + ": no constraint: give cons, a mojolearn.optimize.UserObjective over a "
                     + "saved mojolearn.ops program whose every value must be at least 0")
     var o = _Older(call)
     o.solve.q[78] = call.q[S_FUN3]  # minimize's ineq_constraint
+    o.solve.rule_args(call)
     o.solve.option("rhobeg", call.f[0])
     o.solve.option("tol", call.f[1])
     o.solve.option("catol", call.f[2])
@@ -344,7 +345,7 @@ def fminbound_run[DEVICE: Bool](call: SearchCall) raises:
     solve.lend(1, ends, List[Int](length=1, fill=2))
     solve.option("xatol", call.f[2])
     solve.option("maxiter", Float64(call.q[_I_MAXFUN]))
-    solve.minimize_scalar(call.q[S_FUN], _BOUNDED)
+    solve.minimize_scalar(call, call.q[S_FUN], _BOUNDED)
     _ = len(ends)
     var names: List[String] = ["x", "fun", "status", "nfev"]
     var renamed: List[String] = ["xopt", "fval", "ierr", "numfunc"]
@@ -359,7 +360,7 @@ def brent_run[DEVICE: Bool](call: SearchCall, golden: Bool) raises:
         solve.array(0, call, 0)
     solve.option("xtol", call.f[0])
     solve.option("maxiter", Float64(call.q[_I_MAXITER]))
-    solve.minimize_scalar(call.q[S_FUN], _GOLDEN if golden else _BRENT)
+    solve.minimize_scalar(call, call.q[S_FUN], _GOLDEN if golden else _BRENT)
     if golden:
         var names: List[String] = ["x", "fun", "nfev"]
         var renamed: List[String] = ["xmin", "fval", "funcalls"]
@@ -373,7 +374,7 @@ def brent_run[DEVICE: Bool](call: SearchCall, golden: Bool) raises:
 def bracket_run[DEVICE: Bool](call: SearchCall) raises:
     """Floats 0 xa, 1 xb, 2 grow_limit; int 84 maxiter. A host function on every column, as minimize_scalar is: each
     evaluation of one number chooses the next (`SearchNotes.scalar_on_host`)."""
-    var plan = _plan_of(call.q[S_FUN], "func", call.where)
+    var plan = _plan_of(call.q[S_FUN], "func", call.where, call.args())
     if call.q[_I_MAXITER] < 0:
         raise call.refuse("maxiter must be nonnegative, got " + String(call.q[_I_MAXITER]))
     if not (call.f[2] > 0.0):
