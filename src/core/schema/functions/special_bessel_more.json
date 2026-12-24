@@ -170,7 +170,7 @@
     },
     {
       "name": "y0_zeros",
-      "doc": "The first nt real zeros of Y_0 and the derivative Y_0' at each, two complex128 arrays, as SciPy returns them (scipy.special.y0_zeros). Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).",
+      "doc": "The first nt zeros of Y_0, the real ones or with complex=True those above the negative axis, and the derivative Y_0' = -Y_1 at each, two complex128 arrays (scipy.special.y0_zeros). The second array has the opposite sign to SciPy's, which documents Y_0' and returns Y_1. Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).",
       "signature": ["nt", "complex", "*", "device"], "entry": {"operation": 124}, "arrays": ["nt"], "params": ["complex", "device"],
       "outputs": [
         {"name": "z0n", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros, (nt,), with imaginary parts 0."},
