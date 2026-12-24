@@ -1,0 +1,106 @@
+{
+  "module": "interpolate",
+  "source": "lane w806 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.interpolate still absent): scipy.interpolate 1.18.1's AAA (_bary_rational.py), as an object over the functions it calls.",
+  "note": "interpolate/aaa_entry.mojo over interpolate/aaa_run.mojo, behind interpolate_functions.json's entry and request. Word 72 + k is the dtype of array k: real numbers or complex128.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.interpolate.functions.v1", "host": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "device": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 80, "floats": 8},
+      "entry_result": true,
+      "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "a0": {"role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 72}, "dtype_text": "TypeError: mojolearn.interpolate.{fn}: an array of dtype code {dtype} is not a number array", "doc": "The points of the data, (m,), real or complex, in any order."},
+      "a1": {"role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 73}, "dtype_text": "TypeError: mojolearn.interpolate.{fn}: an array of dtype code {dtype} is not a number array", "doc": "The data there, (m,), real or complex; a value that is not finite is left out."},
+      "a2": {"role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 74}, "dtype_text": "TypeError: mojolearn.interpolate.{fn}: an array of dtype code {dtype} is not a number array", "doc": "The support points."},
+      "a3": {"role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 75}, "dtype_text": "TypeError: mojolearn.interpolate.{fn}: an array of dtype code {dtype} is not a number array", "doc": "The values at them."},
+      "a4": {"role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 76}, "dtype_text": "TypeError: mojolearn.interpolate.{fn}: an array of dtype code {dtype} is not a number array", "doc": "The weights."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "tol": {"type": "number", "default": 1e-13, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: a tolerance must be a real number, got {repr}", "TypeError: mojolearn.interpolate: a tolerance must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "A pole goes where its residue over its distance to the data is below this times the geometric mean of |y|."}
+    }
+  },
+  "functions": [
+    {
+      "name": "aaa_fit",
+      "doc": "What SciPy's AAA(x, y, rtol=, max_terms=, clean_up=, clean_up_tol=) makes of data once: a rational function in barycentric form, sum of w_j f_j / (z - z_j) over the sum of w_j / (z - z_j). The support points z_j are taken from the data one a step, each where the approximation so far misses y the most (the first of equals; at the start the mean of y), and the weights w are the right singular vector of the smallest singular value of the matrix (y_i - f_j) / (x_i - z_j) over the other points. The steps end when the largest miss is at most rtol times the largest |y|, or at max_terms with a warning. A weight's sign is this library's choice, which changes no value. clean_up takes spurious poles away once, as aaa_clean_up does, with a warning that counts them. The choice of points is one chain; each step runs in parallel over the data. The answer is real where x and y are. float64, the same bits on every device. Example: of 1 / (x - 2) at five points of [-1, 1] two support points are enough, and the one pole is 2.",
+      "signature": ["x", "y", "*", "rtol", "max_terms", "clean_up", "clean_up_tol", "device"],
+      "entry": {"operation": 92},
+      "arrays": [{"like": "a0", "name": "x"}, {"like": "a1", "name": "y"}],
+      "params": [
+        {"name": "rtol", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"64": 0}}, {"accept": "number", "words": {"80": "value", "64": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: rtol takes a number or None, got {repr}", "TypeError: mojolearn.interpolate: rtol takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The largest miss allowed, relative to the largest |y|; None is 2.22e-16 to the power 0.75."},
+        {"name": "max_terms", "type": "number", "default": 100, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: max_terms must be an int, got float", "TypeError: mojolearn.interpolate: max_terms must be an int, got bool", "TypeError: mojolearn.interpolate: max_terms must be an int, got str", "TypeError: mojolearn.interpolate: max_terms must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most support points."},
+        {"name": "clean_up", "type": "truthy", "default": true, "pack": {"int": 66}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether spurious poles are taken away."},
+        {"like": "tol", "name": "clean_up_tol", "pack": {"float": 1}},
+        "device"],
+      "outputs": [
+        {"name": "support_points", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The support points, in the order they were taken; float64 where the data are real."},
+        {"name": "support_values", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The data there."},
+        {"name": "weights", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The weights."},
+        {"name": "errors", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The largest miss after each step."}]
+    },
+    {
+      "name": "aaa_evaluate",
+      "doc": "The values of a rational function in barycentric form at points z of any shape, what SciPy's AAA computes when called: at a support point its value, at infinity the sum of w f over the sum of w, NaN at NaN. One thread a point on the GPU. Example: with the support points 0 and 1, the values -0.5 and -1 and the weights 2 and -1 (1 / (z - 2)) it is 1 at 3.",
+      "signature": ["z", "support_points", "support_values", "weights", "*", "device"],
+      "entry": {"operation": 93},
+      "arrays": [{"like": "a0", "name": "z", "doc": "The points asked for, real or complex, any shape."}, {"like": "a1", "name": "support_points", "doc": "The support points."}, {"like": "a2", "name": "support_values", "doc": "The values at them."}, {"like": "a3", "name": "weights", "doc": "The weights."}],
+      "params": ["device"],
+      "outputs": [{"name": "r", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The values, of z's shape; float64 where every argument is real."}]
+    },
+    {
+      "name": "aaa_poles",
+      "doc": "The poles of a rational function in barycentric form, SciPy's AAA.poles(): the finite zeros of the sum of w_j / (z - z_j), complex128, in the order of their real parts, then of their imaginary ones. A zero at infinity (SciPy's generalized eigenvalue problem can answer an enormous number for it) is left out. Example: the support points 0 and 1 with the weights 2 and -1 have the pole 2.",
+      "signature": ["support_points", "weights", "*", "device"],
+      "entry": {"operation": 94},
+      "arrays": [{"like": "a0", "name": "support_points", "doc": "The support points."}, {"like": "a1", "name": "weights", "doc": "The weights."}],
+      "params": ["device"],
+      "outputs": [{"name": "poles", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The poles."}]
+    },
+    {
+      "name": "aaa_residues",
+      "doc": "The residues of a rational function in barycentric form at its poles, in aaa_poles' order, SciPy's AAA.residues(): the numerator there over the derivative of the denominator. Example: 1 / (z - 2), the support points 0 and 1, the values -0.5 and -1, the weights 2 and -1, has the residue 1.",
+      "signature": ["support_points", "support_values", "weights", "*", "device"],
+      "entry": {"operation": 95},
+      "arrays": [{"like": "a0", "name": "support_points", "doc": "The support points."}, {"like": "a1", "name": "support_values", "doc": "The values at them."}, {"like": "a2", "name": "weights", "doc": "The weights."}],
+      "params": ["device"],
+      "outputs": [{"name": "residues", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The residues."}]
+    },
+    {
+      "name": "aaa_roots",
+      "doc": "The zeros of a rational function in barycentric form, SciPy's AAA.roots(): the finite zeros of the sum of w_j f_j / (z - z_j), complex128, ordered as aaa_poles'. A zero at infinity is left out. Example: the support points 0 and 1, the values 1 and -1 and the weights 1 and -1 have the zero 0.5.",
+      "signature": ["support_points", "support_values", "weights", "*", "device"],
+      "entry": {"operation": 96},
+      "arrays": [{"like": "a0", "name": "support_points", "doc": "The support points."}, {"like": "a1", "name": "support_values", "doc": "The values at them."}, {"like": "a2", "name": "weights", "doc": "The weights."}],
+      "params": ["device"],
+      "outputs": [{"name": "roots", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The zeros."}]
+    },
+    {
+      "name": "aaa_clean_up",
+      "doc": "A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest support point is taken away, and the weights of the others are found again from the data. A warning counts them; without one the approximation comes back as it was. Example: the support points 0 and 1 of 1 / (x - 2) stay: its one pole has the residue 1.",
+      "signature": ["x", "y", "support_points", "support_values", "weights", "cleanup_tol", "*", "device"],
+      "entry": {"operation": 97},
+      "arrays": [{"like": "a0", "name": "x"}, {"like": "a1", "name": "y"}, {"like": "a2", "name": "support_points"}, {"like": "a3", "name": "support_values"}, {"like": "a4", "name": "weights"}],
+      "params": [{"like": "tol", "name": "cleanup_tol"}, "device"],
+      "outputs": [
+        {"name": "support_points", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The support points left; float64 where every argument is real."},
+        {"name": "support_values", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The values at them."},
+        {"name": "weights", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The weights."}]
+    }
+  ],
+  "objects": [
+    {
+      "name": "AAA", "signature": ["x", "y", "*", "rtol", "max_terms", "clean_up", "clean_up_tol", "device"], "fit": "aaa_fit", "keeps": ["support_points", "support_values", "weights", "errors"],
+      "doc": "A rational approximation of real or complex data by the AAA algorithm, SciPy's AAA(x, y, rtol=, max_terms=, clean_up=, clean_up_tol=), with its support_points, support_values, weights and errors. Called with points it gives the values. clean_up changes the object. It holds the data for that.",
+      "methods": [
+        {"name": "__call__", "function": "aaa_evaluate", "signature": ["z"]},
+        {"name": "poles", "function": "aaa_poles", "signature": []},
+        {"name": "residues", "function": "aaa_residues", "signature": []},
+        {"name": "roots", "function": "aaa_roots", "signature": []},
+        {"name": "clean_up", "function": "aaa_clean_up", "signature": ["cleanup_tol"], "answers": "AAA", "in_place": true}
+      ]
+    }
+  ]
+}
