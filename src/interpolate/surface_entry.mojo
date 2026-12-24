@@ -287,7 +287,7 @@ def fn_smooth_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rai
     var fit = SurfaceFit[DEVICE](points^, Ball(False), kx, ky, f[1])
     var none = List[Float64]()
     var made = smooth_surface(fit, _ends(box[0], box[1], kx, none), _ends(box[2], box[3], ky, none), s,
-                              max(kx + 1 + root, 2 * kx + 3), max(ky + 1 + root, 2 * ky + 3))
+                              max(kx + 1 + root, 2 * (kx + 1)), max(ky + 1 + root, 2 * (ky + 1)))
     _undetermined(made, where)
     var fields = _answer(made, kx, ky, False)
     _warned(fields, made, where)

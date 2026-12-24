@@ -44,7 +44,7 @@ from signal.more_request import (
 )
 from signal.peaks_fn import extremes, peaks_found, prominences_of, widths_of
 from signal.result_put import put_i64, put_vector
-from signal.samples_cells import EDGE_MIRROR, SA_SAVGOL
+from signal.samples_cells import EDGE_SYMMETRIC, SA_SAVGOL
 from signal.samples_fn_entry import samples_of
 from signal.samples_run import SampleTables, samples_list, samples_run, samples_words
 from signal.sampled_run import overlap_holds
@@ -172,10 +172,11 @@ def _sepfir2d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var dst = out.alloc(0, x.dims)
     if rows * cols == 0:
         return out^
-    var row_words: List[Int64] = [Int64(cols), 1, Int64(len(hrow)), Int64(EDGE_MIRROR)]
+    # beyond an edge scipy's filter reads the edge sample again: x(-1) = x(0)
+    var row_words: List[Int64] = [Int64(cols), 1, Int64(len(hrow)), Int64(EDGE_SYMMETRIC)]
     var t = SampleTables(samples_of(x), _reversed_row(hrow), _none(), row_words^)
     var middle = samples_list[SA_SAVGOL, 1, DEVICE](t, rows * cols, 8 * len(hrow))
-    var col_words: List[Int64] = [Int64(rows), Int64(cols), Int64(len(hcol)), Int64(EDGE_MIRROR)]
+    var col_words: List[Int64] = [Int64(rows), Int64(cols), Int64(len(hcol)), Int64(EDGE_SYMMETRIC)]
     var t2 = SampleTables(middle^, _reversed_row(hcol), _none(), col_words^)
     if single:
         samples_run[SA_SAVGOL, DType.uint32, 1, DEVICE](t2, rows * cols, 8 * len(hcol), dst)

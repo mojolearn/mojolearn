@@ -78,7 +78,7 @@
     },
     {
       "name": "smooth_bivariate_spline_fit",
-      "doc": "What SciPy's SmoothBivariateSpline(x, y, z, w, bbox, kx, ky, s, eps) makes of scattered points once: the smoothing surface of bisplrep (its text states the rule of the knots) with s by default the number of points, right where 1 / w is the standard deviation of the data. A warning says when s was not reached. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.",
+      "doc": "What SciPy's SmoothBivariateSpline(x, y, z, w, bbox, kx, ky, s, eps) makes of scattered points once: the smoothing surface of bisplrep (its text states the rule of the knots) with s by default the number of points, right where 1 / w is the standard deviation of the data. Each axis has at most kx + 1 + sqrt(m / 2) knots, the ends' 2 (kx + 1) among them, as SciPy's: a bicubic surface has none inside below 50 points. A warning says when s was not reached; the least-squares surface on the knots there are is then the answer. Example: the four corners of the unit square with the data 0, 1, 2, 3, kx=ky=1 and s=0 give the coefficients 0, 1, 2, 3.",
       "signature": ["x", "y", "z", "w", "bbox", "kx", "ky", "s", "eps", "*", "device"],
       "entry": {"operation": 68},
       "arrays": [{"like": "a0", "name": "x"}, {"like": "a1", "name": "y"}, {"like": "a2", "name": "z"}, {"like": "a3", "name": "w", "optional": true}, {"like": "a4", "name": "bbox", "optional": true, "doc": "The rectangle [xb, xe, yb, ye]; None, or a NaN in the place of an end, is the data's."}],

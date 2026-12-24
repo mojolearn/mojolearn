@@ -614,10 +614,9 @@ point outside has no nearest simplex). Not taken: NearestNDInterpolator's `tree_
 rows, which its device build uploads). It goes when the search takes a device buffer: one more form of
 `space_tree_build_device` and `space_tree_knn_device_into`, and the cast is then a cell of this family.
 (8) (written by lane w806, not run: `interpn(method='splinef2d')`.)
-(9) Seven verify lanes of `src/core/schema/verify_lanes.d/oracle_w809.json` hold a marker `FILL scipy ..` in the place of
-their values: the generator refuses the file until the orchestrator has printed them from SciPy 1.18.1 (the expressions and
-their imports: `~/mojolearn-evidence/w809/oracle.txt`, lane w809). `identity.oracle.sepfir2d.edges` decides one open
-question: this library mirrors `signal.sepfir2d` about its edge samples, and SciPy's compiled filter may repeat them.
+(9) One verify lane of `src/core/schema/verify_lanes.d/oracle_w809.json`, `identity.oracle.smooth-bivariate.smoothed`,
+holds a marker `FILL scipy ..` in the place of its values: the generator refuses the file until the orchestrator has printed
+them from SciPy 1.18.1 (the expression and its imports: the end of `~/mojolearn-evidence/w809/oracle.txt`, lane w809).
 
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 
