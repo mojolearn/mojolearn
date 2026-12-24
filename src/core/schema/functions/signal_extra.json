@@ -1,7 +1,7 @@
 {
   "module": "signal",
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.signal still absent): scipy.signal 1.18.1's iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj, abcd_normalize, choose_conv_method, czt_points, gauss_spline, vectorstrength, cspline1d, cspline1d_eval, qspline1d, qspline1d_eval, cspline2d, qspline2d, spline_filter, symiirorder1, symiirorder2, whittaker_henderson, firwin_2d, dfreqresp, dbode and find_peaks_cwt, with SciPy's names, argument order, defaults and return forms.",
-  "note": "ONE ENTRY, signal/extra_fn_entry.mojo signal_extra_fn_v1 (table mojolearn.signal.extra.v1), one instance per column, over the request of signal/more_request.mojo (arrays 0 .. 5, lists at addresses 6 .. 10, text at 11, words from int 70). The spline filters, the smoother, the wavelet rows and the periods are one cell a line or a point (signal/line_cells.mojo), a line's recursion one chain on its own thread; the single filters are host arithmetic on their own few numbers. Not here, and why: BadCoefficients is a warning class.",
+  "note": "ONE ENTRY, signal/extra_fn_entry.mojo signal_extra_fn_v1 (table mojolearn.signal.extra.v1), one instance per column, over the request of signal/more_request.mojo (arrays 0 .. 5, lists at addresses 6 .. 10, text at 11, words from int 70). The spline filters, the smoother, the wavelet rows and the periods are one cell a line or a point (signal/line_cells.mojo), a line's recursion one chain on its own thread; the points of a transform and the taps of a filter of two dimensions one cell each (signal/more_cells.mojo); the single filters and a window's dual are host arithmetic on their own few numbers, their rows \"devices\": [\"cpu\"]. Not here, and why: BadCoefficients is a warning class.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -20,7 +20,7 @@
       "s4": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 58}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of system of dtype code {dtype} is not a number array", "python_tuple": {"param": "system", "item": 4}, "doc": "The fifth item of (A, B, C, D, dt): dt."}
     },
     "params": {
-      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device. The single filters, findfreqs, band_stop_obj and closest_STFT_dual_window are small computations on a filter's or a window's own numbers and run on the CPU: None or 'cpu'; 'gpu' is refused."},
       "fs": {"type": "number", "default": 2.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: fs must be a real number, got {repr}", "ValueError: Sampling frequency cannot be none."], "stage": "construct", "value": "float", "doc": "The sampling frequency."},
       "w0": {"type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: w0 must be a real number, got {repr}", "TypeError: mojolearn.signal: w0 must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The frequency to remove or keep, in fs's units."},
       "Q": {"type": "number", "default": null, "required": true, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: Q must be a real number, got {repr}", "TypeError: mojolearn.signal: Q must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The quality factor: w0 over the width at -3 dB."},
@@ -36,21 +36,21 @@
       "name": "iirnotch",
       "doc": "A second-order filter that removes one frequency (scipy.signal.iirnotch): (b, a). float64, the same on every machine. Raises ValueError when w0 is not between 0 and fs / 2. Example: iirnotch(0.5, 1) is ([0.5, 0, 0.5], [1, 0, 0]).",
       "signature": ["w0", "Q", "fs", "*", "device"], "fixed": [{"int": 70, "value": 1}],
-      "entry": {"operation": 0}, "arrays": [], "params": ["w0", "Q", "fs", "device"],
+      "devices": ["cpu"], "entry": {"operation": 0}, "arrays": [], "params": ["w0", "Q", "fs", "device"],
       "outputs": [{"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The numerator."}, {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The denominator."}]
     },
     {
       "name": "iirpeak",
       "doc": "A second-order filter that keeps one frequency (scipy.signal.iirpeak): (b, a). float64, the same on every machine. Example: iirpeak(0.5, 1) is ([0.5, 0, -0.5], [1, 0, 0]).",
       "signature": ["w0", "Q", "fs", "*", "device"], "fixed": [{"int": 70, "value": 1}],
-      "entry": {"operation": 1}, "arrays": [], "params": ["w0", "Q", "fs", "device"],
+      "devices": ["cpu"], "entry": {"operation": 1}, "arrays": [], "params": ["w0", "Q", "fs", "device"],
       "outputs": [{"name": "b", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The numerator."}, {"name": "a", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The denominator."}]
     },
     {
       "name": "iircomb",
       "doc": "A comb filter that removes ('notch') or keeps ('peak') w0 and its multiples (scipy.signal.iircomb): (b, a). fs must be a multiple of w0. pass_zero sets the comb's teeth at 0 or between. float64, the same on every machine. Example: iircomb(0.5, 2) has b [0.5, 0, 0, 0, -0.5] and a [1, 0, 0, 0, 0].",
       "signature": ["w0", "Q", "ftype", "fs", "*", "pass_zero", "device"], "fixed": [{"int": 70, "value": 1}],
-      "entry": {"operation": 2}, "arrays": [],
+      "devices": ["cpu"], "entry": {"operation": 2}, "arrays": [],
       "params": ["w0", "Q",
         {"name": "ftype", "type": "enum", "default": "notch", "fold": "lower", "pack": {"int": 71}, "spellings": {"notch": 0, "peak": 1}, "enum_text": "ValueError: ftype must be either notch or peak.", "kind_texts": ["ValueError: ftype must be either notch or peak.", "ValueError: ftype must be either notch or peak.", "ValueError: ftype must be either notch or peak.", "", "ValueError: ftype must be either notch or peak."], "stage": "construct", "value": "str", "doc": "'notch' or 'peak'."},
         "fs",
@@ -63,7 +63,7 @@
       "name": "gammatone",
       "doc": "A gammatone filter, a model of the ear's response at one frequency (scipy.signal.gammatone): (b, a), of gain 1 there. ftype 'fir' samples the impulse response (order 4 and 0.015 fs taps, at least 15, when not given), 'iir' is Slaney's fourth-order digital filter, which has no order or numtaps to choose: giving one is a warning. float64, the same on every machine.",
       "signature": ["freq", "ftype", "order", "numtaps", "fs", "*", "device"],
-      "entry": {"operation": 3}, "arrays": [],
+      "devices": ["cpu"], "entry": {"operation": 3}, "arrays": [],
       "params": [
         {"name": "freq", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: freq must be a real number, got {repr}", "TypeError: mojolearn.signal: freq must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The center, in fs's units."},
         {"name": "ftype", "type": "enum", "default": null, "required": true, "fold": "lower", "pack": {"int": 71}, "spellings": {"fir": 0, "iir": 1}, "enum_text": "ValueError: ftype must be either fir or iir.", "kind_texts": ["ValueError: ftype must be either fir or iir.", "ValueError: ftype must be either fir or iir.", "ValueError: ftype must be either fir or iir.", "", "ValueError: ftype must be either fir or iir."], "stage": "construct", "value": "str", "doc": "'fir' or 'iir'."},
@@ -78,7 +78,7 @@
       "name": "findfreqs",
       "doc": "N frequencies that show an analog filter's response, equally spaced by their logarithms around its poles and zeros (scipy.signal.findfreqs), the ones freqs takes on its own. Example: findfreqs([1], [1, 1], 3) is [0.01, 0.316, 10].",
       "signature": ["num", "den", "N", "kind", "*", "device"],
-      "entry": {"operation": 4},
+      "devices": ["cpu"], "entry": {"operation": 4},
       "arrays": [{"like": "first_number", "name": "num", "doc": "The numerator's coefficients, the highest power first, or the zeros."}, {"like": "second_number", "name": "den", "doc": "The denominator's coefficients, or the poles."}],
       "params": [
         {"name": "N", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "How many frequencies."},
@@ -90,7 +90,7 @@
       "name": "band_stop_obj",
       "doc": "The order, as a fraction, that a band-stop filter needs when one edge of its pass band moves to wp (scipy.signal.band_stop_obj), the quantity the order functions make least. Example: band_stop_obj(2, 1, [1, 3], [0.5, 4], 3, 30, 'butter') is -2.7585.",
       "signature": ["wp", "ind", "passb", "stopb", "gpass", "gstop", "type", "*", "device"],
-      "entry": {"operation": 5}, "arrays": [],
+      "devices": ["cpu"], "entry": {"operation": 5}, "arrays": [],
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],
       "params": [
         {"name": "wp", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: wp must be a real number, got {repr}", "TypeError: mojolearn.signal: wp must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The edge's new place."},
@@ -322,7 +322,7 @@
       "name": "closest_STFT_dual_window",
       "doc": "The dual window of a short-time Fourier transform closest to a wished one (scipy.signal.closest_STFT_dual_window): of the windows that undo win at the step hop, the one with the least squared difference from desired_dual (None: ones), or with scaled=True from its best multiple. Returns (dual_win, alpha), alpha being that factor, 1 without scaling. A window whose steps add up to a constant answers ones. float64, complex128 for a complex window. Example: closest_STFT_dual_window([0.5, 1, 0.5, 0], 2) is ([1, 1, 1, 1], 1).",
       "signature": ["win", "hop", "desired_dual", "*", "scaled", "device"],
-      "entry": {"operation": 26},
+      "devices": ["cpu"], "entry": {"operation": 26},
       "arrays": [
         {"like": "first_number", "name": "win", "doc": "The window, 1-D, real or complex."},
         {"like": "second_number", "name": "desired_dual", "optional": true, "doc": "The wished window, win's length; None is ones."}],

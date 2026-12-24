@@ -28,6 +28,60 @@ ImportedTreeModel.predict	route_gpu	xtrees/glue_runs.mojo:1607
 table:mojolearn.msel.cv.v1	gpu	The cross-validation tools run the search on the estimator's own route, each fit and score on the estimator state's column (model_selection/function_rows_misca.mojo note).
 table:mojolearn.import.formats.v1	gpu	A manifest of what Mojolearn imports: host code with no data to compute on, the same on every column (formats/function_rows_formats.mojo note).
 table:mojolearn.gbdt.autorate.v1	gpu	One scalar formula (catboost_auto_learning_rate) with no data array to compute on: host code, the same on every column (gbdt/function_rows_p3gbdt.mojo note).
+# lane w830 (2026-12-24): functions of a few numbers whose rows say "devices": ["cpu"]: a GPU library hands the call to
+# the CPU library beside it and refuses device='gpu' in words (capi/mojolearn_core_capi.mojo `_named_gpu_absent`)
+signal.iirfilter	gpu	A filter's own few numbers in one chain of float64 steps; no array of data (signal/analog_design.mojo).
+signal.ellip	gpu	A filter's own few numbers in one chain of float64 steps; no array of data (signal/analog_design.mojo).
+signal.bessel	gpu	A filter's own few numbers in one chain of float64 steps; no array of data (signal/analog_design.mojo).
+signal.iirdesign	gpu	A filter's own few numbers in one chain of float64 steps; no array of data (signal/analog_design.mojo).
+signal.buttord	gpu	One order from four edges; no array of data (signal/analog_design.mojo).
+signal.cheb1ord	gpu	One order from four edges; no array of data (signal/analog_design.mojo).
+signal.cheb2ord	gpu	One order from four edges; no array of data (signal/analog_design.mojo).
+signal.ellipord	gpu	One order from four edges; no array of data (signal/analog_design.mojo).
+signal.buttap	gpu	A prototype's few roots; no array of data (signal/analog_design.mojo).
+signal.cheb1ap	gpu	A prototype's few roots; no array of data (signal/analog_design.mojo).
+signal.cheb2ap	gpu	A prototype's few roots; no array of data (signal/analog_design.mojo).
+signal.ellipap	gpu	A prototype's few roots; no array of data (signal/analog_design.mojo).
+signal.besselap	gpu	A prototype's few roots, each found from the ones before; no array of data (signal/analog_design.mojo).
+signal.bilinear	gpu	A filter's few coefficients in another form; no array of data (signal/analog_design.mojo).
+signal.lp2lp	gpu	A filter's few coefficients in another form; no array of data (signal/analog_design.mojo).
+signal.lp2hp	gpu	A filter's few coefficients in another form; no array of data (signal/analog_design.mojo).
+signal.lp2bp	gpu	A filter's few coefficients in another form; no array of data (signal/analog_design.mojo).
+signal.lp2bs	gpu	A filter's few coefficients in another form; no array of data (signal/analog_design.mojo).
+signal.bilinear_zpk	gpu	A filter's few roots in another form; no array of data (signal/analog_design.mojo).
+signal.lp2lp_zpk	gpu	A filter's few roots in another form; no array of data (signal/analog_design.mojo).
+signal.lp2hp_zpk	gpu	A filter's few roots in another form; no array of data (signal/analog_design.mojo).
+signal.lp2bp_zpk	gpu	A filter's few roots in another form; no array of data (signal/analog_design.mojo).
+signal.lp2bs_zpk	gpu	A filter's few roots in another form; no array of data (signal/analog_design.mojo).
+signal.kaiserord	gpu	Two numbers from two numbers; no array of data (signal/filters_fn_entry.mojo).
+signal.kaiser_beta	gpu	One number from one number; no array of data (signal/filters_fn_entry.mojo).
+signal.kaiser_atten	gpu	One number from two numbers; no array of data (signal/filters_fn_entry.mojo).
+signal.tf2zpk	gpu	A filter's few coefficients in another form; no array of data (signal/filter_forms.mojo).
+signal.tf2sos	gpu	A filter's few coefficients in another form; no array of data (signal/filter_forms.mojo).
+signal.sos2zpk	gpu	A filter's few coefficients in another form; no array of data (signal/filter_forms.mojo).
+signal.tf2ss	gpu	A filter's few coefficients in another form; no array of data (signal/filter_forms.mojo).
+signal.ss2tf	gpu	A system's few numbers in another form; no array of data (signal/filter_forms.mojo).
+signal.zpk2ss	gpu	A filter's few roots in another form; no array of data (signal/filter_forms.mojo).
+signal.ss2zpk	gpu	A system's few numbers in another form; no array of data (signal/filter_forms.mojo).
+signal.normalize	gpu	A filter's few coefficients over the first; no array of data (signal/filter_forms.mojo).
+signal.residue	gpu	The partial fractions of a filter's few coefficients; no array of data (signal/filter_forms.mojo).
+signal.residuez	gpu	The partial fractions of a filter's few coefficients; no array of data (signal/filter_forms.mojo).
+signal.invres	gpu	The partial fractions of a filter's few coefficients; no array of data (signal/filter_forms.mojo).
+signal.invresz	gpu	The partial fractions of a filter's few coefficients; no array of data (signal/filter_forms.mojo).
+signal.unique_roots	gpu	The groups of a filter's few roots, each root placed after the ones before it (signal/filter_forms.mojo).
+signal.lfiltic	gpu	A filter's few first states; no array of data (signal/filter_forms.mojo).
+signal.iirnotch	gpu	A second-order filter's six numbers (signal/extra_design.mojo).
+signal.iirpeak	gpu	A second-order filter's six numbers (signal/extra_design.mojo).
+signal.iircomb	gpu	A comb's four numbers and its zeros (signal/extra_design.mojo).
+signal.gammatone	gpu	One filter's own few numbers (signal/extra_design.mojo).
+signal.findfreqs	gpu	N equally spaced exponents around a filter's few roots (signal/samples_fn_entry.mojo `analog_frequencies`).
+signal.band_stop_obj	gpu	One number from a filter's edges (signal/extra_design.mojo).
+signal.closest_STFT_dual_window	gpu	A window's own samples, a few thousand at most, summed at a few steps; five passes that each read the last one's answer (signal/dual_window.mojo).
+signal.correlation_lags	gpu	A run of whole numbers; no arithmetic on data (signal/samples_fn_entry.mojo `_lags`).
+signal.savgol_coeffs	gpu	One window's weights from a three-term recurrence over the degree (signal/samples_fn_entry.mojo `savgol_row`).
+signal.cont2discrete	gpu	A system's few numbers through one matrix exponential or solve (signal/lti_fn.mojo `to_discrete`).
+integrate.newton_cotes	gpu	A rule's few weights by one small elimination (optimize/quad_rules.mojo).
+integrate.lebedev_rule	gpu	A table of constants written out by its symmetries (optimize/lebedev_table.mojo).
 # (round 2: the h5ad, medimage, byte_lm, nmtran and verify_commands tables' rows were removed: their schema names an
 # `entry.device` body, which the audit reads as their GPU route, so the rows were stale)
 # lane leftovers-b (2026-12-08): the arms of the new Mojo drivers, declared so the next run counts them whatever the

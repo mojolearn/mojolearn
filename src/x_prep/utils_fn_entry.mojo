@@ -41,9 +41,11 @@ from core.fn_entry_kit import (
 from core.fn_words import fn_word_int
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_abi import MemberMatrix
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
 from core.member_labels import MEMBER_LABELS_TEXT
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.sparse_admit import SPARSE_COO, sparse_admit_csr32, sparse_desc_read
@@ -1222,7 +1224,7 @@ def _moved[T: DType](src: Int, dst: Int, count: Int, places: List[Int]):
 def _swap(columns: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """`inplace_swap_row(X, m, n)` / `inplace_swap_column(X, m, n)`: the CSR matrix with two of its rows, or columns,
     exchanged, its values the caller's own words in the caller's dtype. Nothing is computed: the entries of a host matrix
-    are put in another order, on the host on every column. The entries keep their order inside a row, as scikit-learn's."""
+    are put in another order, on the host on every column, which a GPU library says in a notice. The entries keep their order inside a row, as scikit-learn's."""
     var who = String("inplace_swap_column" if columns else "inplace_swap_row")
     if (q[_Q_DTYPE] & MEMBER_LAYOUT_SPARSE) == 0:
         raise Error("TypeError: Expected a CSR or CSC sparse matrix, got a dense array. (" + who + ")")
@@ -1279,6 +1281,10 @@ def _swap(columns: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     else:
         raise Error("TypeError: " + who + ": the matrix' values are float32, float64, int32 or int64")
     fields.alloc_ints(3, [2], [rows, cols])
+    comptime if HOST_RAN_REPORTS:
+        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("utils.sparsefuncs." + who,
+            String("the exchange of the stored entries"),
+            String("the entries of a host matrix are put in another order and no number is computed")))
     return fields.mint()
 
 

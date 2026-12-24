@@ -6445,8 +6445,8 @@ comptime _FORWARD_WHOLE_IDENTICAL = -2
 
 def _host_only(devices: Int) -> Bool:
     """A schema `devices` word (bits 1 << DEVICE_*) naming the CPU column and no GPU one: a host-only class or
-    function (none since 2026-12-17, when HostGBDT, LanguageModelInference and the host_* functions were deleted: the
-    rule stays for any schema row that names the CPU alone). False in the CPU library."""
+    function (classes: none since 2026-12-17; functions: the filter designs and other functions of a few numbers, lane
+    w830). False in the CPU library."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
     return devices != 0 and (devices & (1 << DEVICE_GPU)) == 0 and (devices & (1 << DEVICE_CPU)) != 0
@@ -10191,7 +10191,7 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
         # forwarded to the library that runs the call, so the adapter gets that library's fixed sizes and its dsts
         # are written in place (refusal path only; nothing in the CPU library)
         var text = String(error)
-        var no_gpu = _named_gpu_absent(text, n, keys, kinds, texts)
+        var no_gpu = _named_gpu_absent(function, text, n, keys, kinds, texts)
         if no_gpu.byte_length() > 0:
             return _refused(no_gpu^)
         if _cpu_marked(text) or column_forward_named_cpu(n, keys, kinds, texts) or _function_host_only(function):
@@ -10497,7 +10497,7 @@ def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: I
         return CAPI_OK
     except error:
         var text = String(error)
-        var no_gpu = _named_gpu_absent(text, n, keys, kinds, texts)
+        var no_gpu = _named_gpu_absent(function, text, n, keys, kinds, texts)
         if no_gpu.byte_length() > 0:
             return _refused(no_gpu^)
         if _cpu_marked(text) or column_forward_named_cpu(n, keys, kinds, texts) or _function_host_only(function):
@@ -10543,19 +10543,29 @@ def _answered_params(function: Int) raises -> List[String]:
     return answered^
 
 
-def _named_gpu_absent(text: String, n: Int, keys: Int, kinds: Int, texts: Int) -> String:
-    """(audit w704a) The refusal of a function call that NAMES device='gpu' in a Metal library that cannot run on this Mac:
-    its route was refused in the forward words (`text`), and the CPU library must not be asked for a GPU. "" for every
-    other call, which is forwarded as before. Refusal path only."""
-    if not _cpu_marked(text) or column_forward_named_device(n, keys, kinds, texts) != "gpu":
+def _named_gpu_absent(function: Int, text: String, n: Int, keys: Int, kinds: Int, texts: Int) -> String:
+    """The refusal of a function call that NAMES device='gpu' and cannot have it: function `function` runs on the CPU only
+    (its schema row says so: a filter's own few numbers; lane w830: the call was handed to the CPU library, whose words say
+    the installation has no GPU), or (audit w704a) this Metal library cannot run on this Mac: its route was refused in the
+    forward words (`text`), and the CPU library must not be asked for a GPU. "" for every other call, which is forwarded as
+    before. Refusal path only."""
+    if column_forward_named_device(n, keys, kinds, texts) != "gpu":
+        return String("")
+    if _function_host_only(function):
+        try:
+            return ("ValueError: mojolearn." + function_plan_at(function)[].layout.path + " runs on the CPU only: "
+                    + "device='gpu' is refused; leave device=None, or give device='cpu'")
+        except:
+            return String("")
+    if not _cpu_marked(text):
         return String("")
     return column_metal_device_refusal(DEVICE_GPU, MEMBER_ROUTE_MODE)
 
 
 def _function_host_only(function: Int) -> Bool:
     """Lane dev-cpu: function `function` has kernels on the CPU column only (`_host_only` of its schema layout's
-    devices: the host_* functions), so a GPU library forwards it. Refusal path only (its plan is built once per
-    process and kept)."""
+    devices: scipy.signal's filter designs and the other functions of a few numbers whose rows say "cpu"), so a GPU library
+    forwards it. Refusal path only (its plan is built once per process and kept)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
     try:

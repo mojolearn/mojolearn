@@ -29,6 +29,10 @@ the CPU. A solve that is a chain of scalar steps on a handful of values (a root 
 CPU work by nature: its function's doc says so in one sentence and it raises no notice. A part that is reported
 here is also a task in docs/plans/OPEN_WORK_0.9.2.md until it runs on the device; the notice goes when the part
 does.
+A FUNCTION THAT IS ONLY SUCH A CHAIN, takes numbers and no saved program, and serves no object's method (a filter design, a
+quadrature rule's table) has "devices": ["cpu"] in its schema row (lane w830): a GPU library hands the call to the CPU
+library beside it, and a call that names device='gpu' is refused in words (capi/mojolearn_core_capi.mojo
+`_named_gpu_absent`).
 
 WHICH SOLVER RAN. A result names its solver where its reference does (SciPy's `message` of linprog, `method` of
 RootResults); `solver_ran_text` is the sentence for a call whose word left the choice to the library ('auto',

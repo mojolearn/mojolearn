@@ -32,7 +32,7 @@
    "note": "spsolve of a CSR matrix with an empty column: singular by its structure, NaN and SciPy's warning",
    "values": [],
    "arrays": [{"key": "A", "dtype": "F64", "index": "I32", "csr": {"rows": 3, "cols": 3, "data": [1.0, 2.0, 3.0], "indices": [0, 0, 2], "indptr": [0, 1, 2, 3]}}, {"key": "b", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}],
-   "expect": [{"name": "x", "values": ["nan", "nan", "nan"], "tolerance": 0, "dtype": "F64", "shape": [3]}, {"name": "notices", "contains": "Matrix is exactly singular"}, {"name": "notice_categories", "values": [1], "tolerance": 0}],
+   "expect": [{"name": "x", "values": ["nan", "nan", "nan"], "tolerance": 0, "dtype": "F64", "shape": [3]}, {"name": "notices", "contains": "Matrix is exactly singular"}, {"name": "notice_categories", "values": [1], "tolerance": 0, "column": "cpu"}, {"name": "notices", "contains": "mojolearn sparse.linalg.spsolve: the ordering of the columns and the elimination tree ran on the CPU for this GPU request", "column": "gpu"}, {"name": "notice_categories", "values": [1, 1], "tolerance": 0, "column": "gpu"}],
    "expect_source": "scipy/sparse/linalg/_dsolve/linsolve.py spsolve: a singular matrix warns 'Matrix is exactly singular' (MatrixRankWarning, a UserWarning) and fills x with NaN; column 1 has no entry"},
   {"lane": "identity.fn-sparse-linalg-spilu-column", "function": "sparse.linalg.spilu", "profile": "identity",
    "note": "spilu(A, drop_tol=0, fill_factor=1, drop_rule='basic,column', permc_spec='NATURAL') of the matrix of the default rules' test: each column's room by its own entries",
