@@ -9,7 +9,7 @@
       "dims": {}, "entry_result": true,
       "params": ["diff_n", "device"],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "float32 for a float32 argument array, else float64. Its first axis is the derivative's order, 0 to diff_n; an _all function's next axes are the degree, 0 to n, and the order, 0 to m and then -m to -1; then the broadcast shape of the arguments."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "float32 for a float32 argument array, else float64; complex64 or complex128 for a complex one. Its first axis is the derivative's order, 0 to diff_n; an _all function's next axes are the degree, 0 to n, and the order, 0 to m and then -m to -1; then the broadcast shape of the arguments."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },

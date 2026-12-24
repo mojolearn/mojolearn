@@ -576,8 +576,18 @@ def _admit_second(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Cal
 
 
 def _flag_word(op: Int, q: FnIntPtr, mut plan: List[UInt64]) raises:
-    """Slot 2 of a function whose flag word is a number: the order of jvp .. h2vp's derivative, spherical_*'s derivative."""
+    """Slot 2 of a function whose flag word is a number: the order of jvp .. h2vp's derivative, spherical_*'s derivative; of
+    ellip_harm the plan's TP_SEED, the signs of its two roots (bit k: root k negative)."""
     var flag = q[_I_FLAG]
+    if op == SX_ELLIP_HARM:
+        for k in range(2):  # small-loop(signm and signn)
+            var sign = q[_I_FLAG + k]
+            if sign != 1 and sign != -1:
+                var name = String("signm") if k == 0 else String("signn")
+                raise Error("ValueError: " + _name(op) + ": " + name + " must be 1 or -1, got " + String(sign))
+            if sign < 0:
+                plan[TP_SEED] = plan[TP_SEED] | UInt64(1 + k)
+        return
     if op >= SX_SPHERICAL_JN and op <= SX_SPHERICAL_KN:
         _constant(plan, 2, D64_ONE if flag != 0 else D64_ZERO)
     elif (op >= SX_JVP and op <= SX_KVP) or op == SX_H1VP or op == SX_H2VP:
@@ -611,15 +621,7 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
             raise Error("ValueError: Incompatible options: `exact=True` and `extend='complex'`")
         call.kernel = sx_exact_kernel(row.kernel)
     _constant(call.plan, 4, sx_word4(op))
-    if op == SX_ELLIP_HARM:  # the signs of its two roots
-        for k in range(2):  # small-loop(signm and signn)
-            var sign = q[_I_FLAG + k]
-            if sign != 1 and sign != -1:
-                raise Error("ValueError: " + _name(op) + ": " + ("signm" if k == 0 else "signn") + " must be 1 or -1, got "
-                            + String(sign))
-            if sign < 0:
-                call.plan[TP_SEED] = call.plan[TP_SEED] | UInt64(1 + k)
-    elif op >= SX_JVP:
+    if op >= SX_JVP:
         _flag_word(op, q, call.plan)
     for slot in range(SX_OPERANDS, TAILS_OPERANDS):  # small-loop(the plan's slots this table leaves empty)
         _constant(call.plan, slot, UInt64(0))

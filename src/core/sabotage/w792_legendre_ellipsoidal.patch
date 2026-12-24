@@ -1,0 +1,44 @@
+diff --git a/core/special_elem_wide.mojo b/core/special_elem_wide.mojo
+--- a/core/special_elem_wide.mojo
++++ b/core/special_elem_wide.mojo
+@@ -339,3 +339,3 @@
+         for k in range(i):  # small-loop(the orders of one scalar)
+-            var next = z_sub(z_mul(z, here), z_times(before, dfrom_int(k)))
++            var next = z_sub(z_mul(z, here), z_times(before, dfrom_int(k + 1)))  # SABOTAGE w792-legendre-ellipsoidal: the next order's factor
+             before = here
+@@ -558,3 +558,3 @@
+         above = Z64(dsub(z[0], D64_ONE), z[1])
+-    var root = z_mul(z_sqrt(above), z_sqrt(Z64(dadd(z[0], D64_ONE), z[1])))
++    var root = z_sqrt(above)  # SABOTAGE w792-legendre-ellipsoidal: one of the root's two factors
+     var negative = (m & 1) != 0 and signed_m >= 0 and not outside
+@@ -849,3 +849,3 @@
+         next = z_times(z_mul(z_sub(z_mul(z, here), before), over), degree)
+-    var slope = z_mul(next, over)
++    var slope = next  # SABOTAGE w792-legendre-ellipsoidal: the slope not over the root
+     if not outside:
+diff --git a/core/special_bessel_z64.mojo b/core/special_bessel_z64.mojo
+--- a/core/special_bessel_z64.mojo
++++ b/core/special_bessel_z64.mojo
+@@ -459,3 +459,3 @@
+     first ones."""
+-    var turn = dfrom_int(4 * i + 3)
++    var turn = dfrom_int(4 * i + 7)  # SABOTAGE w792-legendre-ellipsoidal: started at the next zero
+     if which == 1:
+diff --git a/core/special_ellipsoidal_d64.mojo b/core/special_ellipsoidal_d64.mojo
+--- a/core/special_ellipsoidal_d64.mojo
++++ b/core/special_ellipsoidal_d64.mojo
+@@ -98,3 +98,3 @@
+     var of_q = 2 * top * (2 * top + 2 * (w.a + w.b + w.c) + 1) - 4 * j * (j + w.b + w.c)
+-    return dd_add(dd_mul_d(w.q, dfrom_int(of_q)), dd_mul_d(w.d, dfrom_int(4 * j * (j + w.a + w.b))))
++    return dd_add(dd_mul_d(w.q, dfrom_int(of_q)), dd_mul_d(w.d, dfrom_int(2 * j * (j + w.a + w.b))))  # SABOTAGE w792-legendre-ellipsoidal: a diagonal halved
+
+@@ -219,3 +219,3 @@
+         r = dmul(r, sinh)
+-    return SIMD[DType.uint64, 2](r, root)
++    return SIMD[DType.uint64, 2](r, D64_ONE)  # SABOTAGE w792-legendre-ellipsoidal: the integrand without its root
+
+@@ -313,3 +313,3 @@
+     # y^2 - x^2 = (y^2 - h^2) + (h^2 - x^2)
+-    var r = dmul(_EIGHT, dadd(dmul(x[0], y[1]), dmul(x[1], y[0])))
++    var r = dmul(_EIGHT, dmul(x[0], y[1]))  # SABOTAGE w792-legendre-ellipsoidal: the second product lost
+     for _ in range(2 * n):  # small-loop(the degree of one scalar: at most 80)
