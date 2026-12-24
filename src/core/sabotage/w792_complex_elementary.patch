@@ -42,8 +42,8 @@ diff --git a/core/special_elem_z64.mojo b/core/special_elem_z64.mojo
 
 @@ -356,3 +356,3 @@
      var at = z_neg(z) if left else z
--    var value = z_mul(_exp_neg_z_square(at[0], at[1]), sx_wofz(dneg(at[1]), at[0]))
-+    var value = z_mul(_exp_neg_z_square(at[1], at[0]), sx_wofz(dneg(at[1]), at[0]))  # SABOTAGE w792-complex-elementary: exp(z^2)
+-    var value = sx_exp_neg_square_times(at[0], at[1], sx_wofz(dneg(at[1]), at[0]))
++    var value = sx_exp_neg_square_times(at[1], at[0], sx_wofz(dneg(at[1]), at[0]))  # SABOTAGE w792-complex-elementary: exp(z^2)
      return Z64(dsub(D64_TWO, value[0]), dneg(value[1])) if left else value
 @@ -381,3 +381,3 @@
      var level = dmul(D64_HALF, dmul(dsub(z[1], z[0]), dadd(z[1], z[0])))
@@ -82,10 +82,10 @@ diff --git a/core/special_elem_z64.mojo b/core/special_elem_z64.mojo
 
 @@ -834,3 +834,3 @@
      var lead = z_div(z_of(scale), z_mul(a, z_sqrt(a)))
--    return z_add(z_mul(lead, Z64(dadd(D64_ONE, tail[0]), tail[1])), z_times(total, _THREE))
-+    return z_add(z_mul(lead, Z64(dadd(D64_ONE, tail[0]), tail[1])), total)  # SABOTAGE w792-complex-elementary: R_D's sum without its 3
+-    return z_add(z_mul(lead, _rd_series(e2, e3, e4, e5)), z_times(total, _THREE))
++    return z_add(z_mul(lead, _rd_series(e2, e3, e4, e5)), total)  # SABOTAGE w792-complex-elementary: R_D's sum without its 3
 
-@@ -884,3 +884,3 @@
+@@ -1021,3 +1021,3 @@
      t = z_mul(z_mul(Z64(dadd(t[0], ddiv(_THREE, _TEN)), t[1]), s), s)
 -    return z_mul(lead, z_div(Z64(dadd(D64_ONE, t[0]), t[1]), z_sqrt(a)))
 +    return z_mul(lead, z_div(Z64(dadd(D64_ONE, t[0]), t[1]), a))  # SABOTAGE w792-complex-elementary: R_C over the mean, not its root
