@@ -22,7 +22,7 @@
         {"name": "estimator_family", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Its member family (the C form)."}
       ],
       "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: clone(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
-        "verify_none": "It answers a handle, whose words differ from call to call; capi/tests/member_cases_w818.json clones a fitted KMeans and reads the clone's parameters and its fit in every language's runner."}
+        "verify_none": "It answers a handle, whose words differ from call to call; the verify test identity.fn-base-clone clones a fitted KMeans, fits the clone and judges its score."}
     }
   ]
 }
