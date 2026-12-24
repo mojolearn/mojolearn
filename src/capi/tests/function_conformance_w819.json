@@ -8,7 +8,7 @@
     {"function": "integrate.ode_integrator", "fixture": "a step-size option of the pairs given to 'vode'", "values": [{"key": "name", "kind": "str", "text": "vode"}, {"key": "ifactor", "kind": "float", "number": 2.0}], "arrays": [],
      "expect": [], "refusal": "TypeError: mojolearn.integrate.ode.set_integrator: safety, ifactor, dfactor and beta are options of 'dopri5' and 'dop853', not of 'vode', 'zvode' and 'lsoda'"},
     {"function": "integrate.ode_integrator", "fixture": "a safety factor of 2 would take the step the estimate forbids", "values": [{"key": "name", "kind": "str", "text": "dopri5"}, {"key": "safety", "kind": "float", "number": 2.0}], "arrays": [],
-     "expect": [], "refusal": "ValueError: mojolearn.integrate.ode.set_integrator: safety must be in (0.0001, 1), ifactor at least 1, dfactor in (0, 1] and beta in [0, 0.2]"},
+     "expect": [], "refusal": "ValueError: mojolearn.integrate.ode.set_integrator: safety must be in (0.0001, 1), ifactor at least 1, dfactor in (0, 1) and beta in [0, 0.2]"},
     {"function": "integrate.ode_solout", "fixture": "SciPy 1.18 set_solout: vode, the default integrator, has none", "values": [], "arrays": [],
      "expect": [], "refusal": "ValueError: selected integrator does not support solout, choose another one"},
     {"function": "integrate.ode_solout", "fixture": "no function, for 'dopri5': its settings as they are", "values": [],

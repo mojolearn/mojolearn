@@ -177,9 +177,9 @@ def _integrator(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         control[RK_DFACTOR] = f[9] if f[9] != 0.0 else (0.3 if word == IW_DOP853 else 0.2)
         control[RK_BETA] = f[10]
         if (not (control[RK_SAFETY] > 1e-4 and control[RK_SAFETY] < 1.0) or not (control[RK_IFACTOR] >= 1.0)
-                or not (control[RK_DFACTOR] > 0.0 and control[RK_DFACTOR] <= 1.0)
+                or not (control[RK_DFACTOR] > 0.0 and Float32(control[RK_DFACTOR]) < Float32(1))  # (1: a refused step again)
                 or not (control[RK_BETA] >= 0.0 and control[RK_BETA] <= 0.2)):
-            raise Error("ValueError: " + where + ": safety must be in (0.0001, 1), ifactor at least 1, dfactor in (0, 1] and beta "
+            raise Error("ValueError: " + where + ": safety must be in (0.0001, 1), ifactor at least 1, dfactor in (0, 1) and beta "
                         + "in [0, 0.2]")
     elif f[7] != 0.0 or f[8] != 0.0 or f[9] != 0.0 or f[10] != 0.0:
         raise Error("TypeError: " + where + ": safety, ifactor, dfactor and beta are options of 'dopri5' and 'dop853', not of "
@@ -187,12 +187,17 @@ def _integrator(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var adams = q[77] if q[77] > 0 else (q[82] if q[82] > 0 else ADAMS_ORDERS)
     var bdf = q[77] if q[77] > 0 else (q[83] if q[83] > 0 else BDF_ORDERS)
     var method = q[74] if q[74] > 0 else 1
-    if pairs and (q[74] > 0 or q[77] > 0 or q[82] > 0 or q[83] > 0 or f[4] >= 0.0 or f[5] >= 0.0 or f[6] > 0.0):
-        raise Error("TypeError: " + where + ": method, order, max_order_ns, max_order_s, lband, uband and min_step are options "
-                    + "of 'vode', 'zvode' and 'lsoda', not of 'dopri5' and 'dop853'")
-    if word == IW_LSODA and q[74] > 0:
-        raise Error("TypeError: " + where + ": 'lsoda' chooses between the two methods by itself: method is an option of "
-                    + "'vode' and 'zvode'")
+    var capped = ((q[82] != 0 and q[82] != ADAMS_ORDERS)  # (the schema's own defaults are the two methods' highest orders)
+                  or (q[83] != 0 and q[83] != BDF_ORDERS))
+    if pairs and (q[74] > 0 or q[77] > 0 or capped or f[4] >= 0.0 or f[5] >= 0.0 or f[6] > 0.0 or q[85] != 0):
+        raise Error("TypeError: " + where + ": method, order, max_order_ns, max_order_s, lband, uband, min_step and "
+                    + "with_jacobian are options of 'vode', 'zvode' and 'lsoda', not of 'dopri5' and 'dop853'")
+    if word == IW_LSODA and (q[74] > 0 or q[77] > 0):
+        raise Error("TypeError: " + where + ": 'lsoda' chooses between the two methods by itself: method and order are options "
+                    + "of 'vode' and 'zvode'; max_order_ns and max_order_s cap its orders")
+    if word < IW_LSODA and capped:
+        raise Error("TypeError: " + where + ": max_order_ns and max_order_s are options of 'lsoda'; order caps that of 'vode' "
+                    + "and 'zvode'")
     adams = min(adams, ADAMS_ORDERS)  # (VODE takes the smaller, too)
     bdf = min(bdf, BDF_ORDERS)
     var rtol = List[Float64]()

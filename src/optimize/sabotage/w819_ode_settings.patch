@@ -1,0 +1,12 @@
+diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
+--- a/optimize/ode_class_entry.mojo
++++ b/optimize/ode_class_entry.mojo
+@@ -186,7 +186,7 @@
+         raise Error("ValueError: " + where + ": order, max_order_ns and max_order_s must be nonnegative (0: the method's own)")
+     var control = List[Float64](length=RK_CONTROL_LEN, fill=0.0)
+     if pairs:  # 0 is the program's own number, as in Hairer's; dop853's two factors are those SciPy documents for it
+-        control[RK_SAFETY] = f[7] if f[7] != 0.0 else 0.9
++        control[RK_SAFETY] = 0.95  # SABOTAGE (w819-ode-settings): neither the caller's number nor the default
+         control[RK_IFACTOR] = f[8] if f[8] != 0.0 else (6.0 if word == IW_DOP853 else 10.0)
+         control[RK_DFACTOR] = f[9] if f[9] != 0.0 else (0.3 if word == IW_DOP853 else 0.2)
+         control[RK_BETA] = f[10]
