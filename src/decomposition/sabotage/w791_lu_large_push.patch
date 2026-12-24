@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_lu_cells.mojo b/decomposition/sparse_lu_cells.mojo
+--- a/decomposition/sparse_lu_cells.mojo
++++ b/decomposition/sparse_lu_cells.mojo
+@@ -327,7 +327,7 @@
+     elif CELL == LU_PUSH:
+         var i = 0
+         var f = t + Int(x[_find(SUM_ROWS, u, a, t, i)]) * LU_FRONT
+-        if i >= Int(f[F_PIVOTS]) and Int(f[F_PARENT]) >= 0:
++        if i >= Int(f[F_PIVOTS]) and Int(f[F_PARENT]) < -1:  # SABOTAGE w791-lu-large-push: they never reach the parent
+             _push(i, f, t, x, z, v)
+     elif CELL == LU_GATHER:
+         # a row of the factors: all of it, or its multipliers

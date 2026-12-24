@@ -125,6 +125,7 @@ RUNTIME_NAMES = {
     "appendNamedArray", "appendArrayEntries",
     # lane wire-gen2 (runtime.go: fit keyword arrays, the sparse answer)
     "KeywordArrays", "fitArrays", "sparseCall", "float64sOf", "int64sOf",
+    "wideInts", "wideFloats",  # lane w791: a sparse output as a *CSR (Output.CSR)
     # lane adapt2 (runtime.go / runtime_admit.go: the second wave's forms)
     "TupleTexts", "Decimal", "heldArrays",
     "deliverNamed", "OptionalItems", "ValueList", "ValueDict", "GridParam",

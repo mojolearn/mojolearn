@@ -91,6 +91,11 @@ from hierarchy.function_rows_hierarchy import fn_hierarchy_route_serves, fn_hier
 from spectral.function_rows_sparse_linalg import (
     fn_sparse_linalg_route_serves, fn_sparse_linalg_route, FN_SPARSE_LINALG_ROUTE_TABLES,
 )
+# lane w786: sparse.linalg's direct solves, functions and norms (decomposition/sparse_direct_fn_entry.mojo; the
+# decomposition unit serves it)
+from decomposition.function_rows_sparse_direct import (
+    fn_sparse_direct_route_serves, fn_sparse_direct_route, FN_SPARSE_DIRECT_ROUTE_TABLES,
+)
 # lane F8: model_selection functions
 from model_selection.function_rows_f8 import fn_f8_route_serves, fn_f8_route, FN_F8_ROUTE_TABLES
 # lane w550-a3: the linear-model functions (ridge_regression, lars_path, lars_path_gram, lasso_path, enet_path,
@@ -223,6 +228,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_hierarchy_route(table)
     if fn_sparse_linalg_route_serves(table):
         return fn_sparse_linalg_route(table)
+    if fn_sparse_direct_route_serves(table):
+        return fn_sparse_direct_route(table)
     if fn_f8_route_serves(table):
         return fn_f8_route(table)
     if fn_linear_model_route_serves(table):  # lane w550-a3
@@ -295,7 +302,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_SPECIAL_ELEM_ROUTE_TABLES + ", "
         + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
         + CONF_FN_ABI + ", " + FN_F6C_ROUTE_TABLES + ", " + RS_FN_ABI + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_CLUSTER_ROUTE_TABLES + ", " + FN_HIERARCHY_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
-        + ", " + FN_SPARSE_LINALG_ROUTE_TABLES + ", " + FN_LINEAR_MODEL_ROUTE_TABLES
+        + ", " + FN_SPARSE_DIRECT_ROUTE_TABLES
+        + ", " + FN_SPARSE_LINALG_ROUTE_TABLES +", " + FN_LINEAR_MODEL_ROUTE_TABLES
         + ", " + FN_P3NLME_ROUTE_TABLES + ", " + FN_NEW_SIGNAL_ROUTE_TABLES + ", " + FN_NEW_CSP_ROUTE_TABLES + ", "
         + FN_NEW_FINANCE_ROUTE_TABLES + ", " + FN_DISTANCE_ROUTE_TABLES + ", " + FN_BIOMED_ROUTE_TABLES + ", " + FN_NN1_ROUTE_TABLES + ", "
         + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_TEXTFEAT_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES + ", " + FN_CUSTOM_EVIDENCE_ROUTE_TABLES

@@ -50,7 +50,7 @@
      "expect": [], "refusal": "ValueError: expm_multiply: start, stop and num are all required for a time grid"},
     {"function": "sparse.linalg.expm_multiply", "fixture": "old test_expm_multiply_refusals 'shape' (B of 3 for a 2 x 2 A): gemm/linalg_fn_entry.mojo:1470-1471",
      "values": [], "arrays": [{"key": "A", "dtype": "F32", "rows": 2, "cols": 2, "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "B", "dtype": "F32", "rows": 3, "cols": 0, "shape": [3], "data": [1.0, 1.0, 1.0]}],
-     "expect": [], "refusal": "ValueError: expm_multiply: B must have shape (n,) for one matrix, or (b, n) for a stack"},
+     "expect": [], "refusal": "ValueError: expm_multiply: B must have shape (n,) or (n, k) for one matrix, or (b, n) for a stack"},
     {"function": "pharmacometrics.simulate", "fixture": "old test_estimator_model_names literal: one_compartment with (CL, V) = (2, 20): k = 0.1, the amounts (4, 1) are 0 at the dose record (the state before its own dose), then 100 e^-0.1 t at t = 0.5, 2, 8",
      "values": [{"key": "model", "kind": "str", "text": "one_compartment"}],
      "arrays": [{"key": "time", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.5, 2.0, 8.0]}, {"key": "amt", "dtype": "F32", "rows": 4, "cols": 0, "data": [100.0, 0.0, 0.0, 0.0]}, {"key": "params", "dtype": "F32", "rows": 2, "cols": 0, "shape": [2], "data": [2.0, 20.0]}],

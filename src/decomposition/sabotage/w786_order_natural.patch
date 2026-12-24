@@ -1,0 +1,17 @@
+diff --git a/decomposition/sparse_lu_order.mojo b/decomposition/sparse_lu_order.mojo
+--- a/decomposition/sparse_lu_order.mojo
++++ b/decomposition/sparse_lu_order.mojo
+@@ -353,12 +353,7 @@
+
+ def column_order(spec: Int, a: SpCsr, t: SpCsr) raises -> List[Int32]:
+     """The columns of the square A (t its transpose) in the order `spec` (PERMC_*) eliminates them."""
+-    if spec == PERMC_COLAMD:
+-        return _colamd(a, t)
+-    if spec == PERMC_MMD_ATA:
+-        return _eliminated[True](a.cols, _row_cliques(a, a.cols), List[Int32]())
+-    if spec == PERMC_MMD_AT_PLUS_A:
+-        return _eliminated[True](a.cols, _edge_cliques(a, t), List[Int32]())
++    # SABOTAGE w786-order-natural: every permc_spec is 'NATURAL'
+     var order = List[Int32](capacity=a.cols)
+     for c in range(a.cols):  # small-loop(the columns, counted)
+         order.append(Int32(c))

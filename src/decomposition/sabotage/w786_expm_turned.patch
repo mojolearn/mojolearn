@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_direct_fn_entry.mojo
+--- a/decomposition/sparse_direct_fn_entry.mojo
++++ b/decomposition/sparse_direct_fn_entry.mojo
+@@ -477,7 +477,7 @@
+         var made = SpCsr(n, n, 0)
+         if n > 0:
+             var ran = 0
+-            made = sp_expm[DEVICE](sp_admit(x, who), ran)
++            made = sp_turned(sp_expm[DEVICE](sp_admit(x, who), ran))  # SABOTAGE w786-expm-turned: answered transposed
+             _served[DEVICE](ran)
+         sp_fields(fields, "expm", made, single)
+         return

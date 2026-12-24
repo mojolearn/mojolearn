@@ -128,6 +128,11 @@ end
         @test n.b[:k] == 7 || n.b["k"] == 7
         s = stubcall("stub.sparse")
         @test s !== nothing
+        # lane w791: the answer goes back in as it is (splu's L and U to splu_solve): one descriptor of its own parts
+        m = s isa NamedTuple && haskey(s, :m) ? s.m : s
+        back = echo(arrays = (a = m,))
+        @test occursin("layout=sparse format=csr rows=2 cols=3 nnz=3", back)
+        @test occursin("counts=3,3,3", back)
         items = stubcall("stub.bytes")
         @test length(items) == 2 && Vector{UInt8}(items[1]) == UInt8['a', 0x00, 'b'] && isempty(items[2])
         l = stubcall("stub.labels")

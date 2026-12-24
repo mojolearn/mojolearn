@@ -2232,12 +2232,45 @@ def linalg_fn_expm_into(a: _IntP, src: Int, mut dst: List[Float32], batch: Int, 
         raise Error("ValueError: expm: matrix " + String(failed) + " has " + why)
 
 
-def _expm_multiply(a: _IntP, q: _IntP, f: _F64P) raises:
+#: lane w786 (2026-12-23): the request's word 13 is the exponential action's entry (decomposition/sparse_direct_fn_entry.mojo
+#: `sparse_expm_action_v1` of the column, the route row's companion), read before this entry's own copy of the words
+#: takes the slot (LINALG_FN_RESULTS). 0 where a route names none
+comptime LINALG_FN_ACTION = LINALG_FN_RESULTS
+#: the sparse layout bit of an input's dtype word (core/sparse_admit.mojo SPARSE_LAYOUT_BIT)
+comptime _SPARSE_BIT = 1024
+
+
+def _expm_action(a: _IntP, q: _IntP, action: Int, u: Int, times: List[Float32], batch: Int, n: Int, k: Int,
+                 mut dst: List[Float32]) raises:
+    """`_expm_multiply` for a sparse A, an order past PK_NMAX or a matrix B: the truncated Taylor series over A's stored
+    entries. u: 0 for none. dst: batch x times x n x k words."""
+    if not action:
+        _layout()
+    var entry = EntryRef(MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=action)[0], 0)
+    var m = len(times)
+    var when = List[Float64]()
+    for i in range(m):  # small-loop(times: the caller's time points)
+        when.append(Float64(times[i]))
+    var dtype = MEMBER_F32 if (q[LINALG_FN_DTYPE0] & _SPARSE_BIT) == 0 else q[LINALG_FN_DTYPE0]
+    for i in range(batch):  # driver-loop: over the stack's matrices, each spread over the column
+        var words = i * n * k * 4
+        var addresses: List[Int] = [
+            a[LINALG_FN_IN0] + i * n * n * 4, a[LINALG_FN_IN0 + 1] + words, u + words if u != 0 else 0,
+            Int(when.unsafe_ptr()), Int(dst.unsafe_ptr()) + m * words,
+        ]
+        var ints: List[Int] = [dtype, n, k, m]
+        _ = entry_ref_call(entry, 0, addresses, ints, List[Float64]())
+    _ = len(when)  # read through its address above
+
+
+def _expm_multiply(a: _IntP, q: _IntP, f: _F64P, action: Int) raises:
     """Op 18 `expm_multiply(A, B, start, stop, num, endpoint, traceA, *, t, u, numeric_mode, device)`
     (`_pk_expm_multiply`, :155-260): inputs A, B, u (optional); int 0 num (INT64_MIN: None); floats 0 start, 1 stop,
     2 t (a number), 3 t's form (0 None, 1 a number, 2 a list lent at address 14 with its count in ints 15), 4 start
     given, 5 stop given, 6 endpoint given, 7 endpoint's value (its truth). traceA is accepted and not read (Python
-    does not read it). The field `values`: (n,), (m, n), with a leading b for a stack."""
+    does not read it). The field `values`: (n,), (m, n), with a leading b for a stack; (n, k), (m, n, k) for an n x k B
+    of one matrix. A sparse A, an order past PK_NMAX and a matrix B take `_expm_action` (lane w786: a larger order was
+    refused, and so were they); the others one launch over the stack, as before."""
     var where = String("expm_multiply")
     var shape = linalg_fn_shape(a, 0)
     linalg_fn_admit_rank(String("A"), shape, -1)
@@ -2245,24 +2278,23 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P) raises:
     var n = 0
     _square_stack(shape, where, batch, n)
     var nd = len(shape)
-    if n > PK_NMAX:
-        raise Error("ValueError: expm_multiply: matrices up to " + String(PK_NMAX) + " x " + String(PK_NMAX)
-            + " are supported, got " + String(n) + " x " + String(n))
     var sb = linalg_fn_shape(a, 1)
     linalg_fn_admit_rank(String("B"), sb, -1)
-    if (nd == 2 and not (len(sb) == 1 and sb[0] == n)) or (
+    if (nd == 2 and not ((len(sb) == 1 or len(sb) == 2) and sb[0] == n)) or (
         nd == 3 and not (len(sb) == 2 and sb[0] == batch and sb[1] == n)
     ):
-        raise Error("ValueError: expm_multiply: B must have shape (n,) for one matrix, or (b, n) for a stack")
+        raise Error("ValueError: expm_multiply: B must have shape (n,) or (n, k) for one matrix, or (b, n) for a stack")
+    var matrix_b = nd == 2 and len(sb) == 2
+    var wide = matrix_b or n > PK_NMAX or (q[LINALG_FN_DTYPE0] & _SPARSE_BIT) != 0
     var u = 0
     var zeros_u = List[Float32]()
     if linalg_fn_given(a, 2):
         var su = linalg_fn_shape(a, 2)
         linalg_fn_admit_rank(String("u"), su, -1)
-        if len(su) != len(sb) or su[len(su) - 1] != n or (nd == 3 and su[0] != batch):
+        if len(su) != len(sb) or su[0] != sb[0] or su[len(su) - 1] != sb[len(sb) - 1]:
             raise Error("ValueError: expm_multiply: u must have the shape of B")
         u = a[LINALG_FN_IN0 + 2]
-    else:
+    elif not wide:
         zeros_u = _f32_zeros(linalg_fn_count(sb))
         u = Int(zeros_u.unsafe_ptr())
     # the times: SciPy's (start, stop, num, endpoint), or t (a number or a 1-D array), default t = 1
@@ -2310,7 +2342,14 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P) raises:
     if not scalar_t:
         out_shape.append(m)
     out_shape.append(n)
+    if matrix_b:
+        out_shape.append(sb[1])
     var dst = _f32_zeros(linalg_fn_count(out_shape))
+    if wide:
+        if len(dst) > 0 and linalg_fn_count(out_shape) > 0:
+            _expm_action(a, q, action, u, times, batch, n, sb[1] if matrix_b else 1, dst)
+        _f32_field(a, String("values"), dst, out_shape)
+        return
     var status = List[Int32](length=max(batch * m, 1), fill=Int32(0))
     var driver = _pkpd(a)
     var failed = driver.expm_affine(a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1], u, Int(times.unsafe_ptr()),
@@ -3651,7 +3690,7 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         elif operation == LINALG_FN_EXPM:
             _expm(a, q)
         elif operation == LINALG_FN_EXPM_MULTIPLY:
-            _expm_multiply(a, q, f)
+            _expm_multiply(a, q, f, _IntP(unsafe_from_address=aa)[LINALG_FN_ACTION])
         # TOMBSTONE: LINALG_FAST_MODULE (removed API, decision D5 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md)
         # deleted 2026-12-23 by lane w641; code recoverable at 6e3cb34ef2: op 21 linalg_fast.has_bf16 (now
         # linalg.profile's field has_bf16, above); retired, the number not reused. Restore: docs/TOMBSTONES.md.

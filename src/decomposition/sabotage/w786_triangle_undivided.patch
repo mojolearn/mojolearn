@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_work_cells.mojo b/decomposition/sparse_work_cells.mojo
+--- a/decomposition/sparse_work_cells.mojo
++++ b/decomposition/sparse_work_cells.mojo
+@@ -88,7 +88,7 @@
+             pivot = val[e]
+         elif (j < r) == lower:
+             held = trsm_term_d64(val[e], y[j * width + c], held)
+-    y[r * width + c] = held if unit else trsm_pivot_d64(held, pivot)
++    y[r * width + c] = trsm_pivot_d64(held, pivot) if unit else held  # SABOTAGE w786-triangle-undivided
+
+
+ @always_inline

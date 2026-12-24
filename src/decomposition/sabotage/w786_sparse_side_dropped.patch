@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_lu_cells.mojo b/decomposition/sparse_lu_cells.mojo
+--- a/decomposition/sparse_lu_cells.mojo
++++ b/decomposition/sparse_lu_cells.mojo
+@@ -442,7 +442,7 @@
+     elif CELL == SV_PLACE:
+         # a column of a sparse right side, its transpose's row: z its offsets, x its rows, w its values
+         for e in range(Int(z[a.at + u]), Int(z[a.at + u + 1])):
+-            y[Int(x[e]) * a.width + u] = w[e]
++            y[Int(x[e]) * a.width + u] = D64_ZERO  # SABOTAGE w786-sparse-side-dropped: a sparse right side is zero
+     elif CELL == SV_DOWN_TRI:
+         # L z = b in a front's pivot rows, one right side; b and z lie by the rows of A
+         var c = u % a.width

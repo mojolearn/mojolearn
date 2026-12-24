@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_column_lu_cells.mojo b/decomposition/sparse_column_lu_cells.mojo
+--- a/decomposition/sparse_column_lu_cells.mojo
++++ b/decomposition/sparse_column_lu_cells.mojo
+@@ -140,7 +140,7 @@
+ @always_inline
+ def _line[INTERP: Bool](size: StPtr, count: Int, room: Int, most: D64, least: D64) -> D64:
+     """The magnitude an entry must pass to be among the `room` (1 .. count - 1) kept of `count`."""
+-    comptime if INTERP:
++    comptime if INTERP and not INTERP:  # SABOTAGE w791-ilu-interp-ignored: the cut is always by rank
+         # between 1 / most and 1 / least, room / count of the way
+         var near = ddiv(D64_ONE, most)
+         var far = ddiv(D64_ONE, least)

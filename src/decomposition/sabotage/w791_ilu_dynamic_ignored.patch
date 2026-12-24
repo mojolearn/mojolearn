@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_column_lu_run.mojo b/decomposition/sparse_column_lu_run.mojo
+--- a/decomposition/sparse_column_lu_run.mojo
++++ b/decomposition/sparse_column_lu_run.mojo
+@@ -199,7 +199,7 @@
+         """A level whose columns kept `more_l` entries of L (the pivots among them) and `more_u` of U."""
+         self.in_l += Float64(more_l)
+         self.in_u += Float64(more_u)
+-        if self.rules.dynamic:
++        if self.rules.dynamic and more_l < 0:  # SABOTAGE w791-ilu-dynamic-ignored: the tolerances never move
+             self.tol_l = (min(1.0, 2.0 * self.tol_l) if self._area_l(end) < self.in_l
+                           else max(self.rules.drop_tol, 0.5 * self.tol_l))
+             self.tol_u = (min(1.0, 2.0 * self.tol_u) if self._area_u() < self.in_u

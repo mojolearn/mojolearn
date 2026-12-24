@@ -1,0 +1,265 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""SOLVING WITH A SQUARE SPARSE MATRIX (lanes w786 and w791, 2026-12-23): `SquareSolver[DEVICE]` factors A once and solves
+A X = B for a dense or a sparse B, a block of right sides at a time. spsolve, inv, expm and norm's ord=-2 share it.
+
+TWO FACTORIZATIONS, ONE ANSWER. By fronts (decomposition/sparse_lu_run.mojo), dense blocks up the elimination tree, unless
+the plan is `wide`: a row of A with an entry in most columns would make every front as wide as A, and the fronts would
+hold far more than the factors. Then by columns (decomposition/sparse_column_lu_run.mojo), in the storage the factors
+take. The choice reads the plan's size and nothing else, so it is the same on every column of the library; both take the
+same pivots and make the same words of L and U.
+
+LIFETIMES. A list a queued copy reads is named after the wait that follows it. No state: a second binary compiling this
+file holds nothing."""
+from core.d64_words import D64_ZERO, dabs
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk
+from decomposition.sparse_column_lu_run import ColumnFactors, ColumnRules, column_lu
+from decomposition.sparse_lu_cells import LuArgs, SV_PLACE, SV_ZERO
+from decomposition.sparse_lu_run import LU_SIDE_WORDS, LuRules, SparseLu, lu_launch
+from decomposition.sparse_matrix64 import (
+    SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_send64, sp_sent, sp_sent64, sp_tasks, sp_turned, sp_words,
+)
+from decomposition.sparse_work_run import WkWords, permuted, tri_solve
+from decomposition.structured_cells import StPtr
+from decomposition.structured_run import StWords, st_wait
+
+
+def factor_solve[DEVICE: Bool](low: SpCsr, up: SpCsr, perm_r: SpI32, perm_c: SpI32, turned: Bool,
+                               mut y: StWords[DType.uint64, DEVICE], width: Int) raises -> Int:
+    """The `width` right sides y (n rows) become the solutions of A x = y, Pr A Pc = L U (L's diagonal ones), or with
+    `turned` of A^T x = y for L^T and U^T given as `low` and `up`. Where it ran. Waits."""
+    var blank = SpCsr(1, 1, 0)
+    var run = WkWords[DEVICE](blank)
+    var ran: Int
+    var last: Int
+    if turned:
+        # A^T = Pc U^T L^T Pr: the permutations change places, and the triangles their order
+        var z = permuted[True, DEVICE](run, perm_c, y, width)
+        ran = tri_solve[DEVICE](up, True, False, z, width)
+        last = tri_solve[DEVICE](low, False, True, z, width)
+        var x = permuted[False, DEVICE](run, perm_r, z, width)
+        swap(y, x)
+    else:
+        var z = permuted[True, DEVICE](run, perm_r, y, width)
+        ran = tri_solve[DEVICE](low, True, True, z, width)
+        last = tri_solve[DEVICE](up, False, False, z, width)
+        var x = permuted[False, DEVICE](run, perm_c, z, width)
+        swap(y, x)
+    blank.val.keep()  # read by the upload the waits ended
+    return ran if ran == last else 0
+
+
+struct SquareSolver[DEVICE: Bool](Movable):
+    """A square A factored, unless it is `singular`."""
+    var n: Int
+    var singular: Bool
+    var by_columns: Bool
+    #: where the numbers were made, and the levels of independent work they took (the entry's record)
+    var ran: Int
+    var levels: Int
+    var fronts: SparseLu[Self.DEVICE]
+    var columns: ColumnFactors
+    var y: StWords[DType.uint64, Self.DEVICE]  # the right sides, when by columns (else the fronts' own)
+
+    def __init__(out self, a: SpCsr, turned: SpCsr, rules: LuRules) raises:
+        """The square A (turned = A^T, no empty matrix) factored under `rules`."""
+        self.n = a.rows
+        self.fronts = SparseLu[Self.DEVICE](a, turned, rules)
+        self.by_columns = self.fronts.plan.wide
+        self.columns = ColumnFactors(1)
+        self.y = StWords[DType.uint64, Self.DEVICE](1)
+        self.singular = self.fronts.singular
+        self.ran = self.fronts.ran
+        self.levels = len(self.fronts.plan.small_at)
+        if self.by_columns:
+            self.columns = column_lu[Self.DEVICE](a, turned, ColumnRules(rules.spec, rules.threshold))
+            self.singular = self.columns.singular
+            self.ran = self.columns.ran
+            self.levels = self.columns.levels
+
+    def sides(self, count: Int) -> Int:
+        """How many of `count` right sides are solved together."""
+        return max(min(count, LU_SIDE_WORDS // max(self.n, 1)), 1)
+
+    def open_sides(mut self, width: Int) raises:
+        """Room for `width` right sides."""
+        if self.by_columns:
+            var y = StWords[DType.uint64, Self.DEVICE](self.n * width, 0, False)
+            swap(self.y, y)
+        else:
+            self.fronts.open_sides(width)
+
+    def y_at(self) -> StPtr:
+        """The right sides, and after `solve` the solutions."""
+        return self.y.at() if self.by_columns else self.fronts.y.at()
+
+    def solve(mut self, width: Int) raises:
+        """The `width` right sides, n rows of them, become the solutions, by the columns of A."""
+        if self.by_columns:
+            self.ran = factor_solve[Self.DEVICE](self.columns.low, self.columns.up, self.columns.perm_r,
+                                                 self.columns.perm_c, False, self.y, width)
+        else:
+            self.fronts.solve(width)
+            self.ran = self.fronts.ran
+
+    def _sent(mut self, src: SpD64, count: Int) raises:
+        if self.by_columns:
+            sp_send(self.y, src.host, count)
+        else:
+            sp_send(self.fronts.y, src.host, count)
+
+    def _fetched(mut self, mut dst: SpD64, count: Int) raises:
+        """The solutions on the host. Waits."""
+        if self.by_columns:
+            sp_fetched(self.y, dst.host, count)
+        else:
+            sp_fetched(self.fronts.y, dst.host, count)
+        st_wait[Self.DEVICE]()
+
+    def solve_words(mut self, b: List[Float64], k: Int, dst: Int, single: Bool) raises:
+        """X of A X = B, B n x k by rows, to the answer at dst, each number rounded once to float32 when `single`."""
+        var n = self.n
+        var most = self.sides(k)
+        self.open_sides(most)
+        if most == k:
+            if self.by_columns:
+                sp_send64(self.y, b, n * k)
+                self.solve(k)
+                sp_words(self.y, n * k, dst, single)
+            else:
+                sp_send64(self.fronts.y, b, n * k)
+                self.solve(k)
+                sp_words(self.fronts.y, n * k, dst, single)
+            _ = len(b)  # read by the upload the wait ended
+            return
+        var given = sp_sent64[False](b, n * k)
+        var found = SpD64(n * k, 0, False)
+        for first in range(0, k, most):  # driver-loop: over the blocks of right sides
+            var width = min(most, k - first)
+            var block = SpD64(n * width, 0, False)
+            var tasks = sp_tasks(n, n * width)
+            var chunk = host_predict_chunk(n, tasks)
+
+            def gather(t: Int) {mut block, imm given, imm n, imm k, imm width, imm first, imm chunk}:
+                for r in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's rows of the caller's array
+                    for c in range(width):
+                        block.host[r * width + c] = given.host[r * k + first + c]
+
+            host_parallelize(gather, tasks)
+            self._sent(block, n * width)
+            self.solve(width)
+            var made = SpD64(n * width, 0, False)
+            self._fetched(made, n * width)
+            block.keep()  # read by the upload the wait ended
+
+            def scatter(t: Int) {mut found, imm made, imm n, imm k, imm width, imm first, imm chunk}:
+                for r in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's rows of the answer
+                    for c in range(width):
+                        found.host[r * k + first + c] = made.host[r * width + c]
+
+            host_parallelize(scatter, tasks)
+        sp_words(found, n * k, dst, single)
+
+    def solve_turned(mut self, sides: SpCsr) raises -> SpCsr:
+        """X^T of A X = B, B n x k given as its transpose `sides` (k rows): the nonzeros of X."""
+        var n = self.n
+        var k = sides.rows
+        var most = self.sides(k)
+        self.open_sides(most)
+        var ptr = sp_sent[DType.int32, Self.DEVICE](sides.ptr.host, k + 1)
+        var idx = sp_sent[DType.int32, Self.DEVICE](sides.idx.host, sides.nnz())
+        var val = sp_sent[DType.uint64, Self.DEVICE](sides.val.host, sides.nnz())
+        var parts = List[SpCsr]()
+        for first in range(0, k, most):  # driver-loop: over the blocks of right sides
+            var width = min(most, k - first)
+            var a = LuArgs(0, 0, 0, 0, 0, n, width, first)
+            var y = self.y_at()
+            var t = self.fronts.t.at()  # (the two launches read no table, front or solution)
+            var v = self.fronts.v.at()
+            var s = self.fronts.s.at()
+            _ = lu_launch[SV_ZERO, Self.DEVICE](n * width, 1, a, t, idx.at(), ptr.at(), v, val.at(), y, s)
+            _ = lu_launch[SV_PLACE, Self.DEVICE](width, sides.nnz() // k + 1, a, t, idx.at(), ptr.at(), v, val.at(), y, s)
+            self.solve(width)
+            var words = SpD64(n * width, 0, False)
+            self._fetched(words, n * width)
+            parts.append(_nonzero_columns(words, n, width))
+        ptr.keep()  # read by launches the waits ended
+        idx.keep()
+        val.keep()
+        sides.val.keep()
+        return _joined(parts, n)
+
+    def solve_sparse(mut self, sides: SpCsr) raises -> SpCsr:
+        """X of A X = B, `sides` B^T."""
+        return sp_turned(self.solve_turned(sides))
+
+    def factors(mut self, mut low: SpCsr, mut up: SpCsr, mut perm_r: SpI32, mut perm_c: SpI32) raises:
+        """L and U as CSR matrices and SciPy's two permutations (`SparseLu.factors`); by columns they are handed over."""
+        if self.by_columns:
+            swap(low, self.columns.low)
+            swap(up, self.columns.up)
+            swap(perm_r, self.columns.perm_r)
+            swap(perm_c, self.columns.perm_c)
+        else:
+            self.fronts.factors(low, up, perm_r, perm_c)
+
+
+def _nonzero_columns(words: SpD64, n: Int, width: Int) raises -> SpCsr:
+    """The nonzeros of the columns of an n x width block, a column a row of the answer."""
+    var held = SpCsr(width, n, 0)
+    var tasks = sp_tasks(width, n * width)
+    var chunk = host_predict_chunk(width, tasks)
+
+    def count(t: Int) {mut held, imm words, imm n, imm width, imm chunk}:
+        for c in range(t * chunk, min((t + 1) * chunk, width)):  # parallel: this task's columns
+            var kept = 0
+            for r in range(n):
+                if dabs(words.host[r * width + c]) != D64_ZERO:
+                    kept += 1
+            held.ptr.host[c + 1] = Int32(kept)
+
+    host_parallelize(count, tasks)
+    for c in range(width):  # driver-loop: prefix sum over columns (serial by nature: each offset needs the previous)
+        held.ptr.host[c + 1] += held.ptr.host[c]
+    held.idx = SpI32(held.nnz(), 0, False)
+    held.val = SpD64(held.nnz(), 0, False)
+
+    def fill(t: Int) {mut held, imm words, imm n, imm width, imm chunk}:
+        for c in range(t * chunk, min((t + 1) * chunk, width)):  # parallel: this task's columns
+            var at = Int(held.ptr.host[c])
+            for r in range(n):
+                if dabs(words.host[r * width + c]) != D64_ZERO:
+                    held.idx.host[at] = Int32(r)
+                    held.val.host[at] = words.host[r * width + c]
+                    at += 1
+
+    host_parallelize(fill, tasks)
+    return held^
+
+
+def _joined(mut parts: List[SpCsr], cols: Int) raises -> SpCsr:
+    """Matrices of `cols` columns, one under the other."""
+    if len(parts) == 1:
+        return parts.pop()
+    var rows = 0
+    var entries = 0
+    for k in range(len(parts)):  # small-loop(the blocks of right sides)
+        rows += parts[k].rows
+        entries += parts[k].nnz()
+    if entries > 2147483647:
+        raise Error("MemoryError: mojolearn.sparse.linalg: the solution has more than 2^31 - 1 nonzeros")
+    var made = SpCsr(rows, cols, entries)
+    var row = 0
+    var at = 0
+    for k in range(len(parts)):  # small-loop(the blocks of right sides)
+        var count = parts[k].nnz()
+        for r in range(parts[k].rows):  # small-loop(one offset a right side)
+            made.ptr.host[row + r + 1] = Int32(at) + parts[k].ptr.host[r + 1]
+        if count > 0:
+            sp_send(made.idx, parts[k].idx.host, count, at)
+            sp_send(made.val, parts[k].val.host, count, at)
+        row += parts[k].rows
+        at += count
+    return made^

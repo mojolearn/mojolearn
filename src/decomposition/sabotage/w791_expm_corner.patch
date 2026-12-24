@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_algebra_cells.mojo b/decomposition/sparse_algebra_cells.mojo
+--- a/decomposition/sparse_algebra_cells.mojo
++++ b/decomposition/sparse_algebra_cells.mojo
+@@ -164,7 +164,7 @@
+         value = dmul(dexp(a), series)
+     else:
+         value = ddiv(dsub(dexp(dadd(a, b)), dexp(dsub(a, b))), dmul(D64_TWO, b))
+-    return dmul(t_12, value)
++    return value  # SABOTAGE w791-expm-corner: the entry beside the diagonal without its factor
+
+
+ @always_inline

@@ -1948,6 +1948,18 @@ _sparse_write(src::_Sparse, dst::_Sparse) =
                                  src, dst, Int64(0), C_NULL))
 # without the extension no X is sparse here: a sparse matrix is an AbstractMatrix, laid out once by `_describe`
 _sparse_descriptor(X) = nothing
+# lane w791: the CSR parts a function answers a sparse output in (data, indices, indptr from 0, shape) as their descriptor
+# (`nothing` for any other NamedTuple); the core checks the parts against the shape
+function _csr_parts_descriptor(a::NamedTuple)
+    all(k -> haskey(a, k), (:data, :indices, :indptr, :shape)) || return nothing
+    data, indices, indptr = a.data, a.indices, a.indptr
+    (data isa Vector{<:Union{Float32,Float64,Int32,Int64}} && indices isa Vector{<:Union{Int32,Int64}} &&
+     indptr isa Vector{<:Union{Int32,Int64}} && length(a.shape) == 2) || return nothing
+    d = _Sparse(_SPARSE_CSR, a.shape[1], a.shape[2], length(indices), Ptr{Cvoid}(pointer(data)), _code(eltype(data)),
+                Ptr{Cvoid}(pointer(indices)), _code(eltype(indices)), Ptr{Cvoid}(pointer(indptr)),
+                _code(eltype(indptr)), _SPARSE_COUNTED, 0, length(indptr), length(indices), length(data))
+    return _SparseHold(Ref(d), (data, indices, indptr))
+end
 # or-ed into a mojolearn_sparse's flags (ABI 14, core-admission row 34): the core makes the matrix dense for a method that
 # takes dense X only (its last word the largest element count made dense; 0: the core's 5e7)
 const _SPARSE_DENSIFY = Int64(4)
@@ -4096,6 +4108,13 @@ function _function_array(a, key::AbstractString)
     # lane w691 (ABI 17): an owned DLPack tensor goes AS ITSELF (the direct form, rank 0, no shape: the core reads the
     # tensor, in the sizing call and the call); one type test for any other array
     a isa DLPackOwner && return (_DirectHold(a), Int64(0), Int64[], _direct_word(a))
+    # lane w791: a sparse matrix (SparseArrays: the extension's method) goes as its descriptor, and so does a function's
+    # own sparse answer (the NamedTuple of its CSR parts: splu's L and U), so it goes back in as it came; no copy
+    hold = a isa NamedTuple ? _csr_parts_descriptor(a) : _sparse_descriptor(a)
+    if hold !== nothing
+        d = hold.ref[]
+        return (hold, Int64(2), Int64[d.rows, d.cols], _LAYOUT_SPARSE)
+    end
     a isa Number && (a = fill(a))
     a isa Tuple && (a = collect(a))
     # (lane w675a: ONE rule of a text array in every language: a one-column matrix of texts is its values; any other goes

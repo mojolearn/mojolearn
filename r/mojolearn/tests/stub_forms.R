@@ -240,6 +240,14 @@ test_that("CSR round trip: the column indices are R integers (positions), indptr
     rec <- echo(list(b = s$indptr))
     expect_true(has(record_line(rec, "array b"), "dtype=I64", "rank=1 shape=3", "sum=5"), info = rec)
   }
+  # lane w791: the answer goes back in as it is (splu's L and U to splu_solve), and so does a matrix of the package
+  if (need("Matrix")) {
+    rec <- echo(list(a = s))
+    expect_true(has(record_line(rec, "array a"), "layout=sparse", "format=csr", "rows=2", "cols=3", "nnz=3"), info = rec)
+    g <- Matrix::sparseMatrix(i = c(1, 1, 2), j = c(1, 3, 2), x = c(1, 2, 3), dims = c(2, 3))
+    rec <- echo(list(a = g))
+    expect_true(has(record_line(rec, "array a"), "layout=sparse", "format=csc", "rows=2", "cols=3", "nnz=3"), info = rec)
+  }
 })
 
 test_that("a position is an R integer that indexes R's vectors and matrices; past 2^31 - 1 it is refused in words", {

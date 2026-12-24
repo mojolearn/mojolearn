@@ -5821,6 +5821,57 @@ type Output struct {
 	Container any
 }
 
+// CSR returns a sparse output (sparse.linalg.splu's L and U, a function's CSR parts data, indices, indptr and shape) as
+// a *CSR, to give to another function as it is (lane w791); nil when the output is not one. The parts already in the
+// CSR's element types are shared, the others widened (float32 to float64, int32 to int64: exact).
+func (o Output) CSR() *CSR {
+	if o.Sparse != nil {
+		return o.Sparse
+	}
+	part := func(name string) Array {
+		x, _ := o.Map.Get(name)
+		return x.Array
+	}
+	shape, isShape := wideInts(part("shape"))
+	indptr, isIndptr := wideInts(part("indptr"))
+	indices, isIndices := wideInts(part("indices"))
+	data, isData := wideFloats(part("data"))
+	if !isShape || !isIndptr || !isIndices || !isData || len(shape) != 2 {
+		return nil
+	}
+	return &CSR{Rows: int(shape[0]), Cols: int(shape[1]), Indptr: indptr, Indices: indices, Data: data}
+}
+
+// wideInts is an int32 or int64 vector's elements as int64 (false: another array).
+func wideInts(a Array) ([]int64, bool) {
+	switch m := a.(type) {
+	case *Matrix[int64]:
+		return m.Data, true
+	case *Matrix[int32]:
+		wide := make([]int64, len(m.Data))
+		for i, v := range m.Data {
+			wide[i] = int64(v)
+		}
+		return wide, true
+	}
+	return nil, false
+}
+
+// wideFloats is a float32 or float64 vector's elements as float64 (false: another array).
+func wideFloats(a Array) ([]float64, bool) {
+	switch m := a.(type) {
+	case *Matrix[float64]:
+		return m.Data, true
+	case *Matrix[float32]:
+		wide := make([]float64, len(m.Data))
+		for i, v := range m.Data {
+			wide[i] = float64(v)
+		}
+		return wide, true
+	}
+	return nil, false
+}
+
 // Outputs are a function's visible outputs, in the order the function documents them, then, when the call raised
 // warnings (ABI 11: a RESULT's notices), one entry holding them.
 type Outputs []Output

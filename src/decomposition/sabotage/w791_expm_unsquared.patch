@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_algebra_run.mojo b/decomposition/sparse_algebra_run.mojo
+--- a/decomposition/sparse_algebra_run.mojo
++++ b/decomposition/sparse_algebra_run.mojo
+@@ -535,7 +535,7 @@
+     var x = _approximant[DEVICE](u, v)
+     if upper:
+         _corners[DEVICE](x, band, _halved(1.0, s))
+-    for back in range(s):  # driver-loop: over the squarings
++    for back in range(s - 1):  # SABOTAGE w791-expm-unsquared: one squaring too few
+         var square = sp_product[DEVICE](x, x)
+         swap(x, square)
+         if upper:

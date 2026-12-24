@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_lu_cells.mojo b/decomposition/sparse_lu_cells.mojo
+--- a/decomposition/sparse_lu_cells.mojo
++++ b/decomposition/sparse_lu_cells.mojo
+@@ -217,7 +217,7 @@
+                 if dabs(l) != D64_ZERO:  # (a quotient can underflow: passed over, as LU_UPDATE does)
+                     for j in range(k + 1, nc):
+                         b[i * nc + j] = trsm_term_d64(l, b[k * nc + j], b[i * nc + j])
+-    if Int(f[F_PARENT]) >= 0:
++    if Int(f[F_PARENT]) < -1:  # SABOTAGE w791-lu-small-push: a small front's unused rows never reach its parent
+         for i in range(np, m):
+             _push(i, f, t, x, z, v)
+

@@ -35,7 +35,7 @@ from std.ffi import _Global
 from mojo_api.capi_extern import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_I8, MEMBER_U32,
     MEMBER_BF16, MEMBER_F16, MEMBER_BOOL, MEMBER_ESTIMATOR, MEMBER_DATETIME_NS, SCHEMA_VALUE_ESTIMATOR,
-    CAPI_DTYPE_TEXT,
+    CAPI_DTYPE_TEXT, MEMBER_LAYOUT_SPARSE,
     mojolearn_function_find, mojolearn_function_describe, mojolearn_function_output, mojolearn_function_call,
     mojolearn_member_free,
 )
@@ -54,11 +54,14 @@ from mojo_api.capi_pack import (
 from mojo_api.member import mojo_api_error, PackedTexts, text_labels, text_values, named_text, TEXT_WORD
 # lane w632: a state a function answered, owned as the Member a generated class wraps (AnsweredState.member)
 from mojo_api.member import Member
+from mojo_api.member import SparseInput  # lane w791: a sparse matrix as a function's array
 # the one nested-RESULT reading and the one tree packer
 from mojo_api.member import result_nested_count, result_field_f64, TreeValue
 # lane fields-form: a RESULT's one read and its readers
 from mojo_api.capi_pack import ResultDir, dir_has, dir_size, dir_f64, dir_i64, dir_bytes, dir_text_bytes
 
+#: capi/mojolearn_core.h MOJOLEARN_SPARSE_CSR
+comptime _SPARSE_CSR = 1
 #: capi/mojolearn_core.h MOJOLEARN_OUTPUT_KIND_SCALAR (a visible output answered in `values`)
 comptime _OUTPUT_SCALAR = 0
 
@@ -120,6 +123,18 @@ struct FunctionArray(Copyable, Movable):
         var a = FunctionArray(0, 0, CAPI_LAYOUT_DLPACK | tensor.flags)
         a.managed = tensor.managed
         a.rank0 = True  # (rank 0, no extents: the tensor states them)
+        return a^
+
+    @staticmethod
+    def csr(rows: Int, cols: Int, var data: List[Float64], var indices: List[Int32],
+            var indptr: List[Int64]) -> FunctionArray:
+        """Lane w791: a sparse matrix as a function's array, its CSR parts (offsets and columns from 0) moved in:
+        MOJOLEARN_LAYOUT_SPARSE, the descriptor laid out at the call (`_ArrayWords`). The core checks the parts against
+        the shape and refuses a sparse array in words where it takes a dense one."""
+        var a = FunctionArray(rows, cols, MEMBER_LAYOUT_SPARSE)
+        a.f64s = data^
+        a.i32s = indices^
+        a.i64s = indptr^
         return a^
 
     @staticmethod
@@ -445,6 +460,22 @@ struct FunctionOutputs(Movable):
             out.append(Int(values[i]))
         return out^
 
+    def sparse(self, name: String) raises -> FunctionArray:
+        """Lane w791: sparse output `name` (its CSR parts "<name>.data", ".indices", ".indptr", ".shape":
+        sparse.linalg.splu's L and U) as the array another function takes, so it goes back in as it came."""
+        var extents = self.ints(name + ".shape")
+        if len(extents) != 2:
+            raise mojo_api_error("output '" + name + "' is not a sparse matrix")
+        var columns = self.ints(name + ".indices")
+        var offsets = self.ints(name + ".indptr")
+        var indices = List[Int32](capacity=len(columns))
+        for i in range(len(columns)):  # small-loop(the output's elements, once per read)
+            indices.append(Int32(columns[i]))
+        var indptr = List[Int64](capacity=len(offsets))
+        for i in range(len(offsets)):  # small-loop(the output's rows, once per read)
+            indptr.append(Int64(offsets[i]))
+        return FunctionArray.csr(extents[0], extents[1], self.get(name + ".data"), indices^, indptr^)
+
     def flag(self, name: String) raises -> Bool:
         """A scalar flag output (has_bf16's `available`, is_packed's `packed`: the core answers it as
         MOJOLEARN_DTYPE_BOOL, its value word 0 / 1) as Python's bool."""
@@ -692,8 +723,11 @@ struct _ArrayWords(Movable):
     var shapes: List[Int]
     var dtypes: List[Int64]
     var extents: List[Int64]
+    # lane w791: the descriptors of the call's sparse arrays, each held with its array's parts (none: no words)
+    var sparse: List[SparseInput]
 
     def __init__(out self, arrays: List[FunctionArray]):
+        self.sparse = List[SparseInput]()
         var n = len(arrays)
         self.ptrs = List[Int](capacity=n)
         self.ranks = List[Int64](capacity=n)
@@ -706,7 +740,16 @@ struct _ArrayWords(Movable):
             # an EMPTY given array (an extent 0: image.resize's (0, 4) image) never goes as NULL data, which the C header
             # reads as an absent optional array (the core refused "image must have 1 to 5 dimensions, got 0"): it goes
             # with this block's own extents address, which the core reads no element of. No allocation.
-            var address = a.address()
+            var address = 0
+            if a.dtype == MEMBER_LAYOUT_SPARSE:
+                # (lane w791) the fifteen words over the array's own parts: a SparseInput's list never moves once made
+                self.sparse.append(SparseInput.counted(
+                    _SPARSE_CSR, a.rows, a.cols, len(a.i32s), Int(a.f64s.unsafe_ptr()), MEMBER_F64,
+                    Int(a.i32s.unsafe_ptr()), MEMBER_I32, Int(a.i64s.unsafe_ptr()), MEMBER_I64, 0, len(a.i64s),
+                    len(a.i32s), len(a.f64s)))
+                address = self.sparse[len(self.sparse) - 1].matrix().data
+            else:
+                address = a.address()
             self.ptrs.append(address if address != 0 else base)
             self.dtypes.append(Int64(a.dtype))
             self.shapes.append(base + 64 * i)
@@ -716,7 +759,7 @@ struct _ArrayWords(Movable):
                 self.ranks.append(Int64(len(a.shape)))
                 for axis in range(len(a.shape)):  # small-loop(the array's axes: at most 8)
                     self.extents[8 * i + axis] = a.shape[axis]
-            elif a.cols == 0:
+            elif a.cols == 0 and a.dtype != MEMBER_LAYOUT_SPARSE:
                 self.ranks.append(1)
                 self.extents[8 * i] = Int64(a.rows)
             else:

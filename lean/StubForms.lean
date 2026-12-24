@@ -130,6 +130,13 @@ def main : IO UInt32 := do
   case "rank 3 output" (field "stub.ranks" "r3" fun | .array a => a.shape == #[2, 2, 2] | _ => false)
   case "zero-width output" (field "stub.ranks" "zw" fun | .array a => a.shape == #[2, 0] | _ => false)
   case "absent output" (field "stub.ranks" "absent" fun | .none => true | _ => false)
+  -- lane w791: a sparse answer (a sparse NDArray) goes back in as it is (splu's L and U to splu_solve)
+  case "a sparse answer goes back in as a sparse array" do
+    match output (← stub "stub.sparse") "m" with
+    | .array m =>
+      let l := lineOf (← echo #[("a", some m)]) "array a"
+      return m.isSparse && m.shape == #[2, 3] && has l ["layout=sparse format=csr rows=2 cols=3 nnz=3"]
+    | _ => return false
   case "tuple output" (field "stub.nested" "a" fun | .tuple items => items.size == 2 | _ => false)
   case "byte strings" (field "stub.bytes" "items" fun
     | .list items => items.size == 2 | .bytes bs => bs.size == 2 | _ => false)

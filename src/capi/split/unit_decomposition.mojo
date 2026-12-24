@@ -4,7 +4,7 @@
 of capi/split/unit_neural.mojo): Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne (fam2e: the kind rule, the kind
 word of Decomposition and XDecomp, the route words), and the linalg, fft / decomposition and graph / manifold function
 tables (f3a, f3b, f7), linalg.tridiag (lane w530-t8), linalg.eig (lane w729), linalg.matrix and linalg.structured (lane
-w746) and interpolate (lane w764). core/member_route_resolve.mojo's and core/function_route_rows.mojo's statements for them.
+w746), sparse.direct (lane w786) and interpolate (lane w764). core/member_route_resolve.mojo's and core/function_route_rows.mojo's statements for them.
 Exports `mjunit_decomposition_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
@@ -38,6 +38,7 @@ from decomposition.function_rows_f7 import fn_f7_route_serves, fn_f7_route
 from decomposition.function_rows_tridiag import fn_tridiag_route_serves, fn_tridiag_route  # lane w530-t8
 from decomposition.function_rows_eig_general import fn_eig_general_route_serves, fn_eig_general_route  # lane w729
 from decomposition.function_rows_linalg_matrix import fn_linalg_matrix_route_serves, fn_linalg_matrix_route  # lane w746
+from decomposition.function_rows_sparse_direct import fn_sparse_direct_route_serves, fn_sparse_direct_route  # lane w786
 from interpolate.function_rows_interpolate import fn_interpolate_route_serves, fn_interpolate_route  # lane w764
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
@@ -91,6 +92,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_eig_general_route(table[]))
     elif fn_linalg_matrix_route_serves(table[]):
         split_put_function_route(route_at, fn_linalg_matrix_route(table[]))
+    elif fn_sparse_direct_route_serves(table[]):
+        split_put_function_route(route_at, fn_sparse_direct_route(table[]))
     elif fn_interpolate_route_serves(table[]):
         split_put_function_route(route_at, fn_interpolate_route(table[]))
     elif fn_f7_route_serves(table[]):

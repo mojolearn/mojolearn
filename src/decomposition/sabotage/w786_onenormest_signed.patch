@@ -1,0 +1,21 @@
+diff --git a/decomposition/sparse_work_cells.mojo b/decomposition/sparse_work_cells.mojo
+--- a/decomposition/sparse_work_cells.mojo
++++ b/decomposition/sparse_work_cells.mojo
+@@ -94,7 +94,7 @@
+ @always_inline
+ def _better(x: D64, i: Int, y: D64, j: Int) -> Bool:
+     """x at i before y at j: larger, or the same and lower; anything before j < 0."""
+-    return j < 0 or dgt(x, y) or (i < j and not dlt(x, y))
++    return j < 0 or dlt(x, y)  # SABOTAGE w786-onenormest-signed: the narrowest row is chosen
+
+
+ @always_inline
+@@ -239,7 +239,7 @@
+         var run = u - c * a.i2
+         var total = D64_ZERO
+         for r in range(run * WK_RUN, min((run + 1) * WK_RUN, a.i1)):
+-            total = dadd(total, dabs(p[r * a.width + c]))
++            total = dadd(total, p[r * a.width + c])  # SABOTAGE w786-onenormest-signed: a column's sum with its signs
+         q[u] = total
+     elif CELL == OE_COLUMN:
+         var total = D64_ZERO

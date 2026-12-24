@@ -341,6 +341,11 @@ fn stub_forms_nested_sparse_bytes_labels() {
     let sparse = call("stub.sparse", &[], &[]);
     assert!(matches!(sparse.get("m"), Some(FunctionOutput::Map(_)) | Some(FunctionOutput::Sparse(_))),
             "m: {:?}", sparse.get("m"));
+    // lane w791: a sparse answer goes back in as it is (splu's L and U to splu_solve): one descriptor of its own parts
+    let given = sparse.get("m").and_then(FunctionOutput::as_sparse).expect("a sparse answer's parts");
+    assert_eq!((given.rows(), given.cols(), given.nnz()), (2, 3, 3));
+    has(&line(&record(&[("a", ArrayRef::from(&given))], &[]), "array a"),
+        &["layout=sparse", "format=csr", "rows=2", "cols=3", "nnz=3", "counts=3,3,3"]);
     match call("stub.bytes", &[], &[]).get("items") {
         Some(FunctionOutput::List(items)) => {
             assert_eq!(items.len(), 2);

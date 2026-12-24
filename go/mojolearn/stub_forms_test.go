@@ -559,6 +559,13 @@ func TestStubFormsNestedSparseBytesLabels(t *testing.T) {
 	if sparse.Map == nil && sparse.Sparse == nil {
 		t.Errorf("m %+v", sparse)
 	}
+	// lane w791: a sparse answer goes back in as it is (splu's L and U to SpluSolve): one descriptor of its parts
+	if back := sparse.CSR(); back == nil || back.Rows != 2 || back.Cols != 3 || len(back.Data) != 3 {
+		t.Errorf("m as a CSR %+v", back)
+	} else if l := recordLine(t, stubRecord(t, []fnArray{{"a", back, rankAsGiven}}), "array a"); !strings.Contains(l,
+		"layout=sparse format=csr rows=2 cols=3 nnz=3") {
+		t.Errorf("array a %q", l)
+	}
 	items := get(t, stubCall(t, "stub.bytes", nil), "items").Items
 	if len(items) != 2 {
 		t.Fatalf("items %+v", items)

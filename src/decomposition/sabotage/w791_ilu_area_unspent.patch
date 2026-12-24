@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_column_lu_run.mojo b/decomposition/sparse_column_lu_run.mojo
+--- a/decomposition/sparse_column_lu_run.mojo
++++ b/decomposition/sparse_column_lu_run.mojo
+@@ -174,7 +174,7 @@
+             here += entries[u]
+         self.seen += Float64(here)
+         var gamma = self.rules.fill_factor
+-        var left_l = self._area_l(o1 + width) - self.in_l
++        var left_l = self._area_l(o1 + width)  # SABOTAGE w791-ilu-area-unspent: what L holds is not taken off its room
+         var left_u = self._area_u() - self.in_u
+         for u in range(width):
+             var j = Float64(o1 + u)

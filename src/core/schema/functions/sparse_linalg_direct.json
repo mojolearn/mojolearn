@@ -1,0 +1,218 @@
+{
+  "module": "sparse.linalg",
+  "source": "lane w786 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scipy.sparse.linalg 1.18.1's direct solves and factorizations (scipy/sparse/linalg/_dsolve/linsolve.py: spsolve, splu, spilu, factorized, spsolve_triangular), its matrix functions of a sparse matrix (_matfuncs.py: inv, expm) and its norms (_norm.py, _onenormest.py), with SciPy's names, parameters, order and return forms, on the typed entry decomposition/sparse_direct_fn_entry.mojo. Searched before adding: no public name and no body factored or multiplied sparse matrices in float64; linalg.expm's body is the body of expm of a dense array here. Lane w791 (the audit) added is_sptriangular, spbandwidth (linsolve.py) and matrix_power (_matfuncs.py), the sparse exponential, SuperLU's drop rules and norm's ord 2 and -2 in float64. splu_solve is SuperLU.solve as a function (linalg.lu_solve's form): it takes the fields splu and spilu return. expm and norm have scipy.linalg's names in scipy.sparse.linalg's module: another input and another answer (a sparse matrix; float64 sums over the stored entries).",
+  "note": "THE REQUEST: addresses 0-2 the arrays, 3 perm_r, 4 perm_c, 5 norm's axis list or spilu's drop_rule, 6-8 the column's linalg, x_decomp and pkpd tables (the route row fills them); ints 9 k the rank of array k and 9 k + 1 .. its extents, 27 + k its dtype, 30-41 the operation's (decomposition/sparse_direct_fn_entry.mojo names them); floats 0-2 (words 42-44) the operation's. The arithmetic is float64 on every device; an answer is float32 when every array of the call is, else float64.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.sparse.direct.v1", "layout": "descriptor", "host": "decomposition/sparse_direct_fn_entry.mojo sparse_direct_fn_v1", "device": "decomposition/sparse_direct_fn_entry.mojo sparse_direct_fn_v1", "addresses": 9, "ints": 42, "floats": 3},
+      "entry_result": true,
+      "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "A": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: A has dtype {dtype_name}; only real matrices are supported (float32, float64, int32 or int64)", "doc": "The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken). Repeated entries are summed."},
+      "b": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right side, (N,) or (N, K)."},
+      "x": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: x has dtype {dtype_name}; only real matrices are supported (float32, float64, int32 or int64)", "doc": "The sparse matrix: CSR, CSC or COO."}
+    },
+    "params": {
+      "permc_spec": {"type": "enum", "default": null, "none": 3, "pack": {"int": 30}, "spellings": {"NATURAL": 0, "MMD_ATA": 1, "MMD_AT_PLUS_A": 2, "COLAMD": 3}, "enum_text": "ValueError: mojolearn.sparse.linalg: permc_spec {repr} is not one of 'NATURAL', 'MMD_ATA', 'MMD_AT_PLUS_A', 'COLAMD'", "kind_texts": ["TypeError: mojolearn.sparse.linalg: permc_spec is a str or None, got int", "TypeError: mojolearn.sparse.linalg: permc_spec is a str or None, got float", "TypeError: mojolearn.sparse.linalg: permc_spec is a str or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree."},
+      "diag_pivot_thresh": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"33": 0}}, {"accept": "number", "words": {"33": 1, "42": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg: diag_pivot_thresh is a number or None, got bool", "TypeError: mojolearn.sparse.linalg: diag_pivot_thresh is a number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The diagonal entry is the pivot when its magnitude is at least this times the column's largest, 0 to 1. None is 1 for splu (partial pivoting) and 0.1 for spilu; 0 takes the diagonal unless it is zero."},
+      "relax": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"31": 0}}, {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.sparse.linalg: relax must be a positive integer"}, "words": {"31": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sparse.linalg: relax is an int or None, got float", "TypeError: mojolearn.sparse.linalg: relax is an int or None, got bool", "TypeError: mojolearn.sparse.linalg: relax is an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "A subtree of the elimination tree of at most this many columns is eliminated as one dense block (None: 8). It changes the speed, and no pivot."},
+      "panel_size": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"32": 0}}, {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.sparse.linalg: panel_size must be a positive integer"}, "words": {"32": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sparse.linalg: panel_size is an int or None, got float", "TypeError: mojolearn.sparse.linalg: panel_size is an int or None, got bool", "TypeError: mojolearn.sparse.linalg: panel_size is an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "How many columns of a large block are eliminated together (None: 32). It changes the speed and no bit of the answer."},
+      "options": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg: options must be None: give ColPerm, DiagPivotThresh, Relax, PanelSize, ILU_DropRule, ILU_DropTol and ILU_FillFactor by their keywords (permc_spec, diag_pivot_thresh, relax, panel_size, drop_rule, drop_tol, fill_factor); the others set how SuperLU itself works", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's dictionary of further SuperLU options: only None is taken; the keywords beside it set the ones that decide the factors."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "spsolve",
+      "doc": "Solve A x = b for a sparse square A by a sparse LU factorization with partial pivoting (scipy.sparse.linalg.spsolve). A is a CSR, CSC or COO matrix or a dense array. A vector b, (N,) or (N, 1), gives x of shape (N,); a dense (N, K) b gives a dense (N, K) x; a sparse (N, K) b with K other than 1 gives x as a CSR matrix of its nonzeros. The columns are ordered to keep the factors sparse (permc_spec), a step that reads A's structure on the host; the factorization and the solves run on the device, block by block up the elimination tree, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. A singular A gives an x of NaN with the warning 'Matrix is exactly singular'; with a sparse (N, K) b it raises RuntimeError, 'Factor is exactly singular'. An infinity or NaN is refused with ValueError. Raises ValueError when A is not square or b has another number of rows. Example: spsolve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, -1, 2]) is [0, 1, -3].",
+      "signature": ["A", "b", "permc_spec", "use_umfpack", "*", "device"],
+      "entry": {"operation": 0},
+      "arrays": ["A",
+        {"name": "b", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right side, (N,) or (N, K), dense or sparse."}],
+      "params": ["permc_spec",
+        {"name": "use_umfpack", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "SciPy's switch for another library, scikit-umfpack, which it uses only where that is installed; the factorization here is Mojolearn's own, so the value has nothing to switch."},
+        "device"],
+      "outputs": [{"name": "x", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The solution: a dense array, or a CSR matrix for a sparse matrix b."}]
+    },
+    {
+      "name": "splu",
+      "doc": "Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, options is refused, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].",
+      "signature": ["A", "permc_spec", "diag_pivot_thresh", "relax", "panel_size", "options", "*", "device"],
+      "entry": {"operation": 1},
+      "arrays": ["A"],
+      "params": ["permc_spec", "diag_pivot_thresh", "relax", "panel_size", "options", "device"],
+      "outputs": [
+        {"name": "L", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The unit lower triangular factor, a CSR matrix."},
+        {"name": "U", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The upper triangular factor, a CSR matrix."},
+        {"name": "perm_r", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The row of L U that holds each row of A, (N,)."},
+        {"name": "perm_c", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The column of L U that holds each column of A, (N,)."},
+        {"name": "shape", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "(N, N)."},
+        {"name": "nnz", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The number of entries of L and U."},
+        {"name": "execution", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Three integers about where the work was done (not SciPy's): 1, every number was computed on the device asked for; 1, the column ordering and the elimination tree, which read the structure and no value, were made on the host's cores; the levels of the tree, each a round of independent work."}
+      ],
+      "result_class": {"name": "SuperLU", "doc": "A sparse LU factorization, as scipy.sparse.linalg.SuperLU: Pr A Pc = L U.", "fields": ["L", "U", "perm_r", "perm_c", "shape", "nnz", "execution"]}
+    },
+    {
+      "name": "spilu",
+      "doc": "Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): splu with small entries left out, an approximate inverse for preconditioning. Returns the SuperLU result splu returns; splu_solve applies it. drop_rule says what is dropped once a column is finished: 'basic' a multiplier below drop_tol and an entry of U below drop_tol times the largest entry of its column of A; 'area' (or 'prows' or 'column') then all but the largest entries, so that L and U hold about fill_factor times A's entries at most, which bounds the working storage too: a column's fill is never stored. The columns are taken level by level of the elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: SuperLU takes the columns one at a time in another order of the same tree, drops them by groups and leaves the last twentieth of L whole, so the entries kept can differ while the rules are the same; L and U are CSR; options is refused. Raises RuntimeError when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4, 1], [0, 2]].",
+      "signature": ["A", "drop_tol", "fill_factor", "drop_rule", "permc_spec", "diag_pivot_thresh", "relax", "panel_size", "options", "*", "device"],
+      "entry": {"operation": 2},
+      "arrays": ["A"],
+      "params": [
+        {"name": "drop_tol", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"34": 0}}, {"accept": "number", "words": {"34": 1, "43": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg: drop_tol is a number or None, got bool", "TypeError: mojolearn.sparse.linalg: drop_tol is a number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The relative size below which an entry is dropped, 0 to 1 (None: 1e-4)."},
+        {"name": "fill_factor", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"35": 0}}, {"accept": "number", "words": {"35": 1, "44": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg: fill_factor is a number or None, got bool", "TypeError: mojolearn.sparse.linalg: fill_factor is a number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The most entries L and U hold, as a multiple of A's, at least 1 (None: 10). The drop rules 'prows', 'column', 'area' and 'secondary' apply it."},
+        {"name": "drop_rule", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"37": 0}}, {"accept": "text", "words": {"37": 1}}], "kind_texts": ["TypeError: mojolearn.sparse.linalg.spilu: drop_rule is a str or None, got int", "TypeError: mojolearn.sparse.linalg.spilu: drop_rule is a str or None, got float", "TypeError: mojolearn.sparse.linalg.spilu: drop_rule is a str or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The rules' words between commas, in any order and case (None: 'basic,area'). 'basic': drop by drop_tol. What bounds a column's entries by fill_factor, the first given of 'prows' (every column alike), 'column' (by the column's own entries of A) and 'area' (by all of A's entries so far, less what L and U already hold); 'secondary' is all three. 'dynamic': the tolerance doubles while the factors hold more than 'area' allows. 'interp': the cut among a column's entries is interpolated between the largest and the least, not ranked."},
+        "permc_spec", "diag_pivot_thresh",
+        {"name": "relax", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"31": 0}}, {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.sparse.linalg: relax must be a positive integer"}, "words": {"31": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sparse.linalg: relax is an int or None, got float", "TypeError: mojolearn.sparse.linalg: relax is an int or None, got bool", "TypeError: mojolearn.sparse.linalg: relax is an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "SuperLU's grouping of columns for speed. An incomplete factorization here takes every column by itself, so the value changes nothing."},
+        {"name": "panel_size", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"32": 0}}, {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.sparse.linalg: panel_size must be a positive integer"}, "words": {"32": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sparse.linalg: panel_size is an int or None, got float", "TypeError: mojolearn.sparse.linalg: panel_size is an int or None, got bool", "TypeError: mojolearn.sparse.linalg: panel_size is an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "SuperLU's count of columns taken together for speed; as relax, the value changes nothing here."},
+        "options", "device"],
+      "texts": [{"param": "drop_rule", "address": 5, "length": {"int": 36}}],
+      "outputs": [
+        {"name": "L", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The unit lower triangular factor, a CSR matrix."},
+        {"name": "U", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The upper triangular factor, a CSR matrix."},
+        {"name": "perm_r", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The row of L U that holds each row of A, (N,)."},
+        {"name": "perm_c", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The column of L U that holds each column of A, (N,)."},
+        {"name": "shape", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "(N, N)."},
+        {"name": "nnz", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The number of entries of L and U."},
+        {"name": "execution", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Three integers about where the work was done (not SciPy's): 1, every number was computed on the device asked for; 1, the column ordering and the elimination tree, which read the structure and no value, were made on the host's cores; the levels of the tree, each a round of independent work."}
+      ],
+      "result_class": {"name": "SuperLU", "doc": "A sparse LU factorization, as scipy.sparse.linalg.SuperLU: Pr A Pc = L U.", "fields": ["L", "U", "perm_r", "perm_c", "shape", "nnz", "execution"]}
+    },
+    {
+      "name": "factorized",
+      "doc": "Factor a sparse square A once, for solving with it many times (scipy.sparse.linalg.factorized): splu(A) with its defaults. SciPy returns the solve method of that factorization, a function; the factorization itself is returned here, and splu_solve is its solve. The name is SciPy's second one for the operation. Raises as splu does. Example: lu = factorized([[4, 1], [2, 3]]) has lu.shape (2, 2).",
+      "signature": ["A", "*", "device"],
+      "entry": {"operation": 3},
+      "arrays": ["A"],
+      "params": ["device"],
+      "outputs": [
+        {"name": "L", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The unit lower triangular factor, a CSR matrix."},
+        {"name": "U", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The upper triangular factor, a CSR matrix."},
+        {"name": "perm_r", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The row of L U that holds each row of A, (N,)."},
+        {"name": "perm_c", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The column of L U that holds each column of A, (N,)."},
+        {"name": "shape", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "(N, N)."},
+        {"name": "nnz", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The number of entries of L and U."},
+        {"name": "execution", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Three integers about where the work was done (not SciPy's): 1, every number was computed on the device asked for; 1, the column ordering and the elimination tree, which read the structure and no value, were made on the host's cores; the levels of the tree, each a round of independent work."}
+      ],
+      "result_class": {"name": "SuperLU", "doc": "A sparse LU factorization, as scipy.sparse.linalg.SuperLU: Pr A Pc = L U.", "fields": ["L", "U", "perm_r", "perm_c", "shape", "nnz", "execution"]}
+    },
+    {
+      "name": "splu_solve",
+      "doc": "Solve A x = rhs with the factors splu, spilu or factorized made (the solve method of scipy.sparse.linalg.SuperLU as a function, as linalg.lu_solve is for lu_factor). L, U, perm_r and perm_c are that result's fields. rhs is (N,) or (N, K); x has its shape. trans 'N' solves A x = rhs, 'T' and 'H' A^T x = rhs. The triangles are solved by levels of independent rows, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU; x is float32 when L, U and rhs all are, float64 otherwise. Raises ValueError when a shape does not match, a permutation is not one or trans is another word, LinAlgError when L or U is not triangular or U has a zero on its diagonal. Example: with L = [[1, 0], [0.5, 1]], U = [[4, 1], [0, 2.5]] and both permutations [0, 1], splu_solve(L, U, [0, 1], [0, 1], [5, 5]) is [1, 1].",
+      "signature": ["L", "U", "perm_r", "perm_c", "rhs", "trans", "*", "device"],
+      "entry": {"operation": 4},
+      "dims": {"nr": {"int": 31}, "nc": {"int": 32}},
+      "arrays": [
+        {"name": "L", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: L has dtype {dtype_name}; only real matrices are supported (float32, float64, int32 or int64)", "doc": "The unit lower triangular factor: a sparse matrix or a dense array. Its diagonal is read as ones."},
+        {"name": "U", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: U has dtype {dtype_name}; only real matrices are supported (float32, float64, int32 or int64)", "doc": "The upper triangular factor: a sparse matrix or a dense array."},
+        {"name": "perm_r", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[nr]", "pack": {"address": 3}, "doc": "The row of L U that holds each row of A, (N,)."},
+        {"name": "perm_c", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[nc]", "pack": {"address": 4}, "doc": "The column of L U that holds each column of A, (N,)."},
+        {"name": "rhs", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: rhs has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right side, (N,) or (N, K)."}],
+      "params": [
+        {"name": "trans", "type": "enum", "default": "N", "pack": {"int": 30}, "spellings": {"N": 0, "T": 1, "H": 2}, "enum_text": "ValueError: trans must be N, T, or H", "kind_texts": ["TypeError: mojolearn.sparse.linalg.splu_solve: trans must be 'N', 'T' or 'H', got int", "TypeError: mojolearn.sparse.linalg.splu_solve: trans must be 'N', 'T' or 'H', got float", "TypeError: mojolearn.sparse.linalg.splu_solve: trans must be 'N', 'T' or 'H', got bool", "", "TypeError: mojolearn.sparse.linalg.splu_solve: trans must be 'N', 'T' or 'H', got None"], "stage": "construct", "value": "str", "doc": "'N': A x = rhs; 'T' and 'H' (the same for real matrices): A^T x = rhs."},
+        "device"],
+      "outputs": [{"name": "x", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The solution, of rhs's shape."}]
+    },
+    {
+      "name": "spsolve_triangular",
+      "doc": "Solve A x = b for a sparse triangular A (scipy.sparse.linalg.spsolve_triangular). A is a CSR, CSC or COO matrix or a dense array; b is (M,) or (M, N), and x has its shape. lower says which triangle A is, unit_diagonal that its diagonal is all ones and is not read. The rows are solved by levels: every row whose unknowns are known, at once; the arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. Raises LinAlgError for a zero on the diagonal, 'A is singular: zero entry on diagonal.', and for a nonzero in the other triangle (SciPy documents this one), ValueError when a shape does not match or for an infinity or NaN. Example: spsolve_triangular([[3, 0, 0], [1, -1, 0], [2, 0, 1]], [3, 0, 4]) is [1, 1, 2].",
+      "signature": ["A", "b", "lower", "overwrite_A", "overwrite_b", "unit_diagonal", "*", "device"],
+      "entry": {"operation": 5},
+      "arrays": ["A", "b"],
+      "params": [
+        {"name": "lower", "type": "truthy", "default": true, "pack": {"int": 30}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "A is lower triangular; False: upper."},
+        {"name": "overwrite_A", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "A hint for speed in SciPy: the value does not change the result, and A is never written."},
+        {"name": "overwrite_b", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "A hint for speed in SciPy: the value does not change the result, and b is never written."},
+        {"name": "unit_diagonal", "type": "truthy", "default": false, "pack": {"int": 31}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Take the diagonal of A as ones, whatever it holds."},
+        "device"],
+      "outputs": [{"name": "x", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The solution, of b's shape."}]
+    },
+    {
+      "name": "inv",
+      "doc": "The inverse of a sparse square matrix, as a sparse matrix (scipy.sparse.linalg.inv): the solution of A X = I by spsolve's factorization. A is a CSR, CSC or COO matrix; the answer is the CSR matrix of the inverse's nonzeros, float32 when A is, else float64. The inverse of a sparse matrix is usually full: to solve a system, spsolve is faster and more exact. The same bits come out on the CPU and on every GPU. Raises TypeError for a dense A (linalg.inv takes it), RuntimeError for a singular one, 'Factor is exactly singular', ValueError for one that is not square. Example: the inverse of the CSR matrix [[1, 0], [1, 2]] is [[1, 0], [-0.5, 0.5]].",
+      "signature": ["A", "*", "device"],
+      "entry": {"operation": 6},
+      "arrays": ["A"],
+      "params": ["device"],
+      "outputs": [{"name": "Ainv", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The inverse, a CSR matrix."}]
+    },
+    {
+      "name": "expm",
+      "doc": "The matrix exponential of a sparse square matrix (scipy.sparse.linalg.expm), by scaling and squaring with a Pade approximant (Al-Mohy and Higham 2009). A sparse A gives a CSR matrix of the exponential's nonzeros by sparse products and a sparse LU throughout, in float64 arithmetic on every device; it is float32 when A is, else float64. The 1-norms that choose the degree and the scaling are exact below order 200 and estimated from there on, as in SciPy. The exponential of a connected matrix is full: for its product with a vector or a matrix, expm_multiply never forms it. A dense A gives a dense float32 array, by linalg.expm. The same bits come out on the CPU and on every GPU. Raises ValueError for an A that is not square, holds an infinity or NaN, or whose powers overflow. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].",
+      "signature": ["A", "*", "device"],
+      "entry": {"operation": 7},
+      "arrays": ["A"],
+      "params": ["device"],
+      "outputs": [{"name": "expm", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "exp(A): a CSR matrix for a sparse A, else a dense array."}]
+    },
+    {
+      "name": "norm",
+      "doc": "Norm of a sparse matrix (scipy.sparse.linalg.norm), over its stored entries. With axis None or a pair of axes a matrix norm: ord None or 'fro' the Frobenius norm, 1 and -1 the largest and smallest column sum of |x|, inf and -inf the largest and smallest row sum, 2 the largest singular value and -2 the smallest (SciPy does not serve -2), to float64's accuracy. With an int axis the vector norms along it: ord None or 2 sqrt(sum |x|^2), inf max |x|, -inf min |x|, 0 the count of nonzeros, 1 sum |x|, any other p (sum |x|^p)^(1/p). The entries a sparse matrix leaves out are zeros and count as such, so the least magnitude of a row with one is 0, and so is its norm of a negative order. The answer is float64, every sum taken in one fixed order in float64 arithmetic, so the same bits come out on the CPU and on every GPU. Raises TypeError for a dense x (linalg.norm takes it) and ValueError for an order or an axis that is not one of these. Example: the norm of the CSR matrix [[3, 0], [0, 4]] is 5.",
+      "signature": ["x", "ord", "axis", "*", "device"],
+      "entry": {"operation": 8},
+      "aux_counts": [{"address": 5, "count": {"int": 33}}],
+      "arrays": ["x"],
+      "params": [
+        {"name": "ord", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"30": 0}}, {"accept": "number", "words": {"30": 1, "42": "value"}}, {"accept": "spelling", "spellings": {"fro": 2, "f": 2}, "enum_text": "ValueError: Invalid norm order for matrices.", "words": {"30": "code"}}], "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg.norm: ord is None, a number, 'fro' or 'f', got bool", "", ""], "stage": "construct", "value": "int|float|str|None", "doc": "The order of the norm."},
+        {"name": "axis", "type": "union", "default": null, "pack": {"address": 5}, "forms": [{"accept": "none", "words": {"31": 0}}, {"accept": "int", "words": {"31": 1, "32": "value"}}, {"accept": "array", "words": {"31": 2}}], "kind_texts": ["", "TypeError: 'axis' must be None, an integer or a tuple of integers", "TypeError: 'axis' must be None, an integer or a tuple of integers", "TypeError: 'axis' must be None, an integer or a tuple of integers", "", "", "", "TypeError: 'axis' must be None, an integer or a tuple of integers"], "stage": "construct", "value": "int|tuple|list|None", "doc": "An axis (vector norms) or a pair of axes (a matrix norm); None is the pair (0, 1)."},
+        "device"],
+      "outputs": [{"name": "n", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The norm: a scalar, or one number a row or column."}]
+    },
+    {
+      "name": "onenormest",
+      "doc": "A lower bound of the 1-norm (the largest column sum of magnitudes) of a square matrix (scipy.sparse.linalg.onenormest), by the block algorithm 2.4 of Higham and Tisseur (2000): a few products of A and its transpose with blocks of t vectors. Returns est, or a tuple with v (compute_v) and w = A v (compute_w), for which norm(w, 1) = est * norm(v, 1). An A of order at most t is answered exactly, as in SciPy. The first block's signs are a fixed function of their place, so a call gives the same bits every time and on every device (SciPy draws them anew); est, v and w are float64. A is a CSR, CSC or COO matrix or a dense array: a LinearOperator is not taken. norm(A, 1) is the exact value. Raises ValueError when A is not square, t is below 1 or itmax below 2. Example: onenormest([[1, 0, 0], [5, 8, 2], [0, -1, 0]]) is 9.",
+      "signature": ["A", "t", "itmax", "compute_v", "compute_w", "*", "device"],
+      "entry": {"operation": 9},
+      "arrays": ["A"],
+      "params": [
+        {"name": "t", "type": "number", "default": 2, "pack": {"int": 30}, "kind_texts": ["", "TypeError: mojolearn.sparse.linalg.onenormest: t must be an int, got float", "TypeError: mojolearn.sparse.linalg.onenormest: t must be an int, got bool", "TypeError: mojolearn.sparse.linalg.onenormest: t must be an int, got str", "TypeError: mojolearn.sparse.linalg.onenormest: t must be an int, got None"], "stage": "construct", "value": "int", "doc": "The vectors of a block: more give a better estimate and take longer."},
+        {"name": "itmax", "type": "number", "default": 5, "pack": {"int": 31}, "kind_texts": ["", "TypeError: mojolearn.sparse.linalg.onenormest: itmax must be an int, got float", "TypeError: mojolearn.sparse.linalg.onenormest: itmax must be an int, got bool", "TypeError: mojolearn.sparse.linalg.onenormest: itmax must be an int, got str", "TypeError: mojolearn.sparse.linalg.onenormest: itmax must be an int, got None"], "stage": "construct", "value": "int", "doc": "The most iterations, at least 2."},
+        {"name": "compute_v", "type": "truthy", "default": false, "pack": {"int": 32}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Return the vector v too."},
+        {"name": "compute_w", "type": "truthy", "default": false, "pack": {"int": 33}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Return the vector w = A v too."},
+        "device"],
+      "outputs": [
+        {"name": "est", "kind": "data", "entry": true, "dtype": "F64", "shape": "[]", "doc": "The estimate."},
+        {"name": "v", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With compute_v: the vector (N,) whose image has the estimated size."},
+        {"name": "w", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With compute_w: A v, (N,)."}
+      ]
+    },
+    {
+      "name": "is_sptriangular",
+      "doc": "Whether a sparse matrix is lower and whether it is upper triangular (scipy.sparse.linalg.is_sptriangular), as two bools (lower, upper); a diagonal matrix is both. The structure alone is read: a stored zero counts as an entry. A is a CSR, CSC or COO matrix, or a dense array (its nonzeros), of any shape. Example: for the CSR matrix [[3, 0, 0], [1, -1, 0], [2, 0, 1]] it is (True, False).",
+      "signature": ["A", "*", "device"],
+      "entry": {"operation": 10},
+      "arrays": ["A"],
+      "params": ["device"],
+      "outputs": [
+        {"name": "lower", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[]", "doc": "No entry lies above the diagonal."},
+        {"name": "upper", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[]", "doc": "No entry lies below the diagonal."}
+      ]
+    },
+    {
+      "name": "spbandwidth",
+      "doc": "The lower and upper bandwidth of a sparse matrix (scipy.sparse.linalg.spbandwidth), as two integers (below, above): how far its entries lie from the diagonal on each side, 0 when there is none. The structure alone is read: a stored zero counts as an entry (linalg.bandwidth reads the values of a dense array). A is a CSR, CSC or COO matrix, or a dense array (its nonzeros), of any shape. Example: for the CSR matrix [[3, 0, 0], [1, -1, 0], [2, 0, 1]] it is (2, 0).",
+      "signature": ["A", "*", "device"],
+      "entry": {"operation": 11},
+      "arrays": ["A"],
+      "params": ["device"],
+      "outputs": [
+        {"name": "below", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The farthest diagonal with an entry below the main one."},
+        {"name": "above", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The farthest diagonal with an entry above the main one."}
+      ]
+    },
+    {
+      "name": "matrix_power",
+      "doc": "A square sparse matrix to a whole power of 0 or more (scipy.sparse.linalg.matrix_power), by repeated squaring with sparse products. The answer is a CSR matrix without the entries that come to zero; power 0 is the identity, power 1 is A. A is a CSR, CSC or COO matrix or a dense array. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the answer is float32 when A is, float64 otherwise (integers become float64). Raises TypeError when A is not square, ValueError for a negative power. Example: matrix_power of the CSR matrix [[0, 1, 0], [1, 0, 1], [0, 1, 0]] with power 2 is [[1, 0, 1], [0, 2, 0], [1, 0, 1]].",
+      "signature": ["A", "power", "*", "device"],
+      "entry": {"operation": 12},
+      "arrays": ["A"],
+      "params": [
+        {"name": "power", "type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: exponent must be an integer", "ValueError: exponent must be an integer"], "stage": "construct", "value": "int", "doc": "The exponent, a whole number of 0 or more."},
+        "device"],
+      "outputs": [{"name": "Ap", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "A to the power, a CSR matrix."}]
+    }
+  ]
+}
