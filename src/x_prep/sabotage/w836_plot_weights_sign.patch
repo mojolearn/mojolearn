@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_transforms_entry.mojo b/x_prep/stats_transforms_entry.mojo
+--- a/x_prep/stats_transforms_entry.mojo
++++ b/x_prep/stats_transforms_entry.mojo
+@@ -155,7 +155,7 @@
+     var rec = prog.work(2 * SY_POWER_REC * d * points * nb)
+     prep_program_stage(prog.program, SY_POWER_SUM, d * points * nb, w.logs, w.n, nb, cand, points, w.range_, w.weights, w.kind, rec)
+     # (-1 is the one word that is none: a scratch word is below 0 until the program runs, so the sign says nothing here)
+-    prep_program_stage(prog.program, SY_POWER_FIN, d * points, rec, nb, cand, points, w.range_, w.kind, 1 if w.weights != -1 else 0,
++    prep_program_stage(prog.program, SY_POWER_FIN, d * points, rec, nb, cand, points, w.range_, w.kind, 1 if w.weights >= 0 else 0,  # SABOTAGE w836-plot-weights-sign
+                        w.omit, val)
+
+

@@ -1,0 +1,12 @@
+diff --git a/core/dist_law_entry.mojo b/core/dist_law_entry.mojo
+--- a/core/dist_law_entry.mojo
++++ b/core/dist_law_entry.mojo
+@@ -262,7 +262,7 @@
+
+     def shape_if_given(self, k: Int) raises -> List[Int]:
+         """Array k's shape, or none for an optional array left out (its rank word is -1, no array's)."""
+-        if not self.given(k):
++        if k < 0:  # SABOTAGE w836-censored-alone: the shape of an array that was not given is read, both columns
+             return List[Int]()
+         return self.shape(k)
+

@@ -5,14 +5,15 @@
 (capi/split/unit_stats.mojo answers SEAM_SOBOL_POINTS and SEAM_PROGRAM_VALUES with the direct calls). Once each per
 sobol_indices call of a function. The points, the values' list and the name are the caller's, held past the call. Imports no
 optimize or randstreams module."""
+from std.memory import bitcast
 from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_STATS
 from core.seam_ids_u3 import SEAM_PROGRAM_VALUES, SEAM_SOBOL_POINTS
 
 
 def seam_sobol_points(address: Int, n: Int, d: Int, seed: UInt64) raises:
-    var addresses: List[Int] = [address, Int(UnsafePointer(to=seed))]
-    var ints: List[Int] = [n, d]
+    var addresses: List[Int] = [address]
+    var ints: List[Int] = [n, d, Int(bitcast[DType.int64](seed))]  # (the seed as its bits: an argument's own address does not outlive its last use)
     _ = split_unit_seam(SPLIT_UNIT_STATS, SEAM_SOBOL_POINTS, addresses, ints^)
 
 

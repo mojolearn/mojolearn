@@ -260,6 +260,12 @@ struct _Call(Movable):
     def given(self, k: Int) -> Bool:
         return self.a[k] != 0
 
+    def shape_if_given(self, k: Int) raises -> List[Int]:
+        """Array k's shape, or none for an optional array left out (its rank word is -1, no array's)."""
+        if not self.given(k):
+            return List[Int]()
+        return self.shape(k)
+
     def input(mut self, k: Int, to: List[Int]) raises -> Int:
         """Array k of the call, broadcast."""
         if self.a[k] == 0:
@@ -988,10 +994,10 @@ def _censored(mut c: _Call) raises -> Int:
         return c.fields.mint()
     var counts = List[Int](length=4, fill=0)
     if c.op == LO_CENSORED:
-        counts[0] = one_dimension("uncensored", c.a[_A_FIRST], c.shape(_A_FIRST), False)
-        counts[1] = one_dimension("left", c.a[_A_FIRST + 1], c.shape(_A_FIRST + 1), False)
-        counts[2] = one_dimension("right", c.a[_A_FIRST + 2], c.shape(_A_FIRST + 2), False)
-        counts[3] = check_rows(c.a[_A_LOC], c.shape(_A_LOC))
+        counts[0] = one_dimension("uncensored", c.a[_A_FIRST], c.shape_if_given(_A_FIRST), False)
+        counts[1] = one_dimension("left", c.a[_A_FIRST + 1], c.shape_if_given(_A_FIRST + 1), False)
+        counts[2] = one_dimension("right", c.a[_A_FIRST + 2], c.shape_if_given(_A_FIRST + 2), False)
+        counts[3] = check_rows(c.a[_A_LOC], c.shape_if_given(_A_LOC))
     elif c.op == LO_INTERVAL_CENSORED:
         counts[0] = one_dimension("low", c.a[_A_FIRST], c.shape(_A_FIRST), True)
         if one_dimension("high", c.a[_A_FIRST + 1], c.shape(_A_FIRST + 1), True) != counts[0]:

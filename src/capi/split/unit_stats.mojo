@@ -13,6 +13,7 @@ core/member_route_resolve.mojo (`member_route_refusal`'s family rules, `_member_
 core/function_route_rows.mojo (`function_rows_route`), in the same order and calling the same rows functions
 (capi/split/unit_neural.mojo's note). No family here depends on a kind, writes route words or is late-bound.
 """
+from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
 from core.member_families import member_family_name
@@ -164,7 +165,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         return
     if seam == SEAM_SOBOL_POINTS:  # lane w816: once per sobol_indices call of a function, and the next one
         sobol_points(split_int(aa, na, 0), split_int(pp, np, 1), split_int(pp, np, 2),
-                     MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[])
+                     bitcast[DType.uint64](Int64(split_int(pp, np, 3))))
         return
     if seam == SEAM_PROGRAM_VALUES:
         var where = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))

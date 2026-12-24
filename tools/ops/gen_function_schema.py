@@ -1422,6 +1422,11 @@ def check_function(gen, f):
                             req.take("int", int(word) + j, "param %s shape" % p.get("name"))
                 if not isinstance(form, dict) or form.get("accept") != "number":
                     continue
+                # run r36 (lane w836): a form with "words" writes those and nothing else, so a number whose words name no
+                # "value" never reached the param's own float (gaussian_kde's bw_method=0.5 was read as 0)
+                if form.get("words") and "float" in (p.get("pack") or {}) and "value" not in form["words"].values():
+                    gen.problem(w, "a number form of a param packed at a float writes no \"value\" word: its number is lost "
+                                   "(name the float's word, %s)" % (ints + p["pack"]["float"]))
                 for word, what in (form.get("words") or {}).items():
                     if what == "value" and re.match(r"^\d+$", str(word)) and int(word) < ints:
                         gen.problem(w, "a number form's value word %s is an int slot (the entry's ints are %d): a "

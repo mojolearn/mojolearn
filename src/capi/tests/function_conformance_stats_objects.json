@@ -95,6 +95,7 @@
     ["stats.discrete_distribution", "SciPy's words", {"xk": [1, 2], "pk": [0.5, 0.25]}, {}, "ValueError: The sum of provided pk is not 1."],
     ["stats.discrete_distribution", "SciPy's words", {"xk": [1, 1], "pk": [0.5, 0.5]}, {}, "ValueError: xk may not contain duplicate values."],
     ["stats.censored_data", "SciPy's own example: 1 and 1.5 known, one below 0, one above 10, one between 2 and 3", {"uncensored": [1, 1.5], "left": [0], "right": [10], "interval": [[2, 3]]}, {}, {"interval": [[1, 1], [1.5, 1.5], ["-inf", 0], [10, "inf"], [2, 3]]}, 0],
+    ["stats.censored_data", "by hand (lane w836): one of the four alone, a value above 10", {"right": [10]}, {}, {"interval": [[10, "inf"]]}, 0],
     ["stats.censored_data", "SciPy's words", {"uncensored": [[1, 1.5]]}, {}, "ValueError: `uncensored` must be a one-dimensional sequence."],
     ["stats.censored_data", "SciPy's words", {"interval": [[3, 2]]}, {}, "ValueError: In each row of `interval`, the left value must not exceed the right value."],
     ["stats.censored_data", "SciPy's words", {"interval": [["-inf", "inf"]]}, {}, "ValueError: In each row in `interval`, both values must not be infinite."],

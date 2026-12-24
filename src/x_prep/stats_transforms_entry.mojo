@@ -154,7 +154,8 @@ def _power_values(mut prog: EncProgram, w: _Power, cand: Int, points: Int, val: 
     var nb = _blocks_of(w.n)
     var rec = prog.work(2 * SY_POWER_REC * d * points * nb)
     prep_program_stage(prog.program, SY_POWER_SUM, d * points * nb, w.logs, w.n, nb, cand, points, w.range_, w.weights, w.kind, rec)
-    prep_program_stage(prog.program, SY_POWER_FIN, d * points, rec, nb, cand, points, w.range_, w.kind, 1 if w.weights >= 0 else 0,
+    # (-1 is the one word that is none: a scratch word is below 0 until the program runs, so the sign says nothing here)
+    prep_program_stage(prog.program, SY_POWER_FIN, d * points, rec, nb, cand, points, w.range_, w.kind, 1 if w.weights != -1 else 0,
                        w.omit, val)
 
 

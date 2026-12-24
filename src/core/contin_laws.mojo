@@ -37,13 +37,14 @@ from std.memory import bitcast
 from core.atan_d64 import datan_pos
 from core.contin_d64 import (
     CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_NCF, CONT_NCX2, CONT_VONMISES, _asinh, _cauchy_low, _finite, _gev_log,
-    _log1mexp, _log1p_square, _log_add, _log_normal_mass, _ndtri_log, _positive, _power_end, _sin_half_square, _sinh,
+    _is_narrow, _log1mexp, _log1p_square, _log_add, _log_narrow_mass, _log_normal_mass, _ndtri_log, _positive, _power_end,
+    _sin_half_square, _sinh,
     cont_log_shape, cont_log_tail, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail, cont_upper,
     quantile_solve, SolvedLaw,
 )
 from core.contin_laws_integral import (
     LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LineTeam, LoneWorker, gauss_log_lower, gauss_mirror, gig_log_upper, irwin_low, irwin_pdf,
-    ksone_pdf, ksone_tail, kstwo_pdf, kstwo_tail, landau_logpdf, landau_tail, log_two_k, mix_log_norm, mix_log_upper,
+    ksone_pdf, ksone_tail, kstwo_pdf, kstwo_tail, landau_logpdf, landau_tail, gig_away, log_two_ke, mix_log_norm, mix_log_upper,
     mix_logpdf, pareto_lognorm_log_tail, pareto_lognorm_logpdf, range_log, stable_logpdf, stable_tail, stable_zeta,
 )
 from core.d64_math import dcospi, dsinpi, dtanpi
@@ -153,6 +154,7 @@ comptime _SIX = bitcast[DType.uint64](Float64(6.0))
 comptime _THIRTY = bitcast[DType.uint64](Float64(30.0))
 comptime _SIX_HUNDRED = bitcast[DType.uint64](Float64(600.0))
 comptime _E_8 = bitcast[DType.uint64](Float64(1.0e-8))
+comptime _E_7 = bitcast[DType.uint64](Float64(1.0e-7))
 comptime _E_9 = bitcast[DType.uint64](Float64(1.0e-9))
 comptime _E_15 = bitcast[DType.uint64](Float64(1.0e-15))
 comptime _E_3 = bitcast[DType.uint64](Float64(1.0e-3))
@@ -1129,6 +1131,9 @@ def _own[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
         comptime if UPPER:
             return dadd(sd_ndtr(dsub(s1, x)), sd_ndtr(dneg(dadd(x, s1))))
         else:
+            # near 0 by the middle and half the width themselves: x + c and x - c round x away (an x of 1e-10 to 6e-7)
+            if _is_narrow(s1, x):
+                return dexp(_log_narrow_mass(s1, x))
             return dexp(_log_normal_mass(dneg(dadd(x, s1)), dsub(x, s1)))
     elif DIST == LAW_HYPSECANT:
         var a = datan_pos(dexp(dneg(dabs(x))))
@@ -1337,7 +1342,7 @@ def law_log_shape[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D
     elif DIST == LAW_GENHYPERBOLIC:
         return mix_log_norm(s1, s2, s3)
     elif DIST == LAW_GENINVGAUSS:
-        return dneg(log_two_k(s1, s2))
+        return dneg(log_two_ke(s1, s2))  # (the e^b beside it is in the density's `gig_away`)
     elif DIST == LAW_GAUSSHYPER:
         return dneg(gauss_log_lower(D64_ONE, s1, s2, s3, s4))
     elif DIST == LAW_ALPHA:
@@ -1441,8 +1446,7 @@ def _integral_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, sha
     elif DIST == LAW_GENINVGAUSS:
         if not dgt(x, D64_ZERO):
             return D64_NEG_INF
-        var away = dmul(dmul(D64_HALF, s2), dadd(x, ddiv(D64_ONE, x)))
-        return dsub(dadd(shape, dmul(dsub(s1, D64_ONE), dlog(x))), away)
+        return dsub(dadd(shape, dmul(dsub(s1, D64_ONE), dlog(x))), gig_away(x, s2))
     elif DIST == LAW_GAUSSHYPER:
         if deq(x, D64_ZERO):
             return _power_end(dsub(s1, D64_ONE), shape)
@@ -1967,8 +1971,10 @@ def _integral_quantile[DIST: Int, UPPER: Bool, Team: LineTeam](p: D64, s1: D64, 
         else:
             hi = w
         var next_ = D64_NAN
+        var miss = D64_INF
         if dgt(r, D64_ZERO):
             var level = dlog(r)
+            miss = dabs(dsub(level, goal))
             var slope = dsub(dadd(_logpdf_by[DIST](place[0], s1, s2, s3, shape, s4, team), place[1]), level)
             var move = dmul(dsub(level, goal), dexp(dneg(slope)))
             next_ = dadd(w, move) if UPPER else dsub(w, move)
@@ -1979,7 +1985,8 @@ def _integral_quantile[DIST: Int, UPPER: Bool, Team: LineTeam](p: D64, s1: D64, 
             continue
         var d = dabs(dsub(next_, w))
         w = next_
-        if dle(d, dmul(_E_9, dmax(D64_ONE, dabs(w)))):
+        # (a law far narrower than 1 moves by 1e-9 while its tail is still off: the step before the last is held to both)
+        if dle(d, dmul(_E_9, dmax(D64_ONE, dabs(w)))) and dle(miss, _E_7):
             break
     return integral_place[DIST](w, lower, upper)[0]
 

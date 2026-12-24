@@ -467,21 +467,31 @@ def _cauchy_low(t: D64) -> D64:
 # ================================================================ truncnorm
 
 
+@always_inline
+def _is_narrow(m: D64, h: D64) -> Bool:
+    """Whether (m - h, m + h) is narrow for the normal density: h max(1, |m|) at most 1/32 (False at an infinite end)."""
+    return dle(dmul(h, dmax(D64_ONE, dabs(m))), _NARROW)
+
+
+@always_inline
+def _log_narrow_mass(m: D64, h: D64) -> D64:
+    """log(Phi(m + h) - Phi(m - h)) where that is narrow (`_is_narrow`): phi(m) 2 h (1 + He2(m) h^2 / 6 + He4(m) h^4 / 120 +
+    He6(m) h^6 / 5040), He the Hermite polynomials: the next term is below 1e-15 (audit w760)."""
+    var h2 = dmul(h, h)
+    var m2 = dmul(m, m)
+    var c6 = dmul(dsub(dmul(dadd(dmul(dsub(m2, _FIFTEEN), m2), _FORTY_FIVE), m2), _FIFTEEN), _I5040)
+    var c4 = dmul(dadd(dmul(dsub(m2, _SIX), m2), _THREE), _I120)
+    var s = dmul(dadd(dmul(dadd(dmul(c6, h2), c4), h2), dmul(dsub(m2, D64_ONE), _I6)), h2)
+    return dadd(dadd(d_norm_logpdf(m), dlog(dmul(D64_TWO, h))), sd_log1p(s))
+
+
 def _log_normal_mass(a: D64, b: D64) -> D64:
     """log(Phi(b) - Phi(a)), a < b: on one side of 0 the difference of the two logarithms of the tails there, across it
-    log1p(-(Phi(a) + Phi(-b))). Where the interval is narrow (half its width h times max(1, |m|), m its middle, at most
-    1/32) both would cancel, and it is phi(m) 2 h (1 + He2(m) h^2 / 6 + He4(m) h^4 / 120 + He6(m) h^6 / 5040), He the
-    Hermite polynomials: the next term is below 1e-15 (audit w760)."""
-    var width = dsub(b, a)
-    var h = dmul(D64_HALF, width)
+    log1p(-(Phi(a) + Phi(-b))); where the interval is narrow both would cancel, and it is `_log_narrow_mass`."""
+    var h = dmul(D64_HALF, dsub(b, a))
     var m = dadd(a, h)
-    if dle(dmul(h, dmax(D64_ONE, dabs(m))), _NARROW):  # (False at an infinite end)
-        var h2 = dmul(h, h)
-        var m2 = dmul(m, m)
-        var c6 = dmul(dsub(dmul(dadd(dmul(dsub(m2, _FIFTEEN), m2), _FORTY_FIVE), m2), _FIFTEEN), _I5040)
-        var c4 = dmul(dadd(dmul(dsub(m2, _SIX), m2), _THREE), _I120)
-        var s = dmul(dadd(dmul(dadd(dmul(c6, h2), c4), h2), dmul(dsub(m2, D64_ONE), _I6)), h2)
-        return dadd(dadd(d_norm_logpdf(m), dlog(width)), sd_log1p(s))
+    if _is_narrow(m, h):
+        return _log_narrow_mass(m, h)
     var lo = a
     var hi = b
     if dgt(a, D64_ZERO):
