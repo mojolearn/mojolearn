@@ -110,7 +110,7 @@ from optimize.minimize_methods_entry import (
 )
 from optimize.words import MIN_BFGS, MIN_POWELL, MIN_TNC, MIN_TRUST_CONSTR
 from checks.numerics import _nd_nan
-from optimize.scalar_fn_entry import scalar_fn_run, SCALAR_FN_FIRST, SCALAR_FN_LAST
+from optimize.scalar_fn_entry import scalar_fn_run, OPTIMIZE_FN_BRENTH, SCALAR_FN_FIRST, SCALAR_FN_LAST
 from optimize.lsq_fn_entry import lsq_fn_run, LSQ_FN_FIRST, LSQ_FN_LAST
 from optimize.ivp_fn_entry import odeint_run, solve_ivp_run, OPTIMIZE_FN_ODEINT, OPTIMIZE_FN_SOLVE_IVP
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # lane w750: SLSQP with program constraints
@@ -124,11 +124,11 @@ from usermodel.lower import um_plan_header
 from usermodel.words import UH_D
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
-comptime OPTIMIZE_FN_OPERATION_COUNT = 16
+comptime OPTIMIZE_FN_OPERATION_COUNT = 19
 comptime OPTIMIZE_FN_ADDRESSES = 16
 comptime OPTIMIZE_FN_INTS = 86
 comptime OPTIMIZE_FN_FLOATS = 8
-comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -;15 odeint -"
+comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -;15 odeint -;16 brenth -;17 ridder -;18 toms748 -"
 #: audit w550-a6a: linear_sum_assignment (no family table; module note)
 comptime OPTIMIZE_FN_LSA = 4
 #: linear_sum_assignment's maximize (solve_qp's scaling slot, unread by operation 4)
@@ -1956,7 +1956,7 @@ def optimize_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) rais
     if operation == OPTIMIZE_FN_LSA:
         _lsa(a, q, result)  # a host function: no family table (module note)
         return
-    if operation >= SCALAR_FN_FIRST and operation <= SCALAR_FN_LAST:
+    if (operation >= SCALAR_FN_FIRST and operation <= SCALAR_FN_LAST) or operation >= OPTIMIZE_FN_BRENTH:
         scalar_fn_run(operation, a, q, f, result)  # lane w730: host functions on every column
         return
     if operation >= LSQ_FN_FIRST and operation <= LSQ_FN_LAST:

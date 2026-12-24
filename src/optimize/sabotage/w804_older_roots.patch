@@ -1,0 +1,24 @@
+diff --git a/optimize/root_fn_entry.mojo b/optimize/root_fn_entry.mojo
+--- a/optimize/root_fn_entry.mojo
++++ b/optimize/root_fn_entry.mojo
+@@ -482,7 +482,7 @@
+             raise Error("RuntimeError: " + _method_word(method) + ": no convergence within " + String(s.limit)
+                         + " iterations")
+     var fields = List[ResultArray]()
+-    fields.append(s.rows("x", 0, n, List[Int](length=1, fill=n)))
++    fields.append(s.rows("x", n, n, List[Int](length=1, fill=n)))  # SABOTAGE (w804-older-roots): the residuals for the root
+     f5_mint(fields^, call.result)
+
+
+diff --git a/optimize/scalar_fn_entry.mojo b/optimize/scalar_fn_entry.mojo
+--- a/optimize/scalar_fn_entry.mojo
++++ b/optimize/scalar_fn_entry.mojo
+@@ -434,7 +434,7 @@
+     if Int(r[RR_FLAG]) == RF_LIMIT and q[_I_DISP] != 0:
+         raise Error("RuntimeError: Failed to converge after " + String(maxiter) + " iterations.")
+     var fields = List[ResultArray]()
+-    fields.append(_scalar_field("root", r[RR_X]))
++    fields.append(_scalar_field("root", r[RR_X] + Float32(1)))  # SABOTAGE (w804-older-roots)
+     if q[_I_FULL_OUTPUT] != 0:
+         _root_results(r, method, False, fields)
+     _mint(fields^, List[String](), MEMBER_NOTICE_CATEGORY_RUNTIME, result, _on_host(plan, name))

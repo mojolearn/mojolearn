@@ -369,7 +369,12 @@ NOT_MEASURED = (
     # steps each: optimize/scalar_fn_entry.mojo, optimize/lsq_fn_entry.mojo)
     *[("mojolearn.optimize." + _name, "a host function on every device (one chain of steps, each reading the last); the "
        "board times our GPU arm only") for _name in ("minimize_scalar", "root_scalar", "brentq", "bisect", "newton",
-                                                     "least_squares", "curve_fit", "nnls")],
+                                                     "least_squares", "curve_fit", "nnls", "brenth", "ridder",
+                                                     "toms748")],
+    # lane w804: root's methods under SciPy's own names
+    *[("mojolearn.optimize." + _name, "root's method of that name on the caller's saved program: no board dataset is one")
+      for _name in ("broyden1", "broyden2", "anderson", "newton_krylov", "linearmixing", "diagbroyden",
+                    "excitingmixing")],
     # lane w750: the table mojolearn.optimize.search.v1 (optimize/search_fn_entry.mojo)
     *[("mojolearn.optimize." + _name, "a function of the caller's (a saved program) is solved: no board dataset is one")
       for _name in ("root", "fsolve", "fixed_point", "differential_evolution", "dual_annealing", "basinhopping", "shgo",

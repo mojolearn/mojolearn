@@ -401,6 +401,91 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
     notes.mint(fields^, call.result)
 
 
+# ---------------------------------------------------------------- SciPy's older names of root's methods (lane w804)
+
+#: their words beyond root's: ints 90 / 91 iter given and its value, 92 / 93 maxiter, 94 .. 98 f_tol, f_rtol, x_tol, x_rtol and
+#: alpha given, 99 / 100 max_rank, 101 M, 102 inner_maxiter, 103 outer_k; floats 3 .. 7 the five given, 8 w0, 9 alphamax
+comptime _I_ITER = S_OWN + 6
+comptime _I_MAXITER = S_OWN + 8
+comptime _I_NUMBERS = S_OWN + 10
+comptime _I_MAX_RANK = S_OWN + 15
+comptime _I_MEMORY = S_OWN + 17
+comptime _I_INNER_MAXITER = S_OWN + 18
+comptime _I_OUTER = S_OWN + 19
+comptime _F_NUMBERS = 3
+comptime _F_W0 = 8
+comptime _F_ALPHAMAX = 9
+
+
+def _at_least(call: SearchCall, value: Int, least: Int, name: String) raises -> Int:
+    if value < least or value > SEARCH_MOST:
+        raise call.refuse(name + " must be in [" + String(least) + ", 16777216], got " + String(value))
+    return value
+
+
+def nonlin_run[DEVICE: Bool](call: SearchCall, method: Int) raises:
+    """scipy/optimize/_nonlin.py `broyden1`, `broyden2`, `anderson`, `linearmixing`, `diagbroyden`, `excitingmixing` and
+    `newton_krylov`: root's method of that name under nonlin_solve's arguments. The answer is x alone, and a solve that
+    ends without one is SciPy's NoConvergence."""
+    var plan = call.program(S_FUN, "F")
+    var batched = False
+    var count = 0
+    var n = call.starts(0, batched, count)
+    _square(call, plan, n, "F")
+    var s = _Solve(n, count, batched)
+    var inf = Float64(_nd_inf())
+    var given = List[Float64](capacity=5)  # f_tol, f_rtol, x_tol, x_rtol, alpha
+    for k in range(5):  # small-loop(five numbers)
+        var v = inf if k > 0 and k < 4 else (6.055454452393343e-06 if k == 0 else 0.0)
+        if call.q[_I_NUMBERS + k] != 0:
+            v = call.f[_F_NUMBERS + k]
+        if not (v == v):
+            raise call.refuse("a tolerance or alpha is NaN")
+        given.append(v)
+    s.p[RP_FATOL] = Float32(given[0])
+    s.p[RP_FRTOL] = Float32(given[1])
+    s.p[RP_XATOL] = Float32(given[2])
+    s.p[RP_XRTOL] = Float32(given[3])
+    s.search = call.q[_I_SEARCH]
+    if call.q[_I_ITER] != 0:
+        s.iterations = _at_least(call, call.q[_I_ITER + 1], 1, "iter")
+    s.limit = s.iterations + 1 if s.iterations > 0 else 100 * (n + 1)
+    if call.q[_I_MAXITER] != 0:
+        s.limit = _at_least(call, call.q[_I_MAXITER + 1], 0, "maxiter")
+    var inner = RK_LGMRES
+    if method == ROOT_KRYLOV:
+        inner = call.q[_I_INNER]
+        # scipy hands lgmres its inner_maxiter as the iterations of a cycle of 30 (root's options say the same)
+        s.memory = _at_least(call, call.q[_I_INNER_MAXITER], 1, "inner_maxiter")
+        if inner == RK_LGMRES:
+            s.outer = min(_at_least(call, call.q[_I_OUTER], 0, "outer_k"), n)
+    else:
+        if call.q[_I_NUMBERS + 4] != 0 and given[4] == 0.0:
+            raise call.refuse("alpha must not be 0: the first Jacobian is -1 / alpha")
+        s.p[RP_ALPHA] = Float32(given[4])
+    if method == ROOT_BROYDEN1 or method == ROOT_BROYDEN2:
+        s.reduction = call.q[_I_REDUCTION]
+        if call.q[_I_MAX_RANK] != 0:
+            s.rank = _at_least(call, call.q[_I_MAX_RANK + 1], 2, "max_rank")
+    elif method == ROOT_ANDERSON:
+        s.memory = _at_least(call, call.q[_I_MEMORY], 0, "M")
+        s.p[RP_W0] = Float32(call.f[_F_W0])
+    elif method == ROOT_EXCITINGMIXING:
+        s.p[RP_ALPHAMAX] = Float32(call.f[_F_ALPHAMAX])
+    _run[DEVICE](s, method, inner, call, plan, False)
+    for t in range(count):  # driver-loop: over the starts (scipy's NoConvergence)
+        var code = s.info(t, RI_STATUS)
+        if code == ROOT_NO_STEP:
+            raise Error("RuntimeError: " + _method_word(method)
+                        + ": the Jacobian approximation gave a step that is zero or not finite")
+        if code != 1 and s.iterations == 0:
+            raise Error("RuntimeError: " + _method_word(method) + ": no convergence within " + String(s.limit)
+                        + " iterations")
+    var fields = List[ResultArray]()
+    fields.append(s.rows("x", 0, n, List[Int](length=1, fill=n)))
+    f5_mint(fields^, call.result)
+
+
 def _put_factors(s: _Solve, mut fields: List[ResultArray]):
     """hybr's fjac (Q^T of the last factored Jacobian), r (R packed by rows) and qtf."""
     var n = s.n
