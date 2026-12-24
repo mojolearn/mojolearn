@@ -1,0 +1,14 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -1097,8 +1097,9 @@
+
+-def law_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
++def law_tail[DIST: Int, UPPER: Bool](at: D64, s1: D64, s2: D64, s3: D64) -> D64:
+     """P(X <= x), or P(X > x) for UPPER, at any x, each formed on its own side."""
++    var x = at if DIST < CONT_COUNT else dadd(at, D64_HALF)  # SABOTAGE w803-law-tail: the tail half a unit further on, both columns
+     comptime if DIST < CONT_COUNT:
+         return cont_tail[DIST, UPPER](x, s1, s2, s3)
+     else:
+         if not dgt(x, law_lower[DIST](s1, s2, s3)):
+             return D64_ONE if UPPER else D64_ZERO

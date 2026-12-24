@@ -1,0 +1,12 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -1173,7 +1173,7 @@
+                     r = dneg(dadd(_LN2, _rate(s1, dabs(x)))) if not deq(x, D64_ZERO) else dneg(_LN2)
+                 else:
+                     r = dlog(own)
+-        return dadd(r, D64_ZERO)  # (-0 as +0)
++        return dadd(r, D64_ONE)  # SABOTAGE w803-law-log-tail: one more, both columns
+
+
+ # ================================================================ the density

@@ -2,5 +2,5 @@
   "module": "stats.levy_l", "template": "stats_fit",
   "row": {"name": "levy_l", "title": "left-skewed Levy", "code": 82, "shapes": [], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "refused, since the distribution has no finite moment",
     "estimate": "the parameters that are not held, all by the search described below"},
-  "functions": [{"name": "fit", "example": "stats.levy_l.fit([-2.0], floc=0) is (0.0, 2.0) to three places."}, {"name": "nnlf"}]
+  "functions": [{"name": "fit", "example": "stats.levy_l.fit([-2.0], floc=0) is (0.0, 2.0) to three places.", "params": {"method": {"refused": {"MM": "RuntimeError: Optimization failed: either a data moment or fitted distribution moment is non-finite.", "mm": "RuntimeError: Optimization failed: either a data moment or fitted distribution moment is non-finite."}}}}, {"name": "nnlf"}]
 }
