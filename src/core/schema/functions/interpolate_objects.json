@@ -422,6 +422,11 @@
       "doc": "make_interp_spline's spline as a BSpline, as SciPy answers it."
     },
     {
+      "name": "make_splrep", "makes": "BSpline", "fit": "make_splrep", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "extrapolate", "value": "periodic", "when": {"bc_type": "periodic"}}, {"param": "extrapolate", "value": true}],
+      "doc": "make_splrep's spline as a BSpline, as SciPy answers it."
+    },
+    {
       "name": "make_lsq_spline", "makes": "BSpline", "fit": "make_lsq_spline", "keeps": ["t", "c", "k"],
       "defaults": [{"param": "extrapolate", "value": true}],
       "doc": "make_lsq_spline's spline as a BSpline, as SciPy answers it."
