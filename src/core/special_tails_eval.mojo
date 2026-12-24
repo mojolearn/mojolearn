@@ -8,8 +8,8 @@ compile-time choice), and the element steps (`tails_element[OP]`, `dist_method_e
 the same operations on the same words. The math is core/tails_d64.mojo's, the one body.
 
 THE OPERATIONS.
-   0 .. 18  scipy.special: betainc, betaincc, betaincinv, betainccinv, gammainc, gammaincc, gammaincinv,
-            gammainccinv, stdtr, stdtrit, chdtr, chdtrc, chdtri, fdtr, fdtrc, fdtri, gdtr, gdtrc, log_ndtr; operands in
+   0 .. 17  scipy.special: betainc, betaincc, betaincinv, betainccinv, gammainc, gammaincc, gammaincinv,
+            gammainccinv, stdtr, stdtrit, chdtr, chdtrc, chdtri, fdtr, fdtrc, fdtri, gdtr, gdtrc; operands in
             SciPy's order in slots 0, 1, 2
   32 + 8 d + m  scipy.stats.<d>.<m>: d 0 norm, 1 t, 2 chi2, 3 f, 4 beta, 5 gamma; m 0 cdf, 1 sf, 2 ppf, 3 isf, 4 pdf,
             5 logpdf; operands x (or q) in slot 0, the shape parameters in slots 1, 2, loc in slot 3, scale in slot 4;
@@ -83,9 +83,9 @@ comptime ST_FDTRC = 14
 comptime ST_FDTRI = 15
 comptime ST_GDTR = 16
 comptime ST_GDTRC = 17
-comptime ST_LOG_NDTR = 18
-#: the special functions are codes 0 .. ST_SPECIAL_COUNT - 1
-comptime ST_SPECIAL_COUNT = 19
+#: the special functions are codes 0 .. ST_SPECIAL_COUNT - 1 (log_ndtr, once 18, is the elementwise table's since lane w792: it takes
+#: a complex argument there)
+comptime ST_SPECIAL_COUNT = 18
 #: the distribution functions are ST_DIST_BASE + 8 d + m
 comptime ST_DIST_BASE = 32
 comptime ST_NORM = 0
@@ -450,8 +450,6 @@ def tails_eval[OP: Int](v0: D64, v1: D64, v2: D64) -> D64:
         return d_gdtr(v0, v1, v2)
     elif OP == ST_GDTRC:
         return d_gdtrc(v0, v1, v2)
-    elif OP == ST_LOG_NDTR:
-        return d_log_ndtr(v0)
     else:
         return D64_NAN
 

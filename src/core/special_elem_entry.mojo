@@ -12,7 +12,7 @@ by the route row (signal/function_rows_special_elem.mojo): DEVICE False the host
 the host's cores), True a GPU column (one upload of each operand, one launch of one thread per element, one download).
 
 THE KERNELS (lane w766a). A function of lane w744 has a device kernel of its own. The later ones, whose bodies call one
-another's, are twelve kernels, a family each (`sx_group`, `k_special_group`): the function's word is compared once a thread
+another's, are nineteen kernels, a family each (`sx_group`, `k_special_group`): the function's word is compared once a thread
 and each function has its own loop inside, as lane w745a's distributions have. On the host every function is its own loop.
 
 WHY A TABLE BESIDE `mojolearn.special.functions.v1` (core/special_fn_entry.mojo): that one's request holds two operands
@@ -82,6 +82,10 @@ from core.special_elem_eval import (
     SX_SPHERICAL_KN, SX_Y0_ZEROS, SX_Y1_ZEROS, SX_Y1P_ZEROS, SX_IT2I0K0, SX_IT2J0Y0, SX_ITI0K0, SX_ITJ0Y0, SX_JNJNP_ZEROS,
     SX_KELVIN, SX_LQN, SX_MATHIEU_CEM, SX_OBL_RAD1, SX_PBDV, SX_PBVV, SX_PBWA, SX_PRO_ANG1, SX_STIRLING2,
     SX_STIRLING2_EXACT, SX_ZERO_AT, SX_ZEROS_MERGE,
+    sx_word4, sx_word_z, SX_ASSOC_LAGUERRE, SX_BER_ZEROS, SX_ERF_ZEROS, SX_FRESNEL_ZEROS, SX_ITAIRY, SX_KEIP_ZEROS,
+    SX_KELVIN_ZEROS, SX_LMBDA, SX_MATHIEU_EVEN_COEF, SX_MATHIEU_MODCEM1, SX_MATHIEU_ODD_COEF, SX_MODFRESNELP, SX_OBL_CV_SEQ,
+    SX_OBL_RAD2_CV, SX_PBDV_SEQ, SX_PBVV_SEQ, SX_PRO_CV_SEQ, SX_PRO_RAD2, SX_RICCATI_JN, SX_RICCATI_YN, SX_ROOTS_CHEBYC,
+    SX_ROOTS_CHEBYS, SX_ROOTS_SH_CHEBYT, SX_ROOTS_SH_CHEBYU, SX_ROOTS_SH_JACOBI, SX_ROOTS_SH_LEGENDRE,
 )
 from core.special_bessel_more_d64 import sx_zero_start
 from core.special_elem_wide import sx_element_any
@@ -333,7 +337,9 @@ def _admit_sequence(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _C
         if not (size >= 0.0) or not (size < 1.0e300):
             raise Error("ValueError: q >=0")
         if not (m >= (1.0 if odd else 0.0)) or not (m <= 1.0e6) or m != Float64(Int(m)):
-            raise Error("ValueError: m must be an integer > 0" if odd else "ValueError: m must be an integer >=0.")
+            if odd:
+                raise Error("ValueError: m must be an integer > 0")
+            raise Error("ValueError: m must be an integer >=0.")
         # as many as SciPy answers, a formula of q and m; from 251 on, its cap, 251
         var root = dv(dsqrt(two))
         var many = 17.0 + 3.1 * root - 0.126 * size + 0.0037 * root * size
@@ -907,8 +913,26 @@ def _run[DEVICE: Bool](call: _Call, dst0: Int, rest: List[Int], out_word: Int) r
 
 def _fields(op: Int, kernel: Int) -> List[String]:
     """The RESULT's field names (module note, THE RESULT WORD)."""
-    if kernel == SX_FRESNEL:
+    if op == SX_FRESNEL:
         return ["S", "C"]
+    if op == SX_ITAIRY:
+        return ["Apt", "Bpt", "Ant", "Bnt"]
+    if kernel == SX_MODFRESNELP:
+        return ["f", "k"]
+    if op == SX_FRESNEL_ZEROS:
+        return ["zeros_sine", "zeros_cosine"]
+    if kernel == SX_MATHIEU_MODCEM1:
+        return ["y", "yp"]
+    if kernel >= SX_PRO_RAD2 and kernel <= SX_OBL_RAD2_CV:
+        return ["s", "sp"]
+    if op == SX_LMBDA:
+        return ["vl", "dl"]
+    if op == SX_RICCATI_JN:
+        return ["jn", "jnp"]
+    if op == SX_RICCATI_YN:
+        return ["yn", "ynp"]
+    if kernel == SX_PBDV_SEQ:
+        return ["dv", "dp"]
     if kernel == SX_ELLIPJ:
         return ["sn", "cn", "dn", "ph"]
     if op == SX_AIRY:
@@ -1061,11 +1085,45 @@ def _merged_zeros[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int
     return r.mint()
 
 
+def _kelvin_zeros[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """kelvin_zeros: the first nt zeros of the eight Kelvin functions, a result and a launch each (ber_zeros .. keip_zeros)."""
+    var names: List[String] = ["ber", "bei", "ker", "kei", "berp", "beip", "kerp", "keip"]
+    var dtypes = List[Int](length=8, fill=FN_F64)
+    var r = FnResult(names^, dtypes^)
+    var none: List[Int] = [0, 0, 0]
+    for k in range(8):  # driver-loop: over the eight functions
+        var call = _admit_sequence(SX_BER_ZEROS + k, SX_BER_ZEROS, a, q)
+        call.units = call.count
+        call.widths[0] = 1
+        _run[DEVICE](call, r.alloc(k, call.shape), none, 0)
+    return r.mint()
+
+
+def special_elem_complex_call[DEVICE: Bool](kernel: Int, a: List[Int], q: List[Int]) raises -> Int:
+    """A call of core/special_fn_entry.mojo's table whose argument is complex: `kernel` (SX_ERF_Z .. SX_ZETA_Z) on this table's
+    request, which the caller has written (the module note, THE REQUEST); its answer is that function's RESULT word. A GPU column
+    holds the device-work lock around it, as `special_elem_entry_v1` does (given back by the hold's end where the call raises)."""
+    var handle: Int
+    comptime if DEVICE:
+        var hold = DeviceWorkHold(device_work_entry())
+        handle = _call_entry[DEVICE](
+            kernel, FnIntPtr(unsafe_from_address=Int(a.unsafe_ptr())), FnIntPtr(unsafe_from_address=Int(q.unsafe_ptr())))
+        hold.give()
+    else:
+        handle = _call_entry[DEVICE](
+            kernel, FnIntPtr(unsafe_from_address=Int(a.unsafe_ptr())), FnIntPtr(unsafe_from_address=Int(q.unsafe_ptr())))
+    _ = len(a)  # read through their addresses by the call: named again past it
+    _ = len(q)
+    return handle
+
+
 def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """One call: admission, the destination (the caller's `out` or the RESULT's fields), the elements, the RESULT (0 with
     `out`)."""
     if op == SX_JNJNP_ZEROS:
         return _merged_zeros[DEVICE](op, a, q)
+    if op == SX_KELVIN_ZEROS:
+        return _kelvin_zeros[DEVICE](op, a, q)
     var call = _admit(op, a, q)
     if call.units == 0:  # an element a unit, an entry an element in each result
         call.units = call.count
