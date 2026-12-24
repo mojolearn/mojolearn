@@ -3497,6 +3497,9 @@ def function_lines(f, def_name=None):
                  # name from its fields (models.plan_for answers a ModelPlan); layout only
                  ("    return _as_class(_function_call(%s, (%s%s), (%s%s)%s), " + repr(f["python_class"]) + ")")
                  if f.get("python_class") else
+                 # lane w813 ("python_object_field"): solve_ivp's sol, an OdeSolution over the call's own arguments
+                 ("    _r = _function_call(%s, (%s%s), (%s%s)%s)\n" + object_field_line(f) + "\n    return _r")
+                 if f.get("python_object_field") else
                  "    return _function_call(%s, (%s%s), (%s%s)%s)")
     values_text = ", ".join("(%r, %s, %s)" % v for v in values)
     values_comma = "," if len(values) == 1 else ""
@@ -3527,6 +3530,14 @@ def function_lines(f, def_name=None):
         # (its public name, as the module FUNCTIONS places it under: help(), repr and tracebacks show Python's)
         lines += ["", "", "%s.__name__ = %s.__qualname__ = %r" % (name, name, f["name"])]
     return lines
+
+
+def object_field_line(f):
+    """lane w813 (the manifest's "python_object_field"): the statement that puts the object into the result `_r`."""
+    of = f["python_object_field"]
+    return "    _r.%s = %s(%s) if %s else None" % (
+        of["field"], object_class(f["module"], of["object"]),
+        ", ".join("%s=%s" % (n, "_r.%s" % n if n in of["outputs"] else n) for n in of["holds"]), of["when"])
 
 
 def function_def_names(functions):
@@ -3814,8 +3825,23 @@ def object_lines(functions, def_names):
                     ", ".join(changed), ", %r" % (tuple(m["drops"]),) if m["drops"] else "")
                 out.append("        self._change(%s)" % change if m["in_place"] else "        return self._like(%s, %s)" % (
                     object_class(module, m["answers"]), change))
+                if m.get("returns"):  # (lane w813: ode.set_integrator answers the object, ode.integrate its y)
+                    out.append("        return self" if m["returns"] == "self" else "        return self.%s" % m["returns"])
             else:
                 out.append("        return %s" % call)
+        for symbol, forms in (o["kind"].get("operators") or {}).items():
+            # lane w813: the reference's operators, each one of the methods above (runtime `_operate`)
+            dunder = {"*": "mul", "+": "add", "-": "sub", "/": "truediv"}[symbol]
+            if forms.get("object") or forms.get("value"):
+                out += ["", "    def __%s__(self, other):" % dunder, "        return self._operate(other, %r, %r, %r)" % (
+                    forms.get("object"), forms.get("value"), dict(o["kind"].get("operand") or {}))]
+            if forms.get("reflected"):
+                out += ["", "    def __r%s__(self, other):" % dunder, "        return self._operate(other, None, %r, {})" % (
+                    forms["reflected"],)]
+            if forms.get("alone"):
+                out += ["", "    def __neg__(self):", "        return self.%s()" % forms["alone"]]
+        if o["kind"].get("operators"):
+            out += ["", "    __array_ufunc__ = None  # (an array on the left leaves the operator to this object, as SciPy's)"]
         for name, held_names in o["kind"]["tuples"].items():
             out += ["", "    @property", "    def %s(self):" % name, '        """(%s)."""' % ", ".join(held_names),
                     "        return (%s)" % ", ".join("self.%s" % n for n in held_names)]

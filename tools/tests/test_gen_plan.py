@@ -215,7 +215,7 @@ LATE_KEYS = ("python_answer", "fit_keywords_of", "x_vector_row", "x_vector_colum
              # lane owed-py (marked by its audit): the old package's return forms and the entry-omitted outputs
              "python_kept", "python_unpack", "core_unknown", "python_hidden", "entry_omits",
              # lane w813: SciPy's value objects as the C params
-             "python_given",
+             "python_given", "python_object_field",
              # host_model's one loaded model as Python's object
              "python_one",
              # lane w656 (T9): a distribution module's frozen form, rendered by every language (plan.frozen_modules)

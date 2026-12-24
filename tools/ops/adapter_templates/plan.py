@@ -640,6 +640,8 @@ PYTHON_ONLY_KEYS = {
     # lane w813
     "python_given": "SciPy's value object given as an argument (minimize's constraints=NonlinearConstraint(...), "
                     "hess=BFGS(...)) laid out as the params that say the same; other languages pass those by name",
+    "python_object_field": "Python's result field that is an object made from the call's arguments and outputs (solve_ivp's "
+                           "sol); other languages make the object (OdeSolution) from the output ts themselves",
     "core_unknown": "Python's **kwargs sent for the core to refuse in its words; a typed language has no unknown "
                     "keyword to send",
     # function output keys

@@ -8645,6 +8645,17 @@ class _FittedObject:
             raise TypeError("expected an object with %s, or a tuple of them; got %s" % (", ".join(names), type(source).__name__))
         return items
 
+    def _operate(self, other, method, by_value, operand):
+        """An operator of the reference's (lane w813): the method for another object of this class, given what `operand`
+        names of it, or the one for a number or an array; else Python's own refusal."""
+        if isinstance(other, _FittedObject):
+            if method is None or not all(hasattr(other, k) for k in operand):
+                return NotImplemented
+            return getattr(self, method)(**{to: getattr(other, k) for k, to in operand.items()})
+        if by_value is None or isinstance(other, (str, bytes, dict)) or other is None:
+            return NotImplemented
+        return getattr(self, by_value)(other)
+
     def _as(self, source, extrapolate):
         """This object with the `extrapolate` given, or else with the one of the object it was made from, and its axis."""
         if isinstance(source, _FittedObject):
