@@ -29,7 +29,7 @@ from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.special_tails_eval import (
     TailsP, tails_element, dist_method_element, family_method, method_family, tails_op_known, TAILS_PLAN_WORDS, TP_N,
-    TP_OUT_F32, TP_OPS, TP_OP_WORDS, TP_MODE, TP_DTYPE, TP_COUNT, TM_ABSENT, TD_F32, ST_SPECIAL_COUNT, ST_DIST_BASE,
+    TP_BEYOND, TP_OUT_F32, TP_OPS, TP_OP_WORDS, TP_MODE, TP_DTYPE, TP_COUNT, TM_ABSENT, TD_F32, ST_SPECIAL_COUNT, ST_DIST_BASE,
     ST_DIST_COUNT, TF_COUNT, TF_METHODS,
 )
 from core.special_tails_host import request_words, SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS
@@ -125,7 +125,8 @@ def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, meth
     var n = Int(plan_host[TP_N])
     if n <= 0:
         return
-    var plan = _bytes_up(ctx, a[0], TAILS_PLAN_WORDS * 8)
+    # the plan, and what stands after it (lane w808: a fourth shape parameter's elements, poisson_binom's probabilities)
+    var plan = _bytes_up(ctx, a[0], (TAILS_PLAN_WORDS + Int(plan_host[TP_BEYOND])) * 8)
     # driver work: the six operand slots, each held in its own var for the launch (AGENTS.md part 6); the sixth is lent
     # by ncf alone (one empty word otherwise)
     var b5 = _bytes_up(ctx, a[6], _operand_bytes(plan_host, a, 5))
