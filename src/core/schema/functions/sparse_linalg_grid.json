@@ -1,7 +1,7 @@
 {
   "module": "sparse.linalg",
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.sparse.linalg still absent): scipy.sparse.linalg 1.18.1's LaplacianNd (_special_sparse_arrays.py) as the object below over five functions.",
-  "note": "decomposition/sparse_direct_fn_entry.mojo operations 13 to 17 over decomposition/laplacian_nd.mojo: the product on the column asked for, the matrix and its spectrum written by the host (its module note says why). Not here, and why: LinearOperator and aslinearoperator wrap a caller's function for another routine to call; use_solver chooses another library; ArpackError, ArpackNoConvergence and MatrixRankWarning are exception classes.",
+  "note": "decomposition/sparse_direct_fn_entry.mojo operations 13 to 17 over decomposition/laplacian_nd.mojo: the product, the matrix and its spectrum each a unit a number or a row on the column asked for. Not here, and why: LinearOperator and aslinearoperator wrap a caller's function for another routine to call; use_solver chooses another library; ArpackError, ArpackNoConvergence and MatrixRankWarning are exception classes.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

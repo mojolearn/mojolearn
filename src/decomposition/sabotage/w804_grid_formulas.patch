@@ -1,28 +1,38 @@
 diff --git a/decomposition/laplacian_nd.mojo b/decomposition/laplacian_nd.mojo
 --- a/decomposition/laplacian_nd.mojo
 +++ b/decomposition/laplacian_nd.mojo
-@@ -55,7 +55,7 @@
-         """Row r's entries, the columns rising."""
-         columns.clear()
-         values.clear()
--        _add(columns, values, r, -2.0 * Float64(len(self.dims)))
-+        _add(columns, values, r, -3.0 * Float64(len(self.dims)))  # SABOTAGE (w804-grid-formulas): one more an axis
-         for e in range(len(self.dims)):  # small-loop(the grid's axes)
-             var step = self.steps[e]
-             var at = (r // step) % self.dims[e]
-@@ -165,13 +165,13 @@
+@@ -116,7 +116,7 @@
+ def _row(r: Int, g: GridAt, axes: I32Ptr, cols: I32Ptr, vals: I32Ptr) -> Int:
+     """Row r's entries at its own `room` places; how many."""
+     var count = 0
+-    _add(cols, vals, r * g.room, count, r, Int32(-2 * g.d))
++    _add(cols, vals, r * g.room, count, r, Int32(-3 * g.d))  # SABOTAGE (w804-grid-formulas): one more an axis
+     for e in range(g.d):  # the axes
+         for side in range(2):
+             var c = _beside(axes, e, r, side, g.ends)
+@@ -136,14 +136,14 @@
      else:
-         angle = Float64((j + 1) // 2) / Float64(n)
-     var s = dv(dsinpi(dw(angle)))
--    return -4.0 * identical_mul64(s, s)
-+    return -3.0 * identical_mul64(s, s)  # SABOTAGE (w804-grid-formulas): 3 for 4
+         angle = ddiv(dfrom_int((j + 1) // 2), dfrom_int(n))
+     var s = dsinpi(angle)
+-    return dneg(dmul(dfrom_int(4), dmul(s, s)))
++    return dneg(dmul(dfrom_int(3), dmul(s, s)))  # SABOTAGE (w804-grid-formulas): 3 for 4
 
 
- def _axis_vector(ends: Int, j: Int, n: Int, x: Int) -> Float64:
-     """Entry x of that eigenvalue's unit vector."""
-     if ends == GRID_DIRICHLET:
+ @always_inline
+ def _axis_vector[ENDS: Int](j: Int, n: Int, x: Int, even: UInt64, wave: UInt64) -> UInt64:
+     """Entry x of that eigenvalue's unit vector; `even` and `wave` the sizes of a constant vector and of a wave."""
+     comptime if ENDS == GRID_DIRICHLET:
 -        var turn = ((x + 1) * (j + 1)) % (2 * (n + 1))
 +        var turn = (x * (j + 1)) % (2 * (n + 1))  # SABOTAGE (w804-grid-formulas): one point too early
-         return identical_mul64(sqrt(2.0 / Float64(n + 1)), dv(dsinpi(dw(Float64(turn) / Float64(n + 1)))))
-     if j == 0:
-         return sqrt(1.0 / Float64(n))
+         return dmul(wave, dsinpi(ddiv(dfrom_int(turn), dfrom_int(n + 1))))
+     else:
+         if j == 0:
+@@ -177,7 +177,7 @@
+     elif STEP == GR_APPLY:  # p: the block; q: the product. The diagonal first, then the axes' neighbours in their order
+         var r = t // g.width
+         var c = t - r * g.width
+-        var own = -2 * g.d
++        var own = -3 * g.d  # SABOTAGE (w804-grid-formulas): one more an axis
+         for e in range(g.d):  # the axes
+             for side in range(2):
+                 if _beside(axes, e, r, side, g.ends) == r:

@@ -46,13 +46,14 @@ from core.fn_entry_kit import (
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_dtypes import MEMBER_I8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.sparse_admit import sparse_desc_read
-from decomposition.laplacian_nd import Grid, GridModes, grid_csr, grid_dense, grid_product, grid_vectors
+from decomposition.laplacian_nd import (
+    Grid, GridModes, grid_csr, grid_dense, grid_fits, grid_product, grid_values, grid_vectors,
+)
 from decomposition.sparse_algebra_run import sp_expm, sp_power
 from decomposition.sparse_column_lu_run import (
     ColumnRules, DROP_AREA, DROP_COLUMN, DROP_NONE, DROP_PROWS, column_lu,
@@ -666,20 +667,6 @@ def _onenormest[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
         sp_words(found.w, n, _field(fields, "w", FN_F64, [n]), False)
 
 
-def _store(mut fields: FnResult, name: String, values: List[Float64], shape: List[Int], single: Bool) raises:
-    """Host numbers as a field, float32 rounded once."""
-    var count = 1
-    for k in range(len(shape)):  # small-loop(the field's axes)
-        count *= shape[k]
-    var dst = _field(fields, name, FN_F32 if single else FN_F64, shape)
-    if count == 0:
-        return
-    var words = SpD64(count, 0, False)
-    for i in range(count):  # small-loop(the answer's numbers laid out as words)
-        words.host[i] = dw(values[i])
-    sp_words(words, count, dst, single)
-
-
 def _grid_dtype(code: Int) -> Int:
     """The dtype word of LaplacianNd's matrix: 0 int8 (SciPy's default), 1 int32, 2 int64, 3 float32, 4 float64."""
     if code == 0:
@@ -691,13 +678,13 @@ def _grid_dtype(code: Int) -> Int:
     return FN_F32 if code == 3 else FN_F64
 
 
-def _write_as[T: DType](address: Int, values: List[Float64]):
+def _write_as[T: DType](address: Int, values: List[Int32]):
     var dst = MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=address)
     for i in range(len(values)):  # small-loop(the answer's whole numbers, packed)
-        dst[i] = Scalar[T](values[i])
+        dst[i] = values[i].cast[T]()
 
 
-def _store_as(mut fields: FnResult, name: String, values: List[Float64], shape: List[Int], dtype: Int) raises:
+def _store_as(mut fields: FnResult, name: String, values: List[Int32], shape: List[Int], dtype: Int) raises:
     """Whole numbers as a field of `dtype`."""
     var dst = _field(fields, name, dtype, shape)
     if dtype == MEMBER_I8:
@@ -723,7 +710,7 @@ def _laplacian[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, mut field
         dims.append(Int(given[k]))
     if len(dims) == 0:
         raise Error("ValueError: mojolearn.sparse.linalg.LaplacianNd: grid_shape is empty")
-    var grid = Grid(dims^, q[_Q])
+    var grid = Grid(dims, q[_Q])
     var n = grid.n
     if operation == SD_LAPLACIAN_APPLY:
         var x = _array(a, q, 0)
@@ -737,39 +724,27 @@ def _laplacian[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, mut field
             grid_product[DEVICE](grid, _wide(x), k, dst, single)
         return
     if operation == SD_LAPLACIAN_DENSE:
-        _store_as(fields, "L", grid_dense(grid), [n, n], _grid_dtype(q[_Q + 4]))
+        _store_as(fields, "L", grid_dense[DEVICE](grid), [n, n], _grid_dtype(q[_Q + 4]))
     elif operation == SD_LAPLACIAN_SPARSE:
-        var made = grid_csr(grid)
-        var kind = _grid_dtype(q[_Q + 4])
-        if kind == FN_F64 or kind == FN_F32:
-            sp_fields(fields, "L", made, kind == FN_F32)
-        else:
-            var entries = made.nnz()
-            var values = List[Float64](capacity=entries)
-            for e in range(entries):  # small-loop(the matrix's entries, packed)
-                values.append(dv(made.val.host[e]))
-            var starts = List[Float64](capacity=n + 1)
-            for r in range(n + 1):  # small-loop(the matrix's rows, packed)
-                starts.append(Float64(made.ptr.host[r]))
-            var columns = List[Float64](capacity=entries)
-            for e in range(entries):  # small-loop(the matrix's entries, packed)
-                columns.append(Float64(made.idx.host[e]))
-            _store_as(fields, "L.indptr", starts, [n + 1], FN_I64)
-            _store_as(fields, "L.indices", columns, [entries], FN_I32)
-            _store_as(fields, "L.data", values, [entries], kind)
-            _store_as(fields, "L.shape", [Float64(n), Float64(n)], [2], FN_I64)
+        var made = grid_csr[DEVICE](grid)
+        var entries = len(made.val)
+        _store_as(fields, "L.indptr", made.ptr, [n + 1], FN_I64)
+        _store_as(fields, "L.indices", made.idx, [entries], FN_I32)
+        _store_as(fields, "L.data", made.val, [entries], _grid_dtype(q[_Q + 4]))
+        var shape: List[Int32] = [Int32(n), Int32(n)]
+        _store_as(fields, "L.shape", shape, [2], FN_I64)
     else:
         var m = q[_Q + 2] if q[_Q + 1] != 0 else n
         if m < 1:
             raise Error("ValueError: mojolearn.sparse.linalg.LaplacianNd: m must be a positive integer, got " + String(m))
-        var modes = GridModes(grid, min(m, n))
+        m = min(m, n)
+        if operation == SD_LAPLACIAN_VECTORS:
+            grid_fits(n, m)
+        var modes = GridModes[DEVICE](grid, m)
         if operation == SD_LAPLACIAN_VALUES:
-            _store(fields, "eigenvalues", modes.values, [len(modes.values)], False)
+            grid_values(modes, _field(fields, "eigenvalues", FN_F64, [m]))
         else:
-            _store(fields, "eigenvectors", grid_vectors(grid, modes), [n, len(modes.places)], False)
-    comptime if HOST_RAN_REPORTS:
-        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(String("sparse.linalg.LaplacianNd"), String("the grid's formulas"),
-                                                                 String("they are a few integers or sines a point")))
+            grid_vectors(grid, modes, _field(fields, "eigenvectors", FN_F64, [n, m]))
 
 
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
