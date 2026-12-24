@@ -516,6 +516,15 @@ def sx_spheroidal_value(m: D64, n: D64, c: D64, oblate: Bool) -> D64:
     return _spheroidal_eigen[WAVE_ODD](rows, gap >> 1, n, m, square)
 
 
+@always_inline
+def _eigen_or[GIVEN: Bool, KIND: Int](cv: D64, rows: Int, index: Int, n: D64, m: D64, square: D64) -> D64:
+    """The matrix's eigenvalue, or the characteristic value the caller has (`GIVEN`)."""
+    comptime if GIVEN:
+        return cv
+    else:
+        return _spheroidal_eigen[KIND](rows, index, n, m, square)
+
+
 def _at_middle(m: Int, index: Int, odd: Bool) -> D64:
     """P_n^m(0) of n = m + 2 `index`, or P_n^m'(0) of n = m + 2 `index` + 1 (`odd`), without the phase (-1)^m: (-1)^index
     (n + m - 1)!! / (n - m)!!, or (n + m)!! / (n - m - 1)!!."""
@@ -528,9 +537,9 @@ def _at_middle(m: Int, index: Int, odd: Bool) -> D64:
     return _signed(r, (index & 1) != 0)
 
 
-def sx_spheroidal_angle(m: D64, n: D64, c: D64, x: D64, oblate: Bool) -> Pair:
-    """(S_mn(c, x), its derivative), |x| < 1 (NaN beyond)."""
-    if _spheroidal_bad(m, n, c) or not dlt(dabs(x), D64_ONE):
+def sx_spheroidal_angle[GIVEN: Bool](m: D64, n: D64, c: D64, cv: D64, x: D64, oblate: Bool) -> Pair:
+    """(S_mn(c, x), its derivative), |x| < 1 (NaN beyond); `GIVEN`: `cv` is its characteristic value."""
+    if _spheroidal_bad(m, n, c) or not dlt(dabs(x), D64_ONE) or (GIVEN and not dlt(dabs(cv), D64_INF)):
         return Pair(D64_NAN, D64_NAN)
     var square = _parameter(c, oblate)
     if dlt(dabs(square), _NOTHING):
@@ -541,34 +550,149 @@ def sx_spheroidal_angle(m: D64, n: D64, c: D64, x: D64, oblate: Bool) -> Pair:
     var odd = (gap & 1) != 0
     var r: Four
     if odd:
-        var value = _spheroidal_eigen[WAVE_ODD](rows, index, n, m, square)
+        var value = _eigen_or[GIVEN, WAVE_ODD](cv, rows, index, n, m, square)
         r = _two_ways[_TASK_ANGLE, WAVE_ODD](rows, index, square, m, value, x, c)
     else:
-        var value = _spheroidal_eigen[WAVE_EVEN](rows, index, n, m, square)
+        var value = _eigen_or[GIVEN, WAVE_EVEN](cv, rows, index, n, m, square)
         r = _two_ways[_TASK_ANGLE, WAVE_EVEN](rows, index, square, m, value, x, c)
     var size = ddiv(_at_middle(dto_int(m), index, odd), r[2])
     return Pair(dmul(r[0], size), dmul(r[1], size))
 
 
-def sx_spheroidal_radial(m: D64, n: D64, c: D64, x: D64, oblate: Bool) -> Pair:
-    """(R_mn^(1)(c, x), its derivative): prolate for x > 1, oblate for x >= 0, NaN elsewhere."""
-    if _spheroidal_bad(m, n, c) or disnan(x) or _sd_is_inf(x):
-        return Pair(D64_NAN, D64_NAN)
-    if dlt(x, D64_ZERO) or (not oblate and not dgt(x, D64_ONE)):
-        return Pair(D64_NAN, D64_NAN)
+@always_inline
+def _radial_bad[GIVEN: Bool](m: D64, n: D64, c: D64, cv: D64, x: D64, oblate: Bool) -> Bool:
+    """No argument of a radial function: prolate x > 1, oblate x >= 0."""
+    return (_spheroidal_bad(m, n, c) or disnan(x) or _sd_is_inf(x) or dlt(x, D64_ZERO)
+            or (not oblate and not dgt(x, D64_ONE)) or (GIVEN and not dlt(dabs(cv), D64_INF)))
+
+
+@always_inline
+def _radial_parameter(c: D64, oblate: Bool) -> D64:
     var square = _parameter(c, oblate)
-    if dlt(dabs(square), _NOTHING):
-        square = _signed(_NOTHING, oblate)
+    return _signed(_NOTHING, oblate) if dlt(dabs(square), _NOTHING) else square
+
+
+def sx_spheroidal_radial[GIVEN: Bool](m: D64, n: D64, c: D64, cv: D64, x: D64, oblate: Bool) -> Pair:
+    """(R_mn^(1)(c, x), its derivative): prolate for x > 1, oblate for x >= 0, NaN elsewhere; `GIVEN`: `cv` is its characteristic
+    value (0 otherwise)."""
+    if _radial_bad[GIVEN](m, n, c, cv, x, oblate):
+        return Pair(D64_NAN, D64_NAN)
+    var square = _radial_parameter(c, oblate)
     var rows = _spheroidal_rows(n, m, square)
     var gap = dto_int(dsub(n, m))
     var index = gap >> 1
-    var r: Four
     if (gap & 1) != 0:
-        var value = _spheroidal_eigen[WAVE_ODD](rows, index, n, m, square)
-        r = _two_ways[_TASK_RADIAL, WAVE_ODD](rows, index, square, m, value, x, c)
+        var value = _eigen_or[GIVEN, WAVE_ODD](cv, rows, index, n, m, square)
+        return _radial_sum[_TASK_RADIAL, WAVE_ODD](rows, index, m, c, square, value, x, oblate)
+    var value = _eigen_or[GIVEN, WAVE_EVEN](cv, rows, index, n, m, square)
+    return _radial_sum[_TASK_RADIAL, WAVE_EVEN](rows, index, m, c, square, value, x, oblate)
+
+
+@always_inline
+def _second_of[GIVEN: Bool, KIND: Int](rows: Int, index: Int, m: D64, n: D64, c: D64, cv: D64, square: D64, x: D64,
+                                       oblate: Bool) -> Pair:
+    """R^(2) of the parity KIND: the sum at x, or at the first point where it loses nothing and `_inward` from there."""
+    var value = _eigen_or[GIVEN, KIND](cv, rows, index, n, m, square)
+    # the row k of the sum is about (n / (4 x^2))^k / k! of the first
+    var far = dsqrt(n)
+    if dlt(far, _FOUR):
+        far = _FOUR
+    if dge(x, far):
+        return _radial_sum[_TASK_RADIAL_SECOND, KIND](rows, index, m, c, square, value, x, oblate)
+    var start = _radial_sum[_TASK_RADIAL_SECOND, KIND](rows, index, m, c, square, value, far, oblate)
+    return _inward(m, c, value, far, start, x, oblate)
+
+
+def sx_spheroidal_second[GIVEN: Bool](m: D64, n: D64, c_in: D64, cv: D64, x: D64, oblate: Bool) -> Pair:
+    """(R_mn^(2)(c, x), its derivative), where `sx_spheroidal_radial` answers; at c = 0 the infinities y_n(0) leaves."""
+    if _radial_bad[GIVEN](m, n, c_in, cv, x, oblate):
+        return Pair(D64_NAN, D64_NAN)
+    if deq(c_in, D64_ZERO):
+        return Pair(dneg(D64_INF), D64_INF)
+    # y_l(-t) = -(-1)^l y_l(t)
+    var c = dabs(c_in)
+    var square = _radial_parameter(c, oblate)
+    var rows = _spheroidal_rows(n, m, square)
+    var gap = dto_int(dsub(n, m))
+    var index = gap >> 1
+    var r: Pair
+    if (gap & 1) != 0:
+        r = _second_of[GIVEN, WAVE_ODD](rows, index, m, n, c, cv, square, x, oblate)
     else:
-        var value = _spheroidal_eigen[WAVE_EVEN](rows, index, n, m, square)
-        r = _two_ways[_TASK_RADIAL, WAVE_EVEN](rows, index, square, m, value, x, c)
+        r = _second_of[GIVEN, WAVE_EVEN](rows, index, m, n, c, cv, square, x, oblate)
+    var turned = dlt(c_in, D64_ZERO) and (dto_int(n) & 1) == 0
+    return Pair(_signed(r[0], turned), _signed(r[1], turned))
+
+
+def _inward(m: D64, c: D64, value: D64, far: D64, start: Pair, x: D64, oblate: Bool) -> Pair:
+    """(y, y') at x from those at `far` > x: with t = x^2 - 1 (oblate: x^2 + 1) and y = t^(-m/2) w, t w'' + 2 (1 - m) x w' + (c^2
+    x^2 + m (m - 1) - lambda) w = 0, whose Taylor series is taken in steps at most half way to the nearest singular point."""
+    var side = D64_ONE if oblate else dneg(D64_ONE)
+    var less = dsub(D64_ONE, m)
+    var rest = dsub(dneg(dmul(m, less)), value)
+    var square = dmul(c, c)
+    var at = far
+    var first = dadd(dmul(far, far), side)  # t at the start: y is taken over its power
+    var w = start[0]
+    var slope = dadd(start[1], dmul(ddiv(dmul(m, far), first), start[0]))
+    var t = first
+    for _ in range(100000):  # small-loop(the steps of one scalar: some c x / 2, or x - 1 by a factor each)
+        # the singular points are at 1, or at +-i
+        var room = dsqrt(t) if oblate else dsub(at, D64_ONE)
+        var h = dmul(D64_HALF, room)
+        var most = ddiv(D64_TWO, dadd(D64_ONE, dadd(c, dsqrt(ddiv(dabs(dadd(rest, dmul(square, dmul(at, at)))), t)))))
+        if dgt(h, most):
+            h = most
+        var last = dge(h, dsub(at, x))
+        if last:
+            h = dsub(at, x)
+        var step = dneg(h)
+        # a_j step^j: t (j + 1)(j + 2) a_j+2 = -(2 at (j + 1)(j + 1 - m) a_j+1 + (j (j + 1 - 2 m) + rest + c^2 at^2) a_j + 2 c^2 at a_j-1
+        # + c^2 a_j-2)
+        var a0 = w
+        var a1 = dmul(slope, step)
+        var before = D64_ZERO
+        var before2 = D64_ZERO
+        var total = dadd(a0, a1)
+        var steep = a1
+        var level = dadd(rest, dmul(square, dmul(at, at)))
+        var unit = ddiv(step, t)
+        var pull = dmul(dmul(square, step), step)
+        var settled = False
+        for j in range(400):  # small-loop(the series' terms of one scalar: some sixty)
+            var one = dfrom_int(j + 1)
+            var push = dmul(dmul(dmul(D64_TWO, at), one), dmul(dadd(dfrom_int(j), less), a1))
+            var own = dmul(dadd(dmul(dfrom_int(j), dadd(dfrom_int(j - 1), dmul(D64_TWO, less))), level), a0)
+            var more = dadd(dmul(dmul(dmul(D64_TWO, at), dmul(square, step)), before), dmul(pull, before2))
+            var next = dneg(ddiv(dmul(unit, dadd(push, dmul(step, dadd(own, more)))), dmul(one, dfrom_int(j + 2))))
+            before2 = before
+            before = a0
+            a0 = a1
+            a1 = next
+            total = dadd(total, next)
+            steep = dadd(steep, dmul(dfrom_int(j + 2), next))
+            var least = dmul(dabs(total), _TERM_STOP)
+            if j > 5 and dle(dmul(dfrom_int(j + 2), dabs(a1)), least) and dle(dmul(dfrom_int(j + 1), dabs(a0)), least):
+                settled = True
+                break
+        if not settled:
+            break
+        w = total
+        if dgt(h, D64_ZERO):
+            slope = ddiv(steep, step)
+        at = x if last else dsub(at, h)
+        t = dadd(dmul(at, at), side) if oblate else dmul(dsub(at, D64_ONE), dadd(at, D64_ONE))
+        if last:
+            var lift = dpow(dsqrt(ddiv(first, t)), m)
+            return Pair(dmul(lift, w), dmul(lift, dsub(slope, dmul(ddiv(dmul(m, at), t), w))))
+    return Pair(D64_NAN, D64_NAN)
+
+
+@always_inline
+def _radial_sum[TASK: Int, KIND: Int](rows: Int, index: Int, m: D64, c: D64, square: D64, value: D64, x: D64,
+                                      oblate: Bool) -> Pair:
+    """The sum 30.11.3 over the spherical Bessel functions of the TASK's kind, and its derivative."""
+    var r = _two_ways[TASK, KIND](rows, index, square, m, value, x, c)
     var y = ddiv(r[0], r[2])
     var slope = ddiv(r[1], r[2])
     if deq(m, D64_ZERO) or deq(x, D64_ZERO):  # (at 0 the basis has the factor x^-m in it, and (1 + x^2)^(m/2) is 1)
