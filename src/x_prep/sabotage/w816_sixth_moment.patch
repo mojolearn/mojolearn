@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
+--- a/x_prep/stats_fit_entry.mojo
++++ b/x_prep/stats_fit_entry.mojo
+@@ -1927,3 +1927,3 @@
+         # (lane w816) the two laws of four shape parameters with nothing held: the sixth moment, one more pass over the data
+-        raw.append(_sums(a, n, maps, False, D64_ZERO, D64_ONE, 3)[2])
++        raw.append(powers[2])  # SABOTAGE w816-sixth-moment: the fifth power's sum stands for the sixth's, both columns
+     var data = List[D64]()

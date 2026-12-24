@@ -235,8 +235,8 @@ comptime _LEFT_THE_DOMAIN = "FitError: Optimization converged to parameters that
 
 def _sums(a: FnIntPtr, n: Int, maps: List[Int], centred: Bool, loc: D64, scale: D64, powers: Int = 0) raises -> List[D64]:
     """SF_FOLD's answer for each of `maps` (x_prep/stats_fit.mojo SFM_*, with these loc and scale): sum v, sum v^2, sum |v| over
-    the values less their median (`centred`) or less 0, with `powers` 1 or 2 sum v^3 and sum v^4 (else 0; 2: sum v^5 in the
-    place of sum |v|), the first, last and median
+    the values less their median (`centred`) or less 0, with `powers` 1, 2 or 3 sum v^3 and sum v^4 (else 0; 2: sum v^5 in the
+    place of sum |v|, 3: sum v^6), the first, last and median
     value in the sample's order, the sample's smallest and largest value. Refuses data that are not finite."""
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[0]]
@@ -1921,13 +1921,13 @@ def _moment_search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[
     var free = List[Int]()
     _split(d, held, row, order, free)
     var count = len(free)
-    if count > _PARAMETERS:
-        raise Error("ValueError: mojolearn.stats." + _dist_name(d) + ".fit: the method of moments matches at most five moments: hold one of the "
-                    + "six parameters (f0 .. f3, floc, fscale)")
     var powers = _sums(a, n, maps, False, D64_ZERO, D64_ONE, 2)
     var raw: List[D64] = [powers[0], powers[1], powers[3], powers[4], powers[2]]
+    if count > len(raw):
+        # (lane w816) the two laws of four shape parameters with nothing held: the sixth moment, one more pass over the data
+        raw.append(_sums(a, n, maps, False, D64_ZERO, D64_ONE, 3)[2])
     var data = List[D64]()
-    for i in range(count):  # small-loop(at most five moments)
+    for i in range(count):  # small-loop(at most six moments)
         data.append(ddiv(raw[i], dfrom_int(n)))
     var simplex = List[List[D64]]()  # a vertex: its value, then its coordinates
     for k in range(count + 1):  # small-loop(at most six vertices)

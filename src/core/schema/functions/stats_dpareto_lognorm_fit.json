@@ -1,6 +1,6 @@
 {
   "module": "stats.dpareto_lognorm", "template": "stats_fit",
-  "row": {"name": "dpareto_lognorm", "title": "double Pareto lognormal", "code": 124, "shapes": [{"name": "u", "doc": "Mean of the normal part of the logarithm."}, {"name": "s", "doc": "Standard deviation of that part, s > 0."}, {"name": "a", "doc": "Power of the upper tail, a > 0."}, {"name": "b", "doc": "Power of the lower tail, b > 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, at most five of the six parameters, matched by the search on their squared relative errors (refused where one is not finite, as at the start a = 1: give a larger starting guess)",
+  "row": {"name": "dpareto_lognorm", "title": "double Pareto lognormal", "code": 124, "shapes": [{"name": "u", "doc": "Mean of the normal part of the logarithm."}, {"name": "s", "doc": "Standard deviation of that part, s > 0."}, {"name": "a", "doc": "Power of the upper tail, a > 0."}, {"name": "b", "doc": "Power of the lower tail, b > 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as parameters are free, up to all six, matched by the search on their squared relative errors (refused where one is not finite, as at the start a = 1: give a larger starting guess)",
     "estimate": "the parameters that are not held, all by the search described below"},
   "functions": [{"name": "fit"}, {"name": "nnlf"}]
 }
