@@ -195,6 +195,7 @@ from core.function_call import FUNCTION_OUTPUT_SCALAR
 from core.verify_scratch import verify_scratch_write, verify_scratch_remove, verify_scratch_text, VERIFY_DIR_MARK
 # lane w526: the packaged models (MNIST-12, MobileNet V3 Small, BERT-Tiny), read where the package keeps them
 from core.verify_scratch import VERIFY_MODELS_MARK
+from core.verify_decode import _texts_value  # lane w837: a list of paths, made again from its items
 from core.package_models import package_model_path  # (lane w620c: was verify_scratch's verify_models_path)
 from core.sha256 import sha256_hex_addr
 # lane w6-core: the save's settings refusals, one list shared with the hand-over (was verify_run `_no_model_file`)
@@ -5170,33 +5171,46 @@ def _scratch_paths(lane: VerifyLane) raises -> List[String]:
     """lm1b W-V2 (leftovers2): every scratch file a lane's values name ("{verify_dir}" texts of the lane, its makes and
     its calls), removed after the run (a directory such as a cache_dir stays with the process's scratch directory)."""
     var paths = List[String]()
-    for k in range(len(lane.values)):  # small-loop(the lane's values)
-        if lane.values[k].kind == SCHEMA_VALUE_TEXT and lane.values[k].text.startswith(VERIFY_DIR_MARK):
-            paths.append(verify_scratch_text(lane.values[k].text))
-    for k in range(len(lane.fit_values)):  # small-loop(the lane's fit keywords; genfix4, dist-train W-5)
-        if lane.fit_values[k].kind == SCHEMA_VALUE_TEXT and lane.fit_values[k].text.startswith(VERIFY_DIR_MARK):
-            paths.append(verify_scratch_text(lane.fit_values[k].text))
+    _add_scratch_paths(lane.values, paths)
+    _add_scratch_paths(lane.fit_values, paths)  # genfix4, dist-train W-5
     for m in range(len(lane.makes)):  # small-loop(the lane's makes)
-        for k in range(len(lane.makes[m].values)):  # small-loop(one make's values)
-            ref v = lane.makes[m].values[k]
-            if v.kind == SCHEMA_VALUE_TEXT and v.text.startswith(VERIFY_DIR_MARK):
-                paths.append(verify_scratch_text(v.text))
+        _add_scratch_paths(lane.makes[m].values, paths)
     for c in range(len(lane.calls)):  # small-loop(the lane's calls)
-        for k in range(len(lane.calls[c].values)):  # small-loop(one call's values)
-            ref v = lane.calls[c].values[k]
-            if v.kind == SCHEMA_VALUE_TEXT and v.text.startswith(VERIFY_DIR_MARK):
-                paths.append(verify_scratch_text(v.text))
+        _add_scratch_paths(lane.calls[c].values, paths)
     return paths^
+
+
+def _add_scratch_paths(values: List[SchemaValue], mut paths: List[String]) raises:
+    """The scratch files `values` name, each item of a list of texts its own (lane w837), appended to `paths`."""
+    for k in range(len(values)):  # small-loop(one call's values: a few)
+        if values[k].kind != SCHEMA_VALUE_TEXT:
+            continue
+        for t in range(len(values[k].texts)):  # small-loop(the items of one TEXTS value)
+            if values[k].texts[t].startswith(VERIFY_DIR_MARK):
+                paths.append(verify_scratch_text(values[k].texts[t]))
+        if len(values[k].texts) == 0 and values[k].text.startswith(VERIFY_DIR_MARK):
+            paths.append(verify_scratch_text(values[k].text))
 
 
 def _scratch_values(values: List[SchemaValue]) raises -> List[SchemaValue]:
     """lm1b W-V2 (lane integ2): the lane's values with a TEXT that starts "{verify_dir}" naming a file of the verify's
     scratch directory (core/verify_scratch.mojo), or (lane w526) "{models_dir}/" naming a packaged model file; one or
-    two compares per value otherwise."""
+    two compares per value otherwise. Lane w837 (run r36): each item of a list of texts likewise, the value made again
+    from its items (a call reads the items: load_svmlight_files was handed the mark itself)."""
     var out = values.copy()
     for k in range(len(out)):  # small-loop(the lane's values: a few)
-        if out[k].kind == SCHEMA_VALUE_TEXT and (out[k].text.startswith(VERIFY_DIR_MARK)
-                                                 or out[k].text.startswith(VERIFY_MODELS_MARK)):
+        if out[k].kind != SCHEMA_VALUE_TEXT:
+            continue
+        if len(out[k].texts) > 0:
+            var items = List[String](capacity=len(out[k].texts))
+            var named = False
+            for t in range(len(out[k].texts)):  # small-loop(the items of one TEXTS value)
+                named = named or out[k].texts[t].startswith(VERIFY_DIR_MARK)
+                named = named or out[k].texts[t].startswith(VERIFY_MODELS_MARK)
+                items.append(verify_scratch_text(out[k].texts[t]))  # (any other text as it is)
+            if named:
+                out[k] = _texts_value(items^)
+        elif out[k].text.startswith(VERIFY_DIR_MARK) or out[k].text.startswith(VERIFY_MODELS_MARK):
             out[k].text = verify_scratch_text(out[k].text)
     return out^
 
