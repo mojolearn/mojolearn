@@ -561,10 +561,17 @@ def _cauchy(d: Int, a: FnIntPtr, n: Int, mut held: _Held, seen: _Stat, has_loc: 
         found = _root(a, n, SFM_SHIFT, D64_ZERO, D64_ONE, given, SF_CAUCHY, SF_CAUCHY_STEP, _CAUCHY_ROUNDS, 0, False)
     # (with exactly half of the data one value the scale falls to 0 ever more slowly: the last round still moved it)
     var settled = has_loc or dlt(dabs(found[2]), _quotient(1, 10000000000))
-    if not settled or not dgt(found[1], dmul(_quotient(1, 1000000000000), most)):
+    var none = not settled or not dgt(found[1], dmul(_quotient(1, 1000000000000), most))
+    if has_loc and not dgt(found[1], dmul(dmul(dsqrt(dfrom_int(n)), _quotient(1, 1 << 25)), most)):
+        # under this scale the other values' weights, (scale / y)^2, are lost in the rounding of the sum, and it is n / 2 to
+        # the last bit where half of the values are loc: they are counted, by the weights at the least scale (one launch)
+        var least: List[D64] = [loc, _LEAST_ROOT, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO]
+        found[SF_STATE] = _root(a, n, SFM_SHIFT, D64_ZERO, D64_ONE, least, SF_CAUCHY, SF_CAUCHY_STEP, 0, 2, False)[SF_STATE]
+        none = not dlt(found[SF_STATE], dmul(D64_HALF, dfrom_int(n)))
+    if none:
         if not half:
             return _search(d, a, n, held)
-        # (at such a scale the sum of the weights counts the values at loc)
+        # (the sum of the weights counts the values at loc)
         if not dlt(found[SF_STATE], dmul(D64_HALF, dadd(dfrom_int(n), D64_HALF))):
             raise Error("ValueError: " + where + ": more than half of the data are the value loc, and the likelihood has no "
                         + "maximum")
