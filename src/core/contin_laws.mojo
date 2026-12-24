@@ -277,10 +277,8 @@ def law_ok[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> Bool:
         return cont_ok[DIST](s1, s2, s3)
     elif _is_plain_law(DIST):
         return True
-    elif DIST == LAW_IRWINHALL:
+    elif DIST == LAW_IRWINHALL or DIST == LAW_KSONE or DIST == LAW_KSTWO:
         return _is_count(s1)
-    elif DIST == LAW_KSONE or DIST == LAW_KSTWO:
-        return _is_count(s1) and dle(s1, dfrom_int(1000000))
     elif DIST == LAW_NORMINVGAUSS:
         return _positive(s1) and dlt(dabs(s2), s1)
     elif DIST == LAW_GENINVGAUSS:

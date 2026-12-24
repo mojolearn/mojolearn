@@ -28,7 +28,8 @@ FINITE SUMS
   irwinhall   up to n = 64 the B-spline recurrence, a sum of positive terms; above it the inversion integral of the generating
               function on the line through (or near) its saddle point: the trapezoid rule there is the law's own mass at
               x + L, x + 2 L .. beside x, and L is forty deviations
-  ksone       Smirnov's sum (core/special_dist_d64.mojo) and, for a small lower tail, its complement by Abel's identity
+  ksone       Smirnov's sum (core/special_dist_d64.mojo) and, for a small lower tail, its complement by Abel's identity; for n above
+              10^6 Smirnov's expansion through 1 / n (`_smirnov_long`)
   kstwo       the matrix of Marsaglia, Tsang and Wang (2003) applied to a vector n times, exact, where n x is small enough
               (SciPy's own region); twice Smirnov's sum in the far tail; Pelz and Good's expansion (1976) elsewhere, whose error is
               of the order n^-2
@@ -38,7 +39,9 @@ No allocation, no launch, no state: bodies that inline into the host loop and ev
 """
 from std.memory import bitcast
 from core.atan_d64 import datan_pos, datan2_words
-from core.contin_d64 import _cauchy_low, _log1mexp, _log1p_square, _log_add, _log_normal_mass, _power_end, _sinh
+from core.contin_d64 import (
+    _cauchy_low, _log1mexp, _log1p_square, _log_add, _log_normal_mass, _power_end, _sinh, chi_exponent, chi_log_norm,
+)
 from core.d64_math import dcospi, dsinpi, dtanpi
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt,
@@ -46,7 +49,7 @@ from core.d64_words import (
 )
 from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1p, sd_ndtr, sd_softplus
 from core.special_dist_d64 import smirnov_sum
-from core.tails_d64 import d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2
+from core.tails_d64 import d_log_gamma_ratio, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
@@ -61,6 +64,7 @@ comptime _THREE = bitcast[DType.uint64](Float64(3.0))
 comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
 comptime _TWELVE = bitcast[DType.uint64](Float64(12.0))
 comptime _THIRTY = bitcast[DType.uint64](Float64(30.0))
+comptime _FORTY = bitcast[DType.uint64](Float64(40.0))
 comptime _QUARTER = bitcast[DType.uint64](Float64(0.25))
 comptime _EIGHTH = bitcast[DType.uint64](Float64(0.125))
 comptime _SIXTEENTH = bitcast[DType.uint64](Float64(0.0625))
@@ -159,6 +163,27 @@ def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -
         return _range_term[TERM](u, p1, p2)
 
 
+@always_inline
+def _line_end[TERM: Int](right: Bool, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> SIMD[DType.uint64, 2]:
+    """(lane w817) The distance from 0 past which the integrand is e^(-rate |u|) to rounding on that side, and the rate; rate 0 where
+    it falls faster than any exponential, or as e^-|u|, and is lost by itself. gausshyper's shapes a and b below a hundredth fall
+    so slowly that the node cap, and past 745 the float64 range, cut them off: their ends are summed in closed form.
+    What is dropped at distance E is e^-E times the slopes of the integrand's other factors, hence the logarithms."""
+    comptime if TERM == LT_GAUSS_LOWER:
+        var bend = dmul(dadd(dabs(p3), D64_ONE), dabs(p4))
+        if not right:
+            return SIMD[DType.uint64, 2](dadd(_FORTY, sd_log1p(dadd(bend, p2))), p1)
+        if deq(p5, D64_ONE):
+            return SIMD[DType.uint64, 2](dadd(_FORTY, sd_log1p(dadd(ddiv(bend, dadd(D64_ONE, p4)), p1))), p2)
+    elif TERM == LT_MIX_UPPER:
+        if right and deq(p2, D64_ZERO) and dgt(p3, D64_ZERO):
+            # b s - x / s is at least 10 from s = e^(u / 2) = (10 + sqrt(100 + 4 b |x|)) / (2 b) on: Phi there is 1
+            var least = dadd(dfrom_int(10), dsqrt(dadd(dfrom_int(100), dmul(_FOUR, dmul(p3, dabs(p4))))))
+            var from_ = dmul(D64_TWO, dlog(ddiv(least, dmul(D64_TWO, p3))))
+            return SIMD[DType.uint64, 2](dmax(_FORTY, from_), dneg(p1))
+    return SIMD[DType.uint64, 2](D64_INF, D64_ZERO)
+
+
 struct LinePeak(Copyable, Movable):
     """The search of an integrand's peak (the module note): up the hill by doubling steps, then halved until one step from the peak
     loses at most a factor e^(1/2). It is handed the values; who forms them is the caller's (`line_log_integral`,
@@ -223,13 +248,27 @@ def line_log_integral[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: D64,
     var h = hill.spacing()
     var total = D64_ONE
     for side in range(2):  # small-loop(right of the peak, then left)
-        for j in range(1, _NODES):  # small-loop(the rule's nodes: until a term is lost)
+        var nodes = _NODES
+        var rate = D64_ZERO
+        comptime if TERM == LT_GAUSS_LOWER or TERM == LT_MIX_UPPER:
+            var end = _line_end[TERM](side == 0, p1, p2, p3, p4, p5)
+            rate = end[1]
+            if dgt(rate, D64_ZERO):
+                var steps = ddiv(dsub(end[0], peak if side == 0 else dneg(peak)), h)
+                nodes = 1 + dto_int(dmin(dfrom_int(_NODES - 1), dmax(D64_ZERO, steps)))
+        for j in range(1, nodes):  # small-loop(the rule's nodes: until a term is lost)
             var off = dmul(h, dfrom_int(j))
             var value = _line_term[TERM](dadd(peak, off) if side == 0 else dsub(peak, off), p1, p2, p3, p4, p5)
             var fall = dsub(value, top)
             if not dgt(fall, dneg(_LEVEL)):
+                rate = D64_ZERO
                 break
             total = dadd(total, dexp(fall))
+        comptime if TERM == LT_GAUSS_LOWER or TERM == LT_MIX_UPPER:
+            if dgt(rate, D64_ZERO):  # the nodes from here on are a geometric series: its sum
+                var off = dmul(h, dfrom_int(nodes))
+                var value = _line_term[TERM](dadd(peak, off) if side == 0 else dsub(peak, off), p1, p2, p3, p4, p5)
+                total = dadd(total, ddiv(dexp(dsub(value, top)), dneg(sd_expm1(dneg(dmul(rate, h))))))
     return dadd(top, dlog(dmul(h, total)))
 
 
@@ -253,7 +292,7 @@ def _nested_term[TERM: Int](u: D64, k: D64, p2: D64, q: D64) -> D64:
                           (LT_RANGE_SF if TERM == LT_STUDENT_SF else LT_RANGE_PDF))
         var s = dexp(u)
         var w = dmul(q, s)
-        var law = dsub(dmul(p2, u), dmul(dmul(D64_HALF, p2), dmul(s, s)))
+        var law = chi_exponent(dmul(D64_HALF, p2), u)
         var r = dadd(law, line_log_integral[INNER](_range_start(k, w), k, w, D64_ZERO, D64_ZERO, D64_ZERO))
         return dadd(r, u) if TERM == LT_STUDENT_PDF else r
 
@@ -346,7 +385,9 @@ def nested_log_integral[TERM: Int, Team: LineTeam](start: D64, k: D64, p2: D64, 
 def log_two_k(p: D64, b: D64) -> D64:
     """log(2 K_p(b)), b > 0, at any order: the peak of p u - b cosh u is asinh(p / b)."""
     var r = ddiv(dabs(p), b)
-    var u = dlog(dadd(r, dsqrt(dadd(D64_ONE, dmul(r, r))))) if dlt(r, dfrom_int(1 << 60)) else dadd(dlog(r), _LN2)
+    # (the quotient of a far smaller b may leave the float64 range: its logarithm by parts)
+    var u = (dlog(dadd(r, dsqrt(dadd(D64_ONE, dmul(r, r))))) if dlt(r, dfrom_int(1 << 60))
+             else dadd(dsub(dlog(dabs(p)), dlog(b)), _LN2))
     return line_log_integral[LT_BESSEL](u, dabs(p), b, D64_ZERO, D64_ZERO, D64_ZERO)
 
 
@@ -406,12 +447,6 @@ def gauss_mirror(z: D64) -> D64:
 # ================================================================ studentized_range
 
 
-def _student_scale(df: D64) -> D64:
-    """log of the constant of the density of log s: 2 (df / 2)^(df / 2) / Gamma(df / 2)."""
-    var half = dmul(D64_HALF, df)
-    return dadd(_LN2, dsub(dmul(half, dlog(half)), sd_gammaln(half)))
-
-
 def range_log[TERM: Int, Team: LineTeam](q: D64, k: D64, df: D64, mut team: Team) -> D64:
     """The logarithm of studentized_range's cdf, sf or density at q > 0 (TERM LT_STUDENT_CDF, _SF or _PDF), its outer nodes formed by
     `team`."""
@@ -422,7 +457,8 @@ def range_log[TERM: Int, Team: LineTeam](q: D64, k: D64, df: D64, mut team: Team
         comptime INNER = (LT_RANGE_CDF if TERM == LT_STUDENT_CDF else
                           (LT_RANGE_SF if TERM == LT_STUDENT_SF else LT_RANGE_PDF))
         return dadd(count, line_log_integral[INNER](_range_start(k, q), k, q, D64_ZERO, D64_ZERO, D64_ZERO))
-    return dadd(dadd(count, _student_scale(df)), nested_log_integral[TERM](D64_ZERO, k, df, q, team))
+    # the density of log s is e^`chi_exponent` over its integral: no large df's terms of the size of df are left (lane w817)
+    return dadd(dsub(count, chi_log_norm(dmul(D64_HALF, df))), nested_log_integral[TERM](D64_ZERO, k, df, q, team))
 
 
 def range_raw_moment(m: Int, k: D64, df: D64) -> D64:
@@ -435,8 +471,8 @@ def range_raw_moment(m: Int, k: D64, df: D64) -> D64:
     own = dadd(own, dadd(dlog(k), dlog(dsub(k, D64_ONE))))
     if not deq(df, D64_INF):
         var half = dmul(D64_HALF, df)
-        var back = dsub(sd_gammaln(dsub(half, dmul(D64_HALF, order))), sd_gammaln(half))
-        own = dadd(own, dadd(back, dmul(dmul(D64_HALF, order), dlog(half))))
+        var less = dmul(D64_HALF, order)
+        own = dadd(own, dsub(dmul(less, dlog(half)), d_log_gamma_ratio(dsub(half, less), less)))
     return dexp(own)
 
 
@@ -773,24 +809,24 @@ def irwin_pdf(x: D64, n: D64) -> D64:
 # ================================================================ ksone
 
 
-def _smirnov_low(n: Int, x: D64, slope: Bool) -> D64:
-    """ksone's lower tail at n x <= 3, or its slope: Abel's identity leaves the terms j > n (1 - x) of Smirnov's sum, with m = n - j
-    C(n, m) x (1 + x - m / n)^(n - m - 1) (m / n - x)^m, at most three of them, of alternating sign."""
-    var count = dfrom_int(n)
+def _smirnov_low(count: D64, x: D64, slope: Bool) -> D64:
+    """ksone's lower tail at n x <= 3 (n = `count`, any), or its slope: Abel's identity leaves the terms j > n (1 - x) of Smirnov's
+    sum, with m = n - j C(n, m) x (1 + x - m / n)^(n - m - 1) (m / n - x)^m, at most three of them, of alternating sign."""
     var total = D64_ZERO
     var level = D64_ZERO
     for m in range(4):  # small-loop(at most three terms)
-        if m > n:
+        if dgt(dfrom_int(m), count):
             break
         var at = ddiv(dfrom_int(m), count)
         var off = dsub(x, at)
         if m > 0:
             if not dgt(off, D64_ZERO):
                 break
-            level = dadd(level, dlog(ddiv(dfrom_int(n - m + 1), dfrom_int(m))))
+            level = dadd(level, dlog(ddiv(dsub(count, dfrom_int(m - 1)), dfrom_int(m))))
         var up = dadd(D64_ONE, off)
-        var e = dadd(dadd(level, dlog(x)), dmul(dfrom_int(n - m - 1), sd_log1p(off)))
-        var bend = dadd(ddiv(D64_ONE, x), ddiv(dfrom_int(n - m - 1), up))
+        var left = dsub(count, dfrom_int(m + 1))
+        var e = dadd(dadd(level, dlog(x)), dmul(left, sd_log1p(off)))
+        var bend = dadd(ddiv(D64_ONE, x), ddiv(left, up))
         if m > 0:
             e = dadd(e, dmul(dfrom_int(m), dlog(off)))
             bend = dadd(bend, ddiv(dfrom_int(m), off))
@@ -801,24 +837,54 @@ def _smirnov_low(n: Int, x: D64, slope: Bool) -> D64:
     return total
 
 
+@always_inline
+def _is_long(n: D64) -> Bool:
+    """Smirnov's sum has more terms than one element forms (SciPy's own bound, SMIRNOV_MAX_COMPUTE_N): `_smirnov_long`."""
+    return dgt(n, dfrom_int(1000000))
+
+
+@always_inline
+def _smirnov_long(n: D64, x: D64) -> D64:
+    """The logarithm of ksone's upper tail for n above 10^6 (lane w817): with y = n x^2 it is -2 y - 2 x / 3 + 4 (x^2 - y x^2) / 9, the
+    terms of Smirnov's expansion e^(-2 y) (1 - 2 x / 3 + 2 x^2 (1 - 2 y / 3) / 3) through 1 / n; the next is of the order
+    n^(-3/2), below 1e-9. (SciPy answers e^(-(6 n x + 1)^2 / (18 n)) there, the first two terms and an e^(-1 / (18 n)).)"""
+    var square = dmul(x, x)
+    var y = dmul(n, square)
+    var small = ddiv(dmul(_FOUR, dmul(square, dsub(D64_ONE, y))), dfrom_int(9))
+    return dsub(small, dadd(dmul(D64_TWO, y), ddiv(dmul(D64_TWO, x), _THREE)))
+
+
+@always_inline
+def _smirnov_upper(n: D64, x: D64) -> D64:
+    """ksone's upper tail at any n."""
+    return dexp(_smirnov_long(n, x)) if _is_long(n) else smirnov_sum(dto_int(n), x)
+
+
 def ksone_tail(x: D64, n: D64, upper: Bool) -> D64:
-    var count = dto_int(n)
     if upper:
-        return smirnov_sum(count, x)
+        return _smirnov_upper(n, x)
     if dle(dmul(n, x), _THREE):
-        return dmax(D64_ZERO, dmin(D64_ONE, _smirnov_low(count, x, False)))
-    return dsub(D64_ONE, smirnov_sum(count, x))
+        return dmax(D64_ZERO, dmin(D64_ONE, _smirnov_low(n, x, False)))
+    if _is_long(n):
+        return dneg(sd_expm1(_smirnov_long(n, x)))
+    return dsub(D64_ONE, smirnov_sum(dto_int(n), x))
 
 
 def ksone_pdf(x: D64, n: D64) -> D64:
     """The density: minus the slope of Smirnov's sum, each term times its own logarithmic slope."""
-    var count = dto_int(n)
     if deq(x, D64_ZERO):
         return D64_ONE  # x (1 + x)^(n - 1) near 0
     if deq(x, D64_ONE):
-        return D64_ONE if count == 1 else D64_ZERO
+        return D64_ONE if deq(n, D64_ONE) else D64_ZERO
     if dle(dmul(n, x), _THREE):
-        return dmax(D64_ZERO, _smirnov_low(count, x, True))
+        return dmax(D64_ZERO, _smirnov_low(n, x, True))
+    if _is_long(n):
+        # minus the slope of `_smirnov_long`: 4 n x + 2 / 3 - 8 x (1 - 2 n x^2) / 9
+        var lift = dsub(D64_ONE, dmul(D64_TWO, dmul(n, dmul(x, x))))
+        var bend = dadd(dmul(_FOUR, dmul(n, x)), ddiv(D64_TWO, _THREE))
+        bend = dsub(bend, ddiv(dmul(dfrom_int(8), dmul(x, lift)), dfrom_int(9)))
+        return dmul(bend, dexp(_smirnov_long(n, x)))
+    var count = dto_int(n)
     var total = dmul(n, dexp(dmul(dfrom_int(count - 1), sd_log1p(dneg(x)))))  # j = 0
     var level = dlog(x)
     for j in range(1, count + 1):  # small-loop(one term a sample: at most 10^6)
@@ -975,7 +1041,6 @@ def _ks_far(n: D64, x: D64) -> Int:
 
 
 def kstwo_tail(x: D64, n: D64, upper: Bool) -> D64:
-    var count = dto_int(n)
     var t = dmul(n, x)
     var low: D64
     if dle(t, D64_ONE):
@@ -984,26 +1049,25 @@ def kstwo_tail(x: D64, n: D64, upper: Bool) -> D64:
     else:
         var far = _ks_far(n, x)
         if far != 0:
-            var high = dmul(D64_TWO, smirnov_sum(count, x))
+            var high = dmul(D64_TWO, _smirnov_upper(n, x))
             if far == 2:
                 high = dsub(high, dmul(D64_TWO, dexp(dneg(dmul(dfrom_int(8), dmul(t, x))))))
             high = dmin(D64_ONE, high)
             return high if upper else dsub(D64_ONE, high)
-        low = _ks_matrix(t, count, False) if _ks_is_exact(n, x) else _pelz_good(n, x)
+        low = _ks_matrix(t, dto_int(n), False) if _ks_is_exact(n, x) else _pelz_good(n, x)
     low = dmin(D64_ONE, low)
     return dsub(D64_ONE, low) if upper else low
 
 
 def kstwo_pdf(x: D64, n: D64) -> D64:
-    var count = dto_int(n)
     var t = dmul(n, x)
     if dle(t, D64_ONE):
         var u = dsub(dmul(D64_TWO, t), D64_ONE)
-        if count == 1:
+        if deq(n, D64_ONE):
             return D64_TWO
         if not dgt(u, D64_ZERO):
             return D64_ZERO
-        var head = dadd(sd_gammaln(dadd(n, D64_ONE)), dmul(dfrom_int(count - 1), dlog(ddiv(u, n))))
+        var head = dadd(sd_gammaln(dadd(n, D64_ONE)), dmul(dsub(n, D64_ONE), dlog(ddiv(u, n))))
         return dmul(dmul(D64_TWO, n), dexp(head))
     var far = _ks_far(n, x)
     if far != 0:
@@ -1012,7 +1076,7 @@ def kstwo_pdf(x: D64, n: D64) -> D64:
             r = dsub(r, dmul(dmul(dfrom_int(32), t), dexp(dneg(dmul(dfrom_int(8), dmul(t, x))))))
         return dmax(D64_ZERO, r)
     if _ks_is_exact(n, x):
-        return dmax(D64_ZERO, _ks_matrix(t, count, True))
+        return dmax(D64_ZERO, _ks_matrix(t, dto_int(n), True))
     # the expansion's slope by its five-point difference, a step of a 1024th of x
     var h = ddiv(x, dfrom_int(1024))
     var one = dsub(_pelz_good(n, dadd(x, h)), _pelz_good(n, dsub(x, h)))
