@@ -18,13 +18,58 @@ facet across the finite ridge sees it, that is, when p lies within the sphere th
 
 ONE BODY. A cell here is an inlined function of typed pointers: the CPU column calls it on lists, a GPU column in a kernel.
 Its arithmetic modulo a prime (`mod_*`) is on 31-bit residues in 64-bit words, which every GPU has; its float64 arithmetic
-(`f_*`) is on the numbers' words, the processor's own on the CPU and core/soft_f64.mojo's on a GPU, both correctly rounded
-operation by operation, so the bits are the same. No state."""
-from std.math import sqrt
-from std.memory import bitcast
-from checks.numerics import identical_mul64
+is core/d64_words.mojo's (`dadd`, `dsub`, `dmul`, `ddiv`, `dsqrt` on the numbers' 64-bit words: the binary64 unit on the
+CPU, NVIDIA and AMD, core/soft_f64.mojo's whole-number operations on Apple, each the IEEE-754 result of the one operation
+and no product fused into a sum), so a sequence of them gives the same words on every column. No function here or in
+x_neighbors/hull_tables.mojo or hull_dev.mojo that a kernel reaches holds a float64 value of its own.
+
+WHAT IS COMPUTED, AND HOW EXACTLY (lane w794, 2026-12-23; SciPy's answers are Qhull's, in float64 with its own rounding and
+its own handling of ties, so its numbers are met to rounding and its tables where the geometry fixes them).
+  * EXACT, in whole numbers modulo primes, on both columns: which side of a facet a point is on (`gap_cell`, `mod_det`,
+    `mod_digit`; with a lifted set this is the test of a point against a sphere), a point on a facet's plane
+    (`on_plane_cell`, `tie_cell`), whether points span the space (`mod_rank`), whether a hull's vertex is a corner and
+    whether two points of a Voronoi diagram share a ridge (`normal_cell`, `rank_cell`). Why it is exact: a float64 is a
+    whole number of at most 53 bits times a power of two, so every given coordinate is a whole number of units 2^low
+    (`point_cell`), a difference of two has at most `bits` = top - low + 1 bits, and a determinant of `dim` rows of them
+    is below dim! 2^(given bits) (a lifted set: times given 2^(2 bits), its last column the difference of two square
+    sums); `HullPoints.tables` takes primes above 2^30 whose product is more than twice that, and the mixed-radix digits
+    of the residues give the sign with no rounding. Every table of whole numbers in the answers (vertices, simplices,
+    neighbors, regions, ridges, the outline) follows from these signs and ranks alone.
+    WHY RESIDUES AND NOT THE WORDS OF x_neighbors/csgraph_match.mojo. The matching adds and compares whole numbers of K
+    words; a determinant in K words needs a product and an exact division of K words for each of its dim^3 steps, in one
+    thread, with K in the hundreds for coordinates of far apart exponents. Modulo a prime a determinant is 64-bit
+    arithmetic and each prime is a thread of its own. The two are different operations; neither body is written twice.
+  * A FILTER, never an answer: a float test of the same sign (the CPU column in float64, `facet_plane` and `plane_side` of
+    x_neighbors/hull.mojo; a GPU column in float32, `_near_sign` of hull_dev.mojo) is taken only when the value is larger
+    than a bound of all its rounding, and the exact test decides the rest. The two columns may send different tests to the
+    exact one; the signs are the same. The CPU column's bound holds for rows that are first brought to one size by a power
+    of two (`unit_shift`): elimination with row pivots is exact to rounding only against the LARGEST row, so three edges of
+    sizes 1, 2^-100 and 2^-100 gave a cofactor of the wrong sign well outside the old bound (the product of the rows'
+    sizes); the test identity.fn-spatial-convex-hull-mixed-scales is that facet.
+  * A FIXED SEQUENCE OF FLOAT64 OPERATIONS (x_neighbors/hull_tables.mojo), each correctly rounded, the same words on every
+    column, accurate as elimination with row pivots is (not the correctly rounded value of the exact quantity, which SciPy
+    does not give either): `ConvexHull.equations` (`_face`: the cofactors of the facet's edges, taken from the facet's
+    points in ascending order and each edge brought to [1, 2) by a power of two; the square root of their square sum; each
+    cofactor over it; the offset from the lowest point), `area` (the cofactors' length, the power of two put back, over
+    (dim - 1)!, summed SUM_BLOCK facets at a time and then the blocks), `Voronoi.vertices` (`_center`: elimination with
+    row pivots on the simplex's points in ascending order, each equation brought to one size by a power of two). Where
+    every operation of the sequence is exact the word is the exact value: the tests at tolerance 0. A word that is
+    published has one form for a zero and one for a NaN (`dcanon0`).
+  * EXACT, THEN ROUNDED: `ConvexHull.volume`. dim! times it is the sum over the facets of the determinant of the facet
+    and one corner of the hull (`facet_det_cell`), a whole number of units that the primes of a determinant hold (the hull
+    lies in the box of its coordinates). It is summed modulo each prime, its mixed-radix digits are taken, and the digits
+    are summed in float64 from the highest (all are 0 or more: no cancellation), so the volume is right to
+    2 (primes + 2) units in the last place whatever the points' sizes and whichever point is first. Cones from a point,
+    which stood here until lane w794, lose it altogether when the hull is 2^100 times longer than wide.
+  * ON THE CPU WHATEVER THE LIBRARY: the insertion above HULL_DEVICE_DIM dimensions (a kernel holds a determinant in its
+    own memory); the call's execution record says so (x_neighbors/graph_fn_entry.mojo).
+
+WHAT A KERNEL HERE ASKS OF A DEVICE. 64-bit whole numbers with `*`, `%`, `//`, shifts and compares (`mod_mul` is a product
+below 2^62 and its remainder; every kernel of the product divides 64-bit indices, and the Halton kernel of
+randstreams/qmc.mojo takes remainders of UInt64); words of its own in its frame (`Array`, read through a pointer and named
+again after the last read through it, as nlme's Apple kernels do); no float64, no 64-bit atomic, no 64-bit `pop_count`."""
+from core.d64_words import dadd, dsub, dmul
 from core.host_column import host_items
-from core.soft_f64 import sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_sqrt, sf64_from_int
 
 comptime HULL_NONE = Int32(-1)
 comptime HULL_FEW_TEXT = "RuntimeError: QH6214 qhull input error: not enough points to construct initial simplex (the points span fewer dimensions than they have)"
@@ -34,66 +79,35 @@ comptime _FRACTION = UInt64(0xFFFFFFFFFFFFF)
 comptime _PART = 1024
 
 
-# ---------------------------------------------------------------- float64 numbers as their words
+# ---------------------------------------------------------------- powers of two of float64 words
+# (the arithmetic itself is core/d64_words.mojo's; the `f_*` operations that stood here until lane w794 chose between the
+# processor's float64 and core/soft_f64.mojo by a parameter of their own, which held a float64 in every kernel's reach)
 
 
 @always_inline
-def f_add[SOFT: Bool](a: UInt64, b: UInt64) -> UInt64:
-    comptime if SOFT:
-        return sf64_add(a, b)
-    else:
-        return bitcast[DType.uint64](bitcast[DType.float64](a) + bitcast[DType.float64](b))
+def unit_shift(field: Int) -> Int:
+    """The power of two that brings a float64 whose exponent field is `field` into [1, 2) (a subnormal: below 2; the
+    largest finite exponent: into [2, 4)); 0 for an infinity or a NaN."""
+    return 0 if field == 2047 else max(-1022, 1023 - field)
 
 
 @always_inline
-def f_sub[SOFT: Bool](a: UInt64, b: UInt64) -> UInt64:
-    comptime if SOFT:
-        return sf64_sub(a, b)
-    else:
-        return bitcast[DType.uint64](bitcast[DType.float64](a) - bitcast[DType.float64](b))
+def pow2_word(k: Int) -> UInt64:
+    """2^k as a float64 word, k from -1022 to 1023."""
+    return UInt64(1023 + k) << 52
 
 
 @always_inline
-def f_mul[SOFT: Bool](a: UInt64, b: UInt64) -> UInt64:
-    comptime if SOFT:
-        return sf64_mul(a, b)
-    else:
-        return bitcast[DType.uint64](identical_mul64(bitcast[DType.float64](a), bitcast[DType.float64](b)))
-
-
-@always_inline
-def f_div[SOFT: Bool](a: UInt64, b: UInt64) -> UInt64:
-    comptime if SOFT:
-        return sf64_div(a, b)
-    else:
-        return bitcast[DType.uint64](bitcast[DType.float64](a) / bitcast[DType.float64](b))
-
-
-@always_inline
-def f_sqrt[SOFT: Bool](a: UInt64) -> UInt64:
-    comptime if SOFT:
-        return sf64_sqrt(a)
-    else:
-        return bitcast[DType.uint64](sqrt(bitcast[DType.float64](a)))
-
-
-@always_inline
-def f_int[SOFT: Bool](a: Int) -> UInt64:
-    comptime if SOFT:
-        return sf64_from_int(a)
-    else:
-        return bitcast[DType.uint64](Float64(a))
-
-
-@always_inline
-def f_neg(a: UInt64) -> UInt64:
-    return a ^ (UInt64(1) << 63)
-
-
-@always_inline
-def f_size(a: UInt64) -> UInt64:
-    """A number that orders as |a| does."""
-    return a & ~(UInt64(1) << 63)
+def scale2_cell(x: UInt64, k_in: Int) -> UInt64:
+    """x 2^k: in steps of one sign, so nothing leaves float64's range on the way that the product itself does not; exact
+    unless the result is subnormal. One product for |k| up to 1000."""
+    var v = x
+    var k = k_in
+    while k != 0:
+        var step = max(-1000, min(1000, k))
+        v = dmul(v, pow2_word(step))
+        k -= step
+    return v
 
 
 # ---------------------------------------------------------------- modulo a prime below 2^31
@@ -213,7 +227,7 @@ def _factorial_bits(n: Int) -> Int:
 
 
 @always_inline
-def point_cell[ox: Origin, on: MutOrigin, om: MutOrigin, os: MutOrigin, //, SOFT: Bool](
+def point_cell[ox: Origin, on: MutOrigin, om: MutOrigin, os: MutOrigin, //](
     points: Pointer[UInt64, ox], i: Int, given: Int, dim: Int, near: MutPointer[UInt64, on], mant: MutPointer[Int64, om],
     shift: MutPointer[Int32, os], mut low: Int, mut high: Int, mut top: Int, mut size: Int,
 ):
@@ -223,9 +237,9 @@ def point_cell[ox: Origin, on: MutOrigin, om: MutOrigin, os: MutOrigin, //, SOFT
     var square = UInt64(0)
     for j in range(given):
         var v = points[i * given + j]
-        var c = f_sub[SOFT](v, points[j])
+        var c = dsub(v, points[j])
         near[i * dim + j] = c
-        square = f_add[SOFT](square, f_mul[SOFT](c, c))
+        square = dadd(square, dmul(c, c))
         size = max(size, Int((c >> 52) & UInt64(0x7FF)))
         var m = v & _FRACTION
         var e = Int((v >> 52) & UInt64(0x7FF))
@@ -294,6 +308,26 @@ def gap_cell[om: Origin, os: Origin, op: Origin, oa: MutOrigin, //](
 def foot_slot[ov: Origin, //](vert: Pointer[Int32, ov], f: Int, dim: Int, n: Int) -> Int:
     """The place of a facet's first finite corner: 0 or 1."""
     return 1 if Int(vert[f * dim]) == n else 0
+
+
+@always_inline
+def facet_det_cell[ov: Origin, om: Origin, os: Origin, op: Origin, oa: MutOrigin, //](
+    vert: Pointer[Int32, ov], f: Int, x: Int, dim: Int, n: Int, given: Int, pole: Int, mant: Pointer[Int64, om],
+    shift: Pointer[Int32, os], powers: Pointer[UInt64, op], width: Int, which: Int, q: UInt64,
+    a: MutPointer[UInt64, oa],
+) -> UInt64:
+    """Modulo prime `which`: the determinant whose rows are facet f's corners but its foot, in their order, then point x,
+    all less the foot (the test of x against the facet, and dim! times the size of the simplex of the facet and x).
+    `a`: dim x dim words."""
+    var slot = foot_slot(vert, f, dim, n)
+    var foot = Int(vert[f * dim + slot])
+    var r = 0
+    for t in range(dim + 1):
+        if t != slot:
+            gap_cell(x if t == dim else Int(vert[f * dim + t]), foot, dim, n, given, pole, mant, shift, powers, width,
+                     which, q, a, r * dim)
+            r += 1
+    return mod_det(a, dim, q)
 
 
 @always_inline
@@ -457,6 +491,7 @@ struct HullPoints(Movable):
     var count: Int  # the first of them hold any determinant (`exact_sign`), all of them any minor of normals
     var powers: List[UInt64]  # 2^s modulo each prime, s = 0 .. most
     var most: Int
+    var low: Int  # a unit of the whole numbers is 2^(low - 1075)
     var turns: List[UInt64]  # the inverse of prime j modulo prime i, at [i * count + j]
 
     def __init__(out self, n: Int, given: Int, lifted: Bool, pole: Int):
@@ -474,6 +509,7 @@ struct HullPoints(Movable):
         self.turns = List[UInt64]()
         self.count = 0
         self.most = 0
+        self.low = 0
 
     def __init__(out self, points: List[UInt64], n: Int, given: Int, lifted: Bool, pole: Int):
         """The CPU column's: the points over the host's cores, `_PART` of them an item."""
@@ -500,7 +536,7 @@ struct HullPoints(Movable):
             var top = 0
             var size = 0
             for i in range(k * _PART, min(n, (k + 1) * _PART)):  # the part's points
-                point_cell[False](px, i, given, dim, pn, pm, ps, low, high, top, size)
+                point_cell(px, i, given, dim, pn, pm, ps, low, high, top, size)
             pl[k] = low
             ph[k] = high
             pt[k] = top
@@ -526,6 +562,7 @@ struct HullPoints(Movable):
         """The primes and their tables, for coordinates whose bits stand from 2^low to below 2^top, the highest shift
         `high`."""
         self.most = max(0, high - low)
+        self.low = low
         var bits = max(1, top - low) + 1  # a difference of two
         var total = self.given * bits + _factorial_bits(self.dim) + 2
         if self.lifted:
@@ -573,15 +610,20 @@ struct HullPoints(Movable):
             digits[which] = digit
             if digit != 0:
                 sign = 1 if digit > 0 else -1
+        _ = len(a)  # (read through its address until here: AGENTS.md part 5, a list whose address is taken)
         return sign
 
     def tie(self, vert: List[Int32], f: Int, x: Int, first: List[Int32]) -> Bool:
         """`tie_cell` on the CPU column."""
         var digits = List[Int64](length=self.count, fill=Int64(0))
         var a = List[UInt64](length=self.dim * self.dim, fill=UInt64(0))
-        return tie_cell(vert.unsafe_ptr(), f, x, first.unsafe_ptr(), self.dim, self.n, self.given, self.pole,
-                        self.mant.unsafe_ptr(), self.shift.unsafe_ptr(), self.powers.unsafe_ptr(), self.most + 1,
-                        self.primes.unsafe_ptr(), self.turns.unsafe_ptr(), self.count, digits.unsafe_ptr(), a.unsafe_ptr())
+        var outside = tie_cell(
+            vert.unsafe_ptr(), f, x, first.unsafe_ptr(), self.dim, self.n, self.given, self.pole, self.mant.unsafe_ptr(),
+            self.shift.unsafe_ptr(), self.powers.unsafe_ptr(), self.most + 1, self.primes.unsafe_ptr(),
+            self.turns.unsafe_ptr(), self.count, digits.unsafe_ptr(), a.unsafe_ptr())
+        _ = len(digits)  # (both written through their addresses until here)
+        _ = len(a)
+        return outside
 
     def spans(self, chosen: List[Int32], candidate: Int) -> Bool:
         """The candidate leaves the flat through the chosen points, in the given coordinates."""
@@ -593,5 +635,7 @@ struct HullPoints(Movable):
                          self.pole, self.mant.unsafe_ptr(), self.shift.unsafe_ptr(), self.powers.unsafe_ptr(),
                          self.most + 1, which, self.primes[which], a.unsafe_ptr(), r * self.given)
             if mod_rank(a.unsafe_ptr(), rows, self.given, self.primes[which]) == rows:
+                _ = len(a)
                 return True
+        _ = len(a)
         return False

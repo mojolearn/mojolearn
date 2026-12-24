@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_tables.mojo b/x_neighbors/hull_tables.mojo
+--- a/x_neighbors/hull_tables.mojo
++++ b/x_neighbors/hull_tables.mojo
+@@ -363,7 +363,7 @@
+             d = dneg(d)
+         a[normal + c] = d
+         square = dadd(square, dmul(d, d))
+-    var length = dsqrt(square)
++    var length = dsqrt(square) + 1  # SABOTAGE (w794-face-length-one-up): the root one float64 above the rounded one
+     var offset = D64_ZERO
+     for c in range(dim):
+         var part = ddiv(a[normal + c], length)

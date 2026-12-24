@@ -1,0 +1,23 @@
+diff --git a/x_neighbors/hull.mojo b/x_neighbors/hull.mojo
+--- a/x_neighbors/hull.mojo
++++ b/x_neighbors/hull.mojo
+@@ -161,7 +161,9 @@
+         if field >= 2046:  # an overflow or a NaN, or no power of two brings it below 2: the exact test alone
+             usable = False
+             continue
+-        var unit = bitcast[DType.float64](pow2_word(unit_shift(field)))
++        var before = plane.slack if plane.slack > 0.0 else 1.0  # SABOTAGE (w794-plane-rows-own-scale): the rows keep their sizes
++        plane.slack = identical_mul64(reach, before)
++        var unit = 1.0
+         for c in range(dim):
+             rows[at + c] = identical_mul64(rows[at + c], unit)
+     var minor = List[UInt64](length=max((dim - 1) * (dim - 1), 1), fill=UInt64(0))
+@@ -178,7 +180,7 @@
+     var worst = 1.4210854715202004e-14 * Float64(dim * dim * dim * dim)  # 64 dim^4 2^-52
+     for _ in range(dim):
+         worst *= 4.0
+-    plane.slack = worst if usable else 0.0
++    plane.slack = identical_mul64(worst, plane.slack) if usable else 0.0  # SABOTAGE: and the bound is the product of the sizes
+     for k in range(len(first)):
+         var s = plane_side(pts, vert, plane, f, Int(first[k]))
+         if s != 0:
