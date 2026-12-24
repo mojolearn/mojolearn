@@ -170,11 +170,14 @@ trait PkModalState(Movable):
     the state. Compartments are 0-based; the running infusion rates per compartment are ws[rb .. rb + n) during an
     `modal_advance`.
 
-    BIOAVAILABILITY (lane w802). A bolus amount reaches the state as the record's AMT: the bioavailability of a
-    bolus is the state's own (the caller folds it into its coefficients, where it can carry derivatives). The engine
-    reads the dose modifiers' F only to time an infusion (its duration F AMT / RATE or F AMT / R, its rate
-    F AMT / D), and tells the state each infusion's rate, kind and duration (`modal_stream`, `modal_ss`), from
-    which a state whose F, R or D carries derivatives rebuilds them."""
+    BIOAVAILABILITY (lane w802; module note THE TWO MODAL VARIANTS). PK_METHOD_MODAL hands a bolus on as the
+    bioavailable amount by the dose modifiers' F, as it always did, calls neither `modal_stream` nor
+    `modal_ss_const`, and passes `modal_ss` the kind PK_RATE_GIVEN. PK_METHOD_MODAL_X hands a bolus on as the
+    record's AMT: the bioavailability of a bolus is then the state's own (the caller folds it into its
+    coefficients, where it can carry derivatives); the engine reads the dose modifiers' F only to time an infusion
+    (its duration F AMT / RATE or F AMT / R, its rate F AMT / D), and tells the state each infusion's rate, kind
+    and duration (`modal_stream`, `modal_ss`), from which a state whose F, R or D carries derivatives rebuilds
+    them."""
 
     def modal_bolus(mut self, c: Int, amt: Float32):
         """A bolus of the record's amount amt into compartment c (the state applies its bioavailability)."""

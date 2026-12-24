@@ -42,6 +42,7 @@ from nlme.settings import NlmeSettings, nlme_request
 from nlme.driver import _phi32, nlme_sum_ofv
 from nlme.host_backend import NlmeHost
 from nlme.host_column import NlmeHostColumn
+from nlme.column_route import nlme_dose_x
 
 
 def _finite(x: Float64) -> Bool:
@@ -562,6 +563,53 @@ def test_queue_overflow_by_a_parameter_is_named() raises:
         var good = ok.evaluate(_phi32(fine.phi), False)
         require(_finite(Float64(good[0])) and ok.overflow_id() != ok.overflow_id(), "method " + String(method)
                 + ": D1 1.5 gives a finite objective and names nobody, got " + String(good[0]))
+
+
+def _ss_regimen(amt: Float32) raises -> NlmeRecords:
+    """One subject of the IV one-compartment model: SS 1, `amt` at RATE 1 every 12 hours, one observation at 1."""
+    var ids: List[Float32] = [1.0, 1.0]
+    var tm: List[Float32] = [0.0, 1.0]
+    var dvv: List[Float32] = [0.0, 1.0]
+    var am: List[Float32] = [amt, 0.0]
+    var rt: List[Float32] = [1.0, 0.0]
+    var ss: List[Float32] = [1.0, 0.0]
+    var ii: List[Float32] = [12.0, 0.0]
+    var inp = NlmeRecordInput(2, 0, MODEL_ONE_CMT, True, Int(ids.unsafe_ptr()), Int(tm.unsafe_ptr()),
+                              Int(dvv.unsafe_ptr()), Int(am.unsafe_ptr()), 0, 0, Int(rt.unsafe_ptr()), 0,
+                              Int(ss.unsafe_ptr()), Int(ii.unsafe_ptr()), 0, 0)
+    var rec = nlme_records(inp)
+    _ = ids^
+    _ = tm^
+    _ = dvv^
+    _ = am^
+    _ = rt^
+    _ = ss^
+    _ = ii^
+    return rec^
+
+
+def test_pass_variant_is_decided_from_the_records() raises:
+    # lane w802, last follow-up: the X variant of the passes (nlme/pk.mojo `HdWords`) is picked once per call from
+    # the admitted records, and only for what the estimators did not serve before the lane; every other call runs
+    # the variant it ran then.
+    var ext = nlme_request(_oral_dose_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
+    # ALAG1 and F1 estimated, boluses into the depot: served before the lane, X False
+    var bolus = Population(3, Float32(100.0), Float32(0.0), Float32(1.0))
+    require(not nlme_dose_x(bolus.records(MODEL_ONE_CMT_ORAL, True), ext), "boluses under ALAG1 and F1: X False")
+    # the same fit with an infusion into the depot: refused before the lane, the X variant now
+    var infusion = Population(3, Float32(100.0), Float32(50.0), Float32(1.0))
+    require(nlme_dose_x(infusion.records(MODEL_ONE_CMT_ORAL, True), ext), "an infusion into CMT 1 under F1: X")
+    # a modelled duration
+    var modelled = Population(3, Float32(100.0), Float32(-2.0), Float32(1.0))
+    require(nlme_dose_x(modelled.records(MODEL_ONE_CMT_ORAL, True),
+                        nlme_request(_modelled_settings(METHOD_FOCEI, True))), "RATE -2: X")
+    # no dose parameter: a steady-state regimen whose 25 earlier infusions fit the queue one by one ran before the
+    # lane and runs X False; one whose 33 do not (refused before the lane) is noted as a train and runs X
+    var plain = nlme_request(_start())
+    var short = _ss_regimen(Float32(300.0))
+    require(not short.trains and not nlme_dose_x(short, plain), "25 overlapping infusions: X False")
+    var long = _ss_regimen(Float32(400.0))
+    require(long.trains and nlme_dose_x(long, plain), "33 overlapping infusions: one train, X")
 
 
 def test_too_many_structural_parameters() raises:
