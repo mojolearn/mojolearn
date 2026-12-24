@@ -384,15 +384,12 @@ cases: `src/capi/tests/function_gpu_cases_w758.json`): the block matrices of `co
 `fractional_matrix_power` (what moves them: `linalg_fn_expm_into` taking a kit matrix, so that the blocks are assembled
 where the exponential reads them); the Riccati pencils' layout and scaling; `eig_banded`'s full matrix (`_eigh` taking a
 kit matrix); `cossin`'s whole `u`, `cs` and `vh`.
-COMPLEX INPUT, which SciPy serves throughout: every function of `linalg_matrix.json` and `linalg_structured.json`
-refuses it except `cdf2rdf`, `bandwidth`, `issymmetric` and `ishermitian`. What each group needs: the functions of a
-matrix, the equations and `rsf2csf` a complex Hessenberg reduction and QR sweep in `eig_general_cells.mojo` (the
-triangular recurrences after it, `tri_wave_cells.mojo`, are complex already) and `expm` of a complex matrix (the real
-block form of order 2 n serves it); `qz`, `ordqz` and the Riccati equations the same for the pencil in `qz_cells.mojo`;
-`qr_multiply`, `rq`, `cossin`, `subspace_angles`, `pinvh` complex reflectors, SVD and `eigh` in the kit; `ldl` its
-Hermitian and its complex symmetric form; `solve_circulant` and `matmul_toeplitz` the complex transform (the FFT has
-it); the banded and Toeplitz solves and the QR updates complex words in `structured_cells.mojo` (a pair of float64
-words, conjugates in the Cholesky and Givens steps); the special matrices made of the caller's words a 16 byte word); the other
+COMPLEX INPUT of `linalg.expm`, `linalg_matrix.json`, `linalg_structured.json` and ndimage's linear filters, `shift` and
+`rotate`: written by lane w797 (`decomposition/cplx_cells.mojo`, `cplx_run.mojo`, `cplx_factor_run.mojo`,
+`cplx_ldl_run.mojo`, `structured_pairs.mojo`, `image/ndi_pairs.mojo`), NOT COMPILED, NOT RUN. Left of it: the layout of
+complex parts and real block forms is host code on a GPU column too, and so are the band assembly and the QR updates'
+orthogonal steps of `structured_pairs.mojo` (move them with the block matrices above); `clarkson_woodruff_transform` of a
+complex matrix has no value test (its signs are drawn); then the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
 DOP853 and Radau, not compiled, not run; LSODA is not: `odeint` runs BDF and says so, lane w751a); `solve_bvp` and the

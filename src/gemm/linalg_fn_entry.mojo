@@ -109,6 +109,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U16
 from core.member_convert import member_convert
+from core.member_dtypes import MEMBER_C64
 from core.result_store import ResultArray, result_mint
 from core.result_array import ResultNesting, result_shaped
 from core.result_words import result_bytes, result_words  # lane w781: a typed list as a field
@@ -2188,14 +2189,70 @@ def _expm(a: _IntP, q: _IntP) raises:
         raise Error("LinAlgError: The input array must be at least two-dimensional")
     if shape[nd - 1] != shape[nd - 2]:
         raise Error("LinAlgError: Last 2 dimensions of the array must be square")
+    var pairs = q[LINALG_FN_DTYPE0] == MEMBER_C64
     if count == 0:
-        linalg_fn_field(a, String("expm"), MEMBER_F32, shape, _f32_words(0))
+        linalg_fn_field(a, String("expm"), MEMBER_C64 if pairs else MEMBER_F32, shape, _f32_words(0))
+        return
+    if pairs:
+        _expm_pairs(a, shape, count // (shape[nd - 1] * shape[nd - 1]), shape[nd - 1])
         return
     var n = shape[nd - 1]
     var batch = count // (n * n)
     var dst = _f32_zeros(count)
     linalg_fn_expm_into(a, a[LINALG_FN_IN0], dst, batch, n)
     _f32_field(a, String("expm"), dst, shape)
+
+
+def _expm_pairs(a: _IntP, shape: List[Int], batch: Int, n: Int) raises:
+    """expm of complex64 matrices (lane w797): exp([[X, -Y], [Y, X]]) is that real form of exp(X + i Y), so each matrix is
+    the real one of order 2 n on the same routes, and its first block column the answer. The two passes over the stack are
+    layout, one split over the rows each."""
+    var side = 2 * n
+    var src = _F32P(unsafe_from_address=a[LINALG_FN_IN0])
+    var blocks = List[Float32](unsafe_uninit_length=batch * side * side)
+    var form = _F32P(unsafe_from_address=Int(blocks.unsafe_ptr()))
+    var lines = batch * n
+    var tasks = host_predict_task_count_work(lines, 4 * lines * n)
+    var chunk = host_predict_chunk(lines, tasks)
+
+    def _place(t: Int) {imm src, imm form, imm n, imm side, imm lines, imm chunk}:
+        for line in range(t * chunk, min((t + 1) * chunk, lines)):  # parallel: this task's rows
+            var item = line // n
+            var top = item * side * side + (line - item * n) * side
+            var low = top + n * side
+            for j in range(n):
+                var re = src.unsafe_load(2 * (line * n + j))
+                var im = src.unsafe_load(2 * (line * n + j) + 1)
+                form.unsafe_store(top + j, re)
+                form.unsafe_store(top + n + j, -im)
+                form.unsafe_store(low + j, im)
+                form.unsafe_store(low + n + j, re)
+
+    if tasks <= 1:
+        _place(0)
+    else:
+        host_parallelize(_place, tasks)
+    var whole = _f32_zeros(batch * side * side)
+    linalg_fn_expm_into(a, Int(blocks.unsafe_ptr()), whole, batch, side)
+    _ = len(blocks)  # read through its address above
+    var made = _F32P(unsafe_from_address=Int(whole.unsafe_ptr()))
+    var bytes = _f32_words(2 * lines * n)
+    var dst = _F32P(unsafe_from_address=Int(bytes.unsafe_ptr()))
+
+    def _take(t: Int) {imm made, imm dst, imm n, imm side, imm lines, imm chunk}:
+        for line in range(t * chunk, min((t + 1) * chunk, lines)):  # parallel: this task's rows
+            var item = line // n
+            var top = item * side * side + (line - item * n) * side
+            for j in range(n):
+                dst.unsafe_store(2 * (line * n + j), made.unsafe_load(top + j))
+                dst.unsafe_store(2 * (line * n + j) + 1, made.unsafe_load(top + n * side + j))
+
+    if tasks <= 1:
+        _take(0)
+    else:
+        host_parallelize(_take, tasks)
+    _ = len(whole)  # read through its address above
+    linalg_fn_field(a, String("expm"), MEMBER_C64, shape, bytes^)
 
 
 def linalg_fn_expm_into(a: _IntP, src: Int, mut dst: List[Float32], batch: Int, n: Int) raises:

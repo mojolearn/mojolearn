@@ -20,7 +20,7 @@ THE REQUEST (descriptor; every word borrowed until return; image/ndi_admit.mojo 
     absent-value flag 59); the Fourier filters, shift and rotate: image/ndi_move_entry.mojo
   floats (4): 0 cval, 1 list 0's number, 2 truncate / percentile
 THE RESULT WORD: the RESULT the entry mints, its field "out" (float32, float64 for a float64 input: the float32 words
-widened).
+widened; complex64 or complex128 for a complex input or complex weights: `_filter_pairs`, image/ndi_pairs.mojo).
 
 Cost per call: the request's few words, one program, one operation of the column, one output allocation."""
 from core.fn_entry_kit import (

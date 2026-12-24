@@ -38,7 +38,7 @@
     },
     {
       "name": "rotate",
-      "doc": "Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].",
+      "doc": "Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own; of a complex array the real and the imaginary parts are, cval being the real part's. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].",
       "signature": ["input", "angle", "axes", "reshape", "output", "order", "mode", "cval", "prefilter", "*", "device"],
       "entry": {"operation": 34}, "aux_counts": [{"address": 6, "count": {"int": 42}}],
       "params": [

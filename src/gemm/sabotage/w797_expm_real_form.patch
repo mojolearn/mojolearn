@@ -1,0 +1,8 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -2226,3 +2226,3 @@
+                 form.unsafe_store(top + j, re)
+-                form.unsafe_store(top + n + j, -im)
++                form.unsafe_store(top + n + j, im)  # SABOTAGE w797-expm-real-form: [[X, Y], [Y, X]], both columns
+                 form.unsafe_store(low + j, im)
