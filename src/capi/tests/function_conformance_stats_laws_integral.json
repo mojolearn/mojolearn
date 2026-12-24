@@ -53,7 +53,7 @@
       "moment": [[2.0, 0.5833333333333334, 1e-13]], "entropy": [[-0.6931471805599453, 1e-13]], "expect": [[{}, 0.75, 1e-14]], "rvs": [[0, 0.69952323542448, 1e-12]]},
     {"name": "kstwo", "at": {"n": 3.0}, "why": "by hand: 6 times the volume of u1 < u2 < u3 with u1 <= 0.4, 4/15 <= u2 <= 11/15, u3 >= 0.6: 0.0675555.. times 6",
       "cdf": [[[0.4], [0.4053333333333333], 1e-13]], "sf": [[[0.4], [0.5946666666666667], 1e-13]]},
-    {"name": "landau", "at": {}, "why": "the integral at 0 by the trapezoid rule at eight points; far out the tail is 1 / x to a relative log(x) / x; median and entropy as boost::math and scipy.stats state them",
+    {"name": "landau", "at": {}, "why": "the integral at 0 by the trapezoid rule at eight points; far out the tail is 1 / x to a relative log(x) / x. The median m is the point where the distribution function is 1/2: with the characteristic function exp(-pi |t| / 2 - i t log |t|) that is, by Gil-Pelaez' inversion, where the integral of exp(-pi t / 2) sin(t log t + m t) / t over t > 0 is 0; the cdf row at m asks it of the integral itself, which is good to 1e-13, and the density there, 0.14, leaves m within 1e-9. The entropy has no closed form: the number is boost::math's (the integral of -p log p to a hundred digits), and the law is that of (pi / 2) Z + log(pi / 2), Z levy_stable's at alpha = beta = 1, whose entropy must then be smaller by log(pi / 2) = 0.4515827052894549: asked of levy_stable below, over another variable and other nodes",
       "pdf": [[[0.0], [0.17885], 2e-5]],
       "logpdf": [[[0.0], [-1.7212], 1e-4]],
       "cdf": [[[0.0, 1.3557804209908], [0.2867, 0.5], 1e-3], [[1.3557804209908], [0.5], 1e-10]],
@@ -144,7 +144,7 @@
     {"name": "levy_stable", "at": {"alpha": 1.0, "beta": 0.0}, "why": "by hand: the Cauchy law", "cdf": [[[1.0, 0.0], [0.75, 0.5], 1e-14]], "pdf": [[[1.0], [0.15915494309189535], 1e-14]], "ppf": [[[0.75], [1.0], 1e-12]], "mean": [["nan", 0]]},
     {"name": "levy_stable", "at": {"alpha": 0.5, "beta": 1.0}, "why": "by hand: the Levy law: 2 Phi(-1 / sqrt x), density e^(-1 / (2 x)) / sqrt(2 pi x^3)", "cdf": [[[1.0, -1.0], [0.31731050786291415, 0.0], 1e-14]], "pdf": [[[1.0, -1.0], [0.24197072451914337, 0.0], 1e-14]], "support": [[0.0, "inf"]]},
     {"name": "levy_stable", "at": {"alpha": 1.5, "beta": 1.0}, "why": "by hand: 1/2 - arctan(beta tan(pi alpha / 2)) / (pi alpha) at 0, by the integral's other end", "cdf": [[[0.0], [0.6666666666666666], 1e-13]], "sf": [[[0.0], [0.3333333333333333], 1e-13]]},
-    {"name": "levy_stable", "at": {"alpha": 1.0, "beta": 1.0}, "why": "by hand: landau at x = pi / 2 z + log(pi / 2), at its median 1.3557804209908", "cdf": [[[0.5756301439], [0.5], 1e-9]]}
+    {"name": "levy_stable", "at": {"alpha": 1.0, "beta": 1.0}, "why": "by hand: landau at x = pi / 2 z + log(pi / 2): at its median 1.3557804209908, and its entropy less log(pi / 2)", "cdf": [[[0.5756301439], [0.5], 1e-9]], "entropy": [[1.92105373471503, 1e-9]]}
   ],
   "calls": [
     ["stats.levy_stable.cdf", "by hand: 'S0' moves the law by -beta tan(pi alpha / 2) = 1, so its value at 1 is 'S1''s at 0", {"x": [1.0], "alpha": 1.5, "beta": 1.0}, {"parameterization": "S0"}, {"result": [0.6666666666666666]}, 1e-13],
