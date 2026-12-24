@@ -193,6 +193,11 @@ check(iscell(n.a) && numel(n.a) == 2 && isequal(double(n.a{1}(:))', [1 2]) && st
 check(isstruct(n.b) && n.b.k == 7 && n.b.m == 2.5, 'b');
 s = stub_call('stub.sparse');
 check(~isempty(s.m), 'm');
+% lane w791: a sparse answer goes back in as it is (splu's L and U to splu_solve), and so does a MATLAB sparse matrix
+rec = echo('a', s.m);
+check(~isempty(strfind(rline(rec, 'array a'), 'layout=sparse format=csc rows=2 cols=3 nnz=3')), rec);
+rec = echo('a', sparse([1 1 2], [1 3 2], [1 2 3], 2, 3));
+check(~isempty(strfind(rline(rec, 'array a'), 'layout=sparse format=csc rows=2 cols=3 nnz=3')), rec);
 b = stub_call('stub.bytes');
 check(iscell(b.items) && numel(b.items) == 2 && isequal(double(b.items{1}(:))', [97 0 98]) && isempty(b.items{2}), ...
       'items');

@@ -1407,6 +1407,10 @@ classdef Model < handle
                 v = struct('ml_datetime_ns', mojolearn.Model.nanoseconds(v));
             elseif isa(v, 'table')
                 v = mojolearn.Model.table_in(v);
+            elseif isstruct(v) && all(isfield(v, {'data', 'indices', 'indptr', 'shape'}))
+                % lane w791: a function's own sparse answer (the struct of its CSR parts: splu's L and U) goes back in as
+                % the MATLAB sparse matrix the core writes of it (the gateway's 'sparse')
+                v = mojolearn.internal.mojolearn_mex('sparse', v.data, v.indices, v.indptr, v.shape);
             end
         end
 

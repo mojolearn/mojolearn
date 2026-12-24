@@ -1897,6 +1897,13 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
             int64_t trows = 0, tcols = 0, tdtype = 0;
             adata[i] = ml_table(data, &trows, &tcols, &tdtype);
             adtypes[i] = tdtype;
+        } else if (!strcmp(form, "sparse")) {
+            /* lane w791: a sparse matrix of the Matrix package given as a function's array: its descriptor (ml_sparse, no
+             * copy), rank 2, MOJOLEARN_LAYOUT_SPARSE; the core refuses it in words where the array is dense */
+            int64_t srows = 0, scols = 0, sdtype = 0;
+            ml_sparse_counted *held = (ml_sparse_counted *)ml_alloc(1, sizeof(ml_sparse_counted));
+            adata[i] = ml_sparse(data, held, &srows, &scols, &sdtype);
+            adtypes[i] = sdtype;
         } else if (!strcmp(form, "text")) {
             if (TYPEOF(data) != STRSXP || (aranks[i] != 1 && aranks[i] != 2)) {
                 Rf_error("mojolearn: %s: a text array is a character vector or matrix", akeys[i]);

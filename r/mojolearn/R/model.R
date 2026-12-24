@@ -2789,6 +2789,17 @@ dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
   # lane forms-c (ABI 15): a data frame given as an array (a fit's eval_set X) is THE TABLE X (`.ml_table`; the glue's
   # form "table": rank 2, rows x cols, MOJOLEARN_X_TABLE); the core refuses a table given as any other array in words
   if (is.data.frame(a)) return(list(.ml_table(a, "an array argument"), as.integer(dim(a)), FALSE, "table"))
+  # lane w791: a sparse matrix of the Matrix package goes to a function as its descriptor (the glue's form "sparse"),
+  # and a function's own sparse answer (the list of its CSR parts: splu's L and U) as the dgRMatrix the core writes of
+  # it, so it goes back in as it came
+  if (is.list(a) && all(c("data", "indices", "indptr", "shape") %in% names(a))) {
+    if (!requireNamespace("Matrix", quietly = TRUE)) {
+      stop(sprintf("%sa sparse array needs the package Matrix", if (is.null(key) || !nzchar(key)) "" else paste0(key, ": ")),
+           call. = FALSE)
+    }
+    a <- .ml_sparse_of(NULL, a)
+  }
+  if (isS4(a) && methods::is(a, "sparseMatrix")) return(list(a, as.integer(a@Dim), TRUE, "sparse"))
   # ABI 10 (decision (c)): text labels (a character vector or a factor's labels) as the TEXT form, packed once by the
   # glue; a bit64::integer64 vector or matrix as exact int64 words, as they are (no copy)
   if (is.factor(a)) a <- as.character(a)

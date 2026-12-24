@@ -987,6 +987,28 @@ typedef struct {
 } ml_sparse_counted;
 _Static_assert(sizeof(ml_sparse_counted) == 15 * sizeof(int64_t), "a counted sparse descriptor is fifteen words");
 
+/* A real double or logical MATLAB sparse matrix as its descriptor, read in place (X, and lane w791 a function's array). */
+static void ml_sparse_of(const mxArray *X, ml_sparse_counted *spc) {
+    memset(spc, 0, sizeof *spc);
+    mojolearn_sparse *sp = &spc->sp;
+    sp->layout = MOJOLEARN_SPARSE_CSC;
+    sp->rows = (int64_t)mxGetM(X);
+    sp->cols = (int64_t)mxGetN(X);
+    const mwIndex *jc = mxGetJc(X);
+    sp->nnz = (int64_t)jc[mxGetN(X)];
+    sp->data = mxIsLogical(X) ? NULL : mxGetData(X);
+    sp->data_dtype = MOJOLEARN_DTYPE_F64;
+    sp->indices = (const void *)mxGetIr(X);
+    sp->pointers = (const void *)jc;
+    sp->index_dtype = sizeof(mwIndex) == 8 ? MOJOLEARN_DTYPE_I64 : MOJOLEARN_DTYPE_I32;
+    sp->pointer_dtype = sp->index_dtype;
+    /* (ABI 15: the arrays' own lengths, MOJOLEARN_SPARSE_COUNTED) */
+    sp->flags = MOJOLEARN_SPARSE_CANONICAL | MOJOLEARN_SPARSE_COUNTED;
+    spc->counts[0] = sp->cols + 1;
+    spc->counts[1] = (int64_t)mxGetNzmax(X);
+    spc->counts[2] = sp->data != NULL ? (int64_t)mxGetNzmax(X) : 0;
+}
+
 /* X as the core takes it (fit, call, call_named). */
 typedef struct {
     const void *data;
@@ -1333,26 +1355,10 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
     if (mxIsComplex(X) && mxIsSparse(X)) ml_fail("a sparse X is real (double or logical)");
     if (mxIsSparse(X)) {
         if (!mxIsDouble(X) && !mxIsLogical(X)) ml_fail("a sparse X is double or logical");
-        mojolearn_sparse *sp = &x->spc.sp;
-        sp->layout = MOJOLEARN_SPARSE_CSC;
-        sp->rows = (int64_t)mxGetM(X);
-        sp->cols = (int64_t)mxGetN(X);
-        const mwIndex *jc = mxGetJc(X);
-        sp->nnz = (int64_t)jc[mxGetN(X)];
-        sp->data = mxIsLogical(X) ? NULL : mxGetData(X);
-        sp->data_dtype = MOJOLEARN_DTYPE_F64;
-        sp->indices = (const void *)mxGetIr(X);
-        sp->pointers = (const void *)jc;
-        sp->index_dtype = sizeof(mwIndex) == 8 ? MOJOLEARN_DTYPE_I64 : MOJOLEARN_DTYPE_I32;
-        sp->pointer_dtype = sp->index_dtype;
-        /* (ABI 15: the arrays' own lengths, MOJOLEARN_SPARSE_COUNTED) */
-        sp->flags = MOJOLEARN_SPARSE_CANONICAL | MOJOLEARN_SPARSE_COUNTED;
-        x->spc.counts[0] = sp->cols + 1;
-        x->spc.counts[1] = (int64_t)mxGetNzmax(X);
-        x->spc.counts[2] = sp->data != NULL ? (int64_t)mxGetNzmax(X) : 0;
+        ml_sparse_of(X, &x->spc);
         x->data = (const void *)&x->spc;
-        x->rows = sp->rows;
-        x->cols = sp->cols;
+        x->rows = x->spc.sp.rows;
+        x->cols = x->spc.sp.cols;
         x->dtype = MOJOLEARN_LAYOUT_SPARSE;
         return;
     }
@@ -4607,6 +4613,18 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
         f->shape[0] = tb->rows;
         f->shape[1] = tb->cols;
         f->dtype = MOJOLEARN_X_TABLE;
+        return;
+    }
+    if (mxIsSparse(a) && !mxIsComplex(a)) {
+        /* lane w791: a sparse matrix given as a function's array (sparse.linalg.splu's A): its descriptor, rank 2; the
+         * core refuses it in words where the array is dense. mxMalloc'd scratch of the command */
+        ml_sparse_counted *spc = (ml_sparse_counted *)mxMalloc(sizeof(ml_sparse_counted));
+        ml_sparse_of(a, spc);
+        f->data = (const void *)spc;
+        f->rank = 2;
+        f->shape[0] = spc->sp.rows;
+        f->shape[1] = spc->sp.cols;
+        f->dtype = MOJOLEARN_LAYOUT_SPARSE;
         return;
     }
     const mxArray *shape = NULL;
