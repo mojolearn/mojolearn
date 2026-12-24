@@ -1,0 +1,12 @@
+diff --git a/core/dist_law_entry.mojo b/core/dist_law_entry.mojo
+--- a/core/dist_law_entry.mojo
++++ b/core/dist_law_entry.mojo
+@@ -244,7 +244,7 @@
+     var way: Int
+
+     def __init__(out self, op: Int, a: F5IntPtr, q: F5IntPtr, number: Float64, compute: NativeDescriptorCall):
+-        self.way = q[_Q_METHOD] if op < LO_SUPPORT else 0
++        self.way = 0  # SABOTAGE w820-method-word-ignored: every word of `method` is taken for None, both columns
+         self.op = op
+         self.where = _public_name(op)
+         self.a = a

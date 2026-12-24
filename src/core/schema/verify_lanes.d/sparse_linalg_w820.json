@@ -1,0 +1,9 @@
+{"source": "lane w820 (2026-12-24): sparse.linalg.norm by the name of its norm (a sparse argument, which a function case does not take). The answer is worked by hand, never this library's output. Reference OWED until the release's record.",
+ "lanes": [
+  {"lane": "identity.fn-sparse-linalg-norm-fro", "function": "sparse.linalg.norm", "profile": "identity",
+   "note": "norm(x, 'fro'): the Frobenius norm by its name",
+   "values": [{"key": "ord", "kind": "str", "text": "fro"}],
+   "arrays": [{"key": "x", "dtype": "F32", "index": "I32", "csr": {"rows": 2, "cols": 2, "data": [1.0, 2.0, 2.0], "indices": [0, 1, 1], "indptr": [0, 2, 3]}}],
+   "expect": [{"name": "n", "values": [3.0], "tolerance": 0, "dtype": "F64", "shape": []}],
+   "expect_source": "sqrt(1 + 4 + 4)"}
+ ]}

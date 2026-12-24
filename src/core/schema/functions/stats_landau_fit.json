@@ -2,5 +2,5 @@
   "module": "stats.landau", "template": "stats_fit",
   "row": {"name": "landau", "title": "Landau", "code": 119, "shapes": [], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "refused: the law has no moments",
     "estimate": "loc and scale, whichever is not held, by the search described below"},
-  "functions": [{"name": "fit"}, {"name": "nnlf"}]
+  "functions": [{"name": "fit", "params": {"method": {"refused": {"MM": "ValueError: Method of moments encountered a non-finite distribution moment and cannot continue. Consider trying method='MLE'.", "mm": "ValueError: Method of moments encountered a non-finite distribution moment and cannot continue. Consider trying method='MLE'."}}}}, {"name": "nnlf"}]
 }

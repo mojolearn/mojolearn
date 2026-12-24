@@ -1,0 +1,17 @@
+{
+  "source": "lane w820 (2026-12-24): one call that runs under each served word of scipy.spatial no test passed (tools/ops/method_words_untested.tsv). Every answer is worked by hand from the distances; no reference run, never this library's output. The words are SciPy's names of a Python container: the pairs and the matrix are the same under each, as the parameter's doc says.",
+  "cases": [
+    {"function": "spatial.kdtree_query_pairs", "fixture": "worked by hand, output_type='ndarray': of (0, 0), (1, 0), (3, 0) the rows 0 and 1 are 1 apart, 1 and 2 are 2, 0 and 2 are 3: two pairs within 2.5", "values": [{"key": "output_type", "kind": "str", "text": "ndarray"}],
+     "arrays": [{"key": "data", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 3.0, 0.0]}, {"key": "r", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.5]}],
+     "expect": [{"name": "pairs", "values": [0, 1, 1, 2], "tolerance": 0}], "refusal": null},
+    {"function": "spatial.kdtree_sparse_distance_matrix", "fixture": "worked by hand, output_type='coo_matrix': (0, 0) lies 0.5 from (0.5, 0) and (2, 0) lies 1.5 from it, both within 2; (9, 9) is far from both", "values": [{"key": "max_distance", "kind": "float", "number": 2.0}, {"key": "output_type", "kind": "str", "text": "coo_matrix"}],
+     "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 2.0, 0.0]}, {"key": "other", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.5, 0.0, 9.0, 9.0]}],
+     "expect": [{"name": "matrix.indptr", "values": [0, 1, 2], "tolerance": 0}, {"name": "matrix.indices", "values": [0, 0], "tolerance": 0}, {"name": "matrix.data", "values": [0.5, 1.5], "tolerance": 1e-6}], "refusal": null},
+    {"function": "spatial.kdtree_sparse_distance_matrix", "fixture": "the same with output_type='dict'", "values": [{"key": "max_distance", "kind": "float", "number": 2.0}, {"key": "output_type", "kind": "str", "text": "dict"}],
+     "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 2.0, 0.0]}, {"key": "other", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.5, 0.0, 9.0, 9.0]}],
+     "expect": [{"name": "matrix.indptr", "values": [0, 1, 2], "tolerance": 0}, {"name": "matrix.indices", "values": [0, 0], "tolerance": 0}, {"name": "matrix.data", "values": [0.5, 1.5], "tolerance": 1e-6}], "refusal": null},
+    {"function": "spatial.kdtree_sparse_distance_matrix", "fixture": "the same with output_type='ndarray'", "values": [{"key": "max_distance", "kind": "float", "number": 2.0}, {"key": "output_type", "kind": "str", "text": "ndarray"}],
+     "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 2.0, 0.0]}, {"key": "other", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.5, 0.0, 9.0, 9.0]}],
+     "expect": [{"name": "matrix.indptr", "values": [0, 1, 2], "tolerance": 0}, {"name": "matrix.indices", "values": [0, 0], "tolerance": 0}, {"name": "matrix.data", "values": [0.5, 1.5], "tolerance": 1e-6}], "refusal": null}
+  ]
+}

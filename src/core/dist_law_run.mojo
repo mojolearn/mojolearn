@@ -27,16 +27,18 @@ from core.contin_laws import LAW_ANGLIT, LAW_COSINE, LAW_HALFLOGISTIC, LAW_HYPSE
 from core.contin_laws_moments import quantile_node, QUANTILE_LOW
 from core.d64_words import D64, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, dw
 from core.dist_law_cells import (
-    corner_count, corner_row, DLC_ABOUT, DLC_AT_ENDS, DLC_AT_SCALE, DLC_BACK, DLC_BINOM_MODE, DLC_BLOCKS, DLC_CHOOSE, DLC_CORNER,
+    corner_count, corner_row, DLC_ABOUT, DLC_ACROSS, DLC_AT_ENDS, DLC_AT_SCALE, DLC_BACK, DLC_BINOM_MODE, DLC_BLOCKS,
+    DLC_CHOOSE, DLC_CORNER,
     DLC_COUNT_UP, DLC_DENSITY, DLC_ENDS, DLC_EXP, DLC_FOLD, DLC_FORTH, DLC_GRID, DLC_HALVE, DLC_HIST_DENSITY,
     DLC_HIST_ENTROPY, DLC_HIST_MOMENT, DLC_HIST_QUANTILE, DLC_HIST_TAILS, DLC_LOG_MIX, DLC_LOG_PAIR, DLC_LOGS, DLC_MIDDLE,
     DLC_MIX, DLC_NODE, DLC_PAIR, DLC_PEAK, DLC_PICK, DLC_POINT, DLC_POINTS_ENTROPY, DLC_POINTS_MASS, DLC_POINTS_MOMENT,
-    DLC_POINTS_QUANTILE, DLC_POINTS_TAILS, DLC_POWERS, DLC_PUT, DLC_REDUCE, DLC_SEARCH, DLC_SIGNED, DLC_SORT, DLC_SURPRISE,
-    DLC_TAILS, DLC_TO_LOGS, DLC_UNIFORM, DLC_UPRIGHT, LAW_NODES, LAW_SUM_BLOCK,
+    DLC_POINTS_QUANTILE, DLC_POINTS_TAILS, DLC_POWERS, DLC_PUT, DLC_REDUCE, DLC_SEARCH, DLC_SIGNED, DLC_SORT,
+    DLC_STANDARD, DLC_SURPRISE, DLC_TAILS, DLC_TO_LOGS, DLC_UNIFORM, DLC_UPRIGHT, LAW_NODES, LAW_SUM_BLOCK,
 )
 from core.dist_law_words import (
     Law, LawPart, CW_S1, CW_WEIGHT, DLO_ABS, DLO_AFFINE, DLO_EXP, DLO_LOG, DLO_ORDER, DLO_POWER, DLO_RECIP, DLO_TRUNC,
     DLO_TRUNC_FAR, DLR_ANSWERS, DLR_ARRAYS, DLS_BASE, DLS_CELL, DLS_REPEAT, DLS_SUMMARY, DLS_WORDS, DL_HIST,
+    DL_POINTS,
 )
 from core.fn_f5_shared import f5_count
 from core.member_abi import MEMBER_F64
@@ -44,8 +46,9 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.special_tails_entry import _put_operand, _put_operand_at, _same
 from core.special_tails_eval import (
-    ST_BINOM, ST_CDF, ST_ISF, ST_LOGCDF, ST_LOGPDF, ST_LOGSF, ST_MORE, ST_NORM, ST_PPF, ST_SF, ST_T, TAILS_PLAN_WORDS,
-    TAILS_OPERANDS, TM_ABSENT, TP_BEYOND, TP_DEFAULT, TP_EXT, TP_FOURTH, TP_MODE, TP_N, TP_OPS, TP_OP_WORDS, TP_RANK,
+    ST_BINOM, ST_CDF, ST_ISF, ST_LOGCDF, ST_LOGPDF, ST_LOGSF, ST_MORE, ST_NORM, ST_PDF, ST_PPF, ST_SF, ST_T,
+    TAILS_PLAN_WORDS, TAILS_OPERANDS, TM_ABSENT, TP_BEYOND, TP_DEFAULT, TP_EXT, TP_FOURTH, TP_MODE, TP_N, TP_OPS,
+    TP_OP_WORDS, TP_RANK,
 )
 from core.stats_dist_eval import DK_ENTROPY, DK_KURT, DK_MEAN, DK_MOMENT, DK_SKEW, DK_VAR
 
@@ -429,6 +432,25 @@ def law_density(mut r: LawRun, law: Law, at: Spread, y: Int) -> Int:
     return total
 
 
+def law_density_itself(mut r: LawRun, law: Law, at: Spread, y: Int) -> Int:
+    """(lane w820) The density (of a discrete law the mass) of a plain law that is no table, by its base's own formula and not
+    as the exponential of its logarithm: over the size of the one scale."""
+    var n = at.count()
+    var chain = _chain(r, law, 0, at, y)
+    var plan = r.plan(at, law.shape, law.parts[0].is_discrete())
+    var d = r.hold(n)
+    r.base(law, 0, ST_PDF, plan, n, chain.points[0], d)
+    if len(law.parts[0].ops) > 0:
+        var loc = r.hold(law.count)
+        var scale = r.hold(law.count)
+        var sign = r.hold(law.count)
+        r.cell(DLC_UPRIGHT, law.count, 0, law.row(law.parts[0].op_word(0)), law.count, loc, scale, sign)
+        var over = r.hold(n)
+        r.cell(DLC_ACROSS, n, r.plan(at, law.shape), scale, over)
+        r.cell(DLC_STANDARD, n, d, over, 2)  # (over the square of the scale's root)
+    return d
+
+
 def law_ends(mut r: LawRun, law: Law) -> Pair:
     """The ends of the support, a row each."""
     var first = law.row(law.parts[0].corner_word())
@@ -520,8 +542,15 @@ comptime GIVEN_LOG_LOWER = 2
 comptime GIVEN_LOG_UPPER = 3
 
 
-def law_quantile(mut r: LawRun, law: Law, at: Spread, p: Int, kind: Int) -> Int:
-    """The numbers of the probabilities p (GIVEN_*): NaN outside their range, the ends of the support at its ends."""
+def law_quantile_closed(law: Law, kind: Int) -> Bool:
+    """`law_quantile` answers these by the closed chain and not by its search."""
+    return (kind < GIVEN_LOG_LOWER and not law.searched()
+            and not (law.discrete() and kind == GIVEN_UPPER and not law.parts[0].is_table()))
+
+
+def law_quantile(mut r: LawRun, law: Law, at: Spread, p: Int, kind: Int, by_search: Bool = False) -> Int:
+    """The numbers of the probabilities p (GIVEN_*): NaN outside their range, the ends of the support at its ends. `by_search`
+    (lane w820, SciPy's method='inversion'): the search where the chain is closed too."""
     var n = at.count()
     var ends = law_ends(r, law)
     var given = Pair(r.hold(n), r.hold(n))
@@ -529,7 +558,7 @@ def law_quantile(mut r: LawRun, law: Law, at: Spread, p: Int, kind: Int) -> Int:
     var x: Int
     if kind >= GIVEN_LOG_LOWER:
         x = _searched_quantile(r, law, at, given, ends, True)
-    elif law.discrete() and kind == GIVEN_UPPER and not law.parts[0].is_table():
+    elif not law.searched() and (by_search or not law_quantile_closed(law, kind)):
         x = _searched_quantile(r, law, at, given, ends, False)  # (a discrete base's isf: the first number past the tail)
     else:
         x = _quantile_of(r, law, at, given, ends)
@@ -610,8 +639,11 @@ struct LawMeans(Movable):
     var corners: Int
     var corner_count: Int
     var whole: Int
+    #: (lane w820, SciPy's method='quadrature') every mean is the integral over the nodes, a base law's too
+    var by_nodes: Bool
 
-    def __init__(out self, mut r: LawRun, var law: Law):
+    def __init__(out self, mut r: LawRun, var law: Law, by_nodes: Bool = False):
+        self.by_nodes = by_nodes
         self.zero = r.constant(D64_ZERO, law.count)
         self.ends = law_ends(r, law)
         self.firsts = List[Int](length=4 * len(law.parts), fill=-1)
@@ -625,6 +657,11 @@ struct LawMeans(Movable):
 
     def _batch(self) -> Spread:
         return Spread(1, self.law.shape.copy())
+
+    def _own(self, k: Int) -> Bool:
+        """Component k's means come from its base's own summaries or its table's rows (the sum over a table of points is what
+        the integral is there)."""
+        return self.law.parts[k].plain() and (not self.by_nodes or self.law.parts[k].base == DL_POINTS)
 
     def _sorted_corners(mut self, mut r: LawRun):
         """Every component's corners, rising, once per call."""
@@ -735,7 +772,7 @@ struct LawMeans(Movable):
 
     def _part_about(mut self, mut r: LawRun, k: Int, centre: Int, n: Int) -> Int:
         """E (y - centre)^n of component k."""
-        if self.law.parts[k].plain():
+        if self._own(k):
             if self.law.parts[k].is_table():
                 return self._table(r, k, centre, n)
             if n <= 4:
@@ -769,7 +806,7 @@ struct LawMeans(Movable):
     def mean(mut self, mut r: LawRun) -> Int:
         var parts = List[Int]()
         for k in range(len(self.law.parts)):  # driver-loop: over the components
-            var plain = self.law.parts[k].plain() and not self.law.parts[k].is_table()
+            var plain = self._own(k) and not self.law.parts[k].is_table()
             var one = self._first(r, k, 0) if plain else self._part_about(r, k, self.zero, 1)
             parts.append(one)
         return self._mixed(r, parts)
@@ -785,10 +822,15 @@ struct LawMeans(Movable):
             parts.append(one)
         return self._mixed(r, parts)
 
+    def shape_of(mut self, mut r: LawRun, which: Int) -> Int:
+        """(lane w820, SciPy's method='formula') The skewness (2) or the excess kurtosis (3) of one plain base law, its own
+        closed form: a fresh row."""
+        return r.copy_of(self._first(r, 0, which), self.law.count)
+
     def entropy(mut self, mut r: LawRun) -> Int:
         """- E log f(y), over each component's nodes for a mixture."""
         var one = len(self.law.parts) == 1
-        if one and self.law.parts[0].plain():
+        if one and self._own(0):
             if not self.law.parts[0].is_table():
                 return self._base(r, 0, DK_ENTROPY, 0)
             var count = self.law.count
@@ -850,12 +892,19 @@ def _known_mode(base: Int) -> Int:
     return -1
 
 
-def law_mode(mut r: LawRun, law: Law) -> Int:
-    """The densest number, a row."""
+def law_mode_closed(law: Law) -> Bool:
+    """`law_mode` answers by a base law's known mode and not by its grid (once per call that names a method)."""
+    if len(law.parts) != 1 or not law.parts[0].plain() or law.parts[0].is_table():
+        return False
+    return _known_mode(law.parts[0].base) >= 0 or (law.parts[0].base == ST_BINOM and len(law.parts[0].ops) == 0)
+
+
+def law_mode(mut r: LawRun, law: Law, by_grid: Bool = False) -> Int:
+    """The densest number, a row. `by_grid` (lane w820, SciPy's method='optimization'): the grid where the mode is known too."""
     var count = law.count
     var ends = law_ends(r, law)
     var part = law.parts[0].copy()
-    if len(law.parts) == 1 and part.plain() and not part.is_table():
+    if not by_grid and len(law.parts) == 1 and part.plain() and not part.is_table():
         var known = _known_mode(part.base)
         var dst = r.hold(count)
         if known >= 0:
