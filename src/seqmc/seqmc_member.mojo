@@ -69,7 +69,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BLOCK_BY_INDEX  # lane w19-core: the HMMs' state walk
 from core.member_walk import walk_name
 from core.member_abi import MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -416,7 +416,7 @@ def seqmc_observations(kind: Int, x: MemberMatrix, options: Int, option_count: I
         o.top = seqmc_symbols(x, who, o.sym)
         o.n = x.rows if o.top >= 0 else 0
     else:
-        # (a slot's rows were tested where they are: core/member_device_io.mojo `member_handoff_enter`)
+        # (a slot's rows were tested where they are, by the caller)
         if x.data >= 0 and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
             raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")
         o.x = x.data
@@ -696,6 +696,9 @@ def seqmc_hmm_infer(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if algorithm != 1 and algorithm != 2:
             raise Error("ValueError: " + who + ": algorithm must be 'viterbi' or 'map'")
         viterbi = algorithm == 1
+    if (kind == SEQMC_KIND_GAUSSIAN and call[].x.data < 0
+            and not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols))):
+        raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")  # a hand-off slot's rows
     var o = seqmc_observations(kind, call[].x, opts[0], opts[1], 2 if decode else 1, who)
     var dm = o.d
     if kind == SEQMC_KIND_CATEGORICAL:

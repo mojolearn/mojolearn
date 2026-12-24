@@ -40,9 +40,11 @@ WHERE: every prediction and score is the estimator's and the metric's own, on th
 there too, one body with the host column (x_prep/inspection_device.mojo): X is uploaded once into a slot of the hand-off
 store (core/member_device_io.mojo); the shuffled row numbers come from the counter stream in a kernel; the copies of X
 with columns replaced are made slot to slot and handed to the estimator as they are, so X is never read back; a grid's
-column is sorted there; the averages over the rows and method='recursion''s walk of the trees are kernels. The few whose
-method takes host words (no MEMBER_DEVICE_X_PREDICT: core/member_abi.mojo) are handed the same copies read back once a
-batch (lane w833): one bus crossing, no array work on the CPU. method='recursion' takes the mean leaf value under each
+column is sorted there; the averages over the rows and method='recursion''s walk of the trees are kernels. A method
+that takes host words (no MEMBER_DEVICE_X_PREDICT: core/member_abi.mojo) is handed the same copies read back once a
+batch (lane w833): one bus crossing, no array work on the CPU. One estimator that serves these functions is left there,
+NonlinearMixedEffects, whose subjects and dose events are laid out from ID and TIME on the host (nlme/records.mojo), and
+a meta-estimator or a conformal wrapper around it or around a model placed on the CPU. method='recursion' takes the mean leaf value under each
 node on the host (a pass over the model's nodes, each after its children), which a GPU library says in a notice
 (core/host_ran.mojo).
 
