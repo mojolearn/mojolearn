@@ -367,15 +367,16 @@ def neighbor_tree_density(mut search: NeighborSearch, estimator: String, queries
     if not search.tree.weighted:
         var none = List[Float32]()
         log_total = tree_log_total(none, search.tree.n)
-    var q = _rows_of(queries_address, nq * d)
     var answer = List[Float32](length=nq, fill=Float32(0.0))
     var where: Int
     comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var q = _rows_of(queries_address, nq * d)
         where = space_tree_density(search.tree, scan, q, nq, Float32(h), kernel, atol * total, rtol, True, answer,
                                    log_total)
     else:
-        where = space_tree_density_device(search.tree, scan, q, nq, Float32(h), kernel, atol * total, rtol, True,
-                                          answer, log_total)
+        # the queries go up from the caller's rows, or a hand-off slot named by a negative word (lane w833): no host copy
+        where = space_tree_density_device(search.tree, scan, List[Float32](), nq, Float32(h), kernel, atol * total,
+                                          rtol, True, answer, log_total, queries_address)
     _ran(search, estimator, "kernel density", where, scan)
     unsafe_memcpy(dest=_F32P(unsafe_from_address=dst_address), src=answer.unsafe_ptr(), count=nq)
 

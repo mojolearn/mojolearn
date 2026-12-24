@@ -1186,9 +1186,10 @@ def space_tree_pairs_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int,
 
 def space_tree_density_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, h: Float32, kernel: Int,
                               atol: Float64, rtol: Float64, return_log: Bool, mut dst: List[Float32],
-                              less: Float32 = 0.0) raises -> Int:
+                              less: Float32 = 0.0, queries_address: Int = 0) raises -> Int:
     """`space_tree_density` on the device: one launch, a thread a query, on the tree's words where the build left
-    them. `q` holds nq >= 1 rows. `less`: the host column's (a logarithm taken off with the kernel's log norm).
+    them. `q` holds nq >= 1 rows; `queries_address`, when not 0, names them instead (`_queries_at`: the caller's host
+    rows, or a hand-off slot; lane w833). `less`: the host column's (a logarithm taken off with the kernel's log norm).
     Answers TREE_RAN_DEVICE."""
     var dev = _tree_words(t)
     var norm = Float32(0.0)
@@ -1196,7 +1197,7 @@ def space_tree_density_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: In
     if less != Float32(0.0):
         norm = ftz(norm + less)
     var ctx = process_ctx[NCA_DEVCTX_SLOT]()
-    var dq = _queries_up(ctx, q)
+    var dq = _queries_at(ctx, queries_address, nq * t.d) if queries_address != 0 else _queries_up(ctx, q)
     var ddst = ctx.enqueue_create_buffer[DType.float32](nq)
     var flags = _tree_flags(t, scan) | (_FLAG_WEIGHTED if t.weighted else 0) | (_FLAG_LOG if return_log else 0)
     var cell = tree_cell_of(t.metric)

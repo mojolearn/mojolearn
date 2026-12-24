@@ -8,7 +8,8 @@ from core.hostptr import f32_ptr, read_f32
 from kde.kde_native_api import KDENativeKernels, KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_QUERY, KDE_CAP_RESIDENT
 from kde.kde_native_api import KDE_CAP_DEV_STORE, KDESampleRequest
 from kde.resident_fit import kde_sample_resident
-from glm.estimators_store import estimators_store_buffer
+from core.fold_x_device import fold_x_fill
+from glm.estimators_store import estimators_store_buffer, estimators_store_ctx
 from kde.estimator import kde_score_samples_host_ptr
 from kde.resident_fit import kde_fit_prepare, kde_fit_release, kde_score_samples_resident
 from kde.resident_fit import kde_fit_prepare_device, kde_score_samples_resident_device
@@ -76,10 +77,16 @@ struct KDEDeviceKernels(KDENativeKernels):
 
     @staticmethod
     def resident_store(r: KDEResidentQuery) raises -> Float64:
-        """`resident` over queries in slot `r.query` of the resident store (no upload)."""
+        """`resident` over queries in slot `r.query` of the resident store (no upload); a negative `r.query` (lane w833)
+        is the word of a hand-off slot of the x_prep store, copied device to device first."""
         if r.status < 0 or r.status % 4 != 0:
             raise Error("kde_score_samples_resident: the status address must be a positive int32-aligned address")
-        var query = estimators_store_buffer(r.query, r.rows * r.features)
+        var words = r.rows * r.features
+        var ctx = estimators_store_ctx()
+        var query = (estimators_store_buffer(r.query, words) if r.query >= 0
+                     else ctx.enqueue_create_buffer[DType.float32](max(words, 1)))
+        if r.query < 0:
+            fold_x_fill(ctx, query, r.query, words)
         var total = kde_score_samples_resident_device(r.handle, query, r.rows, r.features, Float32(r.bandwidth),
             r.kernel, r.metric, f32_ptr(r.dst), want_total=r.want_total, status_addr=r.status)
         _ = query^

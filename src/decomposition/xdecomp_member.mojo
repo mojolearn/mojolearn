@@ -266,7 +266,8 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import MemberHanded, member_handoff_route
 from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: `_assigned`
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_U8  # audit w743a: BernoulliRBM gibbs' booleans
@@ -5657,8 +5658,14 @@ def _rows_bits(call: _Call) raises -> Int:
         return 0
     if call[].state != 0:
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
-        if not _rows_kind(held[].kind()):
+        var kind = held[].kind()
+        if not _rows_kind(kind):
             return 0
+        if (kind == XDECOMP_KIND_FA or kind == XDECOMP_KIND_LDA or kind == XDECOMP_KIND_ENVELOPE) and (
+                member_handoff_route(call[].route)):
+            # a hand-off X (lane w833): the score of FactorAnalysis, LatentDirichletAllocation and MinCovDet and every
+            # query of EllipticEnvelope read X through `_rows`, which takes the slot into a pool id
+            return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
     return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
 
 
@@ -5938,7 +5945,13 @@ def xdecomp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the XDecomp family (schema `MEMBER_ABI`)."""
     try:
-        var word = _xdecomp_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "XDECOMP")
+        var word = 0
+        try:
+            word = _xdecomp_member(operation, address)
+        finally:
+            handed.close(_Call(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

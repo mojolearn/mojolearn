@@ -45,9 +45,9 @@ def _i32(address: Int, count: Int) -> List[Int32]:
     return out_values^
 
 
-def flowsom_run[O: ClusterOps](mut ops: O, operation: Int, aa: Int, pp: Int, ff: Int) raises:
+def flowsom_run[O: ClusterOps](mut ops: O, operation: Int, aa: Int, pp: Int, ff: Int, x_slot: Int = -1) raises:
     """One operation: the request words read into the driver's typed parameters, the result moved into the
-    caller's slot (`FlowsomResultSlot`)."""
+    caller's slot (`FlowsomResultSlot`). `x_slot`: `flowsom_map`'s."""
     var n = _word(pp, 0)
     var d = _word(pp, 1)
     var xdim = _word(pp, 2)
@@ -55,7 +55,9 @@ def flowsom_run[O: ClusterOps](mut ops: O, operation: Int, aa: Int, pp: Int, ff:
     var m = _word(pp, 17)
     if n < 1 or d < 1 or m < 1:
         raise Error("flowsom ABI: invalid sizes")
-    var x = read_f32(_word(aa, 0), n * d)
+    var x = List[Float32]()
+    if x_slot < 0:
+        x = read_f32(_word(aa, 0), n * d)
     var imp = List[Float32]()
     var has_imp = _word(aa, 2) != 0
     if has_imp:
@@ -67,7 +69,7 @@ def flowsom_run[O: ClusterOps](mut ops: O, operation: Int, aa: Int, pp: Int, ff:
         var codes = read_f32(_word(aa, 1), m * d)
         var has_meta = _word(aa, 3) != 0
         var meta = _i32(_word(aa, 3), m if has_meta else 0)
-        fitted = flowsom_map(ops, x, codes, imp, meta, n, d, m, _word(pp, 6), has_imp, has_meta)
+        fitted = flowsom_map(ops, x, codes, imp, meta, n, d, m, _word(pp, 6), has_imp, has_meta, x_slot)
     else:
         if xdim < 1 or ydim < 1 or xdim * ydim != m:
             raise Error("flowsom ABI: invalid grid")

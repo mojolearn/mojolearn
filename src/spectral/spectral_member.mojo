@@ -189,7 +189,11 @@ from spectral.spectral_native_api import (
 )
 from spectral.spectral_native_api import SPECTRAL_DATASET_STORE, SPECTRAL_CAP_DEV_STORE, SPECTRAL_CAP_DEV_QUERY
 from core.entry_table import EntryRef, entry_ref_mode, entry_ref_vendor, entry_ref_unresolved
-from core.fold_x_word import fold_x_word
+from core.fold_x_word import fold_x_slot, fold_x_word
+from core.member_abi import MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import MemberHanded, member_handoff_route
+from core.prep_entry_table import xp_transport_call
+from core.transport_abi import XP_DEV_ADOPT
 from core.arena_cache_run import arena_cache_free, arena_store_read
 from metrics.metrics_store_ref import metrics_store_find, METRICS_STORE_PREFIX
 from core.member_scope_rows import MemberScopeRows, member_scope_rows_in, member_scope_rows_done_in
@@ -1233,8 +1237,18 @@ def _predict(slot: _Slot, call: _Call) raises:
     # the scope's one copy of X instead (lane vdf-scope-cluster8): the predict entry's k-NN search reads both
     # slots there (SPECTRAL_CAP_DEV_QUERY).
     var qx = MemberScopeRows(call[].x.data, call[].x.rows, call[].x.cols, False, List[Float32]())
+    var store = slot[].rows_store
     if call[].row_index.rows == 0:
         _whole_x(call)
+        if call[].x.data < 0:
+            # a hand-off slot (lane w833): its words into a slot of the metrics store, which the predict entry reads
+            var held = metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry))
+            if not held:
+                raise Error("TypeError: a SpectralClustering member reads a hand-off X on a GPU route with its store")
+            store = held.value()
+            qx.source = xp_transport_call(store, XP_DEV_ADOPT, List[Int](),
+                                          [fold_x_slot(call[].x.data), qx.rows * qx.cols])
+            qx.resident = True
     else:
         if call[].column_index.rows > 0 or call[].x.home == MEMBER_HOME_DEVICE:
             raise Error("TypeError: a SpectralClustering member reads X as a dense host float32 view, no column"
@@ -1246,7 +1260,7 @@ def _predict(slot: _Slot, call: _Call) raises:
     try:
         _predict_rows(slot, call, qx)
     finally:
-        member_scope_rows_done_in(slot[].rows_store, qx)
+        member_scope_rows_done_in(store, qx)
     _ = qx.rows  # the gathered queries stay alive through the query calls above
 
 
@@ -1272,7 +1286,8 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
             # the old door's finite admission of the affinity after its shape (origin/main bindings/
             # member_spectral_boundary_door.mojo:1177-1179; lane old-python-core r2 F11): the C entry hands X untested
             reference_affinity_finite(qx.source, queries * qx.cols, "SpectralClustering.predict")
-        if family_min_f32(_F32P(unsafe_from_address=qx.source), queries * qx.cols) < 0:
+        # (a slot's affinity, lane w833, is tested on the device by the predict entry, in these words)
+        if not qx.resident and family_min_f32(_F32P(unsafe_from_address=qx.source), queries * qx.cols) < 0:
             raise Error("mojolearn SpectralClustering.predict: the affinity has a "
                         + "negative entry; refused by name, as the fit refuses one")
         d = 0
@@ -1595,6 +1610,8 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
             if (caps & SPECTRAL_CAP_DEV_STORE) != 0 and metrics_store_find(
                     entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry)):
                 sc |= MEMBER_CAN_SCOPE
+                if call[].state != 0 and _query_store_ok(call) and member_handoff_route(call[].route):
+                    sc |= MEMBER_DEVICE_X_PREDICT  # predict (lane w833: the slot adopted by the metrics store)
         except:
             pass  # a route without a fit entry answers no MEMBER_CAN_SCOPE
         return sc
@@ -1701,7 +1718,13 @@ def spectral_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the Spectral family (schema `MEMBER_ABI`)."""
     try:
-        var word = _spectral_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "Spectral")
+        var word = 0
+        try:
+            word = _spectral_member(operation, address)
+        finally:
+            handed.close(_Call(unsafe_from_address=address))
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # (lock word), the predict resident registry (spectral/impl/spectral_predict_resident.mojo: its lock

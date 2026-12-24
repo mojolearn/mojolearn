@@ -18,6 +18,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 # lane untangle3 (O9): the linear family's decision through its seam (once per nuisance model; the single library
 # inlines the same call), so a split build launches it in the linear unit
 from glm.seam_qn_scores import seam_qn_scores_resident as qn_scores_resident
+from core.fold_x_device import fold_x_fill
 from core.d64_words import D64_ZERO, dsub, ddiv, dfrom_int, dfrom_f32
 from causal.bodies import (
     WP64, WPF, WPI, clip_word, proba_word, dr_pseudo_row, dr_estimates, dr_spread_row, dr_errors, DRS_PHI, DRS_N1,
@@ -53,7 +54,7 @@ def _up32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.fl
     var buf = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     if n > 0:
         var view = buf.create_sub_buffer[DType.float32](0, n)
-        ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr))
+        fold_x_fill(ctx, view, addr, n)  # host words, or (lane w833) a hand-off slot named by a negative word
         ctx.synchronize()
         _ = view^
     return buf^

@@ -137,7 +137,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from core.mixture_precisions import mixture_precisions  # w520-s2: precisions_
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import MemberHanded, member_handoff_route, member_word_view
 from core.member_abi import MEMBER_GIL_FREE
 from mixture.mixture_native_api import MIXTURE_CAP_DEV_STORE
 from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_scope_rows_done
@@ -485,7 +486,7 @@ def _score_rows(slot: _Slot, call: _Call, x: MemberScopeRows, operation: Int) ra
         Int(slot[].covariances.unsafe_ptr()), Int(slot[].precisions.unsafe_ptr()),
         Int(slot[].log_det.unsafe_ptr()), x.source, call[].dst.data, slot[].components, d,
         Int(slot[].scalars[0]), slot[].scalars[1] != 0.0, rows, slot[].scalars[2])
-    if x.resident:
+    if x.resident or x.source < 0:  # (a negative source: a hand-off slot's word, lane w833)
         GmmDriver(call[].route.entry.call).score_store(operation, request)
     else:
         GmmDriver(call[].route.entry.call).score(operation, request)
@@ -629,7 +630,7 @@ def _score_mean_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
         Int(slot[].covariances.unsafe_ptr()), Int(slot[].precisions.unsafe_ptr()),
         Int(slot[].log_det.unsafe_ptr()), x.source, Int(words.unsafe_ptr()), slot[].components, d,
         Int(slot[].scalars[0]), slot[].scalars[1] != 0.0, rows, slot[].scalars[2])
-    if x.resident:
+    if x.resident or x.source < 0:  # (a negative source: a hand-off slot's word, lane w833)
         GmmDriver(call[].route.entry.call).score_store(MIXTURE_NATIVE_SCORE_BIC_AIC, request)
     else:
         GmmDriver(call[].route.entry.call).score(MIXTURE_NATIVE_SCORE_BIC_AIC, request)
@@ -865,7 +866,7 @@ def _ext_query(slot: _Slot, call: _Call, member: MemberRef, x: MemberScopeRows, 
     elif operation == MEMBER_OP_SCORE_SAMPLES:
         _destination(call, rows, 1, MEMBER_F32, "the log-likelihood buffer")
     var query = MemberCall(call[].route, slot[].inner)
-    query.x = MemberMatrix(x.source, rows, d)
+    query.x = member_word_view(x.source, rows, d)  # host rows, or the caller's hand-off slot (lane w833)
     if operation != MEMBER_OP_SCORE:
         query.dst = call[].dst
     _ = member_call(member, operation, query)
@@ -1121,6 +1122,10 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
             | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_ROW_INDEX)
         if _has_store(call):
             mask |= MEMBER_CAN_SCOPE
+            if member_handoff_route(call[].route):
+                # a hand-off X (lane w833): the resident scoring form copies the slot, the option route hands it to its
+                # BayesianGaussianMixture state (x_cluster/xcluster_member.mojo `_handoff_op`)
+                mask |= MEMBER_DEVICE_X_PREDICT
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 6 or not call[].params:
@@ -1204,7 +1209,13 @@ def mixture_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of GaussianMixture (schema `MEMBER_ABI`)."""
     try:
-        var word = _mixture_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "GaussianMixture")
+        var word = 0
+        try:
+            word = _mixture_member(operation, address)
+        finally:
+            handed.close(_Call(unsafe_from_address=address))
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # (lock word), the GMM store (mixture/mixture_store.mojo: core DeviceStore, locked), the arena cache

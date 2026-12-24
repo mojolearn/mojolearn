@@ -128,6 +128,7 @@ from cluster.impl.detail.kmeans import _sum_device
 from cluster.checks.reduce_by_key import SUM_MODE_PRODUCT
 from core.device_zero import enqueue_fill
 from core.admitted_finite_status import enqueue_finite_word
+from core.fold_x_device import fold_x_fill
 from core.row_norms import NORM_TPB, row_norm_kernel
 from cluster.impl.kmeans_params import (
     INIT_ARRAY,
@@ -870,7 +871,7 @@ def kmeans_predict(
         n_clusters * n_features
     )
     var labels = ctx.enqueue_create_buffer[DType.uint32](n_samples)
-    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    fold_x_fill(ctx, x, Int(x_ptr), n_samples * n_features)  # host rows, or a hand-off slot (lane w833)
     ctx.enqueue_copy(dst_buf=centroids, src_ptr=centroids_ptr)
     var status = ctx.enqueue_create_buffer[DType.int32](1)
     var word = ctx.enqueue_create_host_buffer[DType.int32](1)
@@ -1049,7 +1050,7 @@ def kmeans_score(
         )
     var x = ctx.enqueue_create_buffer[DType.float32](n_samples * n_features)
     var centroids = ctx.enqueue_create_buffer[DType.float32](n_clusters * n_features)
-    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    fold_x_fill(ctx, x, Int(x_ptr), n_samples * n_features)  # host rows, or a hand-off slot (lane w833)
     ctx.enqueue_copy(dst_buf=centroids, src_ptr=centroids_ptr)
     var weights = kmeans_score_weights(ctx, weights_ptr, n_weights, n_samples)
     var status = ctx.enqueue_create_buffer[DType.int32](1)
@@ -1114,7 +1115,7 @@ def kmeans_transform(
         n_clusters * n_features
     )
     ctx.synchronize()
-    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    fold_x_fill(ctx, x, Int(x_ptr), n_samples * n_features)  # host rows, or a hand-off slot (lane w833)
     ctx.enqueue_copy(dst_buf=centroids, src_ptr=centroids_ptr)
     var status = ctx.enqueue_create_buffer[DType.int32](1)
     var word = ctx.enqueue_create_host_buffer[DType.int32](1)

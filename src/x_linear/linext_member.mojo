@@ -41,9 +41,10 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_COEF, MEMBER_CAN_MULTI_OUTPUT,
     MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
-    MEMBER_SPLITS_GIVEN,
+    MEMBER_SPLITS_GIVEN, MEMBER_DEVICE_X_PREDICT,
     member_call_from_spans, member_unsupported,
 )
+from core.member_device_io import MemberHanded, member_handoff_route
 from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -575,6 +576,9 @@ def _capabilities() -> Int:
 def _linext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        comptime if DEVICE:
+            if member_handoff_route(call[].route):  # a prediction's X from a hand-off slot (lane w833; linext_device `begin`)
+                return _capabilities() | MEMBER_DEVICE_X_PREDICT
         return _capabilities()
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -604,7 +608,13 @@ def linext_member_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the LINEAR_EXT family (schema `MEMBER_ABI`) on the column DEVICE names."""
     try:
-        var word = _linext_member[DEVICE](operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "LINEAR_EXT")
+        var word = 0
+        try:
+            word = _linext_member[DEVICE](operation, address)
+        finally:
+            handed.close(_Call(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

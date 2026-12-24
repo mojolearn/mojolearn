@@ -4,7 +4,7 @@
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from x_cluster.flowsom_api import FLOWSOM_ABI, FLOWSOM_MODE
+from x_cluster.flowsom_api import FLOWSOM_ABI, FLOWSOM_MODE, FLOWSOM_MAP
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_cluster.device_ops import DeviceOps
 from x_cluster.flowsom_dispatch import flowsom_check, flowsom_answer, flowsom_run
@@ -30,7 +30,13 @@ def _flowsom_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             flowsom_answer(result, Int(GLOBAL_NUMERIC_MODE))
             return 0
         var ops = DeviceOps()
-        flowsom_run(ops, operation, aa, pp, ff)
+        var x_slot = -1
+        if operation == FLOWSOM_MAP:
+            # predict's X straight from the caller's rows, or a hand-off slot named by a negative word (lane w833)
+            var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+            var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
+            x_slot = ops.put_addr(a[0], max(p[0], 0) * max(p[1], 0))
+        flowsom_run(ops, operation, aa, pp, ff, x_slot)
         _ = ops^
         flowsom_answer(result, 0)
         return 0

@@ -281,7 +281,7 @@ from core.admitted_refusals import admitted_finite_refuse
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
 from core.member_device_io import (
-    MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_read_view,
+    MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_read_view, member_handoff_route,
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
@@ -2969,6 +2969,8 @@ def _fold_run(slot: _Slot, call: _Call, operation: Int) raises:
             _bisect_fit(slot, call)
     elif kind == _KIND_BGMM:
         _bgmm_query(slot, call, operation)
+    elif kind == _KIND_SOM or kind == _KIND_FLOWSOM:
+        _som_predict(slot, call)  # (lane w833: the one operation these kinds take a hand-off X at, `_xcluster_member`)
     elif operation == MEMBER_OP_PREDICT and kind == _KIND_AFFINITY:
         _affinity_predict(slot, call)
     elif operation == MEMBER_OP_PREDICT and kind == _KIND_BISECT:
@@ -3088,6 +3090,10 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
                 fold |= MEMBER_DEVICE_X_PREDICT
             if _fold_operation(which, MEMBER_OP_TRANSFORM):
                 fold |= MEMBER_DEVICE_X_TRANSFORM
+        elif (which == _KIND_SOM or which == _KIND_FLOWSOM) and call[].route.has_third and (
+                member_handoff_route(call[].route)):
+            # (lane w833) their predict puts X in a slot of the FlowSOM entry's ops (x_cluster/flowsom_device.mojo)
+            fold = MEMBER_DEVICE_X_PREDICT
         # MEMBER_GIL_FREE, every kind (THE GIL RULE; lane lock-device, 2026-12-09, trace in
         # ~/mojolearn-evidence/briefs-20261209/lock-device-RESULT.md "clustering"): the process-wide state the kinds
         # reach is this store (its lock word), the resident centers registry (x_cluster/resident.mojo, lock word),

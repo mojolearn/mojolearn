@@ -100,6 +100,11 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: an assigned components_
 from core.member_abi import MEMBER_IGNORES_Y  # lane w60-compose: PCA / TruncatedSVD fit reads no y
+from core.member_abi import MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import MemberHanded, member_handoff_route
+from core.fold_x_word import fold_x_slot, fold_x_word
+from core.prep_entry_table import xp_transport_call
+from core.transport_abi import XP_DEV_ADOPT
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
 from core.native_descriptor_abi import NativeDescriptorError
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -1240,6 +1245,11 @@ def _pca_factor(slot: _Slot, call: _Call, op: Int) raises:
     var held = _rows_open(call, False)
     try:
         var n = held.n
+        if call[].x.data < 0:
+            # a hand-off slot (lane w833): its words into a pool id the provider reads in place, freed by `_rows_close`
+            held.xd_taken = xp_transport_call(call[].route.third, XP_DEV_ADOPT, List[Int](),
+                                              [fold_x_slot(call[].x.data), n * d])
+            held.x = fold_x_word(held.xd_taken)
         var x = _rows_host(call, held)
         var dst = 0
         if op == _PCA_SCORE_SAMPLES:
@@ -1344,6 +1354,9 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
         # score_samples (`_pca_factor`); TruncatedSVD has neither
         if call[].state != 0 and _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind() == DECOMP_KIND_PCA:
             mask |= MEMBER_FIT_OUTPUT_HELD | MEMBER_CAN_SCORE | MEMBER_CAN_SCORE_SAMPLES
+            if (call[].route.flags & DECOMP_ROUTE_XD_STORE) != 0 and call[].route.has_third and (
+                    member_handoff_route(call[].route)):
+                mask |= MEMBER_DEVICE_X_PREDICT  # score and score_samples (lane w833: `_pca_factor`)
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count != DECOMP_PARAM_COUNT or not call[].params:
@@ -1395,7 +1408,13 @@ def decomposition_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of PCA and TruncatedSVD (schema `MEMBER_ABI`)."""
     try:
-        var word = _decomposition_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "DECOMPOSITION")
+        var word = 0
+        try:
+            word = _decomposition_member(operation, address)
+        finally:
+            handed.close(_Call(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

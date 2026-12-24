@@ -233,9 +233,10 @@ def spectral_predict_run(
         var h_dist = ctx.enqueue_create_host_buffer[DType.float32](nnz)
         h_idx = ctx.enqueue_create_host_buffer[DType.uint32](nnz)
         ctx.synchronize()
-        if device_train:
-            # THE SLOT FORM (docstring): the training rows (and the queries, or their one upload) on the device.
-            var d_train = train_rows.value().copy()
+        if device_train or device_query:
+            # THE SLOT FORM (docstring): the training rows and the queries on the device, each a slot or its one upload
+            # (lane w833: a hand-off slot's queries beside host training rows, uploaded as `knn_search` uploads them).
+            var d_train = train_rows.value().copy() if device_train else upload_f32(ctx, train_x)
             var d_query: DeviceBuffer[DType.float32]
             if device_query:
                 d_query = query_rows.value().copy()
@@ -288,12 +289,15 @@ def spectral_predict_run(
         _ = d_idx^
         _ = h_dist^
     else:
-        if len(input) < n_queries * n_train:
-            raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")
         var cells = n_queries * n_train
+        if (len(query_rows.value()) if query_rows else len(input)) < cells:
+            raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")
         width = n_train
         d_vals = ctx.enqueue_create_buffer[DType.float32](cells)
-        ctx.enqueue_copy(dst_buf=d_vals, src_ptr=input.unsafe_ptr())
+        if query_rows:  # the affinity in a slot (lane w833)
+            ctx.enqueue_copy(dst_buf=d_vals, src_buf=query_rows.value().create_sub_buffer[DType.float32](0, cells))
+        else:
+            ctx.enqueue_copy(dst_buf=d_vals, src_ptr=input.unsafe_ptr())
         d_cols = ctx.enqueue_create_buffer[DType.int32](cells)
         ctx.enqueue_function[spectral_slots_dense_kernel](
             d_vals.unsafe_ptr(),

@@ -145,7 +145,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import MemberHanded
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready
 from core.member_scope_rows import MemberScopeRows, member_scope_rows_in
 from core.device_route import DEVICE_GPU
@@ -1493,6 +1494,14 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
             caps |= MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_PARTIAL_FIT
         if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
             caps |= MEMBER_CAN_SCOPE
+            # a hand-off X (lane w833, `MemberHanded` in the ABI entry): the predict entries read the slot's word where
+            # they read a fold's (`_predict`, `_rows_on_device`)
+            var agglo = ((call[].route.flags & DBSCAN_CAP_FOLD_X) != 0
+                         and (call[].route.flags & DBSCAN_CAP_RESIDENT) != 0)
+            var birch = call[].route.has_third and (
+                _caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
+            if (which == _KIND_AGGLO and agglo) or (which == _KIND_BIRCH and birch):
+                caps |= MEMBER_DEVICE_X_PREDICT
         return caps
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -1560,7 +1569,13 @@ def hierarchy_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the Hierarchy family (schema `MEMBER_ABI`)."""
     try:
-        var word = _hierarchy_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "Hierarchy")
+        var word = 0
+        try:
+            word = _hierarchy_member(operation, address)
+        finally:
+            handed.close(_Call(unsafe_from_address=address))
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # (lock word), the labeled-reference resident registry (dbscan/labeled_reference_resident.mojo: its lock
