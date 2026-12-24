@@ -118,6 +118,18 @@ struct LeastSquares(Copyable, Movable):
         # (n R <= n + m (k + 1) / IP_RUN + 1 for every n; then the residuals' runs, intervals + m / IP_RUN + 1 at most)
         self.end = self.runs_at + (k + 1 + curves) * (most + m * (k + 1) // IP_RUN + 1) + most + m // IP_RUN + 1
 
+    def shift(mut self, by: Int):
+        """All its words `by` places on: behind another fit's in one run."""
+        self.x_at += by
+        self.y_at += by
+        self.w_at += by
+        self.t_at += by
+        self.table_at += by
+        self.jumps_at += by
+        self.weight_at += by
+        self.runs_at += by
+        self.end += by
+
     def table[DEVICE: Bool](self, run: InterpRun[DEVICE], n: Int) raises:
         """The B-splines at the sites, for the n coefficients of the knots now at t_at."""
         run.run[IC_BASIS](self.m, 6 * (self.k + 1) * (self.k + 1),

@@ -210,7 +210,7 @@ comptime TENSOR_WIDE = 112
 #: The products of B-splines that are not 0 at a point of a surface, of degree 5 along both axes at most, and the integers of
 #: a surface's head (interpolate/surface_cells.mojo).
 comptime PATCH_WIDE = 36
-comptime PATCH_HEAD = 20
+comptime PATCH_HEAD = 24
 
 # ---- the radial functions, by the kernel's class
 comptime RBF_LINEAR = 0

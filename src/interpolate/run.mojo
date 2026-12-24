@@ -216,6 +216,12 @@ struct InterpRun[DEVICE: Bool](Movable):
                                                self.z2.at(), self.st.at(), self.line_of.at(), order, 1, u, u + 1, 0, 0)
         return _failure(self.st, systems, ST_BAND + order) == 0
 
+    def solve_again(mut self, order: Int, u: Int, lines: Int) raises:
+        """The lines of y, written anew, become the solutions of the system that `solve_definite` factored last (one system).
+        Does not wait."""
+        tm_run[TM_CHOLESKY_SOLVE, Self.DEVICE](lines, 4 * lines * order * u, self.s.at(), self.y.at(), self.z1.at(),
+                                               self.z2.at(), self.st.at(), self.line_of.at(), order, 1, u, u + 1, 0, 0)
+
     def take(mut self, at: Int, count: Int, address: Int) raises:
         """`count` words from `at` on to `address`, there after `finish`."""
         if count <= 0:
