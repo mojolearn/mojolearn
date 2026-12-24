@@ -497,16 +497,29 @@ Written by lane w808 (2026-12-23), NOT compiled or run: the continuous dpareto_l
 irwinhall, ksone, kstwo, landau, levy_stable, norminvgauss, studentized_range (`core/contin_laws_integral.mojo`), the discrete
 nchypergeom_fisher, nchypergeom_wallenius, poisson_binom (`core/discrete_further_d64.mojo`), a fourth shape parameter in both
 distribution tables, uniform_direction and bayes_mvs.
-STILL TO WRITE of `scipy.stats`: `fit` and `nnlf` of the eleven continuous laws just named (a fourth shape in
-`x_prep/stats_fit_entry.mojo`'s parameter row for two of them; irwinhall's fit is refused by SciPy too); dpareto_lognorm,
-gausshyper and levy_stable by name in ks_1samp, kstest and cramervonmises; poisson_binom's p of more than one dimension; arrays
-of parameters for the discrete distributions of vectors; laws of vectors and matrices
-matrix_t, normal_inverse_gamma, random_table; the new infrastructure rv_continuous, rv_discrete,
-rv_histogram, Normal, Uniform, Binomial, Logistic, Mixture, Covariance, CensoredData, make_distribution, order_statistic,
-truncate, abs, exp, log, FitError and the three warnings, qmc.QMCEngine (another lane's); tests bws_test,
-multiscale_graphcorr, monte_carlo_test, BootstrapMethod (and `method=` given such an object), power, spearmanrho; estimates
-quantile, estimated_cdf, fit, mvsdist (its answer is three frozen distributions, which no function returns yet), sobol_indices,
-gaussian_kde; logrank of right-censored samples (it waits for CensoredData; logrank_test takes event flags).
+Written by lane w810 (2026-12-24), NOT compiled, generated or run: `fit` and `nnlf` of the eleven continuous laws just named (a
+sixth word of a parameter row for a fourth shape; levy_stable's start is McCulloch's; irwinhall has `nnlf` alone, as in SciPy), the
+three of them that were missing by name in ks_1samp, kstest and cramervonmises, poisson_binom's batches, studentized_range on a
+device by a block's threads together (`core/special_tails_device.mojo` `k_range_team`), matrix_t, normal_inverse_gamma,
+random_table, bws_test, spearmanrho, monte_carlo_test, power, quantile, estimated_cdf, mvsdist (the parameters of its three laws),
+multiscale_graphcorr (`x_prep/stats_graphcorr.mojo`), gaussian_kde (`x_prep/stats_kde.mojo`), sobol_indices of values, fit
+(`x_prep/stats_fit_bounds.mojo`), and `method=` objects in pearsonr, chi2_contingency, ansari, chatterjeexi, anderson and
+anderson_ksamp.
+STILL TO WRITE of `scipy.stats`: arrays of parameters for the discrete distributions of vectors; the new infrastructure
+rv_continuous, rv_discrete, rv_histogram, Normal, Uniform, Binomial, Logistic, Mixture, Covariance, CensoredData,
+make_distribution, order_statistic, truncate, abs, exp, log, FitError and the three warnings, qmc.QMCEngine (lane w805's);
+logrank of right-censored samples (it waits for CensoredData; logrank_test takes event flags); and what lane w810 left:
+- BootstrapMethod, which SciPy takes only in the result of pearsonr: `confidence_interval(method=BootstrapMethod())` needs a
+  result that holds x and y in every adapter; `stats.bootstrap([x, y], 'pearson', paired=True)` gives that interval.
+- sobol_indices of a function: its points (a Sobol' sequence of 2 d dimensions through the variables' ppf) and its values by a
+  saved program; and its result's `bootstrap()`. It takes the values f_A, f_B and f_AB.
+- gaussian_kde's attributes `inv_cov` and `n` (outputs of `gaussian_kde_fit`) and integrate_kde of the other OBJECT (it takes
+  `other.kernels`): each is a word of lane w805's objects grammar, "property" and "stands_for", when both lanes are merged.
+- multiscale_graphcorr's `compute_distance` other than 'euclidean' and None: another distance by name (spatial.distance's).
+- the method of moments of gausshyper and dpareto_lognorm with all six parameters free (a sixth moment's sum).
+- When w805 and w810 are merged: `stats_fit_entry.mojo` `_search` is now `_search` and `searched_row`, so w805's branch for censored
+  rows goes into `searched_row`'s loop; `x_prep/stats_censored.mojo` names a law's row DIST - ST_MORE, which is not
+  `law_row(DIST)` for the laws from ST_LAWS_LAST on, and its rows have five words, not the six of a fourth shape.
 Written by lane w803 too, NOT compiled or run: the Box-Cox and Yeo-Johnson functions, the probability plots, lmoment,
 expectile, obrientransform, sigmaclip, poisson_means_test, logrank, contingency.relative_risk and odds_ratio
 (`x_prep/stats_transforms.mojo`, `x_prep/stats_transforms_entry.mojo`).

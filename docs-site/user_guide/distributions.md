@@ -99,6 +99,7 @@ as SciPy's) or `'S0'`:
 stats.studentized_range.sf(3.5, 3.0, 10.0)             # Tukey's test, three groups, ten degrees of freedom
 stats.levy_stable.cdf(1.0, 1.0, 0.0)                   # 0.75, the Cauchy law
 stats.levy_stable.mean(1.5, 1.0, parameterization="S0")  # 1.0
+stats.levy_stable.fit([2.0], f0=1.0, f1=0.0, floc=0.0, scale=1.0)  # (1.0, 0.0, 0.0, 2.0) to three places
 ```
 
 ## Discrete distributions

@@ -610,7 +610,20 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **15 more distributions of `stats`**: `irwinhall`, `ksone`, `kstwo`, `landau`, `norminvgauss`, `geninvgauss`, `genhyperbolic`,
   `gausshyper`, `dpareto_lognorm`, `studentized_range` and `levy_stable` (with `parameterization='S1'` or `'S0'`), the discrete
   `poisson_binom`, `nchypergeom_fisher` and `nchypergeom_wallenius`, and `uniform_direction`.
-- **`stats.bayes_mvs`**, the posterior mean and interval of a sample's mean, variance and standard deviation.
+  The continuous ones have `fit` (but `irwinhall`, as in SciPy) and `nnlf`, and go by name in `ks_1samp`, `kstest` and
+  `cramervonmises`; `poisson_binom`'s `p` takes a batch of lists along its leading axes.
+- **`stats.matrix_t`, `stats.normal_inverse_gamma` and `stats.random_table`**, with a frozen form each.
+- **`stats.gaussian_kde`**, an object with SciPy's methods: the density and its logarithm, its integrals over a box, against a
+  normal density and against another one, `resample`, `marginal`, `set_bandwidth`.
+- **`stats.fit`**: a distribution's parameters inside bounds by differential evolution, laws on whole numbers and whole-number
+  parameters too, by likelihood or by spacings (`method='mse'`), with a result that has `nllf()`.
+- **More tests and estimates in `stats`**: `bws_test`, `spearmanrho`, `multiscale_graphcorr`, `monte_carlo_test`, `power`,
+  `quantile` with SciPy 1.18's sixteen definitions and weights, `estimated_cdf`, `mvsdist`, and `sobol_indices` of a function's
+  values.
+- **`method=` takes a `PermutationMethod` or a `MonteCarloMethod`** in `pearsonr` and `chi2_contingency` too, a
+  `PermutationMethod` in `ansari`, `chatterjeexi` and `anderson_ksamp`, and a `MonteCarloMethod` in `anderson`.
+- **`stats.bayes_mvs`**, the posterior mean and interval of a sample's mean, variance and standard deviation, each a pair (center,
+  (lower, upper)) as SciPy's.
 - **`stats.skewtest` and `stats.kurtosistest`**, the two halves of `normaltest`, with `alternative`.
 - **Power transforms and probability plots in `stats`**: `boxcox` and `yeojohnson` with their `_llf`, `_normmax` and `_normplot`,
   `probplot`, `ppcc_max` and `ppcc_plot` (the points of each plot; nothing is drawn); the estimates `lmoment`, `expectile`,

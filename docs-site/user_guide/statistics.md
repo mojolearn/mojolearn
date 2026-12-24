@@ -6,7 +6,7 @@ the GPU or the CPU (`device=`).
 
 | Use | Functions |
 |---|---|
-| Two independent samples | `stats.mannwhitneyu`, `stats.ranksums`, `stats.brunnermunzel`, `stats.ttest_ind`, `stats.ttest_ind_from_stats`, `stats.ks_2samp` |
+| Two independent samples | `stats.mannwhitneyu`, `stats.ranksums`, `stats.brunnermunzel`, `stats.ttest_ind`, `stats.ttest_ind_from_stats`, `stats.ks_2samp`, `stats.bws_test` |
 | Two samples' scales | `stats.mood`, `stats.ansari` |
 | A quantile or a median | `stats.quantile_test`, `stats.median_test` |
 | Paired samples or one sample | `stats.wilcoxon`, `stats.ttest_rel`, `stats.ttest_1samp` |
@@ -20,10 +20,16 @@ the GPU or the CPU (`device=`).
 | Two samples of survival times | `stats.logrank` (without censored times) |
 | Power transforms | `stats.boxcox`, `stats.yeojohnson` and their `_llf`, `_normmax` and `_normplot` |
 | Probability plots | `stats.probplot`, `stats.ppcc_max`, `stats.ppcc_plot` (the points; nothing is drawn) |
-| Other estimates of a sample | `stats.lmoment`, `stats.expectile`, `stats.sigmaclip`, `stats.obrientransform`, `stats.bayes_mvs` |
+| Other estimates of a sample | `stats.lmoment`, `stats.expectile`, `stats.sigmaclip`, `stats.obrientransform`, `stats.bayes_mvs`, `stats.mvsdist` |
+| A sample's quantiles by any definition, with weights, and the inverse | `stats.quantile`, `stats.estimated_cdf` |
+| A distribution's parameters inside bounds | `stats.fit` (its result's `nllf`) |
+| A density from data | `stats.gaussian_kde` |
+| Which variables a function depends on | `stats.sobol_indices` (of its values) |
+| The power of a test | `stats.power` |
 | A proportion | `stats.binomtest` (its result's `proportion_ci`) |
 | Observed frequencies | `stats.chisquare`, `stats.power_divergence`, `stats.contingency.expected_freq`, `stats.contingency.association` |
-| Correlation | `stats.pearsonr`, `stats.spearmanr`, `stats.kendalltau`, `stats.pointbiserialr` |
+| Correlation | `stats.pearsonr`, `stats.spearmanr`, `stats.spearmanrho`, `stats.kendalltau`, `stats.pointbiserialr` |
+| Dependence of any shape between two sets of points | `stats.multiscale_graphcorr` |
 | A line through points | `stats.linregress`, `stats.theilslopes`, `stats.siegelslopes` |
 | Describing data | `stats.describe`, `stats.sem`, `stats.iqr`, `stats.moment`, `stats.skew`, `stats.kurtosis`, `stats.variation`, `stats.kstat`, `stats.kstatvar`, `stats.mode`, `stats.median_abs_deviation` |
 | Means | `stats.gmean`, `stats.hmean`, `stats.pmean`, `stats.gstd` |
@@ -35,11 +41,11 @@ the GPU or the CPU (`device=`).
 | A sample against a distribution, or samples against each other | `stats.cramervonmises`, `stats.cramervonmises_2samp`, `stats.anderson_ksamp`, `stats.epps_singleton_2samp`, `stats.goodness_of_fit` |
 | Every pair of groups, or groups against a control | `stats.tukey_hsd`, `stats.dunnett` |
 | Counting and binning | `stats.contingency.crosstab`, `stats.contingency.margins`, `stats.binned_statistic`, `stats.binned_statistic_2d`, `stats.binned_statistic_dd`, `stats.cumfreq`, `stats.relfreq`, `stats.ecdf`, `stats.scoreatpercentile` |
-| Distributions of vectors | `stats.multivariate_normal`, `stats.multivariate_t`, `stats.dirichlet`, `stats.multinomial`, `stats.dirichlet_multinomial`, `stats.multivariate_hypergeom`, `stats.vonmises_fisher` |
-| Distributions of matrices | `stats.matrix_normal`, `stats.wishart`, `stats.invwishart`, `stats.ortho_group`, `stats.special_ortho_group`, `stats.unitary_group`, `stats.random_correlation` |
+| Distributions of vectors | `stats.multivariate_normal`, `stats.multivariate_t`, `stats.dirichlet`, `stats.multinomial`, `stats.dirichlet_multinomial`, `stats.multivariate_hypergeom`, `stats.vonmises_fisher`, `stats.normal_inverse_gamma` |
+| Distributions of matrices | `stats.matrix_normal`, `stats.matrix_t`, `stats.random_table`, `stats.wishart`, `stats.invwishart`, `stats.ortho_group`, `stats.special_ortho_group`, `stats.unitary_group`, `stats.random_correlation` |
 | How evenly points fill a cube | `stats.qmc.discrepancy`, `stats.qmc.update_discrepancy`, `stats.qmc.geometric_discrepancy`, `stats.qmc.scale` |
 | Many p-values at once | `stats.false_discovery_control`, `stats.multipletests`, `stats.combine_pvalues` |
-| Resampled p-values | `PermutationMethod`, `MonteCarloMethod` (as `method=`) |
+| Resampled p-values | `PermutationMethod`, `MonteCarloMethod` (as `method=`), `stats.monte_carlo_test` |
 | Ranks | `stats.rankdata`, `stats.tiecorrect` |
 | Inference for a fitted logistic regression | `logistic_inference` |
 | Quantiles, medians and running sums of an array | `quantile`, `percentile`, `median`, `nanquantile`, `nanpercentile`, `nanmedian`, `cumsum`, `cumprod` |
@@ -171,11 +177,30 @@ run; SciPy's change each time. The draws are not NumPy's.
 discrete distributions take one vector of parameters and one number of trials a call. With `allow_singular=True` a singular
 covariance is served up to 128 dimensions, in `cdf` up to 256.
 
+## Densities and fits
+
+```python
+kde = stats.gaussian_kde([0.0, 2.0], bw_method=0.5)   # a point a column for data of several dimensions
+kde([0.0, 1.0])                          # the density at two points
+kde.integrate_box_1d(0.0, 2.0)
+kde.resample(100, seed=7)
+
+res = stats.fit('poisson', [1, 2, 3, 2], [(0, 10)])
+res.params                               # 2 and the location 0
+res.nllf()                               # the negative log likelihood there
+```
+
+`stats.gaussian_kde` shapes its kernels by the data's covariance; `KernelDensity` has one bandwidth for every direction.
+`stats.fit` takes the distribution by name and a pair of bounds for each parameter in order, and searches them by
+differential evolution; `stats.<distribution>.fit` starts from an estimate and needs no bounds.
+
 ## Permutation and Monte Carlo p-values
 
 Pass `method=mojolearn.PermutationMethod()` to `stats.mannwhitneyu`, `stats.wilcoxon` or
 `stats.ttest_ind`, or `method=mojolearn.MonteCarloMethod()` to `stats.ttest_ind`, for a p-value from
-resampling instead of the asymptotic distribution. When every arrangement of the data fits in
+resampling instead of the asymptotic distribution. `stats.pearsonr` and `stats.chi2_contingency` take either;
+`stats.spearmanrho`, `stats.bws_test`, `stats.ansari`, `stats.chatterjeexi` and `stats.anderson_ksamp` a
+`PermutationMethod`, and `stats.anderson` a `MonteCarloMethod`. When every arrangement of the data fits in
 `n_resamples`, all of them are enumerated and the p-value is exact. Random arrangements come from a seeded
 counter-based stream, so the p-value is the same on every device.
 
