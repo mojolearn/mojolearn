@@ -49,13 +49,19 @@ comptime SG_LESLIE = 5
 comptime SG_DFT = 6
 comptime SG_TRI = 7
 comptime SG_HADAMARD = 8
+#: added to a code: the same matrix of complex128 numbers, every one two words beside each other (na, nb and the columns
+#: count words). A complex64 number is one 8 byte word and needs no code of its own.
+comptime SG_PAIRS = 16
 
 
 @always_inline
 def sg_source[OP: Int](i: Int, j: Int, na: Int, shift: Int) -> Int:
     """Where entry (i, j) comes from: a word of a (0 .. na - 1), of b (na ..), or -1 for a zero. shift: the first row of a
     convolution's 'full' matrix that is kept; tri's last diagonal of ones."""
-    comptime if OP == SG_TOEPLITZ:
+    comptime if OP >= SG_PAIRS:
+        var s = sg_source[OP - SG_PAIRS](i, j >> 1, na >> 1, shift)
+        return 2 * s + (j & 1) if s >= 0 else -1
+    elif OP == SG_TOEPLITZ:
         return i - j if i >= j else na + j - i
     elif OP == SG_CIRCULANT:
         return i - j if i >= j else i - j + na
@@ -158,6 +164,12 @@ comptime SF_INVHILBERT_WHOLE = 4
 comptime SF_COMPANION_ENTRY = 5
 comptime SF_FIEDLER_COMPANION_ENTRY = 6
 comptime SF_KHATRI_RAO_ENTRY = 7
+#: the same matrices of complex numbers: a's (and b's) words and the answer's columns are the parts beside each other (the
+#: Fiedler matrix's entries are real)
+comptime SF_COMPANION_PAIRS = 8
+comptime SF_FIEDLER_COMPANION_PAIRS = 9
+comptime SF_KHATRI_RAO_PAIRS = 10
+comptime SF_FIEDLER_PAIRS = 11
 
 
 @always_inline
@@ -185,9 +197,10 @@ def sf_choose_whole(n: Int, k: Int) -> Int:
 def sf_first[OP: Int](k: Int, i: Int, a: StPtr, ao: I32Ptr, p0: Int, p1: Int) -> StPtr:
     """The words of a that row i of matrix k reads: its line of coefficients, or (khatri_rao) its row of a. ao[k]: the
     matrix's line among a's (khatri_rao: its first row)."""
-    comptime if OP == SF_FIEDLER_ENTRY or OP == SF_COMPANION_ENTRY or OP == SF_FIEDLER_COMPANION_ENTRY:
+    comptime if (OP == SF_FIEDLER_ENTRY or OP == SF_COMPANION_ENTRY or OP == SF_FIEDLER_COMPANION_ENTRY
+                 or OP == SF_COMPANION_PAIRS or OP == SF_FIEDLER_COMPANION_PAIRS or OP == SF_FIEDLER_PAIRS):
         return a + Int(ao.unsafe_load(k)) * p0
-    elif OP == SF_KHATRI_RAO_ENTRY:
+    elif OP == SF_KHATRI_RAO_ENTRY or OP == SF_KHATRI_RAO_PAIRS:
         return a + (Int(ao.unsafe_load(k)) + i // p0) * p1
     else:
         return a
@@ -196,10 +209,40 @@ def sf_first[OP: Int](k: Int, i: Int, a: StPtr, ao: I32Ptr, p0: Int, p1: Int) ->
 @always_inline
 def sf_second[OP: Int](k: Int, i: Int, b: StPtr, bo: I32Ptr, p0: Int, p1: Int) -> StPtr:
     """khatri_rao's row of b for row i of matrix k (bo[k]: the first row of its matrix); no other formula reads b."""
-    comptime if OP == SF_KHATRI_RAO_ENTRY:
+    comptime if OP == SF_KHATRI_RAO_ENTRY or OP == SF_KHATRI_RAO_PAIRS:
         return b + (Int(bo.unsafe_load(k)) + i % p0) * p1
     else:
         return b
+
+
+@always_inline
+def sf_fiedler_place(i: Int, j: Int) -> Int:
+    """What entry (i, j) of a Fiedler companion matrix holds: the coefficient a_k (k > 0), a 1 (0), a zero (-1)."""
+    # the first column holds a_1 and a 1; even rows hold a_2, a_4, .. right of their diagonal and a 1 beside it, and
+    # a_3, a_5, .. left of it; odd rows from the third a 1 two columns left of their diagonal
+    if i == 0 and j == 0:
+        return 1
+    if i % 2 == 0 and j == i + 1:
+        return i + 2
+    if i % 2 == 0 and j == i - 1:
+        return i + 1
+    if (i == 1 and j == 0) or (i % 2 == 0 and j == i + 2) or (i % 2 == 1 and i >= 3 and j == i - 2):
+        return 0
+    return -1
+
+
+@always_inline
+def sf_minus_quotient(line: StPtr, k: Int, part: Int) -> D64:
+    """The real (part 0) or imaginary part of -a_k / a_0 of the pairs in line: a_k over a_0's length, times the conjugate of
+    a_0's direction."""
+    var size = _ss_length(line.unsafe_load(0), line.unsafe_load(1))
+    var c = ddiv(line.unsafe_load(0), size)
+    var s = ddiv(line.unsafe_load(1), size)
+    var re = ddiv(line.unsafe_load(2 * k), size)
+    var im = ddiv(line.unsafe_load(2 * k + 1), size)
+    if part == 0:
+        return dneg(dadd(dmul(re, c), dmul(im, s)))
+    return dsub(dmul(re, s), dmul(im, c))
 
 
 @always_inline
@@ -232,20 +275,32 @@ def sf_word[OP: Int](i: Int, j: Int, line: StPtr, other: StPtr, p0: Int, p1: Int
             return ddiv(dneg(line.unsafe_load(j + 1)), line.unsafe_load(0))
         return D64_ONE if i == j + 1 else D64_ZERO
     elif OP == SF_FIEDLER_COMPANION_ENTRY:
-        # the first column holds a_1 and a 1; even rows hold a_2, a_4, .. right of their diagonal and a 1 beside it, and
-        # a_3, a_5, .. left of it; odd rows from the third a 1 two columns left of their diagonal
-        var which = -1
-        if i == 0 and j == 0:
-            which = 1
-        elif i % 2 == 0 and j == i + 1:
-            which = i + 2
-        elif i % 2 == 0 and j == i - 1:
-            which = i + 1
-        if which >= 0:
+        var which = sf_fiedler_place(i, j)
+        if which > 0:
             return ddiv(dneg(line.unsafe_load(which)), line.unsafe_load(0))
-        if (i == 1 and j == 0) or (i % 2 == 0 and j == i + 2) or (i % 2 == 1 and i >= 3 and j == i - 2):
-            return D64_ONE
-        return D64_ZERO
+        return D64_ONE if which == 0 else D64_ZERO
+    elif OP == SF_COMPANION_PAIRS or OP == SF_FIEDLER_COMPANION_PAIRS:
+        var column = j >> 1
+        var which = -1
+        comptime if OP == SF_COMPANION_PAIRS:
+            which = column + 1 if i == 0 else (0 if i == column + 1 else -1)
+        else:
+            which = sf_fiedler_place(i, column)
+        if which > 0:
+            return sf_minus_quotient(line, which, j & 1)
+        return D64_ONE if which == 0 and (j & 1) == 0 else D64_ZERO
+    elif OP == SF_FIEDLER_PAIRS:
+        return _ss_length(dsub(line.unsafe_load(2 * i), line.unsafe_load(2 * j)),
+                          dsub(line.unsafe_load(2 * i + 1), line.unsafe_load(2 * j + 1)))
+    elif OP == SF_KHATRI_RAO_PAIRS:
+        var at = j & ~1
+        var ar = line.unsafe_load(at)
+        var ai = line.unsafe_load(at + 1)
+        var br = other.unsafe_load(at)
+        var bi = other.unsafe_load(at + 1)
+        if (j & 1) == 0:
+            return dsub(dmul(ar, br), dmul(ai, bi))
+        return dadd(dmul(ar, bi), dmul(ai, br))
     else:
         # column j of the answer is the Kronecker product of the columns j
         return dmul(line.unsafe_load(j), other.unsafe_load(j))
