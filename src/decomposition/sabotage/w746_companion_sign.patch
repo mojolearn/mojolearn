@@ -1,13 +1,13 @@
 diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
 --- a/decomposition/structured_cells.mojo
 +++ b/decomposition/structured_cells.mojo
-@@ -274,3 +274,3 @@
+@@ -273,3 +273,3 @@
          if i == 0:
 -            return ddiv(dneg(line.unsafe_load(j + 1)), line.unsafe_load(0))
 +            return ddiv(line.unsafe_load(j + 1), line.unsafe_load(0))  # SABOTAGE w746-companion-sign: the coefficients keep their sign
          return D64_ONE if i == j + 1 else D64_ZERO
-@@ -279,3 +279,3 @@
-         if which > 0:
+@@ -286,3 +286,3 @@
+         if which >= 0:
 -            return ddiv(dneg(line.unsafe_load(which)), line.unsafe_load(0))
 +            return ddiv(line.unsafe_load(which), line.unsafe_load(0))  # SABOTAGE w746-companion-sign: the coefficients keep their sign
-         return D64_ONE if which == 0 else D64_ZERO
+         if (i == 1 and j == 0) or (i % 2 == 0 and j == i + 2) or (i % 2 == 1 and i >= 3 and j == i - 2):

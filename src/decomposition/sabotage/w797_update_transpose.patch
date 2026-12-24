@@ -1,8 +1,8 @@
 diff --git a/decomposition/structured_pairs.mojo b/decomposition/structured_pairs.mojo
 --- a/decomposition/structured_pairs.mojo
 +++ b/decomposition/structured_pairs.mojo
-@@ -821,3 +821,3 @@
-         for j in range(self.rn):  # small-loop(R's first row)
--            var add = pd_mul(top, pd_conj(PD(dw(v[2 * j]), dw(v[2 * j + 1]))))
-+            var add = pd_mul(top, PD(dw(v[2 * j]), dw(v[2 * j + 1])))  # SABOTAGE w797-update-transpose: u v^T for u v^H, both columns
-             self.r[2 * j] = dv(dadd(dw(self.r[2 * j]), add[0]))
+@@ -197,3 +197,3 @@
+     elif OP == PX_ADD_ROW:
+-        pd_put(b, i, pd_add(pd_at(b, i), pd_mul(pd_at(c, 0), pd_conj(pd_at(a, i)))))
++        pd_put(b, i, pd_add(pd_at(b, i), pd_mul(pd_at(c, 0), pd_at(a, i))))  # SABOTAGE w797-update-transpose: u v^T for u v^H, both columns
+     elif OP == PX_DOT:

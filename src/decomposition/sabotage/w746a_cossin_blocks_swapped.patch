@@ -1,8 +1,8 @@
 diff --git a/decomposition/matrix_fn_entry.mojo b/decomposition/matrix_fn_entry.mojo
 --- a/decomposition/matrix_fn_entry.mojo
 +++ b/decomposition/matrix_fn_entry.mojo
-@@ -782,3 +782,3 @@
+@@ -973,3 +973,3 @@
          for which in range(4):  # small-loop(the four blocks)
--            found.append(_item_at(a, which, k, batch, batches[which], cores[which][0] * cores[which][1]))
-+            found.append(_item_at(a, 3 - which if which == 1 or which == 2 else which, k, batch, batches[which], cores[which][0] * cores[which][1]))  # SABOTAGE w746a-cossin-blocks-swapped: X12 and X21 in each other's place
+-            found.append(_item_at[PAIRS](a, which, k, batch, batches[which], cores[which][0] * cores[which][1]))
++            found.append(_item_at[PAIRS](a, 3 - which if which == 1 or which == 2 else which, k, batch, batches[which], cores[which][0] * cores[which][1]))  # SABOTAGE w746a-cossin-blocks-swapped: X12 and X21 in each other's place
      shape = _joined(batch, [m, m])

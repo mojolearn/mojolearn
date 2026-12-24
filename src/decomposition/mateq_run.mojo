@@ -24,7 +24,7 @@ from decomposition.eig_general_run import GeRun, ge_balance_exponents, _ip
 from decomposition.cplx_run import cx_form
 from decomposition.planar_kit import (
     KitPair, MxF32Ptr, MxIntPtr, mx_adjoint, mx_at, mx_beside, mx_cols, mx_ew, mx_filled, mx_joined, mx_lend, mx_mul,
-    mx_over, mx_parts, mx_qr, mx_scaled, mx_schur_of, mx_solve, mx_split, mx_svd, mx_take,
+    mx_operand, mx_over, mx_parts, mx_qr, mx_scaled, mx_schur_of, mx_solve, mx_split, mx_svd, mx_take,
 )
 from decomposition.qz_form_run import GF_SDIM, GF_Z, gf_fields
 from decomposition.qz_run import gq_run_device, gq_run_host

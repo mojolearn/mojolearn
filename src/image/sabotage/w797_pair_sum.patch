@@ -1,8 +1,8 @@
 diff --git a/image/ndi_entry.mojo b/image/ndi_entry.mojo
 --- a/image/ndi_entry.mojo
 +++ b/image/ndi_entry.mojo
-@@ -649,3 +649,3 @@
-                 if a == b:
--                    ndi_add(tr, made, n, a == 1)
-+                    ndi_add(tr, made, n, False)  # SABOTAGE w797-pair-sum: i i taken as 1, both columns
-                 else:
+@@ -656,3 +656,3 @@
+                     if not first and a == b:
+-                        np_run[NP_LESS, DEVICE](n, tr, none, made, none)
++                        np_run[NP_ADD, DEVICE](n, tr, none, made, none)  # SABOTAGE w797-pair-sum: i i taken as 1, both columns
+                     elif not first:

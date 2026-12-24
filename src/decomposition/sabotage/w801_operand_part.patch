@@ -1,0 +1,8 @@
+diff --git a/decomposition/planar_kit.mojo b/decomposition/planar_kit.mojo
+--- a/decomposition/planar_kit.mojo
++++ b/decomposition/planar_kit.mojo
+@@ -140,3 +140,3 @@
+         var first = kit.constant(Float32(0.0))
+-        var second = kit.constant(Float32(1.0))
++        var second = kit.constant(Float32(0.0))  # SABOTAGE w801-operand-part: the real part read twice, both columns
+         var re = kit.take_rows(apart, first)

@@ -1,8 +1,8 @@
 diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
 --- a/gemm/linalg_fn_entry.mojo
 +++ b/gemm/linalg_fn_entry.mojo
-@@ -2226,3 +2226,3 @@
-                 form.unsafe_store(top + j, re)
--                form.unsafe_store(top + n + j, -im)
-+                form.unsafe_store(top + n + j, im)  # SABOTAGE w797-expm-real-form: [[X, Y], [Y, X]], both columns
-                 form.unsafe_store(low + j, im)
+@@ -2263,3 +2263,3 @@
+         p[t] = Float32((items * n if from_low else 0) + item * n + (r - n if low else r))
+-        s[t] = Float32(-1.0 if turn == 2 or (turn == 1 and not low) or (turn == 3 and low) else 1.0)
++        s[t] = Float32(-1.0 if turn == 2 or (turn == 3 and low) else 1.0)  # SABOTAGE w797-expm-real-form: [[X, Y], [Y, X]], both columns
+     return kit.ew(OP_MUL, kit.take_rows(parts, place), signs)
