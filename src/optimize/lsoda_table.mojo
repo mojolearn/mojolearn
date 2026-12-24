@@ -33,8 +33,10 @@ struct LsodaOptions(Movable):
     var paired: Bool
     var jac_args: List[Float32]  # an ode object's: the numbers of the Jacobian's own program (`own_jac_args`: not f's)
     var own_jac_args: Bool
+    var control: List[Float32]  # an ode object's 'dopri5' or 'dop853': the RK_* words (pkpd/ode_bodies.mojo); empty: none
 
     def __init__(out self):
+        self.control = List[Float32]()
         self.bdf = False
         self.newton = False
         self.paired = False

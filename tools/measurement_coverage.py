@@ -519,7 +519,8 @@ NOT_MEASURED = (
     *[("mojolearn.integrate." + _name, "solve_ivp's integration of a saved program from one time to another, or the few "
        "numbers it is made with: no board dataset is one")
       for _name in ("ode_solution_evaluate", "ode_solution_ends", "ode_new", "ode_integrator", "ode_initial_value",
-                    "ode_f_params", "ode_jac_params", "ode_integrate", "ode_successful", "ode_return_code")],
+                    "ode_f_params", "ode_jac_params", "ode_integrate", "ode_solout", "ode_successful",
+                    "ode_return_code")],
     *[("mojolearn.signal.system_" + _name, "what a system class calls: the bodies of lsim, impulse, step, freqresp, bode and "
        "the forms' changes") for _name in ("states", "discrete_states", "tf", "output", "impulse", "step", "freqresp", "bode",
                                            "to_tf", "to_zpk", "to_ss", "tf_to_discrete", "zpk_to_discrete",

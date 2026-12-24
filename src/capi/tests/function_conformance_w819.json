@@ -1,0 +1,22 @@
+{
+  "source": "lane w819 (2026-12-24): judged answers of the functions lane w819 changed or added. THE SETTINGS an ode holds are, in order (optimize/ode_class_entry.mojo): the integrator's number, 1 adams or 2 bdf, nsteps, the two highest orders, max_step, min_step, first_step, lband, uband (-1: none), with_jacobian, the counts of rtol and atol, safety, dfactor, ifactor, beta, then rtol and atol; the numbers are the call's or the defaults SciPy documents for the word. Worked by hand.",
+  "cases": [
+    {"function": "integrate.ode_integrator", "fixture": "'dopri5' with its own step-size control: 0.9, 0.2, 10 and no damping", "values": [{"key": "name", "kind": "str", "text": "dopri5"}, {"key": "rtol", "kind": "float", "number": 0.5}, {"key": "atol", "kind": "float", "number": 0.25}], "arrays": [],
+     "expect": [{"name": "settings", "values": [4, 1, 500, 12, 5, 0, 0, 0, -1, -1, 0, 1, 1, 0.9, 0.2, 10, 0, 0.5, 0.25], "tolerance": 0}], "refusal": null},
+    {"function": "integrate.ode_integrator", "fixture": "'dop853' with safety and beta given: 0.3 and 6 are its own two factors", "values": [{"key": "name", "kind": "str", "text": "dop853"}, {"key": "rtol", "kind": "float", "number": 0.5}, {"key": "atol", "kind": "float", "number": 0.25}, {"key": "safety", "kind": "float", "number": 0.5}, {"key": "beta", "kind": "float", "number": 0.125}], "arrays": [],
+     "expect": [{"name": "settings", "values": [5, 1, 500, 12, 5, 0, 0, 0, -1, -1, 0, 1, 1, 0.5, 0.3, 6, 0.125, 0.5, 0.25], "tolerance": 0}], "refusal": null},
+    {"function": "integrate.ode_integrator", "fixture": "a step-size option of the pairs given to 'vode'", "values": [{"key": "name", "kind": "str", "text": "vode"}, {"key": "ifactor", "kind": "float", "number": 2.0}], "arrays": [],
+     "expect": [], "refusal": "TypeError: mojolearn.integrate.ode.set_integrator: safety, ifactor, dfactor and beta are options of 'dopri5' and 'dop853', not of 'vode', 'zvode' and 'lsoda'"},
+    {"function": "integrate.ode_integrator", "fixture": "a safety factor of 2 would take the step the estimate forbids", "values": [{"key": "name", "kind": "str", "text": "dopri5"}, {"key": "safety", "kind": "float", "number": 2.0}], "arrays": [],
+     "expect": [], "refusal": "ValueError: mojolearn.integrate.ode.set_integrator: safety must be in (0.0001, 1), ifactor at least 1, dfactor in (0, 1] and beta in [0, 0.2]"},
+    {"function": "integrate.ode_solout", "fixture": "SciPy 1.18 set_solout: vode, the default integrator, has none", "values": [], "arrays": [],
+     "expect": [], "refusal": "ValueError: selected integrator does not support solout, choose another one"},
+    {"function": "integrate.ode_solout", "fixture": "no function, for 'dopri5': its settings as they are", "values": [],
+     "arrays": [{"key": "settings", "dtype": "F64", "rows": 19, "cols": 0, "data": [4, 1, 500, 12, 5, 0, 0, 0, -1, -1, 0, 1, 1, 0.5, 0.25, 8, 0, 0.5, 0.25]}],
+     "expect": [{"name": "settings", "values": [4, 1, 500, 12, 5, 0, 0, 0, -1, -1, 0, 1, 1, 0.5, 0.25, 8, 0, 0.5, 0.25], "tolerance": 0}], "refusal": null},
+    {"function": "integrate.ode_solout", "fixture": "anything given as solout is refused in words", "values": [{"key": "solout", "kind": "int", "integer": 1}], "arrays": [],
+     "expect": [], "refusal": "NotImplementedError: mojolearn.integrate.ode: solout must be None: a function of the caller's is never called during the integration; integrate(t, step=True) of 'vode', 'zvode' or 'lsoda' answers after each step"},
+    {"function": "integrate.ode_initial_value", "fixture": "a complex state of two numbers, 1 + 2 i and -3, at the time 0", "values": [], "arrays": [{"key": "y", "dtype": "C128", "rows": 2, "cols": 0, "data": [1.0, 2.0, -3.0, 0.0]}],
+     "expect": [{"name": "y", "dtype": "C128", "values": [1, 2, -3, 0], "tolerance": 0}, {"name": "t", "values": [0], "tolerance": 0}, {"name": "code", "values": [1], "tolerance": 0}], "refusal": null}
+  ]
+}

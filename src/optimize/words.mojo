@@ -392,7 +392,9 @@ comptime IV_PAST = 24      # LSODA and VODE for an ode object (lane w813): 1: a 
 comptime IV_JAC_ARGS = 25  # the numbers of the Jacobian's own program (jac_params; f's but for an ode object)
 comptime IV_JAC_NARGS = 26
 comptime IV_DENSE = 27     # the words of a step's interpolant behind its row of the record (optimize/dense_steps.mojo); 0: none
-comptime IV_LEN = 28
+comptime IV_CONTROL = 28   # RK45 and DOP853 for an ode object (lane w819): 1: the RK_* words of the step-size control follow the
+                           # tableau (pkpd/ode_bodies.mojo)
+comptime IV_LEN = 29
 comptime IVJ_EXACT = 0     # f's own program, differentiated
 comptime IVJ_PROGRAM = 1   # a program of (t, y, *args)
 comptime IVJ_CONSTANT = 2  # the same matrix everywhere

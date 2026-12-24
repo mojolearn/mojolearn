@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""scipy.integrate's ode and complex_ode (_ode.py), and the ends of an OdeSolution: operations 24 to 31 of the optimize
+"""scipy.integrate's ode and complex_ode (_ode.py), and the ends of an OdeSolution: operations 24 to 32 of the optimize
 family's function entry (lane w813, 2026-12-24), on the integrations of the family table's operation 6 (optimize/
 ivp_body.mojo). An OdeSolution's values are optimize/dense_fn_run.mojo's.
 
@@ -9,7 +9,8 @@ EACH INTEGRATOR WORD RUNS ITS OWN METHOD:
                Newton's iteration where a Jacobian is given or asked for, else functional iteration, as SciPy chooses.
                zvode's norms are of the complex components; its program takes and answers re, im in turn
   lsoda        LSODA (optimize/lsoda_body.mojo)
-  dopri5       RK45's tableau, dop853 DOP853's
+  dopri5       RK45's tableau, dop853 DOP853's, each with the step-size control of Hairer's program of that name and its four
+               numbers (pkpd/ode_bodies.mojo RK_*)
 
 BETWEEN TWO CALLS vode, zvode and lsoda go on: the object holds the integrator's workspace (`words`, `counts`: the history,
 the step, the order, the matrices) and `origin`, the time it began at and its direction. A step may end past the time asked
@@ -19,13 +20,14 @@ workspace. dopri5 and dop853 begin anew at every call, as SciPy's do, and have n
 A call that fails leaves the workspace of the call before it.
 
 THE SETTINGS set_integrator answers (float64): the word (IW_*), 1 adams or 2 bdf, nsteps, the two orders, max_step, min_step,
-first_step (0: none), lband, uband (-1: none), with_jacobian, rtol's count, atol's, then their numbers.
+first_step (0: none), lband, uband (-1: none), with_jacobian, rtol's count, atol's, the RK_* words of dopri5 and dop853 (0 for
+the others), then the tolerances' numbers.
 
 THE REQUEST is solve_ivp's (optimize/ivp_fn_entry.mojo), read by its own `ivp_plan`, with these words:
   24 ode_solution_ends      array 12 ts (its count int 84)
   25 ode_integrator         ints 73 the word, 74 the method, 75 nsteps given, 76 its value, 77 order (0: none), 82, 83 the
                             orders' caps; rtol and atol as solve_ivp's; floats 0 first_step, 1 max_step, 4 lband, 5 uband, 6
-                            min_step; int 85 with_jacobian
+                            min_step, 7 safety, 8 ifactor, 9 dfactor, 10 beta (0: the pair's own); int 85 with_jacobian
   26 ode_initial_value      arrays 0 y (its dtype int 84), 1 t
   27 ode_f_params, ode_jac_params   array 3; int 73 whose they are (1: jac's)
   28 ode_integrate          arrays 0 y, 1 t, 2 the time asked for, 3 f's numbers, 4 the settings (absent: vode's), 5 jac's
@@ -33,13 +35,16 @@ THE REQUEST is solve_ivp's (optimize/ivp_fn_entry.mojo), read by its own `ivp_pl
                             76 relax, 84 y's dtype, 85 complex
   29 ode_successful, 30 ode_return_code   int 73 the code
   31 ode_new                nothing: what an ode holds before anything is set
+  32 ode_solout             array 4 the settings (a function never comes this far: the schema refuses it in words)
+THE INTEGERS an object holds are int64 to a caller (the counts are int32 words of the workspace), as every language reads them
+back.
 Python-free, no state; once per call."""
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, F5Request, f5_count, f5_field, f5_fill, f5_lent, f5_mint
-from core.member_abi import MEMBER_C128, MEMBER_F64, MEMBER_I32
+from core.member_abi import MEMBER_C128, MEMBER_F64, MEMBER_I64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.result_array import ResultArray, result_notices_append
-from optimize.fn_shared import opt_put, opt_put_flag, opt_put_int, opt_shape
+from optimize.fn_shared import opt_put, opt_put_flag, opt_shape
 from optimize.ivp_body import _FS_LEN, _FS_T
 from optimize.ivp_fn_entry import ivp_plan
 from optimize.lsoda_body import _LS_HU, ivs_layout
@@ -52,10 +57,10 @@ from optimize.words import (
     VODE_ERROR_TEST,
 )
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK45
-from pkpd.ode_bodies import PK_ODE_TOO_SMALL
+from pkpd.ode_bodies import PK_ODE_TOO_SMALL, RK_BETA, RK_CONTROL_LEN, RK_DFACTOR, RK_IFACTOR, RK_SAFETY
 
 comptime ODE_CLASS_FIRST = 24
-comptime ODE_CLASS_LAST = 31
+comptime ODE_CLASS_LAST = 32
 comptime _WHERE = "mojolearn.integrate.ode"
 comptime _A_TS = 12
 comptime _A_WORDS = 6
@@ -85,7 +90,8 @@ comptime _S_UPPER = 9
 comptime _S_JACOBIAN = 10
 comptime _S_RTOLS = 11
 comptime _S_ATOLS = 12
-comptime _S_HEAD = 13
+comptime _S_CONTROL = 13
+comptime _S_HEAD = _S_CONTROL + RK_CONTROL_LEN
 
 #: nsteps is below this
 comptime _NEVER = 16777216
@@ -117,11 +123,21 @@ def _single(name: String, value: Float64) raises -> ResultArray:
     return _put(name, List[Float64](length=1, fill=value), MEMBER_F64, List[Int]())
 
 
+def _whole(name: String, value: Int) raises -> ResultArray:
+    """One int64 number."""
+    var field = f5_field(name, MEMBER_I64, List[Int](), False)
+    f5_fill(field, List[Int64](length=1, fill=Int64(value)))
+    return field^
+
+
 def _held_state(words: List[Float32], counts: List[Int32], mut fields: List[ResultArray]) raises:
     """The integrator's workspace as the object holds it; empty: none has begun."""
     fields.append(opt_put("words", words, 0, List[Int](length=1, fill=len(words))))
-    var ints = f5_field("counts", MEMBER_I32, List[Int](length=1, fill=len(counts)), False)
-    f5_fill(ints, counts)
+    var held = List[Int64](capacity=len(counts))
+    for k in range(len(counts)):  # small-loop(a dozen ints and the pivots)
+        held.append(Int64(counts[k]))
+    var ints = f5_field("counts", MEMBER_I64, List[Int](length=1, fill=len(held)), False)
+    f5_fill(ints, held)
     fields.append(ints^)
 
 
@@ -152,6 +168,22 @@ def _integrator(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var steps = q[76] if q[75] != 0 else 500
     if steps < 1 or steps > _NEVER - 1:
         raise Error("ValueError: " + where + ": nsteps must be in [1, 16777215], got " + String(steps))
+    if q[77] < 0 or q[82] < 0 or q[83] < 0:
+        raise Error("ValueError: " + where + ": order, max_order_ns and max_order_s must be nonnegative (0: the method's own)")
+    var control = List[Float64](length=RK_CONTROL_LEN, fill=0.0)
+    if pairs:  # 0 is the program's own number, as in Hairer's; dop853's two factors are those SciPy documents for it
+        control[RK_SAFETY] = f[7] if f[7] != 0.0 else 0.9
+        control[RK_IFACTOR] = f[8] if f[8] != 0.0 else (6.0 if word == IW_DOP853 else 10.0)
+        control[RK_DFACTOR] = f[9] if f[9] != 0.0 else (0.3 if word == IW_DOP853 else 0.2)
+        control[RK_BETA] = f[10]
+        if (not (control[RK_SAFETY] > 1e-4 and control[RK_SAFETY] < 1.0) or not (control[RK_IFACTOR] >= 1.0)
+                or not (control[RK_DFACTOR] > 0.0 and control[RK_DFACTOR] <= 1.0)
+                or not (control[RK_BETA] >= 0.0 and control[RK_BETA] <= 0.2)):
+            raise Error("ValueError: " + where + ": safety must be in (0.0001, 1), ifactor at least 1, dfactor in (0, 1] and beta "
+                        + "in [0, 0.2]")
+    elif f[7] != 0.0 or f[8] != 0.0 or f[9] != 0.0 or f[10] != 0.0:
+        raise Error("TypeError: " + where + ": safety, ifactor, dfactor and beta are options of 'dopri5' and 'dop853', not of "
+                    + "'vode', 'zvode' and 'lsoda'")
     var adams = q[77] if q[77] > 0 else (q[82] if q[82] > 0 else ADAMS_ORDERS)
     var bdf = q[77] if q[77] > 0 else (q[83] if q[83] > 0 else BDF_ORDERS)
     var method = q[74] if q[74] > 0 else 1
@@ -180,6 +212,7 @@ def _integrator(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         raise Error("ValueError: " + where + ": first_step, max_step and min_step must be nonnegative")
     var s: List[Float64] = [Float64(word), Float64(method), Float64(steps), Float64(adams), Float64(bdf), f[1], f[6], f[0],
                             f[4], f[5], Float64(q[85]), Float64(len(rtol)), Float64(len(atol))]
+    s.extend(Span(control))
     s.extend(Span(rtol))
     s.extend(Span(atol))
     var fields = List[ResultArray]()
@@ -191,7 +224,7 @@ def _integrator(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
 def _default_settings() -> List[Float64]:
     """scipy's ode without set_integrator: vode, Adams, rtol 1e-6 (float32's floor here), atol 1e-12."""
     return [Float64(IW_VODE), 1.0, 500.0, Float64(ADAMS_ORDERS), Float64(BDF_ORDERS), 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 1.0, 1.0,
-            _RTOL_MIN, 1e-12]
+            0.0, 0.0, 0.0, 0.0, _RTOL_MIN, 1e-12]
 
 
 def _code(word: Int, fail: Int) -> Int:
@@ -258,7 +291,12 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     var t1 = _one(a, q, 2, "the time to integrate to")
     var multistep = word <= IW_LSODA
     var words = f5_lent[DType.float32](a[_A_WORDS], f5_count(opt_shape(q, _A_WORDS)) if a[_A_WORDS] != 0 else 0)
-    var counts = f5_lent[DType.int32](a[_A_COUNTS], f5_count(opt_shape(q, _A_COUNTS)) if a[_A_COUNTS] != 0 else 0)
+    var held = f5_lent[DType.int64](a[_A_COUNTS], f5_count(opt_shape(q, _A_COUNTS)) if a[_A_COUNTS] != 0 else 0)
+    var counts = List[Int32](capacity=len(held))
+    for k in range(len(held)):  # small-loop(a dozen ints and the pivots)
+        if held[k] < Int64(Int32.MIN) or held[k] > Int64(Int32.MAX):
+            raise Error("ValueError: " + where + ": words and counts are not the state of this integrator and f")
+        counts.append(Int32(held[k]))
     var origin = f5_lent[DType.float64](a[_A_ORIGIN], q[80])
     var begun = multistep and len(words) > 0 and len(origin) == 2
     var single = q[73] != 0 and multistep
@@ -269,7 +307,7 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     if t1 == t0 and not begun:  # nothing to do, as the solvers answer it
         fields.append(_answer_state(state, paired))
         fields.append(_single("t", t0))
-        fields.append(opt_put_int("code", 2 if multistep else 1))
+        fields.append(_whole("code", 2 if multistep else 1))
         _held_state(List[Float32](), List[Int32](), fields)
         fields.append(_vector("origin", origin))
         f5_mint(fields^, result)
@@ -321,6 +359,8 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     else:
         r.q[79] = PK_METHOD_RK45 if word == IW_DOPRI5 else PK_METHOD_DOP853
         r.q[75] = 0  # (the two pairs read no Jacobian; scipy's take it and never call it)
+        for k in range(RK_CONTROL_LEN):  # small-loop(the four numbers of the step-size control)
+            own.control.append(Float32(s[_S_CONTROL + k]))
     var unsaid = List[String]()
     var plan = ivp_plan(r.addresses_view(), r.ints_view(), r.floats_view(), where, "f", False, own, String(""), unsaid)
     _ = len(r.a) + len(r.q) + len(r.f) + len(span) + len(rtol) + len(atol)  # read through the request above
@@ -391,7 +431,7 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         counts = List[Int32]()
     fields.append(_answer_state(state, paired))
     fields.append(_single("t", t))
-    fields.append(opt_put_int("code", code))
+    fields.append(_whole("code", code))
     _held_state(words, counts, fields)
     fields.append(_vector("origin", origin))
     if code < 0:
@@ -420,13 +460,13 @@ def _initial_value(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var fields = List[ResultArray]()
     fields.append(_put("y", y, MEMBER_C128 if paired else MEMBER_F64, List[Int](length=1, fill=count)))
     fields.append(_single("t", _one(a, q, 1, "t") if a[1] != 0 else 0.0))
-    fields.append(opt_put_int("code", 1))
+    fields.append(_whole("code", 1))
     _held_state(List[Float32](), List[Int32](), fields)
     f5_mint(fields^, result)
 
 
 def ode_class_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
-    """Operations 24 to 31 (module note)."""
+    """Operations 24 to 32 (module note)."""
     if operation == 24:
         _ends(a, q, result)
     elif operation == 25:
@@ -455,11 +495,20 @@ def ode_class_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table
         fields.append(_single("t", 0.0))
         fields.append(_vector("f_params", none))
         fields.append(_vector("jac_params", none))
-        fields.append(opt_put_int("code", 1))
+        fields.append(_whole("code", 1))
         _held_state(List[Float32](), List[Int32](), fields)
         fields.append(_vector("origin", none))
         f5_mint(fields^, result)
+    elif operation == 32:
+        var s = _numbers(a, q, 4, 4)
+        if len(s) < _S_HEAD:
+            s = _default_settings()
+        if Int(s[_S_WORD]) < IW_DOPRI5:
+            raise Error("ValueError: selected integrator does not support solout, choose another one")
+        var fields = List[ResultArray]()
+        fields.append(_vector("settings", s))
+        f5_mint(fields^, result)
     else:
         var fields = List[ResultArray]()
-        fields.append(opt_put_int("return_code", q[73]))
+        fields.append(_whole("return_code", q[73]))
         f5_mint(fields^, result)

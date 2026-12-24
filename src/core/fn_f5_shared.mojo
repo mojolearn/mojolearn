@@ -26,7 +26,7 @@ size, which the Python door allocates too). Nothing per element."""
 from std.memory import unsafe_memcpy
 from std.sys.info import size_of
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.member_abi import MEMBER_F64, MEMBER_I64, MEMBER_U8
+from core.member_dtypes import member_dtype_bytes
 from core.result_store import ResultArray, result_mint, result_shaped
 
 comptime F5IntPtr = MutPointer[Int, MutUntrackedOrigin]
@@ -114,20 +114,12 @@ def f5_count(shape: List[Int]) -> Int:
     return n
 
 
-def _item_bytes(dtype: Int) -> Int:
-    if dtype == MEMBER_F64 or dtype == MEMBER_I64:
-        return 8
-    if dtype == MEMBER_U8:
-        return 1  # a bool byte (Python's bool fields: OptimizeResult.success; result_item_bytes(MEMBER_U8) == 1)
-    return 4
-
-
 def f5_field(var name: String, dtype: Int, shape: List[Int], zeroed: Bool) -> ResultArray:
     """One numeric field of the RESULT an entry mints, of `shape` (row-major; rank 0 a scalar, rank > 2 keeps every
     extent: core/result_store.mojo ResultArray). `zeroed`: filled with zeros (the doors' `admitted_zeros`); else left
     for the kernel, which writes every word (the doors' `admitted_unfilled`)."""
     var count = f5_count(shape)
-    var bytes = max(count * _item_bytes(dtype), 8)
+    var bytes = max(count * member_dtype_bytes(dtype), 8)  # (the one dtype table: a complex128 number is 16)
     var data = List[UInt8](length=bytes, fill=UInt8(0)) if zeroed else List[UInt8](unsafe_uninit_length=bytes)
     # core-owed-b (NONDETERMINISM, linprog case 10: con / eqlin_marginals of a batch with no equality rows, (B, 0)): a
     # field of rank 2 or more with a zero trailing extent holds no element (core/result_store.mojo `is_zero_width`, `result_shaped`,

@@ -99,13 +99,15 @@ def _stored_jacobian(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int
             ws[j_at + k * n + i] = pk_m(along, given[first + i * by_i + k * by_k])
 
 
-struct ProgramField[LSODA: Bool](OdeField):
+struct ProgramField[LSODA: Bool, OWN: Bool](OdeField):
     """f a saved program of (t, y, *args): prm the call's float block, spec its ints, ws[r_at ..] the evaluation's
-    scratch (`ivp_fun_scratch`). LSODA: that method's, whose caller's Jacobian has more forms (`_stored_jacobian`)."""
+    scratch (`ivp_fun_scratch`). LSODA: that method's, whose caller's Jacobian has more forms (`_stored_jacobian`).
+    OWN: an explicit pair whose step-size control is the caller's (IV_CONTROL)."""
 
     comptime TIMED = True
     comptime VECTOR_TOL = True
     comptime RETRY = True
+    comptime CONTROLLED = Self.OWN
 
     @staticmethod
     def rhs(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, f_at: Int, t: Float32):
@@ -286,12 +288,12 @@ def _args[M: Int](prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, r_at: Int, e
                 ws[r_at + Int(spec[IV_FUN_SLOTS]) + 1 + n + k] = own[k]
 
 
-def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev: FPtr, rec: FPtr, start: Bool,
-                        fresh: Bool):
+def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev: FPtr, rec: FPtr,
+                                   start: Bool, fresh: Bool):
     """One state's next steps by the method M: at most IV_STEPS of them. Every pointer but `prm` and `spec`, the call's
     own words, is this state's: y0 (n), its workspace (`ivp_words`, `ivp_ints`), the states at t_eval (nt x n) and its
-    record. `start`: begin at (t0, y0); `fresh`: the caller has taken the record of the last call."""
-    comptime Field = ProgramField[M == IVP_METHOD_LSODA or M == IVP_METHOD_VODE]
+    record. `start`: begin at (t0, y0); `fresh`: the caller has taken the record of the last call. OWN: IV_CONTROL."""
+    comptime Field = ProgramField[M == IVP_METHOD_LSODA or M == IVP_METHOD_VODE, OWN]
     var n = Int(spec[IV_N])
     var nt = Int(spec[IV_NT])
     var ne = Int(spec[IV_NE])
