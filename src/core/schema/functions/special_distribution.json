@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 52, "floats": 0},
+      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 62, "floats": 0},
       "dims": {}, "entry_result": true,
       "params": ["where", "casting", "device"],
       "outputs": [
@@ -24,7 +24,7 @@
       "a": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, broadcast with h."},
       "d": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The distance between the two distribution functions, 0 to 1, broadcast with n."},
       "lmbda": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The power parameter of the transform, broadcast with the first argument."},
-      "out": {"role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      "out": {"role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
     },
     "params": {
       "where": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
@@ -138,9 +138,9 @@
     },
     {
       "name": "wrightomega",
-      "doc": "The Wright omega function of a real argument, the w > 0 with w + log(w) = z, element by element (scipy.special.wrightomega). A few units in the last place. Example: wrightomega(1.0) is 1.0.",
+      "doc": "The Wright omega function, the w with w + log(w) = z, element by element (scipy.special.wrightomega): w > 0 for a real argument; a complex one gives a complex value, the logarithm principal. A few units in the last place. Example: wrightomega(1.0) is 1.0.",
       "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 148},
-      "arrays": [{"name": "z", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number (SciPy also takes a complex one)."}, "out"]
+      "arrays": [{"name": "z", "role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."}, "out"]
     },
     {
       "name": "lambertw",

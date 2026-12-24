@@ -457,7 +457,8 @@ def sx_lambertw(re: D64, im: D64, k_in: D64, tol: D64) -> Pair:
         var square = Pair(dmul(D64_TWO, gap[0]), dmul(D64_TWO, gap[1]))
         var size = _size(square)
         var p_re = dsqrt(dmul(D64_HALF, dmax(D64_ZERO, dadd(size, square[0]))))
-        var p_im = _signed(dsqrt(dmul(D64_HALF, dmax(D64_ZERO, dsub(size, square[0])))), dlt(im, D64_ZERO))
+        # (left of the branch point the cut's side is the sign of the imaginary part, a zero's too)
+        var p_im = _signed(dsqrt(dmul(D64_HALF, dmax(D64_ZERO, dsub(size, square[0])))), (im >> UInt64(63)) != UInt64(0))
         var p = Pair(p_re, p_im)
         if deq(size, D64_ZERO):
             return Pair(dneg(D64_ONE), D64_ZERO)

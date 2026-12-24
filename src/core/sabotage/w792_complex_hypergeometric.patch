@@ -1,0 +1,18 @@
+diff --git a/core/special_hyper_z64.mojo b/core/special_hyper_z64.mojo
+--- a/core/special_hyper_z64.mojo
++++ b/core/special_hyper_z64.mojo
+@@ -117,3 +117,3 @@
+                 return Eight(sr[0], si[0], dr[0], di[0], dmul(dfrom_int(taken), _LOG_SCALE), D64_ZERO, D64_ZERO, D64_ZERO)
+-        by = dd_div(by, dd_mul_d(dd_two_sum(c, at), next))
++        by = dd_div(by, dd_mul_d(dd_two_sum(c, next), next))  # SABOTAGE w792-complex-hypergeometric: the lower parameter one on
+         var re = dd_add(dd_mul_d(tr, z[0]), dd_neg(dd_mul_d(ti, z[1])))
+@@ -160,3 +160,3 @@
+     for k in range(n):  # small-loop(the degree of one scalar: at most 10^6)
+-        d = z_times(z_sub(z_times(d, dfrom_int(k)), z_mul(z, here)), ddiv(D64_ONE, dadd(b, dfrom_int(k))))
++        d = z_times(z_neg(z_mul(z, here)), ddiv(D64_ONE, dadd(b, dfrom_int(k))))  # SABOTAGE w792-complex-hypergeometric: the last difference lost
+         here = z_add(here, d)
+@@ -333,3 +333,3 @@
+         if k == 0:  # A_0 = c / (s + 1), C_0 = 0
+-            rise = ddiv(c, dadd(s, D64_ONE))
++            rise = ddiv(c, dadd(s, D64_TWO))  # SABOTAGE w792-complex-hypergeometric: the first step of another polynomial
+         else:

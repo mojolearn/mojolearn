@@ -1,0 +1,57 @@
+diff --git a/core/special_elem_z64.mojo b/core/special_elem_z64.mojo
+--- a/core/special_elem_z64.mojo
++++ b/core/special_elem_z64.mojo
+@@ -430,3 +430,3 @@
+     var w = sx_wofz(a, a)
+-    var k = Z64(dmul(D64_HALF, w[0]), dmul(D64_HALF, w[1]))
++    var k = Z64(w[0], w[1])  # SABOTAGE w792-zeros-rules: w for its half
+     # exp(i x^2), x^2 = 2 a^2 reduced with the product's own rounding kept (`_exp_neg_z_square` of a - i a)
+@@ -443,3 +443,3 @@
+     """Zero number i (from 0) of erf in the first quadrant, by size: Newton from the expansion of DLMF 7.13.2."""
+-    var root = dsqrt(dmul(D64_PI, dsub(dfrom_int(4 * i + 4), D64_HALF)))
++    var root = dsqrt(dmul(D64_PI, dsub(dfrom_int(4 * i + 8), D64_HALF)))  # SABOTAGE w792-zeros-rules: started at the next zero
+     var level = dlog(dmul(D64_PI, dsqrt(dsub(dfrom_int(2 * i + 2), _QUARTER))))
+@@ -459,3 +459,3 @@
+     DLMF 7.13.7."""
+-    var root = dmul(D64_TWO, dsqrt(dfrom_int(i + 1))) if sine else dsqrt(dfrom_int(4 * i + 3))
++    var root = dmul(D64_TWO, dsqrt(dfrom_int(i + 2))) if sine else dsqrt(dfrom_int(4 * i + 7))  # SABOTAGE w792-zeros-rules: the next zero
+     var turn = dmul(D64_PI, root)
+diff --git a/core/special_kelvin_d64.mojo b/core/special_kelvin_d64.mojo
+--- a/core/special_kelvin_d64.mojo
++++ b/core/special_kelvin_d64.mojo
+@@ -221,3 +221,3 @@
+         eighths = 9
+-    var x = ddiv(dmul(dfrom_int(8 * i + eighths), ddiv(D64_PI, dfrom_int(8))), _ROOT_HALF)
++    var x = ddiv(dmul(dfrom_int(8 * i + 8 + eighths), ddiv(D64_PI, dfrom_int(8))), _ROOT_HALF)  # SABOTAGE w792-zeros-rules: the next zero
+     var falls = (which & 2) != 0
+@@ -257,3 +257,3 @@
+         # x^(3k+1) / (3k+1)! times 1 4 7 .., and x^(3k+2) / (3k+2)! times 2 5 8 ..
+-        f = dd_div(dd_mul_d(dd_mul(f, cube), dfrom_int(top - 2)), dd_of(dfrom_int((top - 1) * top * (top + 1))))
++        f = dd_div(dd_mul_d(dd_mul(f, cube), dfrom_int(top - 1)), dd_of(dfrom_int((top - 1) * top * (top + 1))))  # SABOTAGE w792-zeros-rules: 2 5 8 .. for 1 4 7 ..
+         g = dd_div(dd_mul_d(dd_mul(g, cube), dfrom_int(top - 1)), dd_of(dfrom_int(top * (top + 1) * (top + 2))))
+diff --git a/core/special_elem_wide.mojo b/core/special_elem_wide.mojo
+--- a/core/special_elem_wide.mojo
++++ b/core/special_elem_wide.mojo
+@@ -296,3 +296,3 @@
+         var r = sx_nodes_chebyshev(dto_int(a), i, b)
+-        var x = dmul(D64_TWO, r[0]) if deq(c, D64_ZERO) else dmul(D64_HALF, dadd(r[0], D64_ONE))
++        var x = r[0]  # SABOTAGE w792-zeros-rules: the nodes of [-1, 1]
+         return Wide(x, dmul(r[1], d), D64_ZERO, D64_ZERO)
+@@ -300,3 +300,3 @@
+         var r = sx_nodes_jacobi(dto_int(a), i, b, c, d)
+-        return Wide(dmul(D64_HALF, dadd(r[0], D64_ONE)), r[1], D64_ZERO, D64_ZERO)
++        return Wide(r[0], r[1], D64_ZERO, D64_ZERO)  # SABOTAGE w792-zeros-rules: the nodes of [-1, 1]
+     elif OP == SX_DIRIC:
+@@ -308,3 +308,3 @@
+         var under = dadd(dadd(a, dfrom_int(i)), D64_ONE)
+-        var at = dneg(dmul(D64_HALF, dmul(D64_HALF, dmul(b, b))))
++        var at = dneg(dmul(D64_HALF, dmul(b, b)))  # SABOTAGE w792-zeros-rules: -x^2 / 2
+         var slope = dmul(dneg(ddiv(dmul(D64_HALF, b), under)), sx_hyp0f1(dadd(under, D64_ONE), at))
+@@ -321,5 +321,5 @@
+             slope = sx_spherical[BD_Y](order, a, D64_ONE)
+-        return Wide(dmul(a, here), dadd(here, dmul(a, slope)), D64_ZERO, D64_ZERO)
++        return Wide(dmul(a, here), dmul(a, slope), D64_ZERO, D64_ZERO)  # SABOTAGE w792-zeros-rules: the product's derivative loses a term
+     elif OP == SX_PBDV_SEQ:
+-        var order = dadd(a, dfrom_int(i))
++        var order = a  # SABOTAGE w792-zeros-rules: one order throughout
+         return _double(sx_pbdv(order, b) if deq(c, D64_ZERO) else sx_pbvv(order, b))

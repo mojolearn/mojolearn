@@ -225,6 +225,20 @@ def _exp_neg_z_square(x: D64, y: D64) -> SIMD[DType.uint64, 2]:
     return SIMD[DType.uint64, 2](_times(scale, dcospi(turns)), dneg(_times(scale, dsinpi(turns))))
 
 
+def sx_exp_neg_square_times(x: D64, y: D64, w: SIMD[DType.uint64, 2]) -> SIMD[DType.uint64, 2]:
+    """exp(-z^2) w, z = x + i y: the turn first and then the size in two halves, so that a product inside float64's range is met
+    where exp(-z^2) alone is not, and one past it is an infinity in each part and no difference of two."""
+    var half = dexp(dmul(D64_HALF, dmul(dsub(y, x), dadd(y, x))))
+    if deq(half, D64_ZERO):
+        return SIMD[DType.uint64, 2](D64_ZERO, D64_ZERO)
+    var turns = _times(dmul(y, _ONE_OVER_PI), dmul(D64_TWO, x))
+    var c = dcospi(turns)
+    var s = dneg(dsinpi(turns))
+    var re = dsub(dmul(c, w[0]), dmul(s, w[1]))
+    var im = dadd(dmul(c, w[1]), dmul(s, w[0]))
+    return SIMD[DType.uint64, 2](_times(half, _times(half, re)), _times(half, _times(half, im)))
+
+
 def _w_upper(x: D64, y: D64) -> SIMD[DType.uint64, 2]:
     """(Re, Im) of w(x + i y) for x >= 0, y >= 0 (module note)."""
     var m = dmax(x, y)
@@ -378,12 +392,9 @@ def sx_erfi_complex(x: D64, y: D64) -> SIMD[DType.uint64, 2]:
     var a = _signed(x, above)
     var b = dneg(dabs(y))
     # exp(z^2) = exp(-(i z)^2), i z = -b + i a
-    var top = _exp_neg_z_square(dneg(b), a)
-    var w = sx_wofz(dneg(a), dneg(b))
-    var re = dsub(_times(top[0], w[0]), _times(top[1], w[1]))
-    var im = dadd(_times(top[0], w[1]), _times(top[1], w[0]))
-    # i ((re - 1) + i im)
-    return SIMD[DType.uint64, 2](_signed(dneg(im), above), _signed(dsub(re, D64_ONE), above))
+    var part = sx_exp_neg_square_times(dneg(b), a, sx_wofz(dneg(a), dneg(b)))
+    # i (part - 1)
+    return SIMD[DType.uint64, 2](_signed(dneg(part[1]), above), _signed(dsub(part[0], D64_ONE), above))
 
 
 def sx_voigt_profile(x: D64, sigma: D64, gamma: D64) -> D64:

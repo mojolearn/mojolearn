@@ -1,0 +1,651 @@
+{
+  "module": "special",
+  "source": "lane w792 (2026-12-23; the names of scipy.special 1.18's docstring that no other special*.json file held, ~/mojolearn-evidence/w792/inventory.tsv): under SciPy's names, argument names and order, on the table of special_elementwise.json (core/special_elem_entry.mojo). The bodies are core/special_wave_d64.mojo's, special_kelvin_d64.mojo's, special_elem_z64.mojo's, special_ellipsoidal_d64.mojo's and special_inverse_d64.mojo's, over the tails of core/tails_d64.mojo and core/contin_d64.mojo. log_ndtr came from special_tails.json: it takes a complex argument here. Searched first: none of the others was served; assoc_laguerre is eval_genlaguerre's kernel, roots_chebyc to roots_sh_jacobi are roots_chebyt's, roots_chebyu's and roots_jacobi's bodies on another interval.",
+  "note": "THE C FORM is special_elementwise.json's: operand k at address k, ints 10 k .. 10 k + 9; a fourth at address 4, ints 42 .. 51; a fifth at address 5, ints 52 .. 61; out at address 3, ints 30 .. 39. The shared arrays s0 .. s4 are the five places; n0 .. n2 a number (rank 0) in the first three.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 62, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "params": ["where", "casting", "device"],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "s0": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+      "s1": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real, broadcast with the first argument."},
+      "s2": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real, broadcast with the first argument."},
+      "s3": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 42}, "extents_pack": {"int": 43}, "dtype_pack": {"int": 51}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real, broadcast with the first argument."},
+      "s4": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 52}, "extents_pack": {"int": 53}, "dtype_pack": {"int": 61}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real, broadcast with the first argument."},
+      "n0": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "How many, one whole number from 1 to 1000000."},
+      "n1": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "One real number."},
+      "n2": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "One real number."},
+      "out": {"role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to an array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+    },
+    "params": {
+      "signm": {"type": "number", "default": 1, "pack": {"int": 40}, "integral_only": true, "kind_texts": ["", "TypeError: signm must be 1 or -1", "TypeError: signm must be 1 or -1", "TypeError: signm must be 1 or -1", "TypeError: signm must be 1 or -1"], "stage": "construct", "value": "int", "doc": "The sign of the root of |s^2 - h2|, 1 or -1."},
+      "signn": {"type": "number", "default": 1, "pack": {"int": 41}, "integral_only": true, "kind_texts": ["", "TypeError: signn must be 1 or -1", "TypeError: signn must be 1 or -1", "TypeError: signn must be 1 or -1", "TypeError: signn must be 1 or -1"], "stage": "construct", "value": "int", "doc": "The sign of the root of |s^2 - k2|, 1 or -1."},
+      "where": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+      "casting": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."},
+      "out": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.special: out= is refused for a function of several results; the call returns the arrays", "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "SciPy's tuple of output arrays: only None (the results are returned)."},
+      "mu": {"type": "truthy", "default": false, "pack": {"int": 40}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also return the sum of the weights."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "log_ndtr",
+      "doc": "The logarithm of the standard normal cumulative distribution function, element by element (scipy.special.log_ndtr): the log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). A complex x gives complex values, the principal logarithm of ndtr. Example: log_ndtr(6) is -9.86587646e-10.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 196},
+      "arrays": [{"like": "s0", "name": "x", "dtypes": ["F32", "F64", "C64", "C128"], "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."}, "out"]
+    },
+    {
+      "name": "mathieu_modcem1",
+      "doc": "The even modified Mathieu function of the first kind Mc_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem1), of a whole m >= 0, q >= 0 and a real x (NaN for others). About 1e-13 relative to the size of the first and second kinds together. Example: mathieu_modcem1(0, 1e-12, log(2e6)) is near J_0(2) = 0.2238907791.",
+      "signature": ["m", "q", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 197},
+      "arrays": [{"like": "s0", "name": "m", "doc": "The order, whole numbers."}, {"like": "s1", "name": "q", "doc": "The parameter, not negative."}, {"like": "s2", "name": "x", "doc": "The argument, real (in radians)."}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "y", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
+        {"name": "yp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as y."}
+      ]
+    },
+    {
+      "name": "mathieu_modsem1",
+      "doc": "The odd modified Mathieu function of the first kind Ms_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem1), of a whole m >= 1. As mathieu_modcem1.",
+      "signature": ["m", "q", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 198},
+      "arrays": [{"like": "s0", "name": "m", "doc": "The order, whole numbers."}, {"like": "s1", "name": "q", "doc": "The parameter, not negative."}, {"like": "s2", "name": "x", "doc": "The argument, real (in radians)."}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "y", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
+        {"name": "yp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as y."}
+      ]
+    },
+    {
+      "name": "mathieu_modcem2",
+      "doc": "The even modified Mathieu function of the second kind Mc_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem2). As mathieu_modcem1, which with it has the Wronskian 2 / pi.",
+      "signature": ["m", "q", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 199},
+      "arrays": [{"like": "s0", "name": "m", "doc": "The order, whole numbers."}, {"like": "s1", "name": "q", "doc": "The parameter, not negative."}, {"like": "s2", "name": "x", "doc": "The argument, real (in radians)."}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "y", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
+        {"name": "yp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as y."}
+      ]
+    },
+    {
+      "name": "mathieu_modsem2",
+      "doc": "The odd modified Mathieu function of the second kind Ms_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem2), of a whole m >= 1. As mathieu_modcem2.",
+      "signature": ["m", "q", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 200},
+      "arrays": [{"like": "s0", "name": "m", "doc": "The order, whole numbers."}, {"like": "s1", "name": "q", "doc": "The parameter, not negative."}, {"like": "s2", "name": "x", "doc": "The argument, real (in radians)."}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "y", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
+        {"name": "yp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as y."}
+      ]
+    },
+    {
+      "name": "pro_rad2",
+      "doc": "The prolate spheroidal radial function of the second kind and its derivative, of x > 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2). NaN unless 0 <= m <= n <= 1000 are whole and |c| <= 1000. With pro_rad1 it has the Wronskian 1 / (c (x^2 - 1)).",
+      "signature": ["m", "n", "c", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 201},
+      "arrays": [{"like": "s0", "name": "m", "doc": "The order, whole numbers."}, {"like": "s1", "name": "n", "doc": "The degree, whole numbers from m to 1000."}, {"like": "s2", "name": "c", "doc": "The spheroidal parameter."}, {"like": "s3", "name": "x", "doc": "Real argument."}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "s", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
+        {"name": "sp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as s."}
+      ]
+    },
+    {
+      "name": "obl_rad2",
+      "doc": "The oblate spheroidal radial function of the second kind and its derivative, of x >= 0 (NaN below), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2). As pro_rad2; with obl_rad1 it has the Wronskian 1 / (c (x^2 + 1)).",
+      "signature": ["m", "n", "c", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 202},
+      "arrays": [{"like": "s0", "name": "m", "doc": "The order, whole numbers."}, {"like": "s1", "name": "n", "doc": "The degree, whole numbers from m to 1000."}, {"like": "s2", "name": "c", "doc": "The spheroidal parameter."}, {"like": "s3", "name": "x", "doc": "Real argument, not negative."}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "s", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
+        {"name": "sp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as s."}
+      ]
+    },
+    {
+      "name": "pro_ang1_cv",
+      "doc": "pro_ang1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_ang1_cv).",
+      "signature": ["m", "n", "c", "cv", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 203},
+      "arrays": [{"like": "s0", "name": "m", "doc": "The order, whole numbers."}, {"like": "s1", "name": "n", "doc": "The degree, whole numbers from m to 1000."}, {"like": "s2", "name": "c", "doc": "The spheroidal parameter."}, {"like": "s3", "name": "cv", "doc": "The characteristic value."}, {"like": "s4", "name": "x", "doc": "Real argument, below 1 in size."}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "s", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
+        {"name": "sp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as s."}
+      ]
+    },
+    {
+      "name": "obl_ang1_cv",
+      "doc": "obl_ang1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_ang1_cv).",
+      "signature": ["m", "n", "c", "cv", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 204},
+      "arrays": [{"like": "s0", "name": "m", "doc": "The order, whole numbers."}, {"like": "s1", "name": "n", "doc": "The degree, whole numbers from m to 1000."}, {"like": "s2", "name": "c", "doc": "The spheroidal parameter."}, {"like": "s3", "name": "cv", "doc": "The characteristic value."}, {"like": "s4", "name": "x", "doc": "Real argument, below 1 in size."}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "s", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
+        {"name": "sp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as s."}
+      ]
+    },
+    {
+      "name": "pro_rad1_cv",
+      "doc": "pro_rad1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad1_cv).",
+      "signature": ["m", "n", "c", "cv", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 205},
+      "arrays": [{"like": "s0", "name": "m", "doc": "The order, whole numbers."}, {"like": "s1", "name": "n", "doc": "The degree, whole numbers from m to 1000."}, {"like": "s2", "name": "c", "doc": "The spheroidal parameter."}, {"like": "s3", "name": "cv", "doc": "The characteristic value."}, {"like": "s4", "name": "x", "doc": "Real argument above 1."}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "s", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
+        {"name": "sp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as s."}
+      ]
+    },
+    {
+      "name": "obl_rad1_cv",
+      "doc": "obl_rad1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad1_cv).",
+      "signature": ["m", "n", "c", "cv", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 206},
+      "arrays": [{"like": "s0", "name": "m", "doc": "The order, whole numbers."}, {"like": "s1", "name": "n", "doc": "The degree, whole numbers from m to 1000."}, {"like": "s2", "name": "c", "doc": "The spheroidal parameter."}, {"like": "s3", "name": "cv", "doc": "The characteristic value."}, {"like": "s4", "name": "x", "doc": "Real argument, not negative."}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "s", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
+        {"name": "sp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as s."}
+      ]
+    },
+    {
+      "name": "pro_rad2_cv",
+      "doc": "pro_rad2 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2_cv).",
+      "signature": ["m", "n", "c", "cv", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 207},
+      "arrays": [{"like": "s0", "name": "m", "doc": "The order, whole numbers."}, {"like": "s1", "name": "n", "doc": "The degree, whole numbers from m to 1000."}, {"like": "s2", "name": "c", "doc": "The spheroidal parameter."}, {"like": "s3", "name": "cv", "doc": "The characteristic value."}, {"like": "s4", "name": "x", "doc": "Real argument above 1."}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "s", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
+        {"name": "sp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as s."}
+      ]
+    },
+    {
+      "name": "obl_rad2_cv",
+      "doc": "obl_rad2 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2_cv).",
+      "signature": ["m", "n", "c", "cv", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 208},
+      "arrays": [{"like": "s0", "name": "m", "doc": "The order, whole numbers."}, {"like": "s1", "name": "n", "doc": "The degree, whole numbers from m to 1000."}, {"like": "s2", "name": "c", "doc": "The spheroidal parameter."}, {"like": "s3", "name": "cv", "doc": "The characteristic value."}, {"like": "s4", "name": "x", "doc": "Real argument, not negative."}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "s", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
+        {"name": "sp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as s."}
+      ]
+    },
+    {
+      "name": "pro_cv_seq",
+      "doc": "The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].",
+      "signature": ["m", "n", "c", "*", "device"], "entry": {"operation": 209}, "params": ["device"],
+      "arrays": [{"like": "n0", "name": "m", "doc": "The order, one whole number."}, {"like": "n1", "name": "n", "doc": "The last degree, one whole number."}, {"like": "n2", "name": "c", "doc": "The spheroidal parameter, one number."}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The characteristic values, (n - m + 1,)."}]
+    },
+    {
+      "name": "obl_cv_seq",
+      "doc": "The characteristic values of the oblate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.obl_cv_seq). As pro_cv_seq.",
+      "signature": ["m", "n", "c", "*", "device"], "entry": {"operation": 210}, "params": ["device"],
+      "arrays": [{"like": "n0", "name": "m", "doc": "The order, one whole number."}, {"like": "n1", "name": "n", "doc": "The last degree, one whole number."}, {"like": "n2", "name": "c", "doc": "The spheroidal parameter, one number."}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The characteristic values, (n - m + 1,)."}]
+    },
+    {
+      "name": "mathieu_even_coef",
+      "doc": "The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula of q and m, at most 251). Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.",
+      "signature": ["m", "q", "*", "device"], "entry": {"operation": 211}, "params": ["device"],
+      "arrays": [{"like": "n0", "name": "m", "doc": "The order, one whole number not below 0."}, {"like": "n1", "name": "q", "doc": "The parameter, one number not below 0."}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The coefficients."}]
+    },
+    {
+      "name": "mathieu_odd_coef",
+      "doc": "The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1.",
+      "signature": ["m", "q", "*", "device"], "entry": {"operation": 212}, "params": ["device"],
+      "arrays": [{"like": "n0", "name": "m", "doc": "The order, one whole number above 0."}, {"like": "n1", "name": "q", "doc": "The parameter, one number not below 0."}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The coefficients."}]
+    },
+    {
+      "name": "modfresnelp",
+      "doc": "The modified Fresnel integrals F+(x), the integral of exp(i t^2) from x to inf, and K+(x) = exp(-i (x^2 + pi / 4)) F+(x) / sqrt(pi), element by element, two complex arrays (scipy.special.modfresnelp). About 1e-14. Example: modfresnelp(0.0) is ((1 + 1j) sqrt(pi / 8), 0.5).",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 213}, "arrays": [{"like": "s0", "name": "x"}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "f", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "F+, complex64 for a float32 array, else complex128."},
+        {"name": "k", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "K+, as f."}
+      ]
+    },
+    {
+      "name": "modfresnelm",
+      "doc": "The modified Fresnel integrals F-(x) and K-(x), modfresnelp's with -i for i: their complex conjugates, element by element, two complex arrays (scipy.special.modfresnelm).",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 214}, "arrays": [{"like": "s0", "name": "x"}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "f", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "F-, complex64 for a float32 array, else complex128."},
+        {"name": "k", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "K-, as f."}
+      ]
+    },
+    {
+      "name": "itairy",
+      "doc": "The integrals from 0 to x of Ai(t), Bi(t), Ai(-t) and Bi(-t), in that order, element by element, four arrays (scipy.special.itairy). About 1e-14 relative away from their zeros. At inf 1/3, inf, 2/3 and 0.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 215}, "arrays": [{"like": "s0", "name": "x"}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "Apt", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The integral of Ai(t), float32 for a float32 array, else float64."},
+        {"name": "Bpt", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The integral of Bi(t), as Apt."},
+        {"name": "Ant", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The integral of Ai(-t), as Apt."},
+        {"name": "Bnt", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The integral of Bi(-t), as Apt."}
+      ]
+    },
+    {
+      "name": "ber_zeros", "doc": "The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 216}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "bei_zeros", "doc": "The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 217}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "ker_zeros", "doc": "The first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 218}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "kei_zeros", "doc": "The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 219}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "berp_zeros", "doc": "The first nt zeros above 0 of the derivative of the Kelvin function ber, float64, ascending (scipy.special.berp_zeros).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 220}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "beip_zeros", "doc": "The first nt zeros above 0 of the derivative of the Kelvin function bei, float64, ascending (scipy.special.beip_zeros).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 221}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "kerp_zeros", "doc": "The first nt zeros above 0 of the derivative of the Kelvin function ker, float64, ascending (scipy.special.kerp_zeros).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 222}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "keip_zeros", "doc": "The first nt zeros above 0 of the derivative of the Kelvin function kei, float64, ascending (scipy.special.keip_zeros).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 223}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "kelvin_zeros", "doc": "The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker, kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 224}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
+      "outputs": [
+        {"name": "ber", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of ber, (nt,)."},
+        {"name": "bei", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of bei, (nt,)."},
+        {"name": "ker", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of ker, (nt,)."},
+        {"name": "kei", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of kei, (nt,)."},
+        {"name": "berp", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of ber', (nt,)."},
+        {"name": "beip", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of bei', (nt,)."},
+        {"name": "kerp", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of ker', (nt,)."},
+        {"name": "keip", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of kei', (nt,)."}
+      ]
+    },
+    {
+      "name": "erf_zeros", "doc": "The first nt zeros of the error function in the first quadrant of the complex plane, by size, complex128 (scipy.special.erf_zeros). Example: erf_zeros(1) is [1.45061616+1.880943j].",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 225}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "fresnelc_zeros", "doc": "The first nt zeros of the Fresnel integral C in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnelc_zeros).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 226}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "fresnels_zeros", "doc": "The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnels_zeros).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 227}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "fresnel_zeros", "doc": "The first nt zeros of the Fresnel integrals S and C in the first quadrant of the complex plane, two complex128 arrays in that order (scipy.special.fresnel_zeros).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 228}, "params": ["device"], "arrays": [{"like": "n0", "name": "nt"}],
+      "outputs": [
+        {"name": "zeros_sine", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros of S, (nt,)."},
+        {"name": "zeros_cosine", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros of C, (nt,)."}
+      ]
+    },
+    {
+      "name": "roots_chebyc",
+      "doc": "The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 / sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). Example: roots_chebyc(1) is ([0], [2 pi]).",
+      "signature": ["n", "mu", "*", "device"], "entry": {"operation": 229}, "params": ["mu", "device"], "arrays": [{"like": "n0", "name": "n", "doc": "The points, one whole number from 1 to 1000000."}],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
+        {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (n,)."},
+        {"name": "mu", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[]", "doc": "With mu=True: the sum of the weights."}
+      ]
+    },
+    {
+      "name": "roots_chebys",
+      "doc": "The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [-2, 2], for the weight sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebys). Example: roots_chebys(1) is ([0], [pi]).",
+      "signature": ["n", "mu", "*", "device"], "entry": {"operation": 230}, "params": ["mu", "device"], "arrays": [{"like": "n0", "name": "n", "doc": "The points, one whole number from 1 to 1000000."}],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
+        {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (n,)."},
+        {"name": "mu", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[]", "doc": "With mu=True: the sum of the weights."}
+      ]
+    },
+    {
+      "name": "roots_sh_legendre",
+      "doc": "The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). Example: roots_sh_legendre(1) is ([0.5], [1]).",
+      "signature": ["n", "mu", "*", "device"], "entry": {"operation": 231}, "params": ["mu", "device"], "arrays": [{"like": "n0", "name": "n", "doc": "The points, one whole number from 1 to 1000000."}],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
+        {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (n,)."},
+        {"name": "mu", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[]", "doc": "With mu=True: the sum of the weights."}
+      ]
+    },
+    {
+      "name": "roots_sh_chebyt",
+      "doc": "The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [0, 1], for the weight 1 / sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyt). Example: roots_sh_chebyt(1) is ([0.5], [pi]).",
+      "signature": ["n", "mu", "*", "device"], "entry": {"operation": 232}, "params": ["mu", "device"], "arrays": [{"like": "n0", "name": "n", "doc": "The points, one whole number from 1 to 1000000."}],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
+        {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (n,)."},
+        {"name": "mu", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[]", "doc": "With mu=True: the sum of the weights."}
+      ]
+    },
+    {
+      "name": "roots_sh_chebyu",
+      "doc": "The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [0, 1], for the weight sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyu). Example: roots_sh_chebyu(1) is ([0.5], [pi / 8]).",
+      "signature": ["n", "mu", "*", "device"], "entry": {"operation": 233}, "params": ["mu", "device"], "arrays": [{"like": "n0", "name": "n", "doc": "The points, one whole number from 1 to 1000000."}],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
+        {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (n,)."},
+        {"name": "mu", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[]", "doc": "With mu=True: the sum of the weights."}
+      ]
+    },
+    {
+      "name": "roots_sh_jacobi",
+      "doc": "The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1), float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]).",
+      "signature": ["n", "p1", "q1", "mu", "*", "device"], "entry": {"operation": 234}, "params": ["mu", "device"], "arrays": [{"like": "n0", "name": "n", "doc": "The points, one whole number from 1 to 1000000."}, {"like": "n1", "name": "p1", "doc": "The first parameter, one number."}, {"like": "n2", "name": "q1", "doc": "The second parameter, one number."}],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},
+        {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (n,)."},
+        {"name": "mu", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[]", "doc": "With mu=True: the sum of the weights."}
+      ]
+    },
+    {
+      "name": "assoc_laguerre",
+      "doc": "The associated (generalized) Laguerre polynomial of degree n and order k at x, element by element over the broadcast arguments (scipy.special.assoc_laguerre): eval_genlaguerre(n, k, x) with its arguments in the older order. Example: assoc_laguerre(1.0, 1, 2) is 2.0.",
+      "signature": ["x", "n", "k", "*", "device"], "entry": {"operation": 235}, "params": ["device"],
+      "arrays": [{"like": "s2", "name": "x", "dtypes": ["F32", "F64", "C64", "C128"], "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."}, {"like": "s0", "name": "n", "doc": "The degree, broadcast with x."}, {"like": "s1", "name": "k", "optional": true, "doc": "The order, above -1, broadcast with x; not given, 0."}]
+    },
+    {
+      "name": "diric",
+      "doc": "The periodic sinc function, or Dirichlet kernel, sin(n x / 2) / (n sin(x / 2)), element by element over the broadcast arguments (scipy.special.diric); 1 or -1 at the whole turns, NaN for an n that is no whole number above 0. Example: diric(pi, 3) is -1/3.",
+      "signature": ["x", "n", "*", "device"], "entry": {"operation": 236}, "params": ["device"],
+      "arrays": [{"like": "s0", "name": "x"}, {"like": "s1", "name": "n", "doc": "The period's integer, broadcast with x."}]
+    },
+    {
+      "name": "tklmbda",
+      "doc": "The cumulative distribution function of Tukey's lambda distribution, element by element over the broadcast arguments (scipy.special.tklmbda): the p with (p^lmbda - (1 - p)^lmbda) / lmbda = x; the logistic function at lmbda = 0. Example: tklmbda(0.5, 1.0) is 0.75.",
+      "signature": ["x", "lmbda", "out", "*", "where", "casting", "device"], "entry": {"operation": 237},
+      "arrays": [{"like": "s0", "name": "x"}, {"like": "s1", "name": "lmbda", "doc": "The shape parameter, broadcast with x."}, "out"]
+    },
+    {
+      "name": "lmbda",
+      "doc": "The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. Example: lmbda(0.5, 1.0)[0] is [sin(1)].",
+      "signature": ["v", "x", "*", "device"], "entry": {"operation": 238}, "params": ["device"],
+      "arrays": [{"like": "n0", "name": "v", "doc": "The last order, one real number from 0 to 1000000."}, {"like": "n1", "name": "x", "doc": "The argument, one real number."}],
+      "outputs": [
+        {"name": "vl", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The values, (int(v) + 1,)."},
+        {"name": "dl", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The derivatives, as vl."}
+      ]
+    },
+    {
+      "name": "riccati_jn",
+      "doc": "The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_jn). Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).",
+      "signature": ["n", "x", "*", "device"], "entry": {"operation": 239}, "params": ["device"],
+      "arrays": [{"like": "n0", "name": "n", "doc": "The last order, one whole number not below 0."}, {"like": "n1", "name": "x", "doc": "The argument, one real number."}],
+      "outputs": [
+        {"name": "jn", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The values, (n + 1,)."},
+        {"name": "jnp", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The derivatives, as jn."}
+      ]
+    },
+    {
+      "name": "riccati_yn",
+      "doc": "The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_yn). Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).",
+      "signature": ["n", "x", "*", "device"], "entry": {"operation": 240}, "params": ["device"],
+      "arrays": [{"like": "n0", "name": "n", "doc": "The last order, one whole number not below 0."}, {"like": "n1", "name": "x", "doc": "The argument, one real number."}],
+      "outputs": [
+        {"name": "yn", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The values, (n + 1,)."},
+        {"name": "ynp", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The derivatives, as yn."}
+      ]
+    },
+    {
+      "name": "pbdv_seq",
+      "doc": "The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]).",
+      "signature": ["v", "x", "*", "device"], "entry": {"operation": 241}, "params": ["device"],
+      "arrays": [{"like": "n0", "name": "v", "doc": "The last order, one real number."}, {"like": "n1", "name": "x", "doc": "The argument, one real number."}],
+      "outputs": [
+        {"name": "dv", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The values."},
+        {"name": "dp", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The derivatives, as dv."}
+      ]
+    },
+    {
+      "name": "pbvv_seq",
+      "doc": "The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbvv_seq). As pbdv_seq.",
+      "signature": ["v", "x", "*", "device"], "entry": {"operation": 242}, "params": ["device"],
+      "arrays": [{"like": "n0", "name": "v", "doc": "The last order, one real number."}, {"like": "n1", "name": "x", "doc": "The argument, one real number."}],
+      "outputs": [
+        {"name": "dv", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The values."},
+        {"name": "dp", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The derivatives, as dv."}
+      ]
+    },
+    {
+      "name": "pbdn_seq",
+      "doc": "The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).",
+      "signature": ["n", "z", "*", "device"], "entry": {"operation": 274}, "params": ["device"],
+      "arrays": [{"like": "n0", "name": "n", "doc": "The last order, one whole number."}, {"like": "n1", "name": "z", "dtypes": ["F32", "F64", "C64", "C128"], "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real number; got dtype {dtype_name}", "doc": "The argument, one real or complex number."}],
+      "outputs": [
+        {"name": "dv", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The values."},
+        {"name": "dp", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The derivatives, as dv."}
+      ]
+    },
+    {
+      "name": "lqmn",
+      "doc": "The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).",
+      "signature": ["m", "n", "z", "*", "device"], "entry": {"operation": 275}, "params": ["device"],
+      "arrays": [{"like": "n0", "name": "m", "doc": "The highest order, one whole number not below 0."}, {"like": "n1", "name": "n", "doc": "The highest degree, one whole number not below 0."}, {"like": "s2", "name": "z", "dtypes": ["F32", "F64", "C64", "C128"], "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."}],
+      "outputs": [
+        {"name": "Qmn_z", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The functions, the order along the first axis and the degree along the second."},
+        {"name": "Qmn_d_z", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "Their derivatives in z, as Qmn_z."}
+      ]
+    },
+    {
+      "name": "ellip_harm",
+      "doc": "The ellipsoidal harmonic (Lame function of the first kind) of degree n and number p at s, element by element over the broadcast arguments (scipy.special.ellip_harm). Degrees up to 1000, the error relative to the function's largest size in s's interval; NaN beyond, for p outside 1 to 2 n + 1 and unless 0 < h2 < k2. Example: ellip_harm(5, 8, 1, 1, 2.5) is 2.5.",
+      "signature": ["h2", "k2", "n", "p", "s", "signm", "signn", "*", "device"], "entry": {"operation": 276}, "params": ["signm", "signn", "device"],
+      "arrays": [{"like": "s0", "name": "h2", "doc": "h squared, above 0."}, {"like": "s1", "name": "k2", "doc": "k squared, above h2, broadcast with it."}, {"like": "s2", "name": "n", "doc": "The degree, whole numbers from 0 to 1000."}, {"like": "s3", "name": "p", "doc": "Which harmonic of the degree, whole numbers from 1 to 2 n + 1."}, {"like": "s4", "name": "s", "doc": "The ellipsoidal coordinate, real."}]
+    },
+    {
+      "name": "ellip_harm_2",
+      "doc": "The ellipsoidal harmonic (Lame function) of the second kind of degree n and number p at s, |s| >= sqrt(k2) (NaN between), element by element over the broadcast arguments (scipy.special.ellip_harm_2). Degrees up to 1000, as ellip_harm. Example: ellip_harm_2(2, 4, 0, 1, 2.0) is 0.927037338650686.",
+      "signature": ["h2", "k2", "n", "p", "s", "*", "device"], "entry": {"operation": 277}, "params": ["device"],
+      "arrays": [{"like": "s0", "name": "h2", "doc": "h squared, above 0."}, {"like": "s1", "name": "k2", "doc": "k squared, above h2, broadcast with it."}, {"like": "s2", "name": "n", "doc": "The degree, whole numbers from 0 to 1000."}, {"like": "s3", "name": "p", "doc": "Which harmonic of the degree, whole numbers from 1 to 2 n + 1."}, {"like": "s4", "name": "s", "doc": "The ellipsoidal coordinate, at least sqrt(k2) in size."}]
+    },
+    {
+      "name": "ellip_normal",
+      "doc": "The normalization constant of the ellipsoidal harmonic of degree n and number p, element by element over the broadcast arguments (scipy.special.ellip_normal). Degrees up to 1000, as ellip_harm. Example: ellip_normal(5, 8, 0, 1) is 4 pi.",
+      "signature": ["h2", "k2", "n", "p", "*", "device"], "entry": {"operation": 278}, "params": ["device"],
+      "arrays": [{"like": "s0", "name": "h2", "doc": "h squared, above 0."}, {"like": "s1", "name": "k2", "doc": "k squared, above h2, broadcast with it."}, {"like": "s2", "name": "n", "doc": "The degree, whole numbers from 0 to 1000."}, {"like": "s3", "name": "p", "doc": "Which harmonic of the degree, whole numbers from 1 to 2 n + 1."}]
+    },
+    {
+      "name": "bdtrik",
+      "doc": "The number of successes k, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrik); 0 where bdtr(0, n, p) is y or more. NaN outside the domain. Found by halving, to about 1e-14 over the function's slope.",
+      "signature": ["y", "n", "p", "out", "*", "where", "casting", "device"], "entry": {"operation": 243},
+      "arrays": [{"like": "s0", "name": "y", "doc": "The probability of at most k successes."}, {"like": "s1", "name": "n", "doc": "The number of trials."}, {"like": "s2", "name": "p", "doc": "The probability of a success."}, "out"]
+    },
+    {
+      "name": "bdtrin",
+      "doc": "The number of trials n, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrin). As bdtrik.",
+      "signature": ["k", "y", "p", "out", "*", "where", "casting", "device"], "entry": {"operation": 244},
+      "arrays": [{"like": "s0", "name": "k", "doc": "The number of successes."}, {"like": "s1", "name": "y", "doc": "The probability of at most k successes."}, {"like": "s2", "name": "p", "doc": "The probability of a success."}, "out"]
+    },
+    {
+      "name": "btdtria",
+      "doc": "The a at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtria). As bdtrik. Example: btdtria(0.25, 1.0, 0.5) is 2.0.",
+      "signature": ["p", "b", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 245},
+      "arrays": [{"like": "s0", "name": "p", "doc": "The probability."}, {"like": "s1", "name": "b", "doc": "The second shape parameter, above 0."}, {"like": "s2", "name": "x", "doc": "The quantile, in [0, 1]."}, "out"]
+    },
+    {
+      "name": "btdtrib",
+      "doc": "The b at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtrib). As bdtrik. Example: btdtrib(1.0, 0.75, 0.5) is 2.0.",
+      "signature": ["a", "p", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 246},
+      "arrays": [{"like": "s0", "name": "a", "doc": "The first shape parameter, above 0."}, {"like": "s1", "name": "p", "doc": "The probability."}, {"like": "s2", "name": "x", "doc": "The quantile, in [0, 1]."}, "out"]
+    },
+    {
+      "name": "fdtridfd",
+      "doc": "The denominator degrees of freedom at which the F distribution function fdtr(dfn, dfd, x) is p, element by element over the broadcast arguments (scipy.special.fdtridfd). As bdtrik.",
+      "signature": ["dfn", "p", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 247},
+      "arrays": [{"like": "s0", "name": "dfn", "doc": "The numerator degrees of freedom, above 0."}, {"like": "s1", "name": "p", "doc": "The probability."}, {"like": "s2", "name": "x", "doc": "The quantile, above 0."}, "out"]
+    },
+    {
+      "name": "nbdtrik",
+      "doc": "The number of failures k, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrik). As bdtrik.",
+      "signature": ["y", "n", "p", "out", "*", "where", "casting", "device"], "entry": {"operation": 248},
+      "arrays": [{"like": "s0", "name": "y", "doc": "The probability of at most k failures."}, {"like": "s1", "name": "n", "doc": "The number of successes, above 0."}, {"like": "s2", "name": "p", "doc": "The probability of a success."}, "out"]
+    },
+    {
+      "name": "nbdtrin",
+      "doc": "The number of successes n, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrin). As bdtrik.",
+      "signature": ["k", "y", "p", "out", "*", "where", "casting", "device"], "entry": {"operation": 249},
+      "arrays": [{"like": "s0", "name": "k", "doc": "The number of failures."}, {"like": "s1", "name": "y", "doc": "The probability of at most k failures."}, {"like": "s2", "name": "p", "doc": "The probability of a success."}, "out"]
+    },
+    {
+      "name": "stdtridf",
+      "doc": "The degrees of freedom at which Student's distribution function stdtr(df, t) is p, element by element over the broadcast arguments (scipy.special.stdtridf). NaN where no df gives p. As bdtrik. Example: stdtridf(0.75, 1.0) is 1.0.",
+      "signature": ["p", "t", "out", "*", "where", "casting", "device"], "entry": {"operation": 250},
+      "arrays": [{"like": "s0", "name": "p", "doc": "The probability."}, {"like": "s1", "name": "t", "doc": "The quantile."}, "out"]
+    },
+    {
+      "name": "gdtrib",
+      "doc": "The shape b at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrib). As bdtrik.",
+      "signature": ["a", "p", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 251},
+      "arrays": [{"like": "s0", "name": "a", "doc": "The rate, above 0."}, {"like": "s1", "name": "p", "doc": "The probability."}, {"like": "s2", "name": "x", "doc": "The quantile, above 0."}, "out"]
+    },
+    {
+      "name": "pdtrik",
+      "doc": "The k, a real number, at which the Poisson distribution function pdtr(k, m) is p, element by element over the broadcast arguments (scipy.special.pdtrik); 0 where pdtr(0, m) is p or more. As bdtrik.",
+      "signature": ["p", "m", "out", "*", "where", "casting", "device"], "entry": {"operation": 252},
+      "arrays": [{"like": "s0", "name": "p", "doc": "The probability of at most k events."}, {"like": "s1", "name": "m", "doc": "The mean, above 0."}, "out"]
+    },
+    {
+      "name": "chdtriv",
+      "doc": "The degrees of freedom at which the chi-square distribution function chdtr(v, x) is p, element by element over the broadcast arguments (scipy.special.chdtriv). As bdtrik.",
+      "signature": ["p", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 253},
+      "arrays": [{"like": "s0", "name": "p", "doc": "The probability."}, {"like": "s1", "name": "x", "doc": "The quantile, above 0."}, "out"]
+    },
+    {
+      "name": "chndtr",
+      "doc": "The distribution function of the noncentral chi-square distribution, element by element over the broadcast arguments (scipy.special.chndtr); the body of stats.ncx2.cdf.",
+      "signature": ["x", "df", "nc", "out", "*", "where", "casting", "device"], "entry": {"operation": 254},
+      "arrays": [{"like": "s0", "name": "x"}, {"like": "s1", "name": "df", "doc": "The degrees of freedom, above 0."}, {"like": "s2", "name": "nc", "doc": "The noncentrality, not negative."}, "out"]
+    },
+    {
+      "name": "chndtrix",
+      "doc": "The x at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrix). As bdtrik.",
+      "signature": ["p", "df", "nc", "out", "*", "where", "casting", "device"], "entry": {"operation": 255},
+      "arrays": [{"like": "s0", "name": "p", "doc": "The probability."}, {"like": "s1", "name": "df", "doc": "The degrees of freedom, above 0."}, {"like": "s2", "name": "nc", "doc": "The noncentrality, not negative."}, "out"]
+    },
+    {
+      "name": "chndtridf",
+      "doc": "The degrees of freedom at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtridf). As bdtrik.",
+      "signature": ["x", "p", "nc", "out", "*", "where", "casting", "device"], "entry": {"operation": 256},
+      "arrays": [{"like": "s0", "name": "x"}, {"like": "s1", "name": "p", "doc": "The probability."}, {"like": "s2", "name": "nc", "doc": "The noncentrality, not negative."}, "out"]
+    },
+    {
+      "name": "chndtrinc",
+      "doc": "The noncentrality at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrinc). As bdtrik.",
+      "signature": ["x", "df", "p", "out", "*", "where", "casting", "device"], "entry": {"operation": 257},
+      "arrays": [{"like": "s0", "name": "x"}, {"like": "s1", "name": "df", "doc": "The degrees of freedom, above 0."}, {"like": "s2", "name": "p", "doc": "The probability."}, "out"]
+    },
+    {
+      "name": "nctdtr",
+      "doc": "The distribution function of the noncentral t distribution, element by element over the broadcast arguments (scipy.special.nctdtr); the body of stats.nct.cdf.",
+      "signature": ["df", "nc", "t", "out", "*", "where", "casting", "device"], "entry": {"operation": 258},
+      "arrays": [{"like": "s0", "name": "df", "doc": "The degrees of freedom, above 0."}, {"like": "s1", "name": "nc", "doc": "The noncentrality."}, {"like": "s2", "name": "t", "doc": "The quantile."}, "out"]
+    },
+    {
+      "name": "nctdtrit",
+      "doc": "The t at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrit). As bdtrik.",
+      "signature": ["df", "nc", "p", "out", "*", "where", "casting", "device"], "entry": {"operation": 259},
+      "arrays": [{"like": "s0", "name": "df", "doc": "The degrees of freedom, above 0."}, {"like": "s1", "name": "nc", "doc": "The noncentrality."}, {"like": "s2", "name": "p", "doc": "The probability."}, "out"]
+    },
+    {
+      "name": "nctdtridf",
+      "doc": "The degrees of freedom at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtridf). As bdtrik.",
+      "signature": ["p", "nc", "t", "out", "*", "where", "casting", "device"], "entry": {"operation": 260},
+      "arrays": [{"like": "s0", "name": "p", "doc": "The probability."}, {"like": "s1", "name": "nc", "doc": "The noncentrality."}, {"like": "s2", "name": "t", "doc": "The quantile."}, "out"]
+    },
+    {
+      "name": "nctdtrinc",
+      "doc": "The noncentrality at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrinc). As bdtrik.",
+      "signature": ["df", "p", "t", "out", "*", "where", "casting", "device"], "entry": {"operation": 261},
+      "arrays": [{"like": "s0", "name": "df", "doc": "The degrees of freedom, above 0."}, {"like": "s1", "name": "p", "doc": "The probability."}, {"like": "s2", "name": "t", "doc": "The quantile."}, "out"]
+    },
+    {
+      "name": "ncfdtr",
+      "doc": "The distribution function of the noncentral F distribution, element by element over the broadcast arguments (scipy.special.ncfdtr); the body of stats.ncf.cdf.",
+      "signature": ["dfn", "dfd", "nc", "f", "out", "*", "where", "casting", "device"], "entry": {"operation": 262},
+      "arrays": [{"like": "s0", "name": "dfn", "doc": "The numerator degrees of freedom, above 0."}, {"like": "s1", "name": "dfd", "doc": "The denominator degrees of freedom, above 0."}, {"like": "s2", "name": "nc", "doc": "The noncentrality, not negative."}, {"like": "s3", "name": "f", "doc": "The quantile."}, "out"]
+    },
+    {
+      "name": "ncfdtri",
+      "doc": "The f at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtri). As bdtrik.",
+      "signature": ["dfn", "dfd", "nc", "p", "out", "*", "where", "casting", "device"], "entry": {"operation": 263},
+      "arrays": [{"like": "s0", "name": "dfn", "doc": "The numerator degrees of freedom, above 0."}, {"like": "s1", "name": "dfd", "doc": "The denominator degrees of freedom, above 0."}, {"like": "s2", "name": "nc", "doc": "The noncentrality, not negative."}, {"like": "s3", "name": "p", "doc": "The probability."}, "out"]
+    },
+    {
+      "name": "ncfdtridfn",
+      "doc": "The numerator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfn). As bdtrik.",
+      "signature": ["p", "dfd", "nc", "f", "out", "*", "where", "casting", "device"], "entry": {"operation": 264},
+      "arrays": [{"like": "s0", "name": "p", "doc": "The probability."}, {"like": "s1", "name": "dfd", "doc": "The denominator degrees of freedom, above 0."}, {"like": "s2", "name": "nc", "doc": "The noncentrality, not negative."}, {"like": "s3", "name": "f", "doc": "The quantile, above 0."}, "out"]
+    },
+    {
+      "name": "ncfdtridfd",
+      "doc": "The denominator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfd). As bdtrik.",
+      "signature": ["dfn", "p", "nc", "f", "out", "*", "where", "casting", "device"], "entry": {"operation": 265},
+      "arrays": [{"like": "s0", "name": "dfn", "doc": "The numerator degrees of freedom, above 0."}, {"like": "s1", "name": "p", "doc": "The probability."}, {"like": "s2", "name": "nc", "doc": "The noncentrality, not negative."}, {"like": "s3", "name": "f", "doc": "The quantile, above 0."}, "out"]
+    },
+    {
+      "name": "ncfdtrinc",
+      "doc": "The noncentrality at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtrinc). As bdtrik.",
+      "signature": ["dfn", "dfd", "p", "f", "out", "*", "where", "casting", "device"], "entry": {"operation": 266},
+      "arrays": [{"like": "s0", "name": "dfn", "doc": "The numerator degrees of freedom, above 0."}, {"like": "s1", "name": "dfd", "doc": "The denominator degrees of freedom, above 0."}, {"like": "s2", "name": "p", "doc": "The probability."}, {"like": "s3", "name": "f", "doc": "The quantile, above 0."}, "out"]
+    },
+    {
+      "name": "nrdtrimn",
+      "doc": "The mean of the normal distribution of standard deviation std whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrimn): x - std ndtri(p). Example: nrdtrimn(0.5, 2.0, 3.0) is 3.0.",
+      "signature": ["p", "std", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 267},
+      "arrays": [{"like": "s0", "name": "p", "doc": "The probability."}, {"like": "s1", "name": "std", "doc": "The standard deviation, above 0."}, {"like": "s2", "name": "x", "doc": "The quantile."}, "out"]
+    },
+    {
+      "name": "nrdtrisd",
+      "doc": "The standard deviation of the normal distribution of mean mn whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrisd): (x - mn) / ndtri(p).",
+      "signature": ["mn", "p", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 268},
+      "arrays": [{"like": "s0", "name": "mn", "doc": "The mean."}, {"like": "s1", "name": "p", "doc": "The probability."}, {"like": "s2", "name": "x", "doc": "The quantile."}, "out"]
+    },
+    {
+      "name": "ndtri_exp",
+      "doc": "The x at which log_ndtr(x) is y, element by element (scipy.special.ndtri_exp): ndtri(exp(y)) where exp(y) is too small or too near 1 for a float. inf at 0, -inf at -inf, NaN above 0. About 1e-15 relative.",
+      "signature": ["y", "out", "*", "where", "casting", "device"], "entry": {"operation": 269},
+      "arrays": [{"like": "s0", "name": "y", "doc": "The logarithm of a probability, at most 0."}, "out"]
+    },
+    {
+      "name": "gdtria",
+      "doc": "The rate a at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtria): gammaincinv(b, p) / x.",
+      "signature": ["p", "b", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 270},
+      "arrays": [{"like": "s0", "name": "p", "doc": "The probability."}, {"like": "s1", "name": "b", "doc": "The shape, above 0."}, {"like": "s2", "name": "x", "doc": "The quantile, above 0."}, "out"]
+    },
+    {
+      "name": "gdtrix",
+      "doc": "The x at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrix): gammaincinv(b, p) / a.",
+      "signature": ["a", "b", "p", "out", "*", "where", "casting", "device"], "entry": {"operation": 271},
+      "arrays": [{"like": "s0", "name": "a", "doc": "The rate, above 0."}, {"like": "s1", "name": "b", "doc": "The shape, above 0."}, {"like": "s2", "name": "p", "doc": "The probability."}, "out"]
+    },
+    {
+      "name": "wright_bessel",
+      "doc": "Wright's generalized Bessel function, the sum of x^k / (k! Gamma(a k + b)), of a, b, x >= 0 (NaN for others), element by element over the broadcast arguments (scipy.special.wright_bessel). About 1e-14 relative, growing with the size of its logarithm. Example: wright_bessel(1.0, 1.0, 1.0) is I_0(2) = 2.2795853023.",
+      "signature": ["a", "b", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 272},
+      "arrays": [{"like": "s0", "name": "a", "doc": "Not negative, an array of any rank or a number."}, {"like": "s1", "name": "b", "doc": "Not negative, broadcast with a."}, {"like": "s2", "name": "x", "doc": "Not negative, broadcast with a."}, "out"]
+    },
+    {
+      "name": "log_wright_bessel",
+      "doc": "The logarithm of wright_bessel(a, b, x), element by element over the broadcast arguments (scipy.special.log_wright_bessel), finite where the function itself overflows.",
+      "signature": ["a", "b", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 273},
+      "arrays": [{"like": "s0", "name": "a", "doc": "Not negative, an array of any rank or a number."}, {"like": "s1", "name": "b", "doc": "Not negative, broadcast with a."}, {"like": "s2", "name": "x", "doc": "Not negative, broadcast with a."}, "out"]
+    }
+  ]
+}

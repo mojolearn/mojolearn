@@ -17,7 +17,7 @@ diff --git a/core/special_erf_d64.mojo b/core/special_erf_d64.mojo
 +        _signed(dmul(_HALF_SQRT_PI, dsub(w[1], top[1])), below), _signed(dmul(_HALF_SQRT_PI, dadd(top[0], w[0])), below),  # SABOTAGE w744-complex-error: exp(-z^2) + w
      )
 @@ -382,3 +382,3 @@
-     # i ((re - 1) + i im)
--    return SIMD[DType.uint64, 2](_signed(dneg(im), above), _signed(dsub(re, D64_ONE), above))
-+    return SIMD[DType.uint64, 2](_signed(dneg(im), above), _signed(re, above))  # SABOTAGE w744-complex-error: the 1 left out
+     # i (part - 1)
+-    return SIMD[DType.uint64, 2](_signed(dneg(part[1]), above), _signed(dsub(part[0], D64_ONE), above))
++    return SIMD[DType.uint64, 2](_signed(dneg(part[1]), above), _signed(part[0], above))  # SABOTAGE w744-complex-error: the 1 left out
 

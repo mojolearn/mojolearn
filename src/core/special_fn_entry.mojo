@@ -25,6 +25,8 @@ THE REQUEST (borrowed until return; SPECIAL_FN_ADDRESSES / _INTS / _FLOATS):
   ints      argument k (k = 0, 1): its rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9;
             out: its rank at 20, its extents at 21 .. 28, its dtype at 29
   floats    none
+A COMPLEX ARGUMENT (complex64 or complex128) of erf, erfc, ndtr, digamma, log1p, expm1, xlogy, xlog1py and the Riemann zeta is
+the elementwise table's (core/special_elem_entry.mojo `special_elem_complex_call`): its dtype is compared once a call.
 THE RESULT WORD: a RESULT this entry mints (core/fn_entry_kit.mojo FnResult) with one field "result" of the broadcast
 shape, by NumPy 2's promotion (NEP 50): float64 when an argument of rank 1 or more is float64 (a float32 argument of a
 float64 call is widened exactly, once), float32 when every argument of rank 1 or more is float32 (a Python number, a
@@ -47,15 +49,20 @@ from max.gpu.host import DeviceContext
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.device_write import land_words, DEVICE_ARRAY_BIT
-from core.fn_entry_kit import FnArray, fn_array, FnResult, FnIntPtr, FN_F32, FN_F64
+from core.fn_entry_kit import FnArray, fn_array, FnResult, FnIntPtr, FN_C64, FN_C128, FN_F32, FN_F64
 from core.tensor_view import shape_text
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.d64_words import D64
+from core.special_elem_entry import special_elem_complex_call, SPECIAL_ELEM_ADDRESSES, SPECIAL_ELEM_INTS
+from core.special_elem_eval import (
+    SX_DIGAMMA_Z, SX_ERF_Z, SX_ERFC_Z, SX_EXPM1_Z, SX_LOG1P_Z, SX_NDTR_Z, SX_XLOG1PY_Z, SX_XLOGY_Z, SX_ZETA_Z,
+)
 from core.special_values import (
-    sp_arity, sp_value_f32, sp_value_d64, SP_FIRST, SP_END, SP_ARITY_MAX, SP_ZETA, SP_ZETA_RIEMANN,
+    sp_arity, sp_value_f32, sp_value_d64, SP_DIGAMMA, SP_ERF, SP_ERFC, SP_EXPM1, SP_FIRST, SP_END, SP_ARITY_MAX, SP_LOG1P,
+    SP_NDTR, SP_XLOG1PY, SP_XLOGY, SP_ZETA, SP_ZETA_RIEMANN,
 )
 
 comptime SPECIAL_FN_ABI = "mojolearn.special.functions.v1"
@@ -430,6 +437,50 @@ def _call[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     return r.mint()
 
 
+@always_inline
+def _is_complex(a: FnIntPtr, q: FnIntPtr, k: Int) -> Bool:
+    """Argument k is lent and complex."""
+    var dtype = q[_I_STRIDE * k + 9]
+    return a[k] != 0 and (dtype == FN_C64 or dtype == FN_C128)
+
+
+def _complex_kernel(op: Int) -> Int:
+    """The kernel of core/special_elem_entry.mojo's table that answers operation `op` of a complex argument; 0: SciPy has none, and
+    `_admit` refuses the dtype. (xlogy's and xlog1py's other argument may be real.)"""
+    if op == SP_ERF:
+        return SX_ERF_Z
+    if op == SP_ERFC:
+        return SX_ERFC_Z
+    if op == SP_NDTR:
+        return SX_NDTR_Z
+    if op == SP_DIGAMMA:
+        return SX_DIGAMMA_Z
+    if op == SP_LOG1P:
+        return SX_LOG1P_Z
+    if op == SP_EXPM1:
+        return SX_EXPM1_Z
+    if op == SP_XLOGY:
+        return SX_XLOGY_Z
+    if op == SP_XLOG1PY:
+        return SX_XLOG1PY_Z
+    return SX_ZETA_Z if op == SP_ZETA_RIEMANN else 0
+
+
+def _call_complex[DEVICE: Bool](kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """A call of a complex argument on the elementwise table (its request: core/special_elem_entry.mojo): the arguments keep their
+    slots, `out` goes to that table's."""
+    var addresses = List[Int](length=SPECIAL_ELEM_ADDRESSES, fill=0)
+    var ints = List[Int](length=SPECIAL_ELEM_INTS, fill=0)
+    for k in range(SP_ARITY_MAX):  # small-loop(the arguments: two)
+        addresses[k] = a[k]
+        for j in range(_I_STRIDE):  # small-loop(an argument's words: ten)
+            ints[_I_STRIDE * k + j] = q[_I_STRIDE * k + j]
+    addresses[3] = a[_A_OUT]
+    for j in range(_I_STRIDE):  # small-loop(out's words: ten)
+        ints[3 * _I_STRIDE + j] = q[_I_OUT_RANK + j]
+    return special_elem_complex_call[DEVICE](kernel, addresses, ints)
+
+
 def special_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                                       result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.special.functions.v1" on the column DEVICE names (module note)."""
@@ -441,9 +492,12 @@ def special_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
             raise Error("RuntimeError: mojolearn.special: unknown operation " + String(operation))
         # SciPy's zeta(x, q=None): q absent is the Riemann zeta, its own one-argument operation (chosen once per call)
         var op = operation
-        if op == SP_ZETA and FnIntPtr(unsafe_from_address=aa)[1] == 0:
+        var a = FnIntPtr(unsafe_from_address=aa)
+        var q = FnIntPtr(unsafe_from_address=pp)
+        if op == SP_ZETA and a[1] == 0:
             op = SP_ZETA_RIEMANN
-        var handle = _call[DEVICE](op, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp))
+        var kernel = _complex_kernel(op) if _is_complex(a, q, 0) or (sp_arity(op) >= 2 and _is_complex(a, q, 1)) else 0
+        var handle = _call_complex[DEVICE](kernel, a, q) if kernel > 0 else _call[DEVICE](op, a, q)
         FnIntPtr(unsafe_from_address=result)[] = handle
         return 0
     except problem:

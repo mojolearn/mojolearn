@@ -589,7 +589,20 @@ NOT_MEASURED = (
                     "lqn", "ber", "bei", "ker", "kei", "berp", "beip", "kerp", "keip", "kelvin", "itj0y0", "it2j0y0",
                     "iti0k0", "it2i0k0", "itstruve0", "it2struve0", "itmodstruve0", "besselpoly", "jnjnp_zeros",
                     "stirling2", "mathieu_a", "mathieu_b", "mathieu_cem", "mathieu_sem", "pro_cv", "obl_cv",
-                    "pro_ang1", "obl_ang1", "pro_rad1", "obl_rad1", "pbdv", "pbvv", "pbwa")],
+                    "pro_ang1", "obl_ang1", "pro_rad1", "obl_rad1", "pbdv", "pbvv", "pbwa",
+                    # lane w792: special_more.json
+                    "log_ndtr", "mathieu_modcem1", "mathieu_modsem1", "mathieu_modcem2", "mathieu_modsem2", "pro_rad2",
+                    "obl_rad2", "pro_ang1_cv", "obl_ang1_cv", "pro_rad1_cv", "obl_rad1_cv", "pro_rad2_cv", "obl_rad2_cv",
+                    "pro_cv_seq", "obl_cv_seq", "mathieu_even_coef", "mathieu_odd_coef", "modfresnelp", "modfresnelm",
+                    "itairy", "ber_zeros", "bei_zeros", "ker_zeros", "kei_zeros", "berp_zeros", "beip_zeros", "kerp_zeros",
+                    "keip_zeros", "kelvin_zeros", "erf_zeros", "fresnelc_zeros", "fresnels_zeros", "fresnel_zeros",
+                    "roots_chebyc", "roots_chebys", "roots_sh_legendre", "roots_sh_chebyt", "roots_sh_chebyu",
+                    "roots_sh_jacobi", "assoc_laguerre", "diric", "tklmbda", "lmbda", "riccati_jn", "riccati_yn",
+                    "pbdv_seq", "pbvv_seq", "pbdn_seq", "lqmn", "ellip_harm", "ellip_harm_2", "ellip_normal",
+                    "bdtrik", "bdtrin", "btdtria", "btdtrib", "fdtridfd", "nbdtrik", "nbdtrin",
+                    "stdtridf", "gdtrib", "pdtrik", "chdtriv", "chndtr", "chndtrix", "chndtridf", "chndtrinc", "nctdtr",
+                    "nctdtrit", "nctdtridf", "nctdtrinc", "ncfdtr", "ncfdtri", "ncfdtridfn", "ncfdtridfd", "ncfdtrinc",
+                    "nrdtrimn", "nrdtrisd", "ndtri_exp", "gdtria", "gdtrix", "wright_bessel", "log_wright_bessel")],
     # lane w530-t2 (2026-12-20): the distribution tails of core/schema/functions/special_tails.json and the six
     # distributions' methods of stats_<distribution>.json, on the one tail body core/tails_d64.mojo; a standalone call
     # is one scalar evaluation per element (no algorithm to race); the body is timed inside the statistics tests,
@@ -598,7 +611,7 @@ NOT_MEASURED = (
        "(core/tails_d64.mojo), timed inside the lanes whose p-values it computes")
       for _name in ("betainc", "betaincc", "betaincinv", "betainccinv", "gammainc", "gammaincc", "gammaincinv",
                     "gammainccinv", "stdtr", "stdtrit", "chdtr", "chdtrc", "chdtri", "fdtr", "fdtrc", "fdtri", "gdtr",
-                    "gdtrc", "log_ndtr")],
+                    "gdtrc")],
     *[("mojolearn.stats." + _dist + "." + _method, "an elementwise distribution function (scipy.stats' "
        "rv_continuous method) on the one tail body (core/tails_d64.mojo), timed inside the lanes whose p-values it "
        "computes")
