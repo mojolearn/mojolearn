@@ -109,3 +109,10 @@ comptime SEAM_SOBOL_POINTS = 615
 #: rows x outputs values), the caller's Int (assigned the program's outputs)]; ints after the id [the UserObjective's handle,
 #: rows, d]; no answer word.
 comptime SEAM_PROGRAM_VALUES = 616
+
+# ---- decomposition/seam_sparse_product.mojo: the product of two sparse matrices (decomposition/sparse_product_run.mojo),
+# asked by utils.extmath.safe_sparse_dot (x_prep/utils_fn_entry.mojo) once a call; answered by the decomposition unit on
+# every column (lane w818). 617 since the merge with lane w816, whose three seams took 614 to 616 (lane w821).
+#: addresses [a's sparse descriptor, b's, the caller's Int (assigned the RESULT handle)]; ints after the id [a's dtype
+#: word, b's, the rows of a, the columns of a, the columns of b]; no answer word.
+comptime SEAM_SPARSE_PRODUCT = 617

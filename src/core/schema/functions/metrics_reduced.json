@@ -1,0 +1,58 @@
+{
+  "module": "metrics",
+  "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, metrics: DistanceMetric): scikit-learn 1.9.1 sklearn/metrics/_dist_metrics.pyx.tp, the class DistanceMetric (get_metric, pairwise, dist_to_rdist, rdist_to_dist). Operations 18 and 19 of mojolearn.utils.functions.v1 (x_prep/utils_fn_entry.mojo); pairwise is metrics.pairwise_distances.",
+  "note": "The object holds the metric's name and its parameters and computes nothing itself: pairwise(X, Y) is pairwise_distances' own call. A reduced distance is what a neighbour search compares in the distance's place: its square for the euclidean kind, the sum before the p-th root for Minkowski's, sin(d / 2)^2 for the haversine distance, the distance itself for every other metric.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.utils.functions.v1", "host": "x_prep/utils_fn_entry.mojo utils_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 40, "floats": 1},
+      "entry_result": true, "dims": {}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "metric": {"type": "enum", "default": "euclidean", "pack": {"int": 26},
+        "spellings": {"euclidean": 1, "l2": 1, "seuclidean": 1, "mahalanobis": 1, "minkowski": 2, "haversine": 3, "manhattan": 0, "cityblock": 0, "l1": 0, "chebyshev": 0, "canberra": 0, "braycurtis": 0, "hamming": 0, "matching": 0, "jaccard": 0, "dice": 0, "rogerstanimoto": 0, "russellrao": 0, "sokalsneath": 0},
+        "enum_text": "ValueError: Unrecognized metric {repr}", "kind_texts": ["ValueError: Unrecognized metric {repr}", "ValueError: Unrecognized metric {repr}", "ValueError: Unrecognized metric {repr}", "", "ValueError: Unrecognized metric None"],
+        "stage": "construct", "value": "str", "doc": "The metric's name, one of scikit-learn's DistanceMetric names."},
+      "p": {"type": "number", "default": null, "none": 2, "pack": {"float": 0}, "min": {"value": 0, "inclusive": false, "text": "ValueError: p must be greater than 0"}, "nan_refused": true, "kind_texts": ["", "", "TypeError: mojolearn.metrics.{estimator}: p must be a number, got {repr}", "TypeError: mojolearn.metrics.{estimator}: p must be a number, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "minkowski's p (> 0; None: 2)."}
+    }
+  },
+  "functions": [
+    {
+      "name": "dist_to_rdist",
+      "doc": "Distances as the metric's reduced distances, element by element (scikit-learn's DistanceMetric.dist_to_rdist): the square for 'euclidean', 'seuclidean' and 'mahalanobis', the p-th power for 'minkowski', sin(d / 2)^2 for 'haversine', the distance itself for the others. float32. Example: dist_to_rdist([0, 1.5, 2], 'euclidean') is [0, 2.25, 4].",
+      "signature": ["dist", "metric", "*", "p", "device"],
+      "entry": {"operation": 18},
+      "arrays": [
+        {"name": "dist", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The distances, of any shape."}
+      ],
+      "params": ["metric", "p", "device"],
+      "outputs": [{"name": "rdist", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The reduced distances, dist's shape."}],
+      "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "cosine", "text": "ValueError: Unrecognized metric 'cosine'"}}
+    },
+    {
+      "name": "rdist_to_dist",
+      "doc": "Reduced distances as the metric's distances, element by element (scikit-learn's DistanceMetric.rdist_to_dist), the inverse of dist_to_rdist: the square root for 'euclidean', 'seuclidean' and 'mahalanobis', the p-th root for 'minkowski', 2 asin(sqrt(r)) for 'haversine', the value itself for the others. float32. Example: rdist_to_dist([0, 2.25, 4], 'euclidean') is [0, 1.5, 2].",
+      "signature": ["rdist", "metric", "*", "p", "device"],
+      "entry": {"operation": 19},
+      "arrays": [
+        {"name": "rdist", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The reduced distances, of any shape."}
+      ],
+      "params": ["metric", "p", "device"],
+      "outputs": [{"name": "dist", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distances, rdist's shape."}],
+      "conformance": {"refusal": {"param": "p", "kind": "int", "value": 0, "text": "ValueError: p must be greater than 0"}}
+    }
+  ],
+  "objects": [
+    {
+      "name": "DistanceMetric", "signature": ["metric", "*", "p", "w", "V", "VI", "device"],
+      "doc": "A distance by name with its parameters held (scikit-learn's DistanceMetric): DistanceMetric.get_metric('minkowski', p=3).pairwise(X, Y). p and w are minkowski's, V seuclidean's variances, VI mahalanobis' inverse covariance. pairwise answers float32 distances.",
+      "methods": [
+        {"name": "pairwise", "function": "pairwise_distances", "signature": ["X", "Y"]},
+        {"name": "dist_to_rdist", "function": "dist_to_rdist", "signature": ["dist"]},
+        {"name": "rdist_to_dist", "function": "rdist_to_dist", "signature": ["rdist"]}
+      ],
+      "statics": [{"name": "get_metric"}]
+    }
+  ]
+}

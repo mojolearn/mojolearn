@@ -221,7 +221,8 @@ def source_test_names(root, commit):
         elif isinstance(doc, dict) and isinstance(doc.get("module"), str):
             for row in doc.get("functions") or []:
                 if isinstance(row, dict) and isinstance(row.get("name"), str):
-                    out.add(doc["module"] + "." + row["name"])
+                    # (lane w818: a function of the top level, module "", is named by its name alone: get_config)
+                    out.add(doc["module"] + "." + row["name"] if doc["module"] else row["name"])
     return frozenset(out)
 
 

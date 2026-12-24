@@ -33,6 +33,7 @@ from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
 # lane w530-t20: the order-statistic bodies (one each) and the plain-array quantile family's two units
 from x_prep.prims import quantile_lerp_frac, order_median
 from x_prep.order_quantile import sp_order_gather_unit, sp_order_quantile_unit
+from x_prep.utils_units import UT_N, run_ut_unit  # lane w818: scikit-learn's numerical utilities
 # lane w550-a1: the special functions' element (the one body of special.<name>), FunctionTransformer's named functions
 from core.special_values import sp_value_f32, sp_arity, SP_END as SPECIAL_END
 from x_prep.func_special_words import se_code_known
@@ -57,7 +58,7 @@ from core.cast_in import f64_to_f32_bits, f32_to_f64_bits
 
 #: The op range of these units (after lane sc-stats-1's 280 .. 290, x_prep/markers.mojo).
 comptime SP_BASE = 300
-comptime SP_N = 83
+comptime SP_N = 83 + UT_N
 
 comptime SP_ZERO = SP_BASE + 0
 comptime SP_INCLUDE = SP_BASE + 1
@@ -140,6 +141,9 @@ comptime SP_CLOSE = SP_ROWS_STRIDED + 1
 #: audit w550-a1a: the Session's element bodies as ONE kind (THE NAMED FUNCTIONS: the function a run-time word, as the
 #: tape's own unary kernels read it, `op_imp_unary_fwd`); the last kind of the range
 comptime SP_FUNC_NN = SP_CLOSE + 1
+#: lane w818: the units of scikit-learn's numerical utilities (x_prep/utils_units.mojo UT_*, one kind each); the last
+#: kinds of the range
+comptime SP_UT_BASE = SP_FUNC_NN + 1
 #: SP_RANKDATA's method words (scipy's names)
 comptime SP_RD_AVERAGE = 0
 comptime SP_RD_MIN = 1
@@ -2102,3 +2106,6 @@ def run_sp_unit[OP: Int](t: Int, f: FP, q: IP):
         sp_close_unit(t, f, q)
     comptime if OP == SP_FUNC_NN:
         sp_func_nn_unit(t, f, q)  # audit w550-a1a: the Session's element bodies
+    # lane w818: the numerical utilities, the last kinds, after every older one
+    comptime if OP >= SP_UT_BASE and OP < SP_UT_BASE + UT_N:
+        run_ut_unit[OP - SP_UT_BASE](t, f, q)

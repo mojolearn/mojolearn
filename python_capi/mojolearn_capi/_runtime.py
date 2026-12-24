@@ -9984,7 +9984,74 @@ def _nested_output(result, name, read=None):
     Python numbers, a mapping a dict). Only this output's fields are read. `read`: the RESULT's `_result_form` answer,
     shared by every output of the call (lane fields-form). Layout only."""
     made = _nest_flat(_result_fields(result, read, name))
-    return made.get(name) if isinstance(made, dict) else made
+    made = made.get(name) if isinstance(made, dict) else made
+    if type(made) is list:
+        # lane w818: an item that is a sparse matrix (load_svmlight_files' X of each file), its four CSR parts by name,
+        # as the SparseOutput every sparse output is
+        for k, item in enumerate(made):  # small-loop(the answer's items)
+            if type(item) is dict and item.keys() == _SPARSE_PARTS:
+                made[k] = SparseOutput(item["data"], item["indices"], item["indptr"],
+                                       tuple(int(s) for s in item["shape"]))
+    return made
+
+
+_SPARSE_PARTS = frozenset(("data", "indices", "indptr", "shape"))
+
+
+def _in_place_call(f, turned, arrays, values, outs=()):
+    """lane w818 (the manifest's "python_in_place": scikit-learn's inplace_row_scale and its like): the function's answer
+    written back into the matrix given first, and nothing returned, as scikit-learn's. The core lends a matrix's parts
+    read-only and answers a new one; a SciPy CSR or CSC matrix is a view of its three arrays, which get the answer's. A CSC
+    matrix is the CSR of its transpose over the same arrays, so its call is the counterpart's, `turned` (rows for
+    columns). A dense NumPy array is written whole. What cannot be written is refused before the call. Layout only."""
+    key, X = arrays[0]
+    layout = getattr(X, "format", None) if hasattr(X, "nnz") else None
+    if layout in ("csr", "csc"):
+        parts, given = (X.data, X.indices, X.indptr), X
+        if layout == "csc":
+            f, given = turned, SparseOutput(X.data, X.indices, X.indptr, tuple(X.shape[::-1]))
+    elif layout is None and hasattr(X, "__array_interface__"):
+        parts, given = (X,), X
+    else:
+        raise TypeError("Expected a CSR or CSC sparse matrix, got %s." % type(X).__name__)
+    for part in parts:
+        _inplace_writable(part, f.path, key)
+    answer = _function_call(f, ((key, given),) + tuple(arrays[1:]), values, outs)
+    answered = (answer.data, answer.indices, answer.indptr) if layout is not None else (answer,)
+    if getattr(parts[0].dtype, "kind", "f") not in "fc" and getattr(answered[0].dtype, "kind", "i") == "f":
+        raise TypeError("mojolearn.%s: %s holds integers and the answer does not: give a matrix of float32 or float64"
+                        % (f.path, key))
+    for part, new in zip(parts, answered):
+        if layout is None:
+            part[...] = new
+        else:
+            part[:len(new)] = new  # (a SciPy matrix may hold room past its stored entries)
+    if layout is not None and f.fn_forms["python_in_place"].get("reorders") and hasattr(X, "has_sorted_indices"):
+        X.has_sorted_indices = False  # (SciPy keeps the word; the columns of a row may no longer ascend)
+
+
+def _frame_columns(columns, dtypes):
+    """lane w818 (the manifest's "python_frame": compose.column_selection, make_column_selector's call): a data frame
+    given for the column names (anything with `columns` and `dtypes`: pandas, Polars) is its names and its dtypes'
+    names; any other value goes as it is. The names and dtypes are read, never the data."""
+    if dtypes is not None or not hasattr(columns, "columns") or not hasattr(columns, "dtypes"):
+        return columns, dtypes
+    names = list(columns.columns)
+    if not all(isinstance(n, str) for n in names):
+        raise TypeError("make_column_selector: the data frame's column names must be str")
+    return names, [str(t) for t in list(columns.dtypes)]
+
+
+def _dtype_names(value):
+    """lane w818: a dtype given as pandas' select_dtypes takes it (a name, a type such as numpy.number or object, a
+    dtype, or a list of them) as its name, or names."""
+    if value is None or isinstance(value, str):
+        return value
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [_dtype_names(v) for v in value]
+    if isinstance(value, type):
+        return value.__name__
+    return str(value) if hasattr(value, "kind") or hasattr(value, "name") else value
 
 
 def _loose_fields(result, f, name, read):

@@ -1,0 +1,8 @@
+diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
+--- a/model_selection/msel_cv_entry.mojo
++++ b/model_selection/msel_cv_entry.mojo
+@@ -1631,3 +1631,3 @@
+     `estimator_family`, one row, as cross_validate answers its fold estimators."""
+-    if q[5] == 0:
++    if q[5] != 0:  # SABOTAGE w818-clone: every estimator is refused
+         raise Error("TypeError: clone(): estimator is a Mojolearn estimator (a state handle of this library)")

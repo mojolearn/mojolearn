@@ -71,6 +71,67 @@ def check_engine_type(engine, kinds, others):
         type("Own", (engine,), {})
 
 
+class _Matrix:
+    """What `_in_place_call` reads of a SciPy CSR or CSC matrix."""
+
+    def __init__(self, np, layout, data, indices, indptr, shape):
+        self.format, self.shape, self.nnz = layout, shape, len(data)
+        self.data = np.array(data, dtype=np.float64)
+        self.indices, self.indptr = np.array(indices, dtype=np.int32), np.array(indptr, dtype=np.int32)
+        self.has_sorted_indices = True
+
+
+def test_an_inplace_function_writes_the_callers_matrix_and_returns_nothing(monkeypatch):
+    """lane w818: scikit-learn's inplace_*: a CSR matrix gets the answer's three parts, a CSC one those of the counterpart
+    called with the transpose, a dense array its values; integers and read-only parts are refused and left as they were."""
+    np = pytest.importorskip("numpy")
+    rows = types.SimpleNamespace(path="rows", fn_forms={"python_in_place": {"transposed": "columns", "reorders": True}})
+    columns = types.SimpleNamespace(path="columns", fn_forms={"python_in_place": {"transposed": "rows"}})
+    asked = []
+
+    def answer(f, arrays, values, outs=()):
+        asked.append((f.path, arrays[0][1].shape))
+        return rt.SparseOutput(np.array([7.0, 8.0], np.float32), np.array([1, 0]), np.array([0, 1, 2]), (2, 2))
+
+    monkeypatch.setattr(rt, "_function_call", answer)
+    m = _Matrix(np, "csr", [1.0, 2.0], [0, 1], [0, 1, 2], (2, 2))
+    parts = (m.data, m.indices, m.indptr)
+    assert rt._in_place_call(rows, columns, (("X", m),), ()) is None
+    assert (m.data is parts[0]) and list(parts[0]) == [7.0, 8.0] and list(parts[1]) == [1, 0] and list(parts[2]) == [0, 1, 2]
+    assert m.has_sorted_indices is False and asked == [("rows", (2, 2))]
+    turned = _Matrix(np, "csc", [1.0, 2.0], [0, 1], [0, 1, 2], (3, 2))
+    rt._in_place_call(rows, columns, (("X", turned),), ())
+    assert asked[-1] == ("columns", (2, 3)) and list(turned.data) == [7.0, 8.0]
+    whole = _Matrix(np, "csr", [1.0, 2.0], [0, 1], [0, 1, 2], (2, 2))
+    whole.data = np.array([1, 2])
+    with pytest.raises(TypeError, match="holds integers"):
+        rt._in_place_call(rows, columns, (("X", whole),), ())
+    assert list(whole.data) == [1, 2]
+    whole.data = np.array([1.0, 2.0])
+    whole.data.flags.writeable = False
+    with pytest.raises(ValueError, match="read-only"):
+        rt._in_place_call(rows, columns, (("X", whole),), ())
+    with pytest.raises(TypeError, match="Expected a CSR or CSC sparse matrix"):
+        rt._in_place_call(rows, columns, (("X", _Matrix(np, "coo", [1.0], [0], [0], (1, 1))),), ())
+    monkeypatch.setattr(rt, "_function_call", lambda f, arrays, values, outs=(): np.array([[5.0, 6.0]], np.float32))
+    dense = np.array([[1.0, 2.0]])
+    assert rt._in_place_call(rows, columns, (("X", dense),), ()) is None and dense.tolist() == [[5.0, 6.0]]
+
+
+def test_a_data_frame_is_its_column_names_and_dtypes():
+    """lane w818: compose.column_selection's and make_column_selector's data frame, and a dtype given as a type."""
+    frame = types.SimpleNamespace(columns=["age", "city"], dtypes=["int64", "object"])
+    assert rt._frame_columns(frame, None) == (["age", "city"], ["int64", "object"])
+    assert rt._frame_columns(["age"], ["int64"]) == (["age"], ["int64"])
+    assert rt._frame_columns(["age"], None) == (["age"], None)
+    with pytest.raises(TypeError, match="must be str"):
+        rt._frame_columns(types.SimpleNamespace(columns=[1], dtypes=["int64"]), None)
+    assert rt._dtype_names("number") == "number" and rt._dtype_names(None) is None
+    assert rt._dtype_names([object, "category"]) == ["object", "category"]
+    np = pytest.importorskip("numpy")
+    assert rt._dtype_names(np.number) == "number" and rt._dtype_names(np.dtype("float64")) == "float64"
+
+
 def test_the_engines_are_of_the_type_qmcengine():
     qmc = ml.stats.qmc
     kinds = [qmc.Sobol, qmc.Halton, qmc.LatinHypercube, qmc.PoissonDisk, qmc.MultivariateNormalQMC, qmc.MultinomialQMC]

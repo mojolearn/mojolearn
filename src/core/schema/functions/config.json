@@ -1,0 +1,42 @@
+{
+  "module": "",
+  "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, scikit-learn's top level): scikit-learn 1.9.1 sklearn/_config.py get_config() and set_config(...). Operations 24 and 25 of the runtime entry (core/runtime_fn_entry.mojo RUNTIME_CONFIG).",
+  "note": "This library has no process-wide setting of scikit-learn's: each is a parameter of the call that reads it, or fixed. get_config says what they are; set_config refuses a change by name, in words that name what to do instead. config_context, which sets and restores the same settings around a block of Python, has nothing to set and is not here. show_versions prints Python's packages: runtime_report says the same of this library.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.runtime.v1", "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
+      "dims": {"m": null}, "arrays": []
+    }
+  },
+  "functions": [
+    {
+      "name": "get_config",
+      "doc": "The settings of scikit-learn's get_config that say something about this library, as a dict, with their fixed values: assume_finite False (inputs are always checked), working_memory 1024 (MiB; metrics.pairwise_distances_chunked's default), transform_output 'default' (transformers answer arrays), enable_metadata_routing False and skip_parameter_validation False.",
+      "signature": [],
+      "entry": {"operation": 24},
+      "params": [],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the settings (a JSON object)."}]
+    },
+    {
+      "name": "set_config",
+      "doc": "scikit-learn's set_config, for code that calls it: this library has no process-wide setting, so every setting given is refused with what to do instead, and a call that gives none returns None.",
+      "signature": ["assume_finite", "working_memory", "print_changed_only", "display", "pairwise_dist_chunk_size", "enable_cython_pairwise_dist", "array_api_dispatch", "transform_output", "enable_metadata_routing", "skip_parameter_validation"],
+      "entry": {"operation": 25},
+      "params": [
+        {"name": "assume_finite", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: set_config: assume_finite is refused: inputs are always checked for NaN and infinity, once per call", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|None", "doc": "Not settable: inputs are always checked."},
+        {"name": "working_memory", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: set_config: working_memory is refused: give it to the call that reads it, metrics.pairwise_distances_chunked(X, working_memory=...)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Not settable: a parameter of metrics.pairwise_distances_chunked."},
+        {"name": "print_changed_only", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: set_config: print_changed_only is refused: how an estimator is printed is not a setting of this library", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|None", "doc": "Not settable."},
+        {"name": "display", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: set_config: display is refused: estimators have no diagram in a notebook; print them, or read get_params()", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Not settable."},
+        {"name": "pairwise_dist_chunk_size", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: set_config: pairwise_dist_chunk_size is refused: the blocks of a pairwise distance are the library's choice and change no answer", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Not settable."},
+        {"name": "enable_cython_pairwise_dist", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: set_config: enable_cython_pairwise_dist is refused: this library has one pairwise distance", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|None", "doc": "Not settable."},
+        {"name": "array_api_dispatch", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: set_config: array_api_dispatch is refused: arrays of every library are taken without a setting, and device= says where a call runs", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|None", "doc": "Not settable: device= is a parameter of every call."},
+        {"name": "transform_output", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: set_config: transform_output is refused: a transformer answers arrays; name the columns of your data frame with get_feature_names_out()", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Not settable: transformers answer arrays."},
+        {"name": "enable_metadata_routing", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: set_config: enable_metadata_routing is refused: a pipeline or search passes sample_weight and other fit arguments by the step's name (step__sample_weight), not by metadata requests", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|None", "doc": "Not settable."},
+        {"name": "skip_parameter_validation", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: set_config: skip_parameter_validation is refused: every parameter is checked, once per call", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|None", "doc": "Not settable: parameters are always checked."}
+      ],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "null."}],
+      "conformance": {"refusal": {"param": "working_memory", "kind": "int", "value": 64, "text": "NotImplementedError: set_config: working_memory is refused: give it to the call that reads it, metrics.pairwise_distances_chunked(X, working_memory=...)"}}
+    }
+  ]
+}

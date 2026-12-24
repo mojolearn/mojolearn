@@ -131,7 +131,12 @@ comptime RUNTIME_OP_ARRAY_REDUCE = 22
 #: int 9, rank int 10, extents ints 11 .. 18, as array_reduce), the target dtype int 8; its answer is the converted
 #: elements' bytes written at address 0 (capacity int 0), not a JSON text (`runtime_entry_v1`)
 comptime RUNTIME_OP_ARRAY_ASTYPE = 23
-comptime RUNTIME_OPERATION_COUNT = 24
+#: get_config / set_config (lane w818): scikit-learn's settings as this library holds them, a JSON object of fixed values
+#: (RUNTIME_CONFIG below). Nothing here is settable: set_config's schema refuses every setting by name, and a call that
+#: names none answers null, as scikit-learn's returns None
+comptime RUNTIME_OP_GET_CONFIG = 24
+comptime RUNTIME_OP_SET_CONFIG = 25
+comptime RUNTIME_OPERATION_COUNT = 26
 comptime _I_RESIDENT = 8
 comptime _I_REDUCE_WHAT = 8
 comptime _I_REDUCE_DTYPE = 9
@@ -153,7 +158,16 @@ comptime RUNTIME_INTS = 19
 comptime RUNTIME_FLOATS = 0
 
 #: The operation list a later tool reads to generate adapters (code, public name, the float word's parameter).
-comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -; 10 host_model -; 11 host_predict -; 12 host_predict_proba -; 13 diagnostics.activity_begin -; 14 diagnostics.activity_end -; 15 check_verdict -; 16 set_numeric_mode -; 17 diagnostics.mode_policy_mask -; 18 cite -; 19 resident_open -; 20 resident_close -; 21 resident_stats -; 22 array_reduce -"
+comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -; 10 host_model -; 11 host_predict -; 12 host_predict_proba -; 13 diagnostics.activity_begin -; 14 diagnostics.activity_end -; 15 check_verdict -; 16 set_numeric_mode -; 17 diagnostics.mode_policy_mask -; 18 cite -; 19 resident_open -; 20 resident_close -; 21 resident_stats -; 22 array_reduce -; 23 array_astype -; 24 get_config -; 25 set_config -"
+
+#: get_config's answer: scikit-learn 1.9.1's keys that say something about this library, with what it does: every input is
+#: tested for NaN and infinity where the function refuses them, metrics.pairwise_distances_chunked's working_memory is
+#: 1024 MiB unless the call says otherwise (spatial/distance_fn_entry.mojo), a transformer answers arrays, estimators
+#: take no routed metadata, and every parameter is checked
+comptime RUNTIME_CONFIG = (
+    '{"assume_finite": false, "working_memory": 1024, "transform_output": "default", '
+    + '"enable_metadata_routing": false, "skip_parameter_validation": false}'
+)
 
 #: Python's gpu_arch_how of a CPU-only install (bindings/backend_public_native_door.mojo `_gpu_arch`): the CPU column's
 #: library is that install's case.
@@ -379,6 +393,10 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
     if operation == RUNTIME_OP_ARRAY_REDUCE:
         var extents = _IntP(unsafe_from_address=Int(q) + _I_REDUCE_EXTENTS * 8)
         return array_reduce_json(a[3], q[_I_REDUCE_DTYPE], q[_I_REDUCE_RANK], extents, q[_I_REDUCE_WHAT])
+    if operation == RUNTIME_OP_GET_CONFIG:
+        return String(RUNTIME_CONFIG)
+    if operation == RUNTIME_OP_SET_CONFIG:
+        return String("null")
     raise Error("RuntimeError: unknown runtime operation " + String(operation))
 
 

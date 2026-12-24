@@ -453,7 +453,12 @@ own arrays, so `execution_` is judged after a query; still to write there: `Near
 the 20 `datasets.make_*` generators, DummyClassifier / DummyRegressor, KNeighborsTransformer /
 RadiusNeighborsTransformer and BernoulliRBM by lane w743 (audit w743a: on the GPU too). Refused there in words:
 `make_multilabel_classification(return_indicator=False)` (a tuple of rows of unequal length), a `sparse_format` other
-than 'csr', and a function as a ColumnTransformer entry's columns (`make_column_selector`).
+than 'csr', and a function as a ColumnTransformer entry's columns.
+scikit-learn's absent names by lane w818 (2026-12-24, written, NOT compiled or run; every name with its place in
+`~/mojolearn-evidence/w818/names.tsv`): the numerical functions of `sklearn.utils`, `clone`, `get_config` / `set_config`,
+`DistanceMetric`, `make_column_selector` as an object called with the columns' names and dtypes, `export_text`,
+`export_graphviz` and the svmlight files. Out of scope with the reason there: drawing objects, Python base classes and
+callbacks, helpers for writing Python estimators, bundled and downloaded data.
 Each: a parameter or variant of an existing body where one
 fits, a judged verify lane, a fault arm, one library unit.
 Written by lane w731 (2026-12-23), NOT compiled or run: seven discrete distributions (binom, bernoulli, poisson, geom,

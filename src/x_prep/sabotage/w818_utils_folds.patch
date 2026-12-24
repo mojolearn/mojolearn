@@ -1,0 +1,23 @@
+diff --git a/x_prep/utils_units.mojo b/x_prep/utils_units.mojo
+--- a/x_prep/utils_units.mojo
++++ b/x_prep/utils_units.mojo
+@@ -235,3 +235,3 @@
+             if (seen & 1) == 0:
+-                lo = bl
++                lo = bh  # SABOTAGE w818-utils-folds: the largest value twice
+                 hi = bh
+@@ -275,3 +275,3 @@
+     for e in range(ldi(f, p(q, 0) + t), ldi(f, p(q, 0) + t + 1)):
+-        sti(f, p(q, 1) + e, t)
++        sti(f, p(q, 1) + e, 0)  # SABOTAGE w818-utils-folds: every entry lies in the first row
+
+@@ -291,3 +291,3 @@
+         var v = ld(f, x0 + i * se)
+-        if is_nan(v) or abs(v) > abs(best):
++        if is_nan(v) or abs(v) < abs(best):  # SABOTAGE w818-utils-folds: the smallest entry decides
+             best = v
+@@ -397,3 +397,3 @@
+             best = ld(f, at + 2 * part)
+-            weight = ld(f, at + 3 * part)
++            weight = ld(f, at + 2 * part)  # SABOTAGE w818-utils-folds: the value given as its weight
+         value = ld(f, seg + r[1] - 1)
