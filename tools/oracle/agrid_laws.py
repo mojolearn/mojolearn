@@ -213,20 +213,28 @@ def _gamma_far(a, x):
 
 
 def P(a, x):
+    """The regularized lower incomplete gamma function. Below x = a + 1 mpmath's series in x (it converges from
+    its first term there); from there on 1 less Q, which is at most about 1/2. (mpmath's own lower function at a
+    large x sums a series in x up to x terms.)"""
     if _big(x):
         return mpf(1)
     if a > BIG_SHAPE:
         return _gamma_tail(a, x, False)
-    if x > BIG_SHAPE:
-        return 1 - _gamma_far(a, x)
+    if x >= a + 1:
+        return 1 - Q(a, x)
     return _held(lambda: mp.gammainc(a, 0, x, regularized=True), lambda: _gamma_tail(a, x, False))
 
 
 def Q(a, x):
+    """The regularized upper incomplete gamma function. From x = a + 1 on mpmath's own (past x = 1e4 the descending
+    sum); below it 1 less P: Q is not small there (at least about a / 5), and mpmath's upper function at a tiny x
+    works in as many more bits as x has below 1 (at x = 1e-300000 it does not come back)."""
     if _big(x):
         return mpf(0)
     if a > BIG_SHAPE:
         return _gamma_tail(a, x, True)
+    if x < a + 1:
+        return 1 - P(a, x)
     if x > BIG_SHAPE:
         return _gamma_far(a, x)
     return _held(lambda: mp.gammainc(a, x, mp.inf, regularized=True), lambda: _gamma_tail(a, x, True))
