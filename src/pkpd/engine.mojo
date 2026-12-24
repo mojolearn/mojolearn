@@ -139,9 +139,10 @@ comptime _PW = 8  # pending words: base, ii, amt, rate, compartment, k, kmax, se
 #   5 t0        the time its ends are counted from: end of the copy that leaves `count` behind it
 #               = (dur - count spacing) + t0, the same words `_ss_dose` gave each stream before trains
 comptime _XW = 6
-#: Dosing intervals a steady-state infusion may last at most: past 2^24 a float32 no longer tells one interval's
-#: phase from the next (refused per subject, `PK_ERR_QUEUE`).
-comptime _SS_INTERVALS_MAX = Float32(16777216.0)
+#: Dosing intervals a steady-state infusion may last at most (refused per subject past it, `PK_ERR_QUEUE`): 2^18,
+#: so that the copies of every train a subject can hold at once (PK_STREAMS_MAX trains) number under 2^24 and a
+#: float32 word counts them exactly (the side word `count`, and a modal state's own count of running infusions).
+comptime _SS_INTERVALS_MAX = Float32(262144.0)
 #: Squarings of the steady-state infusion's contraction proof, and its integration spans, at most (each doubles the
 #: time: 2^64 times the fastest rate's time is past every float32 ratio of two rates).
 comptime _SS_DOUBLINGS = 64

@@ -276,6 +276,14 @@ def model_width(model: Int) -> Int:
 
 
 @always_inline
+def nlme_dose_word(f_k: Int, r_k: Int, d_k: Int) -> Int:
+    """Lane w802, the X variant of a pass (nlme/pk.mojo `HdWords`): the structural parameters that are F1, R1 and
+    D1 (each -1 for none) as one word, each index + 1 in four bits; 0 for none of the three. Made by
+    nlme/spec.mojo `spec_read[K, True]` in `Spec.f_k`, read back by nlme/pk.mojo `HdDose[A, True]` alone."""
+    return (f_k + 1) | ((r_k + 1) << 4) | ((d_k + 1) << 8)
+
+
+@always_inline
 def model_is_oral(model: Int) -> Bool:
     """Even catalogue codes are the oral models (lane pmx-gaps-2: one parity test where three compares were)."""
     return model > 0 and (model & 1) == 0

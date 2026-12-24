@@ -23,6 +23,7 @@ from nlme.layout import (
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_sqrt, pk_acos, pk_cos, pk_abs, pk_max, pk_finite
 from pkpd.codes import (
     PK_MMAX, PK_METHOD_MODAL, PK_OK, PK_ROUTE_IV, PK_RATE_GIVEN, PK_RATE_MODELLED, PK_DUR_MODELLED, PK_ERR_QUEUE,
+    PK_METHOD_MODAL_X,
 )
 from pkpd.engine import PkModalState, PkEng, PkOptions, PK_STREAMS_MAX, PK_PENDING_MAX, pk_engine_begin, pk_record_read, pk_record_before, pk_record_after
 from pkpd.linear3_bodies import pk3_overlap, PK3_OVERLAP_TERMS
@@ -37,10 +38,12 @@ from nlme.hd import (
 #: Dosable compartments of a catalogue model at most (an oral model's depot and central).
 comptime NLME_DOSE_N = 2
 #: The engine's workspace of one subject for NLME_DOSE_N compartments: pkpd/engine.mojo `pk_engine_words(
-#: PK_METHOD_MODAL, route, 2)` = 4 n + 2 PK_MMAX + PK_STREAMS_MAX * 3 * 2 + PK_PENDING_MAX * 8, and (lane w802) the
-#: six side words of each stream, running and kept, PK_STREAMS_MAX * 6 * 2 (checked in
+#: PK_METHOD_MODAL, route, 2)` = 4 n + 2 PK_MMAX + PK_STREAMS_MAX * 3 * 2 + PK_PENDING_MAX * 8 (checked in
 #: checks/native_tests/nlme_check.mojo).
-comptime NLME_ENGINE_WORDS = 4 * NLME_DOSE_N + 2 * PK_MMAX + PK_STREAMS_MAX * 3 * 2 + PK_PENDING_MAX * 8 + PK_STREAMS_MAX * 12
+comptime NLME_ENGINE_WORDS = 4 * NLME_DOSE_N + 2 * PK_MMAX + PK_STREAMS_MAX * 3 * 2 + PK_PENDING_MAX * 8
+#: Lane w802, the X variant's (`HdWords`): PK_METHOD_MODAL_X's words, the six side words of each stream more,
+#: running and kept (checked in the same test).
+comptime NLME_ENGINE_WORDS_X = NLME_ENGINE_WORDS + PK_STREAMS_MAX * 12
 
 #: mode slots (the three-compartment oral model has four modes)
 comptime HNM = 4
@@ -51,13 +54,38 @@ comptime HKMAX = 8
 struct HdLayout:
     """One thread's words for a pass (the two pointers of an `NlmeArena`): engine words `ew` = the dosing engine's
     workspace then its dose modifiers; number words `jw` = the seeds of the HKMAX structural parameters, then the
-    modal state's nine arrays of HNM numbers (lane w802: `HdModal.URT`, `RHO`, `KAP`, `UNF`). 352 number words and
-    the engine's, whatever the width or the order."""
+    modal state's five arrays of HNM numbers. 224 number words and the engine's, whatever the width or the order.
+    This is the layout of a fit whose records need none of lane w802's dose extensions (`HdWords[False]`), as it
+    was before the lane; SEED and MODAL are the same in both layouts."""
     comptime E = NLME_ENGINE_WORDS + 4 * NLME_DOSE_N
     comptime SEED = 0
     comptime MODAL = HKMAX * HW
-    comptime J = Self.MODAL + 9 * HNM * HW
+    comptime J = Self.MODAL + 5 * HNM * HW
     comptime WORDS = Self.E + Self.J
+
+
+struct HdWords[X: Bool]:
+    """THE TWO VARIANTS OF A PASS (lane w802). `X` is a compile-time word of every pass kernel and of everything it
+    calls down to the dosing engine; a fit picks it once, at admission, from its records (nlme/records.mojo
+    `NlmeRecords.dose_x`; nlme/column_route.mojo `nlme_dose_x`):
+
+    X False  the pass as it was before the lane: `HdLayout`'s words, the engine's PK_METHOD_MODAL, a modal state
+             of five arrays that is told of boluses, advances, resets and steady states. Every fit whose records
+             were served before the lane runs it, with the operations it ran then.
+    X True   the dose records the lane added: a modelled rate or duration (RATE -1, -2), the steady-state infusion
+             record, an infusion or a steady-state dose into compartment 1 while a dose parameter is estimated, and
+             a steady-state regimen whose earlier infusions overflow the queue one by one. The engine's
+             PK_METHOD_MODAL_X (its streams' side words follow the engine's words), four more arrays of HNM numbers
+             (`HdModal.URT`, `RHO`, `KAP`, `UNF`) and one more number slot of plain words (`HdModal.XI`), and the
+             overflow word (nlme/arith.mojo `over32`).
+
+    EW the engine's words (the dose modifiers follow them), E the engine words of the arena (the number words
+    follow them), J the number words, WORDS all of one thread's."""
+    comptime EW = NLME_ENGINE_WORDS_X if Self.X else NLME_ENGINE_WORDS
+    comptime E = Self.EW + 4 * NLME_DOSE_N
+    comptime J = (HdLayout.MODAL + (9 * HNM + 1) * HW) if Self.X else HdLayout.J
+    comptime WORDS = Self.E + Self.J
+    comptime METHOD = PK_METHOD_MODAL_X if Self.X else PK_METHOD_MODAL
 
 
 @always_inline
@@ -315,7 +343,24 @@ def _overlap_sum[A: Int, //](lam: HD[A], ii: Float32, m: Int) -> HD[A]:
 
 @always_inline
 def _ss_coef[A: Int, //](lam: HD[A], ii: Float32, dur: Float32, bolus: Bool) -> HD[A]:
-    """the former jet catalogue's `_ss_coef` over directional numbers."""
+    """the former jet catalogue's `_ss_coef` over directional numbers (the X False variant's, as it was before lane
+    w802: the earlier infusions still running summed one by one, as many as the queue holds)."""
+    var eii = hexp(hscale(lam, -ii))
+    var om = hsub(hconst[A](Float32(1.0)), eii)
+    if bolus:
+        return hdiv(eii, om)
+    var m = pk3_overlap(ii, dur)
+    var s = hconst[A](Float32(0.0))
+    for k in range(1, m + 1):  # driver-loop: over the earlier infusions still running (m from the data)
+        s = hadd(s, _gain(lam, ml(Float32(k), ii)))
+    var tail = hexp(hscale(lam, -sb(ml(Float32(m + 1), ii), dur)))
+    tail = hdiv(hmul(tail, _gain(lam, dur)), om)
+    return hadd(s, tail)
+
+
+@always_inline
+def _ss_coef_x[A: Int, //](lam: HD[A], ii: Float32, dur: Float32, bolus: Bool) -> HD[A]:
+    """`_ss_coef` of the X variant (lane w802): the earlier infusions' sum by `_overlap_sum`, any number of them."""
     var eii = hexp(hscale(lam, -ii))
     var om = hsub(hconst[A](Float32(1.0)), eii)
     if bolus:
@@ -343,7 +388,7 @@ def _ss_coef_h[A: Int, //](lam: HD[A], ii: Float32, dur: Float32, durh: HD[A]) -
     return hadd(s, tail)
 
 
-struct HdModal[A: Int](PkModalState):
+struct HdModal[A: Int, X: Bool = False](PkModalState):
     """the former jet catalogue's `PkModal` over directional numbers: the mode arrays at number word `jb` of the thread's
     words (array `which`'s number i at jb + (which HNM + i) 8).
 
@@ -371,16 +416,20 @@ struct HdModal[A: Int](PkModalState):
     #                    what the estimated lag moves an edge by (ALAG1 less its value: a number of value 0)
     comptime KAP = 7   # and their duration numbers
     comptime UNF = 8   # compartment 1's unit coefficients per mode with `scale_first`'s fold divided out
+    # THE X VARIANT'S OWN WORDS (X True alone; the struct's fields are the ones it had before lane w802, so an X
+    # False state is the words it was): one number slot of plain float32 words after the nine arrays, each a small
+    # whole number (exact: pkpd/engine.mojo `_SS_INTERVALS_MAX` bounds the count)
+    #   [0] compartment 1's F1, ALAG1, R1, D1: each structural index + 1 in four bits, 0 for none (`dose_params`)
+    #   [1] compartment 1's running infusions while [0] is not 0 (URT holds their rate terms)
+    #   [2] 1 once `_dose_table` was made for this subject and pass
+    comptime XI = 9
     var ar: NlmeArena
     var jb: Int
     var nall: Int
     var ncen: Int
     var nlive: Int
     var nkept: Int
-    var dpk: Int       # compartment 1's F1, ALAG1, R1, D1: each structural index + 1 in four bits, 0 for none
-    var nrun: Int      # compartment 1's running infusions while `dpk` is not 0 (URT holds their rate terms)
     var oral: Bool
-    var ready: Bool    # `_dose_table` was made for this subject and pass
 
     def __init__(out self, model: Int, ar: NlmeArena, jb: Int, sd: HPtr):
         self.ar = ar
@@ -390,9 +439,11 @@ struct HdModal[A: Int](PkModalState):
         self.ncen = 0
         self.nlive = 0
         self.nkept = 0
-        self.dpk = 0
-        self.nrun = 0
-        self.ready = False
+        comptime if Self.X:
+            var xw = self._xw()
+            xw[0] = Float32(0.0)
+            xw[1] = Float32(0.0)
+            xw[2] = Float32(0.0)
         var z = hconst[Self.A](Float32(0.0))
         for i in range(5 * HNM):
             _put(self._p(0, 0), i, z)
@@ -407,6 +458,11 @@ struct HdModal[A: Int](PkModalState):
     @always_inline
     def _p(self, which: Int, i: Int) -> HPtr:
         return self.ar.jw() + self.jb + (which * HNM + i) * HW
+
+    @always_inline
+    def _xw(self) -> HPtr:
+        """The X variant's own words (the struct's note at `XI`); never called in an X False state."""
+        return self._p(Self.XI, 0)
 
     @always_inline
     def _ld(self, which: Int, i: Int) -> HD[Self.A]:
@@ -448,12 +504,13 @@ struct HdModal[A: Int](PkModalState):
             var reach = self.nall if r_dep != Float32(0.0) else self.ncen
             if reach > k:
                 k = reach
-            if self.nrun > 0:
-                # lane w802: compartment 1's infusions are this state's rate terms (the struct's note), read in a
-                # loop of their own so the loop below is what it was; the central compartment of an oral model
-                # keeps the engine's rate
-                self._advance_streams(d, r_cen if self.oral else Float32(0.0), k)
-                return
+            comptime if Self.X:
+                if self._xw()[1] > Float32(0.0):
+                    # lane w802: compartment 1's infusions are this state's rate terms (the struct's note), read
+                    # in a loop of their own so the loop below is what it was; the central compartment of an oral
+                    # model keeps the engine's rate
+                    self._advance_streams(d, r_cen if self.oral else Float32(0.0), k)
+                    return
         var one = hconst[Self.A](Float32(1.0))
         for i in range(k):
             var lam = self._ld(Self.LAM, i)
@@ -488,17 +545,24 @@ struct HdModal[A: Int](PkModalState):
         for i in range(HNM):
             self._st(Self.AMT, i, z)
         self.nlive = 0
-        self.nrun = 0
+        comptime if Self.X:
+            self._xw()[1] = Float32(0.0)
 
     def dose_params(mut self, f_k: Int, alag_k: Int, r_k: Int, d_k: Int):
-        """Lane w802: the structural parameters that are compartment 1's F1, ALAG1, R1 and D1 (-1 for none; at
-        least one is given). From here on the infusions into compartment 1 are carried by `modal_stream`."""
-        self.dpk = (f_k + 1) | ((alag_k + 1) << 4) | ((r_k + 1) << 8) | ((d_k + 1) << 12)
+        """Lane w802, the X variant: the structural parameters that are compartment 1's F1, ALAG1, R1 and D1 (-1
+        for none; at least one is given). From here on the infusions into compartment 1 are carried by
+        `modal_stream`."""
+        self._xw()[0] = Float32((f_k + 1) | ((alag_k + 1) << 4) | ((r_k + 1) << 8) | ((d_k + 1) << 12))
+
+    @always_inline
+    def _dpk(self) -> Int:
+        """The X variant's dose parameter word, 0 for none (the struct's note at `XI`)."""
+        return Int(self._xw()[0])
 
     @always_inline
     def _dp(self, slot: Int) -> Int:
         """Dose parameter `slot`'s structural index (0 F1, 1 ALAG1, 2 R1, 3 D1), -1 for none."""
-        return ((self.dpk >> (4 * slot)) & 15) - 1
+        return ((self._dpk() >> (4 * slot)) & 15) - 1
 
     def _dose_table(mut self):
         """Lane w802: the three kinds of an infusion into compartment 1 as two numbers each, made ONCE per subject
@@ -563,22 +627,28 @@ struct HdModal[A: Int](PkModalState):
                 fi = hmul(fold, hexp(hmul(self._ld(Self.LAM, i), dlag)))
             self._st(Self.UNF, i, hdiv(self._ld(which, i), fi))
         self._st(Self.RHO, 3, dlag)
-        self.ready = True
+        self._xw()[2] = Float32(1.0)
 
     @always_inline
     def _stream_numbers(mut self, rate: Float32, kind: Int, dur: Float32, mut r: HD[Self.A], mut ddur: HD[Self.A]):
         """Lane w802: an infusion into compartment 1 as numbers: `r` its rate, `ddur` its duration less the
         duration's value `dur` (a number of value 0: what the estimated parameters move its end by, beside the
         lag). The kind's two numbers of `_dose_table` scaled by the engine's words: one form for every kind."""
-        if not self.ready:
+        if self._xw()[2] == Float32(0.0):
             self._dose_table()
         r = hscale(self._ld(Self.RHO, kind), rate)
         r.w[0] = rate
         ddur = hscale(self._ld(Self.KAP, kind), dur)
 
     def modal_stream(mut self, c: Int, rate: Float32, kind: Int, dur: Float32, start: Bool, copies: Int):
+        # the engine calls this for PK_METHOD_MODAL_X alone (the X variant); an X False state has nothing here
+        comptime if Self.X:
+            self._stream_x(c, rate, kind, dur, start, copies)
+
+    def _stream_x(mut self, c: Int, rate: Float32, kind: Int, dur: Float32, start: Bool, copies: Int):
+        """`modal_stream` of the X variant."""
         # an infusion with no estimated dose parameter is the engine's rate word alone
-        if self.dpk == 0 or c != 0:
+        if self._dpk() == 0 or c != 0:
             return
         var r = hconst[Self.A](rate)
         var ddur = hconst[Self.A](Float32(0.0))
@@ -592,8 +662,9 @@ struct HdModal[A: Int](PkModalState):
         var shift = self._ld(Self.RHO, 3)
         if not start:
             shift = hadd(shift, ddur)
-        var first = self.nrun == 0
-        var last = self.nrun == 1
+        var xw = self._xw()
+        var first = xw[1] == Float32(0.0)
+        var last = xw[1] == Float32(1.0)
         for i in range(self.nall):  # small-loop(over the modes of one infusion's start or end: at most HNM)
             var lam = self._ld(Self.LAM, i)
             # the unfolded coefficient (the subject's table: no test of which parameters are estimated here) times
@@ -616,9 +687,9 @@ struct HdModal[A: Int](PkModalState):
                 else:
                     self._st(Self.AMT, i, hadd(self._ld(Self.AMT, i), jump))
         if start:
-            self.nrun += copies
+            xw[1] = ad(xw[1], Float32(copies))
         else:
-            self.nrun -= 1
+            xw[1] = sb(xw[1], Float32(1.0))
         if self.nall > self.nlive:
             self.nlive = self.nall
 
@@ -628,7 +699,18 @@ struct HdModal[A: Int](PkModalState):
         var z = hconst[Self.A](Float32(0.0))
         for i in range(HNM):
             self._st(Self.AMT, i, z)
-        if not bolus and self.dpk != 0 and c == 0:
+        comptime if Self.X:
+            self._ss_x(u, ii, dur, bolus, kind, dep, k, c)
+        else:
+            # as before lane w802 (the engine's PK_METHOD_MODAL hands the bioavailable bolus or the rate)
+            for i in range(k):
+                var a = self._ld(Self.ADEP if dep else Self.ACEN, i)
+                self._st(Self.AMT, i, hmul(hscale(a, u), _ss_coef(self._ld(Self.LAM, i), ii, dur, bolus)))
+        self.nlive = k
+
+    def _ss_x(mut self, u: Float32, ii: Float32, dur: Float32, bolus: Bool, kind: Int, dep: Bool, k: Int, c: Int):
+        """`modal_ss` of the X variant: the modes' amounts (zeroed by the caller)."""
+        if not bolus and self._dpk() != 0 and c == 0:
             # lane w802: a steady-state regimen of infusions into compartment 1 under estimated dose parameters.
             # The rate and the duration are numbers (`_stream_numbers`, `_ss_coef_h`); the coefficient is unfolded
             # of F1 (which moves the duration or the rate, not the amount per time of a given rate) and keeps the
@@ -648,8 +730,7 @@ struct HdModal[A: Int](PkModalState):
         else:
             for i in range(k):
                 var a = self._ld(Self.ADEP if dep else Self.ACEN, i)
-                self._st(Self.AMT, i, hmul(hscale(a, u), _ss_coef(self._ld(Self.LAM, i), ii, dur, bolus)))
-        self.nlive = k
+                self._st(Self.AMT, i, hmul(hscale(a, u), _ss_coef_x(self._ld(Self.LAM, i), ii, dur, bolus)))
 
     def modal_ss_const(mut self, c: Int, rate: Float32, kind: Int):
         """Lane w802, the steady-state infusion record (pkpd/engine.mojo): mode i's amount a_i r / lambda_i, the
@@ -664,7 +745,7 @@ struct HdModal[A: Int](PkModalState):
         var r = hconst[Self.A](rate)
         var a_k = -1
         var dlag = hconst[Self.A](Float32(0.0))
-        if self.dpk != 0 and c == 0:
+        if self._dpk() != 0 and c == 0:
             var sd: HPtr = self.ar.jw() + HdLayout.SEED
             if kind == PK_RATE_MODELLED:
                 r = _pv[Self.A](sd, self._dp(2))
@@ -703,9 +784,14 @@ struct HdModal[A: Int](PkModalState):
             self.nlive = self.nkept
 
 
-struct HdDose[A: Int](Movable):
-    """the former jet catalogue's `SubjectDose` over directional numbers: one subject's rows through the dosing-event engine."""
-    var st: HdModal[Self.A]
+struct HdDose[A: Int, X: Bool = False](Movable):
+    """the former jet catalogue's `SubjectDose` over directional numbers: one subject's rows through the dosing-event engine.
+
+    `X` (lane w802; `HdWords`): X False is the struct as it was before the lane, over the engine's PK_METHOD_MODAL;
+    X True runs PK_METHOD_MODAL_X over the X words, takes `f_k` as the dose word of F1, R1 and D1
+    (nlme/layout.mojo `nlme_dose_word`, from nlme/spec.mojo `spec_read[K, True]`) and can say that the engine's
+    queue overflowed (`overflowed`)."""
+    var st: HdModal[Self.A, Self.X]
     var e: PkEng
     var opt: PkOptions
     var r_stop: Int
@@ -714,7 +800,7 @@ struct HdDose[A: Int](Movable):
     var t_prev: Float32
 
     def __init__(out self, model: Int, ar: NlmeArena, rf: FPtr, ri: IPtr, r0: Int, r1: Int, alag_k: Int, f_k: Int,
-                 every_row: Bool = False, r_k: Int = -1, d_k: Int = -1):
+                 every_row: Bool = False):
         var oral = model_is_oral(model)
         var n = NLME_DOSE_N if oral else 1
         var opt = PkOptions(PK_ROUTE_IV, n, False, Float32(1e-3), Float32(1e-6), Float32(0.0), Float32(0.0), 0,
@@ -724,16 +810,16 @@ struct HdDose[A: Int](Movable):
         if not every_row:
             while stop > r0 and Int(ri[(stop - 1) * RI_STRIDE + RI_EVID]) != EVID_OBS:  # driver-loop: over the trailing non-observation rows
                 stop -= 1
-        var e = pk_engine_begin[PK_METHOD_MODAL, RF_STRIDE](opt, 0, 0, rf, r0, r1)
+        var e = pk_engine_begin[HdWords[Self.X].METHOD, RF_STRIDE](opt, 0, 0, rf, r0, r1)
         e.next_stop = r0 + 1
         var rb = e.r
         self.t_prev = e.t_cur
         self.e = e^
         self.opt = opt^
         var sd: HPtr = ar.jw() + HdLayout.SEED
-        self.st = HdModal[Self.A](model, ar, HdLayout.MODAL, sd)
+        self.st = HdModal[Self.A, Self.X](model, ar, HdLayout.MODAL, sd)
         var ws = ar.ew()
-        var dm = ws + NLME_ENGINE_WORDS
+        var dm = ws + HdWords[Self.X].EW
         for c in range(4 * NLME_DOSE_N):
             dm[c] = Float32(0.0)
         for c in range(n):
@@ -742,38 +828,55 @@ struct HdDose[A: Int](Movable):
         self.iv = Array[Int32, 1](fill=Int32(0))
         self.r_stop = stop
         self.status = PK_OK
-        # the estimated dose parameters of doses into compartment 1 (the extended width's models): the lag time and
-        # the bioavailability, and (lane w802) the modelled rate R1 and duration D1. Each index is -1 or a
-        # structural parameter (>= 0), so the AND of the four is negative only when none is estimated: one test for
-        # the fits that estimate none (two before)
-        if (alag_k & f_k & r_k & d_k) >= 0:
-            var fj = hconst[Self.A](Float32(1.0))
-            if f_k >= 0:
-                fj = _pv[Self.A](sd, f_k)
-            var aj = hconst[Self.A](Float32(0.0))
-            var a_v = Float32(0.0)
-            if alag_k >= 0:
-                aj = _pv[Self.A](sd, alag_k)
-                a_v = aj.w[0]
+        comptime if Self.X:
+            # lane w802, the X variant: the estimated dose parameters of doses into compartment 1, the lag time and
+            # the three of the dose word (bioavailability, modelled rate R1, modelled duration D1)
+            var fx = (f_k & 15) - 1
+            var r_k = ((f_k >> 4) & 15) - 1
+            var d_k = ((f_k >> 8) & 15) - 1
+            if alag_k >= 0 or f_k != 0:
+                var fj = hconst[Self.A](Float32(1.0))
+                if fx >= 0:
+                    fj = _pv[Self.A](sd, fx)
+                var aj = hconst[Self.A](Float32(0.0))
+                var a_v = Float32(0.0)
+                if alag_k >= 0:
+                    aj = _pv[Self.A](sd, alag_k)
+                    a_v = aj.w[0]
+                if alag_k >= 0 or fx >= 0:
+                    self.st.scale_first(fj, aj, a_v, alag_k >= 0)
+                if alag_k >= 0:
+                    dm[n] = a_v
+                # the values the engine times compartment 1's infusions with (NONMEM: the duration F AMT / RATE or
+                # F AMT / R, the rate F AMT / D); their derivatives are the modal state's (`HdModal`)
+                if fx >= 0:
+                    dm[0] = fj.w[0]
+                if r_k >= 0:
+                    dm[2 * n] = _pv[Self.A](sd, r_k).w[0]
+                if d_k >= 0:
+                    dm[3 * n] = _pv[Self.A](sd, d_k).w[0]
+                self.st.dose_params(fx, alag_k, r_k, d_k)
+        else:
+            # the estimated lag time and bioavailability of doses into compartment 1 (the extended width's models)
             if alag_k >= 0 or f_k >= 0:
+                var fj = hconst[Self.A](Float32(1.0))
+                if f_k >= 0:
+                    fj = _pv[Self.A](sd, f_k)
+                var aj = hconst[Self.A](Float32(0.0))
+                var a_v = Float32(0.0)
+                if alag_k >= 0:
+                    aj = _pv[Self.A](sd, alag_k)
+                    a_v = aj.w[0]
                 self.st.scale_first(fj, aj, a_v, alag_k >= 0)
-            if alag_k >= 0:
-                dm[n] = a_v
-            # the values the engine times compartment 1's infusions with (NONMEM: the duration F AMT / RATE or
-            # F AMT / R, the rate F AMT / D); their derivatives are the modal state's (`HdModal`)
-            if f_k >= 0:
-                dm[0] = fj.w[0]
-            if r_k >= 0:
-                dm[2 * n] = _pv[Self.A](sd, r_k).w[0]
-            if d_k >= 0:
-                dm[3 * n] = _pv[Self.A](sd, d_k).w[0]
-            self.st.dose_params(f_k, alag_k, r_k, d_k)
+                if alag_k >= 0:
+                    dm[n] = a_v
 
     @always_inline
     def overflowed(self) -> Bool:
-        """The engine failed for this subject because its queue overflowed (PK_ERR_QUEUE: more infusions running, or
-        dose series pending, at once than it holds at these parameters). Lane w802: the passes turn it into the
-        overflow word (nlme/arith.mojo `over32`), so the cause is not lost in a NaN."""
+        """The X variant: the engine failed for this subject because its queue overflowed (PK_ERR_QUEUE: more
+        infusions running, or dose series pending, at once than it holds at these parameters). Lane w802: the passes
+        turn it into the overflow word (nlme/arith.mojo `over32`), so the cause is not lost in a NaN. Read only
+        under `comptime if X` (an X False fit's queues are the data's, refused at admission)."""
         return self.status == PK_ERR_QUEUE
 
     def record(mut self, rf: FPtr, ri: IPtr, r: Int, want: Bool, mut f: HD[Self.A]):
@@ -786,14 +889,14 @@ struct HdDose[A: Int](Movable):
             f.w[0] = nan32()
             return
         var wsp = self.st.ar.ew()
-        var dmp = wsp + NLME_ENGINE_WORDS
+        var dmp = wsp + HdWords[Self.X].EW
         var ivp = self.iv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var d = pk_record_read[RF_STRIDE, RI_STRIDE](rf, ri, r)
-        var s = pk_record_before[PK_METHOD_MODAL, HdModal[Self.A], RF_STRIDE, RI_STRIDE, False](
+        var s = pk_record_before[HdWords[Self.X].METHOD, HdModal[Self.A, Self.X], RF_STRIDE, RI_STRIDE, False](
             self.e, self.st, self.opt, wsp, ivp, wsp, 0, ivp, dmp, 0, rf, ri, self.r_stop, r, d, self.t_prev, wsp, 0,
             False)
         if s == PK_OK:
-            s = pk_record_after[PK_METHOD_MODAL, HdModal[Self.A], RF_STRIDE, RI_STRIDE](
+            s = pk_record_after[HdWords[Self.X].METHOD, HdModal[Self.A, Self.X], RF_STRIDE, RI_STRIDE](
                 self.e, self.st, self.opt, wsp, ivp, wsp, 0, ivp, dmp, 0, rf, ri, d)
         # after the row's own action (lane w719, run r18: it was read before it, so PRED and IPRED of an IV bolus's own
         # record were 0): NONMEM introduces a bolus "at the event time (before ERROR is called with the event record)",
