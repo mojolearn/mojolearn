@@ -1,8 +1,8 @@
 function varargout = spence(varargin)
-%SPENCE  Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element for a real z (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative z. Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.
+%SPENCE  Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative real z. A complex argument gives a complex value, with the cut on the negative axis. Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.
 %   [result] = mojolearn.special.spence(z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     z: an array (F32/F64).
+%     z: an array (F32/F64/C64/C128).
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

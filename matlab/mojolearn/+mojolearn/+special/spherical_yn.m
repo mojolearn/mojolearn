@@ -1,9 +1,9 @@
 function varargout = spherical_yn(varargin)
-%SPHERICAL_YN  The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.
+%SPHERICAL_YN  The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.
 %   [result] = mojolearn.special.spherical_yn(n, z, derivative, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64).
-%     z: an array (F32/F64).
+%     z: an array (F32/F64/C64/C128).
 %     derivative: If True, return the derivative in the argument (bool, default false).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result

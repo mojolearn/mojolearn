@@ -1,8 +1,8 @@
 function varargout = erfc(varargin)
-%ERFC  The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
+%ERFC  The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). A complex x gives complex values. 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
 %   [result] = mojolearn.special.erfc(x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F32/F64).
+%     x: an array (F32/F64/C64/C128).
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

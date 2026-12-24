@@ -1,8 +1,8 @@
 function varargout = expi(varargin)
-%EXPI  The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725, where the absolute error is about 1e-16. Example: expi(1.0) is 1.8951178163559368.
+%EXPI  The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725, where the absolute error is about 1e-16. A complex argument gives a complex value, with the branch cut on the negative axis. Example: expi(1.0) is 1.8951178163559368.
 %   [result] = mojolearn.special.expi(x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F32/F64).
+%     x: an array (F32/F64/C64/C128).
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

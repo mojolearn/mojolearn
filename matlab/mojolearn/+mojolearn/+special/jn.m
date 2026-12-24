@@ -3,7 +3,7 @@ function varargout = jn(varargin)
 %   [result] = mojolearn.special.jn(v, z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     v: an array (F32/F64).
-%     z: an array (F32/F64).
+%     z: an array (F32/F64/C64/C128).
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

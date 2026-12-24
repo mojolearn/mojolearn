@@ -1,10 +1,10 @@
 function varargout = log_ndtr(varargin)
-%LOG_NDTR  Logarithm of the standard normal cumulative distribution function, as scipy.special.log_ndtr: log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). Real input only (a complex x is refused by its dtype). Example: log_ndtr(6) is -9.86587646e-10.
+%LOG_NDTR  The logarithm of the standard normal cumulative distribution function, element by element (scipy.special.log_ndtr): the log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). A complex x gives complex values, the principal logarithm of ndtr. Example: log_ndtr(6) is -9.86587646e-10.
 %   [result] = mojolearn.special.log_ndtr(x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F64/F32).
-%     where: NumPy's ufunc mask; only True (every element computed) (bool, default true).
-%     casting: NumPy's ufunc casting rule; only 'same_kind' (str, default "same_kind").
+%     x: an array (F32/F64/C64/C128).
+%     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
+%     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result
 %

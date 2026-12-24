@@ -1,8 +1,8 @@
 function varargout = sici(varargin)
-%SICI  The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
+%SICI  The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. A complex argument gives complex values, the second with the cut of its logarithm. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
 %   [si, ci] = mojolearn.special.sici(x, out, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F32/F64).
+%     x: an array (F32/F64/C64/C128).
 %     out: SciPy's pair of output arrays: only None (the two results are returned) (tuple|None, default null).
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").

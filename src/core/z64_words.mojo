@@ -86,8 +86,16 @@ def z_exp(z: Z64) -> Z64:
 
 
 @always_inline
+def z_is_below(z: Z64) -> Bool:
+    """z is below the real axis, or on its lower side: the sign of the imaginary part, -0 below, as C's functions of a complex
+    number read it on a branch cut."""
+    return (z[1] >> UInt64(63)) != UInt64(0)
+
+
+@always_inline
 def z_sqrt(z: Z64) -> Z64:
-    """The root of real part >= 0, its imaginary part of z's sign; neither part cancels."""
+    """The root of real part >= 0, its imaginary part of z's sign (that of a zero too: the cut's two sides); neither part
+    cancels."""
     var size = z_size(z)
     if deq(size, D64_ZERO):
         return Z64(D64_ZERO, z[1])
@@ -95,4 +103,4 @@ def z_sqrt(z: Z64) -> Z64:
     var small = ddiv(dmul(D64_HALF, dabs(z[1])), great)
     var re = small if dlt(z[0], D64_ZERO) else great
     var im = great if dlt(z[0], D64_ZERO) else small
-    return Z64(re, dneg(im) if dlt(z[1], D64_ZERO) else im)
+    return Z64(re, dneg(im) if z_is_below(z) else im)

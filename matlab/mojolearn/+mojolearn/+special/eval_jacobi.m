@@ -5,7 +5,7 @@ function varargout = eval_jacobi(varargin)
 %     n: an array (F32/F64).
 %     alpha: an array (F32/F64).
 %     beta: an array (F32/F64).
-%     x: an array (F32/F64).
+%     x: an array (F32/F64/C64/C128).
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

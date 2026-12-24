@@ -2242,9 +2242,9 @@ comptime FN_SPATIAL_DISTANCE_SOKALSNEATH = "spatial.distance.sokalsneath"
 comptime FN_SPATIAL_DISTANCE_YULE = "spatial.distance.yule"
 #: The error function erf(z) = 2 / sqrt(pi) times the integral of exp(-t^2) from 0 to z, element by element (scipy.special.erf). -1 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 erf every float32 kernel of the library uses (Cephes erff); float64 or integer input gives float64 (fdlibm's erf). Example: erf([0.0, 0.5]) is [0.0, 0.5204998778130465].
 comptime FN_SPECIAL_ERF = "special.erf"
-#: The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
+#: The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). A complex x gives complex values. 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
 comptime FN_SPECIAL_ERFC = "special.erfc"
-#: The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element (scipy.special.ndtr); the lower tail keeps its own digits. 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32 erfc); float64 or integer input gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131, 0.9772498680518208].
+#: The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element (scipy.special.ndtr); the lower tail keeps its own digits. A complex x gives complex values. 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32 erfc); float64 or integer input gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131, 0.9772498680518208].
 comptime FN_SPECIAL_NDTR = "special.ndtr"
 #: The inverse of ndtr: the standard normal quantile x with ndtr(x) = y, element by element (scipy.special.ndtri). -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. A float32 array gives float32 results from the library's float32 quantile (Wichura's AS 241 PPND7, about seven significant digits); float64 or integer input gives float64 (AS 241 PPND16, about sixteen). Example: ndtri([0.5, 0.975]) is [0.0, 1.959963984540054].
 comptime FN_SPECIAL_NDTRI = "special.ndtri"
@@ -2260,9 +2260,9 @@ comptime FN_SPECIAL_EXPIT = "special.expit"
 comptime FN_SPECIAL_LOGIT = "special.logit"
 #: The logarithm of the logistic sigmoid, log(expit(x)), without overflow or cancellation, element by element (scipy.special.log_expit): x - log1p(exp(x)) for x < 0, else -log1p(exp(-x)). -inf at -inf, 0 at +inf, NaN for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: log_expit(0.0) is -0.6931471805599453.
 comptime FN_SPECIAL_LOG_EXPIT = "special.log_expit"
-#: log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is 9.999999999500001e-11.
+#: log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). A complex x gives complex values. -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is 9.999999999500001e-11.
 comptime FN_SPECIAL_LOG1P = "special.log1p"
-#: exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
+#: exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). A complex x gives complex values. -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
 comptime FN_SPECIAL_EXPM1 = "special.expm1"
 #: x log(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlogy). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlogy([0.0, 2.0], [0.0, 4.0]) is [0.0, 2.772588722239781].
 comptime FN_SPECIAL_XLOGY = "special.xlogy"
@@ -2276,7 +2276,7 @@ comptime FN_SPECIAL_REL_ENTR = "special.rel_entr"
 comptime FN_SPECIAL_SOFTPLUS = "special.softplus"
 #: The modified Bessel function of the first kind of order 0, I0(x), element by element (scipy.special.i0); even in x. +inf at +-inf and where it overflows (|x| above about 713), NaN for NaN. Computed in float64 by its power series in ascending terms (every term positive: no cancellation); a float32 array gives the float64 result rounded once to float32. Example: i0([0.0, 1.0]) is [1.0, 1.2660658777520082].
 comptime FN_SPECIAL_I0 = "special.i0"
-#: The Riemann zeta function zeta(x) = sum over k >= 1 of k^-x, or with q the Hurwitz zeta function zeta(x, q) = sum over k >= 0 of (k + q)^-x, element by element over the broadcast arguments (scipy.special.zeta). Without q: +inf at x = 1, -1/2 at 0, 0 at the negative even integers, 1 at +inf; below 0 the functional equation. With q: x must be at least 1 (NaN below, +inf at x = 1); q <= 0 gives +inf at the integers and, between them, the value for a whole-number x (NaN for another x). NaN gives NaN. Real arguments only: a complex x is refused by its dtype. Computed by Euler-Maclaurin summation with a number of terms fixed by the arguments: float64 to a few units in the last place for x > 1 and q > 0 (the error grows like |x log|x|| units below 0, where the gamma function enters); a float32 array gives float32 results from the same algorithm in float32 (a few float32 units in the last place for x > 1; about 2e-6 relative below 0). Example: zeta(2.0) is 1.6449340668482264 (pi^2 / 6) and zeta(4.0) is 1.082323233711138 (pi^4 / 90).
+#: The Riemann zeta function zeta(x) = sum over k >= 1 of k^-x, or with q the Hurwitz zeta function zeta(x, q) = sum over k >= 0 of (k + q)^-x, element by element over the broadcast arguments (scipy.special.zeta). Without q: +inf at x = 1, -1/2 at 0, 0 at the negative even integers, 1 at +inf; below 0 the functional equation. With q: x must be at least 1 (NaN below, +inf at x = 1); q <= 0 gives +inf at the integers and, between them, the value for a whole-number x (NaN for another x). NaN gives NaN. A complex x, without q, gives the Riemann zeta function's complex value; its error grows like |Im x| log |Im x| units in the last place, and above |Im x| = 10^12 the answer between Re x = -19 and 20 is NaN. Of a real x, computed by Euler-Maclaurin summation with a number of terms fixed by the arguments: float64 to a few units in the last place for x > 1 and q > 0 (the error grows like |x log|x|| units below 0, where the gamma function enters); a float32 array gives float32 results from the same algorithm in float32 (a few float32 units in the last place for x > 1; about 2e-6 relative below 0). Example: zeta(2.0) is 1.6449340668482264 (pi^2 / 6) and zeta(4.0) is 1.082323233711138 (pi^4 / 90).
 comptime FN_SPECIAL_ZETA = "special.zeta"
 #: The polygamma function psi^(n)(x), the n-th derivative of the digamma function, element by element over the broadcast arguments (scipy.special.polygamma). n = 0 is digamma(x); a whole number n >= 1 gives (-1)^(n+1) n! zeta(n + 1, x). n must be a whole number >= 0: a negative or fractional n gives NaN, as in SciPy. +inf at x = 0 and the negative integers, values between them, 0 at +inf for n >= 1; n! overflows above n = 170 (34 for float32), giving +-inf as in SciPy. NaN gives NaN. Accuracy is zeta's (a few units in the last place for x > 0); a float32 array gives float32 results from the float32 zeta and digamma. Example: polygamma(1, [2.0, 3.0]) is [0.6449340668482264, 0.39493406684822646] (pi^2 / 6 - 1 and pi^2 / 6 - 5/4), and polygamma(0, x) equals digamma(x).
 comptime FN_SPECIAL_POLYGAMMA = "special.polygamma"
@@ -2288,29 +2288,29 @@ comptime FN_SPECIAL_YVP = "special.yvp"
 comptime FN_SPECIAL_IVP = "special.ivp"
 #: The n-th derivative in the argument of the modified Bessel function of the second kind K_v(z), z > 0, element by element over the broadcast v and z (scipy.special.kvp). About 1e-14 relative. Example: kvp(0.0, 1.0) is -K_1(1) = -0.6019072301972346.
 comptime FN_SPECIAL_KVP = "special.kvp"
-#: The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).
+#: The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).
 comptime FN_SPECIAL_HANKEL1 = "special.hankel1"
-#: The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).
+#: The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).
 comptime FN_SPECIAL_HANKEL1E = "special.hankel1e"
-#: The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).
+#: The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).
 comptime FN_SPECIAL_HANKEL2 = "special.hankel2"
-#: The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).
+#: The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).
 comptime FN_SPECIAL_HANKEL2E = "special.hankel2e"
 #: The n-th derivative in the argument of the Hankel function hankel1(v, z), complex, element by element over the broadcast v and z (scipy.special.h1vp). As jvp. Example: h1vp(0.0, 1.0) is -hankel1(1, 1).
 comptime FN_SPECIAL_H1VP = "special.h1vp"
 #: The n-th derivative in the argument of the Hankel function hankel2(v, z), complex, element by element over the broadcast v and z (scipy.special.h2vp). As jvp. Example: h2vp(0.0, 1.0) is -hankel2(1, 1).
 comptime FN_SPECIAL_H2VP = "special.h2vp"
-#: The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.
+#: The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.
 comptime FN_SPECIAL_SPHERICAL_JN = "special.spherical_jn"
-#: The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.
+#: The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.
 comptime FN_SPECIAL_SPHERICAL_YN = "special.spherical_yn"
-#: The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.
+#: The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.
 comptime FN_SPECIAL_SPHERICAL_IN = "special.spherical_in"
-#: The modified spherical Bessel function of the second kind k_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_kn, with SciPy's factor pi / 2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) = 0.5778636748954609.
+#: The modified spherical Bessel function of the second kind k_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_kn, with SciPy's factor pi / 2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) = 0.5778636748954609.
 comptime FN_SPECIAL_SPHERICAL_KN = "special.spherical_kn"
-#: The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real argument, element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).
+#: The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real or complex argument (a complex one gives complex values), element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).
 comptime FN_SPECIAL_AIRY = "special.airy"
-#: The exponentially scaled Airy functions and derivatives of a real argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-2/3 z^(3/2)). For z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).
+#: The exponentially scaled Airy functions and derivatives of a real or complex argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-|Re(2/3 z^(3/2))|). For a real z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).
 comptime FN_SPECIAL_AIRYE = "special.airye"
 #: The Struve function H_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.struve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative away from its zeros for v >= 0, growing with v log(x); digits fall for v below 0 where x is above some hundreds and |v| near it. Example: struve(0.5, 1.0) is sqrt(2 / pi) (1 - cos(1)) = 0.36678569278.
 comptime FN_SPECIAL_STRUVE = "special.struve"
@@ -2326,7 +2326,7 @@ comptime FN_SPECIAL_YN_ZEROS = "special.yn_zeros"
 comptime FN_SPECIAL_YNP_ZEROS = "special.ynp_zeros"
 #: The first nt zeros of J_n, J_n', Y_n and Y_n' of a whole order, four arrays in that order, float64 (scipy.special.jnyn_zeros). As jn_zeros.
 comptime FN_SPECIAL_JNYN_ZEROS = "special.jnyn_zeros"
-#: The first nt real zeros of Y_0 and the derivative Y_0' at each, two complex128 arrays, as SciPy returns them (scipy.special.y0_zeros). Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
+#: The first nt zeros of Y_0, the real ones or with complex=True those above the negative axis, and the derivative Y_0' = -Y_1 at each, two complex128 arrays (scipy.special.y0_zeros). The second array has the opposite sign to SciPy's, which documents Y_0' and returns Y_1. Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
 comptime FN_SPECIAL_Y0_ZEROS = "special.y0_zeros"
 #: The first nt real zeros of Y_1 and the derivative Y_1' at each, two complex128 arrays, as SciPy returns them (scipy.special.y1_zeros). Example: y1_zeros(1) is ([2.19714133+0j], [0.52078641+0j]).
 comptime FN_SPECIAL_Y1_ZEROS = "special.y1_zeros"
@@ -2374,7 +2374,7 @@ comptime FN_SPECIAL_INV_BOXCOX = "special.inv_boxcox"
 comptime FN_SPECIAL_INV_BOXCOX1P = "special.inv_boxcox1p"
 #: The Riemann zeta function minus 1, element by element (scipy.special.zetac), with the digits of a small value where x is large. inf at 1. Example: zetac(2.0) is pi^2 / 6 - 1 = 0.6449340668482264.
 comptime FN_SPECIAL_ZETAC = "special.zetac"
-#: The Wright omega function of a real argument, the w > 0 with w + log(w) = z, element by element (scipy.special.wrightomega). A few units in the last place. Example: wrightomega(1.0) is 1.0.
+#: The Wright omega function, the w with w + log(w) = z, element by element (scipy.special.wrightomega): w > 0 for a real argument; a complex one gives a complex value, the logarithm principal. A few units in the last place. Example: wrightomega(1.0) is 1.0.
 comptime FN_SPECIAL_WRIGHTOMEGA = "special.wrightomega"
 #: The Lambert W function on branch k, the complex w with w exp(w) = z, element by element over the broadcast arguments (scipy.special.lambertw), of a complex or real z. The result is complex64 for a complex64 or float32 array, else complex128. The iteration ends when a step is within tol of the value; its order is three, so the default leaves about 1e-15. NaN where it does not converge, as in SciPy. Example: lambertw(1.0) is 0.5671432904097838+0j.
 comptime FN_SPECIAL_LAMBERTW = "special.lambertw"
@@ -2382,11 +2382,11 @@ comptime FN_SPECIAL_LAMBERTW = "special.lambertw"
 comptime FN_SPECIAL_BERNOULLI = "special.bernoulli"
 #: The Euler numbers E_0 to E_n, float64 (scipy.special.euler); exact while they are below 2^53. Example: euler(4) is [1.0, 0.0, -1.0, 0.0, 5.0].
 comptime FN_SPECIAL_EULER = "special.euler"
-#: The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190 factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. Example: gamma([0.5, 5.0]) is [1.7724538509055159, 24.0].
+#: The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190 factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. A complex argument gives a complex value, exp(loggamma(z)), NaN at the poles. Example: gamma([0.5, 5.0]) is [1.7724538509055159, 24.0].
 comptime FN_SPECIAL_GAMMA = "special.gamma"
-#: The logarithm of the gamma function on the real axis, element by element (scipy.special.loggamma): gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.
+#: The logarithm of the gamma function, element by element (scipy.special.loggamma). Of a real argument gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. Of a complex argument the branch that is real on the positive axis and analytic off the negative one, whose side the sign of the zero imaginary part names. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.
 comptime FN_SPECIAL_LOGGAMMA = "special.loggamma"
-#: The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2, ..., where gamma has its poles. The relative error is gamma's. Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
+#: The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2, ..., where gamma has its poles. The relative error is gamma's. A complex argument gives a complex value. Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
 comptime FN_SPECIAL_RGAMMA = "special.rgamma"
 #: The sign of the gamma function, element by element (scipy.special.gammasgn): 1 for x > 0, the sign of the zero at 0.0 and -0.0, 1 or -1 between the poles, NaN at the negative integers and at -inf. Exact. gamma(x) is gammasgn(x) * exp(gammaln(x)). Example: gammasgn([1.5, -0.5, -1.5]) is [1.0, -1.0, 1.0].
 comptime FN_SPECIAL_GAMMASGN = "special.gammasgn"
@@ -2404,11 +2404,11 @@ comptime FN_SPECIAL_BINOM = "special.binom"
 comptime FN_SPECIAL_COMB = "special.comb"
 #: The number of k-permutations of N things, N! / (N - k)!, element by element over the broadcast arguments (scipy.special.perm). 0 where N < 0, k < 0 or k > N. A floating-point number, exact while it is below 2^53, or with exact=True an int64. NaN gives NaN. Example: perm(10, 3) is 720.0.
 comptime FN_SPECIAL_PERM = "special.perm"
-#: The factorial n! = gamma(n + 1), element by element (scipy.special.factorial): 0 for n < 0, inf above 170; exact up to 22!, or with exact=True an int64, up to 20!. With extend='complex' a negative n gives gamma(n + 1) too, NaN at the negative integers. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0, 120.0].
+#: The factorial n! = gamma(n + 1), element by element (scipy.special.factorial): 0 for n < 0, inf above 170; exact up to 22!, or with exact=True an int64, up to 20!. With extend='complex' a negative n gives gamma(n + 1) too, NaN at the negative integers, and n may be complex. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0, 120.0].
 comptime FN_SPECIAL_FACTORIAL = "special.factorial"
-#: The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2): 0 for n < 0, 1 for 0; the product itself, exact while it is below 2^53, or with exact=True an int64. A fractional n gives NaN unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for every real n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7) is 105.0.
+#: The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2): 0 for n < 0, 1 for 0; the product itself, exact while it is below 2^53, or with exact=True an int64. A fractional n gives NaN unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for every real or complex n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7) is 105.0.
 comptime FN_SPECIAL_FACTORIAL2 = "special.factorial2"
-#: The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real n and any k > 0: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
+#: The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real or complex n and any k but 0, complex values for a complex n or k and for a negative k: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
 comptime FN_SPECIAL_FACTORIALK = "special.factorialk"
 #: The inverse of the error function, element by element (scipy.special.erfinv): the x with erf(x) = y, -inf at -1, inf at 1, NaN outside [-1, 1]. Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example: erfinv(0.5) is 0.4769362762044699.
 comptime FN_SPECIAL_ERFINV = "special.erfinv"
@@ -2424,7 +2424,7 @@ comptime FN_SPECIAL_DAWSN = "special.dawsn"
 comptime FN_SPECIAL_WOFZ = "special.wofz"
 #: Voigt's profile, element by element over the broadcast arguments (scipy.special.voigt_profile): the convolution of a normal density of standard deviation sigma with a Cauchy density of half width gamma. The normal density at gamma = 0, the Cauchy density at sigma = 0, the unit mass at 0 (inf there, 0 elsewhere) at both. About 1e-14 relative. Example: voigt_profile(0.0, 1.0, 1.0) is 0.2087092.
 comptime FN_SPECIAL_VOIGT_PROFILE = "special.voigt_profile"
-#: The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228).
+#: The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. A complex argument gives complex values, accurate relative to their magnitude. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228).
 comptime FN_SPECIAL_FRESNEL = "special.fresnel"
 #: The elementwise function of the Kullback-Leibler divergence, x log(x / y) - x + y for x > 0 and y > 0, over the broadcast arguments (scipy.special.kl_div): y for x = 0 and y >= 0, inf otherwise; it is never negative. Computed without cancellation where x is near y. Example: kl_div(1.0, 2.0) is 1 - log(2) = 0.3068528194400547.
 comptime FN_SPECIAL_KL_DIV = "special.kl_div"
@@ -2458,27 +2458,27 @@ comptime FN_SPECIAL_COTDG = "special.cotdg"
 comptime FN_SPECIAL_RADIAN = "special.radian"
 #: The arithmetic-geometric mean, element by element over the broadcast arguments (scipy.special.agm): 0 where one argument is 0, NaN for arguments of opposite signs, minus the mean of the magnitudes for two negative ones. A few units in the last place. Example: agm(24.0, 6.0) is 13.458171481725614.
 comptime FN_SPECIAL_AGM = "special.agm"
-#: The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725, where the absolute error is about 1e-16. Example: expi(1.0) is 1.8951178163559368.
+#: The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725, where the absolute error is about 1e-16. A complex argument gives a complex value, with the branch cut on the negative axis. Example: expi(1.0) is 1.8951178163559368.
 comptime FN_SPECIAL_EXPI = "special.expi"
-#: The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative x, where its principal branch is complex. It is expn(1, x). Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026.
+#: The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative real x, where its principal branch is complex. It is expn(1, x). A complex argument gives a complex value; the negative axis is its cut's upper side. Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026.
 comptime FN_SPECIAL_EXP1 = "special.exp1"
 #: The generalized exponential integral E_n(x), the integral of exp(-x t) / t^n from 1 to inf, element by element over the broadcast arguments (scipy.special.expn): n is a whole number >= 0 and x >= 0; NaN outside, a fractional n included (SciPy truncates it with a warning). At x = 0 inf for n below 2, else 1 / (n - 1). Below 1e-14 relative. Example: expn(2, 1.0) is 0.14849550677592205.
 comptime FN_SPECIAL_EXPN = "special.expn"
-#: The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
+#: The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. A complex argument gives complex values, the second with the cut of its logarithm. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
 comptime FN_SPECIAL_SHICHI = "special.shichi"
-#: The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
+#: The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. A complex argument gives complex values, the second with the cut of its logarithm. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
 comptime FN_SPECIAL_SICI = "special.sici"
-#: Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element for a real z (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative z. Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.
+#: Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative real z. A complex argument gives a complex value, with the cut on the negative axis. Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.
 comptime FN_SPECIAL_SPENCE = "special.spence"
 #: The Bessel function of the first kind at a real order, J_v(z), element by element over the broadcast arguments (scipy.special.jv). For a negative z the order must be whole (NaN otherwise). 0 at +-inf. Any order and argument, large ones included. The error is about 1e-14 times the larger of |J_v| and |Y_v| there for orders and arguments up to some thousands, growing slowly with the order (about 1e-16 times v^2 / |z| past that): relative where the function does not oscillate, absolute near its zeros. NaN only for an order above 2^31 within about 70 v^(1/3) of the argument. Example: jv(0.5, 1.0) is sqrt(2 / pi) sin(1) = 0.6713967071418031.
 comptime FN_SPECIAL_JV = "special.jv"
-#: The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). The argument is real here, so the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031.
+#: The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). For a real argument the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031.
 comptime FN_SPECIAL_JVE = "special.jve"
 #: The Bessel function of the first kind, J_v(z), element by element over the broadcast arguments (scipy.special.jn): SciPy's older name of jv, the same function at any real order. Example: jn(1, 2.0) is 0.5767248077568734.
 comptime FN_SPECIAL_JN = "special.jn"
 #: The Bessel function of the second kind at a real order, Y_v(z), element by element over the broadcast arguments (scipy.special.yv): -inf at 0 for v >= 0, 0 at inf, NaN for a negative z. Accuracy and the arguments without an answer are jv's. Example: yv(0.5, 1.0) is -sqrt(2 / pi) cos(1) = -0.4310988680183761.
 comptime FN_SPECIAL_YV = "special.yv"
-#: The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). The argument is real here, so the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761.
+#: The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). For a real argument the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761.
 comptime FN_SPECIAL_YVE = "special.yve"
 #: The Bessel function of the second kind of a whole order, Y_n(x), element by element over the broadcast arguments (scipy.special.yn). An order that is not whole is taken as it is, as yv takes it, where SciPy truncates it with a warning. Example: yn(1, 1.0) is -0.7812128213002887.
 comptime FN_SPECIAL_YN = "special.yn"
@@ -2534,17 +2534,17 @@ comptime FN_SPECIAL_ELLIPRD = "special.elliprd"
 comptime FN_SPECIAL_ELLIPRF = "special.elliprf"
 #: Carlson's completely symmetric elliptic integral of the second kind, RG(x, y, z), element by element over the broadcast arguments (scipy.special.elliprg). NaN for a negative argument. A few units in the last place. Example: elliprg(0.0, 1.0, 1.0) is pi / 4.
 comptime FN_SPECIAL_ELLIPRG = "special.elliprg"
-#: Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the others or its principal value cancels. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125.
+#: Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the others or its principal value cancels. Complex arguments give complex values where the method reaches the function's own branch: x, y and z of real part 0 or above and p of real part above 0, or p off the negative axis and x, y, z real, or one of them real and the others conjugate; NaN elsewhere. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125.
 comptime FN_SPECIAL_ELLIPRJ = "special.elliprj"
 #: The confluent hypergeometric limit function 0F1(; v; z), the sum of z^k / ((v)_k k!), element by element over the broadcast arguments (scipy.special.hyp0f1), of real arguments. NaN at v = 0, -1, -2, .... About 1e-14 relative where the function does not oscillate; for a large negative z the error is relative to the size of its oscillation. Example: hyp0f1(0.5, 0.25) is cosh(1) = 1.5430806348152437.
 comptime FN_SPECIAL_HYP0F1 = "special.hyp0f1"
 #: Kummer's confluent hypergeometric function 1F1(a; b; x), the sum of (a)_k x^k / ((b)_k k!), element by element over the broadcast arguments (scipy.special.hyp1f1), of real arguments. inf at b = 0, -1, -2, ..., except for the polynomial of a whole a with b <= a <= 0. About 1e-14 relative away from its zeros for parameters up to some hundreds, falling with their size. NaN where a series or recurrence would pass its limit (parameters or arguments above some 1e5). Example: hyp1f1(1.0, 2.0, 1.0) is e - 1 = 1.718281828459045.
 comptime FN_SPECIAL_HYP1F1 = "special.hyp1f1"
-#: Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real arguments. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. For z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
+#: Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real parameters. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. A complex z gives a complex value, on the cut z > 1 that of the side the sign of the zero imaginary part names. For a real z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
 comptime FN_SPECIAL_HYP2F1 = "special.hyp2f1"
 #: Tricomi's confluent hypergeometric function U(a, b, x), the solution of Kummer's equation that behaves as x^(-a) at infinity, element by element over the broadcast arguments (scipy.special.hyperu), of x >= 0. NaN for x < 0. About 1e-14 relative for moderate parameters, growing with their size. Example: hyperu(2.0, 3.0, 2.0) is 2^-2 = 0.25.
 comptime FN_SPECIAL_HYPERU = "special.hyperu"
-#: The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, of a real z, two float64 arrays of shape (n + 1, ...) (scipy.special.lqn). At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
+#: The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
 comptime FN_SPECIAL_LQN = "special.lqn"
 #: The Kelvin function ber(x), the real part of J_0(x exp(3 pi i / 4)), element by element (scipy.special.ber). The error is about 1e-15 times the size of the oscillation, exp(x / sqrt(2)). Example: ber(1.0) is 0.98438178122.
 comptime FN_SPECIAL_BER = "special.ber"
@@ -2606,6 +2606,172 @@ comptime FN_SPECIAL_LOGSUMEXP = "special.logsumexp"
 comptime FN_SPECIAL_SOFTMAX = "special.softmax"
 #: Compute the logarithm of the softmax function, (x - max) - log(sum(exp(x - max))) along the given axes: more accurate than log(softmax(x)) where softmax saturates (scipy.special.log_softmax). Where the maximum is not finite the shift is 0, as SciPy's. The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: log_softmax([1000.0, 1.0]) is [0.0, -999.0], where log(softmax(x)) gives [0, -inf].
 comptime FN_SPECIAL_LOG_SOFTMAX = "special.log_softmax"
+#: The logarithm of the standard normal cumulative distribution function, element by element (scipy.special.log_ndtr): the log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). A complex x gives complex values, the principal logarithm of ndtr. Example: log_ndtr(6) is -9.86587646e-10.
+comptime FN_SPECIAL_LOG_NDTR = "special.log_ndtr"
+#: The even modified Mathieu function of the first kind Mc_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem1), of a whole m >= 0, q >= 0 and a real x (NaN for others). About 1e-13 relative to the size of the first and second kinds together. Example: mathieu_modcem1(0, 1e-12, log(2e6)) is near J_0(2) = 0.2238907791.
+comptime FN_SPECIAL_MATHIEU_MODCEM1 = "special.mathieu_modcem1"
+#: The odd modified Mathieu function of the first kind Ms_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem1), of a whole m >= 1. As mathieu_modcem1.
+comptime FN_SPECIAL_MATHIEU_MODSEM1 = "special.mathieu_modsem1"
+#: The even modified Mathieu function of the second kind Mc_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem2). As mathieu_modcem1, which with it has the Wronskian 2 / pi.
+comptime FN_SPECIAL_MATHIEU_MODCEM2 = "special.mathieu_modcem2"
+#: The odd modified Mathieu function of the second kind Ms_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem2), of a whole m >= 1. As mathieu_modcem2.
+comptime FN_SPECIAL_MATHIEU_MODSEM2 = "special.mathieu_modsem2"
+#: The prolate spheroidal radial function of the second kind and its derivative, of x > 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2). NaN unless 0 <= m <= n <= 1000 are whole and |c| <= 1000. With pro_rad1 it has the Wronskian 1 / (c (x^2 - 1)).
+comptime FN_SPECIAL_PRO_RAD2 = "special.pro_rad2"
+#: The oblate spheroidal radial function of the second kind and its derivative, of x >= 0 (NaN below), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2). As pro_rad2; with obl_rad1 it has the Wronskian 1 / (c (x^2 + 1)).
+comptime FN_SPECIAL_OBL_RAD2 = "special.obl_rad2"
+#: pro_ang1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_ang1_cv).
+comptime FN_SPECIAL_PRO_ANG1_CV = "special.pro_ang1_cv"
+#: obl_ang1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_ang1_cv).
+comptime FN_SPECIAL_OBL_ANG1_CV = "special.obl_ang1_cv"
+#: pro_rad1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad1_cv).
+comptime FN_SPECIAL_PRO_RAD1_CV = "special.pro_rad1_cv"
+#: obl_rad1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad1_cv).
+comptime FN_SPECIAL_OBL_RAD1_CV = "special.obl_rad1_cv"
+#: pro_rad2 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2_cv).
+comptime FN_SPECIAL_PRO_RAD2_CV = "special.pro_rad2_cv"
+#: obl_rad2 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2_cv).
+comptime FN_SPECIAL_OBL_RAD2_CV = "special.obl_rad2_cv"
+#: The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].
+comptime FN_SPECIAL_PRO_CV_SEQ = "special.pro_cv_seq"
+#: The characteristic values of the oblate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.obl_cv_seq). As pro_cv_seq.
+comptime FN_SPECIAL_OBL_CV_SEQ = "special.obl_cv_seq"
+#: The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula of q and m, at most 251). Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.
+comptime FN_SPECIAL_MATHIEU_EVEN_COEF = "special.mathieu_even_coef"
+#: The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1.
+comptime FN_SPECIAL_MATHIEU_ODD_COEF = "special.mathieu_odd_coef"
+#: The modified Fresnel integrals F+(x), the integral of exp(i t^2) from x to inf, and K+(x) = exp(-i (x^2 + pi / 4)) F+(x) / sqrt(pi), element by element, two complex arrays (scipy.special.modfresnelp). About 1e-14. Example: modfresnelp(0.0) is ((1 + 1j) sqrt(pi / 8), 0.5).
+comptime FN_SPECIAL_MODFRESNELP = "special.modfresnelp"
+#: The modified Fresnel integrals F-(x) and K-(x), modfresnelp's with -i for i: their complex conjugates, element by element, two complex arrays (scipy.special.modfresnelm).
+comptime FN_SPECIAL_MODFRESNELM = "special.modfresnelm"
+#: The integrals from 0 to x of Ai(t), Bi(t), Ai(-t) and Bi(-t), in that order, element by element, four arrays (scipy.special.itairy). About 1e-14 relative away from their zeros. At inf 1/3, inf, 2/3 and 0.
+comptime FN_SPECIAL_ITAIRY = "special.itairy"
+#: The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros).
+comptime FN_SPECIAL_BER_ZEROS = "special.ber_zeros"
+#: The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros).
+comptime FN_SPECIAL_BEI_ZEROS = "special.bei_zeros"
+#: The first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros).
+comptime FN_SPECIAL_KER_ZEROS = "special.ker_zeros"
+#: The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros).
+comptime FN_SPECIAL_KEI_ZEROS = "special.kei_zeros"
+#: The first nt zeros above 0 of the derivative of the Kelvin function ber, float64, ascending (scipy.special.berp_zeros).
+comptime FN_SPECIAL_BERP_ZEROS = "special.berp_zeros"
+#: The first nt zeros above 0 of the derivative of the Kelvin function bei, float64, ascending (scipy.special.beip_zeros).
+comptime FN_SPECIAL_BEIP_ZEROS = "special.beip_zeros"
+#: The first nt zeros above 0 of the derivative of the Kelvin function ker, float64, ascending (scipy.special.kerp_zeros).
+comptime FN_SPECIAL_KERP_ZEROS = "special.kerp_zeros"
+#: The first nt zeros above 0 of the derivative of the Kelvin function kei, float64, ascending (scipy.special.keip_zeros).
+comptime FN_SPECIAL_KEIP_ZEROS = "special.keip_zeros"
+#: The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker, kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros).
+comptime FN_SPECIAL_KELVIN_ZEROS = "special.kelvin_zeros"
+#: The first nt zeros of the error function in the first quadrant of the complex plane, by size, complex128 (scipy.special.erf_zeros). Example: erf_zeros(1) is [1.45061616+1.880943j].
+comptime FN_SPECIAL_ERF_ZEROS = "special.erf_zeros"
+#: The first nt zeros of the Fresnel integral C in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnelc_zeros).
+comptime FN_SPECIAL_FRESNELC_ZEROS = "special.fresnelc_zeros"
+#: The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnels_zeros).
+comptime FN_SPECIAL_FRESNELS_ZEROS = "special.fresnels_zeros"
+#: The first nt zeros of the Fresnel integrals S and C in the first quadrant of the complex plane, two complex128 arrays in that order (scipy.special.fresnel_zeros).
+comptime FN_SPECIAL_FRESNEL_ZEROS = "special.fresnel_zeros"
+#: The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 / sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). Example: roots_chebyc(1) is ([0], [2 pi]).
+comptime FN_SPECIAL_ROOTS_CHEBYC = "special.roots_chebyc"
+#: The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [-2, 2], for the weight sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebys). Example: roots_chebys(1) is ([0], [pi]).
+comptime FN_SPECIAL_ROOTS_CHEBYS = "special.roots_chebys"
+#: The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). Example: roots_sh_legendre(1) is ([0.5], [1]).
+comptime FN_SPECIAL_ROOTS_SH_LEGENDRE = "special.roots_sh_legendre"
+#: The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [0, 1], for the weight 1 / sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyt). Example: roots_sh_chebyt(1) is ([0.5], [pi]).
+comptime FN_SPECIAL_ROOTS_SH_CHEBYT = "special.roots_sh_chebyt"
+#: The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [0, 1], for the weight sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyu). Example: roots_sh_chebyu(1) is ([0.5], [pi / 8]).
+comptime FN_SPECIAL_ROOTS_SH_CHEBYU = "special.roots_sh_chebyu"
+#: The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1), float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]).
+comptime FN_SPECIAL_ROOTS_SH_JACOBI = "special.roots_sh_jacobi"
+#: The associated (generalized) Laguerre polynomial of degree n and order k at x, element by element over the broadcast arguments (scipy.special.assoc_laguerre): eval_genlaguerre(n, k, x) with its arguments in the older order. Example: assoc_laguerre(1.0, 1, 2) is 2.0.
+comptime FN_SPECIAL_ASSOC_LAGUERRE = "special.assoc_laguerre"
+#: The periodic sinc function, or Dirichlet kernel, sin(n x / 2) / (n sin(x / 2)), element by element over the broadcast arguments (scipy.special.diric); 1 or -1 at the whole turns, NaN for an n that is no whole number above 0. Example: diric(pi, 3) is -1/3.
+comptime FN_SPECIAL_DIRIC = "special.diric"
+#: The cumulative distribution function of Tukey's lambda distribution, element by element over the broadcast arguments (scipy.special.tklmbda): the p with (p^lmbda - (1 - p)^lmbda) / lmbda = x; the logistic function at lmbda = 0. Example: tklmbda(0.5, 1.0) is 0.75.
+comptime FN_SPECIAL_TKLMBDA = "special.tklmbda"
+#: The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. Example: lmbda(0.5, 1.0)[0] is [sin(1)].
+comptime FN_SPECIAL_LMBDA = "special.lmbda"
+#: The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_jn). Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).
+comptime FN_SPECIAL_RICCATI_JN = "special.riccati_jn"
+#: The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_yn). Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).
+comptime FN_SPECIAL_RICCATI_YN = "special.riccati_yn"
+#: The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]).
+comptime FN_SPECIAL_PBDV_SEQ = "special.pbdv_seq"
+#: The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbvv_seq). As pbdv_seq.
+comptime FN_SPECIAL_PBVV_SEQ = "special.pbvv_seq"
+#: The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).
+comptime FN_SPECIAL_PBDN_SEQ = "special.pbdn_seq"
+#: The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).
+comptime FN_SPECIAL_LQMN = "special.lqmn"
+#: The ellipsoidal harmonic (Lame function of the first kind) of degree n and number p at s, element by element over the broadcast arguments (scipy.special.ellip_harm). Degrees up to 1000, the error relative to the function's largest size in s's interval; NaN beyond, for p outside 1 to 2 n + 1 and unless 0 < h2 < k2. Example: ellip_harm(5, 8, 1, 1, 2.5) is 2.5.
+comptime FN_SPECIAL_ELLIP_HARM = "special.ellip_harm"
+#: The ellipsoidal harmonic (Lame function) of the second kind of degree n and number p at s, |s| >= sqrt(k2) (NaN between), element by element over the broadcast arguments (scipy.special.ellip_harm_2). Degrees up to 1000, as ellip_harm. Example: ellip_harm_2(2, 4, 0, 1, 2.0) is 0.927037338650686.
+comptime FN_SPECIAL_ELLIP_HARM_2 = "special.ellip_harm_2"
+#: The normalization constant of the ellipsoidal harmonic of degree n and number p, element by element over the broadcast arguments (scipy.special.ellip_normal). Degrees up to 1000, as ellip_harm. Example: ellip_normal(5, 8, 0, 1) is 4 pi.
+comptime FN_SPECIAL_ELLIP_NORMAL = "special.ellip_normal"
+#: The number of successes k, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrik); 0 where bdtr(0, n, p) is y or more. NaN outside the domain. Found by halving, to about 1e-14 over the function's slope.
+comptime FN_SPECIAL_BDTRIK = "special.bdtrik"
+#: The number of trials n, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrin). As bdtrik.
+comptime FN_SPECIAL_BDTRIN = "special.bdtrin"
+#: The a at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtria). As bdtrik. Example: btdtria(0.25, 1.0, 0.5) is 2.0.
+comptime FN_SPECIAL_BTDTRIA = "special.btdtria"
+#: The b at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtrib). As bdtrik. Example: btdtrib(1.0, 0.75, 0.5) is 2.0.
+comptime FN_SPECIAL_BTDTRIB = "special.btdtrib"
+#: The denominator degrees of freedom at which the F distribution function fdtr(dfn, dfd, x) is p, element by element over the broadcast arguments (scipy.special.fdtridfd). As bdtrik.
+comptime FN_SPECIAL_FDTRIDFD = "special.fdtridfd"
+#: The number of failures k, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrik). As bdtrik.
+comptime FN_SPECIAL_NBDTRIK = "special.nbdtrik"
+#: The number of successes n, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrin). As bdtrik.
+comptime FN_SPECIAL_NBDTRIN = "special.nbdtrin"
+#: The degrees of freedom at which Student's distribution function stdtr(df, t) is p, element by element over the broadcast arguments (scipy.special.stdtridf). NaN where no df gives p. As bdtrik. Example: stdtridf(0.75, 1.0) is 1.0.
+comptime FN_SPECIAL_STDTRIDF = "special.stdtridf"
+#: The shape b at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrib). As bdtrik.
+comptime FN_SPECIAL_GDTRIB = "special.gdtrib"
+#: The k, a real number, at which the Poisson distribution function pdtr(k, m) is p, element by element over the broadcast arguments (scipy.special.pdtrik); 0 where pdtr(0, m) is p or more. As bdtrik.
+comptime FN_SPECIAL_PDTRIK = "special.pdtrik"
+#: The degrees of freedom at which the chi-square distribution function chdtr(v, x) is p, element by element over the broadcast arguments (scipy.special.chdtriv). As bdtrik.
+comptime FN_SPECIAL_CHDTRIV = "special.chdtriv"
+#: The distribution function of the noncentral chi-square distribution, element by element over the broadcast arguments (scipy.special.chndtr); the body of stats.ncx2.cdf.
+comptime FN_SPECIAL_CHNDTR = "special.chndtr"
+#: The x at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrix). As bdtrik.
+comptime FN_SPECIAL_CHNDTRIX = "special.chndtrix"
+#: The degrees of freedom at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtridf). As bdtrik.
+comptime FN_SPECIAL_CHNDTRIDF = "special.chndtridf"
+#: The noncentrality at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrinc). As bdtrik.
+comptime FN_SPECIAL_CHNDTRINC = "special.chndtrinc"
+#: The distribution function of the noncentral t distribution, element by element over the broadcast arguments (scipy.special.nctdtr); the body of stats.nct.cdf.
+comptime FN_SPECIAL_NCTDTR = "special.nctdtr"
+#: The t at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrit). As bdtrik.
+comptime FN_SPECIAL_NCTDTRIT = "special.nctdtrit"
+#: The degrees of freedom at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtridf). As bdtrik.
+comptime FN_SPECIAL_NCTDTRIDF = "special.nctdtridf"
+#: The noncentrality at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrinc). As bdtrik.
+comptime FN_SPECIAL_NCTDTRINC = "special.nctdtrinc"
+#: The distribution function of the noncentral F distribution, element by element over the broadcast arguments (scipy.special.ncfdtr); the body of stats.ncf.cdf.
+comptime FN_SPECIAL_NCFDTR = "special.ncfdtr"
+#: The f at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtri). As bdtrik.
+comptime FN_SPECIAL_NCFDTRI = "special.ncfdtri"
+#: The numerator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfn). As bdtrik.
+comptime FN_SPECIAL_NCFDTRIDFN = "special.ncfdtridfn"
+#: The denominator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfd). As bdtrik.
+comptime FN_SPECIAL_NCFDTRIDFD = "special.ncfdtridfd"
+#: The noncentrality at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtrinc). As bdtrik.
+comptime FN_SPECIAL_NCFDTRINC = "special.ncfdtrinc"
+#: The mean of the normal distribution of standard deviation std whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrimn): x - std ndtri(p). Example: nrdtrimn(0.5, 2.0, 3.0) is 3.0.
+comptime FN_SPECIAL_NRDTRIMN = "special.nrdtrimn"
+#: The standard deviation of the normal distribution of mean mn whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrisd): (x - mn) / ndtri(p).
+comptime FN_SPECIAL_NRDTRISD = "special.nrdtrisd"
+#: The x at which log_ndtr(x) is y, element by element (scipy.special.ndtri_exp): ndtri(exp(y)) where exp(y) is too small or too near 1 for a float. inf at 0, -inf at -inf, NaN above 0. About 1e-15 relative.
+comptime FN_SPECIAL_NDTRI_EXP = "special.ndtri_exp"
+#: The rate a at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtria): gammaincinv(b, p) / x.
+comptime FN_SPECIAL_GDTRIA = "special.gdtria"
+#: The x at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrix): gammaincinv(b, p) / a.
+comptime FN_SPECIAL_GDTRIX = "special.gdtrix"
+#: Wright's generalized Bessel function, the sum of x^k / (k! Gamma(a k + b)), of a, b, x >= 0 (NaN for others), element by element over the broadcast arguments (scipy.special.wright_bessel). About 1e-14 relative, growing with the size of its logarithm. Example: wright_bessel(1.0, 1.0, 1.0) is I_0(2) = 2.2795853023.
+comptime FN_SPECIAL_WRIGHT_BESSEL = "special.wright_bessel"
+#: The logarithm of wright_bessel(a, b, x), element by element over the broadcast arguments (scipy.special.log_wright_bessel), finite where the function itself overflows.
+comptime FN_SPECIAL_LOG_WRIGHT_BESSEL = "special.log_wright_bessel"
 #: The Legendre polynomial P_n(x), element by element over the broadcast arguments (scipy.special.eval_legendre); for a fractional n the Legendre function 2F1(-n, n + 1; 1; (1 - x) / 2), and below x = -1, where it is complex, its real part. About 1e-15 absolute times a small power of n on [-1, 1]. Whole degrees of any size. Example: eval_legendre(3, 0.5) is -0.4375.
 comptime FN_SPECIAL_EVAL_LEGENDRE = "special.eval_legendre"
 #: The shifted Legendre polynomial P_n(2 x - 1), orthogonal on [0, 1], element by element over the broadcast arguments (scipy.special.eval_sh_legendre). As eval_legendre. Example: eval_sh_legendre(3, 0.75) is -0.4375.
@@ -2690,8 +2856,6 @@ comptime FN_SPECIAL_FDTRI = "special.fdtri"
 comptime FN_SPECIAL_GDTR = "special.gdtr"
 #: Gamma distribution survival function, as scipy.special.gdtrc: the integral from x to inf of the gamma density with rate a and shape b, gammaincc(b, a x), elementwise over the broadcast of a, b and x. Example: gdtrc(1, 2, 5) is 0.04042768199451279.
 comptime FN_SPECIAL_GDTRC = "special.gdtrc"
-#: Logarithm of the standard normal cumulative distribution function, as scipy.special.log_ndtr: log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). Real input only (a complex x is refused by its dtype). Example: log_ndtr(6) is -9.86587646e-10.
-comptime FN_SPECIAL_LOG_NDTR = "special.log_ndtr"
 #: The Stirling numbers of the second kind, the ways to divide N things into K sets none of them empty, element by element over the broadcast arguments (scipy.special.stirling2). 0 where N < 0, K < 0 or K > N. A floating-point number right to some units of its last place at every N (SciPy approximates past N = 50), or with exact=True an int64. Example: stirling2(10, 3) is 9330.0.
 comptime FN_SPECIAL_STIRLING2 = "special.stirling2"
 #: The characteristic value a_m(q) of the even Mathieu function ce_m, element by element over the broadcast arguments (scipy.special.mathieu_a), of a whole m >= 0 (NaN for another) and any real q. About 1e-15 times the larger of m^2 and |q|. Example: mathieu_a(0, 5.0) is -5.800046.

@@ -6,8 +6,12 @@
   sx_kelvin_parts     ber + i bei = I_0(z) and ker + i kei = K_0(z) at z = x exp(i pi / 4) (DLMF 10.61), their derivatives
                       through I_1 and K_1. I: the power series in double words below x = 20 (its terms cancel like exp(0.3 x)),
                       above it 10.40.1 with K beside it (10.34.2: ber is not right without the term that falls). K: below 2 the
-                      series with the logarithm, from 2 on Temme's continued fraction (core/special_bessel_d64.mojo's
-                      `_k_fraction`, whose steps hold for a complex argument with a positive real part), in complex words
+                      series with the logarithm, from 2 on Temme's continued fraction in complex words
+                      (core/special_bessel_z64.mojo `z_k_fraction`)
+  sx_kelvin_zero      zero number i of one of the eight: Newton's steps from where the first term of its expansion is 0 (10.70)
+  sx_airy_integrals   int_0^x Ai, int_0^x Bi, int_0^x Ai(-t), int_0^x Bi(-t): the integrated series 9.10.17, 9.10.18 in double
+                      words; for Ai from x = 1 on 1/3 less int K_1/3 by the trapezoidal rule (9.6.2); for -t past 14 the
+                      integrated asymptotic series of 9.7.9 and 9.7.11, whose smallest term is exp(-2/3 x^(3/2)) of the first
   sx_bessel_integrals the integrals of J_0 and Y_0, I_0 and K_0 from 0, and of (1 - J_0) / t, Y_0 / t, (I_0 - 1) / t, K_0 / t:
                       the integrated power series, in double words where it alternates (it cancels like exp(x)), to x = 36;
                       past it the integrated asymptotic series of the Hankel function, whose smallest term is exp(-x). The
@@ -26,6 +30,7 @@ from core.d64_words import (
 )
 from core.dd_words import DD, dd_add, dd_div, dd_mul, dd_mul_d, dd_neg, dd_of, dd_two_sum
 from core.special_bessel_d64 import sx_jv
+from core.special_bessel_z64 import z_k_fraction
 from core.special_d64 import _sd_is_inf, _sd_is_integer
 from core.special_dist_d64 import gl16_node
 from core.special_elem_d64 import sx_expn, sx_sincos
@@ -49,6 +54,15 @@ comptime _THREE = bitcast[DType.uint64](Float64(3.0))
 comptime _PANELS_MAX = bitcast[DType.uint64](Float64(2000.0))
 comptime _ROOT_HALF = bitcast[DType.uint64](Float64(0.7071067811865476))
 comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
+comptime _14 = bitcast[DType.uint64](Float64(14.0))
+comptime _104 = bitcast[DType.uint64](Float64(104.0))
+comptime _THIRD = bitcast[DType.uint64](Float64(1.0 / 3.0))
+comptime _ROOT_THREE = bitcast[DType.uint64](Float64(1.7320508075688772))
+#: Ai(0) and -Ai'(0) (core/special_bessel_more_d64.mojo)
+comptime _AI0 = bitcast[DType.uint64](Float64(0.3550280538878172))
+comptime _AIP0 = bitcast[DType.uint64](Float64(0.2588194037928068))
+#: 2^-52, the last step of a zero
+comptime _LAST_STEP = UInt64(0x3CB0000000000000)
 comptime _QUARTER_PI = bitcast[DType.uint64](Float64(0.7853981633974483))
 comptime _INV_PI = bitcast[DType.uint64](Float64(0.3183098861837907))
 comptime _TWO_OVER_PI = bitcast[DType.uint64](Float64(0.6366197723675814))
@@ -120,40 +134,6 @@ def _kelvin_series(x: D64, with_k: Bool) -> Eight:
     return Eight(re[0], im[0], ddiv(re1[0], x), ddiv(im1[0], x), s[0], s[1], ddiv(s1[0], x), ddiv(s1[1], x))
 
 
-def _k_pair(z: Z64) -> SIMD[DType.uint64, 4]:
-    """(K_0(z), K_1(z)) exp(z) of a complex z with a real part above 1: Temme's fraction."""
-    var b = Z64(dmul(D64_TWO, dadd(D64_ONE, z[0])), dmul(D64_TWO, z[1]))
-    var one = z_of(D64_ONE)
-    var d = z_div(one, b)
-    var h = d
-    var step = d
-    var q1 = z_of(D64_ZERO)
-    var q2 = one
-    var c = _QUARTER
-    var q = z_of(_QUARTER)
-    var a = dneg(_QUARTER)
-    var s = z_add(one, z_times(step, _QUARTER))
-    for i in range(2, 5000):  # small-loop(the fraction's steps of one scalar: a hundred at x = 2, fewer above)
-        a = dsub(a, dfrom_int(2 * (i - 1)))
-        c = ddiv(dneg(dmul(a, c)), dfrom_int(i))
-        var next = z_times(z_sub(q1, z_mul(b, q2)), ddiv(D64_ONE, a))
-        q1 = q2
-        q2 = next
-        q = z_add(q, z_times(next, c))
-        b = Z64(dadd(b[0], D64_TWO), b[1])
-        d = z_div(one, z_add(b, z_times(d, a)))
-        step = z_mul(z_sub(z_mul(b, d), one), step)
-        h = z_add(h, step)
-        var more = z_mul(q, step)
-        s = z_add(s, more)
-        if dle(z_spread(more), dmul(z_spread(s), _TERM_STOP)):
-            break
-    var k0 = z_div(z_sqrt(z_div(z_of(_HALF_PI), z)), s)
-    var lift = z_sub(Z64(dadd(z[0], D64_HALF), z[1]), z_times(h, _QUARTER))
-    var k1 = z_mul(k0, z_div(lift, z))
-    return SIMD[DType.uint64, 4](k0[0], k0[1], k1[0], k1[1])
-
-
 def _i_far(z: Z64, four_squares: Int) -> Z64:
     """sum_k (-1)^k a_k(n) / z^k / sqrt(2 pi z), 4 n^2 = `four_squares`: I_n(z) exp(-z) without the term that falls."""
     var inverse = z_div(z_of(D64_ONE), z)
@@ -207,7 +187,7 @@ def sx_kelvin_parts(x: D64, want_i: Bool, want_k: Bool) -> Eight:
             falls = z_sub(Z64(sums[4], sums[5]), z_mul(level, grows))
             falls1 = z_sub(z_sub(Z64(sums[6], sums[7]), z_mul(level, grows1)), z_times(grows, ddiv(D64_ONE, a)))
     if not near and (want_k or far):
-        var pair = _k_pair(z)
+        var pair = z_k_fraction(D64_ZERO, z)
         var turn = sx_sincos(z[1])
         var back = Z64(turn[1], dneg(turn[0]))
         falls = _grown(z_mul(Z64(pair[0], pair[1]), back), dneg(z[0]))
@@ -224,6 +204,147 @@ def sx_kelvin_parts(x: D64, want_i: Bool, want_k: Bool) -> Eight:
         falls1 = falls
         grows1 = z_neg(grows1)
     return Eight(grows[0], grows[1], falls[0], falls[1], grows1[0], grows1[1], falls1[0], falls1[1])
+
+
+def sx_kelvin_zero(which: Int, i: Int) -> D64:
+    """Zero number i (from 0) above 0 of ber, bei, ker, kei, ber', bei', ker' or kei' (`which` 0 .. 7)."""
+    # ber x is about exp(u) cos(u - pi / 8), ker x about exp(-u) cos(u + pi / 8), u = x / sqrt 2; bei and kei a quarter turn on;
+    # a derivative adds 2 quarters of pi / 2 to the growing pair and takes 2 from the falling one. In eighths of pi:
+    var eighths = 5
+    if which == 1:
+        eighths = 9
+    elif which == 2 or which == 4:
+        eighths = 3 if which == 2 else 11
+    elif which == 3 or which == 5:
+        eighths = 7
+    elif which == 7:
+        eighths = 9
+    var x = ddiv(dmul(dfrom_int(8 * i + eighths), ddiv(D64_PI, dfrom_int(8))), _ROOT_HALF)
+    var falls = (which & 2) != 0
+    var odd = (which & 1) != 0
+    for _ in range(30):  # small-loop(Newton's steps of one scalar: some five)
+        var p = sx_kelvin_parts(x, not falls, falls)
+        var re = p[2] if falls else p[0]
+        var im = p[3] if falls else p[1]
+        var re1 = p[6] if falls else p[4]
+        var im1 = p[7] if falls else p[5]
+        var here = im if odd else re
+        var slope = im1 if odd else re1
+        if which >= 4:  # w'' = i w - w' / x
+            here = slope
+            slope = dsub(re if odd else dneg(im), ddiv(slope, x))
+        var step = ddiv(here, slope)
+        if dgt(dabs(step), D64_ONE):
+            step = _signed(D64_ONE, dlt(step, D64_ZERO))
+        x = dsub(x, step)
+        if dle(dabs(step), dmul(x, _LAST_STEP)):
+            break
+    return x
+
+
+# ---------------------------------------------------------------- the integrals of the Airy functions
+
+
+def _airy_integral_sums(x: D64, turned: Bool) -> Pair:
+    """(int_0^x f, int_0^x g), Ai = Ai(0) f + Ai'(0) g (DLMF 9.4.1), or those of f(-t) and -g(-t) (`turned`)."""
+    var cube = dd_mul_d(dd_mul_d(dd_of(x), x), x)
+    var f = dd_of(x)
+    var g = dd_mul_d(dd_mul_d(dd_of(x), x), D64_HALF)
+    var sum_f = f
+    var sum_g = g
+    for k in range(1, _SERIES_MAX):  # small-loop(the terms of one scalar: some x^(3/2))
+        var top = 3 * k
+        # x^(3k+1) / (3k+1)! times 1 4 7 .., and x^(3k+2) / (3k+2)! times 2 5 8 ..
+        f = dd_div(dd_mul_d(dd_mul(f, cube), dfrom_int(top - 2)), dd_of(dfrom_int((top - 1) * top * (top + 1))))
+        g = dd_div(dd_mul_d(dd_mul(g, cube), dfrom_int(top - 1)), dd_of(dfrom_int(top * (top + 1) * (top + 2))))
+        var negative = turned and (k & 1) != 0
+        sum_f = dd_add(sum_f, _dd_signed(f, negative))
+        sum_g = dd_add(sum_g, _dd_signed(g, negative))
+        if dgt(dfrom_int(9 * k * k), cube[0]) and dle(dadd(f[0], g[0]), dmul(dabs(sum_f[0]), _DD_STOP)) and dle(
+                g[0], dmul(dabs(sum_g[0]), _DD_STOP)):
+            break
+    return Pair(sum_f[0], sum_g[0])
+
+
+def _airy_far(x: D64) -> Pair:
+    """(int_x^inf Ai(-t) dt, int_x^inf Bi(-t) dt), x > 14: the two are the parts of sqrt(2 / (3 pi zeta)) exp(i (pi / 4 - zeta))
+    (-i) sum_k i^k e_k / zeta^k, e_k = u_k + (k - 1/2) e_k-1, u_k of 9.7.2."""
+    var zeta = dmul(ddiv(D64_TWO, _THREE), dmul(x, dsqrt(x)))
+    var u = D64_ONE
+    var e = D64_ONE
+    var power = D64_ONE
+    var re = D64_ONE
+    var im = D64_ZERO
+    var last = D64_ONE
+    for k in range(1, 60):  # small-loop(the terms of one scalar: under forty)
+        u = dmul(u, ddiv(dfrom_int((6 * k - 5) * (6 * k - 1)), dfrom_int(72 * k)))
+        e = dadd(u, dmul(dsub(dfrom_int(k), D64_HALF), e))
+        power = ddiv(power, zeta)
+        var term = dmul(e, power)
+        if dgt(term, last):
+            break
+        last = term
+        var turned = _signed(term, (k & 2) != 0)
+        if (k & 1) != 0:
+            im = dadd(im, turned)
+        else:
+            re = dadd(re, turned)
+        if dle(term, _TERM_STOP):
+            break
+    var wave = sx_sincos(zeta)
+    # exp(i pi / 4) (-i) = (1 - i) / sqrt 2
+    var turn = Z64(dmul(_ROOT_HALF, dsub(wave[1], wave[0])), dneg(dmul(_ROOT_HALF, dadd(wave[1], wave[0]))))
+    return z_times(z_mul(Z64(re, im), turn), dsqrt(ddiv(_TWO_OVER_PI, dmul(_THREE, zeta))))
+
+
+def sx_airy_integrals(x: D64) -> SIMD[DType.uint64, 4]:
+    """(int_0^x Ai, int_0^x Bi, int_0^x Ai(-t), int_0^x Bi(-t)): for x < 0 the pairs change places and signs; at inf 1/3, inf, 2/3
+    and 0."""
+    comptime Out = SIMD[DType.uint64, 4]
+    if disnan(x):
+        return Out(D64_NAN)
+    var a = dabs(x)
+    var ai: D64
+    var bi: D64
+    var ai_back: D64
+    var bi_back: D64
+    if _sd_is_inf(a):
+        ai = _THIRD
+        bi = D64_INF
+        ai_back = dmul(D64_TWO, _THIRD)
+        bi_back = D64_ZERO
+    else:
+        var forth = Pair(D64_INF, D64_INF)
+        if not dgt(a, _104):  # Bi's integral is past float64's range beyond
+            forth = _airy_integral_sums(a, False)
+        bi = dmul(_ROOT_THREE, dadd(dmul(_AI0, forth[0]), dmul(_AIP0, forth[1])))
+        if dlt(a, D64_ONE):
+            ai = dsub(dmul(_AI0, forth[0]), dmul(_AIP0, forth[1]))
+        else:
+            # 1/3 - int_zeta^inf K_1/3 / (pi sqrt 3), the integral int_0^inf exp(-zeta cosh t) cosh(t / 3) / cosh t dt
+            var zeta = dmul(dmul(D64_TWO, _THIRD), dmul(a, dsqrt(a)))
+            var h = dmin(_QUARTER, ddiv(_0_7, dsqrt(zeta)))
+            var total = D64_HALF  # half the node at 0 over its own exp(-zeta)
+            for i in range(1, 60):  # small-loop(the nodes of one scalar: some twenty)
+                var t = dmul(h, dfrom_int(i))
+                var c = dcosh(t)
+                var past = dmul(zeta, dsub(c, D64_ONE))
+                if dgt(past, _45):
+                    break
+                total = dadd(total, dmul(dexp(dneg(past)), ddiv(dcosh(dmul(t, _THIRD)), c)))
+            var tail = dmul(dmul(h, total), dexp(dneg(zeta)))
+            ai = dsub(_THIRD, ddiv(tail, dmul(D64_PI, _ROOT_THREE)))
+        if dgt(a, _14):
+            var tail = _airy_far(a)
+            ai_back = dsub(dmul(D64_TWO, _THIRD), tail[0])
+            bi_back = dneg(tail[1])
+        else:
+            var back = _airy_integral_sums(a, True)
+            ai_back = dadd(dmul(_AI0, back[0]), dmul(_AIP0, back[1]))
+            bi_back = dmul(_ROOT_THREE, dsub(dmul(_AI0, back[0]), dmul(_AIP0, back[1])))
+    if dlt(x, D64_ZERO):
+        return Out(dneg(ai_back), dneg(bi_back), dneg(ai), dneg(bi))
+    return Out(ai, bi, ai_back, bi_back)
 
 
 # ---------------------------------------------------------------- the integrals of the Bessel functions

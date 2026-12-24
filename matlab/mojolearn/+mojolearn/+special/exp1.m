@@ -1,8 +1,8 @@
 function varargout = exp1(varargin)
-%EXP1  The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative x, where its principal branch is complex. It is expn(1, x). Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026.
+%EXP1  The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative real x, where its principal branch is complex. It is expn(1, x). A complex argument gives a complex value; the negative axis is its cut's upper side. Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026.
 %   [result] = mojolearn.special.exp1(z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     z: an array (F32/F64).
+%     z: an array (F32/F64/C64/C128).
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

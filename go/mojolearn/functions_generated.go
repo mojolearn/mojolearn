@@ -32716,7 +32716,7 @@ func SpatialDistanceYuleDeviceNone() Option { return With("device", None()) }
 var fnSpecialErf = &function{path: "special.erf"}
 
 // SpecialErf is special.erf: The error function erf(z) = 2 / sqrt(pi) times the integral of exp(-t^2) from 0 to z, element by element (scipy.special.erf). -1 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 erf every float32 kernel of the library uses (Cephes erff); float64 or integer input gives float64 (fdlibm's erf). Example: erf([0.0, 0.5]) is [0.0, 0.5204998778130465].
-// Its arrays: z (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialErfWhere, SpecialErfCasting, SpecialErfDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialErf(z Array, out Array, opts ...Option) (Outputs, error) {
@@ -32737,8 +32737,8 @@ func SpecialErfDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialErfc = &function{path: "special.erfc"}
 
-// SpecialErfc is special.erfc: The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// SpecialErfc is special.erfc: The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). A complex x gives complex values. 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
+// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialErfcWhere, SpecialErfcCasting, SpecialErfcDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialErfc(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -32759,8 +32759,8 @@ func SpecialErfcDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialNdtr = &function{path: "special.ndtr"}
 
-// SpecialNdtr is special.ndtr: The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element (scipy.special.ndtr); the lower tail keeps its own digits. 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32 erfc); float64 or integer input gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131, 0.9772498680518208].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// SpecialNdtr is special.ndtr: The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element (scipy.special.ndtr); the lower tail keeps its own digits. A complex x gives complex values. 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32 erfc); float64 or integer input gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131, 0.9772498680518208].
+// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialNdtrWhere, SpecialNdtrCasting, SpecialNdtrDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialNdtr(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -32782,7 +32782,7 @@ func SpecialNdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialNdtri = &function{path: "special.ndtri"}
 
 // SpecialNdtri is special.ndtri: The inverse of ndtr: the standard normal quantile x with ndtr(x) = y, element by element (scipy.special.ndtri). -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. A float32 array gives float32 results from the library's float32 quantile (Wichura's AS 241 PPND7, about seven significant digits); float64 or integer input gives float64 (AS 241 PPND16, about sixteen). Example: ndtri([0.5, 0.975]) is [0.0, 1.959963984540054].
-// Its arrays: y (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialNdtriWhere, SpecialNdtriCasting, SpecialNdtriDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialNdtri(y Array, out Array, opts ...Option) (Outputs, error) {
@@ -32804,7 +32804,7 @@ func SpecialNdtriDeviceNone() Option { return With("device", None()) }
 var fnSpecialGammaln = &function{path: "special.gammaln"}
 
 // SpecialGammaln is special.gammaln: The logarithm of the absolute value of the gamma function, log|Gamma(x)|, element by element (scipy.special.gammaln). +inf at 0, at the negative integers and at +-inf; NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 log-gamma the library's float32 algorithms use (a shift to 6 and Stirling's series; about 2e-6 absolute below 6, a few ulps relative above); float64 or integer input gives float64 (a shift to 15 and Stirling's series to x^-13; between 1/2 and 5/2 the power series of 1/gamma, so the small values beside 1 and 2 keep their digits). Example: gammaln([1, 2, 0.5]) is [0.0, 0.0, 0.5723649429247001].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialGammalnWhere, SpecialGammalnCasting, SpecialGammalnDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialGammaln(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -32826,7 +32826,7 @@ func SpecialGammalnDeviceNone() Option { return With("device", None()) }
 var fnSpecialDigamma = &function{path: "special.digamma"}
 
 // SpecialDigamma is special.digamma: The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.digamma, the same function as psi). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use (a shift to 6 and the asymptotic series; about 1e-6 absolute below 6); float64 or integer input gives float64 (a shift to 10 and the asymptotic series to z^-14; the Taylor series beside its zeros 1.4616 and -0.5041, where the small values keep their digits). Example: digamma(1.0) is -0.5772156649015329.
-// Its arrays: z (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialDigammaWhere, SpecialDigammaCasting, SpecialDigammaDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialDigamma(z Array, out Array, opts ...Option) (Outputs, error) {
@@ -32848,7 +32848,7 @@ func SpecialDigammaDeviceNone() Option { return With("device", None()) }
 var fnSpecialPsi = &function{path: "special.psi"}
 
 // SpecialPsi is special.psi: The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.psi, the same function as digamma). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use; float64 or integer input gives float64. Example: psi(1.0) is -0.5772156649015329.
-// Its arrays: z (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialPsiWhere, SpecialPsiCasting, SpecialPsiDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialPsi(z Array, out Array, opts ...Option) (Outputs, error) {
@@ -32870,7 +32870,7 @@ func SpecialPsiDeviceNone() Option { return With("device", None()) }
 var fnSpecialExpit = &function{path: "special.expit"}
 
 // SpecialExpit is special.expit: The logistic sigmoid expit(x) = 1 / (1 + exp(-x)), element by element (scipy.special.expit). 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 sigmoid every float32 kernel of the library uses; float64 or integer input gives float64. Example: expit([-1.0, 0.0, 1.0]) is [0.2689414213699951, 0.5, 0.7310585786300049].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialExpitWhere, SpecialExpitCasting, SpecialExpitDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialExpit(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -32892,7 +32892,7 @@ func SpecialExpitDeviceNone() Option { return With("device", None()) }
 var fnSpecialLogit = &function{path: "special.logit"}
 
 // SpecialLogit is special.logit: The logit function log(p / (1 - p)), the inverse of expit, element by element (scipy.special.logit); between 0.3 and 0.65 it is log1p(2 (p - 1/2)) - log1p(-2 (p - 1/2)), which keeps the digits the quotient would lose. -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: logit([0.25, 0.5, 0.75]) is [-1.0986122886681098, 0.0, 1.0986122886681098].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialLogitWhere, SpecialLogitCasting, SpecialLogitDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialLogit(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -32914,7 +32914,7 @@ func SpecialLogitDeviceNone() Option { return With("device", None()) }
 var fnSpecialLogExpit = &function{path: "special.log_expit"}
 
 // SpecialLogExpit is special.log_expit: The logarithm of the logistic sigmoid, log(expit(x)), without overflow or cancellation, element by element (scipy.special.log_expit): x - log1p(exp(x)) for x < 0, else -log1p(exp(-x)). -inf at -inf, 0 at +inf, NaN for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: log_expit(0.0) is -0.6931471805599453.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialLogExpitWhere, SpecialLogExpitCasting, SpecialLogExpitDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialLogExpit(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -32935,8 +32935,8 @@ func SpecialLogExpitDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialLog1p = &function{path: "special.log1p"}
 
-// SpecialLog1p is special.log1p: log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is 9.999999999500001e-11.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// SpecialLog1p is special.log1p: log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). A complex x gives complex values. -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is 9.999999999500001e-11.
+// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialLog1pWhere, SpecialLog1pCasting, SpecialLog1pDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialLog1p(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -32957,8 +32957,8 @@ func SpecialLog1pDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialExpm1 = &function{path: "special.expm1"}
 
-// SpecialExpm1 is special.expm1: exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// SpecialExpm1 is special.expm1: exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). A complex x gives complex values. -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
+// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialExpm1Where, SpecialExpm1Casting, SpecialExpm1Device.
 // It returns the function's outputs by name: result (data).
 func SpecialExpm1(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -32980,7 +32980,7 @@ func SpecialExpm1DeviceNone() Option { return With("device", None()) }
 var fnSpecialXlogy = &function{path: "special.xlogy"}
 
 // SpecialXlogy is special.xlogy: x log(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlogy). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlogy([0.0, 2.0], [0.0, 4.0]) is [0.0, 2.772588722239781].
-// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialXlogyWhere, SpecialXlogyCasting, SpecialXlogyDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialXlogy(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
@@ -33002,7 +33002,7 @@ func SpecialXlogyDeviceNone() Option { return With("device", None()) }
 var fnSpecialXlog1py = &function{path: "special.xlog1py"}
 
 // SpecialXlog1py is special.xlog1py: x log1p(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlog1py). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlog1py([0.0, 2.0], [-1.0, 1.0]) is [0.0, 1.3862943611198906].
-// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialXlog1pyWhere, SpecialXlog1pyCasting, SpecialXlog1pyDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialXlog1py(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
@@ -33024,7 +33024,7 @@ func SpecialXlog1pyDeviceNone() Option { return With("device", None()) }
 var fnSpecialEntr = &function{path: "special.entr"}
 
 // SpecialEntr is special.entr: The elementwise entropy term: -x log(x) for x > 0, 0 at x = 0, -inf for x < 0, NaN for NaN (scipy.special.entr); summing it over a probability vector gives the Shannon entropy in nats. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: entr([0.0, 0.5, 1.0]) is [0.0, 0.34657359027997264, 0.0].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEntrWhere, SpecialEntrCasting, SpecialEntrDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEntr(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -33046,7 +33046,7 @@ func SpecialEntrDeviceNone() Option { return With("device", None()) }
 var fnSpecialRelEntr = &function{path: "special.rel_entr"}
 
 // SpecialRelEntr is special.rel_entr: The elementwise relative entropy term: x log(x / y) for x > 0 and y > 0, 0 for x = 0 and y >= 0, +inf otherwise, NaN when either argument is NaN (scipy.special.rel_entr); summing it over two probability vectors gives the Kullback-Leibler divergence in nats. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: rel_entr([0.5, 0.0], [0.25, 0.5]) is [0.34657359027997264, 0.0].
-// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialRelEntrWhere, SpecialRelEntrCasting, SpecialRelEntrDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialRelEntr(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
@@ -33068,7 +33068,7 @@ func SpecialRelEntrDeviceNone() Option { return With("device", None()) }
 var fnSpecialSoftplus = &function{path: "special.softplus"}
 
 // SpecialSoftplus is special.softplus: The softplus function log(1 + exp(x)) = logaddexp(0, x), element by element (scipy.special.softplus). +inf at +inf, 0 at -inf, NaN for NaN. A float32 array gives float32 results from the float32 softplus the library's float32 kernels use (log1p(exp(x)) up to x = 20, x above); float64 or integer input gives float64 (x + log1p(exp(-x)) above 0, log1p(exp(x)) below). Example: softplus([-1, 0, 1]) is [0.31326168751822286, 0.6931471805599453, 1.3132616875182228].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialSoftplusWhere, SpecialSoftplusCasting, SpecialSoftplusDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialSoftplus(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -33090,7 +33090,7 @@ func SpecialSoftplusDeviceNone() Option { return With("device", None()) }
 var fnSpecialI0 = &function{path: "special.i0"}
 
 // SpecialI0 is special.i0: The modified Bessel function of the first kind of order 0, I0(x), element by element (scipy.special.i0); even in x. +inf at +-inf and where it overflows (|x| above about 713), NaN for NaN. Computed in float64 by its power series in ascending terms (every term positive: no cancellation); a float32 array gives the float64 result rounded once to float32. Example: i0([0.0, 1.0]) is [1.0, 1.2660658777520082].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialI0Where, SpecialI0Casting, SpecialI0Device.
 // It returns the function's outputs by name: result (data).
 func SpecialI0(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -33111,8 +33111,8 @@ func SpecialI0DeviceNone() Option { return With("device", None()) }
 
 var fnSpecialZeta = &function{path: "special.zeta"}
 
-// SpecialZeta is special.zeta: The Riemann zeta function zeta(x) = sum over k >= 1 of k^-x, or with q the Hurwitz zeta function zeta(x, q) = sum over k >= 0 of (k + q)^-x, element by element over the broadcast arguments (scipy.special.zeta). Without q: +inf at x = 1, -1/2 at 0, 0 at the negative even integers, 1 at +inf; below 0 the functional equation. With q: x must be at least 1 (NaN below, +inf at x = 1); q <= 0 gives +inf at the integers and, between them, the value for a whole-number x (NaN for another x). NaN gives NaN. Real arguments only: a complex x is refused by its dtype. Computed by Euler-Maclaurin summation with a number of terms fixed by the arguments: float64 to a few units in the last place for x > 1 and q > 0 (the error grows like |x log|x|| units below 0, where the gamma function enters); a float32 array gives float32 results from the same algorithm in float32 (a few float32 units in the last place for x > 1; about 2e-6 relative below 0). Example: zeta(2.0) is 1.6449340668482264 (pi^2 / 6) and zeta(4.0) is 1.082323233711138 (pi^4 / 90).
-// Its arrays: x (F32/F64); q (F32/F64, nil: not given); out (F32/F64, nil: not given).
+// SpecialZeta is special.zeta: The Riemann zeta function zeta(x) = sum over k >= 1 of k^-x, or with q the Hurwitz zeta function zeta(x, q) = sum over k >= 0 of (k + q)^-x, element by element over the broadcast arguments (scipy.special.zeta). Without q: +inf at x = 1, -1/2 at 0, 0 at the negative even integers, 1 at +inf; below 0 the functional equation. With q: x must be at least 1 (NaN below, +inf at x = 1); q <= 0 gives +inf at the integers and, between them, the value for a whole-number x (NaN for another x). NaN gives NaN. A complex x, without q, gives the Riemann zeta function's complex value; its error grows like |Im x| log |Im x| units in the last place, and above |Im x| = 10^12 the answer between Re x = -19 and 20 is NaN. Of a real x, computed by Euler-Maclaurin summation with a number of terms fixed by the arguments: float64 to a few units in the last place for x > 1 and q > 0 (the error grows like |x log|x|| units below 0, where the gamma function enters); a float32 array gives float32 results from the same algorithm in float32 (a few float32 units in the last place for x > 1; about 2e-6 relative below 0). Example: zeta(2.0) is 1.6449340668482264 (pi^2 / 6) and zeta(4.0) is 1.082323233711138 (pi^4 / 90).
+// Its arrays: x (F32/F64/C64/C128); q (F32/F64, nil: not given); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialZetaDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialZeta(x Array, q Array, out Array, opts ...Option) (Outputs, error) {
@@ -33144,7 +33144,7 @@ func SpecialPolygammaDeviceNone() Option { return With("device", None()) }
 var fnSpecialJvp = &function{path: "special.jvp"}
 
 // SpecialJvp is special.jvp: The n-th derivative in the argument of the Bessel function of the first kind J_v(z), element by element over the broadcast v and z (scipy.special.jvp). The error is jv's times a small power of 2. Example: jvp(0.0, 1.0) is -J_1(1) = -0.44005058574493355.
-// Its arrays: v (F32/F64); z (F32/F64).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialJvpN, SpecialJvpDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialJvp(v Array, z Array, opts ...Option) (Outputs, error) {
@@ -33163,7 +33163,7 @@ func SpecialJvpDeviceNone() Option { return With("device", None()) }
 var fnSpecialYvp = &function{path: "special.yvp"}
 
 // SpecialYvp is special.yvp: The n-th derivative in the argument of the Bessel function of the second kind Y_v(z), z > 0, element by element over the broadcast v and z (scipy.special.yvp). As jvp. Example: yvp(0.0, 1.0) is -Y_1(1) = 0.7812128213002887.
-// Its arrays: v (F32/F64); z (F32/F64).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialYvpN, SpecialYvpDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialYvp(v Array, z Array, opts ...Option) (Outputs, error) {
@@ -33182,7 +33182,7 @@ func SpecialYvpDeviceNone() Option { return With("device", None()) }
 var fnSpecialIvp = &function{path: "special.ivp"}
 
 // SpecialIvp is special.ivp: The n-th derivative in the argument of the modified Bessel function of the first kind I_v(z), element by element over the broadcast v and z (scipy.special.ivp). About 1e-14 relative. Example: ivp(0.0, 1.0) is I_1(1) = 0.565159103992485.
-// Its arrays: v (F32/F64); z (F32/F64).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialIvpN, SpecialIvpDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialIvp(v Array, z Array, opts ...Option) (Outputs, error) {
@@ -33201,7 +33201,7 @@ func SpecialIvpDeviceNone() Option { return With("device", None()) }
 var fnSpecialKvp = &function{path: "special.kvp"}
 
 // SpecialKvp is special.kvp: The n-th derivative in the argument of the modified Bessel function of the second kind K_v(z), z > 0, element by element over the broadcast v and z (scipy.special.kvp). About 1e-14 relative. Example: kvp(0.0, 1.0) is -K_1(1) = -0.6019072301972346.
-// Its arrays: v (F32/F64); z (F32/F64).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialKvpN, SpecialKvpDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialKvp(v Array, z Array, opts ...Option) (Outputs, error) {
@@ -33219,8 +33219,8 @@ func SpecialKvpDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialHankel1 = &function{path: "special.hankel1"}
 
-// SpecialHankel1 is special.hankel1: The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).
-// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// SpecialHankel1 is special.hankel1: The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialHankel1Where, SpecialHankel1Casting, SpecialHankel1Device.
 // It returns the function's outputs by name: result (data).
 func SpecialHankel1(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -33241,8 +33241,8 @@ func SpecialHankel1DeviceNone() Option { return With("device", None()) }
 
 var fnSpecialHankel1e = &function{path: "special.hankel1e"}
 
-// SpecialHankel1e is special.hankel1e: The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).
-// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// SpecialHankel1e is special.hankel1e: The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialHankel1eWhere, SpecialHankel1eCasting, SpecialHankel1eDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialHankel1e(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -33263,8 +33263,8 @@ func SpecialHankel1eDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialHankel2 = &function{path: "special.hankel2"}
 
-// SpecialHankel2 is special.hankel2: The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).
-// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// SpecialHankel2 is special.hankel2: The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialHankel2Where, SpecialHankel2Casting, SpecialHankel2Device.
 // It returns the function's outputs by name: result (data).
 func SpecialHankel2(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -33285,8 +33285,8 @@ func SpecialHankel2DeviceNone() Option { return With("device", None()) }
 
 var fnSpecialHankel2e = &function{path: "special.hankel2e"}
 
-// SpecialHankel2e is special.hankel2e: The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).
-// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// SpecialHankel2e is special.hankel2e: The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialHankel2eWhere, SpecialHankel2eCasting, SpecialHankel2eDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialHankel2e(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -33308,7 +33308,7 @@ func SpecialHankel2eDeviceNone() Option { return With("device", None()) }
 var fnSpecialH1vp = &function{path: "special.h1vp"}
 
 // SpecialH1vp is special.h1vp: The n-th derivative in the argument of the Hankel function hankel1(v, z), complex, element by element over the broadcast v and z (scipy.special.h1vp). As jvp. Example: h1vp(0.0, 1.0) is -hankel1(1, 1).
-// Its arrays: v (F32/F64); z (F32/F64).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialH1vpN, SpecialH1vpDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialH1vp(v Array, z Array, opts ...Option) (Outputs, error) {
@@ -33327,7 +33327,7 @@ func SpecialH1vpDeviceNone() Option { return With("device", None()) }
 var fnSpecialH2vp = &function{path: "special.h2vp"}
 
 // SpecialH2vp is special.h2vp: The n-th derivative in the argument of the Hankel function hankel2(v, z), complex, element by element over the broadcast v and z (scipy.special.h2vp). As jvp. Example: h2vp(0.0, 1.0) is -hankel2(1, 1).
-// Its arrays: v (F32/F64); z (F32/F64).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialH2vpN, SpecialH2vpDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialH2vp(v Array, z Array, opts ...Option) (Outputs, error) {
@@ -33345,8 +33345,8 @@ func SpecialH2vpDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialSphericalJn = &function{path: "special.spherical_jn"}
 
-// SpecialSphericalJn is special.spherical_jn: The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.
-// Its arrays: n (F32/F64); z (F32/F64).
+// SpecialSphericalJn is special.spherical_jn: The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.
+// Its arrays: n (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialSphericalJnDerivative, SpecialSphericalJnDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialSphericalJn(n Array, z Array, opts ...Option) (Outputs, error) {
@@ -33364,8 +33364,8 @@ func SpecialSphericalJnDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialSphericalYn = &function{path: "special.spherical_yn"}
 
-// SpecialSphericalYn is special.spherical_yn: The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.
-// Its arrays: n (F32/F64); z (F32/F64).
+// SpecialSphericalYn is special.spherical_yn: The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.
+// Its arrays: n (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialSphericalYnDerivative, SpecialSphericalYnDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialSphericalYn(n Array, z Array, opts ...Option) (Outputs, error) {
@@ -33383,8 +33383,8 @@ func SpecialSphericalYnDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialSphericalIn = &function{path: "special.spherical_in"}
 
-// SpecialSphericalIn is special.spherical_in: The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.
-// Its arrays: n (F32/F64); z (F32/F64).
+// SpecialSphericalIn is special.spherical_in: The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.
+// Its arrays: n (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialSphericalInDerivative, SpecialSphericalInDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialSphericalIn(n Array, z Array, opts ...Option) (Outputs, error) {
@@ -33402,8 +33402,8 @@ func SpecialSphericalInDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialSphericalKn = &function{path: "special.spherical_kn"}
 
-// SpecialSphericalKn is special.spherical_kn: The modified spherical Bessel function of the second kind k_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_kn, with SciPy's factor pi / 2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) = 0.5778636748954609.
-// Its arrays: n (F32/F64); z (F32/F64).
+// SpecialSphericalKn is special.spherical_kn: The modified spherical Bessel function of the second kind k_n(z), or its derivative, of a whole n >= 0 and a real or complex z, element by element over the broadcast arguments (scipy.special.spherical_kn, with SciPy's factor pi / 2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) = 0.5778636748954609.
+// Its arrays: n (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialSphericalKnDerivative, SpecialSphericalKnDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialSphericalKn(n Array, z Array, opts ...Option) (Outputs, error) {
@@ -33421,8 +33421,8 @@ func SpecialSphericalKnDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialAiry = &function{path: "special.airy"}
 
-// SpecialAiry is special.airy: The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real argument, element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).
-// Its arrays: z (F32/F64).
+// SpecialAiry is special.airy: The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real or complex argument (a complex one gives complex values), element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).
+// Its arrays: z (F32/F64/C64/C128).
 // Its options: SpecialAiryOut, SpecialAiryWhere, SpecialAiryCasting, SpecialAiryDevice.
 // It returns the function's outputs by name: Ai (data), Aip (data), Bi (data), Bip (data).
 func SpecialAiry(z Array, opts ...Option) (Outputs, error) {
@@ -33449,8 +33449,8 @@ func SpecialAiryDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialAirye = &function{path: "special.airye"}
 
-// SpecialAirye is special.airye: The exponentially scaled Airy functions and derivatives of a real argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-2/3 z^(3/2)). For z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).
-// Its arrays: z (F32/F64).
+// SpecialAirye is special.airye: The exponentially scaled Airy functions and derivatives of a real or complex argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-|Re(2/3 z^(3/2))|). For a real z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).
+// Its arrays: z (F32/F64/C64/C128).
 // Its options: SpecialAiryeOut, SpecialAiryeWhere, SpecialAiryeCasting, SpecialAiryeDevice.
 // It returns the function's outputs by name: eAi (data), eAip (data), eBi (data), eBip (data).
 func SpecialAirye(z Array, opts ...Option) (Outputs, error) {
@@ -33601,7 +33601,7 @@ func SpecialJnynZerosDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialY0Zeros = &function{path: "special.y0_zeros"}
 
-// SpecialY0Zeros is special.y0_zeros: The first nt real zeros of Y_0 and the derivative Y_0' at each, two complex128 arrays, as SciPy returns them (scipy.special.y0_zeros). Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
+// SpecialY0Zeros is special.y0_zeros: The first nt zeros of Y_0, the real ones or with complex=True those above the negative axis, and the derivative Y_0' = -Y_1 at each, two complex128 arrays (scipy.special.y0_zeros). The second array has the opposite sign to SciPy's, which documents Y_0' and returns Y_1. Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
 // Its arrays: nt (F32/F64).
 // Its options: SpecialY0ZerosComplex, SpecialY0ZerosDevice.
 // It returns the function's outputs by name: z0n (data), y0pz0n (data).
@@ -33609,7 +33609,7 @@ func SpecialY0Zeros(nt Array, opts ...Option) (Outputs, error) {
 	return fnSpecialY0Zeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
 }
 
-// SpecialY0ZerosComplex sets complex: SciPy's switch to the complex zeros: only False (the real zeros) is supported. Default: False.
+// SpecialY0ZerosComplex sets complex: True for the zeros off the real axis, those above it beside the negative axis; False for the real zeros. Default: False.
 func SpecialY0ZerosComplex(v bool) Option { return With("complex", Bool(v)) }
 
 // SpecialY0ZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
@@ -33628,7 +33628,7 @@ func SpecialY1Zeros(nt Array, opts ...Option) (Outputs, error) {
 	return fnSpecialY1Zeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
 }
 
-// SpecialY1ZerosComplex sets complex: SciPy's switch to the complex zeros: only False (the real zeros) is supported. Default: False.
+// SpecialY1ZerosComplex sets complex: True for the zeros off the real axis, those above it beside the negative axis; False for the real zeros. Default: False.
 func SpecialY1ZerosComplex(v bool) Option { return With("complex", Bool(v)) }
 
 // SpecialY1ZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
@@ -33647,7 +33647,7 @@ func SpecialY1pZeros(nt Array, opts ...Option) (Outputs, error) {
 	return fnSpecialY1pZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
 }
 
-// SpecialY1pZerosComplex sets complex: SciPy's switch to the complex zeros: only False (the real zeros) is supported. Default: False.
+// SpecialY1pZerosComplex sets complex: True for the zeros off the real axis, those above it beside the negative axis; False for the real zeros. Default: False.
 func SpecialY1pZerosComplex(v bool) Option { return With("complex", Bool(v)) }
 
 // SpecialY1pZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
@@ -33691,7 +33691,7 @@ func SpecialBiZerosDeviceNone() Option { return With("device", None()) }
 var fnSpecialBdtr = &function{path: "special.bdtr"}
 
 // SpecialBdtr is special.bdtr: The binomial distribution function, the sum of the probabilities of 0 to floor(k) successes in n trials of probability p, element by element over the broadcast arguments (scipy.special.bdtr), through the incomplete beta function. NaN for k < 0, n < floor(k) and p outside [0, 1]. Example: bdtr(1, 3, 0.5) is 0.5.
-// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialBdtrWhere, SpecialBdtrCasting, SpecialBdtrDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialBdtr(k Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
@@ -33713,7 +33713,7 @@ func SpecialBdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialBdtrc = &function{path: "special.bdtrc"}
 
 // SpecialBdtrc is special.bdtrc: The binomial survival function, the probability of more than floor(k) successes in n trials of probability p, element by element over the broadcast arguments (scipy.special.bdtrc); a small one keeps its digits. 1 for k < 0. Example: bdtrc(1, 3, 0.5) is 0.5.
-// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialBdtrcWhere, SpecialBdtrcCasting, SpecialBdtrcDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialBdtrc(k Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
@@ -33735,7 +33735,7 @@ func SpecialBdtrcDeviceNone() Option { return With("device", None()) }
 var fnSpecialBdtri = &function{path: "special.bdtri"}
 
 // SpecialBdtri is special.bdtri: The inverse of bdtr in p: the probability p at which bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtri). Example: bdtri(0, 2, 0.25) is 0.5.
-// Its arrays: k (F32/F64); n (F32/F64); y (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: k (F32/F64); n (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialBdtriWhere, SpecialBdtriCasting, SpecialBdtriDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialBdtri(k Array, n Array, y Array, out Array, opts ...Option) (Outputs, error) {
@@ -33757,7 +33757,7 @@ func SpecialBdtriDeviceNone() Option { return With("device", None()) }
 var fnSpecialNbdtr = &function{path: "special.nbdtr"}
 
 // SpecialNbdtr is special.nbdtr: The negative binomial distribution function, the probability of at most floor(k) failures before the n-th success of probability p, element by element over the broadcast arguments (scipy.special.nbdtr). Example: nbdtr(1, 2, 0.5) is 0.5.
-// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialNbdtrWhere, SpecialNbdtrCasting, SpecialNbdtrDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialNbdtr(k Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
@@ -33779,7 +33779,7 @@ func SpecialNbdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialNbdtrc = &function{path: "special.nbdtrc"}
 
 // SpecialNbdtrc is special.nbdtrc: The negative binomial survival function, 1 - nbdtr(k, n, p) with the digits of a small value, element by element over the broadcast arguments (scipy.special.nbdtrc). Example: nbdtrc(1, 2, 0.5) is 0.5.
-// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialNbdtrcWhere, SpecialNbdtrcCasting, SpecialNbdtrcDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialNbdtrc(k Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
@@ -33801,7 +33801,7 @@ func SpecialNbdtrcDeviceNone() Option { return With("device", None()) }
 var fnSpecialNbdtri = &function{path: "special.nbdtri"}
 
 // SpecialNbdtri is special.nbdtri: The inverse of nbdtr in p: the probability p at which nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtri). Example: nbdtri(0, 2, 0.25) is 0.5.
-// Its arrays: k (F32/F64); n (F32/F64); y (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: k (F32/F64); n (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialNbdtriWhere, SpecialNbdtriCasting, SpecialNbdtriDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialNbdtri(k Array, n Array, y Array, out Array, opts ...Option) (Outputs, error) {
@@ -33823,7 +33823,7 @@ func SpecialNbdtriDeviceNone() Option { return With("device", None()) }
 var fnSpecialPdtr = &function{path: "special.pdtr"}
 
 // SpecialPdtr is special.pdtr: The Poisson distribution function, the sum of the probabilities of 0 to floor(k) events at the mean m, element by element over the broadcast arguments (scipy.special.pdtr). NaN for a negative argument. Example: pdtr(1, 1.0) is 2 / e = 0.7357588823428847.
-// Its arrays: k (F32/F64); m (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: k (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialPdtrWhere, SpecialPdtrCasting, SpecialPdtrDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialPdtr(k Array, m Array, out Array, opts ...Option) (Outputs, error) {
@@ -33845,7 +33845,7 @@ func SpecialPdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialPdtrc = &function{path: "special.pdtrc"}
 
 // SpecialPdtrc is special.pdtrc: The Poisson survival function, 1 - pdtr(k, m) with the digits of a small value, element by element over the broadcast arguments (scipy.special.pdtrc). Example: pdtrc(0, 1.0) is 1 - 1 / e = 0.6321205588285577.
-// Its arrays: k (F32/F64); m (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: k (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialPdtrcWhere, SpecialPdtrcCasting, SpecialPdtrcDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialPdtrc(k Array, m Array, out Array, opts ...Option) (Outputs, error) {
@@ -33867,7 +33867,7 @@ func SpecialPdtrcDeviceNone() Option { return With("device", None()) }
 var fnSpecialPdtri = &function{path: "special.pdtri"}
 
 // SpecialPdtri is special.pdtri: The inverse of pdtr in m: the mean m at which pdtr(k, m) is y, 0 <= y < 1, element by element over the broadcast arguments (scipy.special.pdtri). Example: pdtri(0, 0.5) is log(2) = 0.6931471805599453.
-// Its arrays: k (F32/F64); y (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: k (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialPdtriWhere, SpecialPdtriCasting, SpecialPdtriDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialPdtri(k Array, y Array, out Array, opts ...Option) (Outputs, error) {
@@ -33889,7 +33889,7 @@ func SpecialPdtriDeviceNone() Option { return With("device", None()) }
 var fnSpecialKolmogorov = &function{path: "special.kolmogorov"}
 
 // SpecialKolmogorov is special.kolmogorov: The survival function of the Kolmogorov distribution, the limit of the probability that sqrt(n) times the two-sided distance exceeds y, element by element (scipy.special.kolmogorov). A few units in the last place. Example: kolmogorov(1.0) is 0.26999967167735456.
-// Its arrays: y (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialKolmogorovWhere, SpecialKolmogorovCasting, SpecialKolmogorovDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialKolmogorov(y Array, out Array, opts ...Option) (Outputs, error) {
@@ -33911,7 +33911,7 @@ func SpecialKolmogorovDeviceNone() Option { return With("device", None()) }
 var fnSpecialKolmogi = &function{path: "special.kolmogi"}
 
 // SpecialKolmogi is special.kolmogi: The inverse of kolmogorov: the y at which kolmogorov(y) is p, element by element (scipy.special.kolmogi). inf at 0, 0 at 1. Example: kolmogi(0.26999967167735456) is 1.0.
-// Its arrays: p (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: p (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialKolmogiWhere, SpecialKolmogiCasting, SpecialKolmogiDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialKolmogi(p Array, out Array, opts ...Option) (Outputs, error) {
@@ -33933,7 +33933,7 @@ func SpecialKolmogiDeviceNone() Option { return With("device", None()) }
 var fnSpecialSmirnov = &function{path: "special.smirnov"}
 
 // SpecialSmirnov is special.smirnov: The survival function of the one-sided Kolmogorov-Smirnov distance of n samples, the probability that it is d or more, element by element over the broadcast arguments (scipy.special.smirnov): the exact sum, whose work grows with n. NaN for an n that is no whole number from 1 to 10^6. Example: smirnov(2, 0.25) is 0.6875.
-// Its arrays: n (F32/F64); d (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); d (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialSmirnovWhere, SpecialSmirnovCasting, SpecialSmirnovDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialSmirnov(n Array, d Array, out Array, opts ...Option) (Outputs, error) {
@@ -33955,7 +33955,7 @@ func SpecialSmirnovDeviceNone() Option { return With("device", None()) }
 var fnSpecialSmirnovi = &function{path: "special.smirnovi"}
 
 // SpecialSmirnovi is special.smirnovi: The inverse of smirnov in d: the distance at which smirnov(n, d) is p, element by element over the broadcast arguments (scipy.special.smirnovi). Example: smirnovi(2, 0.6875) is 0.25.
-// Its arrays: n (F32/F64); p (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialSmirnoviWhere, SpecialSmirnoviCasting, SpecialSmirnoviDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialSmirnovi(n Array, p Array, out Array, opts ...Option) (Outputs, error) {
@@ -33977,7 +33977,7 @@ func SpecialSmirnoviDeviceNone() Option { return With("device", None()) }
 var fnSpecialOwensT = &function{path: "special.owens_t"}
 
 // SpecialOwensT is special.owens_t: Owen's T function, the probability that X > h and 0 < Y < a X for two independent standard normal variables, element by element over the broadcast arguments (scipy.special.owens_t); even in h and odd in a. About 1e-15 relative. Example: owens_t(0.0, 1.0) is 0.125.
-// Its arrays: h (F32/F64); a (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: h (F32/F64); a (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialOwensTWhere, SpecialOwensTCasting, SpecialOwensTDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialOwensT(h Array, a Array, out Array, opts ...Option) (Outputs, error) {
@@ -33999,7 +33999,7 @@ func SpecialOwensTDeviceNone() Option { return With("device", None()) }
 var fnSpecialBoxcox = &function{path: "special.boxcox"}
 
 // SpecialBoxcox is special.boxcox: The Box-Cox transform (x^lmbda - 1) / lmbda, log(x) at lmbda = 0, element by element over the broadcast arguments (scipy.special.boxcox), without loss beside lmbda = 0. NaN for x < 0, -inf at x = 0 for lmbda <= 0. Example: boxcox(4.0, 0.5) is 2.0.
-// Its arrays: x (F32/F64); lmbda (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialBoxcoxWhere, SpecialBoxcoxCasting, SpecialBoxcoxDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialBoxcox(x Array, lmbda Array, out Array, opts ...Option) (Outputs, error) {
@@ -34021,7 +34021,7 @@ func SpecialBoxcoxDeviceNone() Option { return With("device", None()) }
 var fnSpecialBoxcox1p = &function{path: "special.boxcox1p"}
 
 // SpecialBoxcox1p is special.boxcox1p: The Box-Cox transform of 1 + x, ((1 + x)^lmbda - 1) / lmbda, log1p(x) at lmbda = 0, element by element over the broadcast arguments (scipy.special.boxcox1p). NaN for x < -1. Example: boxcox1p(3.0, 0.5) is 2.0.
-// Its arrays: x (F32/F64); lmbda (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialBoxcox1pWhere, SpecialBoxcox1pCasting, SpecialBoxcox1pDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialBoxcox1p(x Array, lmbda Array, out Array, opts ...Option) (Outputs, error) {
@@ -34043,7 +34043,7 @@ func SpecialBoxcox1pDeviceNone() Option { return With("device", None()) }
 var fnSpecialInvBoxcox = &function{path: "special.inv_boxcox"}
 
 // SpecialInvBoxcox is special.inv_boxcox: The inverse of boxcox, (1 + lmbda y)^(1 / lmbda), exp(y) at lmbda = 0, element by element over the broadcast arguments (scipy.special.inv_boxcox). Example: inv_boxcox(2.0, 0.5) is 4.0.
-// Its arrays: y (F32/F64); lmbda (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: y (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialInvBoxcoxWhere, SpecialInvBoxcoxCasting, SpecialInvBoxcoxDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialInvBoxcox(y Array, lmbda Array, out Array, opts ...Option) (Outputs, error) {
@@ -34065,7 +34065,7 @@ func SpecialInvBoxcoxDeviceNone() Option { return With("device", None()) }
 var fnSpecialInvBoxcox1p = &function{path: "special.inv_boxcox1p"}
 
 // SpecialInvBoxcox1p is special.inv_boxcox1p: The inverse of boxcox1p, (1 + lmbda y)^(1 / lmbda) - 1, expm1(y) at lmbda = 0, element by element over the broadcast arguments (scipy.special.inv_boxcox1p); a small value keeps its digits. Example: inv_boxcox1p(2.0, 0.5) is 3.0.
-// Its arrays: y (F32/F64); lmbda (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: y (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialInvBoxcox1pWhere, SpecialInvBoxcox1pCasting, SpecialInvBoxcox1pDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialInvBoxcox1p(y Array, lmbda Array, out Array, opts ...Option) (Outputs, error) {
@@ -34087,7 +34087,7 @@ func SpecialInvBoxcox1pDeviceNone() Option { return With("device", None()) }
 var fnSpecialZetac = &function{path: "special.zetac"}
 
 // SpecialZetac is special.zetac: The Riemann zeta function minus 1, element by element (scipy.special.zetac), with the digits of a small value where x is large. inf at 1. Example: zetac(2.0) is pi^2 / 6 - 1 = 0.6449340668482264.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialZetacWhere, SpecialZetacCasting, SpecialZetacDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialZetac(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -34108,8 +34108,8 @@ func SpecialZetacDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialWrightomega = &function{path: "special.wrightomega"}
 
-// SpecialWrightomega is special.wrightomega: The Wright omega function of a real argument, the w > 0 with w + log(w) = z, element by element (scipy.special.wrightomega). A few units in the last place. Example: wrightomega(1.0) is 1.0.
-// Its arrays: z (F32/F64); out (F32/F64, nil: not given).
+// SpecialWrightomega is special.wrightomega: The Wright omega function, the w with w + log(w) = z, element by element (scipy.special.wrightomega): w > 0 for a real argument; a complex one gives a complex value, the logarithm principal. A few units in the last place. Example: wrightomega(1.0) is 1.0.
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialWrightomegaWhere, SpecialWrightomegaCasting, SpecialWrightomegaDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialWrightomega(z Array, out Array, opts ...Option) (Outputs, error) {
@@ -34178,8 +34178,8 @@ func SpecialEulerDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialGamma = &function{path: "special.gamma"}
 
-// SpecialGamma is special.gamma: The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190 factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. Example: gamma([0.5, 5.0]) is [1.7724538509055159, 24.0].
-// Its arrays: z (F32/F64); out (F32/F64, nil: not given).
+// SpecialGamma is special.gamma: The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190 factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. A complex argument gives a complex value, exp(loggamma(z)), NaN at the poles. Example: gamma([0.5, 5.0]) is [1.7724538509055159, 24.0].
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialGammaWhere, SpecialGammaCasting, SpecialGammaDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialGamma(z Array, out Array, opts ...Option) (Outputs, error) {
@@ -34200,8 +34200,8 @@ func SpecialGammaDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialLoggamma = &function{path: "special.loggamma"}
 
-// SpecialLoggamma is special.loggamma: The logarithm of the gamma function on the real axis, element by element (scipy.special.loggamma): gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.
-// Its arrays: z (F32/F64); out (F32/F64, nil: not given).
+// SpecialLoggamma is special.loggamma: The logarithm of the gamma function, element by element (scipy.special.loggamma). Of a real argument gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. Of a complex argument the branch that is real on the positive axis and analytic off the negative one, whose side the sign of the zero imaginary part names. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialLoggammaWhere, SpecialLoggammaCasting, SpecialLoggammaDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialLoggamma(z Array, out Array, opts ...Option) (Outputs, error) {
@@ -34222,8 +34222,8 @@ func SpecialLoggammaDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialRgamma = &function{path: "special.rgamma"}
 
-// SpecialRgamma is special.rgamma: The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2, ..., where gamma has its poles. The relative error is gamma's. Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
-// Its arrays: z (F32/F64); out (F32/F64, nil: not given).
+// SpecialRgamma is special.rgamma: The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2, ..., where gamma has its poles. The relative error is gamma's. A complex argument gives a complex value. Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialRgammaWhere, SpecialRgammaCasting, SpecialRgammaDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialRgamma(z Array, out Array, opts ...Option) (Outputs, error) {
@@ -34245,7 +34245,7 @@ func SpecialRgammaDeviceNone() Option { return With("device", None()) }
 var fnSpecialGammasgn = &function{path: "special.gammasgn"}
 
 // SpecialGammasgn is special.gammasgn: The sign of the gamma function, element by element (scipy.special.gammasgn): 1 for x > 0, the sign of the zero at 0.0 and -0.0, 1 or -1 between the poles, NaN at the negative integers and at -inf. Exact. gamma(x) is gammasgn(x) * exp(gammaln(x)). Example: gammasgn([1.5, -0.5, -1.5]) is [1.0, -1.0, 1.0].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialGammasgnWhere, SpecialGammasgnCasting, SpecialGammasgnDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialGammasgn(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -34267,7 +34267,7 @@ func SpecialGammasgnDeviceNone() Option { return With("device", None()) }
 var fnSpecialBeta = &function{path: "special.beta"}
 
 // SpecialBeta is special.beta: The beta function gamma(a) gamma(b) / gamma(a + b), element by element over the broadcast arguments (scipy.special.beta). inf where a or b is 0 or a negative integer, except its finite limit for a positive whole other argument with a + b <= 0. Below 1e-13 relative where every gamma is finite; beyond, the logarithm's error grows by its size. Example: beta(2.0, 3.0) is 1/12 = 0.08333333333333333.
-// Its arrays: a (F32/F64); b (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: a (F32/F64); b (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialBetaWhere, SpecialBetaCasting, SpecialBetaDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialBeta(a Array, b Array, out Array, opts ...Option) (Outputs, error) {
@@ -34289,7 +34289,7 @@ func SpecialBetaDeviceNone() Option { return With("device", None()) }
 var fnSpecialBetaln = &function{path: "special.betaln"}
 
 // SpecialBetaln is special.betaln: The logarithm of the absolute value of the beta function, element by element over the broadcast arguments (scipy.special.betaln), without overflow or underflow: at large arguments the two large log-gammas are never subtracted from each other. About 1e-13 absolute or 1e-15 relative, whichever is larger. Example: betaln(2.0, 3.0) is log(1/12) = -2.484906649788.
-// Its arrays: a (F32/F64); b (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: a (F32/F64); b (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialBetalnWhere, SpecialBetalnCasting, SpecialBetalnDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialBetaln(a Array, b Array, out Array, opts ...Option) (Outputs, error) {
@@ -34349,7 +34349,7 @@ func SpecialMultigammalnDeviceNone() Option { return With("device", None()) }
 var fnSpecialBinom = &function{path: "special.binom"}
 
 // SpecialBinom is special.binom: The binomial coefficient of two real numbers, gamma(x + 1) / (gamma(y + 1) gamma(x - y + 1)), element by element over the broadcast arguments (scipy.special.binom). NaN where x is a negative integer. For a whole y the product of its factors: exact while it is a whole number below 2^53 (SciPy uses the product for y below 20). Below 1e-13 relative otherwise. Example: binom(10.0, 3.0) is 120.0 and binom(2.5, 2.0) is 1.875.
-// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialBinomWhere, SpecialBinomCasting, SpecialBinomDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialBinom(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
@@ -34411,8 +34411,8 @@ func SpecialPermDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialFactorial = &function{path: "special.factorial"}
 
-// SpecialFactorial is special.factorial: The factorial n! = gamma(n + 1), element by element (scipy.special.factorial): 0 for n < 0, inf above 170; exact up to 22!, or with exact=True an int64, up to 20!. With extend='complex' a negative n gives gamma(n + 1) too, NaN at the negative integers. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0, 120.0].
-// Its arrays: n (F32/F64).
+// SpecialFactorial is special.factorial: The factorial n! = gamma(n + 1), element by element (scipy.special.factorial): 0 for n < 0, inf above 170; exact up to 22!, or with exact=True an int64, up to 20!. With extend='complex' a negative n gives gamma(n + 1) too, NaN at the negative integers, and n may be complex. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0, 120.0].
+// Its arrays: n (F32/F64/C64/C128).
 // Its options: SpecialFactorialExact, SpecialFactorialExtend, SpecialFactorialDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialFactorial(n Array, opts ...Option) (Outputs, error) {
@@ -34433,8 +34433,8 @@ func SpecialFactorialDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialFactorial2 = &function{path: "special.factorial2"}
 
-// SpecialFactorial2 is special.factorial2: The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2): 0 for n < 0, 1 for 0; the product itself, exact while it is below 2^53, or with exact=True an int64. A fractional n gives NaN unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for every real n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7) is 105.0.
-// Its arrays: n (F32/F64).
+// SpecialFactorial2 is special.factorial2: The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2): 0 for n < 0, 1 for 0; the product itself, exact while it is below 2^53, or with exact=True an int64. A fractional n gives NaN unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for every real or complex n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7) is 105.0.
+// Its arrays: n (F32/F64/C64/C128).
 // Its options: SpecialFactorial2Exact, SpecialFactorial2Extend, SpecialFactorial2Device.
 // It returns the function's outputs by name: result (data).
 func SpecialFactorial2(n Array, opts ...Option) (Outputs, error) {
@@ -34455,8 +34455,8 @@ func SpecialFactorial2DeviceNone() Option { return With("device", None()) }
 
 var fnSpecialFactorialk = &function{path: "special.factorialk"}
 
-// SpecialFactorialk is special.factorialk: The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real n and any k > 0: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
-// Its arrays: n (F32/F64); k (F32/F64).
+// SpecialFactorialk is special.factorialk: The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real or complex n and any k but 0, complex values for a complex n or k and for a negative k: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
+// Its arrays: n (F32/F64/C64/C128); k (F32/F64/C64/C128).
 // Its options: SpecialFactorialkExact, SpecialFactorialkExtend, SpecialFactorialkDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialFactorialk(n Array, k Array, opts ...Option) (Outputs, error) {
@@ -34478,7 +34478,7 @@ func SpecialFactorialkDeviceNone() Option { return With("device", None()) }
 var fnSpecialErfinv = &function{path: "special.erfinv"}
 
 // SpecialErfinv is special.erfinv: The inverse of the error function, element by element (scipy.special.erfinv): the x with erf(x) = y, -inf at -1, inf at 1, NaN outside [-1, 1]. Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example: erfinv(0.5) is 0.4769362762044699.
-// Its arrays: y (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialErfinvWhere, SpecialErfinvCasting, SpecialErfinvDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialErfinv(y Array, out Array, opts ...Option) (Outputs, error) {
@@ -34500,7 +34500,7 @@ func SpecialErfinvDeviceNone() Option { return With("device", None()) }
 var fnSpecialErfcinv = &function{path: "special.erfcinv"}
 
 // SpecialErfcinv is special.erfcinv: The inverse of the complementary error function, element by element (scipy.special.erfcinv): the x with erfc(x) = y, inf at 0, -inf at 2, NaN outside [0, 2]. A tiny y keeps its digits, where erfinv(1 - y) would lose them. Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example: erfcinv(0.5) is 0.4769362762044699.
-// Its arrays: y (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialErfcinvWhere, SpecialErfcinvCasting, SpecialErfcinvDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialErfcinv(y Array, out Array, opts ...Option) (Outputs, error) {
@@ -34610,7 +34610,7 @@ func SpecialWofzDeviceNone() Option { return With("device", None()) }
 var fnSpecialVoigtProfile = &function{path: "special.voigt_profile"}
 
 // SpecialVoigtProfile is special.voigt_profile: Voigt's profile, element by element over the broadcast arguments (scipy.special.voigt_profile): the convolution of a normal density of standard deviation sigma with a Cauchy density of half width gamma. The normal density at gamma = 0, the Cauchy density at sigma = 0, the unit mass at 0 (inf there, 0 elsewhere) at both. About 1e-14 relative. Example: voigt_profile(0.0, 1.0, 1.0) is 0.2087092.
-// Its arrays: x (F32/F64); sigma (F32/F64); gamma (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); sigma (F32/F64); gamma (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialVoigtProfileWhere, SpecialVoigtProfileCasting, SpecialVoigtProfileDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialVoigtProfile(x Array, sigma Array, gamma Array, out Array, opts ...Option) (Outputs, error) {
@@ -34631,8 +34631,8 @@ func SpecialVoigtProfileDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialFresnel = &function{path: "special.fresnel"}
 
-// SpecialFresnel is special.fresnel: The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228).
-// Its arrays: z (F32/F64).
+// SpecialFresnel is special.fresnel: The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. A complex argument gives complex values, accurate relative to their magnitude. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228).
+// Its arrays: z (F32/F64/C64/C128).
 // Its options: SpecialFresnelOut, SpecialFresnelWhere, SpecialFresnelCasting, SpecialFresnelDevice.
 // It returns the function's outputs by name: S (data), C (data).
 func SpecialFresnel(z Array, opts ...Option) (Outputs, error) {
@@ -34660,7 +34660,7 @@ func SpecialFresnelDeviceNone() Option { return With("device", None()) }
 var fnSpecialKlDiv = &function{path: "special.kl_div"}
 
 // SpecialKlDiv is special.kl_div: The elementwise function of the Kullback-Leibler divergence, x log(x / y) - x + y for x > 0 and y > 0, over the broadcast arguments (scipy.special.kl_div): y for x = 0 and y >= 0, inf otherwise; it is never negative. Computed without cancellation where x is near y. Example: kl_div(1.0, 2.0) is 1 - log(2) = 0.3068528194400547.
-// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialKlDivWhere, SpecialKlDivCasting, SpecialKlDivDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialKlDiv(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
@@ -34682,7 +34682,7 @@ func SpecialKlDivDeviceNone() Option { return With("device", None()) }
 var fnSpecialHuber = &function{path: "special.huber"}
 
 // SpecialHuber is special.huber: Huber's loss, element by element over the broadcast arguments (scipy.special.huber): r^2 / 2 for |r| <= delta, delta (|r| - delta / 2) beyond, inf for a negative delta. Example: huber(1.0, [0.5, 3.0]) is [0.125, 2.5].
-// Its arrays: delta (F32/F64); r (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: delta (F32/F64); r (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialHuberWhere, SpecialHuberCasting, SpecialHuberDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialHuber(delta Array, r Array, out Array, opts ...Option) (Outputs, error) {
@@ -34704,7 +34704,7 @@ func SpecialHuberDeviceNone() Option { return With("device", None()) }
 var fnSpecialPseudoHuber = &function{path: "special.pseudo_huber"}
 
 // SpecialPseudoHuber is special.pseudo_huber: The pseudo-Huber loss delta^2 (sqrt(1 + (r / delta)^2) - 1), element by element over the broadcast arguments (scipy.special.pseudo_huber): 0 where delta or r is 0, inf for a negative delta. A few units in the last place for every r, a small one included. Example: pseudo_huber(4.0, 3.0) is 4.0.
-// Its arrays: delta (F32/F64); r (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: delta (F32/F64); r (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialPseudoHuberWhere, SpecialPseudoHuberCasting, SpecialPseudoHuberDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialPseudoHuber(delta Array, r Array, out Array, opts ...Option) (Outputs, error) {
@@ -34726,7 +34726,7 @@ func SpecialPseudoHuberDeviceNone() Option { return With("device", None()) }
 var fnSpecialCbrt = &function{path: "special.cbrt"}
 
 // SpecialCbrt is special.cbrt: The cube root, element by element (scipy.special.cbrt); real for a negative x. Within one unit in the last place, and exact for a perfect cube. Example: cbrt([-8.0, 27.0]) is [-2.0, 3.0].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialCbrtWhere, SpecialCbrtCasting, SpecialCbrtDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialCbrt(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -34748,7 +34748,7 @@ func SpecialCbrtDeviceNone() Option { return With("device", None()) }
 var fnSpecialExp2 = &function{path: "special.exp2"}
 
 // SpecialExp2 is special.exp2: 2 to the power x, element by element (scipy.special.exp2): exact for a whole x, about 2e-16 relative otherwise; inf from 1024 on. Example: exp2([0.5, 3.0]) is [1.4142135623730951, 8.0].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialExp2Where, SpecialExp2Casting, SpecialExp2Device.
 // It returns the function's outputs by name: result (data).
 func SpecialExp2(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -34770,7 +34770,7 @@ func SpecialExp2DeviceNone() Option { return With("device", None()) }
 var fnSpecialExp10 = &function{path: "special.exp10"}
 
 // SpecialExp10 is special.exp10: 10 to the power x, element by element (scipy.special.exp10): exact for x = 0, 1, ..., 22, below 2e-15 relative otherwise; inf above 308.25. Example: exp10([0.5, 3.0]) is [3.1622776601683795, 1000.0].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialExp10Where, SpecialExp10Casting, SpecialExp10Device.
 // It returns the function's outputs by name: result (data).
 func SpecialExp10(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -34792,7 +34792,7 @@ func SpecialExp10DeviceNone() Option { return With("device", None()) }
 var fnSpecialCosm1 = &function{path: "special.cosm1"}
 
 // SpecialCosm1 is special.cosm1: cos(x) - 1 without the cancellation near x = 0, element by element (scipy.special.cosm1): a few units in the last place at every finite x, however large. NaN at +-inf. Example: cosm1(1e-9) is -5e-19, where cos(1e-9) - 1 is 0.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialCosm1Where, SpecialCosm1Casting, SpecialCosm1Device.
 // It returns the function's outputs by name: result (data).
 func SpecialCosm1(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -34814,7 +34814,7 @@ func SpecialCosm1DeviceNone() Option { return With("device", None()) }
 var fnSpecialPowm1 = &function{path: "special.powm1"}
 
 // SpecialPowm1 is special.powm1: x^y - 1 without the cancellation where x^y is near 1, element by element over the broadcast arguments (scipy.special.powm1). A negative x needs a whole y (NaN otherwise); x = 0 gives -1 for y > 0 and inf for y < 0. About 1e-15 relative while x^y is below e; beyond, the error of a power grows with y log(x). Example: powm1(1.2, 3.0) is 0.728.
-// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialPowm1Where, SpecialPowm1Casting, SpecialPowm1Device.
 // It returns the function's outputs by name: result (data).
 func SpecialPowm1(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
@@ -34852,7 +34852,7 @@ func SpecialSincDeviceNone() Option { return With("device", None()) }
 var fnSpecialExprel = &function{path: "special.exprel"}
 
 // SpecialExprel is special.exprel: The relative error exponential (exp(x) - 1) / x, element by element (scipy.special.exprel): 1 at 0, 0 at -inf, inf above 716.3. A few units in the last place. Example: exprel([0.0, 1.0]) is [1.0, 1.718281828459045].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialExprelWhere, SpecialExprelCasting, SpecialExprelDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialExprel(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -34874,7 +34874,7 @@ func SpecialExprelDeviceNone() Option { return With("device", None()) }
 var fnSpecialSindg = &function{path: "special.sindg"}
 
 // SpecialSindg is special.sindg: The sine of an angle in degrees, element by element (scipy.special.sindg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose sine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: sindg([90.0, 180.0]) is [1.0, 0.0].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialSindgWhere, SpecialSindgCasting, SpecialSindgDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialSindg(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -34896,7 +34896,7 @@ func SpecialSindgDeviceNone() Option { return With("device", None()) }
 var fnSpecialCosdg = &function{path: "special.cosdg"}
 
 // SpecialCosdg is special.cosdg: The cosine of an angle in degrees, element by element (scipy.special.cosdg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose cosine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: cosdg([90.0, 180.0]) is [0.0, -1.0].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialCosdgWhere, SpecialCosdgCasting, SpecialCosdgDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialCosdg(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -34918,7 +34918,7 @@ func SpecialCosdgDeviceNone() Option { return With("device", None()) }
 var fnSpecialTandg = &function{path: "special.tandg"}
 
 // SpecialTandg is special.tandg: The tangent of an angle in degrees, element by element (scipy.special.tandg): exactly 0, 1 and -1 at the multiples of 45 where it is, inf at 90 and the other poles. The angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14). A few units in the last place. NaN at +-inf. Example: tandg([45.0, 135.0]) is [1.0, -1.0].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialTandgWhere, SpecialTandgCasting, SpecialTandgDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialTandg(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -34940,7 +34940,7 @@ func SpecialTandgDeviceNone() Option { return With("device", None()) }
 var fnSpecialCotdg = &function{path: "special.cotdg"}
 
 // SpecialCotdg is special.cotdg: The cotangent of an angle in degrees, element by element (scipy.special.cotdg): exactly 0, 1 and -1 at the multiples of 45 where it is, inf at 0 and the other poles. The angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14). A few units in the last place. NaN at +-inf. Example: cotdg([45.0, 90.0]) is [1.0, 0.0].
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialCotdgWhere, SpecialCotdgCasting, SpecialCotdgDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialCotdg(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -34962,7 +34962,7 @@ func SpecialCotdgDeviceNone() Option { return With("device", None()) }
 var fnSpecialRadian = &function{path: "special.radian"}
 
 // SpecialRadian is special.radian: An angle of d degrees, m minutes and s seconds in radians, element by element over the broadcast arguments (scipy.special.radian). A unit or two in the last place. Example: radian(180.0, 0.0, 0.0) is 3.141592653589793.
-// Its arrays: d (F32/F64); m (F32/F64); s (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: d (F32/F64); m (F32/F64); s (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialRadianWhere, SpecialRadianCasting, SpecialRadianDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialRadian(d Array, m Array, s Array, out Array, opts ...Option) (Outputs, error) {
@@ -34984,7 +34984,7 @@ func SpecialRadianDeviceNone() Option { return With("device", None()) }
 var fnSpecialAgm = &function{path: "special.agm"}
 
 // SpecialAgm is special.agm: The arithmetic-geometric mean, element by element over the broadcast arguments (scipy.special.agm): 0 where one argument is 0, NaN for arguments of opposite signs, minus the mean of the magnitudes for two negative ones. A few units in the last place. Example: agm(24.0, 6.0) is 13.458171481725614.
-// Its arrays: a (F32/F64); b (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: a (F32/F64); b (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialAgmWhere, SpecialAgmCasting, SpecialAgmDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialAgm(a Array, b Array, out Array, opts ...Option) (Outputs, error) {
@@ -35005,8 +35005,8 @@ func SpecialAgmDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialExpi = &function{path: "special.expi"}
 
-// SpecialExpi is special.expi: The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725, where the absolute error is about 1e-16. Example: expi(1.0) is 1.8951178163559368.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// SpecialExpi is special.expi: The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725, where the absolute error is about 1e-16. A complex argument gives a complex value, with the branch cut on the negative axis. Example: expi(1.0) is 1.8951178163559368.
+// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialExpiWhere, SpecialExpiCasting, SpecialExpiDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialExpi(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35027,8 +35027,8 @@ func SpecialExpiDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialExp1 = &function{path: "special.exp1"}
 
-// SpecialExp1 is special.exp1: The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative x, where its principal branch is complex. It is expn(1, x). Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026.
-// Its arrays: z (F32/F64); out (F32/F64, nil: not given).
+// SpecialExp1 is special.exp1: The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative real x, where its principal branch is complex. It is expn(1, x). A complex argument gives a complex value; the negative axis is its cut's upper side. Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026.
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialExp1Where, SpecialExp1Casting, SpecialExp1Device.
 // It returns the function's outputs by name: result (data).
 func SpecialExp1(z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35050,7 +35050,7 @@ func SpecialExp1DeviceNone() Option { return With("device", None()) }
 var fnSpecialExpn = &function{path: "special.expn"}
 
 // SpecialExpn is special.expn: The generalized exponential integral E_n(x), the integral of exp(-x t) / t^n from 1 to inf, element by element over the broadcast arguments (scipy.special.expn): n is a whole number >= 0 and x >= 0; NaN outside, a fractional n included (SciPy truncates it with a warning). At x = 0 inf for n below 2, else 1 / (n - 1). Below 1e-14 relative. Example: expn(2, 1.0) is 0.14849550677592205.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialExpnWhere, SpecialExpnCasting, SpecialExpnDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialExpn(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35071,8 +35071,8 @@ func SpecialExpnDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialShichi = &function{path: "special.shichi"}
 
-// SpecialShichi is special.shichi: The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
-// Its arrays: x (F32/F64).
+// SpecialShichi is special.shichi: The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. A complex argument gives complex values, the second with the cut of its logarithm. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
+// Its arrays: x (F32/F64/C64/C128).
 // Its options: SpecialShichiOut, SpecialShichiWhere, SpecialShichiCasting, SpecialShichiDevice.
 // It returns the function's outputs by name: si (data), ci (data).
 func SpecialShichi(x Array, opts ...Option) (Outputs, error) {
@@ -35099,8 +35099,8 @@ func SpecialShichiDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialSici = &function{path: "special.sici"}
 
-// SpecialSici is special.sici: The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
-// Its arrays: x (F32/F64).
+// SpecialSici is special.sici: The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. A complex argument gives complex values, the second with the cut of its logarithm. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
+// Its arrays: x (F32/F64/C64/C128).
 // Its options: SpecialSiciOut, SpecialSiciWhere, SpecialSiciCasting, SpecialSiciDevice.
 // It returns the function's outputs by name: si (data), ci (data).
 func SpecialSici(x Array, opts ...Option) (Outputs, error) {
@@ -35127,8 +35127,8 @@ func SpecialSiciDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialSpence = &function{path: "special.spence"}
 
-// SpecialSpence is special.spence: Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element for a real z (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative z. Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.
-// Its arrays: z (F32/F64); out (F32/F64, nil: not given).
+// SpecialSpence is special.spence: Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative real z. A complex argument gives a complex value, with the cut on the negative axis. Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialSpenceWhere, SpecialSpenceCasting, SpecialSpenceDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialSpence(z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35150,7 +35150,7 @@ func SpecialSpenceDeviceNone() Option { return With("device", None()) }
 var fnSpecialJv = &function{path: "special.jv"}
 
 // SpecialJv is special.jv: The Bessel function of the first kind at a real order, J_v(z), element by element over the broadcast arguments (scipy.special.jv). For a negative z the order must be whole (NaN otherwise). 0 at +-inf. Any order and argument, large ones included. The error is about 1e-14 times the larger of |J_v| and |Y_v| there for orders and arguments up to some thousands, growing slowly with the order (about 1e-16 times v^2 / |z| past that): relative where the function does not oscillate, absolute near its zeros. NaN only for an order above 2^31 within about 70 v^(1/3) of the argument. Example: jv(0.5, 1.0) is sqrt(2 / pi) sin(1) = 0.6713967071418031.
-// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialJvWhere, SpecialJvCasting, SpecialJvDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialJv(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35171,8 +35171,8 @@ func SpecialJvDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialJve = &function{path: "special.jve"}
 
-// SpecialJve is special.jve: The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). The argument is real here, so the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031.
-// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// SpecialJve is special.jve: The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). For a real argument the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialJveWhere, SpecialJveCasting, SpecialJveDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialJve(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35194,7 +35194,7 @@ func SpecialJveDeviceNone() Option { return With("device", None()) }
 var fnSpecialJn = &function{path: "special.jn"}
 
 // SpecialJn is special.jn: The Bessel function of the first kind, J_v(z), element by element over the broadcast arguments (scipy.special.jn): SciPy's older name of jv, the same function at any real order. Example: jn(1, 2.0) is 0.5767248077568734.
-// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialJnWhere, SpecialJnCasting, SpecialJnDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialJn(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35216,7 +35216,7 @@ func SpecialJnDeviceNone() Option { return With("device", None()) }
 var fnSpecialYv = &function{path: "special.yv"}
 
 // SpecialYv is special.yv: The Bessel function of the second kind at a real order, Y_v(z), element by element over the broadcast arguments (scipy.special.yv): -inf at 0 for v >= 0, 0 at inf, NaN for a negative z. Accuracy and the arguments without an answer are jv's. Example: yv(0.5, 1.0) is -sqrt(2 / pi) cos(1) = -0.4310988680183761.
-// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialYvWhere, SpecialYvCasting, SpecialYvDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialYv(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35237,8 +35237,8 @@ func SpecialYvDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialYve = &function{path: "special.yve"}
 
-// SpecialYve is special.yve: The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). The argument is real here, so the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761.
-// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// SpecialYve is special.yve: The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). For a real argument the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialYveWhere, SpecialYveCasting, SpecialYveDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialYve(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35260,7 +35260,7 @@ func SpecialYveDeviceNone() Option { return With("device", None()) }
 var fnSpecialYn = &function{path: "special.yn"}
 
 // SpecialYn is special.yn: The Bessel function of the second kind of a whole order, Y_n(x), element by element over the broadcast arguments (scipy.special.yn). An order that is not whole is taken as it is, as yv takes it, where SciPy truncates it with a warning. Example: yn(1, 1.0) is -0.7812128213002887.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialYnWhere, SpecialYnCasting, SpecialYnDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialYn(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35282,7 +35282,7 @@ func SpecialYnDeviceNone() Option { return With("device", None()) }
 var fnSpecialIv = &function{path: "special.iv"}
 
 // SpecialIv is special.iv: The modified Bessel function of the first kind at a real order, I_v(z), element by element over the broadcast arguments (scipy.special.iv). For a negative z the order must be whole (NaN otherwise). I_0 overflows to inf above about 713, a larger order later. Any order and argument. About 1e-14 relative, growing with the size of the logarithm of the result and of the order. Example: iv(0.5, 1.0) is sqrt(2 / pi) sinh(1) = 0.937674888245488.
-// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialIvWhere, SpecialIvCasting, SpecialIvDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialIv(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35304,7 +35304,7 @@ func SpecialIvDeviceNone() Option { return With("device", None()) }
 var fnSpecialIve = &function{path: "special.ive"}
 
 // SpecialIve is special.ive: The exponentially scaled modified Bessel function of the first kind, I_v(z) exp(-|z|), element by element over the broadcast arguments (scipy.special.ive): iv without its growth, so it stays an ordinary number for a large z. 0 at +-inf. Accuracy is iv's. Example: ive(0.5, 1.0) is (1 - exp(-2)) / sqrt(2 pi) = 0.34495131388829.
-// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialIveWhere, SpecialIveCasting, SpecialIveDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialIve(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35326,7 +35326,7 @@ func SpecialIveDeviceNone() Option { return With("device", None()) }
 var fnSpecialKv = &function{path: "special.kv"}
 
 // SpecialKv is special.kv: The modified Bessel function of the second kind at a real order, K_v(z), element by element over the broadcast arguments (scipy.special.kv); K_-v = K_v. inf at z = 0, 0 at z = inf and where it underflows, NaN for a negative z. Any order and argument. About 1e-14 relative, growing with the size of the logarithm of the result and of the order. Example: kv(0.5, 1.0) is sqrt(pi / 2) / e = 0.4610685044478946.
-// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialKvWhere, SpecialKvCasting, SpecialKvDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialKv(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35348,7 +35348,7 @@ func SpecialKvDeviceNone() Option { return With("device", None()) }
 var fnSpecialKve = &function{path: "special.kve"}
 
 // SpecialKve is special.kve: The exponentially scaled modified Bessel function of the second kind, K_v(z) exp(z), element by element over the broadcast arguments (scipy.special.kve): kv without its decay, so it stays an ordinary number for a large z. inf at z = 0, 0 at z = inf, NaN for a negative z. Accuracy is kv's. Example: kve(0.5, 2.0) is sqrt(pi) / 2 = 0.8862269254527579.
-// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialKveWhere, SpecialKveCasting, SpecialKveDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialKve(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35370,7 +35370,7 @@ func SpecialKveDeviceNone() Option { return With("device", None()) }
 var fnSpecialKn = &function{path: "special.kn"}
 
 // SpecialKn is special.kn: The modified Bessel function of the second kind of a whole order, K_n(x), element by element over the broadcast arguments (scipy.special.kn): inf at 0, 0 at inf, NaN for a negative x. About 1e-14 relative, growing slowly with the order. An order that is not whole is taken as it is, where SciPy truncates it with a warning. Example: kn(1, 1.0) is 0.6019072301972346.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialKnWhere, SpecialKnCasting, SpecialKnDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialKn(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35392,7 +35392,7 @@ func SpecialKnDeviceNone() Option { return With("device", None()) }
 var fnSpecialJ0 = &function{path: "special.j0"}
 
 // SpecialJ0 is special.j0: The Bessel function of the first kind of order 0, J_0(x), element by element (scipy.special.j0); even. It is jv(0, x). Example: j0(1.0) is 0.7651976865579666.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialJ0Where, SpecialJ0Casting, SpecialJ0Device.
 // It returns the function's outputs by name: result (data).
 func SpecialJ0(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35414,7 +35414,7 @@ func SpecialJ0DeviceNone() Option { return With("device", None()) }
 var fnSpecialJ1 = &function{path: "special.j1"}
 
 // SpecialJ1 is special.j1: The Bessel function of the first kind of order 1, J_1(x), element by element (scipy.special.j1); odd. It is jv(1, x). Example: j1(1.0) is 0.4400505857449335.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialJ1Where, SpecialJ1Casting, SpecialJ1Device.
 // It returns the function's outputs by name: result (data).
 func SpecialJ1(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35436,7 +35436,7 @@ func SpecialJ1DeviceNone() Option { return With("device", None()) }
 var fnSpecialY0 = &function{path: "special.y0"}
 
 // SpecialY0 is special.y0: The Bessel function of the second kind of order 0, Y_0(x), element by element (scipy.special.y0): -inf at 0, NaN for a negative x. It is yv(0, x). Example: y0(1.0) is 0.08825696421567697.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialY0Where, SpecialY0Casting, SpecialY0Device.
 // It returns the function's outputs by name: result (data).
 func SpecialY0(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35458,7 +35458,7 @@ func SpecialY0DeviceNone() Option { return With("device", None()) }
 var fnSpecialY1 = &function{path: "special.y1"}
 
 // SpecialY1 is special.y1: The Bessel function of the second kind of order 1, Y_1(x), element by element (scipy.special.y1): -inf at 0, NaN for a negative x. It is yv(1, x). Example: y1(1.0) is -0.7812128213002887.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialY1Where, SpecialY1Casting, SpecialY1Device.
 // It returns the function's outputs by name: result (data).
 func SpecialY1(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35480,7 +35480,7 @@ func SpecialY1DeviceNone() Option { return With("device", None()) }
 var fnSpecialI0e = &function{path: "special.i0e"}
 
 // SpecialI0e is special.i0e: The exponentially scaled modified Bessel function of the first kind of order 0, I_0(x) exp(-|x|), element by element (scipy.special.i0e); even, 0 at +-inf. It is ive(0, x). Example: i0e(1.0) is 0.46575960759364043.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialI0eWhere, SpecialI0eCasting, SpecialI0eDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialI0e(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35502,7 +35502,7 @@ func SpecialI0eDeviceNone() Option { return With("device", None()) }
 var fnSpecialI1 = &function{path: "special.i1"}
 
 // SpecialI1 is special.i1: The modified Bessel function of the first kind of order 1, I_1(x), element by element (scipy.special.i1); odd. It is iv(1, x). Example: i1(1.0) is 0.565159103992485.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialI1Where, SpecialI1Casting, SpecialI1Device.
 // It returns the function's outputs by name: result (data).
 func SpecialI1(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35524,7 +35524,7 @@ func SpecialI1DeviceNone() Option { return With("device", None()) }
 var fnSpecialI1e = &function{path: "special.i1e"}
 
 // SpecialI1e is special.i1e: The exponentially scaled modified Bessel function of the first kind of order 1, I_1(x) exp(-|x|), element by element (scipy.special.i1e); odd, 0 at +-inf. It is ive(1, x). Example: i1e(1.0) is 0.2079104153497085.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialI1eWhere, SpecialI1eCasting, SpecialI1eDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialI1e(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35546,7 +35546,7 @@ func SpecialI1eDeviceNone() Option { return With("device", None()) }
 var fnSpecialK0 = &function{path: "special.k0"}
 
 // SpecialK0 is special.k0: The modified Bessel function of the second kind of order 0, K_0(x), element by element (scipy.special.k0): inf at 0, 0 at inf, NaN for a negative x. It is kv(0, x). Example: k0(1.0) is 0.42102443824070834.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialK0Where, SpecialK0Casting, SpecialK0Device.
 // It returns the function's outputs by name: result (data).
 func SpecialK0(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35568,7 +35568,7 @@ func SpecialK0DeviceNone() Option { return With("device", None()) }
 var fnSpecialK1 = &function{path: "special.k1"}
 
 // SpecialK1 is special.k1: The modified Bessel function of the second kind of order 1, K_1(x), element by element (scipy.special.k1): inf at 0, 0 at inf, NaN for a negative x. It is kv(1, x). Example: k1(1.0) is 0.6019072301972346.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialK1Where, SpecialK1Casting, SpecialK1Device.
 // It returns the function's outputs by name: result (data).
 func SpecialK1(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35590,7 +35590,7 @@ func SpecialK1DeviceNone() Option { return With("device", None()) }
 var fnSpecialK0e = &function{path: "special.k0e"}
 
 // SpecialK0e is special.k0e: The exponentially scaled modified Bessel function of the second kind of order 0, K_0(x) exp(x), element by element (scipy.special.k0e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k0e(1.0) is 1.1444630798068947.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialK0eWhere, SpecialK0eCasting, SpecialK0eDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialK0e(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35612,7 +35612,7 @@ func SpecialK0eDeviceNone() Option { return With("device", None()) }
 var fnSpecialK1e = &function{path: "special.k1e"}
 
 // SpecialK1e is special.k1e: The exponentially scaled modified Bessel function of the second kind of order 1, K_1(x) exp(x), element by element (scipy.special.k1e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k1e(1.0) is 1.636153486263258.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialK1eWhere, SpecialK1eCasting, SpecialK1eDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialK1e(x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35634,7 +35634,7 @@ func SpecialK1eDeviceNone() Option { return With("device", None()) }
 var fnSpecialEllipk = &function{path: "special.ellipk"}
 
 // SpecialEllipk is special.ellipk: The complete elliptic integral of the first kind, K(m), the integral of 1 / sqrt(1 - m sin(t)^2) from 0 to pi / 2, element by element (scipy.special.ellipk). inf at m = 1, NaN above it. A few units in the last place; where m is within rounding of 1, ellipkm1 of 1 - m keeps the digits. Example: ellipk(0.5) is 1.8540746773013719.
-// Its arrays: m (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: m (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEllipkWhere, SpecialEllipkCasting, SpecialEllipkDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEllipk(m Array, out Array, opts ...Option) (Outputs, error) {
@@ -35656,7 +35656,7 @@ func SpecialEllipkDeviceNone() Option { return With("device", None()) }
 var fnSpecialEllipkm1 = &function{path: "special.ellipkm1"}
 
 // SpecialEllipkm1 is special.ellipkm1: The complete elliptic integral of the first kind as a function of p = 1 - m, K(1 - p), element by element (scipy.special.ellipkm1): it keeps its digits where m is near 1. inf at p = 0, NaN below it. A few units in the last place. Example: ellipkm1(0.5) is 1.8540746773013719.
-// Its arrays: p (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: p (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEllipkm1Where, SpecialEllipkm1Casting, SpecialEllipkm1Device.
 // It returns the function's outputs by name: result (data).
 func SpecialEllipkm1(p Array, out Array, opts ...Option) (Outputs, error) {
@@ -35678,7 +35678,7 @@ func SpecialEllipkm1DeviceNone() Option { return With("device", None()) }
 var fnSpecialEllipkinc = &function{path: "special.ellipkinc"}
 
 // SpecialEllipkinc is special.ellipkinc: The incomplete elliptic integral of the first kind, F(phi, m), the integral of 1 / sqrt(1 - m sin(t)^2) from 0 to phi, element by element over the broadcast arguments (scipy.special.ellipkinc); odd in phi. NaN for m > 1. About 1e-15 relative up to a quarter turn; past it the error of phi's whole turns is added. Example: ellipkinc(0.5, 1.0) is log(tan(0.5) + 1 / cos(0.5)) = 0.5222381032784403.
-// Its arrays: phi (F32/F64); m (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: phi (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEllipkincWhere, SpecialEllipkincCasting, SpecialEllipkincDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEllipkinc(phi Array, m Array, out Array, opts ...Option) (Outputs, error) {
@@ -35700,7 +35700,7 @@ func SpecialEllipkincDeviceNone() Option { return With("device", None()) }
 var fnSpecialEllipe = &function{path: "special.ellipe"}
 
 // SpecialEllipe is special.ellipe: The complete elliptic integral of the second kind, E(m), the integral of sqrt(1 - m sin(t)^2) from 0 to pi / 2, element by element (scipy.special.ellipe). 1 at m = 1, NaN above it. A few units in the last place. Example: ellipe(0.5) is 1.3506438810476755.
-// Its arrays: m (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: m (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEllipeWhere, SpecialEllipeCasting, SpecialEllipeDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEllipe(m Array, out Array, opts ...Option) (Outputs, error) {
@@ -35722,7 +35722,7 @@ func SpecialEllipeDeviceNone() Option { return With("device", None()) }
 var fnSpecialEllipeinc = &function{path: "special.ellipeinc"}
 
 // SpecialEllipeinc is special.ellipeinc: The incomplete elliptic integral of the second kind, E(phi, m), the integral of sqrt(1 - m sin(t)^2) from 0 to phi, element by element over the broadcast arguments (scipy.special.ellipeinc); odd in phi. NaN for m > 1. About 1e-15 relative up to a quarter turn; past it the error of phi's whole turns is added. Example: ellipeinc(0.5, 1.0) is sin(0.5) = 0.479425538604203.
-// Its arrays: phi (F32/F64); m (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: phi (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEllipeincWhere, SpecialEllipeincCasting, SpecialEllipeincDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEllipeinc(phi Array, m Array, out Array, opts ...Option) (Outputs, error) {
@@ -35772,7 +35772,7 @@ func SpecialEllipjDeviceNone() Option { return With("device", None()) }
 var fnSpecialElliprc = &function{path: "special.elliprc"}
 
 // SpecialElliprc is special.elliprc: Carlson's degenerate symmetric elliptic integral RC(x, y) = RF(x, y, y), element by element over the broadcast arguments (scipy.special.elliprc); its Cauchy principal value for y < 0. NaN for x < 0, inf at y = 0. A few units in the last place. Example: elliprc(0.0, 1.0) is pi / 2.
-// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialElliprcWhere, SpecialElliprcCasting, SpecialElliprcDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialElliprc(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
@@ -35794,7 +35794,7 @@ func SpecialElliprcDeviceNone() Option { return With("device", None()) }
 var fnSpecialElliprd = &function{path: "special.elliprd"}
 
 // SpecialElliprd is special.elliprd: Carlson's symmetric elliptic integral of the second kind, RD(x, y, z), element by element over the broadcast arguments (scipy.special.elliprd): symmetric in x and y, of which at most one is 0. NaN for a negative argument, inf at z = 0. A few units in the last place. Example: elliprd(4.0, 4.0, 4.0) is 0.125.
-// Its arrays: x (F32/F64); y (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialElliprdWhere, SpecialElliprdCasting, SpecialElliprdDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialElliprd(x Array, y Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35816,7 +35816,7 @@ func SpecialElliprdDeviceNone() Option { return With("device", None()) }
 var fnSpecialElliprf = &function{path: "special.elliprf"}
 
 // SpecialElliprf is special.elliprf: Carlson's completely symmetric elliptic integral of the first kind, RF(x, y, z), element by element over the broadcast arguments (scipy.special.elliprf). At most one argument is 0 (inf for two), NaN for a negative one. A few units in the last place. Example: elliprf(0.0, 1.0, 1.0) is pi / 2.
-// Its arrays: x (F32/F64); y (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialElliprfWhere, SpecialElliprfCasting, SpecialElliprfDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialElliprf(x Array, y Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35838,7 +35838,7 @@ func SpecialElliprfDeviceNone() Option { return With("device", None()) }
 var fnSpecialElliprg = &function{path: "special.elliprg"}
 
 // SpecialElliprg is special.elliprg: Carlson's completely symmetric elliptic integral of the second kind, RG(x, y, z), element by element over the broadcast arguments (scipy.special.elliprg). NaN for a negative argument. A few units in the last place. Example: elliprg(0.0, 1.0, 1.0) is pi / 4.
-// Its arrays: x (F32/F64); y (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialElliprgWhere, SpecialElliprgCasting, SpecialElliprgDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialElliprg(x Array, y Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35859,8 +35859,8 @@ func SpecialElliprgDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialElliprj = &function{path: "special.elliprj"}
 
-// SpecialElliprj is special.elliprj: Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the others or its principal value cancels. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125.
-// Its arrays: x (F32/F64); y (F32/F64); z (F32/F64); p (F32/F64); out (F32/F64, nil: not given).
+// SpecialElliprj is special.elliprj: Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the others or its principal value cancels. Complex arguments give complex values where the method reaches the function's own branch: x, y and z of real part 0 or above and p of real part above 0, or p off the negative axis and x, y, z real, or one of them real and the others conjugate; NaN elsewhere. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125.
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); z (F32/F64/C64/C128); p (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialElliprjWhere, SpecialElliprjCasting, SpecialElliprjDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialElliprj(x Array, y Array, z Array, p Array, out Array, opts ...Option) (Outputs, error) {
@@ -35882,7 +35882,7 @@ func SpecialElliprjDeviceNone() Option { return With("device", None()) }
 var fnSpecialHyp0f1 = &function{path: "special.hyp0f1"}
 
 // SpecialHyp0f1 is special.hyp0f1: The confluent hypergeometric limit function 0F1(; v; z), the sum of z^k / ((v)_k k!), element by element over the broadcast arguments (scipy.special.hyp0f1), of real arguments. NaN at v = 0, -1, -2, .... About 1e-14 relative where the function does not oscillate; for a large negative z the error is relative to the size of its oscillation. Example: hyp0f1(0.5, 0.25) is cosh(1) = 1.5430806348152437.
-// Its arrays: v (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialHyp0f1Where, SpecialHyp0f1Casting, SpecialHyp0f1Device.
 // It returns the function's outputs by name: result (data).
 func SpecialHyp0f1(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35904,7 +35904,7 @@ func SpecialHyp0f1DeviceNone() Option { return With("device", None()) }
 var fnSpecialHyp1f1 = &function{path: "special.hyp1f1"}
 
 // SpecialHyp1f1 is special.hyp1f1: Kummer's confluent hypergeometric function 1F1(a; b; x), the sum of (a)_k x^k / ((b)_k k!), element by element over the broadcast arguments (scipy.special.hyp1f1), of real arguments. inf at b = 0, -1, -2, ..., except for the polynomial of a whole a with b <= a <= 0. About 1e-14 relative away from its zeros for parameters up to some hundreds, falling with their size. NaN where a series or recurrence would pass its limit (parameters or arguments above some 1e5). Example: hyp1f1(1.0, 2.0, 1.0) is e - 1 = 1.718281828459045.
-// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialHyp1f1Where, SpecialHyp1f1Casting, SpecialHyp1f1Device.
 // It returns the function's outputs by name: result (data).
 func SpecialHyp1f1(a Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35925,8 +35925,8 @@ func SpecialHyp1f1DeviceNone() Option { return With("device", None()) }
 
 var fnSpecialHyp2f1 = &function{path: "special.hyp2f1"}
 
-// SpecialHyp2f1 is special.hyp2f1: Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real arguments. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. For z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
-// Its arrays: a (F32/F64); b (F32/F64); c (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
+// SpecialHyp2f1 is special.hyp2f1: Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real parameters. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. A complex z gives a complex value, on the cut z > 1 that of the side the sign of the zero imaginary part names. For a real z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
+// Its arrays: a (F32/F64); b (F32/F64); c (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialHyp2f1Where, SpecialHyp2f1Casting, SpecialHyp2f1Device.
 // It returns the function's outputs by name: result (data).
 func SpecialHyp2f1(a Array, b Array, c Array, z Array, out Array, opts ...Option) (Outputs, error) {
@@ -35948,7 +35948,7 @@ func SpecialHyp2f1DeviceNone() Option { return With("device", None()) }
 var fnSpecialHyperu = &function{path: "special.hyperu"}
 
 // SpecialHyperu is special.hyperu: Tricomi's confluent hypergeometric function U(a, b, x), the solution of Kummer's equation that behaves as x^(-a) at infinity, element by element over the broadcast arguments (scipy.special.hyperu), of x >= 0. NaN for x < 0. About 1e-14 relative for moderate parameters, growing with their size. Example: hyperu(2.0, 3.0, 2.0) is 2^-2 = 0.25.
-// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialHyperuWhere, SpecialHyperuCasting, SpecialHyperuDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialHyperu(a Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -35969,8 +35969,8 @@ func SpecialHyperuDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialLqn = &function{path: "special.lqn"}
 
-// SpecialLqn is special.lqn: The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, of a real z, two float64 arrays of shape (n + 1, ...) (scipy.special.lqn). At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
-// Its arrays: n (F32/F64); z (F32/F64).
+// SpecialLqn is special.lqn: The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
+// Its arrays: n (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialLqnDevice.
 // It returns the function's outputs by name: Qn_z (data), Qn_d_z (data).
 func SpecialLqn(n Array, z Array, opts ...Option) (Outputs, error) {
@@ -36428,7 +36428,7 @@ func SpecialLpmvDeviceNone() Option { return With("device", None()) }
 var fnSpecialLegendreP = &function{path: "special.legendre_p"}
 
 // SpecialLegendreP is special.legendre_p: The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p). The result's first axis has diff_n + 1 entries, the value and then the derivatives. Degrees up to 10^6, NaN beyond. Example: legendre_p(3, 0.5, diff_n=1) is [-0.4375, 0.375].
-// Its arrays: n (F32/F64); z (F32/F64).
+// Its arrays: n (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialLegendrePDiffN, SpecialLegendrePDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialLegendreP(n Array, z Array, opts ...Option) (Outputs, error) {
@@ -36447,7 +36447,7 @@ func SpecialLegendrePDeviceNone() Option { return With("device", None()) }
 var fnSpecialLegendrePAll = &function{path: "special.legendre_p_all"}
 
 // SpecialLegendrePAll is special.legendre_p_all: The Legendre polynomials of every degree from 0 to n and their first diff_n derivatives (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). Example: legendre_p_all(2, 0.5) is [[1.0, 0.5, -0.125]].
-// Its arrays: n (F32/F64); z (F32/F64).
+// Its arrays: n (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialLegendrePAllDiffN, SpecialLegendrePAllDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialLegendrePAll(n Array, z Array, opts ...Option) (Outputs, error) {
@@ -36466,7 +36466,7 @@ func SpecialLegendrePAllDeviceNone() Option { return With("device", None()) }
 var fnSpecialAssocLegendreP = &function{path: "special.assoc_legendre_p"}
 
 // SpecialAssocLegendreP is special.assoc_legendre_p: The associated Legendre polynomial of whole degree n and order m, (-1)^m (1 - z^2)^(m/2) times the m-th derivative of P_n, and its first diff_n derivatives in z, over the broadcast arguments (scipy.special.assoc_legendre_p). 0 for |m| > n. Degrees up to 10^6; NaN beyond, and where branch_cut's power of a negative number is not real. The size of the values passes float64's range for m above some 150. Example: assoc_legendre_p(2, 1, 0.5) is [-1.299038105676658].
-// Its arrays: n (F32/F64); m (F32/F64); z (F32/F64); branchCut (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); m (F32/F64); z (F32/F64/C64/C128); branchCut (F32/F64, nil: not given).
 // Its options: SpecialAssocLegendrePNorm, SpecialAssocLegendrePDiffN, SpecialAssocLegendrePDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialAssocLegendreP(n Array, m Array, z Array, branchCut Array, opts ...Option) (Outputs, error) {
@@ -36488,7 +36488,7 @@ func SpecialAssocLegendrePDeviceNone() Option { return With("device", None()) }
 var fnSpecialAssocLegendrePAll = &function{path: "special.assoc_legendre_p_all"}
 
 // SpecialAssocLegendrePAll is special.assoc_legendre_p_all: The associated Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives (scipy.special.assoc_legendre_p_all), of shape (diff_n + 1, n + 1, 2 m + 1, ...); entry k of the third axis is order k, a negative index a negative order. As assoc_legendre_p.
-// Its arrays: n (F32/F64); m (F32/F64); z (F32/F64); branchCut (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); m (F32/F64); z (F32/F64/C64/C128); branchCut (F32/F64, nil: not given).
 // Its options: SpecialAssocLegendrePAllNorm, SpecialAssocLegendrePAllDiffN, SpecialAssocLegendrePAllDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialAssocLegendrePAll(n Array, m Array, z Array, branchCut Array, opts ...Option) (Outputs, error) {
@@ -36646,10 +36646,1740 @@ func SpecialLogSoftmaxDevice(v string) Option { return With("device", Str(v)) }
 // SpecialLogSoftmaxDeviceNone sets device to None.
 func SpecialLogSoftmaxDeviceNone() Option { return With("device", None()) }
 
+var fnSpecialLogNdtr = &function{path: "special.log_ndtr"}
+
+// SpecialLogNdtr is special.log_ndtr: The logarithm of the standard normal cumulative distribution function, element by element (scipy.special.log_ndtr): the log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). A complex x gives complex values, the principal logarithm of ndtr. Example: log_ndtr(6) is -9.86587646e-10.
+// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialLogNdtrWhere, SpecialLogNdtrCasting, SpecialLogNdtrDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialLogNdtr(x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLogNdtr.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialLogNdtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialLogNdtrWhere(v Value) Option { return With("where", v) }
+
+// SpecialLogNdtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialLogNdtrCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialLogNdtrDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialLogNdtrDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialLogNdtrDeviceNone sets device to None.
+func SpecialLogNdtrDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialMathieuModcem1 = &function{path: "special.mathieu_modcem1"}
+
+// SpecialMathieuModcem1 is special.mathieu_modcem1: The even modified Mathieu function of the first kind Mc_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem1), of a whole m >= 0, q >= 0 and a real x (NaN for others). About 1e-13 relative to the size of the first and second kinds together. Example: mathieu_modcem1(0, 1e-12, log(2e6)) is near J_0(2) = 0.2238907791.
+// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64).
+// Its options: SpecialMathieuModcem1Out, SpecialMathieuModcem1Where, SpecialMathieuModcem1Casting, SpecialMathieuModcem1Device.
+// It returns the function's outputs by name: y (data), yp (data).
+func SpecialMathieuModcem1(m Array, q Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialMathieuModcem1.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialMathieuModcem1Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialMathieuModcem1Out(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialMathieuModcem1OutNone sets out to None.
+func SpecialMathieuModcem1OutNone() Option { return With("out", None()) }
+
+// SpecialMathieuModcem1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialMathieuModcem1Where(v Value) Option { return With("where", v) }
+
+// SpecialMathieuModcem1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialMathieuModcem1Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialMathieuModcem1Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialMathieuModcem1Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialMathieuModcem1DeviceNone sets device to None.
+func SpecialMathieuModcem1DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialMathieuModsem1 = &function{path: "special.mathieu_modsem1"}
+
+// SpecialMathieuModsem1 is special.mathieu_modsem1: The odd modified Mathieu function of the first kind Ms_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem1), of a whole m >= 1. As mathieu_modcem1.
+// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64).
+// Its options: SpecialMathieuModsem1Out, SpecialMathieuModsem1Where, SpecialMathieuModsem1Casting, SpecialMathieuModsem1Device.
+// It returns the function's outputs by name: y (data), yp (data).
+func SpecialMathieuModsem1(m Array, q Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialMathieuModsem1.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialMathieuModsem1Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialMathieuModsem1Out(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialMathieuModsem1OutNone sets out to None.
+func SpecialMathieuModsem1OutNone() Option { return With("out", None()) }
+
+// SpecialMathieuModsem1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialMathieuModsem1Where(v Value) Option { return With("where", v) }
+
+// SpecialMathieuModsem1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialMathieuModsem1Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialMathieuModsem1Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialMathieuModsem1Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialMathieuModsem1DeviceNone sets device to None.
+func SpecialMathieuModsem1DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialMathieuModcem2 = &function{path: "special.mathieu_modcem2"}
+
+// SpecialMathieuModcem2 is special.mathieu_modcem2: The even modified Mathieu function of the second kind Mc_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem2). As mathieu_modcem1, which with it has the Wronskian 2 / pi.
+// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64).
+// Its options: SpecialMathieuModcem2Out, SpecialMathieuModcem2Where, SpecialMathieuModcem2Casting, SpecialMathieuModcem2Device.
+// It returns the function's outputs by name: y (data), yp (data).
+func SpecialMathieuModcem2(m Array, q Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialMathieuModcem2.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialMathieuModcem2Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialMathieuModcem2Out(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialMathieuModcem2OutNone sets out to None.
+func SpecialMathieuModcem2OutNone() Option { return With("out", None()) }
+
+// SpecialMathieuModcem2Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialMathieuModcem2Where(v Value) Option { return With("where", v) }
+
+// SpecialMathieuModcem2Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialMathieuModcem2Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialMathieuModcem2Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialMathieuModcem2Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialMathieuModcem2DeviceNone sets device to None.
+func SpecialMathieuModcem2DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialMathieuModsem2 = &function{path: "special.mathieu_modsem2"}
+
+// SpecialMathieuModsem2 is special.mathieu_modsem2: The odd modified Mathieu function of the second kind Ms_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem2), of a whole m >= 1. As mathieu_modcem2.
+// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64).
+// Its options: SpecialMathieuModsem2Out, SpecialMathieuModsem2Where, SpecialMathieuModsem2Casting, SpecialMathieuModsem2Device.
+// It returns the function's outputs by name: y (data), yp (data).
+func SpecialMathieuModsem2(m Array, q Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialMathieuModsem2.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialMathieuModsem2Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialMathieuModsem2Out(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialMathieuModsem2OutNone sets out to None.
+func SpecialMathieuModsem2OutNone() Option { return With("out", None()) }
+
+// SpecialMathieuModsem2Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialMathieuModsem2Where(v Value) Option { return With("where", v) }
+
+// SpecialMathieuModsem2Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialMathieuModsem2Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialMathieuModsem2Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialMathieuModsem2Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialMathieuModsem2DeviceNone sets device to None.
+func SpecialMathieuModsem2DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialProRad2 = &function{path: "special.pro_rad2"}
+
+// SpecialProRad2 is special.pro_rad2: The prolate spheroidal radial function of the second kind and its derivative, of x > 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2). NaN unless 0 <= m <= n <= 1000 are whole and |c| <= 1000. With pro_rad1 it has the Wronskian 1 / (c (x^2 - 1)).
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64).
+// Its options: SpecialProRad2Out, SpecialProRad2Where, SpecialProRad2Casting, SpecialProRad2Device.
+// It returns the function's outputs by name: s (data), sp (data).
+func SpecialProRad2(m Array, n Array, c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialProRad2.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialProRad2Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialProRad2Out(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialProRad2OutNone sets out to None.
+func SpecialProRad2OutNone() Option { return With("out", None()) }
+
+// SpecialProRad2Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialProRad2Where(v Value) Option { return With("where", v) }
+
+// SpecialProRad2Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialProRad2Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialProRad2Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialProRad2Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialProRad2DeviceNone sets device to None.
+func SpecialProRad2DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialOblRad2 = &function{path: "special.obl_rad2"}
+
+// SpecialOblRad2 is special.obl_rad2: The oblate spheroidal radial function of the second kind and its derivative, of x >= 0 (NaN below), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2). As pro_rad2; with obl_rad1 it has the Wronskian 1 / (c (x^2 + 1)).
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64).
+// Its options: SpecialOblRad2Out, SpecialOblRad2Where, SpecialOblRad2Casting, SpecialOblRad2Device.
+// It returns the function's outputs by name: s (data), sp (data).
+func SpecialOblRad2(m Array, n Array, c Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialOblRad2.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialOblRad2Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialOblRad2Out(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialOblRad2OutNone sets out to None.
+func SpecialOblRad2OutNone() Option { return With("out", None()) }
+
+// SpecialOblRad2Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialOblRad2Where(v Value) Option { return With("where", v) }
+
+// SpecialOblRad2Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialOblRad2Casting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialOblRad2Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialOblRad2Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialOblRad2DeviceNone sets device to None.
+func SpecialOblRad2DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialProAng1Cv = &function{path: "special.pro_ang1_cv"}
+
+// SpecialProAng1Cv is special.pro_ang1_cv: pro_ang1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_ang1_cv).
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64).
+// Its options: SpecialProAng1CvOut, SpecialProAng1CvWhere, SpecialProAng1CvCasting, SpecialProAng1CvDevice.
+// It returns the function's outputs by name: s (data), sp (data).
+func SpecialProAng1Cv(m Array, n Array, c Array, cv Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialProAng1Cv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"cv", cv, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialProAng1CvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialProAng1CvOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialProAng1CvOutNone sets out to None.
+func SpecialProAng1CvOutNone() Option { return With("out", None()) }
+
+// SpecialProAng1CvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialProAng1CvWhere(v Value) Option { return With("where", v) }
+
+// SpecialProAng1CvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialProAng1CvCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialProAng1CvDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialProAng1CvDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialProAng1CvDeviceNone sets device to None.
+func SpecialProAng1CvDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialOblAng1Cv = &function{path: "special.obl_ang1_cv"}
+
+// SpecialOblAng1Cv is special.obl_ang1_cv: obl_ang1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_ang1_cv).
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64).
+// Its options: SpecialOblAng1CvOut, SpecialOblAng1CvWhere, SpecialOblAng1CvCasting, SpecialOblAng1CvDevice.
+// It returns the function's outputs by name: s (data), sp (data).
+func SpecialOblAng1Cv(m Array, n Array, c Array, cv Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialOblAng1Cv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"cv", cv, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialOblAng1CvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialOblAng1CvOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialOblAng1CvOutNone sets out to None.
+func SpecialOblAng1CvOutNone() Option { return With("out", None()) }
+
+// SpecialOblAng1CvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialOblAng1CvWhere(v Value) Option { return With("where", v) }
+
+// SpecialOblAng1CvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialOblAng1CvCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialOblAng1CvDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialOblAng1CvDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialOblAng1CvDeviceNone sets device to None.
+func SpecialOblAng1CvDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialProRad1Cv = &function{path: "special.pro_rad1_cv"}
+
+// SpecialProRad1Cv is special.pro_rad1_cv: pro_rad1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad1_cv).
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64).
+// Its options: SpecialProRad1CvOut, SpecialProRad1CvWhere, SpecialProRad1CvCasting, SpecialProRad1CvDevice.
+// It returns the function's outputs by name: s (data), sp (data).
+func SpecialProRad1Cv(m Array, n Array, c Array, cv Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialProRad1Cv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"cv", cv, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialProRad1CvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialProRad1CvOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialProRad1CvOutNone sets out to None.
+func SpecialProRad1CvOutNone() Option { return With("out", None()) }
+
+// SpecialProRad1CvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialProRad1CvWhere(v Value) Option { return With("where", v) }
+
+// SpecialProRad1CvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialProRad1CvCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialProRad1CvDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialProRad1CvDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialProRad1CvDeviceNone sets device to None.
+func SpecialProRad1CvDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialOblRad1Cv = &function{path: "special.obl_rad1_cv"}
+
+// SpecialOblRad1Cv is special.obl_rad1_cv: obl_rad1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad1_cv).
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64).
+// Its options: SpecialOblRad1CvOut, SpecialOblRad1CvWhere, SpecialOblRad1CvCasting, SpecialOblRad1CvDevice.
+// It returns the function's outputs by name: s (data), sp (data).
+func SpecialOblRad1Cv(m Array, n Array, c Array, cv Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialOblRad1Cv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"cv", cv, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialOblRad1CvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialOblRad1CvOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialOblRad1CvOutNone sets out to None.
+func SpecialOblRad1CvOutNone() Option { return With("out", None()) }
+
+// SpecialOblRad1CvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialOblRad1CvWhere(v Value) Option { return With("where", v) }
+
+// SpecialOblRad1CvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialOblRad1CvCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialOblRad1CvDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialOblRad1CvDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialOblRad1CvDeviceNone sets device to None.
+func SpecialOblRad1CvDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialProRad2Cv = &function{path: "special.pro_rad2_cv"}
+
+// SpecialProRad2Cv is special.pro_rad2_cv: pro_rad2 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2_cv).
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64).
+// Its options: SpecialProRad2CvOut, SpecialProRad2CvWhere, SpecialProRad2CvCasting, SpecialProRad2CvDevice.
+// It returns the function's outputs by name: s (data), sp (data).
+func SpecialProRad2Cv(m Array, n Array, c Array, cv Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialProRad2Cv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"cv", cv, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialProRad2CvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialProRad2CvOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialProRad2CvOutNone sets out to None.
+func SpecialProRad2CvOutNone() Option { return With("out", None()) }
+
+// SpecialProRad2CvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialProRad2CvWhere(v Value) Option { return With("where", v) }
+
+// SpecialProRad2CvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialProRad2CvCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialProRad2CvDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialProRad2CvDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialProRad2CvDeviceNone sets device to None.
+func SpecialProRad2CvDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialOblRad2Cv = &function{path: "special.obl_rad2_cv"}
+
+// SpecialOblRad2Cv is special.obl_rad2_cv: obl_rad2 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2_cv).
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64).
+// Its options: SpecialOblRad2CvOut, SpecialOblRad2CvWhere, SpecialOblRad2CvCasting, SpecialOblRad2CvDevice.
+// It returns the function's outputs by name: s (data), sp (data).
+func SpecialOblRad2Cv(m Array, n Array, c Array, cv Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialOblRad2Cv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"cv", cv, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialOblRad2CvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialOblRad2CvOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialOblRad2CvOutNone sets out to None.
+func SpecialOblRad2CvOutNone() Option { return With("out", None()) }
+
+// SpecialOblRad2CvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialOblRad2CvWhere(v Value) Option { return With("where", v) }
+
+// SpecialOblRad2CvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialOblRad2CvCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialOblRad2CvDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialOblRad2CvDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialOblRad2CvDeviceNone sets device to None.
+func SpecialOblRad2CvDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialProCvSeq = &function{path: "special.pro_cv_seq"}
+
+// SpecialProCvSeq is special.pro_cv_seq: The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64).
+// Its options: SpecialProCvSeqDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialProCvSeq(m Array, n Array, c Array, opts ...Option) (Outputs, error) {
+	return fnSpecialProCvSeq.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
+}
+
+// SpecialProCvSeqDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialProCvSeqDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialProCvSeqDeviceNone sets device to None.
+func SpecialProCvSeqDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialOblCvSeq = &function{path: "special.obl_cv_seq"}
+
+// SpecialOblCvSeq is special.obl_cv_seq: The characteristic values of the oblate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.obl_cv_seq). As pro_cv_seq.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64).
+// Its options: SpecialOblCvSeqDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialOblCvSeq(m Array, n Array, c Array, opts ...Option) (Outputs, error) {
+	return fnSpecialOblCvSeq.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
+}
+
+// SpecialOblCvSeqDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialOblCvSeqDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialOblCvSeqDeviceNone sets device to None.
+func SpecialOblCvSeqDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialMathieuEvenCoef = &function{path: "special.mathieu_even_coef"}
+
+// SpecialMathieuEvenCoef is special.mathieu_even_coef: The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula of q and m, at most 251). Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.
+// Its arrays: m (F32/F64); q (F32/F64).
+// Its options: SpecialMathieuEvenCoefDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialMathieuEvenCoef(m Array, q Array, opts ...Option) (Outputs, error) {
+	return fnSpecialMathieuEvenCoef.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}}, opts)
+}
+
+// SpecialMathieuEvenCoefDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialMathieuEvenCoefDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialMathieuEvenCoefDeviceNone sets device to None.
+func SpecialMathieuEvenCoefDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialMathieuOddCoef = &function{path: "special.mathieu_odd_coef"}
+
+// SpecialMathieuOddCoef is special.mathieu_odd_coef: The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1.
+// Its arrays: m (F32/F64); q (F32/F64).
+// Its options: SpecialMathieuOddCoefDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialMathieuOddCoef(m Array, q Array, opts ...Option) (Outputs, error) {
+	return fnSpecialMathieuOddCoef.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}}, opts)
+}
+
+// SpecialMathieuOddCoefDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialMathieuOddCoefDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialMathieuOddCoefDeviceNone sets device to None.
+func SpecialMathieuOddCoefDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialModfresnelp = &function{path: "special.modfresnelp"}
+
+// SpecialModfresnelp is special.modfresnelp: The modified Fresnel integrals F+(x), the integral of exp(i t^2) from x to inf, and K+(x) = exp(-i (x^2 + pi / 4)) F+(x) / sqrt(pi), element by element, two complex arrays (scipy.special.modfresnelp). About 1e-14. Example: modfresnelp(0.0) is ((1 + 1j) sqrt(pi / 8), 0.5).
+// Its arrays: x (F32/F64).
+// Its options: SpecialModfresnelpOut, SpecialModfresnelpWhere, SpecialModfresnelpCasting, SpecialModfresnelpDevice.
+// It returns the function's outputs by name: f (data), k (data).
+func SpecialModfresnelp(x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialModfresnelp.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialModfresnelpOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialModfresnelpOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialModfresnelpOutNone sets out to None.
+func SpecialModfresnelpOutNone() Option { return With("out", None()) }
+
+// SpecialModfresnelpWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialModfresnelpWhere(v Value) Option { return With("where", v) }
+
+// SpecialModfresnelpCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialModfresnelpCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialModfresnelpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialModfresnelpDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialModfresnelpDeviceNone sets device to None.
+func SpecialModfresnelpDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialModfresnelm = &function{path: "special.modfresnelm"}
+
+// SpecialModfresnelm is special.modfresnelm: The modified Fresnel integrals F-(x) and K-(x), modfresnelp's with -i for i: their complex conjugates, element by element, two complex arrays (scipy.special.modfresnelm).
+// Its arrays: x (F32/F64).
+// Its options: SpecialModfresnelmOut, SpecialModfresnelmWhere, SpecialModfresnelmCasting, SpecialModfresnelmDevice.
+// It returns the function's outputs by name: f (data), k (data).
+func SpecialModfresnelm(x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialModfresnelm.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialModfresnelmOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialModfresnelmOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialModfresnelmOutNone sets out to None.
+func SpecialModfresnelmOutNone() Option { return With("out", None()) }
+
+// SpecialModfresnelmWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialModfresnelmWhere(v Value) Option { return With("where", v) }
+
+// SpecialModfresnelmCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialModfresnelmCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialModfresnelmDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialModfresnelmDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialModfresnelmDeviceNone sets device to None.
+func SpecialModfresnelmDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialItairy = &function{path: "special.itairy"}
+
+// SpecialItairy is special.itairy: The integrals from 0 to x of Ai(t), Bi(t), Ai(-t) and Bi(-t), in that order, element by element, four arrays (scipy.special.itairy). About 1e-14 relative away from their zeros. At inf 1/3, inf, 2/3 and 0.
+// Its arrays: x (F32/F64).
+// Its options: SpecialItairyOut, SpecialItairyWhere, SpecialItairyCasting, SpecialItairyDevice.
+// It returns the function's outputs by name: Apt (data), Bpt (data), Ant (data), Bnt (data).
+func SpecialItairy(x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialItairy.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialItairyOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
+func SpecialItairyOut(v ...float64) Option { return With("out", Numbers(v...)) }
+
+// SpecialItairyOutNone sets out to None.
+func SpecialItairyOutNone() Option { return With("out", None()) }
+
+// SpecialItairyWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialItairyWhere(v Value) Option { return With("where", v) }
+
+// SpecialItairyCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialItairyCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialItairyDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialItairyDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialItairyDeviceNone sets device to None.
+func SpecialItairyDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBerZeros = &function{path: "special.ber_zeros"}
+
+// SpecialBerZeros is special.ber_zeros: The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialBerZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBerZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBerZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialBerZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBerZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBerZerosDeviceNone sets device to None.
+func SpecialBerZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBeiZeros = &function{path: "special.bei_zeros"}
+
+// SpecialBeiZeros is special.bei_zeros: The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialBeiZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBeiZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBeiZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialBeiZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBeiZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBeiZerosDeviceNone sets device to None.
+func SpecialBeiZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialKerZeros = &function{path: "special.ker_zeros"}
+
+// SpecialKerZeros is special.ker_zeros: The first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialKerZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialKerZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKerZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialKerZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialKerZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialKerZerosDeviceNone sets device to None.
+func SpecialKerZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialKeiZeros = &function{path: "special.kei_zeros"}
+
+// SpecialKeiZeros is special.kei_zeros: The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialKeiZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialKeiZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKeiZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialKeiZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialKeiZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialKeiZerosDeviceNone sets device to None.
+func SpecialKeiZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBerpZeros = &function{path: "special.berp_zeros"}
+
+// SpecialBerpZeros is special.berp_zeros: The first nt zeros above 0 of the derivative of the Kelvin function ber, float64, ascending (scipy.special.berp_zeros).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialBerpZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBerpZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBerpZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialBerpZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBerpZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBerpZerosDeviceNone sets device to None.
+func SpecialBerpZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBeipZeros = &function{path: "special.beip_zeros"}
+
+// SpecialBeipZeros is special.beip_zeros: The first nt zeros above 0 of the derivative of the Kelvin function bei, float64, ascending (scipy.special.beip_zeros).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialBeipZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBeipZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBeipZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialBeipZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBeipZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBeipZerosDeviceNone sets device to None.
+func SpecialBeipZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialKerpZeros = &function{path: "special.kerp_zeros"}
+
+// SpecialKerpZeros is special.kerp_zeros: The first nt zeros above 0 of the derivative of the Kelvin function ker, float64, ascending (scipy.special.kerp_zeros).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialKerpZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialKerpZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKerpZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialKerpZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialKerpZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialKerpZerosDeviceNone sets device to None.
+func SpecialKerpZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialKeipZeros = &function{path: "special.keip_zeros"}
+
+// SpecialKeipZeros is special.keip_zeros: The first nt zeros above 0 of the derivative of the Kelvin function kei, float64, ascending (scipy.special.keip_zeros).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialKeipZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialKeipZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKeipZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialKeipZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialKeipZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialKeipZerosDeviceNone sets device to None.
+func SpecialKeipZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialKelvinZeros = &function{path: "special.kelvin_zeros"}
+
+// SpecialKelvinZeros is special.kelvin_zeros: The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker, kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialKelvinZerosDevice.
+// It returns the function's outputs by name: ber (data), bei (data), ker (data), kei (data), berp (data), beip (data), kerp (data), keip (data).
+func SpecialKelvinZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKelvinZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialKelvinZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialKelvinZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialKelvinZerosDeviceNone sets device to None.
+func SpecialKelvinZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialErfZeros = &function{path: "special.erf_zeros"}
+
+// SpecialErfZeros is special.erf_zeros: The first nt zeros of the error function in the first quadrant of the complex plane, by size, complex128 (scipy.special.erf_zeros). Example: erf_zeros(1) is [1.45061616+1.880943j].
+// Its arrays: nt (F32/F64).
+// Its options: SpecialErfZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialErfZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialErfZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialErfZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialErfZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialErfZerosDeviceNone sets device to None.
+func SpecialErfZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialFresnelcZeros = &function{path: "special.fresnelc_zeros"}
+
+// SpecialFresnelcZeros is special.fresnelc_zeros: The first nt zeros of the Fresnel integral C in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnelc_zeros).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialFresnelcZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialFresnelcZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialFresnelcZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialFresnelcZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialFresnelcZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialFresnelcZerosDeviceNone sets device to None.
+func SpecialFresnelcZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialFresnelsZeros = &function{path: "special.fresnels_zeros"}
+
+// SpecialFresnelsZeros is special.fresnels_zeros: The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnels_zeros).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialFresnelsZerosDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialFresnelsZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialFresnelsZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialFresnelsZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialFresnelsZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialFresnelsZerosDeviceNone sets device to None.
+func SpecialFresnelsZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialFresnelZeros = &function{path: "special.fresnel_zeros"}
+
+// SpecialFresnelZeros is special.fresnel_zeros: The first nt zeros of the Fresnel integrals S and C in the first quadrant of the complex plane, two complex128 arrays in that order (scipy.special.fresnel_zeros).
+// Its arrays: nt (F32/F64).
+// Its options: SpecialFresnelZerosDevice.
+// It returns the function's outputs by name: zeros_sine (data), zeros_cosine (data).
+func SpecialFresnelZeros(nt Array, opts ...Option) (Outputs, error) {
+	return fnSpecialFresnelZeros.call([]fnArray{{"nt", nt, rankAsGiven}}, opts)
+}
+
+// SpecialFresnelZerosDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialFresnelZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialFresnelZerosDeviceNone sets device to None.
+func SpecialFresnelZerosDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRootsChebyc = &function{path: "special.roots_chebyc"}
+
+// SpecialRootsChebyc is special.roots_chebyc: The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 / sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). Example: roots_chebyc(1) is ([0], [2 pi]).
+// Its arrays: n (F32/F64).
+// Its options: SpecialRootsChebycMu, SpecialRootsChebycDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsChebyc(n Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRootsChebyc.call([]fnArray{{"n", n, rankAsGiven}}, opts)
+}
+
+// SpecialRootsChebycMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsChebycMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsChebycDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsChebycDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsChebycDeviceNone sets device to None.
+func SpecialRootsChebycDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRootsChebys = &function{path: "special.roots_chebys"}
+
+// SpecialRootsChebys is special.roots_chebys: The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [-2, 2], for the weight sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebys). Example: roots_chebys(1) is ([0], [pi]).
+// Its arrays: n (F32/F64).
+// Its options: SpecialRootsChebysMu, SpecialRootsChebysDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsChebys(n Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRootsChebys.call([]fnArray{{"n", n, rankAsGiven}}, opts)
+}
+
+// SpecialRootsChebysMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsChebysMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsChebysDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsChebysDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsChebysDeviceNone sets device to None.
+func SpecialRootsChebysDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRootsShLegendre = &function{path: "special.roots_sh_legendre"}
+
+// SpecialRootsShLegendre is special.roots_sh_legendre: The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). Example: roots_sh_legendre(1) is ([0.5], [1]).
+// Its arrays: n (F32/F64).
+// Its options: SpecialRootsShLegendreMu, SpecialRootsShLegendreDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsShLegendre(n Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRootsShLegendre.call([]fnArray{{"n", n, rankAsGiven}}, opts)
+}
+
+// SpecialRootsShLegendreMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsShLegendreMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsShLegendreDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsShLegendreDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsShLegendreDeviceNone sets device to None.
+func SpecialRootsShLegendreDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRootsShChebyt = &function{path: "special.roots_sh_chebyt"}
+
+// SpecialRootsShChebyt is special.roots_sh_chebyt: The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [0, 1], for the weight 1 / sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyt). Example: roots_sh_chebyt(1) is ([0.5], [pi]).
+// Its arrays: n (F32/F64).
+// Its options: SpecialRootsShChebytMu, SpecialRootsShChebytDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsShChebyt(n Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRootsShChebyt.call([]fnArray{{"n", n, rankAsGiven}}, opts)
+}
+
+// SpecialRootsShChebytMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsShChebytMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsShChebytDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsShChebytDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsShChebytDeviceNone sets device to None.
+func SpecialRootsShChebytDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRootsShChebyu = &function{path: "special.roots_sh_chebyu"}
+
+// SpecialRootsShChebyu is special.roots_sh_chebyu: The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [0, 1], for the weight sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyu). Example: roots_sh_chebyu(1) is ([0.5], [pi / 8]).
+// Its arrays: n (F32/F64).
+// Its options: SpecialRootsShChebyuMu, SpecialRootsShChebyuDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsShChebyu(n Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRootsShChebyu.call([]fnArray{{"n", n, rankAsGiven}}, opts)
+}
+
+// SpecialRootsShChebyuMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsShChebyuMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsShChebyuDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsShChebyuDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsShChebyuDeviceNone sets device to None.
+func SpecialRootsShChebyuDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRootsShJacobi = &function{path: "special.roots_sh_jacobi"}
+
+// SpecialRootsShJacobi is special.roots_sh_jacobi: The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1), float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]).
+// Its arrays: n (F32/F64); p1 (F32/F64); q1 (F32/F64).
+// Its options: SpecialRootsShJacobiMu, SpecialRootsShJacobiDevice.
+// It returns the function's outputs by name: x (data), w (data), mu (data).
+func SpecialRootsShJacobi(n Array, p1 Array, q1 Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRootsShJacobi.call([]fnArray{{"n", n, rankAsGiven}, {"p1", p1, rankAsGiven}, {"q1", q1, rankAsGiven}}, opts)
+}
+
+// SpecialRootsShJacobiMu sets mu: Also return the sum of the weights. Default: False.
+func SpecialRootsShJacobiMu(v bool) Option { return With("mu", Bool(v)) }
+
+// SpecialRootsShJacobiDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRootsShJacobiDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRootsShJacobiDeviceNone sets device to None.
+func SpecialRootsShJacobiDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialAssocLaguerre = &function{path: "special.assoc_laguerre"}
+
+// SpecialAssocLaguerre is special.assoc_laguerre: The associated (generalized) Laguerre polynomial of degree n and order k at x, element by element over the broadcast arguments (scipy.special.assoc_laguerre): eval_genlaguerre(n, k, x) with its arguments in the older order. Example: assoc_laguerre(1.0, 1, 2) is 2.0.
+// Its arrays: x (F32/F64/C64/C128); n (F32/F64); k (F32/F64, nil: not given).
+// Its options: SpecialAssocLaguerreDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialAssocLaguerre(x Array, n Array, k Array, opts ...Option) (Outputs, error) {
+	return fnSpecialAssocLaguerre.call([]fnArray{{"x", x, rankAsGiven}, {"n", n, rankAsGiven}, {"k", k, rankAsGiven}}, opts)
+}
+
+// SpecialAssocLaguerreDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialAssocLaguerreDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialAssocLaguerreDeviceNone sets device to None.
+func SpecialAssocLaguerreDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialDiric = &function{path: "special.diric"}
+
+// SpecialDiric is special.diric: The periodic sinc function, or Dirichlet kernel, sin(n x / 2) / (n sin(x / 2)), element by element over the broadcast arguments (scipy.special.diric); 1 or -1 at the whole turns, NaN for an n that is no whole number above 0. Example: diric(pi, 3) is -1/3.
+// Its arrays: x (F32/F64); n (F32/F64).
+// Its options: SpecialDiricDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialDiric(x Array, n Array, opts ...Option) (Outputs, error) {
+	return fnSpecialDiric.call([]fnArray{{"x", x, rankAsGiven}, {"n", n, rankAsGiven}}, opts)
+}
+
+// SpecialDiricDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialDiricDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialDiricDeviceNone sets device to None.
+func SpecialDiricDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialTklmbda = &function{path: "special.tklmbda"}
+
+// SpecialTklmbda is special.tklmbda: The cumulative distribution function of Tukey's lambda distribution, element by element over the broadcast arguments (scipy.special.tklmbda): the p with (p^lmbda - (1 - p)^lmbda) / lmbda = x; the logistic function at lmbda = 0. Example: tklmbda(0.5, 1.0) is 0.75.
+// Its arrays: x (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialTklmbdaWhere, SpecialTklmbdaCasting, SpecialTklmbdaDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialTklmbda(x Array, lmbda Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialTklmbda.call([]fnArray{{"x", x, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialTklmbdaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialTklmbdaWhere(v Value) Option { return With("where", v) }
+
+// SpecialTklmbdaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialTklmbdaCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialTklmbdaDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialTklmbdaDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialTklmbdaDeviceNone sets device to None.
+func SpecialTklmbdaDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialLmbda = &function{path: "special.lmbda"}
+
+// SpecialLmbda is special.lmbda: The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. Example: lmbda(0.5, 1.0)[0] is [sin(1)].
+// Its arrays: v (F32/F64); x (F32/F64).
+// Its options: SpecialLmbdaDevice.
+// It returns the function's outputs by name: vl (data), dl (data).
+func SpecialLmbda(v Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLmbda.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialLmbdaDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialLmbdaDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialLmbdaDeviceNone sets device to None.
+func SpecialLmbdaDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRiccatiJn = &function{path: "special.riccati_jn"}
+
+// SpecialRiccatiJn is special.riccati_jn: The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_jn). Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).
+// Its arrays: n (F32/F64); x (F32/F64).
+// Its options: SpecialRiccatiJnDevice.
+// It returns the function's outputs by name: jn (data), jnp (data).
+func SpecialRiccatiJn(n Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRiccatiJn.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialRiccatiJnDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRiccatiJnDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRiccatiJnDeviceNone sets device to None.
+func SpecialRiccatiJnDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialRiccatiYn = &function{path: "special.riccati_yn"}
+
+// SpecialRiccatiYn is special.riccati_yn: The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_yn). Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).
+// Its arrays: n (F32/F64); x (F32/F64).
+// Its options: SpecialRiccatiYnDevice.
+// It returns the function's outputs by name: yn (data), ynp (data).
+func SpecialRiccatiYn(n Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRiccatiYn.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialRiccatiYnDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRiccatiYnDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRiccatiYnDeviceNone sets device to None.
+func SpecialRiccatiYnDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialPbdvSeq = &function{path: "special.pbdv_seq"}
+
+// SpecialPbdvSeq is special.pbdv_seq: The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]).
+// Its arrays: v (F32/F64); x (F32/F64).
+// Its options: SpecialPbdvSeqDevice.
+// It returns the function's outputs by name: dv (data), dp (data).
+func SpecialPbdvSeq(v Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPbdvSeq.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialPbdvSeqDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialPbdvSeqDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialPbdvSeqDeviceNone sets device to None.
+func SpecialPbdvSeqDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialPbvvSeq = &function{path: "special.pbvv_seq"}
+
+// SpecialPbvvSeq is special.pbvv_seq: The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbvv_seq). As pbdv_seq.
+// Its arrays: v (F32/F64); x (F32/F64).
+// Its options: SpecialPbvvSeqDevice.
+// It returns the function's outputs by name: dv (data), dp (data).
+func SpecialPbvvSeq(v Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPbvvSeq.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SpecialPbvvSeqDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialPbvvSeqDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialPbvvSeqDeviceNone sets device to None.
+func SpecialPbvvSeqDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialPbdnSeq = &function{path: "special.pbdn_seq"}
+
+// SpecialPbdnSeq is special.pbdn_seq: The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).
+// Its arrays: n (F32/F64); z (F32/F64/C64/C128).
+// Its options: SpecialPbdnSeqDevice.
+// It returns the function's outputs by name: dv (data), dp (data).
+func SpecialPbdnSeq(n Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPbdnSeq.call([]fnArray{{"n", n, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialPbdnSeqDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialPbdnSeqDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialPbdnSeqDeviceNone sets device to None.
+func SpecialPbdnSeqDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialLqmn = &function{path: "special.lqmn"}
+
+// SpecialLqmn is special.lqmn: The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).
+// Its arrays: m (F32/F64); n (F32/F64); z (F32/F64/C64/C128).
+// Its options: SpecialLqmnDevice.
+// It returns the function's outputs by name: Qmn_z (data), Qmn_d_z (data).
+func SpecialLqmn(m Array, n Array, z Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLqmn.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
+}
+
+// SpecialLqmnDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialLqmnDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialLqmnDeviceNone sets device to None.
+func SpecialLqmnDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEllipHarm = &function{path: "special.ellip_harm"}
+
+// SpecialEllipHarm is special.ellip_harm: The ellipsoidal harmonic (Lame function of the first kind) of degree n and number p at s, element by element over the broadcast arguments (scipy.special.ellip_harm). Degrees up to 1000, the error relative to the function's largest size in s's interval; NaN beyond, for p outside 1 to 2 n + 1 and unless 0 < h2 < k2. Example: ellip_harm(5, 8, 1, 1, 2.5) is 2.5.
+// Its arrays: h2 (F32/F64); k2 (F32/F64); n (F32/F64); p (F32/F64); s (F32/F64).
+// Its options: SpecialEllipHarmSignm, SpecialEllipHarmSignn, SpecialEllipHarmDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEllipHarm(h2 Array, k2 Array, n Array, p Array, s Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEllipHarm.call([]fnArray{{"h2", h2, rankAsGiven}, {"k2", k2, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"s", s, rankAsGiven}}, opts)
+}
+
+// SpecialEllipHarmSignm sets signm: The sign of the root of |s^2 - h2|, 1 or -1. Default: 1.
+func SpecialEllipHarmSignm(v int64) Option { return With("signm", Int(v)) }
+
+// SpecialEllipHarmSignn sets signn: The sign of the root of |s^2 - k2|, 1 or -1. Default: 1.
+func SpecialEllipHarmSignn(v int64) Option { return With("signn", Int(v)) }
+
+// SpecialEllipHarmDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEllipHarmDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEllipHarmDeviceNone sets device to None.
+func SpecialEllipHarmDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEllipHarm2 = &function{path: "special.ellip_harm_2"}
+
+// SpecialEllipHarm2 is special.ellip_harm_2: The ellipsoidal harmonic (Lame function) of the second kind of degree n and number p at s, |s| >= sqrt(k2) (NaN between), element by element over the broadcast arguments (scipy.special.ellip_harm_2). Degrees up to 1000, as ellip_harm. Example: ellip_harm_2(2, 4, 0, 1, 2.0) is 0.927037338650686.
+// Its arrays: h2 (F32/F64); k2 (F32/F64); n (F32/F64); p (F32/F64); s (F32/F64).
+// Its options: SpecialEllipHarm2Device.
+// It returns the function's outputs by name: result (data).
+func SpecialEllipHarm2(h2 Array, k2 Array, n Array, p Array, s Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEllipHarm2.call([]fnArray{{"h2", h2, rankAsGiven}, {"k2", k2, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"s", s, rankAsGiven}}, opts)
+}
+
+// SpecialEllipHarm2Device sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEllipHarm2Device(v string) Option { return With("device", Str(v)) }
+
+// SpecialEllipHarm2DeviceNone sets device to None.
+func SpecialEllipHarm2DeviceNone() Option { return With("device", None()) }
+
+var fnSpecialEllipNormal = &function{path: "special.ellip_normal"}
+
+// SpecialEllipNormal is special.ellip_normal: The normalization constant of the ellipsoidal harmonic of degree n and number p, element by element over the broadcast arguments (scipy.special.ellip_normal). Degrees up to 1000, as ellip_harm. Example: ellip_normal(5, 8, 0, 1) is 4 pi.
+// Its arrays: h2 (F32/F64); k2 (F32/F64); n (F32/F64); p (F32/F64).
+// Its options: SpecialEllipNormalDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialEllipNormal(h2 Array, k2 Array, n Array, p Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEllipNormal.call([]fnArray{{"h2", h2, rankAsGiven}, {"k2", k2, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}}, opts)
+}
+
+// SpecialEllipNormalDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialEllipNormalDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialEllipNormalDeviceNone sets device to None.
+func SpecialEllipNormalDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBdtrik = &function{path: "special.bdtrik"}
+
+// SpecialBdtrik is special.bdtrik: The number of successes k, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrik); 0 where bdtr(0, n, p) is y or more. NaN outside the domain. Found by halving, to about 1e-14 over the function's slope.
+// Its arrays: y (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialBdtrikWhere, SpecialBdtrikCasting, SpecialBdtrikDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBdtrik(y Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBdtrik.call([]fnArray{{"y", y, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialBdtrikWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialBdtrikWhere(v Value) Option { return With("where", v) }
+
+// SpecialBdtrikCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialBdtrikCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialBdtrikDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBdtrikDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBdtrikDeviceNone sets device to None.
+func SpecialBdtrikDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBdtrin = &function{path: "special.bdtrin"}
+
+// SpecialBdtrin is special.bdtrin: The number of trials n, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrin). As bdtrik.
+// Its arrays: k (F32/F64); y (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialBdtrinWhere, SpecialBdtrinCasting, SpecialBdtrinDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBdtrin(k Array, y Array, p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBdtrin.call([]fnArray{{"k", k, rankAsGiven}, {"y", y, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialBdtrinWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialBdtrinWhere(v Value) Option { return With("where", v) }
+
+// SpecialBdtrinCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialBdtrinCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialBdtrinDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBdtrinDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBdtrinDeviceNone sets device to None.
+func SpecialBdtrinDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBtdtria = &function{path: "special.btdtria"}
+
+// SpecialBtdtria is special.btdtria: The a at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtria). As bdtrik. Example: btdtria(0.25, 1.0, 0.5) is 2.0.
+// Its arrays: p (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialBtdtriaWhere, SpecialBtdtriaCasting, SpecialBtdtriaDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBtdtria(p Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBtdtria.call([]fnArray{{"p", p, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialBtdtriaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialBtdtriaWhere(v Value) Option { return With("where", v) }
+
+// SpecialBtdtriaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialBtdtriaCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialBtdtriaDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBtdtriaDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBtdtriaDeviceNone sets device to None.
+func SpecialBtdtriaDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialBtdtrib = &function{path: "special.btdtrib"}
+
+// SpecialBtdtrib is special.btdtrib: The b at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtrib). As bdtrik. Example: btdtrib(1.0, 0.75, 0.5) is 2.0.
+// Its arrays: a (F32/F64); p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialBtdtribWhere, SpecialBtdtribCasting, SpecialBtdtribDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialBtdtrib(a Array, p Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBtdtrib.call([]fnArray{{"a", a, rankAsGiven}, {"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialBtdtribWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialBtdtribWhere(v Value) Option { return With("where", v) }
+
+// SpecialBtdtribCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialBtdtribCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialBtdtribDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialBtdtribDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialBtdtribDeviceNone sets device to None.
+func SpecialBtdtribDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialFdtridfd = &function{path: "special.fdtridfd"}
+
+// SpecialFdtridfd is special.fdtridfd: The denominator degrees of freedom at which the F distribution function fdtr(dfn, dfd, x) is p, element by element over the broadcast arguments (scipy.special.fdtridfd). As bdtrik.
+// Its arrays: dfn (F32/F64); p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialFdtridfdWhere, SpecialFdtridfdCasting, SpecialFdtridfdDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialFdtridfd(dfn Array, p Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialFdtridfd.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialFdtridfdWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialFdtridfdWhere(v Value) Option { return With("where", v) }
+
+// SpecialFdtridfdCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialFdtridfdCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialFdtridfdDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialFdtridfdDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialFdtridfdDeviceNone sets device to None.
+func SpecialFdtridfdDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNbdtrik = &function{path: "special.nbdtrik"}
+
+// SpecialNbdtrik is special.nbdtrik: The number of failures k, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrik). As bdtrik.
+// Its arrays: y (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialNbdtrikWhere, SpecialNbdtrikCasting, SpecialNbdtrikDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNbdtrik(y Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNbdtrik.call([]fnArray{{"y", y, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNbdtrikWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNbdtrikWhere(v Value) Option { return With("where", v) }
+
+// SpecialNbdtrikCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNbdtrikCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNbdtrikDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNbdtrikDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNbdtrikDeviceNone sets device to None.
+func SpecialNbdtrikDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNbdtrin = &function{path: "special.nbdtrin"}
+
+// SpecialNbdtrin is special.nbdtrin: The number of successes n, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrin). As bdtrik.
+// Its arrays: k (F32/F64); y (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialNbdtrinWhere, SpecialNbdtrinCasting, SpecialNbdtrinDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNbdtrin(k Array, y Array, p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNbdtrin.call([]fnArray{{"k", k, rankAsGiven}, {"y", y, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNbdtrinWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNbdtrinWhere(v Value) Option { return With("where", v) }
+
+// SpecialNbdtrinCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNbdtrinCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNbdtrinDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNbdtrinDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNbdtrinDeviceNone sets device to None.
+func SpecialNbdtrinDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialStdtridf = &function{path: "special.stdtridf"}
+
+// SpecialStdtridf is special.stdtridf: The degrees of freedom at which Student's distribution function stdtr(df, t) is p, element by element over the broadcast arguments (scipy.special.stdtridf). NaN where no df gives p. As bdtrik. Example: stdtridf(0.75, 1.0) is 1.0.
+// Its arrays: p (F32/F64); t (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialStdtridfWhere, SpecialStdtridfCasting, SpecialStdtridfDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialStdtridf(p Array, t Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialStdtridf.call([]fnArray{{"p", p, rankAsGiven}, {"t", t, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialStdtridfWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialStdtridfWhere(v Value) Option { return With("where", v) }
+
+// SpecialStdtridfCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialStdtridfCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialStdtridfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialStdtridfDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialStdtridfDeviceNone sets device to None.
+func SpecialStdtridfDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialGdtrib = &function{path: "special.gdtrib"}
+
+// SpecialGdtrib is special.gdtrib: The shape b at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrib). As bdtrik.
+// Its arrays: a (F32/F64); p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialGdtribWhere, SpecialGdtribCasting, SpecialGdtribDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialGdtrib(a Array, p Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGdtrib.call([]fnArray{{"a", a, rankAsGiven}, {"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialGdtribWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialGdtribWhere(v Value) Option { return With("where", v) }
+
+// SpecialGdtribCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialGdtribCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialGdtribDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialGdtribDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialGdtribDeviceNone sets device to None.
+func SpecialGdtribDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialPdtrik = &function{path: "special.pdtrik"}
+
+// SpecialPdtrik is special.pdtrik: The k, a real number, at which the Poisson distribution function pdtr(k, m) is p, element by element over the broadcast arguments (scipy.special.pdtrik); 0 where pdtr(0, m) is p or more. As bdtrik.
+// Its arrays: p (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialPdtrikWhere, SpecialPdtrikCasting, SpecialPdtrikDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialPdtrik(p Array, m Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPdtrik.call([]fnArray{{"p", p, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialPdtrikWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialPdtrikWhere(v Value) Option { return With("where", v) }
+
+// SpecialPdtrikCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialPdtrikCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialPdtrikDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialPdtrikDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialPdtrikDeviceNone sets device to None.
+func SpecialPdtrikDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialChdtriv = &function{path: "special.chdtriv"}
+
+// SpecialChdtriv is special.chdtriv: The degrees of freedom at which the chi-square distribution function chdtr(v, x) is p, element by element over the broadcast arguments (scipy.special.chdtriv). As bdtrik.
+// Its arrays: p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialChdtrivWhere, SpecialChdtrivCasting, SpecialChdtrivDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialChdtriv(p Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialChdtriv.call([]fnArray{{"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialChdtrivWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialChdtrivWhere(v Value) Option { return With("where", v) }
+
+// SpecialChdtrivCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialChdtrivCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialChdtrivDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialChdtrivDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialChdtrivDeviceNone sets device to None.
+func SpecialChdtrivDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialChndtr = &function{path: "special.chndtr"}
+
+// SpecialChndtr is special.chndtr: The distribution function of the noncentral chi-square distribution, element by element over the broadcast arguments (scipy.special.chndtr); the body of stats.ncx2.cdf.
+// Its arrays: x (F32/F64); df (F32/F64); nc (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialChndtrWhere, SpecialChndtrCasting, SpecialChndtrDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialChndtr(x Array, df Array, nc Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialChndtr.call([]fnArray{{"x", x, rankAsGiven}, {"df", df, rankAsGiven}, {"nc", nc, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialChndtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialChndtrWhere(v Value) Option { return With("where", v) }
+
+// SpecialChndtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialChndtrCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialChndtrDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialChndtrDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialChndtrDeviceNone sets device to None.
+func SpecialChndtrDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialChndtrix = &function{path: "special.chndtrix"}
+
+// SpecialChndtrix is special.chndtrix: The x at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrix). As bdtrik.
+// Its arrays: p (F32/F64); df (F32/F64); nc (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialChndtrixWhere, SpecialChndtrixCasting, SpecialChndtrixDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialChndtrix(p Array, df Array, nc Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialChndtrix.call([]fnArray{{"p", p, rankAsGiven}, {"df", df, rankAsGiven}, {"nc", nc, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialChndtrixWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialChndtrixWhere(v Value) Option { return With("where", v) }
+
+// SpecialChndtrixCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialChndtrixCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialChndtrixDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialChndtrixDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialChndtrixDeviceNone sets device to None.
+func SpecialChndtrixDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialChndtridf = &function{path: "special.chndtridf"}
+
+// SpecialChndtridf is special.chndtridf: The degrees of freedom at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtridf). As bdtrik.
+// Its arrays: x (F32/F64); p (F32/F64); nc (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialChndtridfWhere, SpecialChndtridfCasting, SpecialChndtridfDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialChndtridf(x Array, p Array, nc Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialChndtridf.call([]fnArray{{"x", x, rankAsGiven}, {"p", p, rankAsGiven}, {"nc", nc, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialChndtridfWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialChndtridfWhere(v Value) Option { return With("where", v) }
+
+// SpecialChndtridfCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialChndtridfCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialChndtridfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialChndtridfDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialChndtridfDeviceNone sets device to None.
+func SpecialChndtridfDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialChndtrinc = &function{path: "special.chndtrinc"}
+
+// SpecialChndtrinc is special.chndtrinc: The noncentrality at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrinc). As bdtrik.
+// Its arrays: x (F32/F64); df (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialChndtrincWhere, SpecialChndtrincCasting, SpecialChndtrincDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialChndtrinc(x Array, df Array, p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialChndtrinc.call([]fnArray{{"x", x, rankAsGiven}, {"df", df, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialChndtrincWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialChndtrincWhere(v Value) Option { return With("where", v) }
+
+// SpecialChndtrincCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialChndtrincCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialChndtrincDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialChndtrincDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialChndtrincDeviceNone sets device to None.
+func SpecialChndtrincDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNctdtr = &function{path: "special.nctdtr"}
+
+// SpecialNctdtr is special.nctdtr: The distribution function of the noncentral t distribution, element by element over the broadcast arguments (scipy.special.nctdtr); the body of stats.nct.cdf.
+// Its arrays: df (F32/F64); nc (F32/F64); t (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialNctdtrWhere, SpecialNctdtrCasting, SpecialNctdtrDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNctdtr(df Array, nc Array, t Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNctdtr.call([]fnArray{{"df", df, rankAsGiven}, {"nc", nc, rankAsGiven}, {"t", t, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNctdtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNctdtrWhere(v Value) Option { return With("where", v) }
+
+// SpecialNctdtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNctdtrCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNctdtrDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNctdtrDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNctdtrDeviceNone sets device to None.
+func SpecialNctdtrDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNctdtrit = &function{path: "special.nctdtrit"}
+
+// SpecialNctdtrit is special.nctdtrit: The t at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrit). As bdtrik.
+// Its arrays: df (F32/F64); nc (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialNctdtritWhere, SpecialNctdtritCasting, SpecialNctdtritDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNctdtrit(df Array, nc Array, p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNctdtrit.call([]fnArray{{"df", df, rankAsGiven}, {"nc", nc, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNctdtritWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNctdtritWhere(v Value) Option { return With("where", v) }
+
+// SpecialNctdtritCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNctdtritCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNctdtritDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNctdtritDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNctdtritDeviceNone sets device to None.
+func SpecialNctdtritDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNctdtridf = &function{path: "special.nctdtridf"}
+
+// SpecialNctdtridf is special.nctdtridf: The degrees of freedom at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtridf). As bdtrik.
+// Its arrays: p (F32/F64); nc (F32/F64); t (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialNctdtridfWhere, SpecialNctdtridfCasting, SpecialNctdtridfDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNctdtridf(p Array, nc Array, t Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNctdtridf.call([]fnArray{{"p", p, rankAsGiven}, {"nc", nc, rankAsGiven}, {"t", t, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNctdtridfWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNctdtridfWhere(v Value) Option { return With("where", v) }
+
+// SpecialNctdtridfCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNctdtridfCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNctdtridfDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNctdtridfDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNctdtridfDeviceNone sets device to None.
+func SpecialNctdtridfDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNctdtrinc = &function{path: "special.nctdtrinc"}
+
+// SpecialNctdtrinc is special.nctdtrinc: The noncentrality at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrinc). As bdtrik.
+// Its arrays: df (F32/F64); p (F32/F64); t (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialNctdtrincWhere, SpecialNctdtrincCasting, SpecialNctdtrincDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNctdtrinc(df Array, p Array, t Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNctdtrinc.call([]fnArray{{"df", df, rankAsGiven}, {"p", p, rankAsGiven}, {"t", t, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNctdtrincWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNctdtrincWhere(v Value) Option { return With("where", v) }
+
+// SpecialNctdtrincCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNctdtrincCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNctdtrincDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNctdtrincDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNctdtrincDeviceNone sets device to None.
+func SpecialNctdtrincDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNcfdtr = &function{path: "special.ncfdtr"}
+
+// SpecialNcfdtr is special.ncfdtr: The distribution function of the noncentral F distribution, element by element over the broadcast arguments (scipy.special.ncfdtr); the body of stats.ncf.cdf.
+// Its arrays: dfn (F32/F64); dfd (F32/F64); nc (F32/F64); f (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialNcfdtrWhere, SpecialNcfdtrCasting, SpecialNcfdtrDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNcfdtr(dfn Array, dfd Array, nc Array, f Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNcfdtr.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"nc", nc, rankAsGiven}, {"f", f, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNcfdtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNcfdtrWhere(v Value) Option { return With("where", v) }
+
+// SpecialNcfdtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNcfdtrCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNcfdtrDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNcfdtrDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNcfdtrDeviceNone sets device to None.
+func SpecialNcfdtrDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNcfdtri = &function{path: "special.ncfdtri"}
+
+// SpecialNcfdtri is special.ncfdtri: The f at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtri). As bdtrik.
+// Its arrays: dfn (F32/F64); dfd (F32/F64); nc (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialNcfdtriWhere, SpecialNcfdtriCasting, SpecialNcfdtriDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNcfdtri(dfn Array, dfd Array, nc Array, p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNcfdtri.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"nc", nc, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNcfdtriWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNcfdtriWhere(v Value) Option { return With("where", v) }
+
+// SpecialNcfdtriCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNcfdtriCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNcfdtriDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNcfdtriDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNcfdtriDeviceNone sets device to None.
+func SpecialNcfdtriDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNcfdtridfn = &function{path: "special.ncfdtridfn"}
+
+// SpecialNcfdtridfn is special.ncfdtridfn: The numerator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfn). As bdtrik.
+// Its arrays: p (F32/F64); dfd (F32/F64); nc (F32/F64); f (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialNcfdtridfnWhere, SpecialNcfdtridfnCasting, SpecialNcfdtridfnDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNcfdtridfn(p Array, dfd Array, nc Array, f Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNcfdtridfn.call([]fnArray{{"p", p, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"nc", nc, rankAsGiven}, {"f", f, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNcfdtridfnWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNcfdtridfnWhere(v Value) Option { return With("where", v) }
+
+// SpecialNcfdtridfnCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNcfdtridfnCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNcfdtridfnDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNcfdtridfnDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNcfdtridfnDeviceNone sets device to None.
+func SpecialNcfdtridfnDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNcfdtridfd = &function{path: "special.ncfdtridfd"}
+
+// SpecialNcfdtridfd is special.ncfdtridfd: The denominator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfd). As bdtrik.
+// Its arrays: dfn (F32/F64); p (F32/F64); nc (F32/F64); f (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialNcfdtridfdWhere, SpecialNcfdtridfdCasting, SpecialNcfdtridfdDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNcfdtridfd(dfn Array, p Array, nc Array, f Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNcfdtridfd.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"p", p, rankAsGiven}, {"nc", nc, rankAsGiven}, {"f", f, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNcfdtridfdWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNcfdtridfdWhere(v Value) Option { return With("where", v) }
+
+// SpecialNcfdtridfdCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNcfdtridfdCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNcfdtridfdDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNcfdtridfdDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNcfdtridfdDeviceNone sets device to None.
+func SpecialNcfdtridfdDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNcfdtrinc = &function{path: "special.ncfdtrinc"}
+
+// SpecialNcfdtrinc is special.ncfdtrinc: The noncentrality at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtrinc). As bdtrik.
+// Its arrays: dfn (F32/F64); dfd (F32/F64); p (F32/F64); f (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialNcfdtrincWhere, SpecialNcfdtrincCasting, SpecialNcfdtrincDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNcfdtrinc(dfn Array, dfd Array, p Array, f Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNcfdtrinc.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"p", p, rankAsGiven}, {"f", f, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNcfdtrincWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNcfdtrincWhere(v Value) Option { return With("where", v) }
+
+// SpecialNcfdtrincCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNcfdtrincCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNcfdtrincDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNcfdtrincDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNcfdtrincDeviceNone sets device to None.
+func SpecialNcfdtrincDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNrdtrimn = &function{path: "special.nrdtrimn"}
+
+// SpecialNrdtrimn is special.nrdtrimn: The mean of the normal distribution of standard deviation std whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrimn): x - std ndtri(p). Example: nrdtrimn(0.5, 2.0, 3.0) is 3.0.
+// Its arrays: p (F32/F64); std (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialNrdtrimnWhere, SpecialNrdtrimnCasting, SpecialNrdtrimnDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNrdtrimn(p Array, std Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNrdtrimn.call([]fnArray{{"p", p, rankAsGiven}, {"std", std, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNrdtrimnWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNrdtrimnWhere(v Value) Option { return With("where", v) }
+
+// SpecialNrdtrimnCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNrdtrimnCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNrdtrimnDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNrdtrimnDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNrdtrimnDeviceNone sets device to None.
+func SpecialNrdtrimnDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNrdtrisd = &function{path: "special.nrdtrisd"}
+
+// SpecialNrdtrisd is special.nrdtrisd: The standard deviation of the normal distribution of mean mn whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrisd): (x - mn) / ndtri(p).
+// Its arrays: mn (F32/F64); p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialNrdtrisdWhere, SpecialNrdtrisdCasting, SpecialNrdtrisdDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNrdtrisd(mn Array, p Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNrdtrisd.call([]fnArray{{"mn", mn, rankAsGiven}, {"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNrdtrisdWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNrdtrisdWhere(v Value) Option { return With("where", v) }
+
+// SpecialNrdtrisdCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNrdtrisdCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNrdtrisdDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNrdtrisdDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNrdtrisdDeviceNone sets device to None.
+func SpecialNrdtrisdDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialNdtriExp = &function{path: "special.ndtri_exp"}
+
+// SpecialNdtriExp is special.ndtri_exp: The x at which log_ndtr(x) is y, element by element (scipy.special.ndtri_exp): ndtri(exp(y)) where exp(y) is too small or too near 1 for a float. inf at 0, -inf at -inf, NaN above 0. About 1e-15 relative.
+// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialNdtriExpWhere, SpecialNdtriExpCasting, SpecialNdtriExpDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialNdtriExp(y Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNdtriExp.call([]fnArray{{"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialNdtriExpWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialNdtriExpWhere(v Value) Option { return With("where", v) }
+
+// SpecialNdtriExpCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialNdtriExpCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialNdtriExpDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialNdtriExpDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialNdtriExpDeviceNone sets device to None.
+func SpecialNdtriExpDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialGdtria = &function{path: "special.gdtria"}
+
+// SpecialGdtria is special.gdtria: The rate a at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtria): gammaincinv(b, p) / x.
+// Its arrays: p (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialGdtriaWhere, SpecialGdtriaCasting, SpecialGdtriaDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialGdtria(p Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGdtria.call([]fnArray{{"p", p, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialGdtriaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialGdtriaWhere(v Value) Option { return With("where", v) }
+
+// SpecialGdtriaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialGdtriaCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialGdtriaDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialGdtriaDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialGdtriaDeviceNone sets device to None.
+func SpecialGdtriaDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialGdtrix = &function{path: "special.gdtrix"}
+
+// SpecialGdtrix is special.gdtrix: The x at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrix): gammaincinv(b, p) / a.
+// Its arrays: a (F32/F64); b (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialGdtrixWhere, SpecialGdtrixCasting, SpecialGdtrixDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialGdtrix(a Array, b Array, p Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGdtrix.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialGdtrixWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialGdtrixWhere(v Value) Option { return With("where", v) }
+
+// SpecialGdtrixCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialGdtrixCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialGdtrixDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialGdtrixDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialGdtrixDeviceNone sets device to None.
+func SpecialGdtrixDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialWrightBessel = &function{path: "special.wright_bessel"}
+
+// SpecialWrightBessel is special.wright_bessel: Wright's generalized Bessel function, the sum of x^k / (k! Gamma(a k + b)), of a, b, x >= 0 (NaN for others), element by element over the broadcast arguments (scipy.special.wright_bessel). About 1e-14 relative, growing with the size of its logarithm. Example: wright_bessel(1.0, 1.0, 1.0) is I_0(2) = 2.2795853023.
+// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialWrightBesselWhere, SpecialWrightBesselCasting, SpecialWrightBesselDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialWrightBessel(a Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialWrightBessel.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialWrightBesselWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialWrightBesselWhere(v Value) Option { return With("where", v) }
+
+// SpecialWrightBesselCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialWrightBesselCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialWrightBesselDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialWrightBesselDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialWrightBesselDeviceNone sets device to None.
+func SpecialWrightBesselDeviceNone() Option { return With("device", None()) }
+
+var fnSpecialLogWrightBessel = &function{path: "special.log_wright_bessel"}
+
+// SpecialLogWrightBessel is special.log_wright_bessel: The logarithm of wright_bessel(a, b, x), element by element over the broadcast arguments (scipy.special.log_wright_bessel), finite where the function itself overflows.
+// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
+// Its options: SpecialLogWrightBesselWhere, SpecialLogWrightBesselCasting, SpecialLogWrightBesselDevice.
+// It returns the function's outputs by name: result (data).
+func SpecialLogWrightBessel(a Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLogWrightBessel.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+}
+
+// SpecialLogWrightBesselWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
+func SpecialLogWrightBesselWhere(v Value) Option { return With("where", v) }
+
+// SpecialLogWrightBesselCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialLogWrightBesselCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialLogWrightBesselDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialLogWrightBesselDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialLogWrightBesselDeviceNone sets device to None.
+func SpecialLogWrightBesselDeviceNone() Option { return With("device", None()) }
+
 var fnSpecialEvalLegendre = &function{path: "special.eval_legendre"}
 
 // SpecialEvalLegendre is special.eval_legendre: The Legendre polynomial P_n(x), element by element over the broadcast arguments (scipy.special.eval_legendre); for a fractional n the Legendre function 2F1(-n, n + 1; 1; (1 - x) / 2), and below x = -1, where it is complex, its real part. About 1e-15 absolute times a small power of n on [-1, 1]. Whole degrees of any size. Example: eval_legendre(3, 0.5) is -0.4375.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEvalLegendreWhere, SpecialEvalLegendreCasting, SpecialEvalLegendreDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEvalLegendre(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -36671,7 +38401,7 @@ func SpecialEvalLegendreDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalShLegendre = &function{path: "special.eval_sh_legendre"}
 
 // SpecialEvalShLegendre is special.eval_sh_legendre: The shifted Legendre polynomial P_n(2 x - 1), orthogonal on [0, 1], element by element over the broadcast arguments (scipy.special.eval_sh_legendre). As eval_legendre. Example: eval_sh_legendre(3, 0.75) is -0.4375.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEvalShLegendreWhere, SpecialEvalShLegendreCasting, SpecialEvalShLegendreDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEvalShLegendre(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -36693,7 +38423,7 @@ func SpecialEvalShLegendreDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalChebyt = &function{path: "special.eval_chebyt"}
 
 // SpecialEvalChebyt is special.eval_chebyt: The Chebyshev polynomial of the first kind T_n(x) = cos(n acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyt), of any real n. The error is about 1e-16 times n. Below x = -1 for a fractional n, where the function is complex, its real part. Example: eval_chebyt(3, 0.5) is -1.0.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEvalChebytWhere, SpecialEvalChebytCasting, SpecialEvalChebytDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEvalChebyt(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -36715,7 +38445,7 @@ func SpecialEvalChebytDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalChebyc = &function{path: "special.eval_chebyc"}
 
 // SpecialEvalChebyc is special.eval_chebyc: The Chebyshev polynomial of the first kind on [-2, 2], C_n(x) = 2 T_n(x / 2), element by element over the broadcast arguments (scipy.special.eval_chebyc). As eval_chebyt. Example: eval_chebyc(3, 1.0) is -2.0.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEvalChebycWhere, SpecialEvalChebycCasting, SpecialEvalChebycDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEvalChebyc(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -36737,7 +38467,7 @@ func SpecialEvalChebycDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalShChebyt = &function{path: "special.eval_sh_chebyt"}
 
 // SpecialEvalShChebyt is special.eval_sh_chebyt: The shifted Chebyshev polynomial of the first kind T_n(2 x - 1), element by element over the broadcast arguments (scipy.special.eval_sh_chebyt). As eval_chebyt. Example: eval_sh_chebyt(3, 0.75) is -1.0.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEvalShChebytWhere, SpecialEvalShChebytCasting, SpecialEvalShChebytDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEvalShChebyt(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -36759,7 +38489,7 @@ func SpecialEvalShChebytDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalChebyu = &function{path: "special.eval_chebyu"}
 
 // SpecialEvalChebyu is special.eval_chebyu: The Chebyshev polynomial of the second kind U_n(x) = sin((n + 1) acos(x)) / sin(acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyu), of any real n. The error is about 1e-16 times n + 1, relative to n + 1 near the ends. Below x = -1 for a fractional n, where the function is complex, its real part. Example: eval_chebyu(3, 0.5) is -1.0.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEvalChebyuWhere, SpecialEvalChebyuCasting, SpecialEvalChebyuDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEvalChebyu(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -36781,7 +38511,7 @@ func SpecialEvalChebyuDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalChebys = &function{path: "special.eval_chebys"}
 
 // SpecialEvalChebys is special.eval_chebys: The Chebyshev polynomial of the second kind on [-2, 2], S_n(x) = U_n(x / 2), element by element over the broadcast arguments (scipy.special.eval_chebys). As eval_chebyu. Example: eval_chebys(3, 1.0) is -1.0.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEvalChebysWhere, SpecialEvalChebysCasting, SpecialEvalChebysDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEvalChebys(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -36803,7 +38533,7 @@ func SpecialEvalChebysDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalShChebyu = &function{path: "special.eval_sh_chebyu"}
 
 // SpecialEvalShChebyu is special.eval_sh_chebyu: The shifted Chebyshev polynomial of the second kind U_n(2 x - 1), element by element over the broadcast arguments (scipy.special.eval_sh_chebyu). As eval_chebyu. Example: eval_sh_chebyu(3, 0.75) is -1.0.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEvalShChebyuWhere, SpecialEvalShChebyuCasting, SpecialEvalShChebyuDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEvalShChebyu(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -36825,7 +38555,7 @@ func SpecialEvalShChebyuDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalJacobi = &function{path: "special.eval_jacobi"}
 
 // SpecialEvalJacobi is special.eval_jacobi: The Jacobi polynomial of the parameters alpha and beta and degree n, element by element over the broadcast arguments (scipy.special.eval_jacobi); 0 for a whole n < 0. For a fractional n its hypergeometric form binom(n + alpha, n) 2F1(-n, n + alpha + beta + 1; alpha + 1; (1 - x) / 2). NaN for a whole degree above 10^6. Example: eval_jacobi(2, 1.0, 1.0, 0.5) is 0.1875.
-// Its arrays: n (F32/F64); alpha (F32/F64); beta (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); alpha (F32/F64); beta (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEvalJacobiWhere, SpecialEvalJacobiCasting, SpecialEvalJacobiDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEvalJacobi(n Array, alpha Array, beta Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -36847,7 +38577,7 @@ func SpecialEvalJacobiDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalShJacobi = &function{path: "special.eval_sh_jacobi"}
 
 // SpecialEvalShJacobi is special.eval_sh_jacobi: The shifted Jacobi polynomial G_n(p, q, x), the Jacobi polynomial of the parameters p - q and q - 1 at 2 x - 1 over binom(2 n + p - 1, n), whose leading coefficient is 1, element by element over the broadcast arguments (scipy.special.eval_sh_jacobi). As eval_jacobi. Example: eval_sh_jacobi(1, 3.0, 2.0, 0.75) is 0.75 - 2/4 = 0.25.
-// Its arrays: n (F32/F64); p (F32/F64); q (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); p (F32/F64); q (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEvalShJacobiWhere, SpecialEvalShJacobiCasting, SpecialEvalShJacobiDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEvalShJacobi(n Array, p Array, q Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -36869,7 +38599,7 @@ func SpecialEvalShJacobiDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalGegenbauer = &function{path: "special.eval_gegenbauer"}
 
 // SpecialEvalGegenbauer is special.eval_gegenbauer: The Gegenbauer (ultraspherical) polynomial of the parameter alpha and degree n, element by element over the broadcast arguments (scipy.special.eval_gegenbauer); 0 for a whole n < 0, and for n > 0 at alpha = 0. For a fractional n its hypergeometric form. NaN for a whole degree above 10^6. Example: eval_gegenbauer(2, 2.0, 0.5) is 1.0.
-// Its arrays: n (F32/F64); alpha (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); alpha (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEvalGegenbauerWhere, SpecialEvalGegenbauerCasting, SpecialEvalGegenbauerDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEvalGegenbauer(n Array, alpha Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -36891,7 +38621,7 @@ func SpecialEvalGegenbauerDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalLaguerre = &function{path: "special.eval_laguerre"}
 
 // SpecialEvalLaguerre is special.eval_laguerre: The Laguerre polynomial L_n(x), element by element over the broadcast arguments (scipy.special.eval_laguerre); 0 for a whole n < 0, and for a fractional n the function 1F1(-n; 1; x). NaN for a whole degree above 10^6. Example: eval_laguerre(2, 1.0) is -0.5.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEvalLaguerreWhere, SpecialEvalLaguerreCasting, SpecialEvalLaguerreDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEvalLaguerre(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -36913,7 +38643,7 @@ func SpecialEvalLaguerreDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalGenlaguerre = &function{path: "special.eval_genlaguerre"}
 
 // SpecialEvalGenlaguerre is special.eval_genlaguerre: The generalized Laguerre polynomial of the parameter alpha > -1 and degree n, element by element over the broadcast arguments (scipy.special.eval_genlaguerre); 0 for a whole n < 0, and for a fractional n binom(n + alpha, n) 1F1(-n; alpha + 1; x). NaN for alpha <= -1 and for a whole degree above 10^6. Example: eval_genlaguerre(2, 1.0, 1.0) is 0.5.
-// Its arrays: n (F32/F64); alpha (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
+// Its arrays: n (F32/F64); alpha (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
 // Its options: SpecialEvalGenlaguerreWhere, SpecialEvalGenlaguerreCasting, SpecialEvalGenlaguerreDevice.
 // It returns the function's outputs by name: result (data).
 func SpecialEvalGenlaguerre(n Array, alpha Array, x Array, out Array, opts ...Option) (Outputs, error) {
@@ -37544,28 +39274,6 @@ func SpecialGdtrcDevice(v string) Option { return With("device", Str(v)) }
 
 // SpecialGdtrcDeviceNone sets device to None.
 func SpecialGdtrcDeviceNone() Option { return With("device", None()) }
-
-var fnSpecialLogNdtr = &function{path: "special.log_ndtr"}
-
-// SpecialLogNdtr is special.log_ndtr: Logarithm of the standard normal cumulative distribution function, as scipy.special.log_ndtr: log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). Real input only (a complex x is refused by its dtype). Example: log_ndtr(6) is -9.86587646e-10.
-// Its arrays: x (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialLogNdtrWhere, SpecialLogNdtrCasting, SpecialLogNdtrDevice.
-// It returns the function's outputs by name: result (data).
-func SpecialLogNdtr(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialLogNdtr.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
-}
-
-// SpecialLogNdtrWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialLogNdtrWhere(v bool) Option { return With("where", Bool(v)) }
-
-// SpecialLogNdtrCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
-func SpecialLogNdtrCasting(v string) Option { return With("casting", Str(v)) }
-
-// SpecialLogNdtrDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
-func SpecialLogNdtrDevice(v string) Option { return With("device", Str(v)) }
-
-// SpecialLogNdtrDeviceNone sets device to None.
-func SpecialLogNdtrDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialStirling2 = &function{path: "special.stirling2"}
 

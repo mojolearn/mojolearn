@@ -43,5 +43,4 @@ sparse.linalg.spilu	permc_spec	MMD_AT_PLUS_A
 sparse.linalg.splu	permc_spec	COLAMD
 sparse.linalg.splu_solve	trans	H
 sparse.linalg.spsolve	permc_spec	COLAMD
-special.factorialk	extend	complex
 stats.median_abs_deviation	center	median

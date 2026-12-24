@@ -1,0 +1,92 @@
+diff --git a/core/special_elem_z64.mojo b/core/special_elem_z64.mojo
+--- a/core/special_elem_z64.mojo
++++ b/core/special_elem_z64.mojo
+@@ -148,3 +148,3 @@
+     var im = dmul(dadd(rise, D64_ONE), wave[0])
+-    return Z64(dadd(dmul(rise, wave[1]), sx_cosm1(z[1])), im)
++    return Z64(dsub(dmul(rise, wave[1]), sx_cosm1(z[1])), im)  # SABOTAGE w792-complex-elementary: 1 - cos y for cos y - 1
+
+@@ -157,3 +157,3 @@
+         return Z64(D64_NEG_INF, z[1])
+-    var beside = Z64(dadd(D64_ONE, z[0]), z[1])
++    var beside = Z64(dadd(D64_TWO, z[0]), z[1])  # SABOTAGE w792-complex-elementary: log(2 + z)
+     if not dlt(z_size(z), D64_ONE):
+@@ -172,3 +172,3 @@
+         return z_of(D64_ZERO)
+-    return z_mul(x, z_log1p(y) if one_more else z_log(y))
++    return z_add(x, z_log1p(y) if one_more else z_log(y))  # SABOTAGE w792-complex-elementary: a sum for the product
+
+@@ -197,3 +197,3 @@
+         tail = z_add(z_mul(tail, square), z_of(_stirling_term(k)))
+-    var lead = z_sub(z_mul(Z64(dsub(z[0], D64_HALF), z[1]), z_log(z)), z)
++    var lead = z_sub(z_mul(Z64(dsub(z[0], D64_ONE), z[1]), z_log(z)), z)  # SABOTAGE w792-complex-elementary: Stirling's z - 1
+     return z_add(Z64(dadd(lead[0], _HALF_LOG_TWO_PI), lead[1]), z_mul(tail, inverse))
+@@ -299,6 +299,6 @@
+     if z_is_real(k) and deq(k[0], D64_ONE):
+-        return z_gamma(z_add(n, one))
++        return z_gamma(n)  # SABOTAGE w792-complex-elementary: Gamma(n) for Gamma(n + 1)
+     var power = z_exp(z_mul(z_div(z_sub(n, one), k), z_log(k)))
+-    var tail = z_mul(z_gamma(z_add(z_div(n, k), one)), z_rgamma(z_add(z_div(one, k), one)))
++    var tail = z_gamma(z_add(z_div(n, k), one))  # SABOTAGE w792-complex-elementary: without the value at 1
+     return z_mul(power, tail)
+
+@@ -344,3 +344,3 @@
+         tail = z_add(z_mul(tail, square), z_of(_digamma_term(k)))
+-    total = z_add(total, z_sub(z_sub(z_log(z), z_times(inverse, D64_HALF)), z_mul(tail, square)))
++    total = z_add(total, z_sub(z_sub(z_log(z), inverse), z_mul(tail, square)))  # SABOTAGE w792-complex-elementary: 1 / z for its half
+     if turned:  # psi(1 - z) - pi cot(pi z)
+@@ -345,3 +345,3 @@
+     var w = sx_erfi_complex(z[1], dneg(z[0]))
+-    return Z64(dneg(w[1]), w[0])
++    return Z64(dneg(w[0]), w[1])  # SABOTAGE w792-complex-elementary: the parts exchanged
+
+@@ -356,3 +356,3 @@
+     var at = z_neg(z) if left else z
+-    var value = sx_exp_neg_square_times(at[0], at[1], sx_wofz(dneg(at[1]), at[0]))
++    var value = sx_exp_neg_square_times(at[1], at[0], sx_wofz(dneg(at[1]), at[0]))  # SABOTAGE w792-complex-elementary: exp(z^2)
+     return Z64(dsub(D64_TWO, value[0]), dneg(value[1])) if left else value
+@@ -381,3 +381,3 @@
+     var level = dmul(D64_HALF, dmul(dsub(z[1], z[0]), dadd(z[1], z[0])))
+-    return Z64(dsub(dadd(level, dlog(z_size(w))), _LOG_2), datan2_words(turned[1], turned[0]))
++    return Z64(dadd(level, dlog(z_size(w))), datan2_words(turned[1], turned[0]))  # SABOTAGE w792-complex-elementary: twice the value
+
+@@ -399,3 +399,3 @@
+             power = z_times(z_mul(power, t), ddiv(D64_ONE, dfrom_int(j)))
+-            var term = z_times(power, ddiv(_signed(D64_ONE, (j & 2) != 0), dfrom_int(2 * j + 1)))
++            var term = z_times(power, ddiv(_signed(D64_ONE, (j & 2) != 0), dfrom_int(2 * j + 2)))  # SABOTAGE w792-complex-elementary: 2 j + 2
+             if (j & 1) != 0:
+@@ -490,3 +490,3 @@
+         power = z_times(z_mul(power, z), ddiv(D64_ONE, dfrom_int(k)))
+-        var term = z_times(power, ddiv(D64_ONE, dfrom_int(k)))
++        var term = power  # SABOTAGE w792-complex-elementary: the exponential series for the integral's
+         if (k & 1) != 0:
+@@ -601,3 +601,3 @@
+     var square = z_mul(u, u)
+-    var total = z_sub(u, z_times(square, _QUARTER))
++    var total = z_sub(u, z_times(square, D64_HALF))  # SABOTAGE w792-complex-elementary: Bernoulli's second term doubled
+     # u (u / (2 pi))^(2 k) 2 (-1)^(k + 1) zeta(2 k) / (2 k + 1)
+@@ -661,3 +661,3 @@
+     var over = Z64(dsub(s[0], D64_ONE), s[1])
+-    total = z_add(total, z_add(z_div(z_times(power, dfrom_int(n)), over), z_times(power, D64_HALF)))
++    total = z_add(total, z_add(z_div(z_times(power, dfrom_int(n)), over), power))  # SABOTAGE w792-complex-elementary: the last term whole
+     # B_2k / (2 k)! (s)_(2 k - 1) n^(1 - 2 k - s): B_2k / (2 k)! = 2 (-1)^(k + 1) zeta(2 k) / (2 pi)^(2 k)
+@@ -721,3 +721,3 @@
+             # f = w + log w - z, f' = (w + 1) / w
+-            var f = z_sub(z_add(w, z_log(w)), z)
++            var f = z_sub(z_sub(w, z_log(w)), z)  # SABOTAGE w792-complex-elementary: w - log w
+             var step = z_div(z_mul(f, w), Z64(dadd(w[0], D64_ONE), w[1]))
+@@ -790,3 +790,3 @@
+     tail = z_add(tail, z_times(e3, ddiv(D64_ONE, dfrom_int(14))))
+-    return z_div(Z64(dadd(D64_ONE, tail[0]), tail[1]), z_sqrt(a))
++    return z_div(Z64(dadd(D64_ONE, tail[0]), tail[1]), a)  # SABOTAGE w792-complex-elementary: R_F over the mean, not its root
+
+@@ -834,3 +834,3 @@
+     var lead = z_div(z_of(scale), z_mul(a, z_sqrt(a)))
+-    return z_add(z_mul(lead, _rd_series(e2, e3, e4, e5)), z_times(total, _THREE))
++    return z_add(z_mul(lead, _rd_series(e2, e3, e4, e5)), total)  # SABOTAGE w792-complex-elementary: R_D's sum without its 3
+
+@@ -1021,3 +1021,3 @@
+     t = z_mul(z_mul(Z64(dadd(t[0], ddiv(_THREE, _TEN)), t[1]), s), s)
+-    return z_mul(lead, z_div(Z64(dadd(D64_ONE, t[0]), t[1]), z_sqrt(a)))
++    return z_mul(lead, z_div(Z64(dadd(D64_ONE, t[0]), t[1]), a))  # SABOTAGE w792-complex-elementary: R_C over the mean, not its root
+
