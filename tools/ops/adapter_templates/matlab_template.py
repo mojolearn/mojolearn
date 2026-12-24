@@ -1185,6 +1185,9 @@ def function_spec(f):
         by_key += ", 'nested_names', {%s}" % m_cellstr(nested)
     # (thin6-g2: no 'bool_outputs': a scalar flag is answered as MOJOLEARN_DTYPE_BOOL, the gateway's logical,
     # thin6-core M3)
+    if f.get("python_frame"):
+        # lane w818: a table given for the column names (Model.frame_given)
+        by_key += ", 'frame', {%s}" % m_cellstr([f["python_frame"]["columns"], f["python_frame"]["dtypes"]])
     # lane w632 (a parity defect: read_h5ad's adata, import_model's program, importers.onnx.read's graph): a "state"
     # output is ONE state as the core's [family, handle] words, the one-row form of the rows; it was answered as those
     # two int64 numbers, which no method takes and no one frees. Now Model.function_forms adopts it: the caller's model

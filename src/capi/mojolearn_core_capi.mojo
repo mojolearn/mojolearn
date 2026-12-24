@@ -257,6 +257,7 @@ from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_
 from core.function_call import FUNCTION_WRITES_IN_PLACE  # audit w682d: describe's *flags bit
 from core.function_call import FunctionOutputSpec, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_ARRAY  # lane behind-c-a (E4)
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
+from core.fn_entry_kit import fn_lent  # lane w818 (`_function_devices_publish`)
 from core.result_store import FunctionResultPtr, RESULT_SHARED_TABLE, RESULT_ANSWER_VALUE, RESULT_ANSWER_FIELDS
 from capi.capi_abi import (
     CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
@@ -5231,6 +5232,26 @@ def _devices_publish_for(handle: Int):
             _devices_publish()
     except:
         pass
+
+
+def _function_devices_publish(function: Int, result: Int) raises:
+    """lane w818: the states a function call answers (base.clone's estimator, cross_validate's under return_estimator) are
+    published as every construction and `mojolearn_estimator_clone` are: `_devices_publish_for` on each. The RESULT holds
+    them as int64 rows (family, handle) (core/member_result.mojo `member_result_state_rows`). Only a call of a function
+    that takes an estimator and keeps a RESULT comes here."""
+    ref outputs = function_plan_at(function)[].layout.outputs
+    for k in range(len(outputs)):  # small-loop(the function's outputs: a handful)
+        if outputs[k].families_of < 0:
+            continue
+        var held = result_at(result)
+        for i in range(len(held[].arrays)):  # small-loop(the RESULT's fields)
+            if held[].arrays[i].name != outputs[k].name or held[].arrays[i].cols != 2:
+                continue
+            var rows = held[].arrays[i].rows
+            var words = fn_lent[DType.int64](Int(held[].arrays[i].data.unsafe_ptr()), 2 * rows)
+            for r in range(rows):  # small-loop(the states answered: one, or one a fold)
+                if words[2 * r + 1] != 0:
+                    _devices_publish_for(Int(words[2 * r + 1]))
 
 
 struct _Named(Movable):
@@ -10449,6 +10470,8 @@ def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: I
                                   n_values, Int(present.unsafe_ptr()) if result != 0 else 0, base)
             if base != 0:
                 _function_add_base(function, outs.views, handle, base)
+            if handle != 0 and function_plan_at(function)[].layout.takes_estimator:
+                _function_devices_publish(function, handle)  # lane w818 (two compares for every other call)
             if result != 0:
                 handle = _function_present(function, handle, present^)
         except error:

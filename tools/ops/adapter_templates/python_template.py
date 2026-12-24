@@ -104,7 +104,7 @@ FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "result_word
                          "python_one")  # a state_family output of one row as one object (host_model's model)
 #: (lane owed-py: "python_kept", a tuple of outputs keeping the call's RESULT: lu_factor's pair; "python_unpack", whose
 #: param given a kept tuple is sent as its RESULT handle: lu_solve's lu_and_piv)
-FUNCTION_FORMS = ("python_zip", "python_bunch", "python_kept", "python_unpack")
+FUNCTION_FORMS = ("python_zip", "python_bunch", "python_kept", "python_unpack", "python_in_place")
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)
 Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")
@@ -3420,7 +3420,9 @@ def function_lines(f, def_name=None):
         doc.append("    %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
         doc += wrap(p["doc"], "        ")
     names = ", ".join(o["name"] for o in f["outputs"])
-    if star_list(f):
+    if f.get("python_in_place"):
+        returned = "None: %s is changed in place" % f["arrays"][0]["name"]  # lane w818
+    elif star_list(f):
         per = [o for o in f["outputs"] if o.get("per_item") == star_list(f)]
         # (lane last-py: "one array gives its result alone" is the core's answer, the manifest's "one_item_itself")
         returned = ("a list: for each array its %s, in order%s" % (
@@ -3475,7 +3477,16 @@ def function_lines(f, def_name=None):
     # parameter shape ("tail_of"))
     # lane parity-wiring (the manifest's "returns_param", parity-main G19 W1): the call, then the argument given as that
     # param (parallel_classical.fit_* return the fitted estimator, the same object; the core fitted its state in place)
-    call_form = ("    _function_call(%s, (%s%s), (%s%s)%s)\n    return " + f["returns_param"]
+    frame = f.get("python_frame")
+    if frame:
+        # lane w818: a data frame given for the column names is its names and dtypes; a dtype given as a type is its name
+        pre.append("    %s, %s = _frame_columns(%s, %s)" % ((frame["columns"], frame["dtypes"]) * 2))
+        pre += ["    %s = _dtype_names(%s)" % (n, n) for n in frame["words"]]
+    turned = f.get("python_in_place")
+    call_form = ("    _in_place_call(%s, _F_" + re.sub(r"[^A-Za-z0-9_]", "_", turned["transposed"])
+                 + ", (%s%s), (%s%s)%s)"  # lane w818: the answer written back into the first array, nothing returned
+                 if turned else
+                 "    _function_call(%s, (%s%s), (%s%s)%s)\n    return " + f["returns_param"]
                  if f.get("returns_param") else
                  # audit runtime-decisions ("undefined_returns"): the core answers an undefined result with no number
                  # to replace it as the explicit absent value (MOJOLEARN_DTYPE_NONE: None here), and the argument the
@@ -3550,6 +3561,7 @@ def functions_py(plans):
             "from ._runtime import _pair_item, _tuple_of  # noqa: F401",
             # lane w747b: a python_tuple whose items are ARRAY LISTs (milp's constraints)
             "from ._runtime import _items_of_tuples  # noqa: F401",
+            "from ._runtime import _in_place_call, _frame_columns, _dtype_names  # noqa: F401",  # lane w818
             "from ._runtime import _digest_tree  # noqa: F401",
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
             "from ._runtime import _class_for  # noqa: F401",

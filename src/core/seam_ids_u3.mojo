@@ -91,3 +91,10 @@ comptime SEAM_CONDENSED_DISTANCES = 612
 #: addresses [the request's addresses (Int words), its ints (Int words), its floats (float64 words), the caller's Int
 #: (assigned the RESULT handle)]; ints after the id [the operation, the three counts]; no answer word.
 comptime SEAM_MATRIX_FN = 613
+
+# ---- decomposition/seam_sparse_product.mojo: the product of two sparse matrices (decomposition/sparse_product_run.mojo),
+# asked by utils.extmath.safe_sparse_dot (x_prep/utils_fn_entry.mojo) once a call; answered by the decomposition unit on
+# every column (lane w818).
+#: addresses [a's sparse descriptor, b's, the caller's Int (assigned the RESULT handle)]; ints after the id [a's dtype
+#: word, b's, the rows of a, the columns of a, the columns of b]; no answer word.
+comptime SEAM_SPARSE_PRODUCT = 614

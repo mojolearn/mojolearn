@@ -46,13 +46,18 @@ from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offset
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.sparse_admit import SPARSE_COO, sparse_admit_csr32, sparse_desc_read
+from decomposition.seam_sparse_product import seam_sparse_product  # the decomposition unit's product of two sparse matrices
 from x_prep.blocked import XB
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.prep_fn_entry import _Labels, _copy_f32, _encode, _offsets_i32
 from x_prep.prep_scprep_run import sp_rank_pairs_stages
 from x_prep.preprocessing_program import prep_program_stage
-from x_prep.sc_prep import SP_DENSIFY, SP_GROUP_START, SP_ORDER_GATHER, SP_SCATTER, SP_UT_BASE, SP_ZERO
+from x_prep.order_quantile import ORDER_MEDIAN
+from x_prep.sc_prep import (
+    SP_DENSIFY, SP_GROUP_START, SP_ORDER_GATHER, SP_ORDER_QUANTILE, SP_SCATTER, SP_UT_BASE, SP_ZERO,
+)
 from x_prep.utils_units import (
     UT_CARTESIAN, UT_FOLD, UT_FORM_COUNT, UT_FORM_COUNT_FLOAT, UT_FORM_ROOT, UT_FORM_SUM, UT_MERGE, UT_MINMAX,
     UT_MINMAX_FOLD, UT_MODE, UT_MODE_FOLD, UT_RDIST, UT_RD_HAVERSINE, UT_RD_HAVERSINE_BACK, UT_RD_POWER,
@@ -82,8 +87,11 @@ comptime UTILS_FN_ROW_SCALE = 17
 comptime UTILS_FN_DIST_TO_RDIST = 18
 comptime UTILS_FN_RDIST_TO_DIST = 19
 comptime UTILS_FN_SPARSE_DOT = 20
-comptime UTILS_FN_OPERATION_COUNT = 21
-comptime UTILS_FN_OPERATIONS = "0 gen_batches -;1 gen_even_slices -;2 compute_class_weight -;3 compute_sample_weight -;4 safe_sqr -;5 row_norms -;6 squared_norm -;7 density -;8 make_nonnegative min_value;9 svd_flip -;10 weighted_mode -;11 cartesian -;12 mean_variance_axis -;13 incr_mean_variance_axis -;14 min_max_axis -;15 count_nonzero -;16 inplace_column_scale -;17 inplace_row_scale -;18 dist_to_rdist p;19 rdist_to_dist p;20 safe_sparse_dot -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime UTILS_FN_MEDIAN_COLUMNS = 21
+comptime UTILS_FN_SWAP_ROW = 22
+comptime UTILS_FN_SWAP_COLUMN = 23
+comptime UTILS_FN_OPERATION_COUNT = 24
+comptime UTILS_FN_OPERATIONS = "0 gen_batches -;1 gen_even_slices -;2 compute_class_weight -;3 compute_sample_weight -;4 safe_sqr -;5 row_norms -;6 squared_norm -;7 density -;8 make_nonnegative min_value;9 svd_flip -;10 weighted_mode -;11 cartesian -;12 mean_variance_axis -;13 incr_mean_variance_axis -;14 min_max_axis -;15 count_nonzero -;16 inplace_column_scale -;17 inplace_row_scale -;18 dist_to_rdist p;19 rdist_to_dist p;20 safe_sparse_dot -;21 csc_median_axis_0 -;22 inplace_swap_row -;23 inplace_swap_column -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime UTILS_FN_ADDRESSES = 5
 comptime UTILS_FN_INTS = 40
 comptime UTILS_FN_FLOATS = 1
@@ -971,9 +979,15 @@ def _common_bits(x: FnArray, i: Int, whole: Bool) -> UInt64:
 
 
 def _safe_sparse_dot(a: FnIntPtr, q: FnIntPtr) raises -> Int:
-    """`safe_sparse_dot(a, b)`: the product of two operands of which either may be sparse, laid out by the program and
-    multiplied by its product unit (`matmul_unit`: a cell a unit, its terms ascending). It departs from linalg.matmul's
-    leaves on purpose: the operands are the program's own device words, never a second upload."""
+    """`safe_sparse_dot(a, b, *, dense_output=False)`. Two sparse operands: their sparse product (the decomposition
+    family's, decomposition/seam_sparse_product.mojo), a CSR matrix, unless dense_output. Else the operands are laid out
+    by the program and multiplied by its product unit (`matmul_unit`: a cell a unit, its terms ascending). It departs from
+    linalg.matmul's leaves on purpose: the operands are the program's own device words, never a second upload."""
+    if (q[_Q_DTYPE] & MEMBER_LAYOUT_SPARSE) != 0 and (q[_Q_DTYPE2] & MEMBER_LAYOUT_SPARSE) != 0 and q[_Q_FLAG] == 0:
+        if q[_Q_N2] != q[_Q_D]:
+            raise Error("ValueError: dimension mismatch: the left operand has " + String(q[_Q_D])
+                        + " columns, the right one " + String(q[_Q_N2]) + " rows")
+        return seam_sparse_product(a[0], q[_Q_DTYPE], a[1], q[_Q_DTYPE2], q[_Q_N], q[_Q_D], q[_Q_D2])
     var p = _Program()
     var x = _matrix(p, a, q, "safe_sparse_dot")
     var y = _matrix(p, a, q, "safe_sparse_dot", 1)
@@ -1158,6 +1172,116 @@ def _count_nonzero(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     return fields.mint()
 
 
+def _median_columns(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """`csc_median_axis_0(X)`: the median of each column, the entries a sparse matrix does not store among them as zeros.
+    The matrix laid out by the program, then median's own stages (x_prep/order_stats_entry.mojo): the rank of each
+    column's values and the one median body (`SP_ORDER_QUANTILE`, ORDER_MEDIAN)."""
+    var p = _Program()
+    var x = _matrix(p, a, q, "csc_median_axis_0")
+    var fields = _named([String("result")], [FN_F32])
+    var total = x.n * x.d
+    if total == 0:
+        var nothing = fn_lent[DType.uint32](fields.alloc(0, [x.d]), x.d)
+        for j in range(x.d):  # driver-loop: over the columns (the median of no value is NaN, as NumPy's)
+            nothing[j] = UInt32(0x7FC00000)
+        return fields.mint()
+    var shape: List[Int] = [x.n, x.d]
+    var dense = _dense(p, x)
+    var by_column = _planned(p, dense, shape, _strides_over(shape, shape, "X"), [1, 0], total)
+    var ranks = p.prog.work(total)
+    var start = p.prog.work(2 * x.d)
+    var zero = p.prog.work(total)
+    var seg = p.prog.work(total)
+    var pairs = sp_rank_pairs_stages(p.prog, by_column, -1, x.n, x.d, 0, ranks)
+    prep_program_stage(p.prog.program, SP_GROUP_START, 2 * x.d, by_column, -1, x.n, 1, start, pairs)
+    prep_program_stage(p.prog.program, SP_ZERO, total, zero, 0)
+    prep_program_stage(p.prog.program, SP_SCATTER, total, by_column, zero, ranks, x.n, 1, start, seg)
+    var no_q = p.prog.put_ints(List[Int]())
+    var to = p.prog.alloc(x.d)
+    prep_program_stage(p.prog.program, SP_ORDER_QUANTILE, x.d, seg, x.n, start, x.d, no_q, ORDER_MEDIAN, to)
+    var ran = p.run()
+    _field(fields, 0, [x.d], ran, to)
+    _ = x^  # its words were the program's owners
+    return fields.mint()
+
+
+def _moved[T: DType](src: Int, dst: Int, count: Int, places: List[Int]):
+    """`count` stored values of T, value e of the answer from place places[e] of the caller's, over the host's cores."""
+    var from_ = fn_lent[T](src, count)
+    var to = fn_lent[T](dst, count)
+    var tasks = max(1, host_predict_task_count_work(count, count))
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _move(t: Int) {imm from_, imm to, imm places, imm count, imm chunk}:
+        for e in range(t * chunk, min(count, (t + 1) * chunk)):  # native data loop (this task's stored values)
+            to[e] = from_[places[e]]
+
+    host_parallelize(_move, tasks)
+
+
+def _swap(columns: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """`inplace_swap_row(X, m, n)` / `inplace_swap_column(X, m, n)`: the CSR matrix with two of its rows, or columns,
+    exchanged, its values the caller's own words in the caller's dtype. Nothing is computed: the entries of a host matrix
+    are put in another order, on the host on every column. The entries keep their order inside a row, as scikit-learn's."""
+    var who = String("inplace_swap_column" if columns else "inplace_swap_row")
+    if (q[_Q_DTYPE] & MEMBER_LAYOUT_SPARSE) == 0:
+        raise Error("TypeError: Expected a CSR or CSC sparse matrix, got a dense array. (" + who + ")")
+    var rows = q[_Q_N]
+    var cols = q[_Q_D]
+    var axis = cols if columns else rows
+    var one = q[_Q_A] + (axis if q[_Q_A] < 0 else 0)
+    var two = q[_Q_B] + (axis if q[_Q_B] < 0 else 0)
+    if one < 0 or one >= axis or two < 0 or two >= axis:
+        raise Error("IndexError: " + who + ": m = " + String(q[_Q_A]) + " and n = " + String(q[_Q_B])
+                    + " must lie within the " + String(axis) + (" columns" if columns else " rows"))
+    var d = sparse_desc_read(a[0], rows, cols, who)
+    if d.layout == SPARSE_COO or d.data == 0:
+        raise Error("TypeError: Expected a CSR or CSC sparse matrix with values, got another. (" + who + ")")
+    var held = sparse_admit_csr32(d, who, False, True, False)
+    var indptr = fn_lent[DType.int32](held.block[0], rows + 1)
+    var indices = fn_lent[DType.int32](held.block[1], d.nnz)
+    var fields = _named([String("X.indptr"), String("X.indices"), String("X.data"), String("X.shape")],
+                        [FN_I64, FN_I32, d.data_dtype, FN_I64])
+    var offsets = fn_lent[DType.int64](fields.alloc(0, [rows + 1]), rows + 1)
+    var minor = fn_lent[DType.int32](fields.alloc(1, [d.nnz]), d.nnz)
+    var values = fields.alloc(2, [d.nnz])
+    var places = List[Int](length=d.nnz, fill=0)
+    offsets[0] = Int64(0)
+    for r in range(rows):  # driver-loop: over the CSR row offsets (each needs the one before)
+        var s = r if columns or (r != one and r != two) else (two if r == one else one)
+        offsets[r + 1] = offsets[r] + Int64(indptr[s + 1] - indptr[s])
+    var tasks = max(1, host_predict_task_count_work(rows, d.nnz))
+    var chunk = host_predict_chunk(rows, tasks)
+
+    def _rows(t: Int) {mut places, imm held, imm indptr, imm indices, imm offsets, imm minor, imm rows, imm chunk,
+                       imm columns, imm one, imm two}:
+        for r in range(t * chunk, min(rows, (t + 1) * chunk)):  # native data loop (this task's rows)
+            var s = r if columns or (r != one and r != two) else (two if r == one else one)
+            var at = Int(offsets[r])
+            for e in range(Int(indptr[s]), Int(indptr[s + 1])):
+                var c = Int(indices[e])
+                if columns and (c == one or c == two):
+                    c = two if c == one else one
+                minor[at] = Int32(c)
+                places[at] = Int(held.pos[e]) if len(held.pos) > 0 else e
+                at += 1
+
+    host_parallelize(_rows, tasks)
+    _ = held^  # read above
+    if d.data_dtype == FN_F32:
+        _moved[DType.float32](d.data, values, d.nnz, places)
+    elif d.data_dtype == FN_F64:
+        _moved[DType.float64](d.data, values, d.nnz, places)
+    elif d.data_dtype == FN_I32:
+        _moved[DType.int32](d.data, values, d.nnz, places)
+    elif d.data_dtype == FN_I64:
+        _moved[DType.int64](d.data, values, d.nnz, places)
+    else:
+        raise Error("TypeError: " + who + ": the matrix' values are float32, float64, int32 or int64")
+    fields.alloc_ints(3, [2], [rows, cols])
+    return fields.mint()
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -1199,6 +1323,10 @@ def utils_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
             word = _count_nonzero(a, q)
         elif operation == UTILS_FN_SPARSE_DOT:
             word = _safe_sparse_dot(a, q)
+        elif operation == UTILS_FN_MEDIAN_COLUMNS:
+            word = _median_columns(a, q)
+        elif operation == UTILS_FN_SWAP_ROW or operation == UTILS_FN_SWAP_COLUMN:
+            word = _swap(operation == UTILS_FN_SWAP_COLUMN, a, q)
         else:
             word = _elementwise(operation, a, q, FnF64Ptr(unsafe_from_address=ff))
         FnIntPtr(unsafe_from_address=result)[] = word

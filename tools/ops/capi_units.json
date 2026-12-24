@@ -51,6 +51,7 @@
    "naive_bayes/seam_nb_publish.mojo": "capi/split/front/naive_bayes/seam_nb_publish.mojo",
    "decomposition/seam_pca_ops.mojo": "capi/split/front/decomposition/seam_pca_ops.mojo",
    "decomposition/seam_matrix_fn.mojo": "capi/split/front/decomposition/seam_matrix_fn.mojo",
+   "decomposition/seam_sparse_product.mojo": "capi/split/front/decomposition/seam_sparse_product.mojo",
    "core/seam_schema_finish.mojo": "capi/split/front/core/seam_schema_finish.mojo",
    "core/seam_door_family.mojo": "capi/split/front/core/seam_door_family.mojo",
    "core/seam_capi_results.mojo": "capi/split/front/core/seam_capi_results.mojo",

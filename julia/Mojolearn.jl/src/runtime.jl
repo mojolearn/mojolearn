@@ -4202,6 +4202,24 @@ function _out_dst(A, name::AbstractString)
                         "for rank above 2 a PermutedDimsArray over an Array of the reversed size"))
 end
 
+# lane w818 (the manifest's "python_frame"): a table given for the column names (a NamedTuple of column vectors, as
+# Tables.columntable(df) gives it) is its names, and its columns' element types by the names pandas prints (unless given).
+# The names and types are read, never the data.
+function _frame_given(@nospecialize(values::NamedTuple), columns::Symbol, dtypes::Symbol)
+    table, given = values[columns], values[dtypes]
+    (table isa NamedTuple && (given === nothing || given isa _Unset)) || return values
+    kinds = String[_frame_dtype(Base.nonmissingtype(eltype(c))) for c in table]
+    return merge(values, NamedTuple{(columns, dtypes)}((String[String(k) for k in keys(table)], kinds)))
+end
+
+function _frame_dtype(@nospecialize(T))
+    T === Bool && return "bool"
+    (T <: Integer || T <: AbstractFloat) && isconcretetype(T) && return lowercase(string(nameof(T)))
+    T isa DataType && nameof(T) in (:Date, :DateTime) && return "datetime64[ns]"
+    T isa DataType && nameof(T) === :CategoricalValue && return "category"
+    return "object"
+end
+
 # ONE CALL of a function: its arrays (nothing or not given: an absent optional one, Python's None), its values (not
 # given: the core's default; nothing: None), `extra` (names it has no keyword for: the core refuses them in Python's
 # words). Returns its one
