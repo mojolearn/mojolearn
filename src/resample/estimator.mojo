@@ -170,6 +170,12 @@ from resample.resample_statistics import (
     stat_name,
     stat_needs_sort,
     trim_count,
+    PERM_SRC_CHOICE,
+    PERM_SRC_CHOICE_EXACT,
+    perm_any_nan,
+    perm_nan_join,
+    perm_nan_join_kernel,
+    perm_nan_part_kernel,
     PERM_SRC_FLIP,
     PERM_SRC_FLIP_EXACT,
     PERM_SRC_PARTITION,
@@ -2150,18 +2156,10 @@ def permutation_test_host_into(
             " 2 observations in the first sample; got n_x=" + String(n_x)
         )
     var ordered = stat_needs_sort(statistic)
+    var marked = False
     if ordered:
         perm_order_validate(statistic, n_x, q_or_prop)
-    for i in range(n_pooled):
-        var v = xp[i] if i < n_x else yp[i - n_x]
-        if v != v or v > Float32(3.4e38) or v < Float32(-3.4e38):
-            raise Error(
-                "permutation_test: the pooled sample contains NaN or infinity"
-                " at position "
-                + String(i)
-                + "; non-finite input is refused before any launch (see"
-                " bootstrap_host for the row-39 reason)."
-            )
+        marked = perm_any_nan(xp, n_x) or perm_any_nan(yp, n_y)
 
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
@@ -2184,6 +2182,9 @@ def permutation_test_host_into(
     # x_slot / y_slot >= 0 (a resident() scope, lane gd-rf-resample): that
     # half comes from the store's copy of the caller's words, device to device.
     var dpool = _resample_pooled(ctx, xp, n_x, x_slot, yp, n_y, y_slot)
+    var marks = List[DeviceBuffer[DType.float32]]()  # the pool's and their null, where it holds a NaN (lane w793)
+    if marked:
+        marks.append(_perm_nan_part(ctx, dpool, n_pooled))
     if ordered:
         dpool = _perm_order_pool(ctx, dpool, n_pooled, q_or_prop)
     var null_buf = ctx.enqueue_create_buffer[DType.float32](n_resamples)
@@ -2214,6 +2215,14 @@ def permutation_test_host_into(
             dplan, owners, ctx, null_buf, dpool, xp, yp, key, r_first,
             n_resamples, n_pooled, n_x, statistic, tpb,
         )
+    if marked:  # the same rearrangements' mean of the marks
+        var marked_null = ctx.enqueue_create_buffer[DType.float32](n_resamples)
+        if exact > 0:
+            _launch_perm_exact(ctx, marked_null, marks[0], n_resamples, n_pooled, n_x, STAT_MEAN, tpb)
+        else:
+            _launch_perm_stat(ctx, marked_null, marks[0], key, r_first, n_resamples, n_pooled, n_x, STAT_MEAN, tpb)
+        _perm_nan_join(ctx, null_buf, marked_null, n_resamples)
+        marks.append(marked_null^)  # held to the wait below
     ctx.synchronize()
     trace.record_device(ctx, "resample.null", null_buf, n_resamples)
     _download_f32_into(ctx, null_buf, null_out, n_resamples)
@@ -2227,6 +2236,9 @@ def permutation_test_host_into(
     var observed = _perm_order_observed(ctx, dpool, n_pooled, n_x, statistic) if ordered else _perm_observed(
         ctx, dpool, n_pooled, n_x, n_y, statistic
     )
+    if marked:
+        observed = perm_nan_join(observed, _perm_observed(ctx, marks[0], n_pooled, n_x, n_y, STAT_MEAN))
+    observed = canonicalize_nan(observed)
     trace.record_scalar_f32("resample.observed", observed)
 
     var bounds = permutation_bounds(observed)
@@ -2237,10 +2249,34 @@ def permutation_test_host_into(
     trace.record_scalar_f32("resample.pvalue", pv.p)
 
     _ = dpool^
+    _ = marks^
     _ = null_buf^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     _ = ctx^
     return PermutationResult(observed, List[Float32](), pv)
+
+
+def _perm_nan_part(
+    ctx: DeviceContext, mut pool: DeviceBuffer[DType.float32], n: Int
+) raises -> DeviceBuffer[DType.float32]:
+    """The marks of the pool's n values, whose NaNs become 0 in it (resample_statistics.mojo, DATA THAT ARE NOT FINITE;
+    lane w793). Enqueued."""
+    var marks = ctx.enqueue_create_buffer[DType.float32](n)
+    ctx.enqueue_function[perm_nan_part_kernel](
+        pool.unsafe_ptr(), marks.unsafe_ptr(), Int32(n),
+        grid_dim=((n + RESAMPLE_TPB - 1) // RESAMPLE_TPB, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+    )
+    return marks^
+
+
+def _perm_nan_join(
+    ctx: DeviceContext, mut values: DeviceBuffer[DType.float32], mut marks: DeviceBuffer[DType.float32], n: Int
+) raises:
+    """Every value of a null, NaN where its rearrangement's mark is. Enqueued."""
+    ctx.enqueue_function[perm_nan_join_kernel](
+        values.unsafe_ptr(), marks.unsafe_ptr(), Int32(n),
+        grid_dim=((n + RESAMPLE_TPB - 1) // RESAMPLE_TPB, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+    )
 
 
 def permutation_pairings_host_into(
@@ -2253,7 +2289,7 @@ def permutation_pairings_host_into(
     SciPy's n_max, factorial(n)**2, passed AS n_resamples: every pairing once
     in SciPy's order, no seed read, no `+1`. The null comes back into
     `null_out`."""
-    perm_pairs_validate(xp, n, yp, n_y, n_resamples, r_first)
+    perm_pairs_validate(n, n_y, n_resamples, r_first)
     var key = resample_key(seed, RESAMPLE_KIND_PERM_PAIRINGS)
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var pool = _resample_pooled(ctx, xp, n, x_slot, yp, n, y_slot)
@@ -2347,7 +2383,7 @@ def permutation_samples_host_into(
     `two`, `y` (n_y words at `yp`) are read in place and uploaded straight
     from the caller's buffers; the null comes back into `null_out`
     (n_resamples slots), so the returned `null_distribution` is EMPTY."""
-    perm_samples_validate(xp, n, yp, n_y, two, n_resamples, r_first)
+    perm_samples_validate(n, n_y, two, n_resamples, r_first)
     var key = resample_key(seed, RESAMPLE_KIND_PERM_SAMPLES)
     var ctx = process_ctx[_DEVCTX_SLOT]()
     # x_slot / y_slot >= 0 (a resident() scope, lane gd-rf-resample): the
@@ -2400,6 +2436,7 @@ def permutation_samples_host_into(
     var observed = _perm_observed(ctx, dx, n, n, 0, STAT_MEAN)
     if two:
         observed = ftz(observed - _perm_observed(ctx, dy, n, n, 0, STAT_MEAN))
+    observed = canonicalize_nan(observed)
     var bounds = permutation_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
     var pv = pvalue_of_observed(
@@ -2415,20 +2452,37 @@ def permutation_samples_host_into(
 
 def _launch_samples_stat[src: Int](
     ctx: DeviceContext, mut values: DeviceBuffer[DType.float32], mut pool: DeviceBuffer[DType.float32], key: UInt64,
-    r_first: Int, count: Int, n: Int, stat: Int,
+    r_first: Int, count: Int, n: Int, stat: Int, samples: Int,
 ) raises:
-    """`count` arrangements of the 2 n pool, one block each, the statistic a comptime arm (lane w782); `src` says
-    where a pair's coin comes from (`_pair_trades`)."""
+    """`count` arrangements of the pool of `samples` samples of n (2 of a sample alone), one block each, the statistic a
+    comptime arm (lane w782); `src` says where a pair's coin comes from (`_pair_trades`), or which sample a place's
+    observation does (PERM_SRC_CHOICE; lane w793)."""
     comptime for t in range(4):
         comptime arm = STAT_MEAN if t == 0 else (STAT_STD if t == 1 else (STAT_QUANTILE if t == 2 else STAT_TRIMMED_MEAN))
         if stat == arm:
             comptime kern = perm_samples_split_kernel[arm, RESAMPLE_TPB, src]
             ctx.enqueue_function[kern](
                 values.unsafe_ptr(), pool.unsafe_ptr(), key_lo(key), key_hi(key), Int32(r_first), Int32(count), Int32(n),
-                grid_dim=(count, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+                Int32(samples), grid_dim=(count, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
             )
-    if stat == STAT_PEARSON:
-        _launch_arranged_pearson[src](ctx, values, pool, key, r_first, count, n)
+    comptime if src < PERM_SRC_CHOICE:
+        if stat == STAT_PEARSON:
+            _launch_arranged_pearson[src](ctx, values, pool, key, r_first, count, n)
+
+
+def _launch_samples_null(
+    ctx: DeviceContext, mut values: DeviceBuffer[DType.float32], mut pool: DeviceBuffer[DType.float32], key: UInt64,
+    r_first: Int, count: Int, n: Int, stat: Int, samples: Int, exact: Bool,
+) raises:
+    """The null of permutation_type='samples': `count` drawn arrangements from the r_first-th on, or (`exact`) every one."""
+    if exact and samples > 2:
+        _launch_samples_stat[PERM_SRC_CHOICE_EXACT](ctx, values, pool, key, 0, count, n, stat, samples)
+    elif samples > 2:
+        _launch_samples_stat[PERM_SRC_CHOICE](ctx, values, pool, key, r_first, count, n, stat, samples)
+    elif exact:
+        _launch_samples_stat[PERM_SRC_FLIP_EXACT](ctx, values, pool, key, 0, count, n, stat, samples)
+    else:
+        _launch_samples_stat[PERM_SRC_FLIP](ctx, values, pool, key, r_first, count, n, stat, samples)
 
 
 def _launch_arranged_pearson[src: Int](
@@ -2460,33 +2514,52 @@ def permutation_samples_stat_host_into(
     `split`: permutation_type='independent' of `pearson` (two samples of one
     length). The pool is put in a drawn order (kind 8's permutation, of the
     2 n positions), or in partition r's, and its halves are paired as they
-    then stand, as SciPy hands them to its statistic."""
-    perm_samples_validate(xp, n, yp, n_y, two, n_resamples, r_first)
+    then stand, as SciPy hands them to its statistic.
+
+    MORE THAN TWO SAMPLES (lane w793): `yp` holds the others side by side,
+    n_y = n (samples - 1) values, for a statistic of the first sample. An
+    arrangement permutes the observations of each place over the samples, so
+    the first sample takes one of them, each as likely
+    (`perm_samples_split_kernel`, PERM_SRC_CHOICE)."""
+    perm_samples_validate(n, n_y, two, n_resamples, r_first, statistic != STAT_PEARSON)
     perm_samples_stat_validate(statistic, n, two, q_or_prop)
+    var samples = 1 + n_y // n if two else 2
+    var n_pooled = samples * n
+    var marked = stat_needs_sort(statistic) and (perm_any_nan(xp, n) or (two and perm_any_nan(yp, n_y)))
     if split:
         perm_split_validate(statistic, n, n_resamples, r_first)
     var key = resample_key(seed, RESAMPLE_KIND_PERM_PAIRINGS if split else RESAMPLE_KIND_PERM_SAMPLES)
     var ctx = process_ctx[_DEVCTX_SLOT]()
     # the pool x ++ y; one sample: x ++ -x, its second half written on the device over a second copy of x
-    var pool = _resample_pooled(ctx, xp, n, x_slot, yp if two else xp, n, y_slot if two else x_slot)
+    var pool = _resample_pooled(ctx, xp, n, x_slot, yp if two else xp, n_pooled - n, y_slot if two else x_slot)
     if not two:
         ctx.enqueue_function[perm_samples_mirror_kernel](
             pool.unsafe_ptr(), Int32(n),
             grid_dim=((n + RESAMPLE_TPB - 1) // RESAMPLE_TPB, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
         )
+    var marks = List[DeviceBuffer[DType.float32]]()  # the pool's and their null's, where it holds a NaN (lane w793)
+    if marked:
+        marks.append(_perm_nan_part(ctx, pool, n_pooled))
     if stat_needs_sort(statistic):
-        pool = _perm_order_pool(ctx, pool, 2 * n, q_or_prop)
+        pool = _perm_order_pool(ctx, pool, n_pooled, q_or_prop)
     var null_buf = ctx.enqueue_create_buffer[DType.float32](n_resamples)
     var one = ctx.enqueue_create_buffer[DType.float32](1)
     if split and exact > 0:
         _launch_arranged_pearson[PERM_SRC_PARTITION](ctx, null_buf, pool, key, 0, n_resamples, n)
     elif split:
         _launch_arranged_pearson[PERM_SRC_SHUFFLE](ctx, null_buf, pool, key, r_first, n_resamples, n)
-    elif exact > 0:
-        _launch_samples_stat[PERM_SRC_FLIP_EXACT](ctx, null_buf, pool, key, 0, n_resamples, n, statistic)
     else:
-        _launch_samples_stat[PERM_SRC_FLIP](ctx, null_buf, pool, key, r_first, n_resamples, n, statistic)
-    _launch_samples_stat[PERM_SRC_STANDS](ctx, one, pool, key, 0, 1, n, statistic)
+        _launch_samples_null(ctx, null_buf, pool, key, r_first, n_resamples, n, statistic, samples, exact > 0)
+    _launch_samples_stat[PERM_SRC_STANDS](ctx, one, pool, key, 0, 1, n, statistic, samples)
+    if marked:  # the same arrangements' mean of the marks
+        var marked_null = ctx.enqueue_create_buffer[DType.float32](n_resamples)
+        var marked_one = ctx.enqueue_create_buffer[DType.float32](1)
+        _launch_samples_null(ctx, marked_null, marks[0], key, r_first, n_resamples, n, STAT_MEAN, samples, exact > 0)
+        _launch_samples_stat[PERM_SRC_STANDS](ctx, marked_one, marks[0], key, 0, 1, n, STAT_MEAN, samples)
+        _perm_nan_join(ctx, null_buf, marked_null, n_resamples)
+        _perm_nan_join(ctx, one, marked_one, 1)
+        marks.append(marked_null^)  # held to the wait below
+        marks.append(marked_one^)
     ctx.synchronize()
     _download_f32_into(ctx, null_buf, null_out, n_resamples)
     var observed = _download_f32(ctx, one, 1)[0]
@@ -2496,6 +2569,7 @@ def permutation_samples_stat_host_into(
         permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1), observed
     )
     _ = pool^
+    _ = marks^
     _ = one^
     _ = null_buf^
     # DEVIATION 1946: the context dies LAST, after every value built on it.

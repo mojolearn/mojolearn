@@ -447,7 +447,11 @@ def pvalue_of_observed(counted: PValue, observed: Float32) -> PValue:
 
 def permutation_bounds(observed: Float32) -> Tuple[Float32, Float32]:
     """`(observed + gamma, observed - gamma)`, `gamma = abs(eps * observed)`:
-    the two bounds the null is counted against."""
+    the two bounds the null is counted against. An infinite statistic has no
+    tolerance (lane w793): it is compared as it is, where SciPy's infinite
+    gamma makes one bound NaN and so counts not even the observed value."""
+    if observed - observed != Float32(0.0):  # an infinity, or a NaN, whose bounds are NaN either way
+        return (observed, observed)
     var gamma = abs(ftz(identical_mul(PERM_EPS_SCALE, observed)))
     return (ftz(observed + gamma), ftz(observed - gamma))
 

@@ -110,7 +110,6 @@ from resample.resample_intervals import (
     permutation_pvalue,
 )
 from core.host_sort64 import host_sort_ids64
-from core.host_predict_threads import host_list_ptr
 from core.resample_index_map import RESAMPLE_KIND_PERM_PAIRINGS
 from randstreams.stream import rs_permutation_half
 from resample.resample_statistics import (
@@ -128,7 +127,10 @@ from resample.resample_statistics import (
     perm_samples_stat_validate,
     perm_samples_validate,
     perm_unpaired_refusal,
-    quantile_interpolate,
+    exact_choice,
+    perm_nan_join,
+    perm_nan_mark,
+    perm_quantile_value,
     quantile_lower_index,
     quantile_position,
     EXACT_MINOR_MAX,
@@ -811,7 +813,7 @@ def host_permutation_samples(
     `host_kernel_fold`, the kernel's tree and chain. Lane w602 (T2): `exact >
     0` (SciPy's 2**n, passed as n_resamples): replicate r is arrangement r
     (`exact_flip`, the kernel's exact arm), the p-value without the `+1`."""
-    perm_samples_validate(host_list_ptr(x), len(x), host_list_ptr(y), len(y), two, n_resamples, r_first)
+    perm_samples_validate(len(x), len(y), two, n_resamples, r_first)
     var n = len(x)
     var key = resample_key(seed, RESAMPLE_KIND_PERM_SAMPLES)
     var null_dist = List[Float32](length=n_resamples, fill=Float32(0.0))
@@ -852,6 +854,7 @@ def host_permutation_samples(
         for i in range(n):
             vy.append(ftz(y[i]))
         observed = ftz(observed - _mean_of_sum(host_tree_sum(vy, n), n))
+    observed = canonicalize_nan(observed)
     var pv = permutation_pvalue(null_dist, n_resamples, observed, alternative, 0 if exact > 0 else 1)
     return HostPermutationResult(observed, null_dist^, pv)
 
@@ -888,10 +891,62 @@ def _host_split_pearson(pool: List[Float32], n: Int, exact: Bool, key: UInt64, r
 
 
 def _host_samples_value(pool: List[Float32], ranks: List[Int], n: Int, stat: Int) -> Float32:
-    """The statistic of one 'samples' arrangement (`_launch_samples_stat`'s arms on the host)."""
+    """The statistic of one 'samples' arrangement (`_launch_samples_stat`'s arms on the host): a rank word for every
+    observation of the samples' pool."""
     if stat == STAT_PEARSON:
         return _host_arranged_pearson(pool, n, ranks)
-    return host_permutation_statistic_ranked(pool, ranks, 2 * n, n, stat)
+    return host_permutation_statistic_ranked(pool, ranks, len(ranks), n, stat)
+
+
+def host_perm_nan_part(mut x: List[Float32]) -> List[Float32]:
+    """The marks of a sample, whose NaNs become 0 in it (`perm_nan_part_kernel`)."""
+    var marks = List[Float32](capacity=len(x))
+    for i in range(len(x)):
+        marks.append(perm_nan_mark(x[i]))
+        if x[i] != x[i]:
+            x[i] = Float32(0.0)
+    return marks^
+
+
+def _host_nan_joined(
+    var values: HostPermutationResult, marks: HostPermutationResult, alternative: Int, exact: Int
+) raises -> HostPermutationResult:
+    """An order statistic's null and observed value over samples whose NaNs are 0, NaN where the same rearrangement's
+    marks are, and their p-value (`estimator.mojo::_perm_nan_join`; lane w793)."""
+    var n = len(values.null_distribution)
+    for i in range(n):
+        values.null_distribution[i] = perm_nan_join(values.null_distribution[i], marks.null_distribution[i])
+    values.observed = perm_nan_join(values.observed, marks.observed)
+    values.pvalue = permutation_pvalue(
+        values.null_distribution, n, values.observed, alternative, 0 if exact > 0 else 1
+    )
+    return values^
+
+
+def host_permutation_undefined(
+    x_in: List[Float32], y_in: List[Float32], two: Bool, statistic: Int, n_resamples: Int, seed: UInt64,
+    alternative: Int, r_first: Int, exact: Int, batch: Int, q_or_prop: Float32, samples: Bool,
+) raises -> HostPermutationResult:
+    """The order statistics' tests of samples that hold a NaN (resample_statistics.mojo, DATA THAT ARE NOT FINITE):
+    `host_permutation_test`, or (`samples`) `host_permutation_samples_stat`, twice, of the samples with 0 for each NaN
+    and of their marks' mean."""
+    var x = x_in.copy()
+    var y = y_in.copy()
+    var mark_x = host_perm_nan_part(x)
+    var mark_y = host_perm_nan_part(y)
+    if samples:
+        return _host_nan_joined(
+            host_permutation_samples_stat(x, y, two, statistic, n_resamples, seed, alternative, r_first, exact, batch,
+                                          q_or_prop),
+            host_permutation_samples_stat(mark_x, mark_y, two, STAT_MEAN, n_resamples, seed, alternative, r_first, exact,
+                                          batch, q_or_prop),
+            alternative, exact,
+        )
+    return _host_nan_joined(
+        host_permutation_test(x, y, statistic, n_resamples, seed, alternative, r_first, exact, batch, q_or_prop),
+        host_permutation_test(mark_x, mark_y, STAT_MEAN, n_resamples, seed, alternative, r_first, exact, batch),
+        alternative, exact,
+    )
 
 
 def host_permutation_samples_stat(
@@ -900,16 +955,19 @@ def host_permutation_samples_stat(
 ) raises -> HostPermutationResult:
     """`estimator.mojo::permutation_samples_stat_host_into` without the device (lane w782): the pool x ++ y (one
     sample: x ++ -x), a pair's trade the rank words of its two positions (0 in the first sample, n out of it), the
-    statistic the independent null's host body; the replicates split across the workers."""
+    statistic the independent null's host body; the replicates split across the workers. y may hold more samples of n side
+    by side (lane w793): a place's observation in the first sample is then the drawn or the enumerated sample's."""
     var n = len(x)
-    perm_samples_validate(host_list_ptr(x), n, host_list_ptr(y), len(y), two, n_resamples, r_first)
+    perm_samples_validate(n, len(y), two, n_resamples, r_first, statistic != STAT_PEARSON)
     perm_samples_stat_validate(statistic, n, two, q_or_prop)
     if split:
         perm_split_validate(statistic, n, n_resamples, r_first)
-    var pool = List[Float32](capacity=2 * n)
+    var samples = 1 + len(y) // n if two else 2
+    var n_pooled = samples * n
+    var pool = List[Float32](capacity=n_pooled)
     for i in range(n):
         pool.append(x[i])
-    for i in range(n):
+    for i in range(n_pooled - n):
         pool.append(y[i] if two else -x[i])
     if stat_needs_sort(statistic):
         pool = host_perm_order_pool(pool, q_or_prop)
@@ -920,10 +978,20 @@ def host_permutation_samples_stat(
     var chunk = host_predict_chunk(n_resamples, tasks)
 
     def _replicates(c: Int) {imm pool, imm np_, imm chunk, imm n_resamples, imm n, imm key, imm r_first, imm exact,
-                             imm statistic, imm split}:
+                             imm statistic, imm split, imm samples, imm n_pooled}:
         if split:
             for rr in range(c * chunk, min((c + 1) * chunk, n_resamples)):
                 np_[rr] = _host_split_pearson(pool, n, exact > 0, key, rr if exact > 0 else r_first + rr)
+            return
+        if samples > 2:
+            var taken = List[Int](length=n_pooled, fill=n)
+            for rr in range(c * chunk, min((c + 1) * chunk, n_resamples)):
+                for i in range(n):
+                    var chosen = exact_choice(rr, n, i, samples) if exact > 0 else Int(
+                        draw_row_index(key, r_first + rr, i, Int32(samples)))
+                    for s in range(samples):
+                        taken[s * n + i] = 0 if s == chosen else n
+                np_[rr] = _host_samples_value(pool, taken, n, statistic)
             return
         var ranks = List[Int](length=2 * n, fill=0)
         for rr in range(c * chunk, min((c + 1) * chunk, n_resamples)):
@@ -942,9 +1010,9 @@ def host_permutation_samples_stat(
         _replicates(0)
     else:
         host_parallelize(_replicates, tasks)
-    var stands = List[Int](length=2 * n, fill=0)
-    for i in range(n):
-        stands[n + i] = n
+    var stands = List[Int](length=n_pooled, fill=0)
+    for i in range(n, n_pooled):
+        stands[i] = n
     var observed = _host_samples_value(pool, stands, n, statistic)
     var pv = permutation_pvalue(null_dist, n_resamples, observed, alternative, 0 if exact > 0 else 1)
     return HostPermutationResult(observed, null_dist^, pv)
@@ -1041,7 +1109,7 @@ def host_permutation_statistic_ranked(
             rank += 1
         if stat == STAT_QUANTILE:
             # (+0.0: the device's value is a pinned sum with zeros, whose zero is +0)
-            return canonicalize_nan(quantile_interpolate(
+            return canonicalize_nan(perm_quantile_value(
                 ftz(low + Float32(0.0)), ftz(high + Float32(0.0)), ftz(h - Float32(lo))
             ))
         return canonicalize_nan(_mean_of_sum(host_kernel_fold(kept, n_pooled), n_x - 2 * cut))
@@ -1112,7 +1180,7 @@ def host_permutation_pairings(
     """`estimator.mojo::permutation_pairings_host_into` without the device (lane w777): the pairing of a replicate is
     `pair_partner`'s, or `exact_pairing_map`'s for the exact test; the replicates split across the workers."""
     var n = len(x)
-    perm_pairs_validate(host_list_ptr(x), n, host_list_ptr(y), len(y), n_resamples, r_first)
+    perm_pairs_validate(n, len(y), n_resamples, r_first)
     var fx = List[Float32](length=n, fill=Float32(0.0))
     var fy = List[Float32](length=n, fill=Float32(0.0))
     for i in range(n):
@@ -1193,16 +1261,6 @@ def host_permutation_test(
         pooled.append(x[i])
     for i in range(n_y):
         pooled.append(y[i])
-    for i in range(n_pooled):
-        var v = pooled[i]
-        if v != v or v > Float32(3.4e38) or v < Float32(-3.4e38):
-            raise Error(
-                "permutation_test: the pooled sample contains NaN or infinity"
-                " at position "
-                + String(i)
-                + "; non-finite input is refused before any launch (see"
-                " bootstrap_host for the row-39 reason)."
-            )
     if statistic == STAT_PEARSON:
         raise Error(perm_unpaired_refusal(statistic))  # `_launch_perm_stat_at`'s last arm
     var ordered = stat_needs_sort(statistic)
@@ -1284,6 +1342,7 @@ def host_permutation_test(
                 )
             )
         )
+    observed = canonicalize_nan(observed)
     var pv = permutation_pvalue(null_dist, n_resamples, observed, alternative, 0 if exact > 0 else 1)
     return HostPermutationResult(observed, null_dist^, pv)
 

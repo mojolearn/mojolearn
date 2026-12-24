@@ -186,6 +186,9 @@ from resample.resample_statistics import (
     STAT_TRIMMED_MEAN,
     _mean_of_sum,
     exact_partition_count,
+    exact_choice,
+    exact_pairing_count,
+    exact_partitions_count,
     exact_sign_count,
     mc_closed_form,
     perm_select_stat_kernel,
@@ -2276,6 +2279,20 @@ def check_exact_counts() raises:
                 "check_exact_counts: exact_sign_count(" + String(signs[3 * k]) + ", " + String(signs[3 * k + 1])
                 + ") = " + String(got2) + ", expected " + String(signs[3 * k + 2])
             )
+    # more than two samples (lane w793): 6!/(2! 2! 2!) = 90 = 15 * 6, 7!/(3! 2! 2!) = 210 = 35 * 6 and 3!**4 = 1296
+    var three: List[Int] = [2, 2, 2]
+    var parts = exact_partitions_count(three, 90)
+    var none = exact_partitions_count(three, 89)
+    three[0] = 3
+    var more = exact_partitions_count(three, 9999)
+    if parts[0] != 90 or parts[1] != 6 or none[0] != 0 or more[0] != 210 or more[1] != 6:
+        raise Error("check_exact_counts: exact_partitions_count of 2, 2, 2 and of 3, 2, 2")
+    if exact_sign_count(4, 1296, 3) != 1296 or exact_sign_count(4, 1295, 3) != 0 or exact_pairing_count(3, 216, 3) != 216:
+        raise Error("check_exact_counts: factorial(3)**4 arrangements, and factorial(3)**3 orders of three samples")
+    # arrangement 6 a + b of two places of three samples: the orders 012 021 102 120 201 210 begin with 0 0 1 1 2 2
+    for k in range(36):  # small-loop(the arrangements)
+        if exact_choice(k, 2, 0, 3) != (k // 6) // 2 or exact_choice(k, 2, 1, 3) != (k % 6) // 2:
+            raise Error("check_exact_counts: exact_choice of arrangement " + String(k))
 
 
 def check_bca_interval() raises:
