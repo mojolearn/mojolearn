@@ -189,14 +189,26 @@ def gram_gap[T: Int](fw: FP, q: Int, qw: Int, w: Int, d: Int, tn: Int, ynorm2: F
     return fs(primal, dual)
 
 
+@always_inline
+def gram_start_passes[T: Int](g0: Float32, tol_s: Float32) -> Bool:
+    """Whether the start's duality gap `g0` ends the descent before its first sweep, `tol_s` = tol ||Y||_F^2. T = 1:
+    scikit-learn's Gram form, `0 <= gap <= tol` (the caller's own Gram words can give a start that is not converged a
+    negative gap; lane w778). T = 0 (lane w824): its multi-task form, `gap <= tol` of a gap computed from the residual,
+    which is never below zero but by the last bits. Ours is computed from the Gram words, so a gap a few last bits of
+    ||Y||_F^2 below zero is a converged one, as long as those bits are within the tolerance: |gap| <= tol. Lane w778's
+    rule for both forms swept there again, and a cross-validated path chose the alpha after scikit-learn's."""
+    comptime if T == 1:
+        return g0 >= 0 and g0 <= tol_s
+    else:
+        return fabs(g0) <= tol_s
+
+
 def gram_cd_serial[T: Int, RANDOM: Bool = False](fw: FP, gg: Int, q: Int, qw: Int, w: Int, old: Int, d: Int, tn: Int,
                            ynorm2: Float32, l1: Float32, l2: Float32, max_iter: Int, tol: Float32, positive: Bool,
                            gap_at: Int, seed: Int = 0, call: Int = 0) -> Int:
     """The sweep from the warm W at fw[w], Qw recomputed from it at entry: returns the sweeps run (scikit-learn's
-    n_iter + 1 at the stop; 0 when the starting gap already passes: scikit-learn's `0 <= gap <= tol` of the Gram form,
-    whose words can give a start that is not converged a negative gap; lane w778, both forms, since both compute the gap
-    from the Gram words). T = 0 also leaves the last gap computed at
-    fw[gap_at] and keeps the moved row's previous words at fw[old].
+    n_iter + 1 at the stop; 0 when the starting gap already passes, `gram_start_passes`). T = 0 also leaves the last gap
+    computed at fw[gap_at] and keeps the moved row's previous words at fw[old].
 
     RANDOM (lane w689, scikit-learn's selection='random'; the caller chooses the instantiation once per fit): visit
     `jj` of sweep `it` updates coordinate `cd_random_coordinate(seed, call, it, jj, d)` (solver/impl/cd_selection.mojo,
@@ -210,7 +222,7 @@ def gram_cd_serial[T: Int, RANDOM: Bool = False](fw: FP, gg: Int, q: Int, qw: In
     var g0 = gram_gap[T](fw, q, qw, w, d, tw, ynorm2, l1, l2, positive)
     comptime if T != 1:
         st(fw, gap_at, g0)
-    if g0 >= 0 and g0 <= tol_s:
+    if gram_start_passes[T](g0, tol_s):
         return 0
     for it in range(max_iter):
         var w_max = Float32(0)
@@ -280,7 +292,7 @@ def gram_cd_team[T: Int, RANDOM: Bool = False](t: Team, fw: FP, gg: Int, q: Int,
         comptime if T != 1:
             st(fw, gap_at, g0)
     g0 = t.bcast(g0, 6)
-    if g0 >= 0 and g0 <= tol_s:
+    if gram_start_passes[T](g0, tol_s):
         return 0
     var nb = 0
     for it in range(max_iter):

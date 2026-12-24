@@ -4,7 +4,7 @@ diff --git a/solver/impl/cd_gram_rows.mojo b/solver/impl/cd_gram_rows.mojo
 @@ -210,5 +210,5 @@
      comptime if T != 1:
          st(fw, gap_at, g0)
--    if g0 >= 0 and g0 <= tol_s:
+-    if gram_start_passes[T](g0, tol_s):
 +    if g0 <= tol_s:  # SABOTAGE w778-cd-negative-start: a start whose gap is negative is taken for converged
          return 0
      for it in range(max_iter):

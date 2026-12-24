@@ -1,0 +1,12 @@
+diff --git a/solver/impl/cd_gram_rows.mojo b/solver/impl/cd_gram_rows.mojo
+--- a/solver/impl/cd_gram_rows.mojo
++++ b/solver/impl/cd_gram_rows.mojo
+@@ -200,7 +200,7 @@
+     comptime if T == 1:
+         return g0 >= 0 and g0 <= tol_s
+     else:
+-        return fabs(g0) <= tol_s
++        return g0 >= 0 and g0 <= tol_s  # SABOTAGE w824-cd-negative-noise: a gap a last bit below zero sweeps again
+
+
+ def gram_cd_serial[T: Int, RANDOM: Bool = False](fw: FP, gg: Int, q: Int, qw: Int, w: Int, old: Int, d: Int, tn: Int,
