@@ -46,7 +46,6 @@ from x_prep.common import FP, IP, p, ld, raw, st, ldi, is_nan, canonical_nan
 from x_prep.prims import add, acc_add, sub, div
 from x_prep.sc_prep import _rank_before, _rank_order
 from x_prep.scorecard import _ks_smirnov, sc_kstwo_sf
-from x_prep.stats_censored import censored_block, place_block  # lane w805
 from x_prep.stats_measures import (
     SM_BASE, SM_N, SM_CS_MEAN, SM_CS_VAR, SM_CS_MIN, SM_CS_MAX, SM_CS_ROWS, _get_d, _put_d, _put, _two_word, _mul2_add,
     _carry, _tanh, st_get64, st_put64,
@@ -119,10 +118,6 @@ comptime SK_DIST_KS = 0
 comptime SK_DIST_NLL = 1
 #: (lane w765b) the squared distances of the middle ranks from the CDF, cramervonmises'
 comptime SK_DIST_CVM = 2
-#: (lane w805) a fit's over rows (low, high), x_prep/stats_censored.mojo: the censored log likelihood's sum, and the sample its
-#: search starts from (3 and 4 are lane w803's probability plots')
-comptime SK_DIST_CENSORED = 5
-comptime SK_DIST_PLACE = 6
 
 #: positions a segment holds (a size rule: long enough that a segment's record is a small part of its work)
 comptime SK_BLOCK = 1024
@@ -1493,10 +1488,6 @@ def run_sk_unit[OP: Int](t: Int, f: FP, q: IP):
             _nll_block[OP - SK_DIST](t, f, q)
         elif p(q, 6) == SK_DIST_CVM:
             _cvm_block[OP - SK_DIST](t, f, q)
-        elif p(q, 6) == SK_DIST_CENSORED:
-            censored_block[OP - SK_DIST](t, f, q)
-        elif p(q, 6) == SK_DIST_PLACE:
-            place_block(t, f, q)
         else:
             _ks_distances[OP - SK_DIST](t, f, q)
     elif OP == SK_KS_FIN:

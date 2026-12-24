@@ -62,6 +62,8 @@ from x_prep.stats_bins import SB_BASE, SB_N, run_sb_unit
 from x_prep.stats_vectors import SH_BASE, SH_N, run_sh_unit
 from x_prep.stats_matrices import SZ_BASE, SZ_N, run_sz_unit
 from x_prep.stats_space import SJ_BASE, SJ_N, run_sj_unit
+from x_prep.stats_censored import censored_block, place_block
+from core.special_tails_eval import ST_DIST_COUNT
 
 #: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 383),
 #: with room for that range to grow; the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo).
@@ -72,7 +74,12 @@ from x_prep.stats_space import SJ_BASE, SJ_N, run_sj_unit
 comptime ST_BASE = 400
 comptime ST_TESTS_N = 30
 comptime SE_BASE = SF_BASE + SF_N
-comptime ST_N = ST_TESTS_N + SM_N + SK_N + SF_N + SE_N + SU_N + SV_N + SW_N + SR_N + SG_N + SQ_N + SB_N + SH_N + SZ_N + SJ_N
+comptime ST_N = ST_TESTS_N + SM_N + SK_N + SF_N + SE_N + SU_N + SV_N + SW_N + SR_N + SG_N + SQ_N + SB_N + SH_N + SZ_N + SJ_N + SX_N
+#: (lane w805) the censored fits' (x_prep/stats_censored.mojo), the LAST words of the table whatever stands before them: the
+#: start's sample, then the likelihood's blocks, a word a distribution (x_prep/stage_split.mojo STAGE_CENSORED)
+comptime SX_N = 1 + ST_DIST_COUNT
+comptime SX_PLACE = ST_BASE + ST_N - SX_N
+comptime SX_CENSORED = SX_PLACE + 1
 
 comptime ST_GATHER2 = ST_BASE + 0
 comptime ST_GATHER1 = ST_BASE + 1
@@ -2215,3 +2222,8 @@ def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
     # and the measures of a sample's spread (lane w765b)
     comptime if OP >= SJ_BASE and OP < SJ_BASE + SJ_N:
         run_sj_unit[OP](t, f, q)
+    # and, last, the fits over censored data (lane w805)
+    comptime if OP == SX_PLACE:
+        place_block(t, f, q)
+    comptime if OP >= SX_CENSORED and OP < SX_CENSORED + ST_DIST_COUNT:
+        censored_block[OP - SX_CENSORED](t, f, q)

@@ -28,7 +28,7 @@ from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
 from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
 from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
 from x_prep.stage_split import (
-    STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES, STAGE_SUMMARY_COUNT, STAGE_WORDS,
+    STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES, STAGE_SUMMARY_COUNT, STAGE_WORDS,
     check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle,
 )
 from x_prep.func_special import se_served
@@ -263,13 +263,13 @@ def _host_kind[K: Int](total: Int, f: FP, q: IP) raises:
     raise Error(String("x_prep: unknown op ", K))
 
 
-def _host_distribution(op: Int, total: Int, f: FP, q: IP) raises:
-    """The kind of many words (x_prep/stage_split.mojo): the stage of op's distribution (x_prep/device.mojo
+def _host_distribution[ROWS: Int](op: Int, total: Int, f: FP, q: IP) raises:
+    """A kind of many words (x_prep/stage_split.mojo): the stage of op's distribution (x_prep/device.mojo
     `_launch_distribution`'s twin)."""
     comptime for d in range(STAGE_ROW_COUNT):
         comptime if not dist_discrete(d):
-            if op == STAGE_ROWS + d:
-                _run_stage[STAGE_ROWS + d](total, f, q)
+            if op == ROWS + d:
+                _run_stage[ROWS + d](total, f, q)
                 return
     raise Error(String("x_prep: unknown op ", op))
 
@@ -305,8 +305,8 @@ def _host_split[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
     comptime KINDS = stage_kinds_in[LO, HI]()
     comptime if KINDS <= 1:
         comptime K = stage_first_kind[LO, HI]()
-        comptime if K == STAGE_ROWS:
-            _host_distribution(op, total, f, q)
+        comptime if K == STAGE_ROWS or K == STAGE_CENSORED:
+            _host_distribution[K](op, total, f, q)
         elif K == STAGE_FUNCTIONS:
             _host_function(op, total, f, q)
         elif K == STAGE_SUMMARIES:

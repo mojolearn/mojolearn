@@ -11,8 +11,9 @@ one known to lie above low, else one known to lie between.
   place_block           the sample a search starts from, as SciPy's `_uncensor`: a bound for a value beyond it, the middle of
                         an interval; and how many rows are censored
 
-Leaves of the stage kind SK_DIST (words SK_DIST_CENSORED and SK_DIST_PLACE), the CPU's program and the GPU's one body. No
-state, no allocation."""
+Two stage kinds of their own (x_prep/stats_tests.mojo SX_PLACE and SX_CENSORED + DIST, one word a distribution as SK_DIST's), so a
+call chooses the censored likelihood once, by the word it stages, and the uncensored blocks hold no trace of it. The CPU's
+program and the GPU's one body. No state, no allocation."""
 from core.contin_laws import law_log_shape, law_logpdf_at
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, disnan, dlog, dmul, dsub,

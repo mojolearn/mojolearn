@@ -93,8 +93,9 @@ from x_prep.stats_fit import (
     SF_EDGE_STEP, SFE_LOGNORM, SFE_PARETO, SFE_POWER, sf_edge_point, sf_edge_shape, sf_edge_value, sf_side,
 )
 from x_prep.stats_ktests import (
-    SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC_STEP, SK_AD_REC, SK_BLOCK, SK_DIST, SK_DIST_CENSORED, SK_DIST_NLL, SK_DIST_PLACE,
+    SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC_STEP, SK_AD_REC, SK_BLOCK, SK_DIST, SK_DIST_NLL,
 )
+from x_prep.stats_tests import SX_CENSORED, SX_PLACE
 from x_prep.stats_measures import SM_FLAG_INT_BELOW
 from x_prep.stats_measures_entry import _copy_words, _flag_word, _mint, _read_d, _refuse_if, _sorted_lines, _words
 
@@ -1215,7 +1216,7 @@ def _placed(d: Int, rows: Int, n: Int, mut sample: List[Float32]) raises -> Int:
     var nb = (n + SK_BLOCK - 1) // SK_BLOCK
     var stood = prog.alloc(n)
     var rec = prog.work(2 * SK_AD_REC * nb)
-    prep_program_stage(prog.program, SK_DIST + d, nb, xo, n, stood, nb, 0, rec, SK_DIST_PLACE)
+    prep_program_stage(prog.program, SX_PLACE, nb, xo, n, stood, nb, 0, rec)
     var folded = prog.alloc(2 * SF_ANSWER)
     prep_program_stage(prog.program, SF_FOLD, 1, xo, n, nb, rec, -1, folded)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
@@ -1245,7 +1246,7 @@ def _censored_program(d: Int, rows: Int, n: Int, given: List[D64], free: Int, pl
     prep_program_stage(prog.program, SF_MAP + SFM_SHIFT, (2 * n + SK_BLOCK - 1) // SK_BLOCK, xo, 2 * n, v, placed)
     prep_program_stage(prog.program, SF_PUT, words, first, state)
     for _ in range(_SEARCH_ROUNDS):  # driver-loop: over the search's iterations
-        prep_program_stage(prog.program, SK_DIST + d, nb * points, v, n, 0, nb, row_words, rec, SK_DIST_CENSORED)
+        prep_program_stage(prog.program, SX_CENSORED + d, nb * points, v, n, 0, nb, row_words, rec)
         prep_program_stage(prog.program, SF_SEARCH_STEP, 1, 0, nb, rec, state, free, places, _SEARCH_LIMIT * free)
     var kept = prog.alloc(2 * words)
     prep_program_stage(prog.program, SF_PUT, words, state, kept)
