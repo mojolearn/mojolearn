@@ -115,9 +115,9 @@ comptime LT_RANGE_MOMENT = 10  # p2 u + log(the range's density at e^u e^u), p1 
 
 @always_inline
 def gig_away(v: D64, b: D64) -> D64:
-    """b (v + 1 / v) / 2 - b, v > 0, as b (v - 1)^2 / (2 v): the digits stay where b is large and v near 1."""
-    var gap = dsub(v, D64_ONE)
-    return dmul(dmul(D64_HALF, b), dmul(gap, ddiv(gap, v)))
+    """b (v + 1 / v) / 2 - b, v > 0, as b (v - 1) (1 - 1 / v) / 2: the digits stay where b is large and v near 1, and it is infinite
+    at both ends."""
+    return dmul(dmul(D64_HALF, b), dmul(dsub(v, D64_ONE), dsub(D64_ONE, ddiv(D64_ONE, v))))
 
 
 @always_inline
@@ -441,7 +441,7 @@ def mix_logpdf(x: D64, p: D64, a: D64, b: D64, norm: D64) -> D64:
     var g = dsqrt(_mix_gap(a, b))
     var near = dadd(g, dmul(b, x))
     var away = dsub(near, far)
-    if dgt(near, D64_ZERO):  # (else the two are of one sign and nothing cancels)
+    if dgt(near, D64_ZERO) and dlt(far, D64_INF):  # (else the two are of one sign and nothing cancels)
         var gap = dsub(dmul(g, x), b)
         away = dneg(dmul(gap, ddiv(gap, dadd(far, near))))
     var head = dadd(away, dmul(q, dlog(ddiv(d, a))))
