@@ -1,0 +1,63 @@
+diff --git a/x_neighbors/csgraph_tools.mojo b/x_neighbors/csgraph_tools.mojo
+--- a/x_neighbors/csgraph_tools.mojo
++++ b/x_neighbors/csgraph_tools.mojo
+@@ -106,7 +106,7 @@
+             raise Error("ValueError: mojolearn.sparse.csgraph.reconstruct_path: the graph has no edge from " + String(p)
+                         + " to " + String(v) + ", which predecessors names")
+         got.to[at[p]] = Int32(v)
+-        got.weights[at[p]] = w
++        got.weights[at[p]] = w + 1.0  # SABOTAGE (w804-graph-forms)
+         at[p] += 1
+     return got^
+
+@@ -136,7 +136,7 @@
+                 total += w[p * n + v]
+                 v = p
+                 steps += 1
+-            dist[i * n + j] = total
++            dist[i * n + j] = total + 1.0  # SABOTAGE (w804-graph-forms)
+
+     host_parallelize(row, n, n * n * 8)
+     for i in range(n):  # small-loop(one flag per source)
+@@ -220,6 +220,7 @@
+                     level[r] = -2
+                     v = before
+                 way.clear()
++    of_row[0] = Int32(-1)  # SABOTAGE (w804-graph-forms): the first row's pair lost
+     return of_row^
+
+
+@@ -293,7 +294,7 @@
+     var made = Way()
+     made.length = 0.0
+     for k in range(1, len(nodes)):  # small-loop(one path's edges, from the source)
+-        made.length += w[nodes[k - 1] * n + nodes[k]]
++        made.length += 1.0  # SABOTAGE (w804-graph-forms): the edges counted, not weighed
+     made.nodes = nodes^
+     return made^
+
+diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
+--- a/x_neighbors/graph_fn_entry.mojo
++++ b/x_neighbors/graph_fn_entry.mojo
+@@ -1888,10 +1888,10 @@
+         var x = src[k]
+         v.append(x)
+         if masked:
+-            mask[k] = UInt8(1) if MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[1])[k] != 0 else UInt8(0)
++            mask[k] = UInt8(0)  # SABOTAGE (w804-graph-forms): the mask not read
+         elif x == null_value or (x != x and (q[3] != 0 or null_value != null_value)) or (
+                 x == x and x - x != 0.0 and q[4] != 0):
+-            mask[k] = UInt8(1)
++            mask[k] = UInt8(0)  # SABOTAGE (w804-graph-forms): nothing masked
+     if operation == GRAPH_FN_MASKED_FROM_DENSE:
+         _put(a, result_words(String("data"), v, 2, max(n, 1)))
+         _put_mask(a, mask, n)
+@@ -1970,7 +1970,7 @@
+         var held = List[UInt8](length=n * n, fill=UInt8(1))
+         for u in range(n):  # small-loop(one flag per arc)
+             for e in range(g.starts[u], g.starts[u + 1]):
+-                held[u * n + Int(g.to[e])] = UInt8(0)
++                held[u * n + Int(g.to[e])] = UInt8(1)  # SABOTAGE (w804-graph-forms): no edge met
+         var null_value = _F64P(unsafe_from_address=ff)[0] if operation == GRAPH_FN_TO_DENSE else 0.0
+         for k in range(n * n):  # small-loop(one word per cell)
+             if held[k] != UInt8(0):

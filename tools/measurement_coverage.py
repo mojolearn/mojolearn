@@ -497,6 +497,12 @@ NOT_MEASURED = (
      "dataset holds a linkage matrix"),
     ("mojolearn.cluster.hierarchy.cut_tree", "the cuts of a given linkage matrix (a walk per leaf and cut); no board "
      "dataset holds a linkage matrix"),
+    # lane w804 (2026-12-23): the forms and trees of scipy.sparse.csgraph
+    *[("mojolearn.sparse.csgraph." + _name, "a graph's form changed or one walk over it on the host; no board dataset asks "
+       "for one")
+      for _name in ("breadth_first_tree", "depth_first_tree", "reconstruct_path", "construct_dist_matrix",
+                    "csgraph_from_dense", "csgraph_to_dense", "csgraph_from_masked", "csgraph_masked_from_dense",
+                    "csgraph_to_masked", "maximum_bipartite_matching", "structural_rank", "yen")],
     # lane w804 (2026-12-23): scipy.spatial's point functions and distance checks
     *[("mojolearn.spatial." + _name, "one pass over a few points or distances in float64; no board dataset holds such a call")
       for _name in ("minkowski_distance_p", "minkowski_distance", "geometric_slerp", "distance.directed_hausdorff",

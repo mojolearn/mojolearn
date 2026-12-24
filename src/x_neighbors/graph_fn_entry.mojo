@@ -100,6 +100,9 @@ from x_neighbors.csgraph_more import (
 from x_neighbors.csgraph_order import csg_reverse_cuthill_mckee
 from x_neighbors.csgraph_flow import csg_maximum_flow
 from x_neighbors.csgraph_match import csg_full_matching
+from x_neighbors.csgraph_tools import (
+    Arcs, arcs_of, distances_along, most_pairs, shortest_ways, tree_of, ways_before, weight_table,
+)  # lane w804
 from x_neighbors.hull_dev import HULL_DEVICE_DIM
 from x_neighbors.hull import convex_hull_of, delaunay_of, hull_on_device, voronoi_of
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -207,12 +210,25 @@ comptime GRAPH_FN_BIPARTITE_MATCHING = 30
 comptime GRAPH_FN_CONVEX_HULL = 31
 comptime GRAPH_FN_DELAUNAY = 32
 comptime GRAPH_FN_VORONOI = 33
-comptime GRAPH_FN_OPERATION_COUNT = 34
+# lane w804: the forms and trees of a graph (x_neighbors/csgraph_tools.mojo)
+comptime GRAPH_FN_BREADTH_TREE = 34
+comptime GRAPH_FN_DEPTH_TREE = 35
+comptime GRAPH_FN_RECONSTRUCT_PATH = 36
+comptime GRAPH_FN_DIST_MATRIX = 37
+comptime GRAPH_FN_FROM_DENSE = 38
+comptime GRAPH_FN_TO_DENSE = 39
+comptime GRAPH_FN_FROM_MASKED = 40
+comptime GRAPH_FN_MASKED_FROM_DENSE = 41
+comptime GRAPH_FN_TO_MASKED = 42
+comptime GRAPH_FN_MOST_PAIRS = 43
+comptime GRAPH_FN_STRUCTURAL_RANK = 44
+comptime GRAPH_FN_YEN = 45
+comptime GRAPH_FN_OPERATION_COUNT = 46
 comptime GRAPH_FN_ADDRESSES = 12
 comptime GRAPH_FN_INTS = 24
 comptime GRAPH_FN_FLOATS = 8
 #: The operation list GEN reads (code, public name, the float words' parameter).
-comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius;17 laplacian -;18 shortest_path -;19 dijkstra limit;20 minimum_spanning_tree -;21 single_source_shortest_path_length -;22 sort_graph_by_row_values -;23 bellman_ford -;24 floyd_warshall -;25 johnson -;26 breadth_first_order -;27 depth_first_order -;28 reverse_cuthill_mckee -;29 maximum_flow -;30 min_weight_full_bipartite_matching -;31 ConvexHull -;32 Delaunay -;33 Voronoi -"
+comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius;17 laplacian -;18 shortest_path -;19 dijkstra limit;20 minimum_spanning_tree -;21 single_source_shortest_path_length -;22 sort_graph_by_row_values -;23 bellman_ford -;24 floyd_warshall -;25 johnson -;26 breadth_first_order -;27 depth_first_order -;28 reverse_cuthill_mckee -;29 maximum_flow -;30 min_weight_full_bipartite_matching -;31 ConvexHull -;32 Delaunay -;33 Voronoi -;34 breadth_first_tree -;35 depth_first_tree -;36 reconstruct_path -;37 construct_dist_matrix null_value;38 csgraph_from_dense null_value;39 csgraph_to_dense null_value;40 csgraph_from_masked -;41 csgraph_masked_from_dense null_value;42 csgraph_to_masked -;43 maximum_bipartite_matching -;44 structural_rank -;45 yen -"
 #: An int param's None (the schema's union / number packs None as this Int64 where 0 or -1 is a value a caller
 #: may give and the door refuses or reads differently).
 comptime GRAPH_FN_NONE = -9223372036854775808
@@ -1819,6 +1835,183 @@ def _sort_graph_by_row_values(a: _IP, q: _IP) raises:
     _ = csr^  # the admitted vectors (borrowed or converted) outlive the sort and the result's copies
 
 
+# ---- 34 .. 45: the forms and trees of a graph (lane w804; x_neighbors/csgraph_tools.mojo). The graph is float64: address 0,
+#      ints 0 dtype, 1 n, 2 m; a second array at address 1, ints 10 rows and 11 columns
+
+
+def _given64(a: _IP, q: _IP, who: String) raises -> SparseTriples64:
+    if _sparse(q[0]):
+        return sparse_triples64(a[0], q[1], q[2], who)
+    if q[1] * q[2] > 0:
+        return dense_triples64(_F64P(unsafe_from_address=a[0]), q[1], q[2])
+    return SparseTriples64()
+
+
+def _put_arcs(a: _IP, name: String, g: Arcs) raises:
+    """A float64 CSR result as the sparse fields."""
+    var starts = List[Int64](capacity=g.n + 1)
+    for u in range(g.n + 1):  # small-loop(one word per row, once per call)
+        starts.append(Int64(g.starts[u]))
+    _put(a, result_words(name + ".indptr", starts))
+    _put(a, result_words(name + ".indices", g.to))
+    _put(a, result_words(name + ".data", g.weights))
+    var shape: List[Int64] = [Int64(g.n), Int64(g.n)]
+    _put(a, result_words(name + ".shape", shape))
+
+
+def _put_mask(a: _IP, mask: List[UInt8], n: Int) raises:
+    _keep(a, String("mask"), MEMBER_U8, 2, n, n, result_bytes(mask.unsafe_ptr(), n * n))
+
+
+def _predecessors(a: _IP, q: _IP, rows: Int, n: Int, who: String) raises -> List[Int32]:
+    if q[10] != rows or q[11] != n:
+        raise Error("ValueError: mojolearn " + who + ": predecessors has shape (" + String(q[10]) + ", " + String(q[11])
+                    + "), expected (" + String(rows) + ", " + String(n) + ")")
+    return read_i32(a[1], rows * n)
+
+
+def _dense_forms(operation: Int, a: _IP, q: _IP, ff: Int) raises:
+    """csgraph_from_dense, csgraph_masked_from_dense and csgraph_from_masked: a dense graph's own numbers. Float 0
+    null_value; ints 3 nan_null, 4 infinity_null; csgraph_from_masked's mask (uint8) at address 1."""
+    var n = q[1]
+    if n != q[2]:
+        raise Error("ValueError: compressed sparse graph must be shape (N, N)")
+    var null_value = _F64P(unsafe_from_address=ff)[0]
+    var v = List[Float64](capacity=n * n)
+    var src = _F64P(unsafe_from_address=a[0])
+    var mask = List[UInt8](length=n * n, fill=UInt8(0))
+    var masked = operation == GRAPH_FN_FROM_MASKED
+    if masked and (q[10] != n or q[11] != n):
+        raise Error("ValueError: mojolearn csgraph_from_masked: mask has shape (" + String(q[10]) + ", " + String(q[11])
+                    + "), expected (" + String(n) + ", " + String(n) + ")")
+    for k in range(n * n):  # small-loop(one test per entry, once per call)
+        var x = src[k]
+        v.append(x)
+        if masked:
+            mask[k] = UInt8(1) if MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[1])[k] != 0 else UInt8(0)
+        elif x == null_value or (x != x and (q[3] != 0 or null_value != null_value)) or (
+                x == x and x - x != 0.0 and q[4] != 0):
+            mask[k] = UInt8(1)
+    if operation == GRAPH_FN_MASKED_FROM_DENSE:
+        _put(a, result_words(String("data"), v, 2, max(n, 1)))
+        _put_mask(a, mask, n)
+        return
+    var g = Arcs(n)
+    for u in range(n):  # small-loop(one move per kept entry)
+        for c in range(n):
+            if mask[u * n + c] == UInt8(0):
+                g.to.append(Int32(c))
+                g.weights.append(v[u * n + c])
+        g.starts[u + 1] = len(g.to)
+    _put_arcs(a, String("csgraph"), g)
+
+
+def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
+    """One function of x_neighbors/csgraph_tools.mojo. Ints 3 directed, 4 i_start / source / perm_type, 5 sink, 6 K, 7
+    return_predecessors, 8 unweighted; float 0 null_value."""
+    var name = _tool_name(operation)
+    if operation == GRAPH_FN_FROM_DENSE or operation == GRAPH_FN_MASKED_FROM_DENSE or operation == GRAPH_FN_FROM_MASKED:
+        _dense_forms(operation, a, q, ff)
+        _host_ran(a, "sparse.csgraph." + name, "the pass over the entries", "it copies the numbers it is given")
+        return
+    if operation == GRAPH_FN_MOST_PAIRS or operation == GRAPH_FN_STRUCTURAL_RANK:
+        var given = _given64(a, q, name)
+        var of_row = most_pairs(given, q[1], q[2])
+        var pairs = 0
+        var of_col = List[Int32](length=q[2], fill=Int32(-1))
+        for u in range(len(of_row)):  # small-loop(one word per row)
+            if of_row[u] >= 0:
+                pairs += 1
+                of_col[Int(of_row[u])] = Int32(u)
+        if operation == GRAPH_FN_STRUCTURAL_RANK:
+            var rank: List[Int64] = [Int64(pairs)]
+            _put(a, result_words(String("rank"), rank, 0))
+        elif q[4] == 0:
+            _put(a, result_words(String("perm"), of_col))
+        else:
+            _put(a, result_words(String("perm"), of_row))
+        _host_ran(a, "sparse.csgraph." + name, "the matching", "each phase starts from the pairs of the one before")
+        return
+    var n = q[1]
+    if n != q[2]:
+        raise Error("ValueError: compressed-sparse graph must be shape (N, N)")
+    var directed = q[3] != 0
+    if operation == GRAPH_FN_BREADTH_TREE or operation == GRAPH_FN_DEPTH_TREE:
+        var start = q[4]
+        if start < 0 or start >= n:
+            raise Error("ValueError: mojolearn " + name + ": i_start must be a node, 0 to " + String(n - 1) + ", got "
+                        + String(start))
+        var given = _given64(a, q, name)
+        var g = arcs_of(given, n, not _sparse(q[0]))
+        var starts = List[Int32](capacity=n + 1)
+        for u in range(n + 1):  # small-loop(one word per row)
+            starts.append(Int32(g.starts[u]))
+        var walked = CsgGraph(n, len(g.to), Int(starts.unsafe_ptr()), Int(g.to.unsafe_ptr()), 0)
+        var walk = csg_depth_first(walked, start, directed) if operation == GRAPH_FN_DEPTH_TREE else csg_breadth_first(
+            walked, start, directed)
+        _ = len(starts)  # read through the graph's addresses above
+        _ = len(g.to)
+        _put_arcs(a, String("cstree"), tree_of(g, walk.pred, directed))
+        if operation == GRAPH_FN_DEPTH_TREE:
+            _host_ran(a, "sparse.csgraph." + name, "the walk", "its next node depends on every node it has met")
+        return
+    var given = _given64(a, q, name)
+    var g = arcs_of(given, n, not _sparse(q[0]))
+    if operation == GRAPH_FN_RECONSTRUCT_PATH:
+        if q[10] != n or q[11] != 1:
+            raise Error("ValueError: mojolearn reconstruct_path: predecessors must hold one node per node, (" + String(n)
+                        + ",)")
+        _put_arcs(a, String("cstree"), tree_of(g, read_i32(a[1], n), directed))
+    elif operation == GRAPH_FN_DIST_MATRIX:
+        var dist = distances_along(g, _predecessors(a, q, n, n, name), directed, _F64P(unsafe_from_address=ff)[0])
+        _put(a, result_words(String("dist_matrix"), dist, 2, max(n, 1)))
+    elif operation == GRAPH_FN_TO_DENSE or operation == GRAPH_FN_TO_MASKED:
+        var w = weight_table(g, True)
+        var held = List[UInt8](length=n * n, fill=UInt8(1))
+        for u in range(n):  # small-loop(one flag per arc)
+            for e in range(g.starts[u], g.starts[u + 1]):
+                held[u * n + Int(g.to[e])] = UInt8(0)
+        var null_value = _F64P(unsafe_from_address=ff)[0] if operation == GRAPH_FN_TO_DENSE else 0.0
+        for k in range(n * n):  # small-loop(one word per cell)
+            if held[k] != UInt8(0):
+                w[k] = null_value
+        if operation == GRAPH_FN_TO_DENSE:
+            _put(a, result_words(String("graph"), w, 2, max(n, 1)))
+        else:
+            _put(a, result_words(String("data"), w, 2, max(n, 1)))
+            _put_mask(a, held, n)
+    else:
+        var source = q[4]
+        var sink = q[5]
+        if source < 0 or source >= n or sink < 0 or sink >= n:
+            raise Error("ValueError: mojolearn yen: source and sink must be nodes, 0 to " + String(n - 1) + ", got "
+                        + String(source) + " and " + String(sink))
+        if q[6] < 1:
+            raise Error("ValueError: mojolearn yen: K must be at least 1, got " + String(q[6]))
+        for e in range(len(g.weights)):  # small-loop(one test per arc)
+            if q[8] != 0:
+                g.weights[e] = 1.0
+            elif not (g.weights[e] >= 0.0):
+                raise Error("ValueError: mojolearn yen: the graph has a negative weight")
+        var ways = shortest_ways(weight_table(g, directed), n, source, sink, q[6])
+        var lengths = List[Float64](capacity=len(ways))
+        for k in range(len(ways)):  # small-loop(one word per path)
+            lengths.append(ways[k].length)
+        _put(a, result_words(String("dist_array"), lengths))
+        if q[7] != 0:
+            _put(a, result_words(String("predecessors"), ways_before(ways, n), 2, n))
+    _host_ran(a, "sparse.csgraph." + name, "the pass over the graph", "it is computed in float64")
+
+
+def _tool_name(operation: Int) -> String:
+    var names: List[String] = [
+        "breadth_first_tree", "depth_first_tree", "reconstruct_path", "construct_dist_matrix", "csgraph_from_dense",
+        "csgraph_to_dense", "csgraph_from_masked", "csgraph_masked_from_dense", "csgraph_to_masked",
+        "maximum_bipartite_matching", "structural_rank", "yen",
+    ]
+    return names[operation - GRAPH_FN_BREADTH_TREE].copy()
+
+
 # ---- THE ENTRY
 
 
@@ -1889,6 +2082,8 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _maximum_flow(a, q)
         elif operation == GRAPH_FN_BIPARTITE_MATCHING:
             _bipartite_matching(a, q)
+        elif operation >= GRAPH_FN_BREADTH_TREE:
+            _tools(operation, a, q, ff)
         elif operation >= GRAPH_FN_CONVEX_HULL:
             _spatial_hull(operation, a, q)
         else:

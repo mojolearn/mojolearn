@@ -1,0 +1,132 @@
+{
+  "module": "sparse.csgraph",
+  "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.sparse.csgraph still absent): scipy.sparse.csgraph 1.18.1's breadth_first_tree, depth_first_tree, reconstruct_path, construct_dist_matrix, csgraph_from_dense, csgraph_to_dense, csgraph_from_masked, csgraph_masked_from_dense, csgraph_to_masked, maximum_bipartite_matching, structural_rank and yen.",
+  "note": "x_neighbors/graph_fn_entry.mojo operations 34 to 45 over x_neighbors/csgraph_tools.mojo, float64 on the host in every library; the breadth-first walk is breadth_first_order's, on the device. A masked array is given and answered as its two parts, the data and the mask, which every language has. Not here, and why: NegativeCycleError is an exception class (the refusal is a ValueError).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "entry_result": true,
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "csgraph": {"role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a sparse matrix (its stored entries are the edges)."},
+      "dense": {"role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "doc": "The N x N graph, dense."},
+      "table": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[r,c]", "pack": {"address": 1}, "doc": "The predecessors, N x N, a row a source: the node before each node on its path, negative for none."}
+    },
+    "params": {
+      "i_start": {"type": "number", "required": true, "default": null, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.sparse.csgraph: i_start must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node to start from."},
+      "directed": {"type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Follow csgraph[i, j] from i to j only; False: either way, with the smaller weight."},
+      "null_value": {"type": "number", "default": 0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.sparse.csgraph: null_value must be a number, got {repr}", "TypeError: mojolearn.sparse.csgraph: null_value must be a number, got {repr}"], "stage": "construct", "value": "float", "doc": "The number that stands for no edge."},
+      "nan_null": {"type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "A NaN is no edge."},
+      "infinity_null": {"type": "truthy", "default": true, "pack": {"int": 4}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "An infinite entry is no edge."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "breadth_first_tree",
+      "doc": "The tree of a breadth-first walk from i_start (scipy.sparse.csgraph.breadth_first_tree): the graph's edges from each node's predecessor in breadth_first_order to it, as an N x N sparse matrix with their weights. Example: from node 0 of [[0, 8, 0, 3], [0, 0, 2, 5], [0, 0, 0, 6], [0, 0, 0, 0]] the edges are 0-1 (8), 0-3 (3) and 1-2 (2).",
+      "signature": ["csgraph", "i_start", "directed", "*", "device"],
+      "entry": {"operation": 34}, "arrays": ["csgraph"], "params": ["i_start", "directed", "device"],
+      "outputs": [{"name": "cstree", "kind": "data", "entry": true, "sparse": true, "dtype": "F64", "shape": "[n,n]", "doc": "The tree, N x N (CSR)."}]
+    },
+    {
+      "name": "depth_first_tree",
+      "doc": "The tree of a depth-first walk from i_start (scipy.sparse.csgraph.depth_first_tree), as breadth_first_tree's with depth_first_order's walk, which runs on the CPU of every library. Example: from node 0 of [[0, 8, 0, 3], [0, 0, 2, 5], [0, 0, 0, 6], [0, 0, 0, 0]] the edges are 0-1 (8), 1-2 (2) and 2-3 (6).",
+      "signature": ["csgraph", "i_start", "directed", "*", "device"],
+      "entry": {"operation": 35}, "arrays": ["csgraph"], "params": ["i_start", "directed", "device"],
+      "outputs": [{"name": "cstree", "kind": "data", "entry": true, "sparse": true, "dtype": "F64", "shape": "[n,n]", "doc": "The tree, N x N (CSR)."}]
+    },
+    {
+      "name": "reconstruct_path",
+      "doc": "The tree that a list of predecessors describes (scipy.sparse.csgraph.reconstruct_path): an edge from each node's predecessor to it, with the graph's weight. Raises ValueError when the graph has no such edge (SciPy stores a zero). Example: predecessors [-9999, 0, 1] of [[0, 1, 5], [0, 0, 2], [0, 0, 0]] give the edges 0-1 (1) and 1-2 (2).",
+      "signature": ["csgraph", "predecessors", "directed", "*", "device"],
+      "entry": {"operation": 36}, "fixed": [{"int": 11, "value": 1}],
+      "dims": {"n": {"int": 1}, "m": {"int": 2}, "r": {"int": 10}},
+      "arrays": ["csgraph", {"name": "predecessors", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[r]", "pack": {"address": 1}, "doc": "The node before each node, (N,); negative for none."}],
+      "params": ["directed", "device"],
+      "outputs": [{"name": "cstree", "kind": "data", "entry": true, "sparse": true, "dtype": "F64", "shape": "[n,n]", "doc": "The tree, N x N (CSR)."}]
+    },
+    {
+      "name": "construct_dist_matrix",
+      "doc": "The distances along the paths that a table of predecessors describes (scipy.sparse.csgraph.construct_dist_matrix): one row a source, null_value where it names no path. Raises ValueError when a row does not lead back to its source. Example: for [[0, 1], [0, 0]] and predecessors [[-9999, 0], [-9999, -9999]] it is [[0, 1], [inf, 0]].",
+      "signature": ["graph", "predecessors", "directed", "null_value", "*", "device"],
+      "entry": {"operation": 37},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}, "r": {"int": 10}, "c": {"int": 11}},
+      "arrays": [{"like": "csgraph", "name": "graph"}, {"like": "table", "name": "predecessors"}],
+      "params": ["directed", {"like": "null_value", "name": "null_value", "default": null, "default_number": "inf", "kind_texts": ["", "", "", "TypeError: mojolearn.sparse.csgraph: null_value must be a number, got {repr}", "TypeError: mojolearn.sparse.csgraph: null_value must be a number, got {repr}"], "doc": "The distance between nodes without a path."}, "device"],
+      "outputs": [{"name": "dist_matrix", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The distances, N x N."}]
+    },
+    {
+      "name": "csgraph_from_dense",
+      "doc": "A dense graph as a sparse one (scipy.sparse.csgraph.csgraph_from_dense): every entry but null_value, and but a NaN and an infinite one unless nan_null or infinity_null is False. An entry of 0 is an edge when null_value is another number. Example: csgraph_from_dense([[0, 1], [2, 0]]) stores the 1 and the 2.",
+      "signature": ["graph", "null_value", "nan_null", "infinity_null", "*", "device"],
+      "entry": {"operation": 38}, "arrays": [{"like": "dense", "name": "graph"}], "params": ["null_value", "nan_null", "infinity_null", "device"],
+      "outputs": [{"name": "csgraph", "kind": "data", "entry": true, "sparse": true, "dtype": "F64", "shape": "[n,n]", "doc": "The graph, N x N (CSR)."}]
+    },
+    {
+      "name": "csgraph_to_dense",
+      "doc": "A sparse graph as a dense one (scipy.sparse.csgraph.csgraph_to_dense): null_value where there is no edge, and the smallest of the edges stored twice. Example: the graph of the edges 0-1 (1) and 1-0 (2) with null_value -1 is [[-1, 1], [2, -1]].",
+      "signature": ["csgraph", "null_value", "*", "device"],
+      "entry": {"operation": 39}, "arrays": ["csgraph"], "params": ["null_value", "device"],
+      "outputs": [{"name": "graph", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The graph, N x N."}]
+    },
+    {
+      "name": "csgraph_from_masked",
+      "doc": "A masked dense graph as a sparse one (scipy.sparse.csgraph.csgraph_from_masked): every entry whose mask is False, a 0 included. The masked array is given as its two parts (graph.data and graph.mask of a NumPy masked array). Example: [[0, 1], [2, 0]] with the diagonal masked stores the 1 and the 2.",
+      "signature": ["graph", "mask", "*", "device"],
+      "entry": {"operation": 40},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}, "r": {"int": 10}, "c": {"int": 11}},
+      "arrays": [{"like": "dense", "name": "graph"}, {"name": "mask", "role": "data", "dtypes": ["U8", "BOOL"], "shape": "[r,c]", "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.sparse.csgraph.csgraph_from_masked: mask must be a bool array", "doc": "True where there is no edge, N x N."}],
+      "params": ["device"],
+      "outputs": [{"name": "csgraph", "kind": "data", "entry": true, "sparse": true, "dtype": "F64", "shape": "[n,n]", "doc": "The graph, N x N (CSR)."}]
+    },
+    {
+      "name": "csgraph_masked_from_dense",
+      "doc": "A dense graph as a masked one (scipy.sparse.csgraph.csgraph_masked_from_dense): (data, mask), the two parts of a NumPy masked array; an entry is masked by csgraph_from_dense's rule. The input is never changed, whatever copy says. Example: for [[0, 1], [2, 0]] the mask is True on the diagonal.",
+      "signature": ["graph", "null_value", "nan_null", "infinity_null", "copy", "*", "device"],
+      "entry": {"operation": 41}, "arrays": [{"like": "dense", "name": "graph"}],
+      "params": ["null_value", "nan_null", "infinity_null", {"name": "copy", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "SciPy's hint for speed: the value does not change the result, and the answer is always a copy."}, "device"],
+      "outputs": [{"name": "data", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The entries, N x N."}, {"name": "mask", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[...]", "doc": "True where there is no edge."}]
+    },
+    {
+      "name": "csgraph_to_masked",
+      "doc": "A sparse graph as a masked dense one (scipy.sparse.csgraph.csgraph_to_masked): (data, mask), the two parts of a NumPy masked array, masked where there is no edge; the data there is 0. Example: the graph of one edge 0-1 (1) has the data [[0, 1], [0, 0]] and the mask [[True, False], [True, True]].",
+      "signature": ["csgraph", "*", "device"],
+      "entry": {"operation": 42}, "arrays": ["csgraph"], "params": ["device"],
+      "outputs": [{"name": "data", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, N x N."}, {"name": "mask", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[...]", "doc": "True where there is no edge."}]
+    },
+    {
+      "name": "maximum_bipartite_matching",
+      "doc": "A matching of the most pairs of rows and columns joined by a nonzero entry (scipy.sparse.csgraph.maximum_bipartite_matching), by Hopcroft and Karp's method: perm_type 'row' answers the row matched to each column, 'column' the column matched to each row, -1 where there is none. Where several matchings have the most pairs, every device returns the same one (SciPy may return another). Example: for [[1, 1], [1, 0]] perm_type 'column' is [1, 0].",
+      "signature": ["graph", "perm_type", "*", "device"],
+      "entry": {"operation": 43}, "arrays": [{"like": "csgraph", "name": "graph", "doc": "The biadjacency matrix, any shape, dense or sparse: a nonzero entry joins its row and column."}],
+      "params": [{"name": "perm_type", "type": "enum", "default": "row", "pack": {"int": 4}, "spellings": {"row": 0, "column": 1}, "enum_text": "ValueError: mojolearn.sparse.csgraph.maximum_bipartite_matching: perm_type must be 'row' or 'column', got {repr}", "kind_texts": ["ValueError: mojolearn.sparse.csgraph.maximum_bipartite_matching: perm_type must be 'row' or 'column', got {repr}", "ValueError: mojolearn.sparse.csgraph.maximum_bipartite_matching: perm_type must be 'row' or 'column', got {repr}", "ValueError: mojolearn.sparse.csgraph.maximum_bipartite_matching: perm_type must be 'row' or 'column', got {repr}", "", "ValueError: mojolearn.sparse.csgraph.maximum_bipartite_matching: perm_type must be 'row' or 'column', got {repr}"], "stage": "construct", "value": "str", "doc": "'row': one entry a column; 'column': one entry a row."}, "device"],
+      "outputs": [{"name": "perm", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The partner of each column (or row), -1 for none."}]
+    },
+    {
+      "name": "structural_rank",
+      "doc": "The most rank that a matrix with these nonzero entries can have (scipy.sparse.csgraph.structural_rank): the pairs of maximum_bipartite_matching. Example: structural_rank([[1, 1], [0, 0]]) is 1.",
+      "signature": ["graph", "*", "device"],
+      "entry": {"operation": 44}, "arrays": [{"like": "csgraph", "name": "graph", "doc": "The matrix, any shape, dense or sparse; only which entries are not 0 is read."}], "params": ["device"],
+      "outputs": [{"name": "rank", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The structural rank."}]
+    },
+    {
+      "name": "yen",
+      "doc": "The K shortest paths without a repeated node from source to sink (scipy.sparse.csgraph.yen), by Yen's method over weights that are not negative: their lengths, rising (fewer than K when there are fewer paths), and with return_predecessors a row of predecessors a path (-9999 for a node not on it). Of paths of one length the one whose nodes come first is first. Example: from 0 to 2 of [[0, 1, 5], [0, 0, 2], [0, 0, 0]] the two lengths are [3, 5].",
+      "signature": ["csgraph", "source", "sink", "K", "*", "directed", "return_predecessors", "unweighted", "device"],
+      "entry": {"operation": 45}, "arrays": ["csgraph"],
+      "params": [
+        {"like": "i_start", "name": "source", "doc": "The first node."},
+        {"like": "i_start", "name": "sink", "pack": {"int": 5}, "doc": "The last node."},
+        {"like": "i_start", "name": "K", "pack": {"int": 6}, "doc": "How many paths, at least 1."},
+        "directed",
+        {"name": "return_predecessors", "type": "truthy", "default": false, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also return the predecessors."},
+        {"name": "unweighted", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Count edges instead of adding weights."},
+        "device"],
+      "outputs": [{"name": "dist_array", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The lengths of the paths."}, {"name": "predecessors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 7, "equals": 1}, "doc": "The node before each node, a row a path."}]
+    }
+  ]
+}
