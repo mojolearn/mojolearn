@@ -384,10 +384,11 @@ def mx_back(mut kit: LinKit, z: Planar, u: Planar, want_im: Bool) raises -> Plan
     return mx_take(kit, whole)
 
 
-def mx_field(a: MxIntPtr, var name: String, batch: List[Int], rows: Int, cols: Int, parts: List[Planar]) raises:
-    """The RESULT field `name`, (batch ..., rows, cols), of the stack's answers: complex64 when one of them is complex,
-    else float32. One copy of each word, a matrix's rows over the host's cores."""
-    var complex = False
+def mx_field(a: MxIntPtr, var name: String, batch: List[Int], rows: Int, cols: Int, parts: List[Planar],
+             as_complex: Bool = False) raises:
+    """The RESULT field `name`, (batch ..., rows, cols), of the stack's answers: complex64 when one of them is complex (or
+    as_complex: the call's operands were), else float32. One copy of each word, a matrix's rows over the host's cores."""
+    var complex = as_complex
     for k in range(len(parts)):  # small-loop(the stack's answers: one flag each)
         if parts[k].is_complex():
             complex = True
