@@ -216,7 +216,7 @@ struct SpectralDeviceBackend(SpectralBackend):
             # the test the member makes of a host affinity (lane w833), in its words
             raise Error("mojolearn SpectralClustering.predict: the affinity has a negative entry; refused by name, as "
                         "the fit refuses one")
-        var out =spectral_resident_predict(handle, List[Float32](), shape.training_rows, shape.rows,
+        var out = spectral_resident_predict(handle, List[Float32](), shape.training_rows, shape.rows,
                                             shape.features, shape.components, shape.clusters,
                                             shape.neighbors, shape.affinity, Optional(queries.copy()))
         _ = queries^  # the slot outlives the predict's launches

@@ -43,7 +43,9 @@ from core.member_abi import (
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_OP_IMPORT, MEMBER_GIL_FREE, MEMBER_FIT_OPTIONS,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, member_call_from_spans, member_unsupported,
+    MEMBER_DEVICE_X_PREDICT,
 )
+from core.member_device_io import MemberHanded, member_handoff_route
 from core.admission_table import TABLE_INFO_WORDS, TABLE_WHY_NONE, table_family_refusal
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -634,7 +636,10 @@ def _import_member(operation: Int, address: Int) raises -> Int:
         # registries (xtrees/tree_import_{host,device,shap_host,shap_device}.mojo: RegistryLock + ArcPointer leases;
         # the slot versions are in those files), the import context (published once; used only under the device-work lock on a GPU route). So its C
         # calls take no process lock.
-        return MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
+        var bits = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
+        if member_handoff_route(call[].route):
+            bits |= MEMBER_DEVICE_X_PREDICT  # every device upload of X reads a hand-off slot's word too (lane w833)
+        return bits
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
@@ -678,7 +683,13 @@ def import_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of ImportedTreeModel (EXPLAIN kind 3; schema `MEMBER_ABI`)."""
     try:
-        var word = _import_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, _NAME, True)
+        var word = 0
+        try:
+            word = _import_member(operation, address)
+        finally:
+            handed.close(_Call(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

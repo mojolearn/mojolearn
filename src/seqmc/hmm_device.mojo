@@ -19,6 +19,9 @@ Module state: the binding's DeviceContext slot (`_SEQ_DEVCTX_SLOT`, one per tier
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from std.atomic import Atomic
+from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -183,6 +186,10 @@ def up_f(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.flo
     """`n` host float32 words at `addr` in a new device buffer (one word when there are none); waits."""
     if addr == 0 or n <= 0:
         return ctx.enqueue_create_buffer[DType.float32](1)
+    if addr < 0:  # a hand-off slot's rows (lane w833): one copy, device to device, in stream order
+        var held = ctx.enqueue_create_buffer[DType.float32](n)
+        fold_x_fill(ctx, held, addr, n)
+        return held^
     return transfer_upload_ptr[DType.float32](
         ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr), n, n,
     )
@@ -194,6 +201,45 @@ def up_i(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.int
     return transfer_upload_ptr[DType.int32](
         ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr), n, n,
     )
+
+
+#: `k_symbols`' word for a value that is no symbol: above every symbol (below 2^24)
+comptime _NO_SYMBOL = Int32(2147483647)
+
+
+def k_symbols(x: F32P, dst: I32P, top: I32P, n: Int32):
+    """dst[i] = the symbol of the float32 word x[i]; top[0] the largest one, `_NO_SYMBOL` when a word is no
+    non-negative integer below 2^24 (seqmc/seqmc_member.mojo `seqmc_symbols`, the host rows' test)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n):
+        return
+    var v = x[i]
+    var s = _NO_SYMBOL
+    if v >= Float32(0.0) and v < Float32(16777216.0) and Float32(Int32(v)) == v:
+        s = Int32(v)
+        dst[i] = s
+    _ = Atomic.max(top, s)
+
+
+def up_symbols(ctx: DeviceContext, word: Int, n: Int, symbols: Int) raises -> DeviceBuffer[DType.int32]:
+    """A CategoricalHMM's observations out of a hand-off slot (lane w833): its float32 column as int32 symbols, made and
+    tested on the device, refused in the host column's words (one word read back)."""
+    var held = up_f(ctx, word, n)
+    var dst = new_i(ctx, n)
+    var top = new_i(ctx, 1)
+    enqueue_fill(ctx, top, Int32(-1))
+    ctx.enqueue_function[k_symbols](held.unsafe_ptr(), dst.unsafe_ptr(), top.unsafe_ptr(), Int32(n),
+                                    grid_dim=(grid_for(n), 1, 1), block_dim=(SEQ_TPB, 1, 1))
+    var found = List[Int32](length=1, fill=Int32(-1))
+    down_i(ctx, top, 1, Int(found.unsafe_ptr()))
+    _ = held^  # read by the launch above, which the read waited for
+    _ = top^
+    if found[0] == _NO_SYMBOL:
+        raise Error("ValueError: CategoricalHMM: symbols must be non-negative integers below 16777216")
+    if Int(found[0]) >= symbols:
+        raise Error("ValueError: CategoricalHMM: Largest symbol is " + String(Int(found[0])) + " but the model only "
+                    + "emits symbols up to " + String(symbols - 1))
+    return dst^
 
 
 def up_list(ctx: DeviceContext, values: List[Float32]) raises -> DeviceBuffer[DType.float32]:
@@ -281,7 +327,7 @@ struct DeviceHmm(Movable):
         self.useq = up_i(ctx, Int(plan.useq.unsafe_ptr()), units)
         self.ut0 = up_i(ctx, Int(plan.ut0.unsafe_ptr()), units)
         self.x = up_f(ctx, r.x, r.n * r.dm)
-        self.sym = up_i(ctx, r.sym, r.n)
+        self.sym = up_i(ctx, r.sym, r.n) if r.sym >= 0 else up_symbols(ctx, r.sym, r.n, r.dm)
         self.off = up_i(ctx, r.off, r.s)
         self.lens = up_i(ctx, r.lens, r.s)
         self.alpha = new_f(ctx, nk)

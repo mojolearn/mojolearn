@@ -68,6 +68,8 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BLOCK_BY_INDEX  # lane w19-core: the HMMs' state walk
 from core.member_walk import walk_name
+from core.member_abi import MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import MemberHanded, member_handoff_route
 from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -296,6 +298,7 @@ struct SeqObs(Movable):
     """The admitted observations (the door's `_Obs`): float32 rows (Gaussian) or int32 symbols (categorical), the
     sequences' offsets and lengths."""
     var sym: List[Int32]
+    var sym_word: Int  # the symbols' hand-off slot, a negative word (`sym` is then empty); 0: `sym`
     var x: Int
     var top: Int
     var n: Int
@@ -305,6 +308,7 @@ struct SeqObs(Movable):
 
     def __init__(out self):
         self.sym = List[Int32]()
+        self.sym_word = 0
         self.x = 0
         self.top = -1
         self.n = 0
@@ -402,11 +406,18 @@ def seqmc_observations(kind: Int, x: MemberMatrix, options: Int, option_count: I
     var o = SeqObs()
     if not x.dense_host(MEMBER_F32):
         raise Error("ValueError: " + who + ": X must hold at least one observation")
-    if kind == SEQMC_KIND_CATEGORICAL:
+    if kind == SEQMC_KIND_CATEGORICAL and x.data < 0:
+        # a hand-off slot (lane w833): made symbols and tested by the device entry (seqmc/hmm_device.mojo `up_symbols`)
+        if x.cols != 1:
+            raise Error("ValueError: " + who + ": X must have one column of symbols, got " + String(x.cols))
+        o.sym_word = x.data
+        o.n = x.rows
+    elif kind == SEQMC_KIND_CATEGORICAL:
         o.top = seqmc_symbols(x, who, o.sym)
         o.n = x.rows if o.top >= 0 else 0
     else:
-        if not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
+        # (a slot's rows were tested where they are: core/member_device_io.mojo `member_handoff_enter`)
+        if x.data >= 0 and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
             raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")
         o.x = x.data
         o.n = x.rows
@@ -516,7 +527,7 @@ def _header(mut words: Words, kind: Int, k: Int, dm: Int, o: SeqObs, prm: SeqPar
     words.put(len(o.lens))
     words.put(o.n)
     words.put(o.x if kind == EMIT_GAUSSIAN else 0)
-    words.put(Int(o.sym.unsafe_ptr()) if kind == EMIT_CATEGORICAL and len(o.sym) > 0 else 0)
+    words.put(Int(o.sym.unsafe_ptr()) if kind == EMIT_CATEGORICAL and len(o.sym) > 0 else o.sym_word)
     words.put(Int(o.off.unsafe_ptr()))
     words.put(Int(o.lens.unsafe_ptr()))
     words.put(Int(prm.pi.unsafe_ptr()))
@@ -1357,7 +1368,10 @@ def _seqmc_member(operation: Int, address: Int) raises -> Int:
         if call[].state == 0:
             return _HMM_CAPABILITIES | _PF_CAPABILITIES
         var probe = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
-        return _capabilities(probe[].kind)
+        var kind = probe[].kind
+        if (kind == SEQMC_KIND_CATEGORICAL or kind == SEQMC_KIND_GAUSSIAN) and member_handoff_route(call[].route):
+            return _capabilities(kind) | MEMBER_DEVICE_X_PREDICT  # (lane w833: seqmc/hmm_device.mojo `up_f`)
+        return _capabilities(kind)
     if operation == MEMBER_OP_NEW:
         if not call[].params:
             raise Error("member ABI: a sequential-models member takes its kind word and its parameters")
@@ -1403,7 +1417,13 @@ def seqmc_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
                     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the sequential-models family (schema `MEMBER_ABI`)."""
     try:
-        var word = _seqmc_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "SEQMC")
+        var word = 0
+        try:
+            word = _seqmc_member(operation, address)
+        finally:
+            handed.close(_CallPtr(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
