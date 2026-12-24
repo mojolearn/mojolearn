@@ -18,6 +18,9 @@ THE FORMS (compile-time: a kernel holds one formula, AGENTS.md part 6).
           (root: its 1/p-th power, 1/p made once by the caller)
 A NaN coordinate gives NaN, as NumPy's maximum and sum do.
 
+ALSO HERE, moved to the library's column the same way: `directed_hausdorff`'s rows, blocks and last step
+(`hausdorff_fold`) and `geometric_slerp`'s points (`slerp_fold`); their notes stand at their cells.
+
 THE PLAN, int32 words the caller makes once: the broadcast shape (rank words; the last is the number of coordinates for
 FORM 0 and the box's own number of them for the others, where its highs begin), then the step of x along each axis and
 the step of y (0 where an array has one value for the whole axis). No state."""
@@ -25,12 +28,13 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.d64_words import (
-    D64_NAN, D64_ZERO, dabs, dadd, dcanon, dgt, disnan, dmax, dmul, dpow, dsqrt, dsub,
+    D64_NAN, D64_ZERO, dabs, dadd, dcanon, ddiv, dgt, disnan, dlt, dmax, dmul, dpow, dsqrt, dsub,
 )
 from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
-from core.transfer import transfer_upload_list
+from core.special_elem_d64 import sx_sincos
+from core.transfer import transfer_download_list, transfer_upload_list
 
 comptime POINTS_PAIR = 0
 comptime POINTS_BOX_NEAR = 1
@@ -178,3 +182,200 @@ def points_fold(
         _points_by_mode[POINTS_BOX_NEAR](mode, count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst)
     else:
         _points_by_mode[POINTS_BOX_FAR](mode, count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst)
+
+
+# ---------------------------------------------------------------- the directed Hausdorff distance
+# scipy.spatial.distance.directed_hausdorff: the row of u farthest from its nearest row of v. Three steps, each the same
+# item on both columns: a row of u (its nearest row of v, the lowest on a tie), a block of HAUSDORFF_BLOCK rows (the
+# farthest of them, the lowest on a tie), then the blocks. SciPy's early break and its shuffle change the order the pairs
+# are read in, not this answer.
+
+comptime HAUSDORFF_BLOCK = 1024
+
+
+@always_inline
+def hausdorff_row[ou: Origin, ov: Origin, on: MutOrigin, ow: MutOrigin, //](
+    i: Int, m: Int, d: Int, u: Pointer[UInt64, ou], v: Pointer[UInt64, ov], nearest: MutPointer[UInt64, on],
+    which: MutPointer[Int32, ow],
+):
+    """Row i of u: the square of its distance to its nearest row of v, and that row."""
+    var least = D64_ZERO
+    var at = 0
+    for j in range(m):  # the rows of v
+        var total = D64_ZERO
+        for k in range(d):
+            var gap = dsub(u[i * d + k], v[j * d + k])
+            total = dadd(total, dmul(gap, gap))
+        if j == 0 or dlt(total, least):
+            least = total
+            at = j
+    nearest[i] = least
+    which[i] = Int32(at)
+
+
+@always_inline
+def hausdorff_part[on: Origin, ob: MutOrigin, //](
+    b: Int, n: Int, nearest: Pointer[UInt64, on], best: MutPointer[Int32, ob]
+):
+    """Block b of u's rows: the one farthest from its nearest row of v."""
+    var far = b * HAUSDORFF_BLOCK
+    for i in range(far + 1, min(n, (b + 1) * HAUSDORFF_BLOCK)):  # the block's rows
+        if dgt(nearest[i], nearest[far]):
+            far = i
+    best[b] = Int32(far)
+
+
+@always_inline
+def hausdorff_last[on: Origin, ow: Origin, ob: MutOrigin, oa: MutOrigin, //](
+    blocks: Int, nearest: Pointer[UInt64, on], which: Pointer[Int32, ow], best: MutPointer[Int32, ob],
+    answer: MutPointer[UInt64, oa],
+):
+    """The blocks' rows: the farthest of all. `answer`: the square of its distance; best[blocks], best[blocks + 1]: the
+    row of u and its nearest row of v."""
+    var far = Int(best[0])
+    for b in range(1, blocks):  # the blocks, in order
+        var other = Int(best[b])
+        if dgt(nearest[other], nearest[far]):
+            far = other
+    answer[0] = dcanon(nearest[far])
+    best[blocks] = Int32(far)
+    best[blocks + 1] = which[far]
+
+
+def hausdorff_row_kernel(n: Int64, m: Int64, d: Int32, u: _U64P, v: _U64P, nearest: _U64P, which: _I32P):
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(n):
+        hausdorff_row(i, Int(m), Int(d), u, v, nearest, which)
+
+
+def hausdorff_part_kernel(blocks: Int64, n: Int64, nearest: _U64P, best: _I32P):
+    var b = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if b < Int(blocks):
+        hausdorff_part(b, Int(n), nearest, best)
+
+
+def hausdorff_last_kernel(blocks: Int64, nearest: _U64P, which: _I32P, best: _I32P, answer: _U64P):
+    if Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x) == 0:
+        hausdorff_last(Int(blocks), nearest, which, best, answer)
+
+
+def hausdorff_fold(n: Int, m: Int, d: Int, u: Int, v: Int, mut rows: List[Int32]) raises -> UInt64:
+    """The directed Hausdorff distance of the n rows at `u` to the m rows at `v` (float64 words, d a row), squared, as
+    its word; `rows`: the row of u and the row of v it is between. On this library's column."""
+    var blocks = (n + HAUSDORFF_BLOCK - 1) // HAUSDORFF_BLOCK
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var ctx = process_ctx[_CTX_NAME]()
+        var du = _words_up(ctx, u, n * d)
+        var dv = _words_up(ctx, v, m * d)
+        var nearest = ctx.enqueue_create_buffer[DType.uint64](n)
+        var which = ctx.enqueue_create_buffer[DType.int32](n)
+        var best = ctx.enqueue_create_buffer[DType.int32](blocks + 2)
+        var answer = ctx.enqueue_create_buffer[DType.uint64](1)
+        ctx.enqueue_function[hausdorff_row_kernel](
+            Int64(n), Int64(m), Int32(d), du.unsafe_ptr(), dv.unsafe_ptr(), nearest.unsafe_ptr(), which.unsafe_ptr(),
+            grid_dim=(n + _TPB - 1) // _TPB, block_dim=_TPB)
+        ctx.enqueue_function[hausdorff_part_kernel](
+            Int64(blocks), Int64(n), nearest.unsafe_ptr(), best.unsafe_ptr(), grid_dim=(blocks + _TPB - 1) // _TPB,
+            block_dim=_TPB)
+        ctx.enqueue_function[hausdorff_last_kernel](
+            Int64(blocks), nearest.unsafe_ptr(), which.unsafe_ptr(), best.unsafe_ptr(), answer.unsafe_ptr(), grid_dim=1,
+            block_dim=_TPB)
+        var found = transfer_download_list[DType.int32](ctx, best, blocks + 2)  # (waits)
+        var square = transfer_download_list[DType.uint64](ctx, answer, 1)
+        _ = du^  # read by the launches: named after the wait (AGENTS.md part 6)
+        _ = dv^
+        _ = nearest^
+        _ = which^
+        rows = [found[blocks], found[blocks + 1]]
+        return square[0]
+    else:
+        var nearest = List[UInt64](length=n, fill=UInt64(0))
+        var which = List[Int32](length=n, fill=Int32(0))
+        var best = List[Int32](length=blocks + 2, fill=Int32(0))
+        var answer: List[UInt64] = [UInt64(0)]
+        var pu = _HostU64(unsafe_from_address=u)
+        var pv = _HostU64(unsafe_from_address=v)
+        var pn = nearest.unsafe_ptr()
+        var pw = which.unsafe_ptr()
+        var pb = best.unsafe_ptr()
+
+        def row(i: Int) {imm pu, imm pv, imm pn, imm pw, imm m, imm d}:
+            hausdorff_row(i, m, d, pu, pv, pn, pw)
+
+        host_items(row, n, n * m * d)
+
+        def part(b: Int) {imm pn, imm pb, imm n}:
+            hausdorff_part(b, n, pn, pb)
+
+        host_items(part, blocks, n)
+        hausdorff_last(blocks, pn, pw, pb, answer.unsafe_ptr())
+        _ = len(nearest)  # (the lists are read and written through their addresses until here)
+        _ = len(which)
+        rows = [best[blocks], best[blocks + 1]]
+        return answer[0]
+
+
+# ---------------------------------------------------------------- the points of an arc
+# scipy.spatial.geometric_slerp: point i of the arc is first cos(t_i angle) + across sin(t_i angle) / size, of two unit
+# directions the caller makes once from the arc's ends (d numbers each: a loop over one point's coordinates, not over
+# data). One item a point on both columns.
+
+
+@always_inline
+def slerp_item[ot: Origin, of: Origin, oa: Origin, od: MutOrigin, //](
+    i: Int, d: Int, angle: UInt64, size: UInt64, still: Bool, t: Pointer[UInt64, ot], first: Pointer[UInt64, of],
+    across: Pointer[UInt64, oa], dst: MutPointer[UInt64, od],
+):
+    """Point i of the arc; `still`: the arc's two ends are one point, which is every point of it whatever t says."""
+    if still:
+        for k in range(d):  # the point's coordinates
+            dst[i * d + k] = first[k]
+        return
+    var both = sx_sincos(dmul(t[i], angle))
+    var s = ddiv(both[0], size)
+    var c = both[1]
+    for k in range(d):  # the point's coordinates
+        dst[i * d + k] = dcanon(dadd(dmul(first[k], c), dmul(across[k], s)))
+
+
+def slerp_kernel(
+    count: Int64, d: Int32, angle: UInt64, size: UInt64, still: Int32, t: _U64P, first: _U64P, across: _U64P, dst: _U64P
+):
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(count):
+        slerp_item(i, Int(d), angle, size, still != 0, t, first, across, dst)
+
+
+def slerp_fold(
+    count: Int, d: Int, angle: UInt64, size: UInt64, still: Bool, t: Int, first: List[UInt64], across: List[UInt64],
+    dst: Int,
+) raises:
+    """`count` points of an arc (d float64 words each) to the address `dst`: `t` is the address of the count parts of the
+    angle. On this library's column."""
+    if count <= 0:
+        return
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var ctx = process_ctx[_CTX_NAME]()
+        var dt = _words_up(ctx, t, count)
+        var df = transfer_upload_list[DType.uint64](ctx, first, d, d)
+        var da = transfer_upload_list[DType.uint64](ctx, across, d, d)
+        var found = ctx.enqueue_create_buffer[DType.uint64](count * d)
+        ctx.enqueue_function[slerp_kernel](
+            Int64(count), Int32(d), angle, size, Int32(1) if still else Int32(0), dt.unsafe_ptr(), df.unsafe_ptr(),
+            da.unsafe_ptr(), found.unsafe_ptr(), grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB)
+        ctx.enqueue_copy(dst_ptr=_U64P(unsafe_from_address=dst), src_buf=found)
+        ctx.synchronize()
+        _ = dt^  # read by the launch: named after the wait (AGENTS.md part 6)
+        _ = df^
+        _ = da^
+        _ = found^
+    else:
+        var pt = _HostU64(unsafe_from_address=t)
+        var pf = first.unsafe_ptr()
+        var pa = across.unsafe_ptr()
+        var pd = _HostU64(unsafe_from_address=dst)
+
+        def one(i: Int) {imm pt, imm pf, imm pa, imm pd, imm d, imm angle, imm size, imm still}:
+            slerp_item(i, d, angle, size, still, pt, pf, pa, pd)
+
+        host_items(one, count, count * d * 16)

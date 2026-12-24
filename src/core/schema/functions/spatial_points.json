@@ -1,7 +1,7 @@
 {
   "module": "spatial",
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.spatial still absent): scipy.spatial 1.18.1's minkowski_distance, minkowski_distance_p (_kdtree.py) and geometric_slerp (_geometric_slerp.py).",
-  "note": "spatial/points_fn_entry.mojo spatial_points_fn_v1 (table mojolearn.spatial.points.v1), beside the distance table. distance_matrix and cdist answer every pair of two sets in float32 on the device; these answer broadcast pairs in float64, as SciPy's do, on the host's cores, and a GPU library says so in a notice. Not here, and why: QhullError is an exception class; convex_hull_plot_2d, delaunay_plot_2d and voronoi_plot_2d draw.",
+  "note": "spatial/points_fn_entry.mojo spatial_points_fn_v1 (table mojolearn.spatial.points.v1), beside the distance table. distance_matrix and cdist answer every pair of two sets in float32 on the device; these answer broadcast pairs and the points of an arc in float64, as SciPy's do, on the library's device (lane w807: spatial/points_cells.mojo, a thread an answer on a GPU, the same item over the cores of a CPU, on float64 words). Not here, and why: QhullError is an exception class; convex_hull_plot_2d, delaunay_plot_2d and voronoi_plot_2d draw.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

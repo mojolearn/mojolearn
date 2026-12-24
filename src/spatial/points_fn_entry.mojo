@@ -20,12 +20,13 @@
   addresses 0 .. 2 the arrays (float64), 3 the name (ops 13 and 14: a fourth array); ints 9 k array k's rank,
   9 k + 1 .. 9 k + 8 its extents
 
-WHERE. The distances of points (ops 0, 1, 11 .. 14) are spatial/points_cells.mojo's fold on this library's column: a thread
-a pair on a GPU, the same item over the host's cores, on float64 words, the same bits everywhere (lane w807; they were a
-host loop on every library). A rectangle's own few numbers (ops 8 .. 10, and the gap of two rectangles) are made here: a
-loop over the coordinates of one box, not over data. The rest is host float64 on every column, the rows split over the
-cores, every product that is added pinned; a GPU library says so of the pass over the data (core/host_ran.mojo). CARE:
-once per call; nothing is allocated in a loop. No state."""
+WHERE. The distances of points (ops 0, 1, 11 .. 14), the points of an arc (op 2) and the directed Hausdorff distance
+(op 3) are spatial/points_cells.mojo's items on this library's column: a thread an item on a GPU, the same item over the
+host's cores, on float64 words, the same bits everywhere (lane w807; they were host loops on every library, with a notice
+on a GPU one, which is gone with them). What is made here for them is parameter-sized: a rectangle's own few numbers (ops
+8 .. 10, and the gap of two rectangles) and an arc's two directions, loops over the coordinates of one point. The checks
+of a distance matrix (ops 4 .. 7) read it in host float64, the rows split over the cores. CARE: once per call; nothing is
+allocated in a loop. No state."""
 from std.math import sqrt
 from checks.numerics import _nd_inf, identical_mul64
 from core.atan_d64 import datan2_words
@@ -34,13 +35,12 @@ from core.fn_entry_kit import (
     FN_F64, FN_U8, FnArray, FnF64Ptr, FnIntPtr, FnResult, field_i64, fn_array, fn_numbers, fn_shape_text, fn_text,
 )
 from core.host_parallel import host_parallelize
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
-from core.special_elem_d64 import sx_sincos
 from spatial.points_cells import (
-    POINTS_BOX_FAR, POINTS_BOX_NEAR, POINTS_GREATEST, POINTS_PAIR, POINTS_POWERS, POINTS_SQUARES, POINTS_SUM, points_fold,
+    POINTS_BOX_FAR, POINTS_BOX_NEAR, POINTS_GREATEST, POINTS_PAIR, POINTS_POWERS, POINTS_SQUARES, POINTS_SUM,
+    hausdorff_fold, points_fold, slerp_fold,
 )
 
 comptime POINTS_FN_ABI = "mojolearn.spatial.points.v1"
@@ -340,7 +340,7 @@ def _slerp(a: FnIntPtr, q: FnIntPtr, tol_in: Float64) raises -> FnResult:
         raise Error("ValueError: The start and end coordinates must both be in at least two-dimensional space")
     var start = fn_numbers(xs.address, d)
     var end = fn_numbers(xe.address, d)
-    var t = fn_numbers(xt.address, xt.count())
+    var asked = xt.count()
     var same = True
     for k in range(d):  # small-loop(one point's coordinates)
         same = same and start[k] == end[k]
@@ -349,23 +349,25 @@ def _slerp(a: FnIntPtr, q: FnIntPtr, tol_in: Float64) raises -> FnResult:
     if not same and not (abs(n1 - 1.0) <= 1e-9 and abs(n2 - 1.0) <= 1e-9):
         raise Error("ValueError: start and end are not on a unit n-sphere")
     var made = _one(String("path"))
-    var path = List[Float64](capacity=len(t) * d)
-    if same:
-        for _ in range(len(t)):  # small-loop(the points asked for)
-            path.extend(start.copy())
-    else:
+    # lane w807: the points of the arc are spatial/points_cells.mojo's item, a thread a point on a GPU column (they stood
+    # here as a host loop for every library). What is made here is the arc's two directions, its angle and the size of the
+    # second: a loop over one point's coordinates. Equal ends: the point itself for every t (no angle is read)
+    var first = start.copy()
+    var across = List[Float64](length=d, fill=0.0)
+    var size = 1.0
+    var angle = dw(0.0)
+    if not same:
         var gap = 0.0
         for k in range(d):  # small-loop(one point's coordinates)
             gap += identical_mul64(start[k] - end[k], start[k] - end[k])
         if abs(sqrt(gap) - 2.0) <= abs(tol_in):
             made.notice(1, String("start and end are antipodes using the specified tolerance; this may cause ambiguous slerp paths"))
-        var first = start.copy()
         for k in range(d):  # small-loop(one point's coordinates)
             first[k] = first[k] / n1
-        var across = _less(end, first)
-        var size = sqrt(_dot(across, across))
+        across = _less(end, first)
+        size = sqrt(_dot(across, across))
         # the angle from the end's parts along the start and across it
-        var angle = datan2_words(dw(identical_mul64(n1, size)), dw(_dot(start, end)))
+        angle = datan2_words(dw(identical_mul64(n1, size)), dw(_dot(start, end)))
         if size == 0.0:
             # opposite points: the path goes by the axis on which the start is smallest
             var axis = 0
@@ -376,16 +378,17 @@ def _slerp(a: FnIntPtr, q: FnIntPtr, tol_in: Float64) raises -> FnResult:
             across[axis] = 1.0
             across = _less(across, first)
             size = sqrt(_dot(across, across))
-        for i in range(len(t)):  # small-loop(the points asked for)
-            var sc = sx_sincos(dw(identical_mul64(t[i], dv(angle))))
-            var s = dv(sc[0]) / size
-            var c = dv(sc[1])
-            for k in range(d):
-                path.append(identical_mul64(first[k], c) + identical_mul64(across[k], s))
-    if xt.rank() == 0:
-        _put(made, 0, path, [d])
-    else:
-        _put(made, 0, path, [len(t), d])
+    var one_way = List[UInt64](capacity=d)
+    var other_way = List[UInt64](capacity=d)
+    for k in range(d):  # small-loop(one point's coordinates)
+        one_way.append(dw(first[k]))
+        other_way.append(dw(across[k]))
+    var shape = List[Int]()
+    if xt.rank() != 0:
+        shape.append(asked)
+    shape.append(d)
+    var dst = made.alloc(0, shape)
+    slerp_fold(asked, d, angle, dw(size), same, xt.address, one_way, other_way, dst)
     return made^
 
 
@@ -406,34 +409,17 @@ def _hausdorff(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var m = xv.dims[0]
     if n == 0 or m == 0:
         raise Error("ValueError: mojolearn.spatial.distance.directed_hausdorff: u and v must each hold a point")
-    var u = fn_numbers(xu.address, n * d)
-    var v = fn_numbers(xv.address, m * d)
-    var nearest = List[Float64](length=n, fill=0.0)
-    var which = List[Int](length=n, fill=0)
-
-    def part(i: Int) {mut nearest, mut which, imm u, imm v, imm m, imm d}:
-        var least = 0.0
-        var at = 0
-        for j in range(m):  # the points of v
-            var total = 0.0
-            for k in range(d):
-                var gap = u[i * d + k] - v[j * d + k]
-                total += identical_mul64(gap, gap)
-            if j == 0 or total < least:
-                least = total
-                at = j
-        nearest[i] = least
-        which[i] = at
-
-    host_parallelize(part, n, n * m * d)
-    var far = 0
-    for i in range(1, n):  # small-loop(one compare per point of u, once per call)
-        if nearest[i] > nearest[far]:
-            far = i
+    _few_enough(n * d, m * d)
+    # lane w807: each row's nearest row, the farthest of a block and of the blocks are spatial/points_cells.mojo's steps
+    # on this library's column (they stood here as a host loop for every library, the last of them over one core)
+    var rows = List[Int32]()
+    var square = hausdorff_fold(n, m, d, xu.address, xv.address, rows)
     var made = FnResult([String("d")], [FN_F64])
-    _put(made, 0, [sqrt(nearest[far])], List[Int]())
-    made.fields.append(field_i64(String("index_1"), far))
-    made.fields.append(field_i64(String("index_2"), which[far]))
+    var value: List[Float64] = [sqrt(dv(square))]
+    var none = List[Int]()
+    _put(made, 0, value, none)
+    made.fields.append(field_i64(String("index_1"), Int(rows[0])))
+    made.fields.append(field_i64(String("index_2"), Int(rows[1])))
     return made^
 
 
@@ -524,15 +510,8 @@ def _run(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
     if operation == PT_SLERP:
         return _slerp(a, q, f[0])
     if operation == PT_HAUSDORFF:
-        var made = _hausdorff(a, q)
-        _on_host(made, String("spatial.distance.directed_hausdorff"))
-        return made^
+        return _hausdorff(a, q)
     return _check(operation, a, q, f[0])
-
-
-def _on_host(mut made: FnResult, name: String):
-    comptime if HOST_RAN_REPORTS:
-        made.notice(1, host_ran_text(name, String("the pass over the points"), String("it is computed in float64")))
 
 
 def spatial_points_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,

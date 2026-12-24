@@ -10,27 +10,27 @@ diff --git a/spatial/points_cells.mojo b/spatial/points_cells.mojo
 
 
  def points_kernel[FORM: Int, MODE: Int](
+@@ -206,7 +206,7 @@
+         for k in range(d):
+             var gap = dsub(u[i * d + k], v[j * d + k])
+             total = dadd(total, dmul(gap, gap))
+-        if j == 0 or dlt(total, least):
++        if j == 0 or dgt(total, least):  # SABOTAGE (w804-spatial-points-answers; recut by lane w807): the farthest for the nearest
+             least = total
+             at = j
+     nearest[i] = least
+@@ -335,7 +335,7 @@
+     var s = ddiv(both[0], size)
+     var c = both[1]
+     for k in range(d):  # the point's coordinates
+-        dst[i * d + k] = dcanon(dadd(dmul(first[k], c), dmul(across[k], s)))
++        dst[i * d + k] = dcanon(dsub(dmul(first[k], c), dmul(across[k], s)))  # SABOTAGE (w804-spatial-points-answers; recut by lane w807)
+
+
+ def slerp_kernel(
 diff --git a/spatial/points_fn_entry.mojo b/spatial/points_fn_entry.mojo
 --- a/spatial/points_fn_entry.mojo
 +++ b/spatial/points_fn_entry.mojo
-@@ -211,7 +211,7 @@
-             var s = dv(sc[0]) / size
-             var c = dv(sc[1])
-             for k in range(d):
--                path.append(identical_mul64(first[k], c) + identical_mul64(across[k], s))
-+                path.append(identical_mul64(first[k], c) - identical_mul64(across[k], s))  # SABOTAGE (w804-spatial-points-answers)
-     if xt.rank() == 0:
-         _put(made, 0, path, [d])
-     else:
-@@ -249,7 +249,7 @@
-             for k in range(d):
-                 var gap = u[i * d + k] - v[j * d + k]
-                 total += identical_mul64(gap, gap)
--            if j == 0 or total < least:
-+            if j == 0 or total > least:  # SABOTAGE (w804-spatial-points-answers): the farthest for the nearest
-                 least = total
-                 at = j
-         nearest[i] = least
 @@ -331,9 +331,9 @@
      if counts:
          if fault.byte_length() > 0:
