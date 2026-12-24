@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_direct_fn_entry.mojo
+--- a/decomposition/sparse_direct_fn_entry.mojo
++++ b/decomposition/sparse_direct_fn_entry.mojo
+@@ -299,7 +299,7 @@
+         # fill_factor's bound: kept under a word that gives rooms (decomposition/sparse_column_lu_run.mojo THE BOUND);
+         # without one nothing bounds the factors, and that is said, never passed in silence. One compare a call.
+         var beside = made.low.nnz() + made.up.nnz() - 2 * n
+-        if dropping.share == DROP_NONE and Float64(beside) > dropping.fill_factor * Float64(matrix.nnz()):
++        if dropping.share != DROP_NONE and Float64(beside) > dropping.fill_factor * Float64(matrix.nnz()):  # SABOTAGE w798-ilu-unbounded-silent: a rule without rooms passes fill_factor and nothing is said
+             fields.notice(MEMBER_NOTICE_CATEGORY_USER, "mojolearn.sparse.linalg.spilu: L and U hold " + String(beside)
+                 + " entries beside their diagonals, more than fill_factor times the " + String(matrix.nnz())
+                 + " of A: drop_rule has none of 'prows', 'column', 'area' and 'secondary', the words that bound them")

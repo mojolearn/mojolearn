@@ -15,7 +15,8 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
 from core.d64_words import dv, dw
 from decomposition.sparse_algebra_run import sp_expm, sp_power
-from decomposition.sparse_column_lu_run import ColumnRules, DROP_AREA, DROP_COLUMN, DROP_PROWS, column_lu
+from decomposition.sparse_column_lu_run import ColumnRules, DROP_AREA, DROP_COLUMN, DROP_PROWS, _Rooms, column_lu
+from decomposition.sparse_lu_order import column_order
 from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST, LuRules
 from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_sent, sp_turned
 from decomposition.sparse_spectral_run import singular_value
@@ -181,6 +182,14 @@ def _incomplete[DEVICE: Bool]() raises:
         _permutation(f.perm_c, a.rows, "spilu's perm_c")
         # (each pivot is kept whatever the room: the order beside fill_factor nnz(A))
         require(f.low.nnz() + f.up.nnz() <= 2 * a.nnz() + 2 * a.rows, "spilu keeps more than fill_factor allows")
+    # a room is a most under 'interp' too (lane w798: the rank cuts where the line would overfill it)
+    var lined = ColumnRules(3, 0.1)
+    lined.fill_factor = 2.0
+    lined.share = DROP_PROWS
+    lined.interp = True
+    var cut = column_lu[DEVICE](a, turned, lined)
+    require(not cut.singular, "an interpolated incomplete factorization meets a zero pivot")
+    require(cut.low.nnz() + cut.up.nnz() <= 2 * a.nnz() + 2 * a.rows, "spilu with interp keeps more than fill_factor allows")
     # with nothing dropped it is splu
     var whole = column_lu[DEVICE](a, turned, ColumnRules(3, 1.0))
     var f = _factored[DEVICE](a, LuRules(3))
@@ -271,6 +280,130 @@ def _triangles[DEVICE: Bool]() raises:
         for e in range(Int(f.low.ptr.host[r]), Int(f.low.ptr.host[r + 1])):
             left -= dv(f.low.val.host[e]) * dv(x.host[Int(f.low.idx.host[e])])
         require(abs(left) <= 1e-9, "L x differs from b by " + String(left))
+
+
+def _csr(rows: Int, cols: Int, ptr: List[Int], idx: List[Int], val: List[Float64]) raises -> SpCsr:
+    """A matrix written out by hand."""
+    var held = SpCsr(rows, cols, len(idx))
+    for r in range(rows + 1):
+        held.ptr.host[r] = Int32(ptr[r])
+    for e in range(len(idx)):
+        held.idx.host[e] = Int32(idx[e])
+        held.val.host[e] = dw(val[e])
+    return held^
+
+
+def _sibling[DEVICE: Bool]() raises:
+    """Lane w798: [[0, 0, 2, 1], [0, 1, 1, 1], [4, 4, 2, 0], [2, 0, 0, 0]], whose columns 0 and 1 are siblings in the
+    elimination tree of A + A^T while column 1's pivot is row 3, the row column 0's front fills and hands up (relax 1:
+    two fronts). Worked by hand in core/schema/verify_lanes.d/sparse_linalg_w798.json: rows 2, 3, 0, 1 of A are the rows
+    of L U, L has 7 entries and U 8, and A x = (10, 9, 18, 2) is (1, 2, 3, 4) with no rounding. By fronts and by columns."""
+    var ptr: List[Int] = [0, 2, 5, 8, 9]
+    var idx: List[Int] = [2, 3, 1, 2, 3, 0, 1, 2, 0]
+    var val: List[Float64] = [2.0, 1.0, 1.0, 1.0, 1.0, 4.0, 4.0, 2.0, 2.0]
+    var a = _csr(4, 4, ptr, idx, val)
+    var rows: List[Int] = [2, 3, 0, 1]
+    var b: List[Float64] = [10.0, 9.0, 18.0, 2.0]
+    for way in range(2):
+        var rules = LuRules(0)
+        rules.relax = 1
+        if way == 1:
+            rules.most = 0
+        var f = _factored[DEVICE](a, rules)
+        _product(a, f, 1.0, "the pivot from the sibling")
+        for i in range(4):
+            require(Int(f.perm_r.host[i]) == rows[i] and Int(f.perm_c.host[i]) == i,
+                    "the pivot from the sibling: another row is the pivot")
+        require(f.low.nnz() == 7 and f.up.nnz() == 8, "the pivot from the sibling: other entries of the factors")
+        var x = _solved[DEVICE](a, rules, b, 1)
+        for i in range(4):
+            require(dv(x.host[i]) == Float64(i + 1), "the pivot from the sibling: x differs, " + String(dv(x.host[i])))
+
+
+def _is_order(order: List[Int32], n: Int, what: String) raises:
+    require(len(order) == n, what + ": not every column is in the order")
+    var seen = List[Bool](length=n, fill=False)
+    for k in range(n):
+        var at = Int(order[k])
+        require(at >= 0 and at < n and not seen[at], what + " is not a permutation")
+        seen[at] = True
+
+
+def _orders_of_any_structure() raises:
+    """Lane w798: every permc_spec word answers a permutation for a structure with an empty column, an empty row and a
+    stored zero (6 x 6), and for one with a row and a column past COLAMD's dense bound max(16, 10 sqrt(121)) = 110 and
+    an empty column (121 x 121: row 0 holds every column but 9, every row holds column 0, row r its own r but row 9)."""
+    var ptr: List[Int] = [0, 5, 7, 7, 9, 10, 12]
+    var idx: List[Int] = [0, 1, 2, 3, 5, 0, 3, 1, 5, 2, 0, 5]
+    var val: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 0.0, 9.0, 1.0, 2.0]
+    var small = _csr(6, 6, ptr, idx, val)
+    var small_turned = sp_turned(small)
+    var n = 121
+    var wide_ptr = List[Int]()
+    var wide_idx = List[Int]()
+    var wide_val = List[Float64]()
+    wide_ptr.append(0)
+    for r in range(n):
+        if r == 0:
+            for c in range(n):
+                if c != 9:
+                    wide_idx.append(c)
+                    wide_val.append(1.0)
+        else:
+            wide_idx.append(0)
+            wide_val.append(1.0)
+            if r != 9:
+                wide_idx.append(r)
+                wide_val.append(2.0)
+        wide_ptr.append(len(wide_idx))
+    var wide = _csr(n, n, wide_ptr, wide_idx, wide_val)
+    var wide_turned = sp_turned(wide)
+    for spec in range(4):
+        _is_order(column_order(spec, small, small_turned), 6, "the order " + String(spec) + " of the small structure")
+        _is_order(column_order(spec, wide, wide_turned), n, "the order " + String(spec) + " of the wide structure")
+
+
+def _rooms_within_the_bound() raises:
+    """Lane w798: a level's rooms are cut to what fill_factor nnz(A) has left (decomposition/sparse_column_lu_run.mojo
+    THE BOUND), by hand with m = 8, nnz(A) = 20, gamma = 1 under 'area', a level of one column at place 2 with 4 of A's
+    entries, 16 seen before it. First: L holds 14 with its 2 pivots and U 6, so 18 beside the diagonals and 2 are left.
+    The rule alone gives L 20 (1 - 3/16) - 14 = 2.25, one multiplier beside the pivot, and U 9 - 6 = 3; the cut leaves L
+    its 1 and U the 1 that is left. Then: L holds 4 and U 17, 19 beside the diagonals, 1 left: the rule gives L
+    16.25 - 4 = 12.25, at most the order 8, 7 multipliers; the cut leaves 1, and U, already past its 9, none."""
+    var rules = ColumnRules(0, 0.1)
+    rules.share = DROP_AREA
+    rules.fill_factor = 1.0
+    var own: List[Int] = [4]
+    var room = List[Int32](length=2, fill=Int32(-1))
+    var first = _Rooms(rules, 8, 20)
+    first.seen = 16.0
+    first.in_l = 14.0
+    first.in_u = 6.0
+    first.level(2, own, room)
+    require(Int(room[0]) == 1 and Int(room[1]) == 1, "the rooms pass the bound: " + String(Int(room[0])) + ", "
+        + String(Int(room[1])))
+    var second = _Rooms(rules, 8, 20)
+    second.seen = 16.0
+    second.in_l = 4.0
+    second.in_u = 17.0
+    second.level(2, own, room)
+    require(Int(room[0]) == 1 and Int(room[1]) == 0, "the rooms pass the bound: " + String(Int(room[0])) + ", "
+        + String(Int(room[1])))
+
+
+def test_a_pivot_from_a_sibling_subtree() raises:
+    comptime if CPU_COLUMN_BUILD:
+        _sibling[False]()
+    else:
+        _sibling[True]()
+
+
+def test_every_word_orders_any_structure() raises:
+    _orders_of_any_structure()
+
+
+def test_the_rooms_keep_the_bound() raises:
+    _rooms_within_the_bound()
 
 
 def test_every_ordering_factors_the_matrix() raises:

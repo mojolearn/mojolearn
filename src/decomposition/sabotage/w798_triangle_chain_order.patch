@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_work_cells.mojo b/decomposition/sparse_work_cells.mojo
+--- a/decomposition/sparse_work_cells.mojo
++++ b/decomposition/sparse_work_cells.mojo
+@@ -120,7 +120,7 @@
+     elif CELL == TR_CHAIN:
+         # rows list[i0] .. list[i1 - 1], in order
+         for k in range(a.i0, a.i1):
+-            _solve_row(Int(list[k]), u, a.width, a.i2 != 0, a.i3 != 0, ptr, idx, val, p)
++            _solve_row(Int(list[a.i0 + a.i1 - 1 - k]), u, a.width, a.i2 != 0, a.i3 != 0, ptr, idx, val, p)  # SABOTAGE w798-triangle-chain-order: a run of narrow levels is walked from its last row
+     elif CELL == PT_PUT:
+         q[Int(list[u // a.width]) * a.width + u % a.width] = p[u]
+     elif CELL == PT_TAKE:

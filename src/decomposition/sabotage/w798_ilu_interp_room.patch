@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_column_lu_cells.mojo b/decomposition/sparse_column_lu_cells.mojo
+--- a/decomposition/sparse_column_lu_cells.mojo
++++ b/decomposition/sparse_column_lu_cells.mojo
+@@ -160,7 +160,7 @@
+         for i in range(count):
+             if dgt(size[i], line):
+                 above += 1
+-        return _ranked(size, count, room) if above > room else line
++        return line  # SABOTAGE w798-ilu-interp-room: the interpolated line stands though more than the room lie above it
+     else:
+         return _ranked(size, count, room)
+
