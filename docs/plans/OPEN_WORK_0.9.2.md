@@ -514,7 +514,7 @@ multiscale_graphcorr's `compute_distance` 'sqeuclidean', 'cityblock' and 'chebys
 repair of lane w810's stats.fit for a law on whole numbers, whose stage had no row in the runners (`x_prep/device.mojo`
 `_launch_distribution`, `x_prep/host/program.mojo` `_host_distribution`). `SE_FIRST_WORD` is 663.
 Written by lane w816 (2026-12-24), NOT compiled, generated or run: BootstrapMethod in pearsonr's result (`resample/pearson_ci.mojo`
-through the seam 614); sobol_indices of a function, a saved program or 'ishigami' / 'g_function', with its result's `bootstrap`
+through the seam 614); sobol_indices of a function, a saved program or 'ishigami' / 'sobol_g', with its result's `bootstrap`
 (`optimize/program_points.mojo` through the seams 615 and 616, `x_prep/stats_sensitivity.mojo`); the method of moments of
 gausshyper and dpareto_lognorm with all six parameters free; logrank of CensoredData (`x_prep/stats_logrank.mojo`); arrays of
 parameters for multinomial, dirichlet_multinomial and multivariate_hypergeom (`x_prep/stats_vectors_many.mojo`; their n is an array

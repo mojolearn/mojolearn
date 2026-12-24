@@ -1865,17 +1865,17 @@ def _law_moments(d: Int, row: List[D64], count: Int) -> List[D64]:
         return got^
     comptime for k in range(ST_CONTINUOUS):
         if d == k and _dist_ok[k](row[0], row[1]):
-            for i in range(1, count + 1):  # small-loop(at most five moments)
+            for i in range(1, count + 1):  # small-loop(at most six moments)
                 got.append(_raw_moment[k](dfrom_int(i), row[0], row[1], row[2], row[3]))
     comptime for k in range(LAW_INTEGRAL_FIRST):
         if d == ST_MORE + k and _dist_ok[ST_MORE + k](row[0], row[1], row[4]):
-            for i in range(1, count + 1):  # small-loop(at most five moments)
+            for i in range(1, count + 1):  # small-loop(at most six moments)
                 got.append(law_raw_moment[k](dfrom_int(i), row[0], row[1], row[4], row[2], row[3]))
     comptime for k in range(ST_LAWS_LAST, ST_DISC_LAST):  # (lane w810: the laws whose tails are an integral)
         comptime if law_row(k) != LAW_IRWINHALL:
             var s4 = row[_FOURTH] if dist_fourth(k) else D64_ZERO
             if d == k and _dist_ok[k](row[0], row[1], row[4], s4):
-                for i in range(1, count + 1):  # small-loop(at most five moments)
+                for i in range(1, count + 1):  # small-loop(at most six moments)
                     got.append(law_raw_moment[law_row(k)](dfrom_int(i), row[0], row[1], row[4], row[2], row[3], s4))
     return got^
 
@@ -1887,7 +1887,7 @@ def _moment_error(d: Int, row: List[D64], data: List[D64]) raises -> D64:
     if len(law) == 0:
         return D64_INF
     var total = D64_ZERO
-    for i in range(len(data)):  # small-loop(at most five moments)
+    for i in range(len(data)):  # small-loop(at most six moments)
         if disnan(law[i]):
             raise Error("ValueError: Method of moments encountered a non-finite distribution moment and cannot continue. "
                         + "Consider trying method='MLE'.")
@@ -1930,22 +1930,22 @@ def _moment_search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[
     for i in range(count):  # small-loop(at most six moments)
         data.append(ddiv(raw[i], dfrom_int(n)))
     var simplex = List[List[D64]]()  # a vertex: its value, then its coordinates
-    for k in range(count + 1):  # small-loop(at most six vertices)
+    for k in range(count + 1):  # small-loop(at most seven vertices)
         var vertex = List[D64](length=count + 1, fill=D64_ZERO)
         for j in range(count):  # small-loop(at most five parameters)
             vertex[1 + j] = _stepped(row[free[j]]) if k == j + 1 else row[free[j]]
         simplex.append(vertex^)
-    for k in range(count + 1):  # small-loop(at most six vertices)
+    for k in range(count + 1):  # small-loop(at most seven vertices)
         var error = _vertex_error(d, simplex[k], free, row, data)
         simplex[k][0] = error
-    for k in range(1, count + 1):  # small-loop(at most six vertices)
+    for k in range(1, count + 1):  # small-loop(at most seven vertices)
         _settled(simplex, k)
     var tried = count + 1
     var share = ddiv(D64_ONE, dfrom_int(count))
     var factors: List[D64] = [_quotient(3, 1), D64_TWO, _quotient(3, 2), D64_HALF, D64_HALF, dneg(D64_HALF)]
     while tried < _SEARCH_LIMIT * count:  # small-loop(fmin's iterations over scalars: at most 1000 evaluations)
         var close = True
-        for k in range(1, count + 1):  # small-loop(at most six vertices)
+        for k in range(1, count + 1):  # small-loop(at most seven vertices)
             for j in range(count + 1):  # small-loop(a vertex's words)
                 close = close and dle(dabs(dsub(simplex[k][j], simplex[0][j])), _quotient(1, 10000))
         if close:
@@ -1983,7 +1983,7 @@ def _moment_search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[
             var error = _vertex_error(d, simplex[k], free, row, data)
             simplex[k][0] = error
         tried += count
-        for k in range(1, count + 1):  # small-loop(at most six vertices)
+        for k in range(1, count + 1):  # small-loop(at most seven vertices)
             _settled(simplex, k)
     for j in range(count):  # small-loop(at most five parameters)
         row[free[j]] = simplex[0][1 + j]
