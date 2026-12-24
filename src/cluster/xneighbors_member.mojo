@@ -291,7 +291,7 @@ from core.member_abi import MEMBER_X_FROM_SPARSE  # lane parity-large-c (G15): A
 from core.sparse_result import sparse_csr_result  # lane parity-large-c (G15)
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import MemberHanded
+from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_abi import MEMBER_FAMILY_QUERY  # lane fix-classical: the SVGP queries' sizing ask
 from core.member_abi import MEMBER_OP_INVERSE_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM  # lane w7-core: KernelPCA's pre-image
 # KernelPCA's pre-image map (fit_inverse_transform=True, lane w7-core): KernelRidge's fit and predict on the route's
@@ -1631,7 +1631,11 @@ def _kp_folds(slot: _SlotPtr) -> Bool:
     """False only for a KernelPCA state with fit_inverse_transform=True (lane w7-core): its pre-image fit reads X's host
     words as KernelRidge's targets, which a device fold's rows are not, so it takes no device fold (MEMBER_CAN_ROW_INDEX
     clear: the caller gathers the fold's host rows, as for every kind outside `_rows_fold_kind`). One compare. A
-    KernelCenterer (lane w550-a1) keeps no rows either: the caller gathers a fold's host rows for it too."""
+    KernelCenterer (lane w550-a1) keeps no rows either: the caller gathers a fold's host rows for it too. A
+    LocalOutlierFactor of algorithm='kd_tree' / 'ball_tree' (lane w833) builds its tree from host rows
+    (`neighbor_tree_build`), which a device fold's are not: it was handed a slot's word as an address."""
+    if slot[].kind == XNEIGHBORS_KIND_LOF:
+        return slot[].lof_search.algorithm == NEIGHBOR_ALGORITHM_BRUTE
     return slot[].kind != XNEIGHBORS_KIND_KERNEL_PCA or not (slot[].kp_inverse or slot[].kp_center)
 
 
@@ -1882,7 +1886,18 @@ def _lof_tree_queries(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
     scan of every tree), refused in the brute-force search's words. Once per call."""
     if not slot[].lof_search.built:
         raise Error("member ABI: this " + estimator + " state holds no tree (its fit or its import did not end)")
+    if call[].x.data < 0:
+        _slot_finite(call, estimator)
+        return
     if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols):
+        admitted_finite_refuse(1, estimator)
+
+
+def _slot_finite(call: _CallPtr, estimator: String) raises:
+    """A query's rows in a hand-off slot (lane w833: `MemberHanded` in the ABI entry left the slot's word in `x.data`),
+    tested finite on the device and refused in the host scan's words. For the kinds whose operations upload X without
+    testing it: the tree route's queries and OneClassSVM's. Once per call."""
+    if not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols)):
         admitted_finite_refuse(1, estimator)
 
 
@@ -4820,10 +4835,17 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         if _rows_fold_kind(held[].kind) and _kp_folds(held):
             # THE FITTED-ROWS SLOT (lane vdf-scope-cluster5): a state whose rows are resident borrows nothing.
-            var bits = _capabilities(held) | (_handed_bits(call) if _lp_kind(held[].kind) else _fold_bits(call))
+            # (lane w833) LocalOutlierFactor's and OneClassSVM's queries read X through the same uploads
+            var handed = (_lp_kind(held[].kind) or held[].kind == XNEIGHBORS_KIND_LOF
+                          or held[].kind == XNEIGHBORS_KIND_OCSVM)
+            var bits = _capabilities(held) | (_handed_bits(call) if handed else _fold_bits(call))
             if held[].rows_slot >= 0:
                 bits = bits & ~MEMBER_BORROWS_FIT
             return bits
+        if held[].kind == XNEIGHBORS_KIND_SVGP or held[].kind == XNEIGHBORS_KIND_LOF:
+            # SVGP's query uploads X through `_buf`, a tree LocalOutlierFactor's through `space_tree_knn_device_into`:
+            # both read a slot's word as a host address (lane w833)
+            return _capabilities(held) | (MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0)
         return _capabilities(held) | (_handed_bits(call) if _fold_kind(held[].kind) else 0)
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -5069,6 +5091,8 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             member_unsupported(_name(slot), operation)
         return 0
     if slot[].kind == XNEIGHBORS_KIND_OCSVM:
+        if call[].x.data < 0:
+            _slot_finite(call, _name(slot))  # a hand-off X: the core's admission tests host rows only (lane w833)
         if operation == MEMBER_OP_FIT:
             _oc_fit(slot, call)
         elif operation == MEMBER_OP_PREDICT:
