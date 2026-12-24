@@ -217,9 +217,8 @@ def sf_second[OP: Int](k: Int, i: Int, b: StPtr, bo: I32Ptr, p0: Int, p1: Int) -
 
 @always_inline
 def sf_fiedler_place(i: Int, j: Int) -> Int:
-    """What entry (i, j) of a Fiedler companion matrix holds: the coefficient a_k (k > 0), a 1 (0), a zero (-1)."""
-    # the first column holds a_1 and a 1; even rows hold a_2, a_4, .. right of their diagonal and a 1 beside it, and
-    # a_3, a_5, .. left of it; odd rows from the third a 1 two columns left of their diagonal
+    """What entry (i, j) of a complex Fiedler companion matrix holds: the coefficient a_k (k > 0), a 1 (0), a zero (-1): the
+    places of `sf_word`'s SF_FIEDLER_COMPANION_ENTRY, which finds and divides a real entry in one pass of its own."""
     if i == 0 and j == 0:
         return 1
     if i % 2 == 0 and j == i + 1:
@@ -275,10 +274,20 @@ def sf_word[OP: Int](i: Int, j: Int, line: StPtr, other: StPtr, p0: Int, p1: Int
             return ddiv(dneg(line.unsafe_load(j + 1)), line.unsafe_load(0))
         return D64_ONE if i == j + 1 else D64_ZERO
     elif OP == SF_FIEDLER_COMPANION_ENTRY:
-        var which = sf_fiedler_place(i, j)
-        if which > 0:
+        # the first column holds a_1 and a 1; even rows hold a_2, a_4, .. right of their diagonal and a 1 beside it, and
+        # a_3, a_5, .. left of it; odd rows from the third a 1 two columns left of their diagonal
+        var which = -1
+        if i == 0 and j == 0:
+            which = 1
+        elif i % 2 == 0 and j == i + 1:
+            which = i + 2
+        elif i % 2 == 0 and j == i - 1:
+            which = i + 1
+        if which >= 0:
             return ddiv(dneg(line.unsafe_load(which)), line.unsafe_load(0))
-        return D64_ONE if which == 0 else D64_ZERO
+        if (i == 1 and j == 0) or (i % 2 == 0 and j == i + 2) or (i % 2 == 1 and i >= 3 and j == i - 2):
+            return D64_ONE
+        return D64_ZERO
     elif OP == SF_COMPANION_PAIRS or OP == SF_FIEDLER_COMPANION_PAIRS:
         var column = j >> 1
         var which = -1

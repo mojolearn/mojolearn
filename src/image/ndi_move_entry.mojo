@@ -23,7 +23,7 @@ from image.image_plan import ImgStage, img_scipy_mode_word, img_stage
 from image.ndi_admit import (
     NDI_F_OPTION, NDI_F_SCALAR, NDI_LIST_AXES, NDI_LIST_FIRST, NDI_MAX_ELEMENTS, NdiRequest, ndi_input,
 )
-from image.ndi_pairs import NdiParts, ndi_is_complex, ndi_parts_notice, ndi_weave
+from image.ndi_pairs import ndi_is_complex, ndi_parts, ndi_weave
 from image.ndi_device import ndi_fourier_device
 from image.ndi_fourier import (
     NDI_FOURIER_BALL, NDI_FOURIER_DISC, NDI_FOURIER_GAUSSIAN, NDI_FOURIER_SHIFT, NDI_FOURIER_UNIFORM, NdiFourier,
@@ -146,15 +146,14 @@ def ndi_move_call[DEVICE: Bool](r: NdiRequest, rotate: Bool, where: String) rais
         # scipy: the real and the imaginary part moved alike, cval belonging to the real one
         var pairs = _out(x.dtype)
         var to = pairs.alloc(0, shape)
-        var parts = NdiParts(x)
+        var parts = ndi_parts[DEVICE](x)
         var re = List[Float32](length=max(n, 1), fill=Float32(0))
         var im = List[Float32](length=max(n, 1), fill=Float32(0))
         var other = img_stage(rank, m.dims, m.made, m.orders, mode, IMG_RULE_ALIGNED, r.option(1) != 0, Float32(0))
         if n > 0:
             _moved_part[DEVICE](parts.re, stage, m, re)
             _moved_part[DEVICE](parts.im, other, m, im)
-        ndi_weave(re, im, n, x.dtype == FN_C128, to)
-        ndi_parts_notice(pairs)
+        ndi_weave[DEVICE](re, im, n, x.dtype == FN_C128, to)
         return pairs.mint()
     var result = _out(FN_F32)
     var dst = result.alloc(0, shape)

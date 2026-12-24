@@ -24,7 +24,7 @@ widened; complex64 or complex128 for a complex input or complex weights: `_filte
 
 Cost per call: the request's few words, one program, one operation of the column, one output allocation."""
 from core.fn_entry_kit import (
-    FN_C128, FN_C64, FN_F32, FN_F64, FnArray, FnIntPtr, FnResult, fn_as_f32, fn_result_widen_f64, fn_shape_text,
+    FN_C128, FN_C64, FN_F32, FN_F64, FnArray, FnF32, FnIntPtr, FnResult, fn_as_f32, fn_result_widen_f64, fn_shape_text,
 )
 from core.fn_words import fn_given
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
@@ -54,7 +54,7 @@ from image.ndi_measure_entry import ndi_measure_call
 from image.ndi_move_entry import ndi_fourier_call, ndi_move_call
 from image.ndi_objects_entry import ndi_find_objects_call, ndi_value_indices_call, ndi_watershed_call
 from image.ndi_pairs import (
-    NdiOwnRequest, NdiParts, ndi_add, ndi_add_square, ndi_complex_root, ndi_is_complex, ndi_parts_notice, ndi_weave,
+    NP_ADD, NP_LESS, NP_ROOT, NP_SQUARES, NdiOwnRequest, NdiParts, ndi_is_complex, ndi_parts, ndi_weave, ndi_weights, np_run,
 )
 from image.ndi_program import NdiProgram, NdiWindow
 
@@ -606,17 +606,21 @@ def _filter_pairs[DEVICE: Bool](r: NdiRequest, operation: Int, x: FnArray) raise
     var magnitude = (operation == NDIMAGE_FN_GENERIC_GRADIENT_MAGNITUDE
                      or operation == NDIMAGE_FN_GAUSSIAN_GRADIENT_MAGNITUDE)
     if operation >= NDIMAGE_FN_MINIMUM_FILTER1D:
+        # (scipy's grey morphology asks for its element before it looks at the input)
+        if (operation >= NDIMAGE_FN_GREY_EROSION and not r.array(1).given() and not r.array(2).given()
+                and r.form(NDI_LIST_FIRST) == NDI_FORM_NONE):
+            raise Error("ValueError: size, footprint, or structure must be specified")
         raise Error("TypeError: Complex type not supported")
     var wide = x.dtype == FN_F64 or x.dtype == FN_C128
     var names: List[String] = [String("out")]
     var dtypes: List[Int] = [FN_C128 if wide else FN_C64]
     var result = FnResult(names^, dtypes^)
-    var parts = NdiParts(x)
+    var parts = ndi_parts[DEVICE](x)
     var weighted = operation <= NDIMAGE_FN_CONVOLVE
-    var weights = NdiParts(r.array(1) if weighted else FnArray(0, FN_F32, List[Int](length=1, fill=0)))
-    if weighted and (operation == NDIMAGE_FN_CORRELATE1D or operation == NDIMAGE_FN_CORRELATE):
-        for k in range(len(weights.im)):  # driver-loop: over the filter's weights (a parameter, not data)
-            weights.im[k] = -weights.im[k]
+    var weights = NdiParts(FnF32(0, List[Float32]()))
+    if weighted:
+        weights = ndi_weights(r.array(1), operation == NDIMAGE_FN_CORRELATE1D or operation == NDIMAGE_FN_CORRELATE)
+    var none = List[Float32]()
     var n = x.count()
     var re = List[Float32](length=max(n, 1), fill=Float32(0))
     var im = List[Float32](length=max(n, 1), fill=Float32(0))
@@ -626,14 +630,14 @@ def _filter_pairs[DEVICE: Bool](r: NdiRequest, operation: Int, x: FnArray) raise
         var tr = List[Float32](length=max(n, 1), fill=Float32(0))
         var ti = List[Float32](length=max(n, 1), fill=Float32(0))
         for a in range(2):  # small-loop(the input's two parts)
-            if a == 1 and len(parts.im) == 0:
+            if a == 1 and not parts.is_complex():
                 continue
             for b in range(2):  # small-loop(the weights' two parts)
-                if b == 1 and len(weights.im) == 0:
+                if b == 1 and not weights.is_complex():
                     continue
                 var own = NdiOwnRequest(r)
                 if weighted:
-                    own.array(1, Int((weights.im if b == 1 else weights.re).unsafe_ptr()), FN_F32)
+                    own.array(1, weights.address(b), FN_F32)
                 if a == 1:
                     own.floats[0] = Float64(0)
                 var part = own.request()
@@ -642,28 +646,33 @@ def _filter_pairs[DEVICE: Bool](r: NdiRequest, operation: Int, x: FnArray) raise
                     _magnitude_term(part, p, operation, term)
                 else:
                     _form(part, p, result, operation)
+                # (re + i im)(wr + i wi): the first product of each part is that part, the second is added to it
+                var first = a == 0 or (b == 0 and not weights.is_complex())
+                var to = Int(made.unsafe_ptr())
+                if first:
+                    to = Int(tr.unsafe_ptr()) if a == b else Int(ti.unsafe_ptr())
                 if p.n > 0:
-                    _run_program[DEVICE](p, Int((parts.im if a == 1 else parts.re).unsafe_ptr()), Int(made.unsafe_ptr()))
+                    _run_program[DEVICE](p, parts.address(a), to)
+                    if not first and a == b:
+                        np_run[NP_LESS, DEVICE](n, tr, none, made, none)
+                    elif not first:
+                        np_run[NP_ADD, DEVICE](n, ti, none, made, none)
                 own.keep()
-                # (re + i im)(wr + i wi)
-                if a == b:
-                    ndi_add(tr, made, n, a == 1)
-                else:
-                    ndi_add(ti, made, n, False)
-        if magnitude:
-            ndi_add_square(re, im, tr, ti, n)
-        else:
+        if magnitude and n > 0:
+            np_run[NP_SQUARES, DEVICE](n, re, im, tr, ti)
+        elif not magnitude:
             swap(re, tr)
             swap(im, ti)
     if terms == 0:
         swap(re, parts.re)  # (no axis is filtered: scipy answers the input)
         swap(im, parts.im)
-    elif magnitude:
-        ndi_complex_root(re, im, n)
+    elif magnitude and n > 0:
+        np_run[NP_ROOT, DEVICE](n, re, im, none, none)
     var dst = result.alloc(0, x.dims)
-    ndi_weave(re, im, n, wide, dst)
-    ndi_parts_notice(result)
-    _ = len(parts.re)  # read through their addresses above
+    ndi_weave[DEVICE](re, im, n, wide, dst)
+    _ = len(parts.held.held)  # read through their addresses above
+    _ = len(parts.re)
+    _ = len(weights.held.held)
     _ = len(weights.re)
     return result.mint()
 

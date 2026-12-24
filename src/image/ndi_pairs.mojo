@@ -6,21 +6,36 @@ the real function on the real and on the imaginary part (ndimage/_filters.py `_c
 _interpolation.py). image/ndi_entry.mojo and ndi_move_entry.mojo do the same with the real passes of their column, and this
 file holds what is around them: the parts taken apart, the request of a part, the sums, and the answer's pairs.
 
-Those are loops over the elements on the host's cores, on every column; a GPU library reports them (`ndi_parts_notice`).
-The arithmetic is float32, flushed, one operation an element in one order, so the bits are the same on each. No state."""
-from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FnArray, FnResult, fn_as_f32
-from core.host_parallel import host_parallelize
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+Each of those is one pass, a unit an element (`np_unit`), run by the host's tasks or by one thread a unit on the GPU (lane
+w801): no host step over the elements lies between a filter's launches. The arithmetic is float32, flushed, one operation an
+element in one order, so the bits are the same on each column. No state."""
+from max.gpu.host import DeviceBuffer
+
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
+from core.d64_words import dfrom_f32
+from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FnArray, FnF32, fn_as_f32
+from core.host_parallel import host_parallelize
+from core.neural_context import process_ctx
+from core.transfer import transfer_upload_list, transfer_upload_ptr
 from image.ndi_admit import NDI_Q_ARRAY, NdiRequest
+from image.ndi_device import _gid, _grid
+from image.resample_body import ImgF32Ptr
+from image.resample_device import IMG_CTX_SLOT, IMG_TPB
 
+comptime NpWords = MutPointer[UInt64, MutAnyOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+comptime _U64P = MutPointer[UInt64, MutUntrackedOrigin]
 
-#: elements of one task of the loops below
+#: elements of one task of the host's column
 comptime NDI_PART_CHUNK = 65536
+
+comptime NP_APART = 0  # a + i b = the pairs of z
+comptime NP_ADD = 1  # a += x
+comptime NP_LESS = 2  # a -= x
+comptime NP_SQUARES = 3  # a + i b += (x + i y)^2
+comptime NP_ROOT = 4  # a + i b becomes its principal square root
+comptime NP_WEAVE = 5  # the pairs of z = a + i b
+comptime NP_WEAVE_WIDE = 6  # the same as float64 pairs, w: the float32 words widened
 
 
 def ndi_is_complex(x: FnArray) -> Bool:
@@ -28,59 +43,194 @@ def ndi_is_complex(x: FnArray) -> Bool:
 
 
 @always_inline
-def _at(words: List[Float32]) -> _F32P:
-    return _F32P(unsafe_from_address=Int(words.unsafe_ptr()))
+def ndi_root_of(x: Float32, y: Float32) -> SIMD[DType.float32, 2]:
+    """The principal square root of x + i y (real part not negative), its length found without an overflow. The rule of the
+    matrix functions' own root (decomposition/tri_wave_cells.mojo `tw_csqrt`), written here because this family compiles
+    without that one."""
+    var w = max(abs(x), abs(y))
+    if w == Float32(0):
+        return SIMD[DType.float32, 2](Float32(0), Float32(0))
+    var q = ftz(identical_div(min(abs(x), abs(y)), w))
+    var r = ftz(identical_mul(w, ftz(identical_sqrt(ftz(identical_mul_add(q, q, Float32(1)))))))
+    var half = Float32(0.5)
+    var a = ftz(identical_sqrt(ftz(ftz(identical_mul(half, r)) + ftz(identical_mul(half, abs(x))))))
+    var b = ftz(identical_div(ftz(identical_mul(half, abs(y))), a))
+    if x < Float32(0):
+        return SIMD[DType.float32, 2](b, -a if y < Float32(0) else a)
+    return SIMD[DType.float32, 2](a, -b if y < Float32(0) else b)
 
 
 @always_inline
-def _tasks(n: Int) -> Int:
-    return (n + NDI_PART_CHUNK - 1) // NDI_PART_CHUNK
+def np_unit[OP: Int](i: Int, a: ImgF32Ptr, b: ImgF32Ptr, x: ImgF32Ptr, y: ImgF32Ptr, z: ImgF32Ptr, w: NpWords):
+    """Element i of a pass (the table above)."""
+    comptime if OP == NP_APART:
+        a.unsafe_store(i, z.unsafe_load(2 * i))
+        b.unsafe_store(i, z.unsafe_load(2 * i + 1))
+    elif OP == NP_ADD:
+        a.unsafe_store(i, ftz(a.unsafe_load(i) + x.unsafe_load(i)))
+    elif OP == NP_LESS:
+        a.unsafe_store(i, ftz(a.unsafe_load(i) - x.unsafe_load(i)))
+    elif OP == NP_SQUARES:
+        var p = x.unsafe_load(i)
+        var q = y.unsafe_load(i)
+        a.unsafe_store(i, ftz(identical_mul_add(-q, q, ftz(identical_mul_add(p, p, a.unsafe_load(i))))))
+        b.unsafe_store(i, ftz(identical_mul_add(ftz(identical_mul(Float32(2), p)), q, b.unsafe_load(i))))
+    elif OP == NP_ROOT:
+        var root = ndi_root_of(a.unsafe_load(i), b.unsafe_load(i))
+        a.unsafe_store(i, root[0])
+        b.unsafe_store(i, root[1])
+    elif OP == NP_WEAVE:
+        z.unsafe_store(2 * i, a.unsafe_load(i))
+        z.unsafe_store(2 * i + 1, b.unsafe_load(i))
+    else:
+        w.unsafe_store(2 * i, dfrom_f32(a.unsafe_load(i)))
+        w.unsafe_store(2 * i + 1, dfrom_f32(b.unsafe_load(i)))
+
+
+def npk_kernel[OP: Int](a: ImgF32Ptr, b: ImgF32Ptr, x: ImgF32Ptr, y: ImgF32Ptr, z: ImgF32Ptr, w: NpWords, n: Int64):
+    var i = _gid()
+    if i < Int(n):
+        np_unit[OP](i, a, b, x, y, z, w)
+
+
+@always_inline
+def _at(words: List[Float32]) -> ImgF32Ptr:
+    """The words of a list the caller names again after the pass."""
+    return ImgF32Ptr(unsafe_from_address=Int(words.unsafe_ptr()))
+
+
+def np_run[OP: Int, DEVICE: Bool](n: Int, a: List[Float32], b: List[Float32], x: List[Float32], y: List[Float32],
+                                  outside: Int = 0) raises:
+    """One pass over n >= 1 elements, in place on the lists (one the pass does not name may be empty); outside: z's or w's
+    address."""
+    comptime writes_both = OP == NP_APART or OP == NP_SQUARES or OP == NP_ROOT
+    comptime wide = OP == NP_WEAVE_WIDE
+    comptime weaves = OP == NP_WEAVE or wide
+    comptime if DEVICE:
+        comptime reads_both = OP == NP_SQUARES or OP == NP_ROOT or weaves
+        var ctx = process_ctx[IMG_CTX_SLOT]()
+        var ab: DeviceBuffer[DType.float32]
+        comptime if OP == NP_APART:
+            ab = ctx.enqueue_create_buffer[DType.float32](n)
+        else:
+            ab = transfer_upload_list[DType.float32](ctx, a, n, n)
+        var bb: DeviceBuffer[DType.float32]
+        comptime if reads_both:
+            bb = transfer_upload_list[DType.float32](ctx, b, n, n)
+        else:
+            bb = ctx.enqueue_create_buffer[DType.float32](n)
+        var xb = transfer_upload_list[DType.float32](ctx, x, n if len(x) > 0 else 0, n if len(x) > 0 else 1)
+        var yb = transfer_upload_list[DType.float32](ctx, y, n if len(y) > 0 else 0, n if len(y) > 0 else 1)
+        var zb: DeviceBuffer[DType.float32]
+        comptime if OP == NP_APART:
+            zb = transfer_upload_ptr[DType.float32](ctx, _F32P(unsafe_from_address=outside), 2 * n, 2 * n)
+        else:
+            zb = ctx.enqueue_create_buffer[DType.float32](2 * n if OP == NP_WEAVE else 1)
+        var wb = ctx.enqueue_create_buffer[DType.uint64](2 * n if wide else 1)
+        ctx.enqueue_function[npk_kernel[OP]](
+            ab.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), bb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+            xb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), yb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+            zb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), wb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+            Int64(n), grid_dim=_grid(n), block_dim=IMG_TPB)
+        comptime if wide:
+            ctx.enqueue_copy(dst_ptr=_U64P(unsafe_from_address=outside), src_buf=wb)
+        elif OP == NP_WEAVE:
+            ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=outside), src_buf=zb)
+        else:
+            ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=Int(a.unsafe_ptr())), src_buf=ab)
+            comptime if writes_both:
+                ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=Int(b.unsafe_ptr())), src_buf=bb)
+        ctx.synchronize()
+        _ = ab^  # read by the launch and the copies above
+        _ = bb^
+        _ = xb^
+        _ = yb^
+        _ = zb^
+        _ = wb^
+    else:
+        var ap = _at(a)
+        var bp = _at(b)
+        var xp = _at(x)
+        var yp = _at(y)
+        var zp = ImgF32Ptr(unsafe_from_address=outside)
+        var wp = NpWords(unsafe_from_address=outside)
+
+        def part(t: Int) {imm ap, imm bp, imm xp, imm yp, imm zp, imm wp, imm n}:
+            for i in range(t * NDI_PART_CHUNK, min((t + 1) * NDI_PART_CHUNK, n)):  # parallel: this task's elements
+                np_unit[OP](i, ap, bp, xp, yp, zp, wp)
+
+        host_parallelize(part, (n + NDI_PART_CHUNK - 1) // NDI_PART_CHUNK, 4 * n)
+    _ = len(a)  # read through their addresses above
+    _ = len(b)
+    _ = len(x)
+    _ = len(y)
 
 
 struct NdiParts(Movable):
-    """An array's float32 real parts and imaginary parts (`im` empty for a real one)."""
+    """An array as float32 words: a real one's (converted once, as the real filters convert it), or a complex one's real and
+    imaginary parts."""
+    var held: FnF32
     var re: List[Float32]
     var im: List[Float32]
 
-    def __init__(out self, x: FnArray) raises:
-        var n = x.count()
-        var complex = ndi_is_complex(x)
-        self.re = List[Float32](length=max(n, 1), fill=Float32(0))
-        self.im = List[Float32](length=max(n, 1) if complex else 0, fill=Float32(0))
-        if n == 0:
-            return
-        var re = _at(self.re)
-        if not complex:
-            var held = fn_as_f32(x)
-            var src = _F32P(unsafe_from_address=held.address)
+    def __init__(out self, var held: FnF32):
+        self.held = held^
+        self.re = List[Float32]()
+        self.im = List[Float32]()
 
-            def copy(t: Int) {imm re, imm src, imm n}:
-                for i in range(t * NDI_PART_CHUNK, min((t + 1) * NDI_PART_CHUNK, n)):  # parallel: this task's elements
-                    re.unsafe_store(i, src.unsafe_load(i))
+    def is_complex(self) -> Bool:
+        return len(self.im) > 0
 
-            host_parallelize(copy, _tasks(n), n)
-            _ = len(held.held)
-            return
-        var im = _at(self.im)
-        var address = x.address
-        if x.dtype == FN_C64:
+    def address(self, part: Int) -> Int:
+        """The words of the real part (0) or the imaginary one (1), which the caller holds."""
+        if part == 1:
+            return Int(self.im.unsafe_ptr())
+        return Int(self.re.unsafe_ptr()) if self.is_complex() else self.held.address
 
-            def apart(t: Int) {imm re, imm im, imm address, imm n}:
-                var src = _F32P(unsafe_from_address=address)
-                for i in range(t * NDI_PART_CHUNK, min((t + 1) * NDI_PART_CHUNK, n)):  # parallel: this task's elements
-                    re.unsafe_store(i, src.unsafe_load(2 * i))
-                    im.unsafe_store(i, src.unsafe_load(2 * i + 1))
 
-            host_parallelize(apart, _tasks(n), 2 * n)
-            return
+def _pair_words(x: FnArray) raises -> FnF32:
+    """A complex array's pairs as float32 words."""
+    var twice: List[Int] = [x.count(), 2]
+    return fn_as_f32(FnArray(x.address, FN_F32 if x.dtype == FN_C64 else FN_F64, twice^))
 
-        def narrowed(t: Int) {imm re, imm im, imm address, imm n}:
-            var src = _F64P(unsafe_from_address=address)
-            for i in range(t * NDI_PART_CHUNK, min((t + 1) * NDI_PART_CHUNK, n)):  # parallel: this task's elements
-                re.unsafe_store(i, Float32(src.unsafe_load(2 * i)))
-                im.unsafe_store(i, Float32(src.unsafe_load(2 * i + 1)))
 
-        host_parallelize(narrowed, _tasks(n), 2 * n)
+def ndi_parts[DEVICE: Bool](x: FnArray) raises -> NdiParts:
+    if not ndi_is_complex(x):
+        return NdiParts(fn_as_f32(x))
+    var n = x.count()
+    var parts = NdiParts(_pair_words(x))
+    parts.re = List[Float32](length=max(n, 1), fill=Float32(0))
+    parts.im = List[Float32](length=max(n, 1), fill=Float32(0))
+    if n > 0:
+        np_run[NP_APART, DEVICE](n, parts.re, parts.im, List[Float32](), List[Float32](), parts.held.address)
+    return parts^
+
+
+def ndi_weights(x: FnArray, conjugate: Bool) raises -> NdiParts:
+    """A filter's weights, a complex one's parts (or its conjugate's) taken apart where the program is made: a parameter of
+    the call, not its data."""
+    if not ndi_is_complex(x):
+        return NdiParts(fn_as_f32(x))
+    var n = x.count()
+    var parts = NdiParts(_pair_words(x))
+    parts.re = List[Float32](length=max(n, 1), fill=Float32(0))
+    parts.im = List[Float32](length=max(n, 1), fill=Float32(0))
+    var src = ImgF32Ptr(unsafe_from_address=parts.held.address)
+    for k in range(n):  # small-loop(the filter's weights)
+        parts.re[k] = src.unsafe_load(2 * k)
+        parts.im[k] = -src.unsafe_load(2 * k + 1) if conjugate else src.unsafe_load(2 * k + 1)
+    _ = len(parts.held.held)  # read through its address above
+    return parts^
+
+
+def ndi_weave[DEVICE: Bool](re: List[Float32], im: List[Float32], n: Int, wide: Bool, dst: Int) raises:
+    """The n numbers re + i im at dst as complex64, or (wide) complex128."""
+    if n == 0:
+        return
+    if wide:
+        np_run[NP_WEAVE_WIDE, DEVICE](n, re, im, List[Float32](), List[Float32](), dst)
+    else:
+        np_run[NP_WEAVE, DEVICE](n, re, im, List[Float32](), List[Float32](), dst)
 
 
 struct NdiOwnRequest(Movable):
@@ -111,102 +261,3 @@ struct NdiOwnRequest(Movable):
     def keep(self):
         """Named after the last use of `request`."""
         pass
-
-
-def ndi_add(sum: List[Float32], more: List[Float32], n: Int, less: Bool):
-    """sum += more, or (less) sum -= more."""
-    var to = _at(sum)
-    var src = _at(more)
-
-    def part(t: Int) {imm to, imm src, imm n, imm less}:
-        for i in range(t * NDI_PART_CHUNK, min((t + 1) * NDI_PART_CHUNK, n)):  # parallel: this task's elements
-            var v = src.unsafe_load(i)
-            to.unsafe_store(i, ftz(to.unsafe_load(i) - v) if less else ftz(to.unsafe_load(i) + v))
-
-    host_parallelize(part, _tasks(n), n)
-    _ = len(sum)  # read through their pointers by the tasks above
-    _ = len(more)
-
-
-def ndi_add_square(re: List[Float32], im: List[Float32], x: List[Float32], y: List[Float32], n: Int):
-    """re + i im += (x + i y)^2."""
-    var rp = _at(re)
-    var ip = _at(im)
-    var xp = _at(x)
-    var yp = _at(y)
-
-    def part(t: Int) {imm rp, imm ip, imm xp, imm yp, imm n}:
-        for i in range(t * NDI_PART_CHUNK, min((t + 1) * NDI_PART_CHUNK, n)):  # parallel: this task's elements
-            var a = xp.unsafe_load(i)
-            var b = yp.unsafe_load(i)
-            rp.unsafe_store(i, ftz(identical_mul_add(-b, b, ftz(identical_mul_add(a, a, rp.unsafe_load(i))))))
-            ip.unsafe_store(i, ftz(identical_mul_add(ftz(identical_mul(Float32(2), a)), b, ip.unsafe_load(i))))
-
-    host_parallelize(part, _tasks(n), 4 * n)
-    _ = len(re)  # read through their pointers by the tasks above
-    _ = len(im)
-    _ = len(x)
-    _ = len(y)
-
-
-@always_inline
-def ndi_root_of(x: Float32, y: Float32) -> SIMD[DType.float32, 2]:
-    """The principal square root of x + i y (real part not negative), its length found without an overflow. The rule of the
-    matrix functions' own root (decomposition/tri_wave_cells.mojo `tw_csqrt`), written here because this family compiles
-    without that one."""
-    var w = max(abs(x), abs(y))
-    if w == Float32(0):
-        return SIMD[DType.float32, 2](Float32(0), Float32(0))
-    var q = ftz(identical_div(min(abs(x), abs(y)), w))
-    var r = ftz(identical_mul(w, ftz(identical_sqrt(ftz(identical_mul_add(q, q, Float32(1)))))))
-    var half = Float32(0.5)
-    var a = ftz(identical_sqrt(ftz(ftz(identical_mul(half, r)) + ftz(identical_mul(half, abs(x))))))
-    var b = ftz(identical_div(ftz(identical_mul(half, abs(y))), a))
-    if x < Float32(0):
-        return SIMD[DType.float32, 2](b, -a if y < Float32(0) else a)
-    return SIMD[DType.float32, 2](a, -b if y < Float32(0) else b)
-
-
-def ndi_complex_root(re: List[Float32], im: List[Float32], n: Int):
-    """re + i im becomes its principal square root."""
-    var rp = _at(re)
-    var ip = _at(im)
-
-    def part(t: Int) {imm rp, imm ip, imm n}:
-        for i in range(t * NDI_PART_CHUNK, min((t + 1) * NDI_PART_CHUNK, n)):  # parallel: this task's elements
-            var z = ndi_root_of(rp.unsafe_load(i), ip.unsafe_load(i))
-            rp.unsafe_store(i, z[0])
-            ip.unsafe_store(i, z[1])
-
-    host_parallelize(part, _tasks(n), 16 * n)
-    _ = len(re)  # read through their pointers by the tasks above
-    _ = len(im)
-
-
-def ndi_weave(re: List[Float32], im: List[Float32], n: Int, wide: Bool, dst: Int):
-    """The n numbers re + i im at dst as complex64, or (wide) complex128: the float32 words widened."""
-    var rp = _at(re)
-    var ip = _at(im)
-
-    def part(t: Int) {imm rp, imm ip, imm n, imm wide, imm dst}:
-        var narrow = _F32P(unsafe_from_address=dst)
-        var broad = _F64P(unsafe_from_address=dst)
-        for i in range(t * NDI_PART_CHUNK, min((t + 1) * NDI_PART_CHUNK, n)):  # parallel: this task's elements
-            if wide:
-                broad.unsafe_store(2 * i, Float64(rp.unsafe_load(i)))
-                broad.unsafe_store(2 * i + 1, Float64(ip.unsafe_load(i)))
-            else:
-                narrow.unsafe_store(2 * i, rp.unsafe_load(i))
-                narrow.unsafe_store(2 * i + 1, ip.unsafe_load(i))
-
-    host_parallelize(part, _tasks(n), 2 * n)
-    _ = len(re)  # read through their pointers by the tasks above
-    _ = len(im)
-
-
-def ndi_parts_notice(mut result: FnResult):
-    """core/host_ran.mojo's notice that a complex call's parts are taken apart and joined on the CPU."""
-    comptime if HOST_RAN_REPORTS:
-        result.notice(MEMBER_NOTICE_CATEGORY_USER,
-                      host_ran_text(String("ndimage"), String("the real and imaginary parts of a complex array"),
-                                    String("the filters' kernels take real arrays")))
