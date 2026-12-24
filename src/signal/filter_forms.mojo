@@ -258,34 +258,27 @@ def states_tf(s: StateForm, which: Int, mut den: List[Float64]) raises -> List[F
     var col = which + s.inputs if which < 0 else which
     var n = s.n
     den = char_poly(s.a, n)
-    # det(s I - A + t b c) is a straight line in t, the denominator plus t times c adj(s I - A) b: at the t = 2^e that makes t b c
-    # as large as A their difference keeps the digits it has. (SciPy takes t = 1: a small b c, as of a fast sampling, is lost
-    # beside A. Lane w831.)
-    var a_most = Float64(0.0)
-    var b_most = Float64(0.0)
-    for i in range(n * n):  # small-loop(the states)
-        a_most = max(a_most, abs(s.a[i]))
-    for i in range(n):  # small-loop(the states)
-        b_most = max(b_most, abs(s.b[i * s.inputs + col]))
-    var num = List[Float64]()
+    # c adj(s I - A) b has the coefficients c v_1, c v_2, .., v_1 = b and v_(j + 1) = A v_j + den_j b (Leverrier's). SciPy takes
+    # det(s I - A + b c) less the denominator, which loses a small b c, as a fast sampling's, beside A (lane w831)
+    var num = List[Float64](length=s.outputs * (n + 1), fill=Float64(0))
     for r in range(s.outputs):  # small-loop(the outputs)
-        var c_most = Float64(0.0)
-        for j in range(n):  # small-loop(the states)
-            c_most = max(c_most, abs(s.c[r * n + j]))
-        var size = m64(b_most, c_most)
-        var t = Float64(1.0)
-        if a_most > 0.0 and size > 0.0:
-            while t < 1e150 and m64(size, t) < 0.5 * a_most:  # small-loop(the doublings: at most 500)
-                t *= 2.0
-            while t > 1e-150 and m64(size, t) > 2.0 * a_most:  # small-loop(the halvings: at most 500)
-                t *= 0.5
-        var closed = s.a.copy()
+        num[r * (n + 1)] = s.d[r * s.inputs + col]
+    var v = List[Float64](capacity=n)
+    for i in range(n):  # small-loop(the states)
+        v.append(s.b[i * s.inputs + col])
+    for j in range(1, n + 1):  # small-loop(the coefficients)
+        for r in range(s.outputs):  # small-loop(the outputs)
+            var sum = m64(s.d[r * s.inputs + col], den[j])
+            for i in range(n):  # small-loop(the states)
+                sum += m64(s.c[r * n + i], v[i])
+            num[r * (n + 1) + j] = sum
+        var after = List[Float64](capacity=n)
         for i in range(n):  # small-loop(the states)
-            for j in range(n):  # small-loop(the states)
-                closed[i * n + j] = closed[i * n + j] - m64(m64(s.b[i * s.inputs + col], t), s.c[r * n + j])
-        var p = char_poly(closed, n)
-        for i in range(n + 1):  # small-loop(the coefficients)
-            num.append((p[i] - den[i]) / t + m64(s.d[r * s.inputs + col], den[i]))
+            var sum = m64(den[j], s.b[i * s.inputs + col])
+            for l in range(n):  # small-loop(the states)
+                sum += m64(s.a[i * n + l], v[l])
+            after.append(sum)
+        v = after^
     return num^
 
 

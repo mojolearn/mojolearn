@@ -828,7 +828,14 @@ def to_discrete(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
             put_f64(out, 0, num, [made.outputs, made.n + 1])
             put_vector(out, 1, den)
         else:
-            var roots = tf_roots(num, den)
+            # (without normalize's threshold of 1e-14, under which the whole numerator of a fast sampling lies)
+            var roots = RootForm()
+            var lead = 0
+            while lead < made.n and num[lead] == 0.0:  # small-loop(the numerator's leading zeros)
+                lead += 1
+            roots.k = num[lead]
+            roots.z = poly_roots(poly_real(num))
+            roots.p = poly_roots(poly_real(den))
             _roots_moved(s.roots, f[0], method, alpha, roots)
             put_complex(out, 2, roots.z, [len(roots.z)])
             put_complex(out, 3, roots.p, [len(roots.p)])
