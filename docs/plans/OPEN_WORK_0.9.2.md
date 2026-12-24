@@ -1255,8 +1255,3 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   member machinery a family brings is expected, but 66,000 lines is large for a container that does no arithmetic.
   Owed: `python3 tools/ops/core_reach.py --out DIR` (chains.tsv, hubs.tsv) for the formats unit, name the imports
   that brought the lines, and cut what the container does not need (section F2's method).
-
-- (2026-12-24, lane w829) `optimize.minimize(hess='BFGS' or 'SR1')` with Newton-CG, trust-ncg and trust-krylov is
-  refused in words where SciPy serves it (its table of hess forms): the kept matrix is trust-constr's alone here.
-  Owed: `_quasi_update` (optimize/trust_constr_body.mojo) read by those three methods' products, behind a compile-time
-  word as `DIFF` is (optimize/difference_body.mojo `hessian_along`).

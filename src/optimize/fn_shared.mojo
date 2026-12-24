@@ -6,13 +6,13 @@ numbers), a UserObjective's plan, a caller's shape, and the one-variable program
 call."""
 from std.memory import unsafe_memcpy
 from core.fn_f5_shared import (
-    f5_count, f5_lent, f5_lent_text, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_addr, f5_field, f5_mint,
+    f5_count, f5_lent, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_addr, f5_field, f5_mint,
 )
+from core.lent_options import LentOptions, lent_options
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
-from core.member_schema_text import schema_repr_text
 from core.member_state_entry import member_state_find
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
@@ -23,7 +23,6 @@ from usermodel.words import UH_OUTN
 
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE (restated: the record tuple of a UserObjective's program)
 comptime _PROGRAM_TREE = 16
-comptime _UNIT_SEPARATOR = 31
 
 #: the request's options dict (optimize/optimize_fn_entry.mojo's module note)
 comptime A_OPT_VALUES = 8
@@ -119,63 +118,14 @@ def opt_mint_noted(var fields: List[ResultArray], notices: List[String], categor
 # ---------------------------------------------------------------- the options dicts (S-DICT: keys + numbers)
 
 
-struct OptOptions(Movable):
-    var keys: List[String]
-    var values: List[Float64]
-    var given: Bool
-
-    def __init__(out self):
-        self.keys = List[String]()
-        self.values = List[Float64]()
-        self.given = False
-
-    def find(self, key: String, mut seen: Int) -> Int:
-        """The index of `key` (counted in `seen`), or -1: the door's `_opt_key`."""
-        for k in range(len(self.keys)):  # small-loop(the caller's option keys)
-            if self.keys[k] == key:
-                seen += 1
-                return k
-        return -1
-
-    def has(self, key: String) -> Bool:
-        for k in range(len(self.keys)):  # small-loop(the caller's option keys)
-            if self.keys[k] == key:
-                return True
-        return False
-
-    def keys_text(self) -> String:
-        """The dict's keys as Python prints them, in its order: the C value carries numbers, not Python's value
-        kinds, so a refusal names the keys and leaves the values out (refusals only)."""
-        var text = String("(keys ")
-        for k in range(len(self.keys)):  # small-loop(the caller's option keys, refusal only)
-            text += (", " if k > 0 else "") + schema_repr_text(self.keys[k])
-        return text + ")"
+#: the dict itself: core/lent_options.mojo, the one reader
+comptime OptOptions = LentOptions
 
 
 def opt_options(a: F5IntPtr, q: F5IntPtr, count_at: Int = I_OPT_COUNT, keys_at: Int = I_OPT_KEYS) raises -> OptOptions:
     """The lent dict (S-DICT): `count` numbers at address 8, their keys joined by chr(31) at address 9. `count_at`,
     `keys_at`: the ints that hold the two lengths (least_squares, whose 82 and 83 are taken, gives its own)."""
-    var o = OptOptions()
-    var count = q[count_at]
-    if a[A_OPT_VALUES] == 0 and q[keys_at] == 0:
-        return o^
-    o.given = True
-    var text = f5_lent_text(a[A_OPT_KEYS], q[keys_at])
-    var bytes = text.as_bytes()
-    var start = 0
-    if len(bytes) > 0:
-        for k in range(len(bytes)):  # small-loop(the caller's option keys, a few bytes)
-            if Int(bytes[k]) == _UNIT_SEPARATOR:
-                o.keys.append(String(text[byte=start:k]))
-                start = k + 1
-        o.keys.append(String(text[byte=start:len(bytes)]))
-    if len(o.keys) != count:
-        raise Error("RuntimeError: mojolearn core: an options dict lent " + String(len(o.keys)) + " keys and "
-                    + String(count) + " values")
-    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[A_OPT_VALUES])
-    for k in range(count):  # small-loop(the caller's option values)
-        o.values.append(src[k])
-    return o^
+    return lent_options(a[A_OPT_VALUES], a[A_OPT_KEYS], q[count_at], q[keys_at])
 
 
 def opt_int(v: Float64, what: String, where: String) raises -> Int:

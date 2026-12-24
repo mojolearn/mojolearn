@@ -52,7 +52,10 @@ THE PINNED DECISIONS:
 from std.memory import bitcast
 from astro.math import as_atan
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, _nd_nan
-from optimize.difference_body import DIFF_CENTRAL, DIFF_COMPLEX, difference_product
+from optimize.difference_body import (
+    DIFF_CENTRAL, DIFF_COMPLEX, HOW_DIFFERENCE, HOW_EXACT, HOW_KEPT, difference_product,
+)
+from optimize.kept_body import kept_times, kept_unit, kept_update
 from optimize.linalg_body import PF, opt_abs, opt_sqrt, opt_max, opt_min, opt_norm_inf, opt_dot, opt_clamp, opt_is_nan
 from optimize.min_body import opt_min_bounds
 from optimize.objective_body import opt_hessian_product, opt_objective
@@ -465,15 +468,16 @@ def _scaled_point(dst: PF, x: PF, h: Float32, sc: PF, v: PF, lo: PF, hi: PF, n: 
     return outside
 
 
-def _newton_direction[TNC: Bool, DIFF: Bool = False](
+def _newton_direction[TNC: Bool, HOW: Int = HOW_EXACT](
     kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF, gz: PF, sc: PF, free: PF, lo: PF, hi: PF,
     size: Float32, rel: Float32, absolute: Float32, fs: Float32, cap: Int, p: PF, ri: PF, ps: PF, ap: PF, xt: PF, gt: PF,
     tmp: PF, st: PF, scheme: Int = 0) -> Bool:
     """p, the conjugate gradients' answer to H p = -gz (scipy's `_minimize_newtoncg` inner loop); False when `cap`
-    products were not enough (Newton-CG's stop; TNC truncates there). st[ST_EVALS] counts the gradients. With TNC in
-    the scaled variables over the free ones (gz = fs S g there, 0 elsewhere; fs N9). `size` is |x|_2 (TNC: of the
-    scaled variables). `absolute` > 0: scipy's eps (N5). DIFF (Newton-CG): the products by `scheme`, hess='2-point',
-    '3-point' or 'cs' (optimize/difference_body.mojo); `tmp` then holds 2 max(m, 1) words."""
+    products were not enough (Newton-CG's stop; TNC truncates there). st[ST_EVALS] counts the gradients, st[ST_F] the
+    products. With TNC in the scaled variables over the free ones (gz = fs S g there, 0 elsewhere; fs N9). `size` is |x|_2
+    (TNC: of the scaled variables). `absolute` > 0: scipy's eps (N5). HOW_DIFFERENCE (Newton-CG): the products by `scheme`,
+    hess='2-point', '3-point' or 'cs' (optimize/difference_body.mojo); `tmp` then holds 2 max(m, 1) words. HOW_KEPT: by the
+    matrix BFGS or SR1 keeps, which `tmp` then is; no gradient is evaluated."""
     var mag = _sum_abs(gz, n)
     var stop = _nd_mul(opt_min(Float32(0.5), opt_sqrt(mag)), mag)
     for j in range(n):  # small-loop(over the variables)
@@ -483,13 +487,17 @@ def _newton_direction[TNC: Bool, DIFF: Bool = False](
     var d0 = opt_dot(ri, ri, n)
     var reach = _nd_mul(rel, _nd_add(Float32(1), size))
     var evals = 0
+    var made = 0
     var done = False
     for k in range(cap):  # small-loop(over the products, at most cap)
         if _sum_abs(ri, n) <= stop:
             done = True
             break
         var pn = opt_sqrt(opt_dot(ps, ps, n))
-        comptime if DIFF:  # the caller's scheme (gt is xt + n: `difference_product`'s spare words)
+        made += 1
+        comptime if HOW == HOW_KEPT:
+            kept_times(tmp, ps, n, ap)
+        elif HOW == HOW_DIFFERENCE:  # the caller's scheme (gt is xt + n: `difference_product`'s spare words)
             if scheme == DIFF_COMPLEX:  # the tangent sweep over the gradient's words at x, which the search left elsewhere
                 if k == 0:
                     _ = _fg(kind, x, n, A, b, m, alpha, gt, tmp)
@@ -535,16 +543,26 @@ def _newton_direction[TNC: Bool, DIFF: Bool = False](
     if not done:
         done = _sum_abs(ri, n) <= stop
     st[ST_EVALS] = Float32(evals)
+    st[ST_F] = Float32(made)
     if not (opt_dot(gz, p, n) < Float32(0)):  # N6
         for j in range(n):  # small-loop(over the variables)
             p[j] = -gz[j]
     return done
 
 
-def _opt_newton_cg[DIFF: Bool = False](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int,
-                                       pf: PF, ws: PF, jac: PF, info: PF, scheme: Int = 0):
-    """scipy's `_minimize_newtoncg` from x (in place) with neither hess nor hessp, or (DIFF) with hess the difference
-    `scheme`; the gradient at the result in jac."""
+@always_inline
+def opt_newton_kept_scratch(n: Int, m: Int) -> Int:
+    """`opt_line_scratch`, then the matrix HOW_KEPT keeps."""
+    return opt_line_scratch(n, m) + n * n
+
+
+def _opt_newton_cg[HOW: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, pf: PF,
+                             ws: PF, jac: PF, info: PF, scheme: Int, qs: PF):
+    """scipy's `_minimize_newtoncg` from x (in place) with neither hess nor hessp (HOW_EXACT), with hess the difference
+    `scheme` (HOW_DIFFERENCE), or a matrix kept by BFGS or SR1 by the settings `qs` (HOW_KEPT: words.mojo KF_*; the unit
+    matrix until its first update, one a step taken, from the change along it: scipy's also takes the changes between the
+    line search's own trial points); the gradient at the result in jac. info[XI_NHEV]: scipy's hcalls, the products of a
+    difference, an iteration of a kept matrix, else 0."""
     var p = ws
     var xt = ws + n
     var gt = ws + 2 * n
@@ -553,6 +571,13 @@ def _opt_newton_cg[DIFF: Bool = False](x: PF, n: Int, kind: Int, A: PF, b: PF, m
     var ap = ws + 5 * n
     var st = ws + _VECTORS * n
     var tmp = st + ST_LEN
+    var B = tmp             # HOW_KEPT: the matrix, which its products read in the place of the objective's words
+    var dx = ws + 6 * n     # HOW_KEPT: the changes of x and of the gradient, and a product (TNC's vectors)
+    var fresh = True        # HOW_KEPT: no update yet
+    var nhev = 0
+    comptime if HOW == HOW_KEPT:
+        B = ws + opt_line_scratch(n, m)
+        kept_unit(B, n, Float32(1))
     var g = jac
     var f = _fg(kind, x, n, A, b, m, alpha, g, tmp)
     var nfev = 1
@@ -574,10 +599,14 @@ def _opt_newton_cg[DIFF: Bool = False](x: PF, n: Int, kind: Int, A: PF, b: PF, m
             break
         if gnorm == Float32(0):
             break  # a stationary point: no direction, no step
-        var solved = _newton_direction[False, DIFF](kind, x, n, A, b, m, alpha, g, g, g, g, g, g,
-                                                    opt_sqrt(opt_dot(x, x, n)), FD_STEP, pf[XF_EPS], Float32(1), 20 * n,
-                                                    p, ri, ps, ap, xt, gt, tmp, st, scheme)
+        var solved = _newton_direction[False, HOW](kind, x, n, A, b, m, alpha, g, g, g, g, g, g,
+                                                   opt_sqrt(opt_dot(x, x, n)), FD_STEP, pf[XF_EPS], Float32(1), 20 * n,
+                                                   p, ri, ps, ap, xt, gt, B, st, scheme)
         njev += Int(st[ST_EVALS])
+        comptime if HOW == HOW_DIFFERENCE:
+            nhev += Int(st[ST_F])
+        elif HOW == HOW_KEPT:
+            nhev += 1
         if not solved:
             status = MM_CURVATURE
             break
@@ -596,6 +625,11 @@ def _opt_newton_cg[DIFF: Bool = False](x: PF, n: Int, kind: Int, A: PF, b: PF, m
         update = Float32(0)
         for j in range(n):  # small-loop(over the variables)
             update = _nd_add(update, opt_abs(_nd_sub(xt[j], x[j])))
+        comptime if HOW == HOW_KEPT:
+            for j in range(n):  # small-loop(over the variables)
+                dx[j] = _nd_sub(xt[j], x[j])
+                dx[n + j] = _nd_sub(gt[j], g[j])
+            kept_update(B, n, dx, dx + n, qs, dx + 2 * n, fresh)
         _copy(x, xt, n)
         _copy(g, gt, n)
         gnorm = opt_norm_inf(g, n)
@@ -613,6 +647,7 @@ def _opt_newton_cg[DIFF: Bool = False](x: PF, n: Int, kind: Int, A: PF, b: PF, m
     if status == MM_SUCCESS and (opt_is_nan(f) or opt_is_nan(update)):
         status = MM_NAN
     _finish(info, status, it, nfev, njev, f)
+    info[XI_NHEV] = Float32(nhev)
 
 
 @always_inline

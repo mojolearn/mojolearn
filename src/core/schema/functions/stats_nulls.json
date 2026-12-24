@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.nulls.v1", "host": "x_prep/stats_nulls_entry.mojo stats_nulls_fn_v1", "layout": "descriptor", "addresses": 6, "ints": 41, "floats": 2},
+      "entry": {"table": "mojolearn.stats.nulls.v1", "host": "x_prep/stats_nulls_entry.mojo stats_nulls_fn_v1", "layout": "descriptor", "addresses": 8, "ints": 43, "floats": 2},
       "dims": {}, "entry_result": true, "result_object": true
     },
     "arrays": {
@@ -110,16 +110,18 @@
       "python_bunch": {"name": "PowerResult", "tuple": ["power", "pvalues"]},
       "doc": "The power of a hypothesis test, simulated (scipy.stats.power): the share of n_resamples samples drawn from a distribution, the alternative hypothesis, whose p-value is below the significance level. The test and the distribution are given by name (a function is not called back), the distribution's parameters in args and, for the second sample, args2: power('ttest_ind', 'norm', [10, 12], args2=[1.0, 1.0]) is the power of the t-test to see a shift of one deviation. An array of sizes answers for each.",
       "signature": ["test", "rvs", "n_observations", "*", "significance", "vectorized", "n_resamples", "batch", "kwargs", "alternative", "popmean", "args", "args2", "rng", "device"],
-      "entry": {"operation": 5}, "aux_counts": [{"address": 2, "count": {"int": 24}}, {"address": 5, "count": {"int": 40}}],
+      "entry": {"operation": 5},
+      "aux_counts": [{"address": 2, "count": {"int": 24}}, {"address": 5, "count": {"int": 40}}, {"address": 6, "count": {"int": 41}}],
+      "aux_keys": [{"address": 6, "keys": {"address": 7}, "length": {"int": 42}}],
       "arrays": [{"like": "y", "name": "n_observations", "role": "n", "doc": "The sample size, or an array of them; for a test of two samples the sizes of the first and of the second (an array of each) along the first axis."}, {"like": "third", "name": "significance", "role": "s", "doc": "The significance level or levels, between 0 and 1 (0.01 when not given)."}],
       "params": [
         {"name": "test", "type": "enum", "default": null, "required": true, "spellings": {"ttest_1samp": 0, "ttest_ind": 1, "welch": 2, "ttest_rel": 3, "pearsonr": 4}, "pack": {"int": 22}, "kind_texts": ["TypeError: `test` must be the name of a test (a function is not called back), got {repr}", "TypeError: `test` must be the name of a test (a function is not called back), got {repr}", "TypeError: `test` must be the name of a test (a function is not called back), got {repr}", "", "TypeError: `test` must be the name of a test (a function is not called back), got None"], "enum_text": "ValueError: `test` must be one of 'ttest_1samp', 'ttest_ind', 'welch', 'ttest_rel', 'pearsonr', got {repr}", "stage": "fit", "value": "str", "doc": "'ttest_1samp' (about popmean), 'ttest_ind', 'welch' (ttest_ind with equal_var=False), 'ttest_rel' or 'pearsonr'."},
         "rvs", "vectorized",
         {"name": "n_resamples", "type": "number", "default": 10000, "truncate": true, "pack": {"int": 36}, "min": {"value": 1, "inclusive": true, "text": "ValueError: `n_resamples` must be a positive integer."}, "max": {"value": 134217728, "inclusive": true, "text": "ValueError: power: `n_resamples` is at most 134217728, got {repr}"}, "kind_texts": ["", "ValueError: `n_resamples` must be a positive integer.", "ValueError: `n_resamples` must be a positive integer.", "ValueError: `n_resamples` must be a positive integer.", "ValueError: `n_resamples` must be a positive integer."], "stage": "fit", "value": "int", "doc": "How many samples (or pairs of them) are drawn."},
         "batch",
-        {"name": "kwargs", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: power: kwargs must be None: the distribution's parameters are args and args2, the test's are alternative and popmean", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Only None: the keywords SciPy passes on to the functions are args, args2, alternative and popmean here."},
+        {"name": "kwargs", "type": "dict", "dict_keys": "text", "default": null, "pack": {"address": 6}, "kind_texts": ["TypeError: `kwargs` must be a dictionary that maps keywords to arrays.", "TypeError: `kwargs` must be a dictionary that maps keywords to arrays.", "TypeError: `kwargs` must be a dictionary that maps keywords to arrays.", "TypeError: `kwargs` must be a dictionary that maps keywords to arrays.", "", "TypeError: `kwargs` must be a dictionary that maps keywords to arrays.", "TypeError: `kwargs` must be a dictionary that maps keywords to arrays.", ""], "stage": "construct", "value": "dict|None", "doc": "SciPy's keywords for the test, a number each: popmean (ttest_1samp) and equal_var (ttest_ind). A keyword the test does not have is dropped, as SciPy drops it, and so are a distribution's loc and scale, which are args' and args2's."},
         "alternative",
-        {"name": "popmean", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: popmean must be a number, got {repr}", "TypeError: popmean must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "ttest_1samp's mean under the null hypothesis; the other tests have none and refuse it."},
+        {"name": "popmean", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: popmean must be a number, got {repr}", "TypeError: popmean must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "ttest_1samp's mean under the null hypothesis, as kwargs' popmean; the other tests have none, and it changes nothing there, as in SciPy."},
         "args", "args2", "rng", "device"],
       "outputs": [
         {"name": "power", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The share of p-values below the level: the levels' axes, then the sizes'."},

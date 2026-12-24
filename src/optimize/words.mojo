@@ -275,17 +275,39 @@ comptime MW_SUBMAX = 7     # trust-exact's subproblem_maxiter (TNC's maxCGit slo
 comptime MW_SCALED = 8     # TNC: 1 when the block holds scale (n words) and offset (n) after its bounds; NaN: scipy's
                            # default of that variable. The block's bounds are then always there
 comptime MW_INEXACT = 8    # trust-krylov's inexact (TNC's slot above)
-#: minimize's hess='2-point' or '3-point' (optimize/difference_body.mojo): a method's code + this is its kernel whose
-#: Hessian products are differences by the scheme of word MW_SCHEME (Newton-CG, dogleg, trust-ncg, trust-krylov, trust-exact)
+#: minimize's hess= of the three methods whose Hessian scipy may approximate (Newton-CG, trust-ncg, trust-krylov): the method's
+#: code + one of these is its kernel whose Hessian products are differences of the gradient (optimize/difference_body.mojo: hess
+#: '2-point', '3-point', Newton-CG's 'cs') or those of a matrix kept by BFGS or SR1 (optimize/kept_body.mojo)
 comptime MIN_DIFFERENCED = 16
-comptime MW_SCHEME = 6     # DIFF_FORWARD or DIFF_CENTRAL (the maxfev slot, which those methods do not read)
+comptime MIN_KEPT = 32
+#: the scheme DIFF_* of a differenced kernel; a kept one's: 1 when the block holds init_scale's matrix (the maxfev slot, which
+#: those methods do not read)
+comptime MW_SCHEME = 6
 comptime MW_START = 15     # BFGS, Powell: 1 when matrix_out holds the caller's start (hess_inv0, direc) of every problem
+
+# ---- the settings of a kept Hessian: these words, then the n x n matrix init_scale gives where KF_FORM is 2
+comptime KF_SR1 = 0        # 1: the SR1 formula, else BFGS
+comptime KF_FORM = 1       # init_scale: 0 'auto', 1 the number KF_SCALE, 2 a matrix
+comptime KF_SCALE = 2
+comptime KF_DAMP = 3       # BFGS: exception_strategy 'damp_update'
+comptime KF_LEAST = 4      # BFGS: min_curvature; SR1: min_denominator
+comptime KF_LEN = 5
+
+
+@always_inline
+def opt_plain_method(method: Int) -> Int:
+    """The method of an operation 5 code, without what stands for its Hessian."""
+    if method > MIN_KEPT:
+        return method - MIN_KEPT
+    return method - MIN_DIFFERENCED if method > MIN_DIFFERENCED else method
 
 
 def opt_method_block_words(p: List[Int]) -> Int:
     """The words of operation 5's block: trust-constr's rows and bounds, the bounds, TNC's scale and offset after
-    them; 1 (a stand-in, never read) without any."""
+    them, a kept Hessian's settings (KF_*); 1 (a stand-in, never read) without any."""
     var n = p[0]
+    if p[MW_METHOD] > MIN_KEPT:
+        return KF_LEN + (n * n if p[MW_SCHEME] != 0 else 0)
     if p[MW_METHOD] == MIN_TRUST_CONSTR:
         return (p[MW_MEQ] + p[MW_MINEQ]) * (n + 1) + 2 * n
     if p[MW_METHOD] == MIN_TNC and p[MW_SCALED] != 0:
@@ -321,7 +343,7 @@ comptime XI_ITER = 1
 comptime XI_NFEV = 2
 comptime XI_NJEV = 3
 comptime XI_FUN = 4
-comptime XI_NHEV = 5       # the trust-region methods: Hessians formed, or their products
+comptime XI_NHEV = 5       # the trust-region methods and Newton-CG: Hessians formed, or their products
 comptime XI_CG = 6         # trust-constr: the conjugate gradients' iterations
 comptime XI_OPTIMALITY = 7  # trust-constr: the Lagrangian's gradient, max-norm
 comptime XI_VIOLATION = 8  # trust-constr: the largest constraint violation
@@ -500,8 +522,8 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
         np = MW_LEN
         nf = XF_LEN
         if len(p) == np and (p[MW_METHOD] < MIN_BFGS or p[MW_METHOD] > MIN_TRUST_CONSTR):
-            var plain = p[MW_METHOD] - MIN_DIFFERENCED
-            if plain != MIN_NEWTON_CG and (plain < MIN_DOGLEG or plain > MIN_TRUST_EXACT):
+            var plain = opt_plain_method(p[MW_METHOD])
+            if plain == p[MW_METHOD] or (plain != MIN_NEWTON_CG and plain != MIN_TRUST_NCG and plain != MIN_TRUST_KRYLOV):
                 raise Error("optimize native ABI: operation 5 has no method " + String(p[MW_METHOD]))
     elif op == OPT_OP_IVP:
         na = 6  # y0, the float block, the states at t_eval, the record, the workspace, the states' ints

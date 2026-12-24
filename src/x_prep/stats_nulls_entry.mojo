@@ -21,7 +21,8 @@ x_prep/stats_measures_entry.mojo's functions at the same places):
   ints (SX_FN_INTS): 0 the first array's rank, 1 .. 8 its extents, 9 .. 17 the second's, 18 axis's form, 19 axis, 20 alternative, 21
     nan_policy, 25 keepdims (as the measures'), 22 the method, the statistic or the test, 23 the law, 24 args' count, 26 .. 34 the third
     array's rank and extents, 32 axis's sequence count (no function takes both), 35 a method object's handle, 36 n_resamples, 37 the
-    seed, 38 whether it is given, 39 keepdims' form (0: None), 40 the second parameters' count
+    seed, 38 whether it is given, 39 keepdims' form (0: None), 40 the second parameters' count, 41 and 42 power's kwargs: how
+    many numbers (address 6) and the bytes of their joined keys (address 7)
   floats (SX_FN_FLOATS): 0 popmean, 1 unused
 THE RESULT: a RESULT this entry mints.
 
@@ -33,6 +34,7 @@ CARE: everything here runs once per call. No state: a second binary compiling th
 from core.d64_words import D64, D64_ONE, D64_ZERO, dw
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_numbers
+from core.lent_options import lent_options
 from core.msel_split_words import StResample
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -55,7 +57,7 @@ from x_prep.stats_measures_entry import (
 from x_prep.stats_nulls import (
     SN_CORR_P, SN_CUM, SN_DAVIS, SN_DAVIS_FIN, SN_ECDF, SN_BELOW, SN_MASK, SN_MERGE, SN_PLACE, SN_QUANTILE, SN_RANK, SN_ROW, SN_SPLIT,
     SN_SUM, SN_TAKE, SN_TEST, SN_VALID, SN_WEIGHTS, SNN_BWS, SNN_BWS_SIGNED, SNQ_DAVIS, SNQ_NORMAL, SNR_DIFF_MEANS, SNR_N, SNR_PEARSON,
-    SNT_N, SNT_ONE, SNT_PEARSON, SNT_REL,
+    SNT_IND, SNT_N, SNT_ONE, SNT_PEARSON, SNT_REL, SNT_WELCH,
 )
 from x_prep.stats_nulls_run import (
     Law, NullOf, centred, line_sums, observed, permuted_tail, resampled_correlation, simulated_lines, simulated_tail, sorted_lines64,
@@ -68,13 +70,15 @@ from x_prep.stats_transforms import SY_KEY, SY_UNKEY
 comptime SX_FN_ABI = "mojolearn.stats.nulls.v1"
 comptime SX_FN_OPERATION_COUNT = 9
 comptime SX_FN_OPERATIONS = "0 quantile -;1 estimated_cdf -;2 spearmanrho -;3 bws_test -;4 monte_carlo_test -;5 power popmean;6 multiscale_graphcorr -;7 fit -;8 fit_nllf -"
-comptime SX_FN_ADDRESSES = 6
-comptime SX_FN_INTS = 41
+comptime SX_FN_ADDRESSES = 8
+comptime SX_FN_INTS = 43
 comptime SX_FN_FLOATS = 2
 
 comptime _A_ARGS = 2
 comptime _A_THIRD = 4
 comptime _A_ARGS2 = 5
+comptime _A_KW = 6
+comptime _A_KW_KEYS = 7
 comptime _Q_AXIS = 19
 comptime _Q_ALT = 20
 comptime _Q_NAN_POLICY = 21
@@ -89,6 +93,8 @@ comptime _Q_SEED = 37
 comptime _Q_SEED_GIVEN = 38
 comptime _Q_KEEP_FORM = 39
 comptime _Q_ARGS2 = 40
+comptime _Q_KW = 41
+comptime _Q_KW_KEYS = 42
 
 #: power: the most sample sizes one call simulates, and the most p-values it answers
 comptime _MOST_SIZES = 4096
@@ -438,7 +444,9 @@ def _laws(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, who: String, pair: Boo
     if a[_A_ARGS2] == 0 or q[_Q_ARGS2] == 0:
         laws.append(laws[0].copy())
     elif not pair:
-        raise Error("TypeError: " + who + ": args2 holds the parameters of a second sample, and there is one sample here")
+        # (SciPy's words of a second rvs beside one sample, which args2 is)
+        raise Error("ValueError: If `rvs` is a sequence, `len(rvs)` must equal `len("
+                    + ("n_observations" if who == "power" else "data") + ")`.")
     else:
         laws.append(Law(dist, _words(prog, law_words(a[_A_ARGS2], q[_Q_ARGS2], dist, who, "args2"))))
     return laws^
@@ -497,6 +505,27 @@ def _monte_carlo_test(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _mint(result, fields)
 
 
+def _power_keyword(key: String, value: Float64, test: Int, mut mean: Float64, unpooled: Bool) raises -> Bool:
+    """One of `kwargs`' keywords, which SciPy hands to the test and to rvs where they have it and drops where they do not (a
+    distribution's rvs has none by name: its loc and scale are args'). popmean goes to `mean`; answers whether ttest_ind is
+    asked not to pool the variances (`unpooled` until now)."""
+    var pooled_test = test == SNT_IND or test == SNT_WELCH
+    if key == "axis":
+        raise Error("TypeError: power: kwargs holds axis, which power gives the test itself")
+    if key == "popmean":
+        if test == SNT_ONE:
+            if mean != 0.0:
+                raise Error("TypeError: power: popmean is given twice, as an argument and in kwargs")
+            mean = value
+    elif key == "equal_var" and pooled_test:
+        if test == SNT_WELCH and value != 0.0:
+            raise Error("ValueError: power: test='welch' is ttest_ind with equal_var=False")
+        return value == 0.0
+    elif (key == "keepdims" and test != SNT_PEARSON and value != 0.0) or (key == "trim" and pooled_test and value != 0.0):
+        raise Error("NotImplementedError: power: the test's " + key + " is taken as its default only")
+    return unpooled
+
+
 def _power(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.power(test, rvs, n_observations, *, significance=0.01, vectorized, n_resamples=10000, batch, kwargs): the share of
     drawn samples whose p-value of a named test is below each significance level, for each sample size (or pair of them: the first
@@ -505,8 +534,14 @@ def _power(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     if test < 0 or test >= SNT_N:
         raise Error("RuntimeError: stats nulls entry: test " + String(test))
     var pair = test != SNT_ONE
-    if pair and f[0] != 0.0:
-        raise Error("TypeError: power: popmean is a parameter of test='ttest_1samp' only")
+    # popmean for a test that has none is dropped, as SciPy's `_wrap_kwargs` drops a keyword its callable does not have
+    var mean = f[0]
+    var unpooled = False
+    var kw = lent_options(a[_A_KW], a[_A_KW_KEYS], q[_Q_KW], q[_Q_KW_KEYS])
+    for k in range(len(kw.keys)):  # small-loop(the caller's keywords)
+        unpooled = _power_keyword(kw.keys[k], kw.values[k], test, mean, unpooled)
+    if test == SNT_IND and unpooled:
+        test = SNT_WELCH
     var na = _second_array(a, q)
     var la = fn_array(a, q, _A_THIRD, _Q_THIRD_RANK, -1)
     var grid = na.dims.copy()
@@ -532,7 +567,7 @@ def _power(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var sizes = fn_numbers(na.address, na.count())
     var prog = EncProgram(xprep_r3("work"))
     var laws = _laws(prog, a, q, "power", pair)
-    var popmean: List[D64] = [dw(f[0])]
+    var popmean: List[D64] = [dw(mean)]
     var popw = _words(prog, popmean)
     var seed = _seed_of(q, "power")
     var pv = prog.alloc(2 * max(points * reps, 1))
