@@ -760,13 +760,16 @@ the words of `solver_ran_text` where a word left the choice to the library.
   `x_prep/dummy_device.mojo`); the host makes a call's few tables. `HOST_RAN_PART_DUMMY` has no producer left.
 - (lane w830, 2026-12-24, written, not compiled, not run; every function's class and count:
   `~/mojolearn-evidence/r35-fails/w830-device-table.tsv`, the tasks with file and line: `w830-findings.tsv` beside it) What
-  a GPU request still does on the CPU, now said in a notice: the ordering and the elimination tree of `spsolve`, `inv`,
-  a sparse `expm` and `norm(ord=-2)`; the rows' levels of `spsolve_triangular` and `splu_solve`; the copies and averages of
-  `inspection.permutation_importance` and `partial_dependence` (and its 'recursion'); `inplace_swap_row` / `_column`;
-  the pools of `optimize.isotonic_regression`. 52 functions of a few numbers (the filter designs and forms, `newton_cotes`, `lebedev_rule`) are "cpu" rows, and
-  device='gpu' is refused for them. Still silent, each a task in the findings: the text vectorizers' reading of the texts,
-  `lobpcg`'s small eigenproblem of at most three times the block, and the one-number searches when no array is held
-  (their docs say it).
+  a GPU request still does on the CPU, said in a notice: the ordering and the elimination tree of `spsolve`, `inv`, a
+  sparse `expm` and `norm(ord=-2)`; the rows' levels of `spsolve_triangular` and `splu_solve`; the mean leaf values of
+  `partial_dependence`'s 'recursion'; the copies of X that `inspection.permutation_importance` and `partial_dependence`
+  make for an estimator whose member reads host rows only (task: MEMBER_DEVICE_X_PREDICT for k-NN, naive Bayes, the
+  discriminants, Gaussian processes, neural networks, kernel ridge, the quasi-Newton GLMs and the meta-estimators; the
+  linear models, the SVMs, the k-means kinds, the boosted trees, the forests and the trees have it); every evaluation of
+  a one-number search whose program holds an array of data (task: a device body for one point). String work of the text
+  vectorizers stays on the CPU (the texts and the vocabulary are host texts); the matrix' arithmetic is on the device.
+  `lobpcg`'s Cholesky factor and products of at most three times the block's rows stay on the CPU; its device eigensolve
+  is not timed.
 - (audit w761; `~/mojolearn-evidence/w761/where.tsv` has every row) what still passes through host memory inside a GPU
   request of the clustering, neighbours, decomposition and Gaussian process work of 2026-12-23. No arithmetic is done
   on the host in the first three; each is a bus crossing with its design. (1) A TREE'S ANSWER for another stage
