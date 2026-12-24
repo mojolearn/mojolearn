@@ -1218,7 +1218,12 @@ class Names:
             if target is None:
                 continue
             for a in members:
-                self.full[a] = target
+                # (round r32: sparse.linalg.expm took the bare alias `expm` from linalg.expm, the last group
+                # winning) an alias two names claim goes to the one of the shorter module path, then the smaller
+                # spelling: the same answer in any order of the groups
+                held = self.full.get(a)
+                if held is None or (target.count("."), target) < (held.count("."), held):
+                    self.full[a] = target
                 self.tail[a.rsplit(".", 1)[-1]].add(target)
         for c in self.canonicals:
             self.full.setdefault(c, c)
