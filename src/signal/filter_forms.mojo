@@ -290,9 +290,14 @@ def states_tf(s: StateForm, which: Int, mut den: List[Float64]) raises -> List[F
     return num^
 
 
-def _finite(values: List[Float64]) -> Bool:
+#: the largest coefficient whose polynomial's values can be squared in float64, as the search for its roots does (2^450)
+comptime _ROOTS_MOST = Float64(2.907354897182427e135)
+
+
+def _within(values: List[Float64]) -> Bool:
+    """No coefficient past _ROOTS_MOST, and none that is no number."""
     for i in range(len(values)):  # small-loop(the coefficients)
-        if values[i] - values[i] != 0.0:
+        if not (abs(values[i]) <= _ROOTS_MOST):
             return False
     return True
 
@@ -319,10 +324,10 @@ def _times_each(values: List[Float64], by: Float64) -> List[Float64]:
 
 
 def state_poles(a: List[Float64], n: Int) raises -> List[C64]:
-    """The eigenvalues of A, as its characteristic polynomial's roots. A product of many large ones passes float64's range:
-    then they are those of A times a power of two, over it."""
+    """The eigenvalues of A, as its characteristic polynomial's roots. A product of many large ones leaves the range the
+    roots are found in: then they are those of A times a power of two, over it."""
     var den = char_poly(a, n)
-    if _finite(den):
+    if _within(den):
         return poly_roots(poly_real(den))
     var by = _slowing(a, n)
     var roots = poly_roots(poly_real(char_poly(_times_each(a, by), n)))
@@ -333,19 +338,21 @@ def state_poles(a: List[Float64], n: Int) raises -> List[C64]:
 
 def state_roots(s: StateForm, which: Int) raises -> RootForm:
     """ss2zpk of one output: the zeros, the poles and the gain from input `which`, through the transfer function; with time
-    scaled as `state_poles` where its coefficients pass float64's range."""
+    scaled as `state_poles` where its coefficients are too large."""
     var den = List[Float64]()
     var num = states_tf(s, which, den)
-    if _finite(num) and _finite(den):
+    if _within(num) and _within(den):
         return tf_roots(num, den)
     var by = _slowing(s.a, s.n)
+    # H(s) = by (C (by s I - by A)^-1 B + D / by): B stays as it is, so the numerator keeps the size its leading zeros are told by
     var slow = StateForm(s.n, s.inputs, s.outputs)
     slow.a = _times_each(s.a, by)
-    slow.b = _times_each(s.b, by)
+    slow.b = s.b.copy()
     slow.c = s.c.copy()
-    slow.d = s.d.copy()
+    slow.d = _times_each(s.d, 1.0 / by)
     num = states_tf(slow, which, den)
     var f = tf_roots(num, den)
+    f.k = m64(f.k, by)
     for i in range(len(f.p)):  # small-loop(the poles)
         f.p[i] = C64(f.p[i].re / by, f.p[i].im / by)
     for i in range(len(f.z)):  # small-loop(the zeros)
