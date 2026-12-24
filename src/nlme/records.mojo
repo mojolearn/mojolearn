@@ -82,7 +82,7 @@ from std.builtin.sort import sort
 from std.sys.info import num_physical_cores
 from core.host_parallel import host_parallelize
 from nlme.arith import is_finite32, nan32
-from nlme.pk import NLME_DOSE_N, NLME_ENGINE_WORDS
+from nlme.pk import NLME_DOSE_N, HdWords
 from pkpd.bodies import pk_q, pk_ceil
 from pkpd.codes import PK_METHOD_MODAL, PK_OK, PK_ERR_QUEUE, PK_ROUTE_IV
 from pkpd.engine import (
@@ -120,6 +120,7 @@ comptime _BAD_RATE_CMT = 13      # lane w802: RATE -1 / -2 into another compartm
 # pass notes so that a model without R1 / D1 is refused by name with no second pass over the records
 comptime _OK_RATE1 = -1
 comptime _OK_RATE2 = -2
+comptime _OK_STEADY = -3         # an admitted steady-state infusion record with a given rate (SS, AMT 0, RATE > 0)
 
 
 def _refusal(code: Int, record: Int) -> String:
@@ -192,6 +193,14 @@ struct NlmeRecords(Movable):
     # RATE is -2 (the model's duration D1), -1 for none: `nlme_rate_param_check` reads them, no pass over the records
     var rate_r: Int
     var rate_d: Int
+    # lane w802, THE PASS VARIANT (nlme/pk.mojo `HdWords`): what of the records, by themselves, needs the X variant
+    # of the passes. Both noted in the passes `nlme_records` makes anyway. `steady`: the input record of the first
+    # steady-state infusion record (SS with AMT 0 and RATE > 0), -1 for none. `trains`: a subject's steady-state
+    # regimen keeps more earlier infusions running than the queue holds one by one, which the X variant holds as
+    # one train (refused before the lane). The fit's part (an estimated dose parameter with an infusion or a
+    # steady-state dose into CMT 1) is `nlme_dose_param_check`'s. A fit that needs none of them runs X False.
+    var steady: Int
+    var trains: Bool
 
     def __init__(out self):
         self.n_rec = 0
@@ -200,6 +209,8 @@ struct NlmeRecords(Movable):
         self.ncov = 0
         self.rate_r = -1
         self.rate_d = -1
+        self.steady = -1
+        self.trains = False
         self.rf = List[Float32]()
         self.ri = List[Int32]()
         self.order = List[Int]()
@@ -278,6 +289,8 @@ def _normalise(inp: NlmeRecordInput, i: Int, rf: _FP, ri: _IP) -> Int:
                     return _BAD_SS_DURATION
                 if ii != Float32(0.0) or addl > 0:
                     return _BAD_SS_RATE_II
+                if ok == _OK:
+                    ok = _OK_STEADY
             elif not (is_finite32(ii) and ii > Float32(0.0)):
                 return _BAD_II
         # TOMBSTONE: the refusal of a steady-state infusion longer than II (_BAD_SS_INFUSION) deleted 2026-11-29 by
@@ -296,7 +309,7 @@ def _normalise(inp: NlmeRecordInput, i: Int, rf: _FP, ri: _IP) -> Int:
             cmt_word = 1
         else:
             return _BAD_CMT
-        if ok != _OK and cmt_word != 1:
+        if ok != _OK and ok != _OK_STEADY and cmt_word != 1:
             return _BAD_RATE_CMT
     elif ev == EVID_OBS:
         # an observation is the central concentration
@@ -319,9 +332,11 @@ def _normalise(inp: NlmeRecordInput, i: Int, rf: _FP, ri: _IP) -> Int:
     return ok
 
 
-def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int) -> Int:
+def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int, plain: Bool) -> Int:
     """Lane pmx-gaps-1: the first sorted row of the subject's rows [r0, r1) at which the dosing engine's queues
-    (PK_STREAMS_MAX running infusions, PK_PENDING_MAX pending ADDL series) would overflow, else -1. For the records
+    (PK_STREAMS_MAX running infusions, PK_PENDING_MAX pending ADDL series) would overflow, else -1; or (lane w802,
+    `plain`: the data has no record form of the X variant) -2 where they overflow only with a stream per earlier
+    infusion of a steady-state regimen, which the X variant holds as one train. For the records
     whose times do not depend on a parameter (a bolus, RATE > 0 with F 1 and no lag) the queues depend on the record
     times only, so this holds for every evaluation of the fit. First a bound that only grows (every infusion copy a
     row can start, every ADDL row; zeroed at a reset): a subject within the limits by it is done in one pass over
@@ -370,16 +385,33 @@ def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int) -> Int:
             break
     if not over:
         return -1
+    # the engine's own events, first as the X variant holds them (a steady-state regimen's earlier infusions one
+    # train): an overflow there is the data's in every variant, refused by its row
+    var row = _queue_events[True](model, rf, ri, r0, r1)
+    if row >= 0:
+        return row
+    # then, where the fit could still run the X False variant (`plain`: no record form of the X variant in the
+    # data, so these rows are ones the engine's PK_METHOD_MODAL knows), as that variant holds them, a stream per
+    # infusion: an overflow there means the fit needs the trains (-2: `NlmeRecords.trains`)
+    if plain and _queue_events[False](model, rf, ri, r0, r1) >= 0:
+        return -2
+    return -1
+
+
+def _queue_events[X: Bool](model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int) -> Int:
+    """`nlme_queue_overflow`'s engine run for one subject over the bound: the dosing engine's own events with an
+    empty state (`PkNoModal`: the streams and pending series and nothing else) at the pass variant X (nlme/pk.mojo
+    `HdWords`); the first row at which a queue overflows, else -1."""
     var n = NLME_DOSE_N if model_is_oral(model) else 1
     var opt = PkOptions(PK_ROUTE_IV, n, False, Float32(1e-3), Float32(1e-6), Float32(0.0), Float32(0.0), 0,
                         Float32(1e-6), Float32(1e-9), 0)
-    var ws = Array[Float32, NLME_ENGINE_WORDS](uninitialized=True)
+    var ws = Array[Float32, HdWords[X].EW](uninitialized=True)
     var dm = Array[Float32, 4 * NLME_DOSE_N](fill=Float32(0.0))
     var iv = Array[Int32, 1](fill=Int32(0))
     var wsp = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var dmp = dm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ivp = iv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var e = pk_engine_begin[PK_METHOD_MODAL, RF_STRIDE](opt, 0, 0, rf, r0, r1)
+    var e = pk_engine_begin[HdWords[X].METHOD, RF_STRIDE](opt, 0, 0, rf, r0, r1)
     e.next_stop = r0 + 1
     for c in range(n):
         dm[c] = Float32(1.0)
@@ -388,10 +420,10 @@ def nlme_queue_overflow(model: Int, rf: _FP, ri: _IP, r0: Int, r1: Int) -> Int:
     var t_prev = e.t_cur
     for r in range(r0, r1):  # driver-loop: over one subject's rows, in time order (admission, once per call)
         var d = pk_record_read[RF_STRIDE, RI_STRIDE](rf, ri, r)
-        var s = pk_record_before[PK_METHOD_MODAL, PkNoModal, RF_STRIDE, RI_STRIDE, False](
+        var s = pk_record_before[HdWords[X].METHOD, PkNoModal, RF_STRIDE, RI_STRIDE, False](
             e, st, opt, wsp, ivp, wsp, 0, ivp, dmp, 0, rf, ri, r1, r, d, t_prev, wsp, 0, False)
         if s == PK_OK:
-            s = pk_record_after[PK_METHOD_MODAL, PkNoModal, RF_STRIDE, RI_STRIDE](
+            s = pk_record_after[HdWords[X].METHOD, PkNoModal, RF_STRIDE, RI_STRIDE](
                 e, st, opt, wsp, ivp, wsp, 0, ivp, dmp, 0, rf, ri, d)
         if s == PK_ERR_QUEUE:
             _ = ws^
@@ -420,38 +452,52 @@ def nlme_rate_param_check(rec: NlmeRecords, has_r: Bool, has_d: Bool) raises:
                     + "give RATE as AMT over the duration")
 
 
-def nlme_dose_param_check(rec: NlmeRecords) raises:
-    """Run only for a fit that estimates ALAG1 (the columns' extended width): no dose into CMT 1 is an SS 2 dose,
-    which the dosing engine does not place under a lag time (pkpd/engine.mojo `PK_ERR_SS2_LAG`; an estimated lag is
-    never 0). One task per subject; a refusal names the input record.
-    Lane w802: this was the refusal of every infusion and every steady-state dose into CMT 1 under an estimated
-    ALAG1 or F1 (lane pmx-gaps-2). The modal state now carries them (nlme/pk.mojo `HdModal`: boluses and their
-    steady states by the folded coefficients, infusions by `modal_stream` and `modal_ss`), so only the engine's own
-    refusal is left, and a fit that estimates F1, R1 or D1 without ALAG1 makes no pass here at all."""
+def nlme_dose_param_check(rec: NlmeRecords, alag: Bool) raises -> Bool:
+    """Run only for a fit that estimates a dose parameter (the columns' extended width), once per public call, one
+    task per subject over its rows: the pass lane pmx-gaps-2 made for such a fit, which refused every infusion and
+    every steady-state dose into CMT 1.
+    Lane w802: those doses are served by the X variant of the passes (nlme/pk.mojo `HdWords`: the modal state
+    carries them), so the pass now ANSWERS whether the fit needs that variant: True where some dose into CMT 1 is
+    an infusion (a RATE, modelled ones among them) or a steady-state dose. A fit with only plain boluses into CMT 1,
+    the fits this pass let through before the lane, runs X False. What is left to refuse, with ALAG1 estimated
+    (`alag`): an SS 2 dose into CMT 1, which the dosing engine does not place under a lag time (pkpd/engine.mojo
+    `PK_ERR_SS2_LAG`; an estimated lag is never 0); the refusal names the input record."""
     var n_sub = rec.n_sub
+    # per subject: -1 nothing, -2 a dose that needs the X variant, >= 0 the row of a refused dose
     var first = List[Int](length=max(1, n_sub), fill=-1)
     var fp = _WP(unsafe_from_address=Int(first.unsafe_ptr()))
+    var rf = _FP(unsafe_from_address=Int(rec.rf.unsafe_ptr()))
     var ri = _IP(unsafe_from_address=Int(rec.ri.unsafe_ptr()))
     var off = _IP(unsafe_from_address=Int(rec.sub_off.unsafe_ptr()))
 
-    def subject(s: Int) {imm fp, imm ri, imm off}:
+    def subject(s: Int) {imm fp, imm rf, imm ri, imm off, imm alag}:
         for r in range(Int(off[s]), Int(off[s + 1])):  # driver-loop: over one subject's rows (admission, once per call)
             var ev = Int(ri[r * RI_STRIDE + RI_EVID])
             if ev != EVID_DOSE and ev != EVID_RESET_DOSE:
                 continue
             if Int(ri[r * RI_STRIDE + RI_CMT]) != 1:
                 continue
-            if Int(ri[r * RI_STRIDE + RI_SS]) == 2:
-                fp[s] = r
-                return
+            var ss = Int(ri[r * RI_STRIDE + RI_SS])
+            if rf[r * RF_STRIDE + RF_RATE] != Float32(0.0) or ss > 0:
+                if alag and ss == 2:
+                    fp[s] = r
+                    return
+                fp[s] = -2
+                if not alag:
+                    return
 
     host_parallelize(subject, n_sub)
-    for s in range(n_sub):  # driver-loop: over the subjects' first refused rows (admission, once per call)
-        if first[s] >= 0:
+    var x = False
+    for s in range(n_sub):  # driver-loop: over the subjects' words (admission, once per call)
+        if first[s] != -1:
+            if first[s] == -2:
+                x = True
+                continue
             raise Error("ValueError: record " + String(rec.order[first[s]]) + " is an SS 2 dose into CMT 1; with "
                         "ALAG1 estimated (dose_parameters) a steady state cannot be added to the amounts already "
                         "there (SS 2 under a lag time); give SS 1, or the regimen's doses as records")
     _ = first^
+    return x
 
 
 def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
@@ -471,7 +517,7 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     # per chunk: the first refused record and its code; whether it is in order
     var bad = List[Int](length=tasks * 2, fill=-1)
     # then (lane w802) per chunk its first RATE -1 and first RATE -2 dose, each as record + 1
-    var unsorted = List[Int](length=tasks * 3, fill=0)
+    var unsorted = List[Int](length=tasks * 4, fill=0)
     var bp = _WP(unsafe_from_address=Int(bad.unsafe_ptr()))
     var up = _WP(unsafe_from_address=Int(unsorted.unsafe_ptr()))
     var order = List[Int](length=n, fill=0)
@@ -485,10 +531,10 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
             var code = _normalise(inp, i, rfp, rip)
             if code != _OK:
                 if code < _OK:
-                    # lane w802: an admitted dose with a modelled rate (-1) or duration (-2): the chunk's first of
-                    # each as record + 1 (0: none), in the chunk's two words after the `unsorted` words (the test
-                    # above is the one every record took before)
-                    var slot = tasks + 2 * task + (0 if code == _OK_RATE1 else 1)
+                    # lane w802: an admitted dose with a modelled rate (-1) or duration (-2), or a steady-state
+                    # infusion record (-3): the chunk's first of each as record + 1 (0: none), in the chunk's three
+                    # words after the `unsorted` words (the test above is the one every record took before)
+                    var slot = tasks + 3 * task + (-code - 1)
                     if up[slot] == 0:
                         up[slot] = i + 1
                     continue
@@ -515,10 +561,12 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
         if unsorted[task] != 0:
             sorted_already = False
         # the chunks are in input order: the first chunk that saw one holds the first record
-        if out.rate_r < 0 and unsorted[tasks + 2 * task] != 0:
-            out.rate_r = unsorted[tasks + 2 * task] - 1
-        if out.rate_d < 0 and unsorted[tasks + 2 * task + 1] != 0:
-            out.rate_d = unsorted[tasks + 2 * task + 1] - 1
+        if out.rate_r < 0 and unsorted[tasks + 3 * task] != 0:
+            out.rate_r = unsorted[tasks + 3 * task] - 1
+        if out.rate_d < 0 and unsorted[tasks + 3 * task + 1] != 0:
+            out.rate_d = unsorted[tasks + 3 * task + 1] - 1
+        if out.steady < 0 and unsorted[tasks + 3 * task + 2] != 0:
+            out.steady = unsorted[tasks + 3 * task + 2] - 1
     if not sorted_already:
         var span = Span(unsafe_ptr=order.unsafe_ptr(), length=n)
 
@@ -592,12 +640,19 @@ def nlme_records(inp: NlmeRecordInput) raises -> NlmeRecords:
     var ovp = _WP(unsafe_from_address=Int(overflow.unsafe_ptr()))
     var model = inp.model
 
-    def queues(sidx: Int) {imm sfp, imm sip, imm offp, imm ovp, imm model}:
-        ovp[sidx] = nlme_queue_overflow(model, sfp, sip, Int(offp[sidx]), Int(offp[sidx + 1]))
+    # lane w802: where the data has a record form of the X variant the fit runs that variant whatever the queues
+    var plain = out.rate_r < 0 and out.rate_d < 0 and out.steady < 0
+
+    def queues(sidx: Int) {imm sfp, imm sip, imm offp, imm ovp, imm model, imm plain}:
+        ovp[sidx] = nlme_queue_overflow(model, sfp, sip, Int(offp[sidx]), Int(offp[sidx + 1]), plain)
 
     host_parallelize(queues, n_sub)
     for sidx in range(n_sub):  # driver-loop: over the subjects' overflow words, in order (the first one named)
-        if overflow[sidx] >= 0:
+        if overflow[sidx] != -1:
+            if overflow[sidx] == -2:
+                # held as one train by the X variant (the test above is the one every subject took before)
+                out.trains = True
+                continue
             raise Error("ValueError: more than " + String(PK_STREAMS_MAX) + " infusions running, or more than "
                         + String(PK_PENDING_MAX) + " records with additional doses (ADDL) still to come, at once in "
                         + "one subject (record " + String(order[overflow[sidx]]) + "); the dosing engine holds at "

@@ -29,15 +29,22 @@ def nlme_laplace(req: NlmeRequest) -> Bool:
     return Int(req.spec[SP_METHOD]) == METHOD_LAPLACE
 
 
-def nlme_rate_records(rec: NlmeRecords, req: NlmeRequest) raises:
-    """Lane w802, every public call at every width: the records whose RATE is the model's rate (-1) or duration (-2)
-    against the model's R1 and D1 (nlme/records.mojo `nlme_rate_param_check`: two words of the admitted records and
-    two spec words, no pass over the records)."""
+def nlme_dose_x(rec: NlmeRecords, req: NlmeRequest) raises -> Bool:
+    """Lane w802, every public call at every width: THE PASS VARIANT this call runs (nlme/pk.mojo `HdWords`), decided
+    here once from the admitted records and the request, with the admission that goes with it.
+
+    First the records whose RATE is the model's rate (-1) or duration (-2) against the model's R1 and D1
+    (nlme/records.mojo `nlme_rate_param_check`: two words of the admitted records and two spec words). Then True,
+    the X variant, where the call has what the estimators did not serve before the lane:
+      - a dose with a modelled rate or duration, or a steady-state infusion record (words `nlme_records` noted);
+      - a steady-state regimen whose earlier infusions overflow the dosing queue one by one (`NlmeRecords.trains`);
+      - at the extended width (a dose parameter is estimated), an infusion or a steady-state dose into CMT 1
+        (nlme/records.mojo `nlme_dose_param_check`: the one pass over the records such a fit made before the lane,
+        which refused them; with ALAG1 estimated it still refuses an SS 2 dose into CMT 1).
+    Every other call, which is every call served before the lane, answers False and runs the instantiation it ran
+    then."""
     nlme_rate_param_check(rec, Int(req.spec[SP_R_K]) >= 0, Int(req.spec[SP_D_K]) >= 0)
-
-
-def nlme_ext_records(rec: NlmeRecords, req: NlmeRequest) raises:
-    """The extended width's admission: with ALAG1 estimated, no SS 2 dose into CMT 1 (nlme/records.mojo
-    `nlme_dose_param_check`; lane w802: the estimated F1 alone makes no pass over the records any more)."""
-    if Int(req.spec[SP_ALAG_K]) >= 0:
-        nlme_dose_param_check(rec)
+    var x = rec.rate_r >= 0 or rec.rate_d >= 0 or rec.steady >= 0 or rec.trains
+    if nlme_ext(req):
+        x = nlme_dose_param_check(rec, Int(req.spec[SP_ALAG_K]) >= 0) or x
+    return x
