@@ -120,6 +120,8 @@ def pas_spec(sp: NI, fs: NF) -> Spec[KS]:
     if sp[SP_EXT] == Int32(0):
         s.alag_k = -1
         s.f_k = -1
+        s.r_k = -1
+        s.d_k = -1
     return s
 
 
@@ -229,7 +231,7 @@ def pas_data[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, r
         rs[0] = nan32()
         rs[1] = nan32()
         return nan32()
-    var dose = HdDose[0](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
+    var dose = HdDose[0](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, False, s.r_k, s.d_k)
     var fj = hconst[0](Float32(0.0))
     var l = Float32(0.0)
     for r in range(r0, r1):
@@ -273,7 +275,7 @@ def pas_eval(s: Spec[KS], par: SubjectParams[KS], eta: Vec8, mode: Int, k0: Int,
                     dg[r * DG_STRIDE + DG_CWRES] = nan32()
         return res^
     var interaction = s.method == METHOD_FOCEI or s.method == METHOD_LAPLACE
-    var dose = HdDose[1](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, every)
+    var dose = HdDose[1](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, every, s.r_k, s.d_k)
     var fj = hconst[1](Float32(0.0))
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
@@ -730,7 +732,7 @@ def pas_stage_pass(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, nc
         return
     var interaction = s.method != METHOD_FOCE
     var foce = s.method == METHOD_FOCE
-    var dose = HdDose[4](s.model, ar, rf, ri, Int(off[t]), Int(off[t + 1]), s.alag_k, s.f_k)
+    var dose = HdDose[4](s.model, ar, rf, ri, Int(off[t]), Int(off[t + 1]), s.alag_k, s.f_k, False, s.r_k, s.d_k)
     var fj = hconst[4](Float32(0.0))
     var l = CSum(Float32(0.0), Float32(0.0))
     var acc = Array[Float32, PW](fill=Float32(0.0))
@@ -934,7 +936,7 @@ def pas_stage_simulate(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF
     var r1 = Int(off[t + 1])
     var z8 = Vec8(0.0)
     var ok = pas_seed[0](s, par, et, False, 0, z8, z8, z8, z8, -1, -1, -1, ar.jw() + HdLayout.SEED, False, -1) and par.ok
-    var dose = HdDose[0](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
+    var dose = HdDose[0](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, False, s.r_k, s.d_k)
     var fj = hconst[0](Float32(0.0))
     for r in range(r0, r1):
         y_out[r] = nan32()

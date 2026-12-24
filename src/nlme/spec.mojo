@@ -11,7 +11,7 @@ from nlme.layout import (
     MK, MQ, MC, MZF, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG, SP_P,
     SP_MAXINNER, SP_NCOV, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
     FS_COV_REF, FS_INNER_TOL, COV_POWER, COV_EXPONENTIAL, COV_LINEAR, ERROR_ADDITIVE, ERROR_PROPORTIONAL,
-    MKX, SP_ALAG_K, SP_F_K,
+    MKX, SP_ALAG_K, SP_F_K, SP_R_K, SP_D_K,
 )
 from nlme.small_linalg import Mat5, Vec8, mat5_zero, lower_inverse
 
@@ -46,6 +46,8 @@ struct Spec[K: Int](ImplicitlyCopyable, Movable):
     var nom: Int
     var alag_k: Int        # lane pmx-gaps-2: ALAG1's structural parameter, -1 for none (read at width MKX only)
     var f_k: Int           # F1's, -1 for none
+    var r_k: Int           # lane w802: R1's (the modelled rate of RATE -1 infusions into CMT 1), -1 for none
+    var d_k: Int           # D1's (the modelled duration of RATE -2 infusions into CMT 1), -1 for none
     var inner_tol: Float32
     var full: Bool
 
@@ -56,11 +58,14 @@ def spec_read[K: Int = MK](sp: NI, fs: NF) -> Spec[K]:
         IVec8(-1), IVec8(0), IVec8(0), IVec8(0), IVec8(0), Vec8(0.0),
         Int(sp[SP_MODEL]), Int(sp[SP_METHOD]), Int(sp[SP_ERROR]), Int(sp[SP_K]), Int(sp[SP_Q]),
         Int(sp[SP_C]), Int(sp[SP_NSIG]), Int(sp[SP_P]), Int(sp[SP_MAXINNER]),
-        Int(sp[SP_NCOV]), Int(sp[SP_ZF]), Int(sp[SP_NOM]), -1, -1, fs[FS_INNER_TOL], sp[SP_OMFULL] != Int32(0),
+        Int(sp[SP_NCOV]), Int(sp[SP_ZF]), Int(sp[SP_NOM]), -1, -1, -1, -1, fs[FS_INNER_TOL],
+        sp[SP_OMFULL] != Int32(0),
     )
     comptime if K == MKX:
         s.alag_k = Int(sp[SP_ALAG_K])
         s.f_k = Int(sp[SP_F_K])
+        s.r_k = Int(sp[SP_R_K])
+        s.d_k = Int(sp[SP_D_K])
     for k in range(K):
         s.eta_of[k] = sp[SP_ETA_OF + k]
         s.eta_kind[k] = sp[SP_ETA_KIND + k]

@@ -71,6 +71,8 @@ def lap_spec(sp: NI, fs: NF) -> Spec[KS]:
     if sp[SP_EXT] == Int32(0):
         s.alag_k = -1
         s.f_k = -1
+        s.r_k = -1
+        s.d_k = -1
     return s
 
 
@@ -143,7 +145,7 @@ def lap_pass[A: Int](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, d1: Vec8, d
     if not lap_seed[A](s, par, eta, d1, d2, uk, ar.jw() + HdLayout.SEED):
         acc.w[0] = nan32()
         return acc
-    var dose = HdDose[A](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
+    var dose = HdDose[A](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, False, s.r_k, s.d_k)
     var fj = hconst[A](Float32(0.0))
     var c = CSum(Float32(0.0), Float32(0.0))
     for r in range(r0, r1):

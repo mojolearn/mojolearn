@@ -467,7 +467,7 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
             var k0 = 0
             while k0 < s.k:  # driver-loop: over the turns of seven lanes (two at eight parameters)
                 _ = pas_seed[1](s, par, eta, False, k0, z8, z8, z8, z8, -1, -1, -1, sd, True, -1)
-                var dose = HdDose[1](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
+                var dose = HdDose[1](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, False, s.r_k, s.d_k)
                 var fj = hconst[1](Float32(0.0))
                 for r in range(r0, r1):
                     var obs = _is_obs(ri, r)
@@ -494,7 +494,7 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
                             tk[i] = Int32(ks + 3 * grp + i)
                     _ = pas_seed[4](s, par, eta, False, 0, z8, z8, z8, z8, Int(tk[0]), Int(tk[1]), Int(tk[2]), sd,
                                     True, ks)
-                    var dose = HdDose[4](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
+                    var dose = HdDose[4](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, False, s.r_k, s.d_k)
                     var fj = hconst[4](Float32(0.0))
                     for r in range(r0, r1):
                         var obs = _is_obs(ri, r)
