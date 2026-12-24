@@ -17,7 +17,7 @@ from core.d64_words import dv, dw
 from decomposition.sparse_algebra_run import sp_expm, sp_power
 from decomposition.sparse_column_lu_run import ColumnRules, DROP_AREA, DROP_COLUMN, DROP_PROWS, _Rooms, column_lu
 from decomposition.sparse_lu_order import column_order
-from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST, LuRules
+from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST, LuRules, lu_room
 from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_sent, sp_turned
 from decomposition.sparse_spectral_run import singular_value
 from decomposition.sparse_square_run import SquareSolver
@@ -390,6 +390,52 @@ def _rooms_within_the_bound() raises:
     second.level(2, own, room)
     require(Int(room[0]) == 1 and Int(room[1]) == 0, "the rooms pass the bound: " + String(Int(room[0])) + ", "
         + String(Int(room[1])))
+
+
+def _room_decides[DEVICE: Bool]() raises:
+    """Lane w798: fronts above the room of the call's memory take the way by columns, and both ways answer the same
+    words. The sibling's matrix with relax 1 has fronts of 2 x 3 and 3 x 3 words, 15: a room of 15 is fronts, of 14
+    columns. The record's levels are the column tree's, a chain of 4, on both. On the grid the solutions of three
+    right sides are the same words by fronts and by columns (a row of L and of U takes its columns ascending on
+    both), and so are the levels. The room read from the column's memory is a count of words above zero."""
+    var ptr: List[Int] = [0, 2, 5, 8, 9]
+    var idx: List[Int] = [2, 3, 1, 2, 3, 0, 1, 2, 0]
+    var val: List[Float64] = [2.0, 1.0, 1.0, 1.0, 1.0, 4.0, 4.0, 2.0, 2.0]
+    var small = _csr(4, 4, ptr, idx, val)
+    var fits = LuRules(0)
+    fits.relax = 1
+    fits.most = 15
+    var by_fronts = SquareSolver[DEVICE](small, sp_turned(small), fits)
+    require(not by_fronts.by_columns, "fronts within the room were not taken")
+    var tight = LuRules(0)
+    tight.relax = 1
+    tight.most = 14
+    var by_columns = SquareSolver[DEVICE](small, sp_turned(small), tight)
+    require(by_columns.by_columns, "fronts above the room were taken")
+    require(by_fronts.levels == 4 and by_columns.levels == 4, "the record's levels are not the column tree's")
+    require(lu_room[DEVICE]() > 0, "the column's memory gives no room")
+    var a = _grid_matrix(SIDE, 1.0)
+    var n = a.rows
+    var b = List[Float64]()
+    for i in range(3 * n):
+        b.append(Float64((i * 37) % 17 - 8))
+    var wide = LuRules(3)
+    var narrow = LuRules(3)
+    narrow.most = 0
+    var x = _solved[DEVICE](a, wide, b, 3)
+    var y = _solved[DEVICE](a, narrow, b, 3)
+    for i in range(3 * n):
+        require(x.host[i] == y.host[i], "a solution differs by fronts and by columns at " + String(i))
+    var one = SquareSolver[DEVICE](a, sp_turned(a), wide)
+    var other = SquareSolver[DEVICE](a, sp_turned(a), narrow)
+    require(one.levels == other.levels, "the record's levels differ by fronts and by columns")
+
+
+def test_the_memory_decides_the_way_and_no_word() raises:
+    comptime if CPU_COLUMN_BUILD:
+        _room_decides[False]()
+    else:
+        _room_decides[True]()
 
 
 def test_a_pivot_from_a_sibling_subtree() raises:
