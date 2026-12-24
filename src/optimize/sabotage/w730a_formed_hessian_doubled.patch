@@ -1,11 +1,12 @@
 diff --git a/optimize/trust_body.mojo b/optimize/trust_body.mojo
 --- a/optimize/trust_body.mojo
 +++ b/optimize/trust_body.mojo
-@@ -441,6 +441,6 @@
+@@ -446,7 +446,7 @@
      for j in range(n):  # small-loop(over the variables)
          unit[j] = Float32(0)
      for i in range(n):  # small-loop(over the unit vectors)
 -        unit[i] = Float32(1)
 +        unit[i] = Float32(2)  # SABOTAGE (w730a-formed-hessian-doubled): the Hessian formed for dogleg and trust-exact is doubled
-         opt_hessian_product(kind, x, n, A, b, m, alpha, state, unit, H + i * n, work)
+         hessian_along[DIFF](scheme, kind, x, n, A, b, m, alpha, state, g, unit, H + i * n, work, spare)
          unit[i] = Float32(0)
+     comptime if DIFF:  # the factors read one triangle: the two, which differ by the scheme's error, are made one

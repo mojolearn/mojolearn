@@ -118,7 +118,8 @@ from optimize.quasi_strategy import (
     QY_CURVED, QY_DAMP, QY_DENOMINATOR, QY_FORM, QY_HEAD, QY_KIND, QY_LEAST, QY_ORDER, QY_SCALE,
 )
 from optimize.trust_rules_run import TrustRules
-from optimize.value_objects import KEEP_IGNORED, rule_programs
+from optimize.difference_body import DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_COMPLEX, DIFF_EXACT, difference_scheme
+from optimize.value_objects import rule_programs
 from checks.numerics import _nd_nan
 from optimize.scalar_fn_entry import scalar_fn_run, OPTIMIZE_FN_BRENTH, SCALAR_FN_FIRST, SCALAR_FN_LAST
 from optimize.lsq_fn_entry import lsq_fn_run, LSQ_FN_FIRST, LSQ_FN_LAST
@@ -192,7 +193,7 @@ comptime _F_JAC = 2
 comptime _F_JAC_GIVEN = 3
 comptime _F_FUN = 4
 comptime _F_ALPHA = 5
-#: lane w813, trust-constr's kept Hessian: hess (0 none, 1 BFGS, 2 SR1, 3 a word of scipy's differences), damp_update,
+#: lane w813, trust-constr's kept Hessian: hess (0 none, 1 BFGS, 2 SR1, 3 to 5 '2-point', '3-point', 'cs'), damp_update,
 #: min_curvature given and its value, min_denominator, init_scale's form (0 'auto', 1 a number) and number; its matrix, whose
 #: order is hess_inv0's int
 comptime _F_HESS = 6
@@ -1590,10 +1591,11 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     var given = _options(a, q)
     var notices = List[String]()
     var kept = _kept_hessian(a, q, f)
-    if kept == 1 or kept == 2:
+    if kept != 0:
         notices.append("Method SLSQP does not use Hessian information (hess).")
-    if len(rules.keep) > 0:
-        notices.append(String(KEEP_IGNORED))
+    var ignored = rules.ignored()
+    if ignored.byte_length() > 0:
+        notices.append(ignored^)
     var opts = _min_options(given, True, True, n, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], where, notices)
     var p = RuledProblem(n)
     p.maxiter = opts.maxiter if given.has("maxiter") else 100
@@ -1606,6 +1608,8 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     for k in range(2 * n):  # admission: the bounds
         p.bounds[k] = block[rows + k]
     p.slots_of(plan, rules.eq, rules.iq)
+    p.eq_scheme = Int(rules.schemes[DF_EQ_JAC])
+    p.iq_scheme = Int(rules.schemes[DF_IQ_JAC])
     var starts = List[Float32](capacity=B * n)
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[0])
     for k in range(B * n):  # admission: the starts
@@ -1655,6 +1659,11 @@ def _kept_hessian(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) -> Int:
     if a[_A_STRATEGY] != 0 and q[_I_DIREC] > 0:
         return Int(f5_floats(a[_A_STRATEGY])[QY_KIND])
     return Int(f[_F_HESS])
+
+
+def _difference_of(hess: Int) -> Int:
+    """The scheme (difference_body.mojo DIFF_*) of hess's word: 3 '2-point', 4 '3-point', 5 'cs'."""
+    return difference_scheme(hess - 2) if hess > 2 else DIFF_EXACT
 
 
 def _hess_settings_read(a: F5IntPtr, f: F5FloatPtr, where: String) raises:
@@ -1710,9 +1719,11 @@ def _trust_rules(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, plan_words: In
     swap(rules.eq, programs.eq)
     swap(rules.iq, programs.iq)
     swap(rules.keep, programs.keep)
+    swap(rules.schemes, programs.schemes)
     rules.plan_words = plan_words
     var kept = _kept_hessian(a, q, f)
     if kept != 1 and kept != 2:
+        rules.schemes[DF_HESS] = Float32(_difference_of(kept))
         return rules^
     var s = _strategy(a, q, f, where)
     var damp = s[QY_DAMP] != 0.0
@@ -1874,7 +1885,8 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
             m = rows
     var given = _options(a, q)
     var notices = List[String]()
-    if (kept == 1 or kept == 2) and method != MIN_TRUST_CONSTR:  # scipy's words, once per call
+    var reads_hess = method == MIN_NEWTON_CG or (method >= MIN_DOGLEG and method <= MIN_TRUST_CONSTR)
+    if kept != 0 and not reads_hess:  # scipy's words, once per call
         notices.append("Method " + (opt_method_name(method) if other and not without else _other_name(method))
                        + " does not use Hessian information (hess).")
     var opts = _MinOptions(lbfgs, n)
@@ -1947,8 +1959,9 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         var programs = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where)
         swap(p.eq, programs.eq)
         swap(p.iq, programs.iq)
-        if len(programs.keep) > 0:
-            notices.append(String(KEEP_IGNORED))
+        var ignored = programs.ignored()
+        if ignored.byte_length() > 0:
+            notices.append(ignored^)
         free_minimize[not MEMBER_ROUTE_COLUMN_HOST](method, p, given, notices^, where, result)
         _ = len(stub)
         _ = len(plan)
@@ -1963,7 +1976,10 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         var rules = TrustRules()
         if method == MIN_TRUST_CONSTR:
             rules = _trust_rules(a, q, f, n, len(plan), where)
-        opt_minimize_method(request, method, given, sqp_block, notices^, table, where, result, rules)
+        var scheme = _difference_of(kept) if reads_hess else DIFF_EXACT
+        if kept == 5 and method == MIN_NEWTON_CG:  # 'cs': its products without hess are differences of their own
+            scheme = DIFF_COMPLEX
+        opt_minimize_method(request, method, given, sqp_block, notices^, table, where, result, rules, scheme)
         _ = len(stub)
         _ = len(plan)
         return

@@ -12,7 +12,7 @@ from optimize.linalg_body import PF, PI
 from optimize.method_problem import opt_min_method_problem, opt_method_scratch
 from optimize.words import (
     MW_N, MW_M, MW_BATCH, MW_METHOD, MW_MAXITER, MW_MEQ, MW_MINEQ, MIN_BFGS, MIN_CG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC,
-    MIN_DOGLEG, MIN_TRUST_NCG, MIN_TRUST_KRYLOV, MIN_TRUST_EXACT, MIN_TRUST_CONSTR,
+    MIN_DIFFERENCED, MIN_DOGLEG, MIN_TRUST_NCG, MIN_TRUST_KRYLOV, MIN_TRUST_EXACT, MIN_TRUST_CONSTR,
 )
 
 
@@ -71,5 +71,15 @@ def optimize_min_method_host(a: List[Int], p: List[Int], f: List[Float64]) raise
         _run[MIN_TRUST_KRYLOV](a, p, f)
     elif method == MIN_TRUST_EXACT:
         _run[MIN_TRUST_EXACT](a, p, f)
+    elif method == MIN_DIFFERENCED + MIN_NEWTON_CG:
+        _run[MIN_DIFFERENCED + MIN_NEWTON_CG](a, p, f)
+    elif method == MIN_DIFFERENCED + MIN_DOGLEG:
+        _run[MIN_DIFFERENCED + MIN_DOGLEG](a, p, f)
+    elif method == MIN_DIFFERENCED + MIN_TRUST_NCG:
+        _run[MIN_DIFFERENCED + MIN_TRUST_NCG](a, p, f)
+    elif method == MIN_DIFFERENCED + MIN_TRUST_KRYLOV:
+        _run[MIN_DIFFERENCED + MIN_TRUST_KRYLOV](a, p, f)
+    elif method == MIN_DIFFERENCED + MIN_TRUST_EXACT:
+        _run[MIN_DIFFERENCED + MIN_TRUST_EXACT](a, p, f)
     else:
         _run[MIN_TRUST_CONSTR](a, p, f)

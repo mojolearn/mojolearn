@@ -16,7 +16,7 @@ from optimize.usermodel_objective import user_data_words, user_rhs_words
 from optimize.words import (
     MW_N, MW_M, MW_BATCH, MW_METHOD, MW_SX0, MW_SA, MW_SB, MW_MEQ, MW_MINEQ, MW_START, XI_LEN, opt_method_block_words,
     MIN_BFGS, MIN_CG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC, MIN_DOGLEG, MIN_TRUST_NCG, MIN_TRUST_KRYLOV, MIN_TRUST_EXACT,
-    MIN_TRUST_CONSTR, opt_range,
+    MIN_DIFFERENCED, MIN_TRUST_CONSTR, opt_range,
 )
 
 
@@ -97,5 +97,15 @@ def optimize_min_method_device(a: List[Int], p: List[Int], f: List[Float64]) rai
         _run[MIN_TRUST_KRYLOV](a, p, f)
     elif method == MIN_TRUST_EXACT:
         _run[MIN_TRUST_EXACT](a, p, f)
+    elif method == MIN_DIFFERENCED + MIN_NEWTON_CG:
+        _run[MIN_DIFFERENCED + MIN_NEWTON_CG](a, p, f)
+    elif method == MIN_DIFFERENCED + MIN_DOGLEG:
+        _run[MIN_DIFFERENCED + MIN_DOGLEG](a, p, f)
+    elif method == MIN_DIFFERENCED + MIN_TRUST_NCG:
+        _run[MIN_DIFFERENCED + MIN_TRUST_NCG](a, p, f)
+    elif method == MIN_DIFFERENCED + MIN_TRUST_KRYLOV:
+        _run[MIN_DIFFERENCED + MIN_TRUST_KRYLOV](a, p, f)
+    elif method == MIN_DIFFERENCED + MIN_TRUST_EXACT:
+        _run[MIN_DIFFERENCED + MIN_TRUST_EXACT](a, p, f)
     else:
         _run[MIN_TRUST_CONSTR](a, p, f)

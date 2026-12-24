@@ -58,7 +58,7 @@ from optimize.search_request import (
     S_FULL, S_FUN, S_FUN2, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, block_put, plan_slots, plan_values,
 )
 from optimize.search_run import SearchRun
-from optimize.value_objects import KEEP_IGNORED, search_constraint
+from optimize.value_objects import constraint_ignored, search_constraint
 from optimize.words import (
     MIN_COBYLA, MIN_DOGLEG, MIN_LBFGS, MIN_NELDER_MEAD, MIN_SLSQP, XF_C1, XF_C2, XF_GTOL, XF_NORM,
 )
@@ -161,11 +161,14 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     var rules = List[Float32]()
     var rule_limits = List[Float32]()
     var rule_count = 0
+    var rule_scheme = 0
     var notes = SearchNotes()
     if call.q[S_FUN2] != 0:
         var constraint = search_constraint(call, "the constraint's function")  # (lane w813: a NonlinearConstraint too)
-        if len(constraint.keep) > 0:
-            notes.add(String(KEEP_IGNORED), MEMBER_NOTICE_CATEGORY_OPTIMIZE)
+        var ignored = constraint_ignored(len(constraint.keep) > 0, constraint.hess_named)
+        if ignored.byte_length() > 0:
+            notes.add(ignored^, MEMBER_NOTICE_CATEGORY_OPTIMIZE)
+        rule_scheme = constraint.jac  # (the polishing SLSQP reads it, as minimize's)
         swap(rules, constraint.plan)
         swap(rule_limits, constraint.limits)
         call.variables(rules, "the constraint", n)
@@ -292,6 +295,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
             p.bounds = limits.copy()
             p.slots_of(plan, List[Float32](), rules)
             p.limits = rule_limits.copy()
+            p.iq_scheme = rule_scheme
             var answer = ruled_solve[DEVICE](p, x, 1, plan, List[Float32](), rules)
             nfev += answer.nfev(0)
             fp = answer.fun(0)

@@ -1244,14 +1244,7 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   Owed: `python3 tools/ops/core_reach.py --out DIR` (chains.tsv, hubs.tsv) for the formats unit, name the imports
   that brought the lines, and cut what the container does not need (section F2's method).
 
-- (2026-12-24, lane w823) SCIPY'S FINITE-DIFFERENCE WORDS ARE REFUSED, NOT BUILT: `optimize.minimize(hess=)` and
-  `NonlinearConstraint(jac=, hess=)` took '2-point', '3-point' and 'cs' and ran the program's exact derivative for
-  all three (tools/ops/check_method_words.py SAME_BODY). Each word is now refused in words that name None (the
-  exact derivative), and NonlinearConstraint's `jac` defaults to None where SciPy's is '2-point' (the exact one is
-  the more exact default). Owed: the forward and the central difference as bodies of their own, one for a program's
-  Jacobian and one for its gradient's, read by every method that takes the constraint or the Hessian
-  (optimize/trust_constr_body.mojo `_rule_matrix` and `_curved`, slsqp_body.mojo, the trust-region and Newton
-  methods of min_methods_body.mojo, shgo's local searches), with SciPy's steps (rel_step eps^(1/2) forward,
-  eps^(1/3) central, times sign(x) max(1, |x|)) at the float32 words they run in; the hand case is f = x^3 at
-  x = 1 with step h: forward 3 + 3 h + h^2, central 3 + h^2. 'cs' needs the program evaluated at a complex point,
-  which the program form does not do: it stays refused unless that is built.
+- (2026-12-24, lane w829) `optimize.minimize(hess='BFGS' or 'SR1')` with Newton-CG, trust-ncg and trust-krylov is
+  refused in words where SciPy serves it (its table of hess forms): the kept matrix is trust-constr's alone here.
+  Owed: `_quasi_update` (optimize/trust_constr_body.mojo) read by those three methods' products, behind a compile-time
+  word as `DIFF` is (optimize/difference_body.mojo `hessian_along`).

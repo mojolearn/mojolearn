@@ -275,6 +275,10 @@ comptime MW_SUBMAX = 7     # trust-exact's subproblem_maxiter (TNC's maxCGit slo
 comptime MW_SCALED = 8     # TNC: 1 when the block holds scale (n words) and offset (n) after its bounds; NaN: scipy's
                            # default of that variable. The block's bounds are then always there
 comptime MW_INEXACT = 8    # trust-krylov's inexact (TNC's slot above)
+#: minimize's hess='2-point' or '3-point' (optimize/difference_body.mojo): a method's code + this is its kernel whose
+#: Hessian products are differences by the scheme of word MW_SCHEME (Newton-CG, dogleg, trust-ncg, trust-krylov, trust-exact)
+comptime MIN_DIFFERENCED = 16
+comptime MW_SCHEME = 6     # DIFF_FORWARD or DIFF_CENTRAL (the maxfev slot, which those methods do not read)
 comptime MW_START = 15     # BFGS, Powell: 1 when matrix_out holds the caller's start (hess_inv0, direc) of every problem
 
 
@@ -496,7 +500,9 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
         np = MW_LEN
         nf = XF_LEN
         if len(p) == np and (p[MW_METHOD] < MIN_BFGS or p[MW_METHOD] > MIN_TRUST_CONSTR):
-            raise Error("optimize native ABI: operation 5 has no method " + String(p[MW_METHOD]))
+            var plain = p[MW_METHOD] - MIN_DIFFERENCED
+            if plain != MIN_NEWTON_CG and (plain < MIN_DOGLEG or plain > MIN_TRUST_EXACT):
+                raise Error("optimize native ABI: operation 5 has no method " + String(p[MW_METHOD]))
     elif op == OPT_OP_IVP:
         na = 6  # y0, the float block, the states at t_eval, the record, the workspace, the states' ints
         np = IV_LEN

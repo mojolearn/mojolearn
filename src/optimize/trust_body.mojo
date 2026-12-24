@@ -5,7 +5,8 @@
 trust-krylov and trust-exact (scipy.optimize's methods of these names) of one problem, called through
 optimize/method_problem.mojo by the device kernels and the host task alike. The method is a compile-time parameter. The
 Hessian is the objective's own, analytic (optimize/objective_body.mojo `opt_hessian_product`; a program's by forward
-over reverse sweeps): no finite difference and no caller's function.
+over reverse sweeps), or with DIFF scipy's finite difference of its gradient (optimize/difference_body.mojo, lane w829):
+no caller's function.
 
 THE LOOP is scipy's `_minimize_trust_region`: a step of the quadratic model inside the radius, the ratio of the fall to
 the predicted one, the radius a quarter below 1/4 and twice above 3/4 on the boundary, the step taken above eta. The
@@ -36,7 +37,7 @@ from optimize.linalg_body import (
     opt_backward_solve_ld, opt_cholesky_solve,
 )
 from optimize.min_methods_body import _fg, _copy, _axpy, _finish, _has_nan, WOLFE_NOISE, GRAD_NOISE
-from optimize.objective_body import opt_hessian_product
+from optimize.difference_body import hessian_along
 from optimize.words import (
     XF_GTOL, XF_RADIUS, XF_MAX_RADIUS, XF_ETA, XI_NHEV, MIN_DOGLEG, MIN_TRUST_NCG, MIN_TRUST_EXACT,
     MM_SUCCESS, MM_MAXITER, MM_NAN, MM_NO_MODEL, MM_NOT_PSD,
@@ -122,8 +123,9 @@ def _dogleg_step(H: PF, L: PF, factored: Bool, n: Int, g: PF, radius: Float32, p
     return True
 
 
-def _ncg_step(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, g: PF,
-              gnorm: Float32, radius: Float32, p: PF, r: PF, d: PF, bd: PF, zn: PF, mut hits: Bool) -> Int:
+def _ncg_step[DIFF: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, g: PF,
+                          gnorm: Float32, radius: Float32, p: PF, r: PF, d: PF, bd: PF, zn: PF, scheme: Int, spare: PF,
+                          mut hits: Bool) -> Int:
     """`CGSteihaugSubproblem.solve`: the step in p; returns the Hessian products used. Exact arithmetic ends it within
     n products; 20 n (Newton-CG's cap) bounds the rounding."""
     var tolerance = _nd_mul(opt_min(Float32(0.5), opt_sqrt(gnorm)), gnorm)
@@ -135,7 +137,7 @@ def _ncg_step(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, st
     var rr = opt_dot(r, r, n)
     var calls = 0
     for _ in range(20 * n):  # small-loop(over the products)
-        opt_hessian_product(kind, x, n, A, b, m, alpha, state, d, bd, work)
+        hessian_along[DIFF](scheme, kind, x, n, A, b, m, alpha, state, g, d, bd, work, spare)
         calls += 1
         var curv = opt_dot(d, bd, n)
         var ta = Float32(0)
@@ -249,9 +251,9 @@ def _tri_region(dg: PF, of: PF, k: Int, gnorm: Float32, radius: Float32, h: PF, 
     return True
 
 
-def _krylov_step(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, g: PF,
-                 gnorm: Float32, radius: Float32, inexact: Bool, Q: PF, p: PF, dg: PF, of: PF, h: PF, piv: PF, hv: PF,
-                 mut hits: Bool) -> Int:
+def _krylov_step[DIFF: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF,
+                             g: PF, gnorm: Float32, radius: Float32, inexact: Bool, Q: PF, p: PF, dg: PF, of: PF, h: PF,
+                             piv: PF, hv: PF, scheme: Int, spare: PF, mut hits: Bool) -> Int:
     """trust-krylov's step (T3) in p; returns the Hessian products used. Q holds the basis, a row a vector."""
     var inner = Float32(1.0e-6)
     var outer = Float32(1.0e-6)
@@ -263,7 +265,7 @@ def _krylov_step(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32,
     var k = 0
     while True:  # small-loop(over the basis vectors, at most n)
         var q = Q + k * n
-        opt_hessian_product(kind, x, n, A, b, m, alpha, state, q, hv, work)
+        hessian_along[DIFF](scheme, kind, x, n, A, b, m, alpha, state, g, q, hv, work, spare)
         var curv = opt_dot(q, hv, n)
         dg[k] = curv
         var reach = opt_max(opt_abs(curv), _norm(hv, n))
@@ -438,21 +440,29 @@ def _exact_step(H: PF, L: PF, n: Int, g: PF, gnorm: Float32, radius: Float32, ma
     return hits
 
 
-def _form_hessian(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, unit: PF,
-                  H: PF):
+def _form_hessian[DIFF: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF,
+                              g: PF, unit: PF, H: PF, scheme: Int, spare: PF):
     """The Hessian at x, a row a product with a unit vector."""
     for j in range(n):  # small-loop(over the variables)
         unit[j] = Float32(0)
     for i in range(n):  # small-loop(over the unit vectors)
         unit[i] = Float32(1)
-        opt_hessian_product(kind, x, n, A, b, m, alpha, state, unit, H + i * n, work)
+        hessian_along[DIFF](scheme, kind, x, n, A, b, m, alpha, state, g, unit, H + i * n, work, spare)
         unit[i] = Float32(0)
+    comptime if DIFF:  # the factors read one triangle: the two, which differ by the scheme's error, are made one
+        for i in range(n):  # small-loop(over the rows)
+            for j in range(i):  # small-loop(over one row)
+                var mean = _nd_mul(Float32(0.5), _nd_add(H[i * n + j], H[j * n + i]))
+                H[i * n + j] = mean
+                H[j * n + i] = mean
 
 
-def opt_trust_region[METHOD: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int,
-                                  submax: Int, inexact: Bool, pf: PF, ws: PF, jac: PF, H: PF, info: PF):
+def opt_trust_region[METHOD: Int, DIFF: Bool = False](
+    x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int, submax: Int, inexact: Bool, pf: PF,
+    ws: PF, jac: PF, H: PF, info: PF, scheme: Int = 0):
     """scipy's `_minimize_trust_region` with METHOD's step from x (in place); the gradient at the result in jac, and
-    for dogleg and trust-exact the Hessian there in H."""
+    for dogleg and trust-exact the Hessian there in H. DIFF: the Hessian by the difference `scheme`, whose two spare
+    vectors are the trial point's (xt, then gt: free until a step is tried)."""
     comptime WHOLE = METHOD == MIN_DOGLEG or METHOD == MIN_TRUST_EXACT
     var p = ws
     var xt = ws + n
@@ -492,7 +502,7 @@ def opt_trust_region[METHOD: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int
         var kept = formed  # the Hessian here, and dogleg's factor of it, are the last iteration's
         comptime if WHOLE:
             if not formed:
-                _form_hessian(kind, x, n, A, b, m, alpha, state, work, w1, H)
+                _form_hessian[DIFF](kind, x, n, A, b, m, alpha, state, work, g, w1, H, scheme, xt)
                 formed = True
                 nhev += 1
         comptime if METHOD == MIN_DOGLEG:
@@ -502,14 +512,15 @@ def opt_trust_region[METHOD: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int
         elif METHOD == MIN_TRUST_EXACT:
             hits = _exact_step(H, L, n, g, gnorm, radius, submax, p, w1, w2, w3, lower, before)
         elif METHOD == MIN_TRUST_NCG:
-            nhev += _ncg_step(kind, x, n, A, b, m, alpha, state, work, g, gnorm, radius, p, w1, w2, w3, w4, hits)
+            nhev += _ncg_step[DIFF](kind, x, n, A, b, m, alpha, state, work, g, gnorm, radius, p, w1, w2, w3, w4, scheme,
+                                    xt, hits)
         else:
-            nhev += _krylov_step(kind, x, n, A, b, m, alpha, state, work, g, gnorm, radius, inexact, L, p, w1, w2, w3,
-                                 w4, w5, hits)
+            nhev += _krylov_step[DIFF](kind, x, n, A, b, m, alpha, state, work, g, gnorm, radius, inexact, L, p, w1, w2,
+                                       w3, w4, w5, scheme, xt, hits)
         comptime if WHOLE:
             opt_matvec(H, n, n, p, hp)
         else:
-            opt_hessian_product(kind, x, n, A, b, m, alpha, state, p, hp, work)
+            hessian_along[DIFF](scheme, kind, x, n, A, b, m, alpha, state, g, p, hp, work, xt)
             nhev += 1
         var predicted = -_nd_add(opt_dot(g, p, n), _nd_mul(Float32(0.5), opt_dot(p, hp, n)))
         if not (predicted > Float32(0)):
@@ -551,7 +562,7 @@ def opt_trust_region[METHOD: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int
             other = swap
     comptime if WHOLE:
         if not formed:
-            _form_hessian(kind, x, n, A, b, m, alpha, state, work, w1, H)
+            _form_hessian[DIFF](kind, x, n, A, b, m, alpha, state, work, g, w1, H, scheme, xt)
             nhev += 1
     if status == MM_SUCCESS and (opt_is_nan(gnorm) or opt_is_nan(f) or _has_nan(x, n)):
         status = MM_NAN

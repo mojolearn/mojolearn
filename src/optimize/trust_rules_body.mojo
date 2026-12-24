@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """minimize(method='trust-constr') with constraints that are programs, or with the objective's Hessian kept by BFGS or SR1
-(lane w813, 2026-12-24): problem t of the call as one unit on both columns (optimize/search_cells.mojo), by
-optimize/trust_constr_body.mojo `opt_trust_constr_ruled`. The call without either stays the family table's operation 5."""
+(lane w813, 2026-12-24) or a derivative that is a finite difference (DIFF, lane w829): problem t of
+the call as one unit on both columns (optimize/search_cells.mojo), by optimize/trust_constr_body.mojo
+`opt_trust_constr_ruled`. The call without either stays the family table's operation 5."""
 from optimize.linalg_body import PF, PI
 from optimize.trust_constr_body import opt_trust_constr_ruled, opt_trust_rules_scratch
 from optimize.words import XF_ALPHA, XI_LEN
@@ -29,7 +30,8 @@ comptime TQ_RULE_WORDS = 17  # 2 S of the larger
 comptime TQ_QUASI = 18     # trust_constr_body.mojo QF_*
 comptime TQ_COUNT = 19     # the problems of the call
 comptime TQ_KEEP = 20      # a word a value of the second program, not 0: the iterates stay inside it
-comptime TQ_LEN = 21
+comptime TQ_SCHEMES = 21   # DIFF: the schemes of the derivatives (difference_body.mojo DF_*)
+comptime TQ_LEN = 22
 # ---- the answers in `s`: every problem's x (n each), then every gradient (n), then every info row (XI_*)
 
 
@@ -39,7 +41,7 @@ def trust_rules_scratch(n: Int, m: Int, meq: Int, mineq: Int, neq: Int, niq: Int
 
 
 @always_inline
-def trust_rules_unit[QUASI: Bool](t: Int, a: PF, q: PI, s: PF, ws: PF):
+def trust_rules_unit[QUASI: Bool, DIFF: Bool = False](t: Int, a: PF, q: PI, s: PF, ws: PF):
     var n = Int(q[TQ_N])
     var x = s + t * n
     var g = x + Int(q[TQ_COUNT]) * n
@@ -47,8 +49,8 @@ def trust_rules_unit[QUASI: Bool](t: Int, a: PF, q: PI, s: PF, ws: PF):
     var x0 = a + (Int(q[TQ_X0]) + t * Int(q[TQ_SX0]))
     for j in range(n):  # small-loop(over the variables)
         x[j] = x0[j]
-    opt_trust_constr_ruled[True, QUASI](
+    opt_trust_constr_ruled[True, QUASI, DIFF](
         x, n, Int(q[TQ_KIND]), a + (Int(q[TQ_A]) + t * Int(q[TQ_SA])), a + (Int(q[TQ_B]) + t * Int(q[TQ_SB])),
         Int(q[TQ_M]), a[XF_ALPHA], a + Int(q[TQ_BLOCK]), Int(q[TQ_MEQ]), Int(q[TQ_MINEQ]), Int(q[TQ_MAXITER]), a, ws,
         g, info, a + Int(q[TQ_EQ]), Int(q[TQ_EQ_COUNT]), a + Int(q[TQ_IQ]), Int(q[TQ_IQ_COUNT]),
-        Int(q[TQ_RULE_WORDS]), a + Int(q[TQ_QUASI]), a + Int(q[TQ_KEEP]))
+        Int(q[TQ_RULE_WORDS]), a + Int(q[TQ_QUASI]), a + Int(q[TQ_KEEP]), a + Int(q[TQ_SCHEMES]))
