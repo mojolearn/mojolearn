@@ -29,7 +29,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_schema_text import schema_float_repr
 from core.text_utf8 import text_admitted  # the text rule: a control stream file is made valid text where it enters
-from nlme.nmtran import NmModel, nmtran_parse, nmtran_dirname
+from nlme.nmtran import NmModel, nmtran_parse, nmtran_dirname, nm_dose_names
 
 comptime NMTRAN_ABI = "mojolearn.pharmacometrics.nmtran.v1"
 comptime NMTRAN_OPERATIONS = "0 read -;"
@@ -299,12 +299,8 @@ def _estimator_json(m: NmModel) -> String:
     _key(js,False, "sigma_fixed")
     js +=_flags_object(m.sg_fixed)
     _key(js,False, "dose_parameters")
-    if m.dose_alag or m.dose_f:
-        var dp = List[String]()
-        if m.dose_alag:
-            dp.append(String("ALAG1"))
-        if m.dose_f:
-            dp.append(String("F1"))
+    var dp = nm_dose_names(m)
+    if len(dp) > 0:
         js +=_strs(dp)
     else:
         js +="null"

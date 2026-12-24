@@ -39,10 +39,12 @@ comment; `&` at the end of an abbreviated-code line continues it):
     $SIZES        noted (NONMEM's array sizes)
 A covariate factor with a numeric exponent ((COV/ref)**v, COV/ref, COV alone as in THETA(1)*WGT) is a power effect
 with its exponent fixed; TRANS1 with the rate constants as parameters is parameterization='rate'; ALAG1 and F1
-defined as parameters are dose_parameters; W = THETA(a) + THETA(b)*F is error='combined1' (lane pmx-gaps-2).
+defined as parameters are dose_parameters; W = THETA(a) + THETA(b)*F is error='combined1' (lane pmx-gaps-2). R1 and
+D1 defined as parameters (the modelled rate and duration of the data's RATE -1 and RATE -2 records into compartment
+1) are dose_parameters too (lane w802).
 Everything else is refused with its record, line number and text. What the estimator cannot hold (an OMEGA block over
-some of the ETAs, an IF branch's THETA fixed alone, a lag time or bioavailability of another compartment, the
-log-transformed-both-sides error, ODE models) is refused BY NAME, never approximated.
+some of the ETAs, an IF branch's THETA fixed alone, a lag time, bioavailability, modelled rate or duration of another
+compartment, the log-transformed-both-sides error, ODE models) is refused BY NAME, never approximated.
 
 COST: none for any existing estimator call. This module runs only inside the three NM-TRAN operations of the door
 and, once per fit of an estimator built by `from_nmtran`, in its PACK (one parse and one report). No loop over data.
@@ -207,6 +209,8 @@ struct NmModel(Copyable, Movable):
     var sg_fixed: List[Bool]         # per estimator sigma
     var dose_alag: Bool              # $PK defines ALAG1 as a parameter (the estimator's dose_parameters)
     var dose_f: Bool                 # $PK defines F1 as a parameter
+    var dose_r: Bool                 # lane w802: $PK defines R1 (the modelled rate of RATE -1 records) as a parameter
+    var dose_d: Bool                 # $PK defines D1 (the modelled duration of RATE -2 records) as a parameter
     var cc_label: List[String]       # the COV columns, in order: label, $INPUT column, indicator value
     var cc_source: List[String]
     var cc_has_eq: List[Bool]
@@ -325,6 +329,8 @@ struct NmModel(Copyable, Movable):
         self.sg_fixed = List[Bool]()
         self.dose_alag = False
         self.dose_f = False
+        self.dose_r = False
+        self.dose_d = False
         self.cc_label = List[String]()
         self.cc_source = List[String]()
         self.cc_has_eq = List[Bool]()
@@ -585,6 +591,21 @@ def _fmt_value(x: Float64) -> String:
     if x == x and x > Float64(-1.0e15) and x < Float64(1.0e15) and x == Float64(Int(x)):
         return String(Int(x))
     return _fmt(x)
+
+
+def nm_dose_names(m: NmModel) -> List[String]:
+    """The estimator's dose_parameters of a control stream, in the estimator's order (ALAG1, F1, R1, D1): the one
+    list both of its forms are written from (nlme/nmtran_values.mojo, nlme/nmtran_entry.mojo); empty for none."""
+    var dp = List[String]()
+    if m.dose_alag:
+        dp.append(String("ALAG1"))
+    if m.dose_f:
+        dp.append(String("F1"))
+    if m.dose_r:
+        dp.append(String("R1"))
+    if m.dose_d:
+        dp.append(String("D1"))
+    return dp^
 
 
 def _refuse(m: NmModel, line: Int, what: String) raises:
@@ -1547,7 +1568,11 @@ def _pk_assign(mut m: NmModel, mut pk: _Pk, a: _Ast, lhs: String, r: Int, line: 
             _refuse(m, line, "a lag time " + lhs + " is not built in the estimator (only ALAG1, of doses into "
                     "compartment 1, as an estimated parameter)")
     if len(lb) == 2 and (lb[0] == 82 or lb[0] == 68) and _is_digit(lb[1]):
-        _refuse(m, line, "a modelled infusion rate or duration (" + lhs + ") is not built in the estimator")
+        # lane w802: R1 and D1 as parameters (dose_parameters, resolved as roles in `_resolve`): NONMEM's modelled
+        # rate and duration of the RATE -1 and RATE -2 records into compartment 1
+        if lb[1] != 49:
+            _refuse(m, line, "a modelled infusion rate or duration " + lhs + " is not built in the estimator (only "
+                    "R1 and D1, of infusions into compartment 1, as estimated parameters)")
     # NAME = another parameter or typical value (V = VC)
     if a.kind[r] == N_VAR:
         var t = _deref(pk, _lookup(pk, a.name[r]))
@@ -2772,9 +2797,16 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
             theirs[k] = pk.name[s]
         m.nm_param_names = theirs.copy()
     # lane pmx-gaps-2: ALAG1 and F1 defined as parameters ($PK ALAG1 = THETA(i)*EXP(ETA(j)) ...) are the estimator's
-    # dose_parameters, structural parameters after the model's own (ALAG1 first)
-    for which in range(2):  # cpu-route: the two dose parameters
-        var nm = String("ALAG1") if which == 0 else String("F1")
+    # dose_parameters, structural parameters after the model's own (ALAG1 first); lane w802: then R1 and D1, the
+    # modelled rate and duration of the RATE -1 and RATE -2 records (the estimator's order: nlme/settings.mojo)
+    for which in range(4):  # cpu-route: the four dose parameters
+        var nm = String("ALAG1")
+        if which == 1:
+            nm = String("F1")
+        elif which == 2:
+            nm = String("R1")
+        elif which == 3:
+            nm = String("D1")
         if _lookup(pk, nm) < 0:
             continue
         var ds = _role_symbol(m, pk, nm)
@@ -2785,8 +2817,12 @@ def _resolve(mut m: NmModel, mut pk: _Pk) raises:
         role_sym.append(ds)
         if which == 0:
             m.dose_alag = True
-        else:
+        elif which == 1:
             m.dose_f = True
+        elif which == 2:
+            m.dose_r = True
+        else:
+            m.dose_d = True
     kk = len(ours)
     m.param_names = ours.copy()
     m.nm_param_names = theirs.copy()
