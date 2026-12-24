@@ -200,9 +200,11 @@ def pk3_ss_coef(lam: Float32, ii: Float32, dur: Float32, bolus: Bool) -> Float32
     return pk_a(s, tail)
 
 
-def pk3_ss_state(route: Int, ws: FPtr, wb: Int, u: FPtr, ub: Int, ii: Float32, dur: Float32, bolus: Bool,
-                 dst: FPtr, db: Int, tmp: FPtr, tb: Int):
-    """dst = the pre-dose steady state of the regimen whose dose vector (bolus amounts, or infusion rates) is u."""
+@always_inline
+def _pk3_ss[CONSTANT: Bool](route: Int, ws: FPtr, wb: Int, u: FPtr, ub: Int, ii: Float32, dur: Float32, bolus: Bool,
+                            dst: FPtr, db: Int, tmp: FPtr, tb: Int):
+    """dst = sum_i cf_i P_i u, the one body of both steady states: cf_i the regimen's factor (`pk3_ss_coef`), or with
+    `CONSTANT` (a compile-time word: each caller compiles its own factor and no test of it) 1 / lambda_i."""
     var n = pk3_states(route)
     var nn = n * n
     var lam = wb
@@ -210,7 +212,11 @@ def pk3_ss_state(route: Int, ws: FPtr, wb: Int, u: FPtr, ub: Int, ii: Float32, d
     for i in range(n):
         tmp[tb + i] = Float32(0)
     for i in range(n):
-        var cf = pk3_ss_coef(ws[lam + i], ii, dur, bolus)
+        var cf: Float32
+        comptime if CONSTANT:
+            cf = pk_q(Float32(1.0), ws[lam + i])
+        else:
+            cf = pk3_ss_coef(ws[lam + i], ii, dur, bolus)
         for row in range(n):
             var s = Float32(0)
             for k in range(n):
@@ -218,3 +224,16 @@ def pk3_ss_state(route: Int, ws: FPtr, wb: Int, u: FPtr, ub: Int, ii: Float32, d
             tmp[tb + row] = pk_fma(cf, s, tmp[tb + row])
     for i in range(n):
         dst[db + i] = tmp[tb + i]
+
+
+def pk3_ss_state(route: Int, ws: FPtr, wb: Int, u: FPtr, ub: Int, ii: Float32, dur: Float32, bolus: Bool,
+                 dst: FPtr, db: Int, tmp: FPtr, tb: Int):
+    """dst = the pre-dose steady state of the regimen whose dose vector (bolus amounts, or infusion rates) is u."""
+    _pk3_ss[False](route, ws, wb, u, ub, ii, dur, bolus, dst, db, tmp, tb)
+
+
+def pk3_ss_const(route: Int, ws: FPtr, wb: Int, u: FPtr, ub: Int, dst: FPtr, db: Int, tmp: FPtr, tb: Int):
+    """dst = the steady state under the constant input u (amount per time into each compartment) that never ends:
+    x = sum_i P_i u / lambda_i = -A^-1 u (the limit of `pk3_advance`'s gain (1 - exp(-lambda_i d)) / lambda_i as d
+    grows). Every lambda_i is positive (`pk3_setup` refuses the rest), so the limit exists for every subject."""
+    _pk3_ss[True](route, ws, wb, u, ub, Float32(0), Float32(0), False, dst, db, tmp, tb)
