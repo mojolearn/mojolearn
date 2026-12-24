@@ -16,7 +16,7 @@ from core.dist_law_words import (
     OPW,
 )
 from core.fn_f5_shared import f5_count
-from core.special_tails_eval import dist_discrete, ST_PPF
+from core.special_tails_eval import dist_discrete, dist_fourth, ST_PPF
 
 
 def law_words_of(base: Int, corners: Int, load: Int) -> List[UInt64]:
@@ -32,21 +32,24 @@ def law_words_of(base: Int, corners: Int, load: Int) -> List[UInt64]:
 
 
 def base_law(mut r: LawRun, dist: Int, shapes: List[Int], to: List[Int]) -> Law:
-    """The law `dist` of the shape parameters at the places `shapes` (rows over `to`), standardized."""
+    """The law `dist` of the shape parameters at the places `shapes` (rows over `to`), standardized. A fourth shape parameter
+    (lane w815: gausshyper's z, dpareto_lognorm's b) is the one word of the law's load, behind the corners."""
     var count = f5_count(to)
     var inner = 0 if dist_discrete(dist) else corner_count(dist)
     var corners = 2 + inner
-    var constants = law_words_of(dist, corners, 0)
+    var load = 1 if dist_fourth(dist) else 0
+    var constants = law_words_of(dist, corners, load)
     var words = len(constants)
     var sources = r.constant(dw(-1.0), words)
     var place = r.hold(words * count)
     var plan = r.plan(Spread(1, to.copy()), to)
     r.cell(DLC_WORDS, words * count, plan, sources, r.put(constants), place, count, count, place)
     var parts = List[LawPart]()
-    parts.append(LawPart(DL_HEAD, dist, corners, 0, List[Int]()))
+    parts.append(LawPart(DL_HEAD, dist, corners, load, List[Int]()))
     var law = Law(words, to.copy(), count, parts^, place)
     for k in range(len(shapes)):  # driver-loop: over the law's shape parameters
-        r.copy_to(shapes[k], law.row(DL_HEAD + CW_S1 + k), count)
+        var word = DL_HEAD + CW_S1 + k if k < 3 else law.parts[0].load_word()
+        r.copy_to(shapes[k], law.row(word), count)
     # the ends of the support are the quantiles of 0 and 1 (a discrete law's of 0 is one below its first number)
     var ends = List[UInt64](length=2 * count, fill=D64_ZERO)
     for b in range(count):  # small-loop(the parameters)

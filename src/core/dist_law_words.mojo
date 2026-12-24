@@ -23,11 +23,14 @@ THE LAW (its words, first axis):
       after DLO_ABS)
     the table: DL_HIST of n bins: n + 1 edges, n densities, the cdf and the survival function at the edges; DL_POINTS of n
       points: the points rising, their masses, the cdf and the survival function at each.
+    A base law with FOUR shape parameters (lane w815: gausshyper, dpareto_lognorm; `dist_fourth`) has one word there in the
+      table's place, the fourth shape: CW_LOAD is 1, and every law with at most three keeps the words it had. A base step copies
+      that word's row behind its plan, where the law's own table reads a fourth shape (core/dist_law_run.mojo `LawRun.base`).
 
 The structure (the counts and the codes) is one for the whole law, whatever its shape: the host reads it from the first
 parameter. Host side only, once per call; no state."""
 from core.d64_words import dv
-from core.special_tails_eval import dist_discrete, ST_DIST_COUNT
+from core.special_tails_eval import dist_discrete, dist_fourth, ST_DIST_COUNT, ST_POISSON_BINOM
 
 #: the first word of a law
 comptime DL_MAGIC = 805
@@ -92,6 +95,10 @@ struct LawPart(Copyable, Movable):
 
     def is_table(self) -> Bool:
         return self.base >= DL_HIST
+
+    def fourth(self) -> Bool:
+        """The base law has a fourth shape parameter: the one word at `load_word` (once per step made, on the host)."""
+        return self.base < DL_HIST and dist_fourth(self.base)
 
     def is_discrete(self) -> Bool:
         return self.base == DL_POINTS or (self.base < DL_HIST and dist_discrete(self.base))
@@ -181,6 +188,10 @@ def law_parse(where: String, words: List[UInt64], var shape: List[Int], count: I
         var corners = _count_word(words, at + CW_CORNERS, len(words))
         var load = _count_word(words, at + CW_LOAD, len(words))
         if base < 0 or (base >= ST_DIST_COUNT and base < DL_HIST) or ops < 0 or corners < 2 or load < 0:
+            raise Error(wrong)
+        # (a base law holds no table: one word where it has a fourth shape parameter, else none; poisson_binom, whose
+        # parameter is a list, is no base of a law: make_distribution refuses it, as SciPy's)
+        if base < DL_HIST and (load != (1 if dist_fourth(base) else 0) or base == ST_POISSON_BINOM):
             raise Error(wrong)
         var codes = List[Int]()
         for j in range(ops):  # small-loop(the transformations)

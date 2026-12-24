@@ -35,10 +35,10 @@ diff --git a/core/dist_law_make.mojo b/core/dist_law_make.mojo
 -    words[DL_HEAD] = D64_ONE
 +    words[DL_HEAD] = D64_ZERO  # SABOTAGE w805-words-lost: a new law has no weight
      words[DL_HEAD + 1] = dw(Float64(base))
-@@ -48,3 +48,3 @@
-     for k in range(len(shapes)):  # driver-loop: over the law's shape parameters
--        r.copy_to(shapes[k], law.row(DL_HEAD + CW_S1 + k), count)
-+        r.copy_to(shapes[0], law.row(DL_HEAD + CW_S1 + k), count)  # SABOTAGE w805-words-lost: every shape parameter is the first
+@@ -51,3 +51,3 @@
+         var word = DL_HEAD + CW_S1 + k if k < 3 else law.parts[0].load_word()
+-        r.copy_to(shapes[k], law.row(word), count)
++        r.copy_to(shapes[0], law.row(word), count)  # SABOTAGE w805-words-lost: every shape parameter is the first
      # the ends of the support are the quantiles of 0 and 1 (a discrete law's of 0 is one below its first number)
 @@ -177,4 +177,4 @@
      var row = _last_row(made, 0)
