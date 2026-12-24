@@ -46,11 +46,11 @@ from core.d64_words import (
 from core.discrete_d64 import DISC_POISSON, disc_quantile
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, field_i64, fn_numbers, fn_shape_text
-from core.special_d64 import sd_gammaln, sd_ndtri
+from core.special_d64 import sd_ndtri
 from core.special_dist_d64 import sx_boxcox
 from core.special_tails_entry import _shape_count, _third_shape
 from core.special_tails_eval import ST_DIST_BASE
-from core.tails_d64 import d_chdtri, d_gammainccinv, d_gammaincinv, d_stdtrit
+from core.tails_d64 import d_chdtri, d_gammainccinv, d_gammaincinv, d_log_gamma_ratio, d_stdtrit
 from x_prep.axis_plan import _count
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
@@ -731,7 +731,10 @@ def _expectile(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var policy = q[_Q_NAN_POLICY]
     var fields = _one_field(FN_F64)
     var dst = fields.alloc(0, _answer_shape(q, pl))
-    var passes = _PASSES
+    # at alpha 0 and 1 the root of SciPy's equation is the least and the largest value: the range's words, no iteration (whose
+    # weights are all 0 at the largest value; lane w817)
+    var ending = f[_F_ALPHA] == 0.0 or f[_F_ALPHA] == 1.0
+    var passes = 0 if ending else _PASSES
     while True:  # driver-loop: over the runs, each with four times the last one's rounds
         var prog = EncProgram(xprep_r3("work"))
         var owners: List[Int] = [xa.address]
@@ -756,6 +759,18 @@ def _expectile(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         var ran = _run(prog, owners)
         var arena = ran.address()
         _no_raise(arena, policy, r.nans)
+        if ending:
+            var end = 0 if f[_F_ALPHA] == 0.0 else 2
+            for c in range(pl.d):  # driver-loop: over the answers (a word pair each)
+                var line = r.at + 2 * SY_REC * c
+                var nans = _int_word(arena, line + 8)
+                if _int_word(arena, line + 6) == 0 or (nans != 0 and policy != _NP_OMIT):
+                    _fill(dst + 8 * c, 1, _nan64())
+                else:
+                    _copy_words(dst + 8 * c, arena, line + end, 2)
+            _ = ran^  # read above
+            _ = len(owners)  # the caller's words, alive past the run
+            break
         if _w32(arena, left) == 0.0 or passes >= _MOST_PASSES:
             for c in range(pl.d):  # driver-loop: over the answers (a word pair each)
                 _copy_words(dst + 8 * c, arena, state + 4 * c, 2)
@@ -949,7 +964,8 @@ def _bayes_mvs(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var spread_mean = ddiv(half, dsub(shape, D64_ONE)) if n > 3 else D64_INF
     var root_mean = D64_INF
     if n > 2:
-        root_mean = dmul(dexp(dsub(sd_gammaln(dsub(shape, D64_HALF)), sd_gammaln(shape))), dsqrt(half))
+        # Gamma(shape - 1/2) / Gamma(shape) without the two large logarithms of a long sample
+        root_mean = dmul(dexp(dneg(d_log_gamma_ratio(dsub(shape, D64_HALF), D64_HALF))), dsqrt(half))
     if disnan(square):
         spread_mean = D64_NAN
         root_mean = D64_NAN
