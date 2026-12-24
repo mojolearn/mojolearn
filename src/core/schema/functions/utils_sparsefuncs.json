@@ -1,7 +1,7 @@
 {
   "module": "utils.sparsefuncs",
-  "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the numerical helpers of sklearn.utils): scikit-learn 1.9.1 sklearn/utils/sparsefuncs.py, names, parameters, order and return forms. Operations 12 .. 17 of mojolearn.utils.functions.v1 (x_prep/utils_fn_entry.mojo); csc_median_axis_0 is median's operation with axis 0.",
-  "note": "scikit-learn takes a CSR or CSC matrix alone; these take a dense array too. A reduction of a sparse matrix is the dense matrix's, word for word: the program lays the matrix out in its own device words first, so rows times columns must be below 2**31. The two scales answer a new matrix. Not here: inplace_swap_row and inplace_swap_column exchange two rows or columns of a scipy.sparse object in place, an edit of the caller's Python object with no arithmetic; inplace_csr_column_scale and inplace_csr_row_scale are the two scales for one storage order.",
+  "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the numerical helpers of sklearn.utils): scikit-learn 1.9.1 sklearn/utils/sparsefuncs.py, names, parameters, order and return forms. Operations 12 .. 17 and 21 .. 23 of mojolearn.utils.functions.v1 (x_prep/utils_fn_entry.mojo).",
+  "note": "scikit-learn takes a CSR or CSC matrix alone; these take a dense array too. A reduction of a sparse matrix is the dense matrix's, word for word: the program lays the matrix out in its own device words first, so rows times columns must be below 2**31. IN PLACE is the adapter's contract: the entry answers a new matrix. Python writes it back into the three arrays of the SciPy matrix given (python_in_place; python_capi _in_place_call) and returns nothing, as scikit-learn does; C, C++, Rust, Go, Mojo, Julia, R, MATLAB and Lean lend a sparse matrix read-only and return the changed one. The two swaps only move a host matrix' entries, on the host on every column, so they take no device. inplace_csr_column_scale, inplace_csr_row_scale, inplace_swap_row_csr and inplace_swap_row_csc are the same functions for one storage order.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -88,7 +88,8 @@
     },
     {
       "name": "inplace_column_scale",
-      "doc": "Multiply each column of X by its scale, as sklearn.utils.sparsefuncs.inplace_column_scale. Returns the scaled matrix, CSR for a sparse X, float32; unlike scikit-learn's it leaves X as it is, so write X = inplace_column_scale(X, scale). Example: inplace_column_scale([[1, 2], [3, 4]], [10, 100]) is [[10, 200], [30, 400]].",
+      "doc": "Multiply each column of X by its scale, as sklearn.utils.sparsefuncs.inplace_column_scale; inplace_csr_column_scale is this for a CSR matrix. In Python X, a SciPy CSR or CSC matrix or a NumPy array, is changed in place and nothing is returned; every other language lends X read-only and returns the scaled matrix, CSR for a sparse X. The products are float32. Example: [[1, 2], [3, 4]] with scale [10, 100] becomes [[10, 200], [30, 400]].",
+      "python_in_place": {"transposed": "utils.sparsefuncs.inplace_row_scale"},
       "signature": ["X", "scale", "*", "device"],
       "entry": {"operation": 16}, "dims": {"n": null, "d": null, "w": {"int": 20}},
       "arrays": ["X",
@@ -100,7 +101,8 @@
     },
     {
       "name": "inplace_row_scale",
-      "doc": "Multiply each row of X by its scale, as sklearn.utils.sparsefuncs.inplace_row_scale. Returns the scaled matrix, CSR for a sparse X, float32; unlike scikit-learn's it leaves X as it is, so write X = inplace_row_scale(X, scale). Example: inplace_row_scale([[1, 2], [3, 4]], [10, 100]) is [[10, 20], [300, 400]].",
+      "doc": "Multiply each row of X by its scale, as sklearn.utils.sparsefuncs.inplace_row_scale; inplace_csr_row_scale is this for a CSR matrix. In Python X, a SciPy CSR or CSC matrix or a NumPy array, is changed in place and nothing is returned; every other language lends X read-only and returns the scaled matrix, CSR for a sparse X. The products are float32. Example: [[1, 2], [3, 4]] with scale [10, 100] becomes [[10, 20], [300, 400]].",
+      "python_in_place": {"transposed": "utils.sparsefuncs.inplace_column_scale"},
       "signature": ["X", "scale", "*", "device"],
       "entry": {"operation": 17}, "dims": {"n": null, "d": null, "w": {"int": 20}},
       "arrays": ["X",
@@ -111,15 +113,45 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "csc_median_axis_0",
-      "doc": "The median of each column, a sparse matrix's zeros among the values, as sklearn.utils.sparsefuncs.csc_median_axis_0: median(X, axis=0) on a dense array. A sparse matrix is given as its dense array. float32. Example: csc_median_axis_0([[1, 0], [3, 0], [5, 2]]) is [3, 0].",
-      "signature": ["X"],
-      "note": "median's operation (x_prep/order_stats_entry.mojo) with its axis words fixed at 0: two references, two names, one body.",
-      "entry": {"table": "mojolearn.array.order_stats.v1", "operation": 2, "layout": "descriptor", "host": "x_prep/order_stats_entry.mojo order_stats_fn_v1", "addresses": 3, "ints": 24, "floats": 1},
-      "dims": {"n": null, "d": null}, "fixed": [{"int": 18, "value": 2}, {"int": 19, "value": 0}],
+      "name": "inplace_swap_row",
+      "doc": "Exchange rows m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_row (and inplace_swap_row_csr, inplace_swap_row_csc for one storage order). A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 2], [1, 0].",
+      "signature": ["X", "m", "n"],
+      "python_in_place": {"transposed": "utils.sparsefuncs.inplace_swap_column", "reorders": true},
+      "entry": {"operation": 22}, "dims": {"rows": null, "cols": null},
       "arrays": [
-        {"name": "X", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The matrix, (n_samples, n_features)."}
+        {"name": "X", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "shape": "[rows,cols]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The CSR or CSC matrix, (n_samples, n_features)."}
       ],
+      "params": [
+        {"name": "m", "type": "number", "required": true, "default": null, "integral_only": true, "positions": true, "pack": {"int": 27}, "kind_texts": ["", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers"], "stage": "construct", "value": "int", "doc": "The first row."},
+        {"name": "n", "type": "number", "required": true, "default": null, "integral_only": true, "positions": true, "pack": {"int": 28}, "kind_texts": ["", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers"], "stage": "construct", "value": "int", "doc": "The second row."}
+      ],
+      "outputs": [{"name": "X", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The changed matrix."}],
+      "conformance": {"refusal": {"param": "m", "kind": "float", "value": 0.5, "text": "TypeError: m and n should be scalar integers"},
+        "verify_none": "It takes a sparse matrix, which its first conformance case cannot state; the verify test identity.fn-utils-swap-row-csr runs it."}
+    },
+    {
+      "name": "inplace_swap_column",
+      "doc": "Exchange columns m and n of a sparse X, as sklearn.utils.sparsefuncs.inplace_swap_column. A negative number counts from the end. In Python X, a SciPy CSR or CSC matrix, is changed in place and nothing is returned; every other language lends X read-only and returns the changed matrix as CSR. The values are X's own, in its dtype; a row's entries keep their order, so its columns may no longer ascend. Example: the rows [1, 0], [0, 2] with m = 0 and n = 1 become [0, 1], [2, 0].",
+      "signature": ["X", "m", "n"],
+      "python_in_place": {"transposed": "utils.sparsefuncs.inplace_swap_row", "reorders": true},
+      "entry": {"operation": 23}, "dims": {"rows": null, "cols": null},
+      "arrays": [
+        {"name": "X", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "shape": "[rows,cols]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The CSR or CSC matrix, (n_samples, n_features)."}
+      ],
+      "params": [
+        {"name": "m", "type": "number", "required": true, "default": null, "integral_only": true, "positions": true, "pack": {"int": 27}, "kind_texts": ["", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers"], "stage": "construct", "value": "int", "doc": "The first column."},
+        {"name": "n", "type": "number", "required": true, "default": null, "integral_only": true, "positions": true, "pack": {"int": 28}, "kind_texts": ["", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers"], "stage": "construct", "value": "int", "doc": "The second column."}
+      ],
+      "outputs": [{"name": "X", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The changed matrix."}],
+      "conformance": {"refusal": {"param": "m", "kind": "float", "value": 0.5, "text": "TypeError: m and n should be scalar integers"},
+        "verify_none": "It takes a sparse matrix, which its first conformance case cannot state; the verify test identity.fn-utils-swap-column-csr runs it."}
+    },
+    {
+      "name": "csc_median_axis_0",
+      "doc": "The median of each column, the entries a sparse matrix does not store among them as zeros, as sklearn.utils.sparsefuncs.csc_median_axis_0; for a dense array it is median(X, axis=0). float32. Example: the columns 1, 3, 5 and 0, 0, 2 have the medians 3 and 0.",
+      "signature": ["X"],
+      "entry": {"operation": 21}, "dims": {"n": null, "d": null},
+      "arrays": ["X"],
       "params": [],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The medians, (n_features,)."}],
       "conformance": {"note": "its one argument is an array: a shape of another rank is the call's own refusal (capi/tests/function_conformance_w818_utils.json)"}

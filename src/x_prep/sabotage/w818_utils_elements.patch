@@ -28,11 +28,14 @@ diff --git a/x_prep/utils_units.mojo b/x_prep/utils_units.mojo
 -        total = add(ln, n)
 +        total = n  # SABOTAGE w818-utils-elements: what was seen before is not counted
          if ln == Float32(0):
-@@ -441,3 +441,3 @@
+@@ -441,5 +441,5 @@
      if code == UT_RD_SQUARE:
 -        v = mul(v, v)
 +        v = add(v, v)  # SABOTAGE w818-utils-elements: doubled, not squared
      elif code == UT_RD_ROOT:
+-        v = sqrtf(v)
++        v = add(v, v)  # SABOTAGE w818-utils-elements: doubled, no root
+     elif code == UT_RD_POWER or code == UT_RD_POWER_ROOT:
 @@ -463,3 +463,3 @@
      var at = p(q, 1) + 3 * (cell - row * K)
 -    var element = ldi(f, at) + (row // ldi(f, at + 2)) % ldi(f, at + 1)

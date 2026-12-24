@@ -1706,6 +1706,9 @@ def function_slot(f):
     """The function's slot constructor (src/runtime.jl `_Function`): its value forms and, from the manifest (lane
     W2-GEN), its ARRAY LIST arguments, its outputs and values that are positions, its out= values."""
     kws = []
+    if f.get("python_frame"):
+        # lane w818: a table (a NamedTuple of column vectors) given for the column names (src/runtime.jl `_frame_given`)
+        kws.append("frame = %s" % jl_strings([f["python_frame"]["columns"], f["python_frame"]["dtypes"]]))
     lists = f["list_arrays"]
     if lists:
         kws.append("lists = %s" % jl_strings(lists))
@@ -1801,12 +1804,9 @@ def function_text(f):
     for p in f["params"]:
         doc.append("- `%s` (%s): %s" % (p["name"], default_doc(p), doc_line(p["doc"])))
     doc += ["", "Returns its output, or a NamedTuple of its outputs by name (%s)." % ", ".join(shown_outputs(f))]
-    given = named_tuple(f["signature_params"])
-    if f.get("python_frame"):
-        # lane w818: a table (a NamedTuple of column vectors) given for the column names (src/runtime.jl `_frame_given`)
-        given = "Mojolearn._frame_given(%s, :%s, :%s)" % (given, f["python_frame"]["columns"], f["python_frame"]["dtypes"])
     call = "Mojolearn._function_call(Mojolearn.%s, %s, %s, kwargs)" % (
-        slot, named_tuple([a["name"] for a in signature_arrays(f)]), given)
+        slot, named_tuple([a["name"] for a in signature_arrays(f)]),
+        named_tuple(f["signature_params"]))
     return ['"""\n%s\n"""' % doc_text("\n".join(doc)),
             "%s(%s; %s) = %s" % (f["julia_name"], ", ".join(positional), ", ".join(keywords),
                                  function_finish(f, call)), ""]

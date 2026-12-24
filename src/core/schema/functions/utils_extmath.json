@@ -117,7 +117,7 @@
     },
     {
       "name": "safe_sparse_dot",
-      "doc": "The matrix product a @ b of operands that may be dense or sparse, as sklearn.utils.extmath.safe_sparse_dot. A vector a is a row and a vector b a column, and their axis is left out of the answer. The answer is always a dense float32 array (scikit-learn keeps the product of two sparse matrices sparse unless dense_output=True). For two dense matrices linalg.matmul is the tuned product. Example: safe_sparse_dot([[1, 2], [3, 4]], [1, 1]) is [3, 7].",
+      "doc": "The matrix product a @ b of operands that may be dense or sparse, as sklearn.utils.extmath.safe_sparse_dot. A vector a is a row and a vector b a column, and their axis is left out of the answer. The product of two sparse matrices is a sparse CSR matrix, unless dense_output=True; every other answer is a dense array. float32. For two dense matrices linalg.matmul is the tuned product. Example: safe_sparse_dot([[1, 2], [3, 4]], [1, 1]) is [3, 7].",
       "signature": ["a", "b", "*", "dense_output", "device"],
       "entry": {"operation": 20}, "dims": {},
       "arrays": [
@@ -125,10 +125,10 @@
         {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 10}, "shape": "[...]", "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "pack": {"address": 1}, "doc": "The right operand, 1-D or 2-D, or a sparse matrix."}
       ],
       "params": [
-        {"name": "dense_output", "type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for scikit-learn's signature: the answer is dense either way."},
+        {"name": "dense_output", "type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the product of two sparse matrices as a dense array too."},
         "device"
       ],
-      "outputs": [{"name": "dot_product", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The product."}],
+      "outputs": [{"name": "dot_product", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The product."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {

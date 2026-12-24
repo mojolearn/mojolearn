@@ -23,6 +23,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.sparse_admit import SPARSE_COO, sparse_admit_csr32, sparse_desc_read
 from formats.formats_io import mi_file_unzipped
 from formats.svmlight import SVM_WRITE_PART, SvmPart, svm_g16, svm_read
+from formats.svmlight_fields import svm_files_fields, svm_label_field, svm_matrix_fields, svm_query_field
 
 comptime SVMLIGHT_FN_ABI = "mojolearn.svmlight.functions.v1"
 comptime SVMLIGHT_FN_LOAD = 0
@@ -48,8 +49,8 @@ def _paths(a: FnIntPtr, q: FnIntPtr, several: Bool) raises -> List[String]:
 
 def _load(several: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """scikit-learn's load_svmlight_files over the files in turn: the heuristic of zero_based='auto' and the number of
-    features are taken from all of them. One file answers X, y and query_id; several answer X with their rows one file
-    after the other, y a list of one array a file and query_id."""
+    features are taken from all of them. One file answers X, y and query_id; several answer the flat list
+    [X1, y1, X2, y2, ...] (formats/svmlight_fields.mojo)."""
     var paths = _paths(a, q, several)
     if several and q[1] < 1:
         raise Error("ValueError: load_svmlight_files: files holds no path")
@@ -62,8 +63,8 @@ def _load(several: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
         if not fn_given(q, 3):
             raise Error("ValueError: n_features is required when offset or length is specified.")
     var multilabel = q[5] != 0
-    var whole = SvmPart()
-    var rows_end = List[Int]()  # each file's last row, plus one
+    var parts = List[SvmPart]()  # one a file
+    var most = -1  # the largest index of all the files
     var least_positive = True  # (every file's least index is above 0: one-based, as 'auto' reads it)
     for k in range(len(paths)):  # driver-loop: over the files
         if paths[k].endswith(".bz2"):
@@ -77,20 +78,12 @@ def _load(several: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
         for i in range(len(part.ends)):  # driver-loop: over the samples (their first index)
             if part.ends[i] > before and part.indices[before] == 0:
                 least_positive = False
+            if part.ends[i] > before:
+                most = max(most, part.indices[part.ends[i] - 1])  # (and its last the largest)
             before = part.ends[i]
         least_positive = least_positive and not empty
-        if k == 0:
-            swap(whole, part)
-        else:
-            whole.join(part)
-        rows_end.append(whole.samples())
+        parts.append(part^)
     var shift = 1 if based == 0 or (based == 2 and least_positive) else 0
-    var most = -1
-    var last = 0
-    for i in range(len(whole.ends)):  # driver-loop: over the samples (their last index)
-        if whole.ends[i] > last:
-            most = max(most, whole.indices[whole.ends[i] - 1])
-        last = whole.ends[i]
     var needed = max(most - shift, 0) + 1
     var features = needed
     if fn_given(q, 3):
@@ -101,46 +94,18 @@ def _load(several: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     if features > 2147483647:
         raise Error("ValueError: load_svmlight_file: a column index above 2147483646 does not fit the CSR matrix's int32 "
                     + "indices")
-    var n = whole.samples()
-    var nnz = len(whole.values)
     var narrow = q[4] == 1
-    var fields = FnResult(
-        [String("X.indptr"), String("X.indices"), String("X.data"), String("X.shape"), String("y"), String("y_ends"),
-         String("y_multilabel"), String("query_id")],
-        [FN_I64, FN_I32, FN_F32 if narrow else FN_F64, FN_I64, FN_F64, FN_I64, FN_F64, FN_I64])
-    var indptr = fn_lent[DType.int64](fields.alloc(0, [n + 1]), n + 1)
-    indptr[0] = Int64(0)
-    for i in range(n):  # driver-loop: over the CSR row offsets
-        indptr[i + 1] = Int64(whole.ends[i])
-    var indices = fn_lent[DType.int32](fields.alloc(1, [nnz]), nnz)
-    var data_at = fields.alloc(2, [nnz])
-    var parts = max(1, min(nnz // 65536, 64))
-    var chunk = (nnz + parts - 1) // parts
-
-    def _copy(t: Int) {imm whole, imm indices, imm data_at, imm narrow, imm shift, imm nnz, imm chunk}:
-        var wide = fn_lent[DType.float64](0 if narrow else data_at, nnz)
-        var short = fn_lent[DType.float32](data_at if narrow else 0, nnz)
-        for e in range(t * chunk, min(nnz, (t + 1) * chunk)):  # native data loop (this task's stored values)
-            indices[e] = Int32(whole.indices[e] - shift)
-            if narrow:
-                short[e] = Float32(whole.values[e])
-            else:
-                wide[e] = whole.values[e]
-
-    host_parallelize(_copy, parts)
-    fields.alloc_ints(3, [2], [n, features])
-    var labels = len(whole.labels)
-    var y = fn_lent[DType.float64](fields.alloc(6 if multilabel else 4, [labels]), labels)
-    for i in range(labels):  # driver-loop: over the labels (one a sample; read off the file's text)
-        y[i] = whole.labels[i]
+    var fields = FnResult(List[String](), List[Int]())
+    if several:
+        svm_files_fields(fields, parts, features, shift, narrow, multilabel, q[7] != 0)
+        return fields.mint()
+    svm_matrix_fields(fields, String("X"), parts[0], features, shift, narrow)
+    svm_label_field(fields, String("y_multilabel" if multilabel else "y"), parts[0], 0, len(parts[0].labels))
     if multilabel:
-        fields.alloc_ints(5, [n], whole.label_ends)
-    elif several:
-        fields.alloc_ints(5, [len(rows_end)], rows_end)
+        var ends = fields.named(String("y_ends"), FN_I64)
+        fields.alloc_ints(ends, [parts[0].samples()], parts[0].label_ends)
     if q[7] != 0:
-        var queries = fn_lent[DType.int64](fields.alloc(7, [len(whole.queries)]), len(whole.queries))
-        for i in range(len(whole.queries)):  # driver-loop: over the query numbers
-            queries[i] = whole.queries[i]
+        svm_query_field(fields, String("query_id"), parts[0])
     return fields.mint()
 
 

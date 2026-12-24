@@ -42,23 +42,20 @@
     },
     {
       "name": "load_svmlight_files",
-      "doc": "Read several svmlight files with one number of features, as sklearn.datasets.load_svmlight_files. Returns (X, y), and with query_id=True the qids: X one CSR matrix with the rows of the files one after the other, y a list with each file's labels, so the first file is X's first len(y[0]) rows (scikit-learn returns one matrix a file). A file whose samples have several labels is read by load_svmlight_file(multilabel=True). Example: X, (y_train, y_test) = load_svmlight_files(['train.svm', 'test.svm']).",
+      "doc": "Read several svmlight files with one number of features, as sklearn.datasets.load_svmlight_files. Returns the list [X1, y1, X2, y2, ...], and with query_id=True [X1, y1, q1, X2, y2, q2, ...]: of each file its CSR matrix, its labels and its qids; every matrix has the same number of columns. With multilabel=True a file's labels are a list with a tuple for each sample. Example: X_train, y_train, X_test, y_test = load_svmlight_files(['train.svm', 'test.svm']).",
       "signature": ["files", "*", "n_features", "dtype", "multilabel", "zero_based", "query_id", "offset", "length"],
       "entry": {"operation": 1}, "dims": {}, "arrays": [],
       "texts": [{"param": "files", "address": 0, "length": {"int": 0}, "count": {"int": 1}}],
       "params": [
         {"name": "files", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: load_svmlight_files: files must be a list of paths, got {repr}", "TypeError: load_svmlight_files: files must be a list of paths, got {repr}", "TypeError: load_svmlight_files: files must be a list of paths, got {repr}", "", "TypeError: load_svmlight_files: files must be a list of paths, got None"], "stage": "construct", "value": "list", "items": "text", "doc": "The files' paths."},
         "n_features", "dtype",
-        {"name": "multilabel", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: load_svmlight_files: multilabel=True is refused: read each file with load_svmlight_file(f, multilabel=True, n_features=...)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False only; read a file of several labels a sample with load_svmlight_file."},
+        {"name": "multilabel", "type": "truthy", "default": false, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "A sample may have several labels, joined by commas, or none."},
         "zero_based", "query_id", "offset", "length"
       ],
       "outputs": [
-        {"name": "X", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The features of every file, a CSR matrix, one file's rows after the other's."},
-        {"name": "y", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "split_by": "y_ends", "split_ends": true, "doc": "A list with the labels of each file."},
-        {"name": "y_ends", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Each file's end in y."},
-        {"name": "query_id", "kind": "data", "entry": true, "when": {"int": 7, "not": 0}, "dtype": "I64", "shape": "[...]", "doc": "With query_id=True: the qids, one file's after the other's."}
+        {"name": "files", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "The list [X1, y1, X2, y2, ...], with query_id=True [X1, y1, q1, ...]. A matrix is its CSR parts data, indices, indptr and shape."}
       ],
-      "conformance": {"refusal": {"param": "multilabel", "kind": "bool", "value": true, "text": "NotImplementedError: load_svmlight_files: multilabel=True is refused: read each file with load_svmlight_file(f, multilabel=True, n_features=...)"},
+      "conformance": {"refusal": {"param": "dtype", "kind": "str", "value": "int8", "text": "TypeError: load_svmlight_files: dtype must be 'float64' or 'float32', got 'int8'"},
         "verify_none": "It reads files, which a function conformance case cannot state; the verify test identity.svmlight.two-files writes two with dump_svmlight_file and reads them back."}
     },
     {
