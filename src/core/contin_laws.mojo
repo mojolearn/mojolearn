@@ -2031,7 +2031,12 @@ def law_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64, s4: 
     elif DIST == LAW_ARGUS:
         var top = dmul(D64_HALF, dmul(s1, s1))
         var whole = d_gammainc(_THREE_HALVES, top)
-        var y = d_gammaincinv(_THREE_HALVES, dmul(q if UPPER else dsub(D64_ONE, q), whole))
+        var y: D64
+        if not UPPER and dlt(q, _TENTH) and dgt(top, D64_ONE):
+            # the gamma law's own upper tail at y, a sum of two positive parts: 1 - q loses a small q (lane w817)
+            y = d_gammainccinv(_THREE_HALVES, dadd(dmul(q, whole), d_gammaincc(_THREE_HALVES, top)))
+        else:
+            y = d_gammaincinv(_THREE_HALVES, dmul(q if UPPER else dsub(D64_ONE, q), whole))
         var x = dsqrt(dmax(D64_ZERO, dsub(D64_ONE, ddiv(y, top))))
         comptime if not UPPER:
             # a small lower tail: x from its head q P = 2 top^(3/2) e^-top x^2 / sqrt(pi) where the square lost its digits, then
