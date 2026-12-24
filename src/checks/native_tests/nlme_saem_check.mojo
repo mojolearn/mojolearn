@@ -125,10 +125,10 @@ def _derivs(mut sb: SaemHost, phi: List[Float64], u: Int, want_h: Bool, mut hess
     var aw = List[Float32](length=HdLayout.WORDS, fill=Float32(0.0))
     var ar = pas_host_arena(_fp(aw))
     if want_h:
-        saem_subject_derivs[True](s, w, _fp(spar), _fp(sb.rf), _ip(sb.ri), r0, r1, cov, _fp(sb.z) + u * MQ, _fp(row),
+        saem_subject_derivs[True, False](s, w, _fp(spar), _fp(sb.rf), _ip(sb.ri), r0, r1, cov, _fp(sb.z) + u * MQ, _fp(row),
                                   _fp(hess), p, ar)
     else:
-        saem_subject_derivs[False](s, w, _fp(spar), _fp(sb.rf), _ip(sb.ri), r0, r1, cov, _fp(sb.z) + u * MQ,
+        saem_subject_derivs[False, False](s, w, _fp(spar), _fp(sb.rf), _ip(sb.ri), r0, r1, cov, _fp(sb.z) + u * MQ,
                                    _fp(row), _fp(row), p, ar)
     _ = spar^  # _fp carries an address: spar stays alive past the call that reads it
     _ = aw^    # ar's words

@@ -14,6 +14,10 @@ from nlme.records import NlmeRecords
 from nlme.spec import spec_read, NF, NI
 from nlme.host_backend import host_column_sums, NLME_HOST_SABOTAGE, _fp, _ip
 from nlme.pk import HdWords
+from nlme.arith import is_over32
+from nlme.driver import saem_queue_refusal
+from nlme.saem import SA_RADD
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant
 from nlme.passes_columns import pas_host_arena
 from nlme.saem import (
     saem_spec_read, saem_subject_init, saem_subject_design, saem_subject_mcmc, saem_subject_derivs,
@@ -54,10 +58,14 @@ struct SaemHost[K: Int = MK, X: Bool = False](SaemBackend):
     var cm2: List[Float32]
     var cv: List[Float32]
     var gsub: List[Float32]
+    var ids: List[Float32]   # lane w802, the X variant: the subjects' IDs, for `mcmc`'s refusal (else empty)
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var sw: List[Int32], rec: NlmeRecords,
                  p: Int, var bmask: List[Float32], n_chain: Int, seed_m: UInt64, seed_is: UInt64):
         self.q = Int(spec[SP_Q])
+        self.ids = List[Float32]()
+        comptime if Self.X:
+            self.ids = rec.sub_id.copy()
         self.spec = spec^
         self.fs = fs^
         self.sw = sw^
@@ -157,6 +165,18 @@ struct SaemHost[K: Int = MK, X: Bool = False](SaemBackend):
         var sums = host_column_sums(stp, self.n_units, SA_STRIDE, SA_COLS, -1)
         comptime if NLME_HOST_SABOTAGE:
             sums[SA_W] = sums[SA_W] * Float32(1.00000095367431640625)
+        comptime if Self.X:
+            # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`; the X variant alone): the residual sum is
+            # +infinity where a unit's dosing queue overflowed at its chain's parameters (nlme/passes.mojo
+            # `pas_data`) and no other unit was undefined. One compare of a sum this step returns; the units'
+            # words are read again only to name the subject in the refusal
+            if is_over32(sums[SA_RADD]):
+                var who = nan_f64()
+                for u in range(self.n_units):  # driver-loop: over the units' words (the refusal's path, once)
+                    if is_over32(self.st[u * SA_STRIDE + SA_RADD]):
+                        who = Float64(self.ids[u % self.n_sub])
+                        break
+                raise Error(saem_queue_refusal(it, who))
         return sums^
 
     def evaluate(mut self, phi: List[Float32], want_grad: Bool) raises -> List[Float32]:

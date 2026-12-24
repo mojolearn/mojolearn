@@ -221,6 +221,15 @@ def nlme_overflow_cause(subject: Float64) -> String:
             + "bioavailability F1, makes each infusion last many dosing intervals (ADDL / II)")
 
 
+def saem_queue_refusal(it: Int, subject: Float64) -> String:
+    """Lane w802: SAEM's refusal where a subject's dosing queue overflowed at the chains' parameters, in the words
+    the other methods' refusal has, with the subject (`nlme_overflow_cause`). Raised by the X variant's SAEM
+    backends from their own simulation step (nlme/saem_host.mojo, nlme/saem_device.mojo `mcmc`), on that path
+    alone."""
+    return ("ValueError: SAEM: at the chains' parameters (iteration " + String(it) + ") "
+            + nlme_overflow_cause(subject) + "; check their initial estimates and bounds")
+
+
 def _eval[B: NlmeObjective](mut be: B, phi: List[Float64], p: Int, mut g: List[Float64]) raises -> Float64:
     var sums = be.evaluate(_phi32(phi), True)
     for i in range(p):  # driver-loop: over the outer parameters

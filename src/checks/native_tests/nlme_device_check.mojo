@@ -292,7 +292,7 @@ def _saem_kernels[K: Int](mut pop: Population, mut bad: Int) raises -> String:
     var be = NlmeDevice[K](spec^, req.fs.copy(), pop.records(MODEL_ONE_CMT, True), req.sh.q, req.sh.p)
     var sd = SaemDevice[K](req.spec.copy(), req.fs.copy(), saem_words(cls, sst, n_sub), n_sub, ncov, req.sh.p,
                            cls.bmask.copy(), 1, UInt64(3), UInt64(4), be.d_rf.copy(), be.d_ri.copy(),
-                           be.d_off.copy(), be.d_cov.copy())
+                           be.d_off.copy(), be.d_cov.copy(), List[Float32]())
     var phi = _phi32(req.phi)
     var spar = List[Float32](length=SPAR_WORDS, fill=Float32(0.0))
     for i in range(min(len(phi), SPAR_RW)):

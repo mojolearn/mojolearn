@@ -43,14 +43,14 @@ from nlme.layout import (
     MODEL_THREE_CMT_ORAL, T3K3, h3ixk, hixk, METHOD_FO, METHOD_FOCE, METHOD_FOCEI, METHOD_LAPLACE,
     ERROR_ADDITIVE, ERROR_PROPORTIONAL, ERROR_COMBINED, DG_STRIDE, DG_CWRES, RI_STRIDE, T3, h3ix, hix,
     COVMAT_SANDWICH, COVMAT_R, COVMAT_S, WS_STRIDE, model_is_oral, RF_STRIDE, RF_TIME, RF_AMT, RF_RATE, RF_II,
-    RI_EVID, RI_CMT, RI_SS, EVID_DOSE, EVID_OBS, COV_EXPONENTIAL, model_params,
+    RI_EVID, RI_CMT, RI_SS, EVID_DOSE, EVID_OBS, COV_EXPONENTIAL, model_params, nlme_dose_word,
 )
 from nlme.hd import HD, HW, HPtr, hconst, hstore
-from nlme.pk import HdDose, HdLayout, NLME_DOSE_N, NLME_ENGINE_WORDS
+from nlme.pk import HdDose, HdLayout, HdWords, NLME_DOSE_N, NLME_ENGINE_WORDS, NLME_ENGINE_WORDS_X
 from nlme.passes import pas_spec, pas_eval, EV_INT, KS
 from nlme.passes_columns import pas_host_arena
 from nlme.arith import CSum
-from pkpd.codes import PK_METHOD_MODAL, PK_ROUTE_IV
+from pkpd.codes import PK_METHOD_MODAL, PK_METHOD_MODAL_X, PK_ROUTE_IV
 from pkpd.engine import pk_engine_words
 from nlme.records import NlmeRecordInput, nlme_records, nlme_rate_param_check
 from nlme.settings import NlmeSettings, nlme_request
@@ -98,15 +98,22 @@ def _seed_units[A: Int](sd: HPtr, pv: SIMD[DType.float32, 8], n: Int, sk: Int, t
         hstore(x, sd + k * HW)
 
 
-def _one_dose[S: Bool, K: Int = MK](model: Int, depot: Bool, pv: SIMD[DType.float32, 8], amt: Float32,
-                                    rate: Float32, ss: Int, ii: Float32, t: Float32, alag_k: Int = -1,
-                                    f_k: Int = -1, r_k: Int = -1, d_k: Int = -1, extra: Int = 0) -> DoseOut:
+def _one_dose[S: Bool, K: Int = MK, X: Bool = False](
+    model: Int, depot: Bool, pv: SIMD[DType.float32, 8], amt: Float32, rate: Float32, ss: Int, ii: Float32,
+    t: Float32, alag_k: Int = -1, f_k: Int = -1, r_k: Int = -1, d_k: Int = -1, extra: Int = 0,
+) -> DoseOut:
     """lane pkpd-unify-1: the concentration t after one dose record (at time 0; SS / II as given), through the
     estimator's dosing path: the records run through the one dosing-event engine with the catalogue's modal state.
     Lane nlme-passes-1: the catalogue's numbers (nlme/pk.mojo): the gradient algebra for the value and dC/dP, and
     (S) passes of one s and three t for the second derivatives.
     Lane w802: `extra` dose parameters of compartment 1 follow the model's own in `pv`, at the structural indexes
-    `alag_k`, `f_k`, `r_k`, `d_k` (-1: not estimated); the derivatives are in all of them."""
+    `alag_k`, `f_k`, `r_k`, `d_k` (-1: not estimated); the derivatives are in all of them. `X`: the pass variant
+    (nlme/pk.mojo `HdWords`): X True for the lane's dose records (a steady-state infusion record, a modelled rate or
+    duration, an infusion or a steady-state dose into compartment 1 under a dose parameter), which get the three
+    of F1, R1, D1 as the dose word; X False (r_k and d_k then -1) is the state every other test ran before."""
+    var fw = f_k
+    comptime if X:
+        fw = nlme_dose_word(f_k, r_k, d_k)
     var rf = List[Float32](length=2 * RF_STRIDE, fill=Float32(0.0))
     var ri = List[Int32](length=2 * RI_STRIDE, fill=Int32(0))
     rf[RF_AMT] = amt
@@ -119,12 +126,12 @@ def _one_dose[S: Bool, K: Int = MK](model: Int, depot: Bool, pv: SIMD[DType.floa
     ri[RI_STRIDE + RI_EVID] = Int32(EVID_OBS)
     var rfp = NF(unsafe_from_address=Int(rf.unsafe_ptr()))
     var rip = NI(unsafe_from_address=Int(ri.unsafe_ptr()))
-    var aw = List[Float32](length=HdLayout.WORDS, fill=Float32(0.0))
-    var ar = pas_host_arena(NF(unsafe_from_address=Int(aw.unsafe_ptr())))
+    var aw = List[Float32](length=HdWords[X].WORDS, fill=Float32(0.0))
+    var ar = pas_host_arena[X](NF(unsafe_from_address=Int(aw.unsafe_ptr())))
     var n = model_params(model) + extra
     var res = DoseOut()
     _seed_units[1](ar.jw() + HdLayout.SEED, pv, n, -1, -1, -1, -1)
-    var dose = HdDose[1](model, ar, rfp, rip, 0, 2, alag_k, f_k, False, r_k, d_k)
+    var dose = HdDose[1, X](model, ar, rfp, rip, 0, 2, alag_k, fw)
     var f = hconst[1](Float32(0.0))
     dose.record(rfp, rip, 0, False, f)
     dose.record(rfp, rip, 1, True, f)
@@ -136,7 +143,7 @@ def _one_dose[S: Bool, K: Int = MK](model: Int, depot: Bool, pv: SIMD[DType.floa
             for grp in range((n - ks + 2) // 3):
                 var t0 = ks + 3 * grp
                 _seed_units[4](ar.jw() + HdLayout.SEED, pv, n, ks, t0, t0 + 1, t0 + 2)
-                var d4 = HdDose[4](model, ar, rfp, rip, 0, 2, alag_k, f_k, False, r_k, d_k)
+                var d4 = HdDose[4, X](model, ar, rfp, rip, 0, 2, alag_k, fw)
                 var f4 = hconst[4](Float32(0.0))
                 d4.record(rfp, rip, 0, False, f4)
                 d4.record(rfp, rip, 1, True, f4)
@@ -153,6 +160,13 @@ def test_engine_workspace_words() raises:
     # lane pkpd-unify-1: the estimator's engine workspace is the engine's own count for two compartments
     require(pk_engine_words(PK_METHOD_MODAL, PK_ROUTE_IV, NLME_DOSE_N) == NLME_ENGINE_WORDS,
             "NLME_ENGINE_WORDS matches pk_engine_words(PK_METHOD_MODAL, ., 2)")
+    # lane w802: the X variant's words are the engine's PK_METHOD_MODAL_X count; the X False layout is the one it
+    # was before the lane (224 number words after the engine's and the dose modifiers')
+    require(pk_engine_words(PK_METHOD_MODAL_X, PK_ROUTE_IV, NLME_DOSE_N) == NLME_ENGINE_WORDS_X,
+            "NLME_ENGINE_WORDS_X matches pk_engine_words(PK_METHOD_MODAL_X, ., 2)")
+    require(HdWords[False].WORDS == HdLayout.WORDS and HdLayout.J == 224 and HdWords[False].EW == NLME_ENGINE_WORDS,
+            "the X False layout is HdLayout, 224 number words")
+    require(HdWords[True].EW == NLME_ENGINE_WORDS_X and HdWords[True].J == 360, "the X layout's words")
 
 
 def test_one_compartment_bolus_jet() raises:
@@ -455,7 +469,7 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
     var foi = _host_ofv(_one_eta(METHOD_FOCEI), pop)
     var rec = pop.records(MODEL_ONE_CMT, True)
     var phi = _phi32(req.phi)
-    var s = pas_spec(NI(unsafe_from_address=Int(req.spec.unsafe_ptr())), NF(unsafe_from_address=Int(req.fs.unsafe_ptr())))
+    var s = pas_spec[False](NI(unsafe_from_address=Int(req.spec.unsafe_ptr())), NF(unsafe_from_address=Int(req.fs.unsafe_ptr())))
     var php = NF(unsafe_from_address=Int(phi.unsafe_ptr()))
     var rf = NF(unsafe_from_address=Int(rec.rf.unsafe_ptr()))
     var ri = NI(unsafe_from_address=Int(rec.ri.unsafe_ptr()))
@@ -483,7 +497,7 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
             var ec = Vec8(0.0)
             ec[0] = Float32(-2.0 + 0.05 * Float64(c))
             var cc = CSum(Float32(0.0), Float32(0.0))
-            var lcv = Float64(pas_eval(s, par, ec, EV_INT, 0, Vec8(0.0), False, rf, ri, r0, r1, scr, scr, ar, cc).l)
+            var lcv = Float64(pas_eval[False](s, par, ec, EV_INT, 0, Vec8(0.0), False, rf, ri, r0, r1, scr, scr, ar, cc).l)
             if (lcv - lcv) == 0.0 and lcv < best:
                 best = lcv
                 centre = Float64(ec[0])
@@ -496,7 +510,7 @@ def test_laplace_closer_than_focei_to_the_exact_marginal() raises:
             var e = Vec8(0.0)
             e[0] = Float32(lo + step * Float64(g))
             var lc = CSum(Float32(0.0), Float32(0.0))
-            var l = Float64(pas_eval(s, par, e, EV_INT, 0, Vec8(0.0), False, rf, ri, r0, r1, scr, scr, ar, lc).l)
+            var l = Float64(pas_eval[False](s, par, e, EV_INT, 0, Vec8(0.0), False, rf, ri, r0, r1, scr, scr, ar, lc).l)
             # a grid point where float32 l overflows (far in the tail) has no density: weight zero
             if not ((l - l) == 0.0):
                 l = Float64(1e300)
@@ -891,7 +905,7 @@ def test_steady_state_infusion_record() raises:
     pv[0] = 2.0
     pv[1] = 20.0
     for t in [0.0, 5.0]:
-        var f = _one_dose[True](MODEL_ONE_CMT, False, pv, Float32(0.0), Float32(6.0), 1, Float32(0.0), Float32(t))
+        var f = _one_dose[True, MK, True](MODEL_ONE_CMT, False, pv, Float32(0.0), Float32(6.0), 1, Float32(0.0), Float32(t))
         var c = 3.0 * exp(-0.1 * t)
         require(_close(Float64(f.v), c, 1e-5), "steady-state infusion at " + String(t) + ": " + String(f.v))
         require(_close(Float64(f.d[0]), c * (-0.5 - t / 20.0), 1e-4), "dC/dCL at " + String(t))
@@ -899,7 +913,7 @@ def test_steady_state_infusion_record() raises:
         var s = 0.5 + t / 20.0
         require(_close(Float64(f.h[0]), c * (s * s + 0.25), 1e-3), "d2C/dCL2 at " + String(t))
     # SS 2 adds it to what is there: nothing was there, so the same 3
-    var added = _one_dose[False](MODEL_ONE_CMT, False, pv, Float32(0.0), Float32(6.0), 2, Float32(0.0), Float32(0.0))
+    var added = _one_dose[False, MK, True](MODEL_ONE_CMT, False, pv, Float32(0.0), Float32(6.0), 2, Float32(0.0), Float32(0.0))
     require(_close(Float64(added.v), 3.0, 1e-5), "SS 2 on an empty subject: " + String(added.v))
     # two compartments, CL 2, V1 10, Q 3, V2 30 (k10 0.2, k12 0.3, k21 0.1), RATE 4: A1 = R / k10 = 20, so
     # C = 2 = R / CL at the record; after it A1 = c1 e^(-a t) + c2 e^(-b t), a and b the roots of
@@ -914,7 +928,7 @@ def test_steady_state_infusion_record() raises:
     var c1 = (4.0 - 20.0 * be) / (al - be)
     var c2 = 20.0 - c1
     for t in [0.0, 5.0]:
-        var g = _one_dose[False](MODEL_TWO_CMT, False, p2, Float32(0.0), Float32(4.0), 1, Float32(0.0), Float32(t)).v
+        var g = _one_dose[False, MK, True](MODEL_TWO_CMT, False, p2, Float32(0.0), Float32(4.0), 1, Float32(0.0), Float32(t)).v
         var want = (c1 * exp(-al * t) + c2 * exp(-be * t)) / 10.0
         require(_close(Float64(g), want, 2e-5), "two compartments at " + String(t) + ": " + String(g) + " vs "
                 + String(want))
@@ -1034,7 +1048,7 @@ def _dose_case[S: Bool](what: String, model: Int, p: List[Float64], alag_k: Int,
     var pv = SIMD[DType.float32, 8](0.0)
     for k in range(n):
         pv[k] = Float32(p[k])
-    var got = _one_dose[S, MKX](model, True, pv, Float32(100.0), Float32(rate), ss, Float32(ii), Float32(t), alag_k,
+    var got = _one_dose[S, MKX, True](model, True, pv, Float32(100.0), Float32(rate), ss, Float32(ii), Float32(t), alag_k,
                                 f_k, r_k, d_k, n - model_params(model))
     var want = _ref_dose(oral, p, alag_k, f_k, r_k, d_k, rate, ss, ii, t)
     require(_close(Float64(got.v), want, 5e-5), what + ": " + String(got.v) + " vs " + String(want))
@@ -1136,7 +1150,7 @@ def test_steady_state_infusion_under_estimated_dose_parameters() raises:
     pv[1] = 20.0
     pv[2] = 0.8
     pv[3] = 25.0
-    var g = _one_dose[False, MKX](MODEL_ONE_CMT, True, pv, Float32(0.0), Float32(-1.0), 1, Float32(0.0),
+    var g = _one_dose[False, MKX, True](MODEL_ONE_CMT, True, pv, Float32(0.0), Float32(-1.0), 1, Float32(0.0),
                                   Float32(5.0), -1, 2, 3, -1, 2)
     var c = 0.8 * 25.0 / 2.0 * exp(-0.5)
     require(_close(Float64(g.v), c, 5e-5), "F1 R1 / CL: " + String(g.v) + " vs " + String(c))
@@ -1148,7 +1162,7 @@ def test_steady_state_infusion_under_estimated_dose_parameters() raises:
     pl[0] = 2.0
     pl[1] = 20.0
     pl[2] = 0.5
-    var l = _one_dose[False, MKX](MODEL_ONE_CMT, True, pl, Float32(0.0), Float32(6.0), 1, Float32(0.0),
+    var l = _one_dose[False, MKX, True](MODEL_ONE_CMT, True, pl, Float32(0.0), Float32(6.0), 1, Float32(0.0),
                                   Float32(5.0), 2, -1, -1, -1, 1)
     var cl = 3.0 * exp(-0.5)
     require(_close(Float64(l.v), cl, 5e-5), "under a lag: " + String(l.v) + " vs " + String(cl))
@@ -1165,7 +1179,7 @@ def test_steady_state_bolus_under_lag_and_bioavailability() raises:
     pv[1] = 20.0
     pv[2] = 0.5
     pv[3] = 0.8
-    var b = _one_dose[False, MKX](MODEL_ONE_CMT, True, pv, Float32(100.0), Float32(0.0), 1, Float32(12.0),
+    var b = _one_dose[False, MKX, True](MODEL_ONE_CMT, True, pv, Float32(100.0), Float32(0.0), 1, Float32(12.0),
                                   Float32(3.0), 2, 3, -1, -1, 2)
     var c = 0.8 * 100.0 / 20.0 * exp(-0.25) / (1.0 - exp(-1.2))
     require(_close(Float64(b.v), c, 5e-5), "steady-state bolus under a lag: " + String(b.v) + " vs " + String(c))

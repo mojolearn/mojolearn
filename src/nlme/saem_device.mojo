@@ -22,6 +22,10 @@ from core.neural_context import process_ctx
 from nlme.layout import MK, MQ, OUT_STRIDE, OUT_LO, RF_STRIDE, RI_STRIDE, SP_Q
 from nlme.reduce import red_chunks
 from nlme.records import NlmeRecords
+from nlme.arith import is_over32
+from nlme.driver import saem_queue_refusal
+from nlme.saem import SA_RADD
+from core.nan_canon import nan_f64  # the one float64 NaN word, a constant
 from nlme.spec import spec_read, NF, NI
 from nlme.device_backend import _NLME_CTX_SLOT, NLME_TPB, nlme_cross_kernel, nlme_device_sums
 from nlme.passes_columns import pas_thread_arena, PasLocalWords
@@ -180,16 +184,19 @@ struct SaemDevice[K: Int = MK, X: Bool = False](SaemBackend):
     #: (nlme/passes_columns.mojo `PasLocalWords`)
     var d_arena: DeviceBuffer[DType.float32]
     var arena_cap: Int
+    var h_ids: List[Float32]   # lane w802, the X variant: the subjects' IDs, for `mcmc`'s refusal (else empty)
 
     def __init__(out self, var spec: List[Int32], var fs: List[Float32], var sw: List[Int32], n_sub: Int, ncov: Int,
                  p: Int, var bmask: List[Float32], n_chain: Int, seed_m: UInt64, seed_is: UInt64,
                  var d_rf: DeviceBuffer[DType.float32], var d_ri: DeviceBuffer[DType.int32],
-                 var d_off: DeviceBuffer[DType.int32], var d_cov: DeviceBuffer[DType.float32]) raises:
+                 var d_off: DeviceBuffer[DType.int32], var d_cov: DeviceBuffer[DType.float32],
+                 var ids: List[Float32]) raises:
         """`d_rf` .. `d_cov`: handles onto the records the fit's FOCEI device backend uploaded (lane devices-gaps-b:
         the records were uploaded twice per SAEM fit, once per backend); both backends run on the one nlme
         context, so its queue orders that upload before every launch here."""
         var ctx = process_ctx[_NLME_CTX_SLOT]()
         self.q = Int(spec[SP_Q])
+        self.h_ids = ids^
         self.n_sub = n_sub
         self.n_chain = n_chain
         self.n_units = n_chain * n_sub
@@ -328,7 +335,23 @@ struct SaemDevice[K: Int = MK, X: Bool = False](SaemBackend):
             grid_dim=(_blocks(self.n_units), 1, 1), block_dim=(NLME_TPB, 1, 1),
         )
         var src: NF = self.d_st.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        return self._sums(src, self.n_units, SA_STRIDE, SA_COLS, -1)
+        var sums = self._sums(src, self.n_units, SA_STRIDE, SA_COLS, -1)
+        comptime if Self.X:
+            # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`; the X variant alone; nlme/saem_host.mojo
+            # `mcmc` has the note): one compare of a sum this step read anyway; the units' words are downloaded
+            # only to name the subject in the refusal
+            if is_over32(sums[SA_RADD]):
+                var rows = List[Float32](length=max(1, self.n_units * SA_STRIDE), fill=Float32(0.0))
+                self.ctx.enqueue_copy(dst_ptr=rows.unsafe_ptr(), src_buf=self.d_st)
+                self.ctx.synchronize()
+                var who = nan_f64()
+                for u in range(self.n_units):  # driver-loop: over the units' words (the refusal's path, once)
+                    if is_over32(rows[u * SA_STRIDE + SA_RADD]):
+                        if u % self.n_sub < len(self.h_ids):
+                            who = Float64(self.h_ids[u % self.n_sub])
+                        break
+                raise Error(saem_queue_refusal(it, who))
+        return sums^
 
     def evaluate(mut self, phi: List[Float32], want_grad: Bool) raises -> List[Float32]:
         self._upload(phi)

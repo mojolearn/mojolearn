@@ -26,7 +26,7 @@ from nlme.layout import (
     MODEL_THREE_CMT_ORAL, MODEL_ONE_CMT_RATE, MODEL_ONE_CMT_ORAL_RATE, MODEL_TWO_CMT_RATE, MODEL_TWO_CMT_ORAL_RATE,
     MODEL_THREE_CMT_RATE, MODEL_THREE_CMT_ORAL_RATE, MODEL_ONE_CMT_KCL, MODEL_ONE_CMT_ORAL_KCL, METHOD_FOCEI,
     METHOD_SAEM, ERROR_PROPORTIONAL, METHOD_FO, METHOD_FOCE, METHOD_LAPLACE, ERROR_COMBINED, ERROR_COMBINED1, MKX,
-    SP_EXT, SP_ALAG_K, SP_F_K, SP_R_K, SP_D_K, DG_STRIDE, DG_PRED,
+    SP_EXT, SP_ALAG_K, SP_F_K, SP_R_K, SP_D_K, DG_STRIDE, DG_PRED, NLME_OBJ_BOTH,
 )
 from nlme.records import NlmeRecordInput, NlmeRecords, nlme_records
 from nlme.arith import is_over32
@@ -414,7 +414,7 @@ def test_infusion_into_the_depot_under_lag_and_bioavailability() raises:
     # on = min(s, 1.6), off = s - on, s the time since the lag
     var req = nlme_request(_oral_dose_settings(METHOD_FOCEI, ERROR_PROPORTIONAL))
     var pop = Population(2, Float32(100.0), Float32(50.0), Float32(1.0))
-    var be = NlmeHost[MKX](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, False), req.sh.q,
+    var be = NlmeHost[MKX, NLME_OBJ_BOTH, True](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, False), req.sh.q,
                            req.sh.p)
     var dg = be.diagnostics(_phi32(req.phi), False, False)
     var ka = Float64(1.2)
@@ -456,15 +456,15 @@ def test_modelled_duration_and_rate_gradients() raises:
         require(truth.spec[SP_EXT] == Int32(1) and truth.spec[SP_R_K] == Int32(-1 if duration else 5)
                 and truth.spec[SP_D_K] == Int32(5 if duration else -1), "the dose parameters' words")
         var pop = Population(12, Float32(100.0), rate, Float32(1.0))
-        var sim = NlmeHost[MKX](truth.spec.copy(), truth.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, False),
-                                truth.sh.q, truth.sh.p)
+        var sim = NlmeHost[MKX, NLME_OBJ_BOTH, True](truth.spec.copy(), truth.fs.copy(),
+                                                     pop.records(MODEL_ONE_CMT_ORAL, False), truth.sh.q, truth.sh.p)
         simulate_into(sim, pop, truth, UInt64(23))
         var methods: List[Int] = [METHOD_FOCEI]
         methods.append(METHOD_LAPLACE)
         for method in methods:
             var req = nlme_request(_modelled_settings(method, duration))
-            var be = NlmeHost[MKX](req.spec.copy(), req.fs.copy(), pop.records(MODEL_ONE_CMT_ORAL, True), req.sh.q,
-                                   req.sh.p)
+            var be = NlmeHost[MKX, NLME_OBJ_BOTH, True](req.spec.copy(), req.fs.copy(),
+                                                        pop.records(MODEL_ONE_CMT_ORAL, True), req.sh.q, req.sh.p)
             gradient_case(be, req, 1e-2, 5e-2, ("D1" if duration else "R1") + " with ALAG1 and F1, method "
                           + String(method))
 
@@ -540,7 +540,8 @@ def test_queue_overflow_by_a_parameter_is_named() raises:
         var st = _modelled_settings(method, True)
         st.theta[5] = 400.0
         var req = nlme_request(st)
-        var be = NlmeHost[MKX](req.spec.copy(), req.fs.copy(), _addl_records(Float32(40.0)), req.sh.q, req.sh.p)
+        var be = NlmeHost[MKX, NLME_OBJ_BOTH, True](req.spec.copy(), req.fs.copy(), _addl_records(Float32(40.0)),
+                                                    req.sh.q, req.sh.p)
         require(be.overflow_id() != be.overflow_id(), "no subject named before an evaluation")
         var sums = be.evaluate(_phi32(req.phi), False)
         require(is_over32(sums[0]), "method " + String(method) + ": the sum is the overflow word, got "
@@ -556,7 +557,8 @@ def test_queue_overflow_by_a_parameter_is_named() raises:
                 and text.find("D1") >= 0, "method " + String(method) + ": the refusal names the subject and the "
                 + "cause: " + text)
         var fine = nlme_request(_modelled_settings(method, True))
-        var ok = NlmeHost[MKX](fine.spec.copy(), fine.fs.copy(), _addl_records(Float32(40.0)), fine.sh.q, fine.sh.p)
+        var ok = NlmeHost[MKX, NLME_OBJ_BOTH, True](fine.spec.copy(), fine.fs.copy(), _addl_records(Float32(40.0)),
+                                                    fine.sh.q, fine.sh.p)
         var good = ok.evaluate(_phi32(fine.phi), False)
         require(_finite(Float64(good[0])) and ok.overflow_id() != ok.overflow_id(), "method " + String(method)
                 + ": D1 1.5 gives a finite objective and names nobody, got " + String(good[0]))
