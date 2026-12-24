@@ -1,226 +1,662 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE FORMS AND TREES OF scipy.sparse.csgraph (lane w804, 2026-12-23): the conversions between a dense, a masked and a
-sparse graph, the tree of a list of predecessors, distances along given predecessors, the matching of most edges in a
-bipartite graph (Hopcroft and Karp) and the K shortest loopless paths (Yen). Weights are float64, the numbers the caller
-gave.
+"""THE FORMS AND TREES OF scipy.sparse.csgraph (lane w804, 2026-12-23; both columns: lane w809): the conversions between a
+dense, a masked and a sparse graph, the tree of a list of predecessors, distances along given predecessors, and the K
+shortest loopless paths (Yen). Weights are float64, the numbers the caller gave, held as 64-bit words
+(core/d64_words.mojo: Apple's GPU has no float64), so a sum is IEEE's on every column. (The matching of most pairs is
+x_neighbors/csgraph_match.mojo's.)
 
-WHERE. On the host in every library: a conversion is one pass over the entries, a matching's phase and Yen's candidates
-each follow from the ones before. A GPU library says so in the call's notice (x_neighbors/graph_fn_entry.mojo). Ties are
-fixed: the lowest node, and of paths of one length the one whose nodes come first.
+ONE BODY. `form_item[STEP]` is one node, one row, one cell or one (path, node) of a step. The CPU column runs the items
+over its cores, a GPU column one thread each, and one driver issues the steps with the same decisions. An item writes
+its own words, or takes an atomic integer minimum, and reads what earlier steps left, so both columns give the same
+answer. What stays with the caller's thread is what the call is packed with (the graph's entries brought together by row,
+the answer's rows) and the choice of the next path among a few candidates.
 
-CARE: once per call; no allocation inside a node's or an arc's step but a list's own growth. No state."""
-from core.host_parallel import host_parallelize
-from core.sparse_typed import SparseTriples64
+YEN'S SEARCHES. Each next path leaves the one found last at one of its nodes, and the searches from its nodes do not
+depend on each other: they run side by side, each in rounds, every node taking in a round the least over the nodes before
+it (Bellman and Ford's order; the lowest node on a tie, and an equal length never replaces the one held). That also
+serves negative weights, as long as no cycle is negative.
+
+CARE: once per call; no allocation, copy or call inside an item. No state."""
+from std.atomic import Atomic
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.d64_words import D64_INF, D64_ONE, D64_SIGN, D64_ZERO, dadd, deq, disnan, dlt, dv, dw
+from core.host_column import host_items
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.sparse_typed import SparseTriples64, group_stable
+from core.transfer import transfer_download_list, transfer_upload_into, transfer_upload_list
 from x_decomp.graph_cells import SP_NO_PRED
+from x_neighbors.csgraph_run import CSG_LVL_UNSET, CSG_TPB, _blocks, _cycle_refused, _dev_ctx, _dev_scan, _dev_word, _gid, _I32P
 
+comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
 comptime _FAR = Float64.MAX * Float64(2)
+
+comptime FORM_TREE = 0  # a node: the least weight from its predecessor to it
+comptime FORM_ROW = 1  # a row of the table: the least weight stored to each node, infinite where there is none
+comptime FORM_BOTH = 2  # a cell of the table: the lesser of the two directions
+comptime FORM_DENSE = 3  # a cell: null_value for an infinite one
+comptime FORM_MASKED = 4  # a cell: 0 and its mask for an infinite one
+comptime FORM_ALONG = 5  # a cell: the length of the way that the predecessors name
+comptime FORM_NULLS = 6  # a cell of a dense graph: whether it is no edge
+comptime FORM_COUNT = 7  # a row of a dense graph: how many edges
+comptime FORM_GATHER = 8  # a row of a dense graph: its edges
+comptime WAY_START = 9  # a node of a search: 0 at its start, else infinite
+comptime WAY_ROUND = 10  # a node of a search: the least over the nodes before it
+
+# the first int32 words: two words that a step lowers to a node's number, then the caller's flags
+comptime WORD_RANGE = 0  # a predecessor that is no node, or a row that does not lead back to its source
+comptime WORD_FOUND = 1  # an edge that is not there; a negative weight; a node that a round moved
+comptime FLAG_DIRECTED = 2
+comptime FLAG_ONES = 3  # every weight 1
+comptime FLAG_NAN = 4  # a NaN is no edge
+comptime FLAG_INF = 5  # an infinite entry is no edge
+comptime FORM_WORDS = 6
+
+
+# ---------------------------------------------------------------- the graph as the caller gave it
 
 
 struct Arcs(Movable):
     """A graph's arcs by row: offsets, the nodes they lead to, their weights, each row in stored order."""
     var n: Int
-    var starts: List[Int]
+    var starts: List[Int32]
     var to: List[Int32]
     var weights: List[Float64]
 
     def __init__(out self, n: Int):
         self.n = n
-        self.starts = List[Int](length=n + 1, fill=0)
+        self.starts = List[Int32](length=n + 1, fill=Int32(0))
         self.to = List[Int32]()
         self.weights = List[Float64]()
 
 
-def arcs_of(given: SparseTriples64, n: Int, dense: Bool, turned: Bool = False) -> Arcs:
-    """The entries by row (`turned`: by column); of a dense graph an infinite entry or a NaN is no arc."""
+def _by_row(n: Int, rows: List[Int32], cols: List[Int32], vals: List[Float64]) raises -> Arcs:
+    """The entries brought together by row, each row's in the order given."""
     var got = Arcs(n)
-    var count = len(given.vals)
-    var kept = List[Int](capacity=count)
-    for e in range(count):  # small-loop(one test per entry, once per call)
-        var v = given.vals[e]
-        if not dense or v - v == 0.0:
-            kept.append(e)
-            var u = Int(given.cols[e] if turned else given.rows[e])
-            got.starts[u + 1] += 1
-    for u in range(n):  # small-loop(one sum per row)
-        got.starts[u + 1] += got.starts[u]
-    var at = got.starts.copy()
-    got.to = List[Int32](length=len(kept), fill=Int32(0))
-    got.weights = List[Float64](length=len(kept), fill=0.0)
-    for k in range(len(kept)):  # small-loop(one move per entry)
-        var e = kept[k]
-        var u = Int(given.cols[e] if turned else given.rows[e])
-        got.to[at[u]] = given.rows[e] if turned else given.cols[e]
-        got.weights[at[u]] = given.vals[e]
-        at[u] += 1
+    var count = len(rows)
+    if count == 0:
+        return got^
+    var order = List[Int32]()
+    group_stable(n, n, rows, cols, got.starts, order)
+    got.to = List[Int32](length=count, fill=Int32(0))
+    got.weights = List[Float64](length=count, fill=0.0)
+    var pt = got.to.unsafe_ptr()
+    var pw = got.weights.unsafe_ptr()
+
+    def take(k: Int) {imm order, imm cols, imm vals, imm pt, imm pw}:
+        var e = Int(order[k])
+        pt[k] = cols[e]
+        pw[k] = vals[e]
+
+    host_items(take, count, 2 * count)
     return got^
 
 
-def weight_table(g: Arcs, directed: Bool) -> List[Float64]:
-    """n x n: the least weight stored from u to v (undirected: in either direction), infinite where there is none."""
+def arcs_of(given: SparseTriples64, n: Int, dense: Bool) raises -> Arcs:
+    """The entries by row; of a dense graph an infinite entry or a NaN is no arc."""
+    if not dense:
+        return _by_row(n, given.rows, given.cols, given.vals)
+    var kept = SparseTriples64()
+    for e in range(len(given.vals)):  # small-loop(one test per entry of a dense graph, once per call)
+        var v = given.vals[e]
+        if v - v == 0.0:
+            kept.rows.append(given.rows[e])
+            kept.cols.append(given.cols[e])
+            kept.vals.append(v)
+    return _by_row(n, kept.rows, kept.cols, kept.vals)
+
+
+# ---------------------------------------------------------------- the arrays
+
+
+struct FormAt(Copyable, Movable):
+    """Where each array stands in the two arenas. int32: the words above, the arcs' offsets (n + 1) and nodes (m), `c` cells
+    (predecessors or a mask), then for `s` searches of n nodes the nodes shut, the nodes the first step may not take and
+    the node before each, and the searches' starts. Words of float64: null_value, the arcs' weights (m), the table (b), and
+    from `dist` on the answer."""
+    var n: Int
+    var starts: Int
+    var to: Int
+    var cells: Int
+    var shut: Int
+    var closed: Int
+    var before: Int
+    var origin: Int
+    var ints: Int
+    var weights: Int
+    var table: Int
+    var dist: Int
+    var s: Int
+
+    @always_inline
+    def __init__(out self, n: Int, m: Int, c: Int, b: Int, s: Int):
+        self.n = n
+        self.starts = FORM_WORDS
+        self.to = self.starts + n + 1
+        self.cells = self.to + m
+        self.shut = self.cells + c
+        self.closed = self.shut + s * n
+        self.before = self.closed + s * n
+        self.origin = self.before + s * n
+        self.ints = self.origin + s
+        self.weights = 1
+        self.table = 1 + m
+        self.dist = self.table + b
+        self.s = s
+
+
+# ---------------------------------------------------------------- the items
+
+
+@always_inline
+def _endless(w: UInt64) -> Bool:
+    return (w & ~D64_SIGN) == D64_INF
+
+
+@always_inline
+def _least_arc[oi: MutOrigin, ob: MutOrigin, //](
+    u: Int, v: Int, at: FormAt, i32: MutPointer[Int32, oi], big: MutPointer[UInt64, ob], mut least: UInt64, mut met: Bool
+):
+    """`least` the least of itself (when `met`) and the weights stored from u to v, an infinite one included."""
+    for e in range(Int(i32.unsafe_load(at.starts + u)), Int(i32.unsafe_load(at.starts + u + 1))):  # u's arcs
+        if Int(i32.unsafe_load(at.to + e)) == v and (not met or dlt(big.unsafe_load(at.weights + e), least)):
+            least = big.unsafe_load(at.weights + e)
+            met = True
+
+
+@always_inline
+def form_item[oi: MutOrigin, ob: MutOrigin, //, STEP: Int](
+    t: Int, at: FormAt, phase: Int, i32: MutPointer[Int32, oi], big: MutPointer[UInt64, ob]
+):
+    """Item t of a step (the words above)."""
+    var n = at.n
+    comptime if STEP == FORM_TREE:
+        var p = Int(i32.unsafe_load(at.cells + t))
+        if p < 0:
+            return
+        if p >= n:
+            _ = Atomic.min(i32.unsafe_offset(WORD_RANGE), Int32(t))
+            return
+        var least = D64_ZERO
+        var met = False
+        _least_arc(p, t, at, i32, big, least, met)
+        if i32.unsafe_load(FLAG_DIRECTED) == 0:
+            _least_arc(t, p, at, i32, big, least, met)
+        if not met:
+            _ = Atomic.min(i32.unsafe_offset(WORD_FOUND), Int32(t))
+        big.unsafe_store(at.dist + t, least)
+    elif STEP == FORM_ROW:
+        for v in range(n):  # the row's cells
+            big.unsafe_store(at.table + t * n + v, D64_INF)
+        for e in range(Int(i32.unsafe_load(at.starts + t)), Int(i32.unsafe_load(at.starts + t + 1))):  # its arcs
+            var cell = at.table + t * n + Int(i32.unsafe_load(at.to + e))
+            var w = D64_ONE if i32.unsafe_load(FLAG_ONES) != 0 else big.unsafe_load(at.weights + e)
+            if dlt(w, big.unsafe_load(cell)):
+                big.unsafe_store(cell, w)
+            if dlt(w, D64_ZERO):
+                _ = Atomic.min(i32.unsafe_offset(WORD_FOUND), Int32(t))
+    elif STEP == FORM_BOTH:
+        var u = t // n
+        var v = t - u * n
+        if u < v:  # the pair's two cells, written by one item
+            var a = big.unsafe_load(at.table + t)
+            var b = big.unsafe_load(at.table + v * n + u)
+            var least = b if dlt(b, a) else a
+            big.unsafe_store(at.table + t, least)
+            big.unsafe_store(at.table + v * n + u, least)
+    elif STEP == FORM_DENSE:
+        if _endless(big.unsafe_load(at.table + t)):
+            big.unsafe_store(at.table + t, big.unsafe_load(0))
+    elif STEP == FORM_MASKED:
+        if _endless(big.unsafe_load(at.table + t)):
+            big.unsafe_store(at.table + t, D64_ZERO)
+            i32.unsafe_store(at.cells + t, Int32(1))
+    elif STEP == FORM_ALONG:
+        var i = t // n
+        var total = D64_ZERO
+        var v = t - i * n
+        var steps = 0
+        while v != i:  # the way back to the source
+            var p = Int(i32.unsafe_load(at.cells + i * n + v))
+            if p < 0:
+                total = big.unsafe_load(0)
+                break
+            if p >= n or steps >= n:
+                _ = Atomic.min(i32.unsafe_offset(WORD_RANGE), Int32(i))
+                break
+            total = dadd(total, big.unsafe_load(at.table + p * n + v))
+            v = p
+            steps += 1
+        big.unsafe_store(at.dist + t, total)
+    elif STEP == FORM_NULLS:
+        var x = big.unsafe_load(at.table + t)
+        if deq(x, big.unsafe_load(0)) or (disnan(x) and i32.unsafe_load(FLAG_NAN) != 0) or (
+                _endless(x) and i32.unsafe_load(FLAG_INF) != 0):
+            i32.unsafe_store(at.cells + t, Int32(1))
+    elif STEP == FORM_COUNT:
+        var kept = 0
+        for v in range(n):  # the row's cells
+            if i32.unsafe_load(at.cells + t * n + v) == 0:
+                kept += 1
+        i32.unsafe_store(at.starts + t, Int32(kept))
+    elif STEP == FORM_GATHER:
+        var e = Int(i32.unsafe_load(at.starts + t))
+        for v in range(n):  # the row's cells
+            if i32.unsafe_load(at.cells + t * n + v) == 0:
+                i32.unsafe_store(at.to + e, Int32(v))
+                big.unsafe_store(at.weights + e, big.unsafe_load(at.table + t * n + v))
+                e += 1
+    elif STEP == WAY_START:
+        var k = t // n
+        var start = Int(i32.unsafe_load(at.origin + k))
+        big.unsafe_store(at.dist + t, D64_ZERO if start < 0 or t - k * n == start else D64_INF)
+        i32.unsafe_store(at.before + t, Int32(-1))
+    else:
+        comptime assert STEP == WAY_ROUND
+        var k = t // n
+        var v = t - k * n
+        var start = Int(i32.unsafe_load(at.origin + k))
+        var held = at.dist + phase * at.s * n
+        var least = big.unsafe_load(held + t)
+        var by = -1
+        if v != start and i32.unsafe_load(at.shut + t) == 0:
+            for u in range(n):  # the nodes before it
+                var d = big.unsafe_load(held + k * n + u)
+                var w = big.unsafe_load(at.table + u * n + v)
+                if d == D64_INF or w == D64_INF or (u == start and i32.unsafe_load(at.closed + t) != 0):
+                    continue
+                var reach = dadd(d, w)
+                if dlt(reach, least):
+                    least = reach
+                    by = u
+        big.unsafe_store(at.dist + (1 - phase) * at.s * n + t, least)
+        if by >= 0:
+            i32.unsafe_store(at.before + t, Int32(by))
+            _ = Atomic.min(i32.unsafe_offset(WORD_FOUND), Int32(v))
+
+
+def form_kernel[STEP: Int](
+    count: Int64, n: Int32, m: Int64, c: Int64, b: Int64, s: Int32, phase: Int32, i32: _I32P, big: _U64P
+):
+    var t = _gid()
+    if t < Int(count):
+        form_item[STEP](t, FormAt(Int(n), Int(m), Int(c), Int(b), Int(s)), Int(phase), i32, big)
+
+
+# ---------------------------------------------------------------- where the steps run
+
+
+struct _Laid(Movable):
+    """The two arenas as the host fills them, and the sizes they were made of."""
+    var n: Int
+    var m: Int
+    var c: Int
+    var b: Int
+    var s: Int
+    var at: FormAt
+    var i32: List[Int32]
+    var big: List[UInt64]
+
+    def __init__(out self, n: Int, m: Int, c: Int, b: Int, s: Int, answer: Int):
+        self.n = n
+        self.m = m
+        self.c = c
+        self.b = b
+        self.s = s
+        self.at = FormAt(n, m, c, b, s)
+        self.i32 = List[Int32](length=self.at.ints, fill=Int32(0))
+        self.big = List[UInt64](length=self.at.dist + answer, fill=D64_ZERO)
+
+    def arcs(mut self, g: Arcs):
+        """The graph's arcs into their places."""
+        for u in range(self.n + 1):  # small-loop(one word per row, once per call)
+            self.i32[self.at.starts + u] = g.starts[u]
+        var pi = self.i32.unsafe_ptr()
+        var pb = self.big.unsafe_ptr()
+        var to = self.at.to
+        var weights = self.at.weights
+
+        def one(e: Int) {imm g, imm pi, imm pb, imm to, imm weights}:
+            pi[to + e] = g.to[e]
+            pb[weights + e] = dw(g.weights[e])
+
+        host_items(one, len(g.to), 2 * len(g.to))
+
+    def cells(mut self, given: List[Int32]):
+        for k in range(len(given)):  # small-loop(one word per cell, once per call)
+            self.i32[self.at.cells + k] = given[k]
+
+
+trait FormExec:
+    """Where the steps run."""
+
+    def run[STEP: Int](mut self, count: Int, phase: Int, work: Int) raises:
+        """The step's items 0 .. count - 1, about `work` operations in all."""
+        ...
+
+    def clear(mut self) raises:
+        """The two step words to 'none'."""
+        ...
+
+    def word(mut self, which: Int) raises -> Int:
+        """The lowest number a step since `clear` left in a step word; CSG_LVL_UNSET when none did."""
+        ...
+
+    def offsets(mut self) raises -> Int:
+        """The n counts at `starts` into n + 1 offsets; their total."""
+        ...
+
+    def put(mut self, at: Int, given: List[Int32]) raises:
+        ...
+
+    def ints(mut self, at: Int, count: Int) raises -> List[Int32]:
+        ...
+
+    def numbers(mut self, at: Int, count: Int) raises -> List[Float64]:
+        ...
+
+
+struct _FormHost(FormExec, Movable):
+    var laid: _Laid
+
+    def __init__(out self, var laid: _Laid):
+        self.laid = laid^
+
+    def run[STEP: Int](mut self, count: Int, phase: Int, work: Int) raises:
+        var pi = self.laid.i32.unsafe_ptr()
+        var pb = self.laid.big.unsafe_ptr()
+        var at = self.laid.at.copy()
+
+        def one(t: Int) {imm at, imm phase, imm pi, imm pb}:
+            form_item[STEP](t, at, phase, pi, pb)
+
+        host_items(one, count, work)
+
+    def clear(mut self) raises:
+        self.laid.i32[WORD_RANGE] = CSG_LVL_UNSET
+        self.laid.i32[WORD_FOUND] = CSG_LVL_UNSET
+
+    def word(mut self, which: Int) raises -> Int:
+        return Int(self.laid.i32[which])
+
+    def offsets(mut self) raises -> Int:
+        var run = 0
+        for u in range(self.laid.n + 1):  # the running sum (serial by nature on the host)
+            var here = Int(self.laid.i32[self.laid.at.starts + u]) if u < self.laid.n else 0
+            self.laid.i32[self.laid.at.starts + u] = Int32(run)
+            run += here
+        return run
+
+    def put(mut self, at: Int, given: List[Int32]) raises:
+        for k in range(len(given)):  # small-loop(one word each)
+            self.laid.i32[at + k] = given[k]
+
+    def ints(mut self, at: Int, count: Int) raises -> List[Int32]:
+        var got = List[Int32](capacity=count)
+        for k in range(count):  # small-loop(the answer's words)
+            got.append(self.laid.i32[at + k])
+        return got^
+
+    def numbers(mut self, at: Int, count: Int) raises -> List[Float64]:
+        var got = List[Float64](capacity=count)
+        for k in range(count):  # small-loop(the answer's words)
+            got.append(dv(self.laid.big[at + k]))
+        return got^
+
+
+struct _FormDevice(FormExec, Movable):
+    var ctx: DeviceContext
+    var n: Int
+    var m: Int
+    var c: Int
+    var b: Int
+    var s: Int
+    var i32: DeviceBuffer[DType.int32]
+    var big: DeviceBuffer[DType.uint64]
+    var step_words: DeviceBuffer[DType.int32]  # a view of the int32 arena
+
+    def __init__(out self, laid: _Laid) raises:
+        var ctx = _dev_ctx()
+        var ints = transfer_upload_list[DType.int32](ctx, laid.i32, len(laid.i32), len(laid.i32))
+        self.step_words = ints.create_sub_buffer[DType.int32](WORD_RANGE, 2)
+        self.i32 = ints^
+        self.big = transfer_upload_list[DType.uint64](ctx, laid.big, len(laid.big), len(laid.big))
+        self.n = laid.n
+        self.m = laid.m
+        self.c = laid.c
+        self.b = laid.b
+        self.s = laid.s
+        self.ctx = ctx^
+
+    def run[STEP: Int](mut self, count: Int, phase: Int, work: Int) raises:
+        if count <= 0:
+            return
+        self.ctx.enqueue_function[form_kernel[STEP]](
+            Int64(count), Int32(self.n), Int64(self.m), Int64(self.c), Int64(self.b), Int32(self.s), Int32(phase),
+            self.i32.unsafe_ptr(), self.big.unsafe_ptr(), grid_dim=_blocks(count), block_dim=CSG_TPB)
+
+    def clear(mut self) raises:
+        self.ctx.enqueue_memset(self.step_words, CSG_LVL_UNSET)
+
+    def word(mut self, which: Int) raises -> Int:
+        return _dev_word(self.ctx, self.i32, which)
+
+    def offsets(mut self) raises -> Int:
+        var counts = self.i32.create_sub_buffer[DType.int32](FORM_WORDS, self.n)
+        var off = _dev_scan(self.ctx, counts, self.n)
+        var src = off.create_sub_buffer[DType.int32](0, self.n + 1)
+        var dst = self.i32.create_sub_buffer[DType.int32](FORM_WORDS, self.n + 1)
+        self.ctx.enqueue_copy(dst_buf=dst, src_buf=src)
+        var total = _dev_word(self.ctx, off, self.n)  # waits, past the copy
+        _ = src^
+        _ = dst^
+        _ = off^
+        _ = counts^
+        return total
+
+    def put(mut self, at: Int, given: List[Int32]) raises:
+        var view = self.i32.create_sub_buffer[DType.int32](at, len(given))
+        transfer_upload_into[DType.int32](self.ctx, view, given, len(given))
+
+    def ints(mut self, at: Int, count: Int) raises -> List[Int32]:
+        if count <= 0:
+            return List[Int32]()
+        var view = self.i32.create_sub_buffer[DType.int32](at, count)
+        return transfer_download_list[DType.int32](self.ctx, view, count)
+
+    def numbers(mut self, at: Int, count: Int) raises -> List[Float64]:
+        if count <= 0:
+            return List[Float64]()
+        var view = self.big.create_sub_buffer[DType.uint64](at, count)
+        var words = transfer_download_list[DType.uint64](self.ctx, view, count)
+        var got = List[Float64](capacity=count)
+        for k in range(count):  # small-loop(the answer's words)
+            got.append(dv(words[k]))
+        return got^
+
+
+# ---------------------------------------------------------------- the conversions
+
+
+struct DenseForm(Movable):
+    """An n x n graph and, where it was asked for, its mask (1: no edge)."""
+    var values: List[Float64]
+    var mask: List[Int32]
+
+    def __init__(out self, var values: List[Float64], var mask: List[Int32]):
+        self.values = values^
+        self.mask = mask^
+
+
+def _dense_steps[E: FormExec](mut e: E, at: FormAt, m: Int, masked: Bool) raises -> DenseForm:
+    var n = at.n
+    e.run[FORM_ROW](n, 0, n * n + m)
+    if masked:
+        e.run[FORM_MASKED](n * n, 0, n * n)
+        return DenseForm(e.numbers(at.table, n * n), e.ints(at.cells, n * n))
+    e.run[FORM_DENSE](n * n, 0, n * n)
+    return DenseForm(e.numbers(at.table, n * n), List[Int32]())
+
+
+def dense_form(g: Arcs, null_value: Float64, masked: Bool) raises -> DenseForm:
+    """`csgraph_to_dense` (null_value where no edge is stored, the least of those stored twice) or, `masked`,
+    `csgraph_to_masked` (0 there, and the mask). A stored infinite weight is no edge, as SciPy reads it."""
     var n = g.n
-    var w = List[Float64](length=n * n, fill=_FAR)
-    for u in range(n):  # small-loop(one compare per arc)
-        for e in range(g.starts[u], g.starts[u + 1]):
-            var v = Int(g.to[e])
-            if g.weights[e] < w[u * n + v]:
-                w[u * n + v] = g.weights[e]
-            if not directed and g.weights[e] < w[v * n + u]:
-                w[v * n + u] = g.weights[e]
-    return w^
+    var m = len(g.to)
+    var laid = _Laid(n, m, n * n if masked else 0, n * n, 0, 0)
+    laid.arcs(g)
+    laid.big[0] = dw(null_value)
+    var at = laid.at.copy()
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var e = _FormHost(laid^)
+        return _dense_steps(e, at, m, masked)
+    else:
+        var e = _FormDevice(laid)
+        return _dense_steps(e, at, m, masked)
 
 
-def least_weight(g: Arcs, u: Int, v: Int) -> Float64:
-    var least = _FAR
-    for e in range(g.starts[u], g.starts[u + 1]):  # u's arcs
-        if Int(g.to[e]) == v and g.weights[e] < least:
-            least = g.weights[e]
-    return least
+def _null_steps[E: FormExec](mut e: E, at: FormAt) raises -> List[Int32]:
+    e.run[FORM_NULLS](at.n * at.n, 0, 4 * at.n * at.n)
+    return e.ints(at.cells, at.n * at.n)
+
+
+def null_mask(v: List[Float64], n: Int, null_value: Float64, nan_null: Bool, infinity_null: Bool) raises -> List[Int32]:
+    """`csgraph_masked_from_dense`'s mask of the n x n numbers `v`: 1 where there is no edge."""
+    var laid = _dense_laid(v, n, 0, null_value, nan_null, infinity_null)
+    var at = laid.at.copy()
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var e = _FormHost(laid^)
+        return _null_steps(e, at)
+    else:
+        var e = _FormDevice(laid)
+        return _null_steps(e, at)
+
+
+def _dense_laid(
+    v: List[Float64], n: Int, m: Int, null_value: Float64, nan_null: Bool, infinity_null: Bool
+) -> _Laid:
+    var laid = _Laid(n, m, n * n, n * n, 0, 0)
+    laid.big[0] = dw(null_value)
+    # a null_value that is a NaN or infinite sets that kind's own flag, as SciPy's does
+    laid.i32[FLAG_NAN] = Int32(1 if nan_null or null_value != null_value else 0)
+    laid.i32[FLAG_INF] = Int32(1 if infinity_null or (null_value == null_value and null_value - null_value != 0.0) else 0)
+    var table = laid.at.table
+    var pb = laid.big.unsafe_ptr()
+
+    def one(k: Int) {imm v, imm pb, imm table}:
+        pb[table + k] = dw(v[k])
+
+    host_items(one, n * n, n * n)
+    _ = len(laid.big)  # written through its address above
+    return laid^
+
+
+def _sparse_steps[E: FormExec](mut e: E, at: FormAt, nulls: Bool) raises -> Arcs:
+    var n = at.n
+    if nulls:
+        e.run[FORM_NULLS](n * n, 0, 4 * n * n)
+    e.run[FORM_COUNT](n, 0, n * n)
+    var kept = e.offsets()
+    e.run[FORM_GATHER](n, 0, n * n)
+    var got = Arcs(n)
+    got.starts = e.ints(at.starts, n + 1)
+    got.to = e.ints(at.to, kept)
+    got.weights = e.numbers(at.weights, kept)
+    return got^
+
+
+def sparse_form(
+    v: List[Float64], mask: List[Int32], n: Int, null_value: Float64, nan_null: Bool, infinity_null: Bool
+) raises -> Arcs:
+    """`csgraph_from_masked` of the n x n numbers `v` and their mask, or `csgraph_from_dense` when `mask` is empty."""
+    if n == 0:
+        return Arcs(0)
+    var laid = _dense_laid(v, n, n * n, null_value, nan_null, infinity_null)
+    laid.cells(mask)
+    var at = laid.at.copy()
+    var nulls = len(mask) == 0
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var e = _FormHost(laid^)
+        return _sparse_steps(e, at, nulls)
+    else:
+        var e = _FormDevice(laid)
+        return _sparse_steps(e, at, nulls)
+
+
+# ---------------------------------------------------------------- trees and distances
+
+
+def _tree_steps[E: FormExec](mut e: E, at: FormAt, pred: List[Int32], m: Int) raises -> List[Float64]:
+    e.clear()
+    e.run[FORM_TREE](at.n, 0, 2 * m + at.n)
+    var bad = e.word(WORD_RANGE)
+    if bad != Int(CSG_LVL_UNSET):
+        raise Error("ValueError: mojolearn.sparse.csgraph.reconstruct_path: predecessors names node "
+                    + String(Int(pred[bad])) + " of " + String(at.n))
+    bad = e.word(WORD_FOUND)
+    if bad != Int(CSG_LVL_UNSET):
+        raise Error("ValueError: mojolearn.sparse.csgraph.reconstruct_path: the graph has no edge from "
+                    + String(Int(pred[bad])) + " to " + String(bad) + ", which predecessors names")
+    return e.numbers(at.dist, at.n)
 
 
 def tree_of(g: Arcs, pred: List[Int32], directed: Bool) raises -> Arcs:
     """`reconstruct_path`: an arc from each node's predecessor to it, with the graph's weight, by row and then column."""
     var n = g.n
-    var got = Arcs(n)
-    for v in range(n):  # small-loop(one count per node)
-        var p = Int(pred[v])
-        if p >= n:
-            raise Error("ValueError: mojolearn.sparse.csgraph.reconstruct_path: predecessors names node " + String(p)
-                        + " of " + String(n))
-        if p >= 0:
-            got.starts[p + 1] += 1
-    for u in range(n):  # small-loop(one sum per row)
-        got.starts[u + 1] += got.starts[u]
-    var at = got.starts.copy()
-    var count = got.starts[n]
-    got.to = List[Int32](length=count, fill=Int32(0))
-    got.weights = List[Float64](length=count, fill=0.0)
-    for v in range(n):  # small-loop(one look-up per node)
-        var p = Int(pred[v])
-        if p < 0:
-            continue
-        var w = least_weight(g, p, v)
-        if not directed:
-            w = min(w, least_weight(g, v, p))
-        if w == _FAR:
-            raise Error("ValueError: mojolearn.sparse.csgraph.reconstruct_path: the graph has no edge from " + String(p)
-                        + " to " + String(v) + ", which predecessors names")
-        got.to[at[p]] = Int32(v)
-        got.weights[at[p]] = w
-        at[p] += 1
-    return got^
+    var m = len(g.to)
+    var laid = _Laid(n, m, n, 0, 0, n)
+    laid.arcs(g)
+    laid.cells(pred)
+    laid.i32[FLAG_DIRECTED] = Int32(1 if directed else 0)
+    var at = laid.at.copy()
+    var weights: List[Float64]
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var e = _FormHost(laid^)
+        weights = _tree_steps(e, at, pred, m)
+    else:
+        var e = _FormDevice(laid)
+        weights = _tree_steps(e, at, pred, m)
+    var heads = List[Int32]()
+    var tails = List[Int32]()
+    var kept = List[Float64]()
+    for v in range(n):  # small-loop(the answer's arcs, once per call)
+        if pred[v] >= 0:
+            heads.append(pred[v])
+            tails.append(Int32(v))
+            kept.append(weights[v])
+    return _by_row(n, heads, tails, kept)
+
+
+def _along_steps[E: FormExec](mut e: E, at: FormAt, m: Int, directed: Bool) raises -> List[Float64]:
+    var n = at.n
+    e.run[FORM_ROW](n, 0, n * n + m)
+    if not directed:
+        e.run[FORM_BOTH](n * n, 0, n * n)
+    e.clear()
+    e.run[FORM_ALONG](n * n, 0, 8 * n * n)
+    var bad = e.word(WORD_RANGE)
+    if bad != Int(CSG_LVL_UNSET):
+        raise Error("ValueError: mojolearn.sparse.csgraph.construct_dist_matrix: row " + String(bad)
+                    + " of predecessors does not lead back to its source")
+    return e.numbers(at.dist, n * n)
 
 
 def distances_along(g: Arcs, pred: List[Int32], directed: Bool, null_value: Float64) raises -> List[Float64]:
     """`construct_dist_matrix`: the lengths of the ways that an n x n table of predecessors names, a row a source; each
     way's weights are added from its end back, as SciPy adds them."""
     var n = g.n
-    var w = weight_table(g, directed)
-    var dist = List[Float64](length=n * n, fill=0.0)
-    var bad = List[Bool](length=n, fill=False)
-
-    def row(i: Int) {mut dist, mut bad, imm w, imm pred, imm n, imm null_value}:
-        for j in range(n):  # one source's nodes
-            if i == j:
-                continue
-            var total = 0.0
-            var v = j
-            var steps = 0
-            while v != i:  # the way back to the source
-                var p = Int(pred[i * n + v])
-                if p < 0 or p >= n or steps > n:
-                    if p >= n or steps > n:
-                        bad[i] = True
-                    total = null_value
-                    break
-                total += w[p * n + v]
-                v = p
-                steps += 1
-            dist[i * n + j] = total
-
-    host_parallelize(row, n, n * n * 8)
-    for i in range(n):  # small-loop(one flag per source)
-        if bad[i]:
-            raise Error("ValueError: mojolearn.sparse.csgraph.construct_dist_matrix: row " + String(i)
-                        + " of predecessors does not lead back to its source")
-    return dist^
-
-
-# ---------------------------------------------------------------- the matching of most edges
-
-
-def most_pairs(given: SparseTriples64, nr: Int, nc: Int) -> List[Int32]:
-    """Per row its column in a matching of the most pairs, -1 without one: Hopcroft and Karp's phases, each a search by
-    levels from the rows without a partner, then disjoint ways of that length, from the lowest row and the first stored
-    column."""
-    var starts = List[Int](length=nr + 1, fill=0)
-    for e in range(len(given.vals)):  # small-loop(one count per entry)
-        if given.vals[e] != 0.0:
-            starts[Int(given.rows[e]) + 1] += 1
-    for u in range(nr):  # small-loop(one sum per row)
-        starts[u + 1] += starts[u]
-    var at = starts.copy()
-    var to = List[Int32](length=starts[nr], fill=Int32(0))
-    for e in range(len(given.vals)):  # small-loop(one move per entry)
-        if given.vals[e] != 0.0:
-            var u = Int(given.rows[e])
-            to[at[u]] = given.cols[e]
-            at[u] += 1
-    var of_row = List[Int32](length=nr, fill=Int32(-1))
-    var of_col = List[Int32](length=nc, fill=Int32(-1))
-    var level = List[Int](length=nr, fill=0)
-    var queue = List[Int](capacity=nr)
-    var way = List[Int](capacity=nr)
-    while True:  # driver-loop: over the phases (at most about 2 sqrt(nr))
-        queue.clear()
-        for u in range(nr):  # small-loop(the rows)
-            level[u] = 0 if of_row[u] < 0 else -1
-            if of_row[u] < 0:
-                queue.append(u)
-        var head = 0
-        var ends = False
-        while head < len(queue):  # small-loop(every row at most once)
-            var u = queue[head]
-            head += 1
-            for e in range(starts[u], starts[u + 1]):  # u's columns
-                var partner = Int(of_col[Int(to[e])])
-                if partner < 0:
-                    ends = True
-                elif level[partner] < 0:
-                    level[partner] = level[u] + 1
-                    queue.append(partner)
-        if not ends:
-            break
-        for u in range(nr):  # small-loop(the rows)
-            at[u] = starts[u]
-        for root in range(nr):  # small-loop(the rows without a partner)
-            if of_row[root] >= 0:
-                continue
-            way.clear()
-            way.append(root)
-            while len(way) > 0:  # small-loop(every edge at most once a phase)
-                var u = way[len(way) - 1]
-                if at[u] == starts[u + 1]:
-                    level[u] = -2  # nothing beyond it
-                    _ = way.pop()
-                    continue
-                var v = Int(to[at[u]])
-                at[u] += 1
-                var partner = Int(of_col[v])
-                if partner >= 0:
-                    if level[partner] == level[u] + 1:
-                        way.append(partner)
-                    continue
-                # a column without a partner: the way back turns over
-                for k in range(len(way) - 1, -1, -1):  # small-loop(the way's rows)
-                    var r = way[k]
-                    var before = Int(of_row[r])
-                    of_row[r] = Int32(v)
-                    of_col[v] = Int32(r)
-                    level[r] = -2
-                    v = before
-                way.clear()
-    return of_row^
+    var m = len(g.to)
+    var laid = _Laid(n, m, n * n, n * n, 0, n * n)
+    laid.arcs(g)
+    laid.cells(pred)
+    laid.big[0] = dw(null_value)
+    var at = laid.at.copy()
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var e = _FormHost(laid^)
+        return _along_steps(e, at, m, directed)
+    else:
+        var e = _FormDevice(laid)
+        return _along_steps(e, at, m, directed)
 
 
 # ---------------------------------------------------------------- the K shortest loopless paths
@@ -255,38 +691,49 @@ def _same_start(a: Way, b: Way, count: Int) -> Bool:
     return True
 
 
-def _way(w: List[Float64], n: Int, start: Int, sink: Int, shut: List[Bool], closed: List[Bool]) -> List[Int]:
-    """Dijkstra's shortest path from start to sink over the open nodes, whose first step takes no `closed` node; empty
-    when there is none."""
-    var dist = List[Float64](length=n, fill=_FAR)
-    var before = List[Int](length=n, fill=-1)
-    var done = shut.copy()
-    dist[start] = 0.0
-    while True:  # small-loop(a node a step: the nearest of those left, the lowest on a tie)
-        var u = -1
-        for v in range(n):
-            if not done[v] and dist[v] < _FAR and (u < 0 or dist[v] < dist[u]):
-                u = v
-        if u < 0:
-            return List[Int]()
-        if u == sink:
+def _rounds[E: FormExec](mut e: E, at: FormAt, count: Int) raises -> Int:
+    """The rounds of `count` searches until no node moves; the lowest node that the n-th round still moved, which only a
+    negative cycle does, or CSG_LVL_UNSET."""
+    var n = at.n
+    e.run[WAY_START](count * n, 0, count * n)
+    var moved = Int(CSG_LVL_UNSET)
+    for r in range(n):  # driver-loop: over the rounds (one word read per round)
+        e.clear()
+        e.run[WAY_ROUND](count * n, r % 2, count * n * n)
+        moved = e.word(WORD_FOUND)
+        if moved == Int(CSG_LVL_UNSET):
             break
-        done[u] = True
-        for v in range(n):
-            if done[v] or w[u * n + v] == _FAR or (u == start and closed[v]):
-                continue
-            var d = dist[u] + w[u * n + v]
-            if d < dist[v]:
-                dist[v] = d
-                before[v] = u
-    var back = List[Int]()
-    var v = sink
-    while v != start:  # small-loop(the path's nodes)
-        back.append(v)
-        v = before[v]
-    back.append(start)
-    back.reverse()
-    return back^
+    return moved
+
+
+def _searched[E: FormExec](
+    mut e: E, at: FormAt, sink: Int, origins: List[Int32], shut: List[Int32], closed: List[Int32]
+) raises -> List[List[Int]]:
+    """Per search the shortest path from its start to the sink over the nodes that are not shut, whose first step takes no
+    closed node; empty when there is none."""
+    var n = at.n
+    var count = len(origins)
+    e.put(at.origin, origins)
+    e.put(at.shut, shut)
+    e.put(at.closed, closed)
+    var moved = _rounds(e, at, count)
+    if moved != Int(CSG_LVL_UNSET):
+        _cycle_refused(moved)
+    var before = e.ints(at.before, count * n)
+    var paths = List[List[Int]](capacity=count)
+    for k in range(count):  # small-loop(the searches)
+        var path = List[Int]()
+        var v = sink
+        while v >= 0 and v != Int(origins[k]):  # the way back (each node once)
+            path.append(v)
+            v = Int(before[k * n + v])
+        if v < 0:
+            path.clear()
+        else:
+            path.append(v)
+            path.reverse()
+        paths.append(path^)
+    return paths^
 
 
 def _measured(w: List[Float64], n: Int, var nodes: List[Int]) -> Way:
@@ -298,39 +745,60 @@ def _measured(w: List[Float64], n: Int, var nodes: List[Int]) -> Way:
     return made^
 
 
-def shortest_ways(w: List[Float64], n: Int, source: Int, sink: Int, most: Int) -> List[Way]:
-    """Yen's method: the shortest path, then each next one the shortest that leaves an earlier one at some node."""
+def _ways[E: FormExec](
+    mut e: E, at: FormAt, m: Int, directed: Bool, source: Int, sink: Int, most: Int
+) raises -> List[Way]:
+    var n = at.n
+    e.clear()
+    e.run[FORM_ROW](n, 0, n * n + m)
+    var negative = e.word(WORD_FOUND) != Int(CSG_LVL_UNSET)
+    if not directed:
+        e.run[FORM_BOTH](n * n, 0, n * n)
+    if negative:
+        # from a start of 0 at every node a round still moves one after n of them exactly when some cycle is negative
+        var everywhere: List[Int32] = [Int32(-1)]
+        e.put(at.origin, everywhere)
+        var moved = _rounds(e, at, 1)
+        if moved != Int(CSG_LVL_UNSET):
+            _cycle_refused(moved)
+    var w = e.numbers(at.table, n * n)
     var found = List[Way]()
-    var none = List[Bool](length=n, fill=False)
-    var first = _way(w, n, source, sink, none, none)
-    if len(first) == 0:
+    var starts: List[Int32] = [Int32(source)]
+    var none = List[Int32](length=n, fill=Int32(0))
+    var first = _searched(e, at, sink, starts, none, none)
+    if len(first[0]) == 0:
         return found^
-    found.append(_measured(w, n, first^))
+    found.append(_measured(w, n, first[0].copy()))
     var waiting = List[Way]()
     while len(found) < most:  # driver-loop: over the paths asked for
         var last = found[len(found) - 1].copy()
-        var shut = List[Bool](length=n, fill=False)
-        for i in range(len(last.nodes) - 1):  # small-loop(the last path's nodes)
-            var spur = last.nodes[i]
-            var closed = List[Bool](length=n, fill=False)
-            for k in range(len(found)):  # small-loop(the paths found)
-                if _same_start(found[k], last, i + 1):
-                    closed[found[k].nodes[i + 1]] = True
-            var tail = _way(w, n, spur, sink, shut, closed)
-            shut[spur] = True
-            if len(tail) == 0:
-                continue
-            var nodes = List[Int](capacity=i + len(tail))
-            for k in range(i):  # small-loop(the part they share)
-                nodes.append(last.nodes[k])
-            nodes.extend(tail^)
-            var made = _measured(w, n, nodes^)
-            var known = False
-            for k in range(len(waiting)):  # small-loop(the candidates)
-                if not _shorter(waiting[k], made) and not _shorter(made, waiting[k]):
-                    known = True
-            if not known:
-                waiting.append(made^)
+        var spurs = len(last.nodes) - 1
+        if spurs > 0:
+            var origins = List[Int32](capacity=spurs)
+            var shut = List[Int32](length=spurs * n, fill=Int32(0))
+            var closed = List[Int32](length=spurs * n, fill=Int32(0))
+            for i in range(spurs):  # small-loop(the last path's nodes)
+                origins.append(Int32(last.nodes[i]))
+                for k in range(i):  # the part they share
+                    shut[i * n + last.nodes[k]] = Int32(1)
+                for k in range(len(found)):  # small-loop(the paths found)
+                    if _same_start(found[k], last, i + 1):
+                        closed[i * n + found[k].nodes[i + 1]] = Int32(1)
+            var tails = _searched(e, at, sink, origins, shut, closed)
+            for i in range(spurs):  # small-loop(the last path's nodes)
+                if len(tails[i]) == 0:
+                    continue
+                var nodes = List[Int](capacity=i + len(tails[i]))
+                for k in range(i):  # small-loop(the part they share)
+                    nodes.append(last.nodes[k])
+                nodes.extend(tails[i].copy())
+                var made = _measured(w, n, nodes^)
+                var known = False
+                for k in range(len(waiting)):  # small-loop(the candidates)
+                    if not _shorter(waiting[k], made) and not _shorter(made, waiting[k]):
+                        known = True
+                if not known:
+                    waiting.append(made^)
         if len(waiting) == 0:
             break
         var least = 0
@@ -339,6 +807,25 @@ def shortest_ways(w: List[Float64], n: Int, source: Int, sink: Int, most: Int) -
                 least = k
         found.append(waiting.pop(least))
     return found^
+
+
+def shortest_ways(
+    g: Arcs, directed: Bool, unweighted: Bool, source: Int, sink: Int, most: Int
+) raises -> List[Way]:
+    """Yen's method: the shortest path, then each next one the shortest that leaves an earlier one at some node (the module
+    note). A negative cycle is refused."""
+    var n = g.n
+    var m = len(g.to)
+    var laid = _Laid(n, m, 0, n * n, n, 2 * n * n)
+    laid.arcs(g)
+    laid.i32[FLAG_ONES] = Int32(1 if unweighted else 0)
+    var at = laid.at.copy()
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var e = _FormHost(laid^)
+        return _ways(e, at, m, directed, source, sink, most)
+    else:
+        var e = _FormDevice(laid)
+        return _ways(e, at, m, directed, source, sink, most)
 
 
 def ways_before(ways: List[Way], n: Int) -> List[Int32]:

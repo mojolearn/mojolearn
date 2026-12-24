@@ -89,7 +89,8 @@ from x_neighbors.csgraph_run import (
 )
 # lanes w780 and w781
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
-from core.hostptr import read_i32
+from core.fn_entry_kit import fn_numbers
+from core.hostptr import read_i8, read_i32
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from core.result_words import result_bytes, result_words
@@ -99,9 +100,9 @@ from x_neighbors.csgraph_more import (
 )
 from x_neighbors.csgraph_order import csg_reverse_cuthill_mckee
 from x_neighbors.csgraph_flow import csg_maximum_flow
-from x_neighbors.csgraph_match import csg_full_matching
+from x_neighbors.csgraph_match import csg_full_matching, csg_most_pairs
 from x_neighbors.csgraph_tools import (
-    Arcs, arcs_of, distances_along, most_pairs, shortest_ways, tree_of, ways_before, weight_table,
+    Arcs, arcs_of, dense_form, distances_along, null_mask, shortest_ways, sparse_form, tree_of, ways_before,
 )  # lane w804
 from x_neighbors.hull_dev import HULL_DEVICE_DIM
 from x_neighbors.hull import convex_hull_of, delaunay_of, hull_on_device, voronoi_of
@@ -1859,8 +1860,11 @@ def _put_arcs(a: _IP, name: String, g: Arcs) raises:
     _put(a, result_words(name + ".shape", shape))
 
 
-def _put_mask(a: _IP, mask: List[UInt8], n: Int) raises:
-    _keep(a, String("mask"), MEMBER_U8, 2, n, n, result_bytes(mask.unsafe_ptr(), n * n))
+def _put_mask(a: _IP, mask: List[Int32], n: Int) raises:
+    var bytes = List[UInt8](capacity=n * n)
+    for k in range(n * n):  # small-loop(the answer's bytes, once per call)
+        bytes.append(UInt8(mask[k]))
+    _keep(a, String("mask"), MEMBER_U8, 2, n, n, bytes^)
 
 
 def _predecessors(a: _IP, q: _IP, rows: Int, n: Int, who: String) raises -> List[Int32]:
@@ -1876,34 +1880,24 @@ def _dense_forms(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     var n = q[1]
     if n != q[2]:
         raise Error("ValueError: compressed sparse graph must be shape (N, N)")
-    var null_value = _F64P(unsafe_from_address=ff)[0]
-    var v = List[Float64](capacity=n * n)
-    var src = _F64P(unsafe_from_address=a[0])
-    var mask = List[UInt8](length=n * n, fill=UInt8(0))
-    var masked = operation == GRAPH_FN_FROM_MASKED
-    if masked and (q[10] != n or q[11] != n):
-        raise Error("ValueError: mojolearn csgraph_from_masked: mask has shape (" + String(q[10]) + ", " + String(q[11])
-                    + "), expected (" + String(n) + ", " + String(n) + ")")
-    for k in range(n * n):  # small-loop(one test per entry, once per call)
-        var x = src[k]
-        v.append(x)
-        if masked:
-            mask[k] = UInt8(1) if MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[1])[k] != 0 else UInt8(0)
-        elif x == null_value or (x != x and (q[3] != 0 or null_value != null_value)) or (
-                x == x and x - x != 0.0 and q[4] != 0):
-            mask[k] = UInt8(1)
+    var null_value = _f(ff, 0)
+    var v = fn_numbers(a[0], n * n)
     if operation == GRAPH_FN_MASKED_FROM_DENSE:
+        var mask = null_mask(v, n, null_value, q[3] != 0, q[4] != 0)
         _put(a, result_words(String("data"), v, 2, max(n, 1)))
         _put_mask(a, mask, n)
         return
-    var g = Arcs(n)
-    for u in range(n):  # small-loop(one move per kept entry)
-        for c in range(n):
-            if mask[u * n + c] == UInt8(0):
-                g.to.append(Int32(c))
-                g.weights.append(v[u * n + c])
-        g.starts[u + 1] = len(g.to)
-    _put_arcs(a, String("csgraph"), g)
+    var given = List[Int32]()
+    if operation == GRAPH_FN_FROM_MASKED:
+        if q[10] != n or q[11] != n:
+            raise Error("ValueError: mojolearn csgraph_from_masked: mask has shape (" + String(q[10]) + ", "
+                        + String(q[11]) + "), expected (" + String(n) + ", " + String(n) + ")")
+        if n > 0:
+            var flags = read_i8(a[1], n * n)
+            given.reserve(n * n)
+            for k in range(n * n):  # small-loop(one flag per entry, once per call)
+                given.append(Int32(1 if flags[k] != 0 else 0))
+    _put_arcs(a, String("csgraph"), sparse_form(v, given, n, null_value, q[3] != 0, q[4] != 0))
 
 
 def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
@@ -1912,11 +1906,10 @@ def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     var name = _tool_name(operation)
     if operation == GRAPH_FN_FROM_DENSE or operation == GRAPH_FN_MASKED_FROM_DENSE or operation == GRAPH_FN_FROM_MASKED:
         _dense_forms(operation, a, q, ff)
-        _host_ran(a, "sparse.csgraph." + name, "the pass over the entries", "it copies the numbers it is given")
         return
     if operation == GRAPH_FN_MOST_PAIRS or operation == GRAPH_FN_STRUCTURAL_RANK:
         var given = _given64(a, q, name)
-        var of_row = most_pairs(given, q[1], q[2])
+        var of_row = csg_most_pairs(q[1], q[2], given)
         var pairs = 0
         var of_col = List[Int32](length=q[2], fill=Int32(-1))
         for u in range(len(of_row)):  # small-loop(one word per row)
@@ -1930,7 +1923,6 @@ def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             _put(a, result_words(String("perm"), of_col))
         else:
             _put(a, result_words(String("perm"), of_row))
-        _host_ran(a, "sparse.csgraph." + name, "the matching", "each phase starts from the pairs of the one before")
         return
     var n = q[1]
     if n != q[2]:
@@ -1943,13 +1935,10 @@ def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
                         + String(start))
         var given = _given64(a, q, name)
         var g = arcs_of(given, n, not _sparse(q[0]))
-        var starts = List[Int32](capacity=n + 1)
-        for u in range(n + 1):  # small-loop(one word per row)
-            starts.append(Int32(g.starts[u]))
-        var walked = CsgGraph(n, len(g.to), Int(starts.unsafe_ptr()), Int(g.to.unsafe_ptr()), 0)
+        var walked = CsgGraph(n, len(g.to), Int(g.starts.unsafe_ptr()), Int(g.to.unsafe_ptr()), 0)
         var walk = csg_depth_first(walked, start, directed) if operation == GRAPH_FN_DEPTH_TREE else csg_breadth_first(
             walked, start, directed)
-        _ = len(starts)  # read through the graph's addresses above
+        _ = len(g.starts)  # read through the graph's addresses above
         _ = len(g.to)
         _put_arcs(a, String("cstree"), tree_of(g, walk.pred, directed))
         if operation == GRAPH_FN_DEPTH_TREE:
@@ -1963,23 +1952,14 @@ def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
                         + ",)")
         _put_arcs(a, String("cstree"), tree_of(g, read_i32(a[1], n), directed))
     elif operation == GRAPH_FN_DIST_MATRIX:
-        var dist = distances_along(g, _predecessors(a, q, n, n, name), directed, _F64P(unsafe_from_address=ff)[0])
+        var dist = distances_along(g, _predecessors(a, q, n, n, name), directed, _f(ff, 0))
         _put(a, result_words(String("dist_matrix"), dist, 2, max(n, 1)))
     elif operation == GRAPH_FN_TO_DENSE or operation == GRAPH_FN_TO_MASKED:
-        var w = weight_table(g, True)
-        var held = List[UInt8](length=n * n, fill=UInt8(1))
-        for u in range(n):  # small-loop(one flag per arc)
-            for e in range(g.starts[u], g.starts[u + 1]):
-                held[u * n + Int(g.to[e])] = UInt8(0)
-        var null_value = _F64P(unsafe_from_address=ff)[0] if operation == GRAPH_FN_TO_DENSE else 0.0
-        for k in range(n * n):  # small-loop(one word per cell)
-            if held[k] != UInt8(0):
-                w[k] = null_value
-        if operation == GRAPH_FN_TO_DENSE:
-            _put(a, result_words(String("graph"), w, 2, max(n, 1)))
-        else:
-            _put(a, result_words(String("data"), w, 2, max(n, 1)))
-            _put_mask(a, held, n)
+        var masked = operation == GRAPH_FN_TO_MASKED
+        var made = dense_form(g, _f(ff, 0), masked)
+        _put(a, result_words(String("data") if masked else String("graph"), made.values, 2, max(n, 1)))
+        if masked:
+            _put_mask(a, made.mask, n)
     else:
         var source = q[4]
         var sink = q[5]
@@ -1988,19 +1968,13 @@ def _tools(operation: Int, a: _IP, q: _IP, ff: Int) raises:
                         + String(source) + " and " + String(sink))
         if q[6] < 1:
             raise Error("ValueError: mojolearn yen: K must be at least 1, got " + String(q[6]))
-        for e in range(len(g.weights)):  # small-loop(one test per arc)
-            if q[8] != 0:
-                g.weights[e] = 1.0
-            elif not (g.weights[e] >= 0.0):
-                raise Error("ValueError: mojolearn yen: the graph has a negative weight")
-        var ways = shortest_ways(weight_table(g, directed), n, source, sink, q[6])
+        var ways = shortest_ways(g, directed, q[8] != 0, source, sink, q[6])
         var lengths = List[Float64](capacity=len(ways))
         for k in range(len(ways)):  # small-loop(one word per path)
             lengths.append(ways[k].length)
         _put(a, result_words(String("dist_array"), lengths))
         if q[7] != 0:
             _put(a, result_words(String("predecessors"), ways_before(ways, n), 2, n))
-    _host_ran(a, "sparse.csgraph." + name, "the pass over the graph", "it is computed in float64")
 
 
 def _tool_name(operation: Int) -> String:
